@@ -1520,6 +1520,95 @@ export interface paths {
         patch: operations["mini_program_update_hazard_api_v1_mini_program_hazards__hazard_id__patch"];
         trace?: never;
     };
+    "/api/v1/mini-program/work-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 工作任务列表
+         * @description 小程序工作任务列表：筛选参数与网页端 /work-tasks 完全一致（关键字 / 标签 / 完成状态），按开始时间倒序。
+         */
+        get: operations["mini_program_work_tasks_api_v1_mini_program_work_tasks_get"];
+        put?: never;
+        /**
+         * 新增工作任务
+         * @description 小程序登记工作任务：与网页端 /work-tasks 同一套校验（标签规范化、完成时间不得早于开始时间）。
+         */
+        post: operations["mini_program_create_work_task_api_v1_mini_program_work_tasks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mini-program/work-task-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 工作任务标签
+         * @description 项目内工作任务出现过的标签（去重升序），供小程序筛选面板与标签候选使用。
+         */
+        get: operations["mini_program_work_task_tags_api_v1_mini_program_work_task_tags_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mini-program/work-tasks/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传任务图片
+         * @description 小程序上传工作任务图片：与网页端共用同一套图片存储与去重规则。
+         */
+        post: operations["mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mini-program/work-tasks/{task_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 工作任务详情 */
+        get: operations["mini_program_work_task_detail_api_v1_mini_program_work_tasks__task_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * 删除工作任务
+         * @description 删除任务与任务图片关联；版本号走 If-Match 头，不传则不校验版本。
+         */
+        delete: operations["mini_program_delete_work_task_api_v1_mini_program_work_tasks__task_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 编辑工作任务
+         * @description 只处理请求里出现过的字段；文本字段传 null 或空串表示清空，不传表示不改；version 走请求体乐观锁。
+         */
+        patch: operations["mini_program_update_work_task_api_v1_mini_program_work_tasks__task_id__patch"];
+        trace?: never;
+    };
     "/api/v1/purchase-materials": {
         parameters: {
             query?: never;
@@ -2991,6 +3080,16 @@ export interface components {
          *     }
          */
         Body_mini_program_upload_hazard_image_api_v1_mini_program_hazards_images_post: {
+            /** File */
+            file: string;
+        };
+        /**
+         * Body_mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post
+         * @example {
+         *       "file": "交流接触器-CJX2-2510-正面.jpg"
+         *     }
+         */
+        Body_mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post: {
             /** File */
             file: string;
         };
@@ -26739,6 +26838,983 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["HazardRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_work_tasks_api_v1_mini_program_work_tasks_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                keyword?: string | null;
+                tags?: string | null;
+                status?: string | null;
+            };
+            header?: {
+                "X-Project-Id"?: number | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "name": "302空压机停机时电流异常波动原因调查",
+                     *           "steps": "停机过程中有向上翘的波形",
+                     *           "start_date": "2026-10-31",
+                     *           "end_date": "2026-11-01",
+                     *           "owner": "高振华",
+                     *           "progress": 100,
+                     *           "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
+                     *           "tags": "11月第一周,重点工作",
+                     *           "images": [
+                     *             {
+                     *               "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
+                     *               "original_name": "302空压机停机时电流异常波动原因调查-现场照片.jpg",
+                     *               "mime_type": "image/jpeg",
+                     *               "size_bytes": 486912,
+                     *               "width": 1600,
+                     *               "height": 1200
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-11-01T08:30:00+08:00",
+                     *           "updated_at": "2026-11-01T17:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 2,
+                     *           "name": "304 1号脱硫风机生产时跳闸原因调查",
+                     *           "steps": "调节变频器变压器抽头",
+                     *           "start_date": "2026-11-01",
+                     *           "end_date": "2026-11-02",
+                     *           "owner": "李成，王杰",
+                     *           "progress": 100,
+                     *           "remark": "调节变频器变压器抽头至 +5%，已完成",
+                     *           "tags": "11月第一周,脱硫",
+                     *           "images": [],
+                     *           "created_at": "2026-11-01T08:30:00+08:00",
+                     *           "updated_at": "2026-11-01T17:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 3,
+                     *           "name": "32T行车竖井安装声光报警器",
+                     *           "steps": "待机修焊接支架",
+                     *           "start_date": "2026-11-05",
+                     *           "end_date": null,
+                     *           "owner": "赵玉军",
+                     *           "progress": 10,
+                     *           "remark": "待机修焊接支架，安装声光报警器",
+                     *           "tags": "11月第一周,安全",
+                     *           "images": [
+                     *             {
+                     *               "id": "3abf840e-14ec-7623-8b1c-713899902cc4",
+                     *               "original_name": "32T行车竖井安装声光报警器-现场照片.jpg",
+                     *               "mime_type": "image/jpeg",
+                     *               "size_bytes": 486912,
+                     *               "width": 1600,
+                     *               "height": 1200
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-11-01T08:30:00+08:00",
+                     *           "updated_at": "2026-11-01T17:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 4,
+                     *           "name": "107立磨1号粉煤仓校称",
+                     *           "steps": "重新标定零位与量程",
+                     *           "start_date": "2026-11-02",
+                     *           "end_date": "2026-11-02",
+                     *           "owner": "苏炯焘",
+                     *           "progress": 100,
+                     *           "remark": "重新标零、量程，已完成",
+                     *           "tags": "11月第一周,校称",
+                     *           "images": [],
+                     *           "created_at": "2026-11-01T08:30:00+08:00",
+                     *           "updated_at": "2026-11-01T17:20:00+08:00",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "page": 1,
+                     *       "page_size": 20,
+                     *       "total": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Page_WorkTaskRead_"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_create_work_task_api_v1_mini_program_work_tasks_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Project-Id"?: number | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "107立磨1号粉煤仓校称",
+                 *       "steps": "重新标定零位与量程",
+                 *       "start_date": "2026-11-02",
+                 *       "end_date": "2026-11-02",
+                 *       "owner": "苏炯焘",
+                 *       "progress": 100,
+                 *       "remark": "重新标零、量程，已完成",
+                 *       "tags": "11月第一周,校称",
+                 *       "image_ids": [
+                 *         "5b8acb50-4317-7306-8ef8-e2b59f03da58"
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["WorkTaskCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "302空压机停机时电流异常波动原因调查",
+                     *       "steps": "停机过程中有向上翘的波形",
+                     *       "start_date": "2026-10-31",
+                     *       "end_date": "2026-11-01",
+                     *       "owner": "高振华",
+                     *       "progress": 100,
+                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
+                     *       "tags": "11月第一周,重点工作",
+                     *       "images": [
+                     *         {
+                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
+                     *           "original_name": "302空压机电流波形.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-11-01T08:30:00+08:00",
+                     *       "updated_at": "2026-11-01T17:20:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkTaskRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_work_task_tags_api_v1_mini_program_work_task_tags_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Project-Id"?: number | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       "11月第一周",
+                     *       "安全",
+                     *       "校称",
+                     *       "脱硫"
+                     *     ]
+                     */
+                    "application/json": string[];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *       "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *       "mime_type": "image/jpeg",
+                     *       "size_bytes": 486912,
+                     *       "width": 1600,
+                     *       "height": 1200
+                     *     }
+                     */
+                    "application/json": components["schemas"]["FileObjectRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_work_task_detail_api_v1_mini_program_work_tasks__task_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Project-Id"?: number | null;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "302空压机停机时电流异常波动原因调查",
+                     *       "steps": "停机过程中有向上翘的波形",
+                     *       "start_date": "2026-10-31",
+                     *       "end_date": "2026-11-01",
+                     *       "owner": "高振华",
+                     *       "progress": 100,
+                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
+                     *       "tags": "11月第一周,重点工作",
+                     *       "images": [
+                     *         {
+                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
+                     *           "original_name": "302空压机电流波形.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-11-01T08:30:00+08:00",
+                     *       "updated_at": "2026-11-01T17:20:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkTaskRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_delete_work_task_api_v1_mini_program_work_tasks__task_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Project-Id"?: number | null;
+                "if-match"?: string | null;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    mini_program_update_work_task_api_v1_mini_program_work_tasks__task_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Project-Id"?: number | null;
+            };
+            path: {
+                task_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "progress": 100,
+                 *       "end_date": "2026-11-01",
+                 *       "remark": "已完成，试车正常",
+                 *       "tags": "11月第一周,重点工作",
+                 *       "version": 2
+                 *     }
+                 */
+                "application/json": components["schemas"]["WorkTaskUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "302空压机停机时电流异常波动原因调查",
+                     *       "steps": "停机过程中有向上翘的波形",
+                     *       "start_date": "2026-10-31",
+                     *       "end_date": "2026-11-01",
+                     *       "owner": "高振华",
+                     *       "progress": 100,
+                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
+                     *       "tags": "11月第一周,重点工作",
+                     *       "images": [
+                     *         {
+                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
+                     *           "original_name": "302空压机电流波形.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-11-01T08:30:00+08:00",
+                     *       "updated_at": "2026-11-01T17:20:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WorkTaskRead"];
                 };
             };
             /** @description 业务校验失败 */

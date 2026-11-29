@@ -50,6 +50,14 @@
       ]
     },
     {
+      "root": "packages/work",
+      "pages": [
+        "pages/work-tasks/work-tasks",
+        "pages/work-task-detail/work-task-detail",
+        "pages/work-task-form/work-task-form"
+      ]
+    },
+    {
       "root": "packages/tools",
       "pages": [
         "pages/watermark-camera/watermark-camera",

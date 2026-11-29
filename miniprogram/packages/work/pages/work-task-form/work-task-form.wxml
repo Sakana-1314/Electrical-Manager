@@ -1,0 +1,187 @@
+<app-navbar title="{{taskId ? i18n.workEditTitle : i18n.workCreateTitle}}" />
+<view class="page-shell work-form-page">
+  <view wx:if="{{loading}}" class="detail-state">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingGeneric}}" />
+  </view>
+
+  <block wx:elif="{{canWrite}}">
+    <view class="section-card form-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.workInfo}}</view>
+      </view>
+      <view class="section-divider"></view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.workNameLabel}}</view>
+        <t-textarea
+          value="{{form.name}}"
+          placeholder="{{i18n.workNameRequired}}"
+          maxlength="500"
+          autosize
+          data-field="name"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.workStepsLabel}}</view>
+        <t-textarea
+          value="{{form.steps}}"
+          placeholder="{{i18n.hazardOptionalPlaceholder}}"
+          maxlength="1000"
+          autosize
+          data-field="steps"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.workStartDateLabel}}</view>
+        <picker class="field-picker" mode="date" value="{{form.startDate}}" bind:change="onStartDateChange">
+          <view class="field-value">
+            <view class="field-text {{form.startDate ? '' : 'field-placeholder'}}">
+              {{form.startDate || i18n.hazardDatePlaceholder}}
+            </view>
+            <t-icon name="chevron-right" size="32rpx" />
+          </view>
+        </picker>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.workEndDateLabel}}</view>
+        <picker class="field-picker" mode="date" value="{{form.endDate}}" bind:change="onEndDateChange">
+          <view class="field-value">
+            <view class="field-text {{form.endDate ? '' : 'field-placeholder'}}">
+              {{form.endDate || i18n.hazardDatePlaceholder}}
+            </view>
+            <t-icon name="chevron-right" size="32rpx" />
+          </view>
+        </picker>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.workOwnerLabel}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.owner}}"
+            placeholder="{{i18n.hazardOptionalPlaceholder}}"
+            maxlength="255"
+            data-field="owner"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.workProgressLabel}}</view>
+        <view class="progress-control">
+          <t-slider value="{{form.progress}}" min="0" max="100" step="1" bind:change="onProgressChange" />
+          <view class="progress-value">{{form.progress}}%</view>
+        </view>
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.workRemarkLabel}}</view>
+        <t-textarea
+          value="{{form.remark}}"
+          placeholder="{{i18n.hazardOptionalPlaceholder}}"
+          maxlength="1000"
+          autosize
+          data-field="remark"
+          bind:change="onFieldChange"
+        />
+      </view>
+    </view>
+
+    <view class="section-card form-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.workTagsLabel}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view wx:if="{{form.tags.length}}" class="tag-list">
+        <view
+          wx:for="{{form.tags}}"
+          wx:key="*this"
+          class="tag-chip"
+          data-tag="{{item}}"
+          bind:tap="removeTag"
+        >
+          <text user-select="{{true}}">{{item}}</text>
+          <t-icon name="close" size="24rpx" />
+        </view>
+      </view>
+      <view class="tag-input-row">
+        <t-input
+          value="{{form.tagInput}}"
+          placeholder="{{i18n.workTagInputPlaceholder}}"
+          maxlength="200"
+          confirm-type="done"
+          bind:change="onTagInputChange"
+          bind:confirm="addTagFromInput"
+        />
+        <t-button class="tag-add" theme="primary" variant="outline" size="small" bind:tap="addTagFromInput">
+          {{i18n.workTagAddAction}}
+        </t-button>
+      </view>
+      <view wx:if="{{tagOptions.length}}" class="tag-source">
+        <view class="field-label">{{i18n.workTagSourceLabel}}</view>
+        <view class="tag-list">
+          <view
+            wx:for="{{tagOptions}}"
+            wx:key="*this"
+            class="tag-chip tag-chip-option {{form.tags.indexOf(item) >= 0 ? 'tag-chip-selected' : ''}}"
+            data-tag="{{item}}"
+            bind:tap="toggleTag"
+          >{{item}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-card form-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.workImagesLabel}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view class="image-grid">
+        <view
+          wx:for="{{images}}"
+          wx:key="id"
+          class="image-item"
+          data-index="{{index}}"
+          bind:tap="previewImage"
+        >
+          <image class="work-image" src="{{item.preview_url}}" mode="aspectFill" lazy-load webp />
+          <view class="image-remove" data-index="{{index}}" catch:tap="removeImage">
+            <t-icon name="close" size="26rpx" />
+          </view>
+        </view>
+        <view wx:if="{{images.length < 9}}" class="image-item add-image" bind:tap="addImages">
+          <t-icon name="add" size="44rpx" />
+          <view class="add-image-text">{{i18n.workAddImage}}</view>
+        </view>
+      </view>
+    </view>
+
+    <t-button
+      class="submit-action"
+      theme="primary"
+      size="small"
+      block
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+      bind:tap="submit"
+    >{{submitting ? i18n.workSaving : i18n.workSaveAction}}</t-button>
+    <t-button
+      wx:if="{{taskId}}"
+      class="delete-action"
+      theme="danger"
+      variant="outline"
+      size="small"
+      block
+      disabled="{{submitting}}"
+      bind:tap="confirmDelete"
+    >{{i18n.workDeleteAction}}</t-button>
+  </block>
+
+  <t-toast id="work-task-form-toast" />
+</view>

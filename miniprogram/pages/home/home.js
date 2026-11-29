@@ -34,6 +34,7 @@ Page({
       purchaseRecords: true,
       ledger: true,
       hazards: true,
+      workTasks: true,
       materialCodes: true,
     },
     // 扫一扫是所有扫码类操作的统一入口（物资码、网页登录码），入口不按权限隐藏：
@@ -82,6 +83,7 @@ Page({
           purchaseRecords: entryEnabled('purchaseRecords'),
           ledger: entryEnabled('ledger'),
           hazards: entryEnabled('hazards'),
+          workTasks: entryEnabled('workTasks'),
           materialCodes: entryEnabled('materialCodes'),
         },
         scanDescription: canOutbound()
@@ -178,6 +180,11 @@ Page({
 
   openMaterialCodes() {
     wx.navigateTo({ url: '/packages/procurement/pages/material-codes/material-codes' });
+  },
+
+  /** 工作管理：工作任务与完成进度（work:read）。 */
+  openWorkTasks() {
+    wx.navigateTo({ url: '/packages/work/pages/work-tasks/work-tasks' });
   },
 
   openLedger() {

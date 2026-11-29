@@ -1132,6 +1132,29 @@ flowchart TD
 - 图片上传（`/mini-program/hazards/images`）与网页端共用同一套存储与去重规则，附件管理按两张关联表统计引用次数。
 - 隐患类型与责任单位只在小程序里选择，维护仍在网页端。
 
+### 工作管理（任务列表与编辑）
+
+```mermaid
+flowchart TD
+    A["首页「工作管理」入口"] --> B{"work:read"}
+    B -- "无" --> B1["不展示入口"]
+    B -- "有" --> C["任务列表<br/>开始时间倒序，没有开始时间的排最后"]
+    C --> D["筛选面板：标签（多选，命中任意一个）、完成状态（未完成 / 已完成）"]
+    C --> E["点开详情：任务名、步骤、起止时间、责任人、完成度、备注、标签、图片"]
+    E --> F{"work:write"}
+    F -- "有" --> G["编辑页：改字段 / 进度 / 标签 / 图片"]
+    F -- "无" --> H["只读，不显示编辑入口"]
+    G --> I["PATCH 带 version，冲突提示刷新"]
+    G --> J["删除带 If-Match 头"]
+```
+
+- 分包 `packages/work` 三个页面：列表（`work-tasks`）、详情（`work-task-detail`）、新增 / 编辑（`work-task-form`，同一个页面按有无 `id` 区分模式）；列表页底部 FAB 只在 `work:write` 时出现。
+- 接口是管理端能力的**薄适配**：`/mini-program/work-tasks`（列表 / 新增）、`/mini-program/work-tasks/{task_id}`（详情 / 编辑 / 删除）、`/mini-program/work-task-tags`（标签候选）、`/mini-program/work-tasks/images`（图片上传）全部直接调用 `internal/service/work`，与管理端 `/work-tasks*` 同一套 SQL 与校验，没有第二条实现。
+- 筛选口径与网页端一致：关键字跨任务名 / 步骤 / 责任人 / 备注 / 标签，`tags` 以英文逗号串传、命中任意一个即可，完成状态以 `progress >= 100` 判定；标签候选与列表刷新共用 `utils/request.js` 的短时缓存，写操作成功后按前缀失效。
+- 图片上传与网页端、隐患共用同一套存储与去重规则；编辑页把已上传图片按 `image_ids` 随任务整体提交，保存前禁用在途上传，避免漏图。
+- 权限位：读走 `work:read`，写（新增 / 编辑 / 删除 / 上传图片）走 `work:write`；小程序端 `utils/features.js` 的入口表用 `workTasks: 'work:read'`，写按钮与编辑页按 `work:write` 显示，深链进入无写权限时退回详情页。
+- 列表页不提供分享（分享入口收口在详情页），但旧分享链接的 `keyword` / `tags` / `status` 仍按白名单解析并回填；未注册用户经 `redirect` 绑定后回到同一份筛选结果。
+
 ### 弱网自动重试与鉴权失效的静默重登（`utils/request.js`）
 
 请求统一走 `utils/request.js`：单次 `timeout` 30s，瞬时失败自动重放，策略与网页端 `web/src/api/retry.ts` 同一套参数。
@@ -1170,12 +1193,13 @@ flowchart LR
     U["登录会话：app_user.permissions"] --> R1["warehouse:read → 二级库 Pro 入口（库存 / 出入库记录）"]
     U --> R1b["lite:read → 二级库 Lite 入口（Excel 只读台账）"]
     U --> R2["purchase:read → 申购计划 / 记录"]
-    U --> R3["huaxing:read / ledger:read / hazard:read → 对应入口"]
+    U --> R3["huaxing:read / ledger:read / hazard:read / work:read → 对应入口"]
     U --> W1["warehouse:write → 扫到物资码进入出库确认"]
     U --> W2["hazard:write → 登记隐患、更新整改状态"]
+    U --> W3["work:write → 新增 / 编辑 / 删除工作任务"]
 ```
 
-功能是否展示与可写**只看权限位**：入口按对应模块的 `:read` 权限显示，写操作（出库、隐患登记 / 整改）按 `:write` 权限显示；首页「扫一扫」是例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。管理端与小程序端共用同一套权限，不再有 `*_mode` 功能开关，也没有公开运行模式端点。二级库 Pro 与二级库 Lite 是两套独立权限，**同时持有时首页两个入口都展示、两套数据都能进**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`utils/features.js` 的 `resolveInventorySource`；没带 `source` 的旧链接按权限兜底优先 Pro），页面标题随数据源切换。出入库记录是 Pro 能力，入口挂在 Pro 库存页顶部操作条；扫码入库不放在库存页，入口在二级库管理页（`pages/stock-materials`，`warehouse:write` 可见）；Pro 列表卡左上角展示该物资的首次入库时间（`/mini-program/inventory` 的 `first_inbound_at`，取最早一笔入库流水、排除冲销来源）。权限来自登录会话返回的 `permissions`（后端按位展开），后端数据接口按同一权限位鉴权。
+功能是否展示与可写**只看权限位**：入口按对应模块的 `:read` 权限显示，写操作（出库、隐患登记 / 整改、工作任务维护）按 `:write` 权限显示；首页「扫一扫」是例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。管理端与小程序端共用同一套权限，不再有 `*_mode` 功能开关，也没有公开运行模式端点。二级库 Pro 与二级库 Lite 是两套独立权限，**同时持有时首页两个入口都展示、两套数据都能进**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`utils/features.js` 的 `resolveInventorySource`；没带 `source` 的旧链接按权限兜底优先 Pro），页面标题随数据源切换。出入库记录是 Pro 能力，入口挂在 Pro 库存页顶部操作条；扫码入库不放在库存页，入口在二级库管理页（`pages/stock-materials`，`warehouse:write` 可见）；Pro 列表卡左上角展示该物资的首次入库时间（`/mini-program/inventory` 的 `first_inbound_at`，取最早一笔入库流水、排除冲销来源）。权限来自登录会话返回的 `permissions`（后端按位展开），后端数据接口按同一权限位鉴权。
 
 ### 构建与上传
 

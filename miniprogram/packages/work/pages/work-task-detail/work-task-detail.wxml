@@ -1,0 +1,108 @@
+<app-navbar title="{{i18n.workDetailTitle}}" />
+<view class="page-shell work-detail-page">
+  <view wx:if="{{loading}}" class="detail-state">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingWorkDetail}}" />
+  </view>
+  <view wx:elif="{{failed}}" class="detail-state failed-state">
+    <t-empty icon="error-circle" description="{{i18n.workDetailFailed}}" />
+    <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
+  </view>
+  <block wx:elif="{{task}}">
+    <view class="summary-card">
+      <view class="summary-topline">
+        <view class="summary-date">{{task.start_label}}</view>
+        <view class="summary-tags">
+          <t-tag theme="{{task.done ? 'success' : 'warning'}}" variant="light" size="small">
+            {{task.done ? i18n.workStatusDone : i18n.workStatusDoing}}
+          </t-tag>
+        </view>
+      </view>
+      <view class="summary-name">{{task.name}}</view>
+      <view class="summary-footer">
+        <view class="summary-progress">
+          <view class="summary-label">{{i18n.workProgressLabel}}</view>
+          <view class="progress-row">
+            <view class="progress-track">
+              <view class="progress-fill {{task.done ? 'progress-fill-done' : ''}}" style="width: {{task.progress}}%"></view>
+            </view>
+            <view class="progress-value">{{task.progress_label}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.workInfo}}</view></view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.workStepsLabel}}</view>
+          <view class="detail-value"><copy-text value="{{task.steps_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.workStartDateLabel}}</view>
+          <view class="detail-value"><copy-text value="{{task.start_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.workEndDateLabel}}</view>
+          <view class="detail-value"><copy-text value="{{task.end_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.workOwnerLabel}}</view>
+          <view class="detail-value"><copy-text value="{{task.owner_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.workRemarkLabel}}</view>
+          <view class="detail-value"><copy-text value="{{task.remark_label}}" /></view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.workTagsLabel}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view wx:if="{{task.tags.length}}" class="tag-list">
+        <t-tag
+          wx:for="{{task.tags}}"
+          wx:key="*this"
+          class="work-tag"
+          theme="primary"
+          variant="light"
+          size="small"
+        ><text user-select="{{true}}">{{item}}</text></t-tag>
+      </view>
+      <view wx:else class="empty-hint">{{i18n.workNoTags}}</view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.workImagesLabel}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view wx:if="{{task.images.length}}" class="image-grid">
+        <view
+          wx:for="{{task.images}}"
+          wx:key="id"
+          class="image-item"
+          data-index="{{index}}"
+          bind:tap="previewImage"
+        >
+          <image class="work-image" src="{{item.preview_url}}" mode="aspectFill" lazy-load webp />
+        </view>
+      </view>
+      <view wx:else class="empty-hint">{{i18n.workNoImages}}</view>
+    </view>
+
+    <t-button
+      wx:if="{{canWrite}}"
+      class="edit-action"
+      theme="primary"
+      size="small"
+      block
+      bind:tap="goEdit"
+    >{{i18n.workEditTitle}}</t-button>
+  </block>
+  <t-toast id="work-task-detail-toast" />
+</view>

@@ -104,7 +104,7 @@
         <view class="action-description">{{i18n.materialCodesDescription}}</view>
       </view>
 
-      <!-- 台账与隐患：查看类入口。 -->
+      <!-- 台账、隐患与工作管理：查看类入口。 -->
       <view wx:if="{{entryVisible.ledger}}" class="action-card" hover-class="action-card-active" bind:tap="openLedger">
         <view class="action-head">
           <view class="action-icon"><t-icon name="folder" size="38rpx" /></view>
@@ -119,6 +119,14 @@
           <view class="action-title">{{i18n.hazardsTitle}}</view>
         </view>
         <view class="action-description">{{i18n.hazardsDescription}}</view>
+      </view>
+
+      <view wx:if="{{entryVisible.workTasks}}" class="action-card" hover-class="action-card-active" bind:tap="openWorkTasks">
+        <view class="action-head">
+          <view class="action-icon"><t-icon name="calendar" size="38rpx" /></view>
+          <view class="action-title">{{i18n.workTasksTitle}}</view>
+        </view>
+        <view class="action-description">{{i18n.workTasksDescription}}</view>
       </view>
 
       <!-- 现场工具：水印相机不按权限隐藏，固定在功能列表末尾。 -->

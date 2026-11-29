@@ -1,0 +1,202 @@
+.work-form-page {
+  padding: 24rpx;
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.detail-state {
+  display: flex;
+  min-height: 420rpx;
+  align-items: center;
+  justify-content: center;
+}
+
+.form-card {
+  padding-bottom: 28rpx;
+}
+
+.field-block {
+  padding: 0 32rpx;
+  margin-top: 24rpx;
+}
+
+.field-block .field-label {
+  width: auto;
+  margin-bottom: 12rpx;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 22rpx 32rpx;
+  border-bottom: 2rpx solid var(--app-divider);
+}
+
+.field-label {
+  margin-bottom: 12rpx;
+  color: var(--app-text-secondary);
+  font-size: 26rpx;
+}
+
+.field-row .field-label {
+  flex: none;
+  width: 180rpx;
+  margin-bottom: 0;
+}
+
+.field-picker {
+  flex: 1;
+  min-width: 0;
+}
+
+.field-value {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8rpx;
+  min-width: 0;
+  color: var(--app-text);
+  font-size: 26rpx;
+}
+
+.field-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-placeholder {
+  color: var(--app-text-placeholder);
+}
+
+.progress-control {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+}
+
+.progress-control t-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+.progress-value {
+  flex: none;
+  color: var(--app-text-secondary);
+  font-size: 26rpx;
+  font-variant-numeric: tabular-nums;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12rpx;
+  padding: 0 32rpx;
+}
+
+.tag-chip {
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 8rpx 18rpx;
+  border: 2rpx solid var(--app-brand-border);
+  border-radius: 999rpx;
+  background: var(--app-brand-soft);
+  color: var(--app-brand-text);
+  font-size: 23rpx;
+}
+
+.tag-chip-option {
+  border-color: var(--app-card-border);
+  background: var(--app-control-surface);
+  color: var(--app-text-secondary);
+}
+
+.tag-chip-selected {
+  border-color: var(--app-brand);
+  background: var(--app-brand-soft-active);
+  color: var(--app-brand-text);
+}
+
+.tag-input-row {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 24rpx 32rpx 0;
+}
+
+.tag-input-row t-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.tag-add {
+  flex: none;
+}
+
+.tag-source {
+  margin-top: 24rpx;
+}
+
+.tag-source .field-label {
+  margin-bottom: 12rpx;
+  padding: 0 32rpx;
+}
+
+.image-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+  padding: 0 32rpx;
+}
+
+.image-item {
+  position: relative;
+  height: 192rpx;
+  overflow: hidden;
+  border-radius: 18rpx;
+  background: var(--app-bg);
+}
+
+.work-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.image-remove {
+  position: absolute;
+  top: 8rpx;
+  right: 8rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+  background: var(--app-scrim);
+  color: var(--app-on-brand);
+}
+
+.add-image {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6rpx;
+  border: 2rpx dashed var(--app-border-strong);
+  color: var(--app-text-muted);
+}
+
+.add-image-text {
+  font-size: 22rpx;
+}
+
+.submit-action {
+  margin-top: 32rpx;
+}
+
+.delete-action {
+  margin-top: 20rpx;
+}
