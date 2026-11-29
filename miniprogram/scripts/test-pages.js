@@ -97,6 +97,7 @@ const appGlobalData = {
         'ledger:read',
         'hazard:read',
         'hazard:write',
+        'work:read',
       ],
     },
     registration_disabled: false,
@@ -114,6 +115,7 @@ const appGlobalData = {
       'ledger:read',
       'hazard:read',
       'hazard:write',
+      'work:read',
     ],
   },
   pendingMaterialUuid: '',
@@ -528,6 +530,44 @@ async function run() {
   assert(page.data.filters.status === '', 'invalid shared status must be dropped');
   assert(page.data.filters.overdue === '', 'invalid overdue must be dropped');
 
+  // ===== 工作管理页：标签多选 + 完成状态单选 + 分享值回填 =====
+  global.__cachedResponse = ['11月第一周', '安全'];
+  requests.length = 0;
+  page = await mountPage('packages/work/pages/work-tasks/work-tasks.js', {
+    status: '已完成',
+    tags: '安全,重点工作',
+    keyword: '空压机',
+  });
+  assertSections(page, 'work-tasks');
+  assert(page.data.filters.status === '已完成', 'shared work status applied');
+  assert(
+    JSON.stringify(page.data.filters.tags) === JSON.stringify(['安全', '重点工作']),
+    'shared work tags applied',
+  );
+  assert(page.data.keyword === '空压机', 'shared keyword applied');
+  const tagSection = page.data.filterSections.find((section) => section.key === 'tags');
+  assert(tagSection && tagSection.kind === 'multi', 'work tags must render as a multi section');
+  assert(
+    tagSection.options.some((option) => option.value === '重点工作'),
+    'shared tags missing from candidates must be appended',
+  );
+  const workRequest = requests.find((item) => item.url === '/mini-program/work-tasks');
+  assert(workRequest, 'work-tasks request missing');
+  assert(workRequest.data.status === '已完成', 'work status must be sent');
+  assert(workRequest.data.tags === '安全,重点工作', 'work tags must be comma joined');
+  assert(workRequest.data.keyword === '空压机', 'work keyword must be sent');
+  // 面板改筛选：清空状态、只留一个标签 → 状态不再出现在参数里
+  requests.length = 0;
+  page.onFilterChange({ detail: { values: { status: '', tags: ['安全'] } } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const workFiltered = requests.find((item) => item.url === '/mini-program/work-tasks');
+  assert(workFiltered, 'work-tasks refetch missing');
+  assert(workFiltered.data.status === undefined, 'empty work status must be omitted');
+  assert(workFiltered.data.tags === '安全', 'single work tag must be sent');
+  // 非法分享状态被忽略
+  page = await mountPage('packages/work/pages/work-tasks/work-tasks.js', { status: '不存在的状态' });
+  assert(page.data.filters.status === '', 'invalid shared work status must be dropped');
+
   // ===== 库存页：固定三档 + 精简模式无分区 =====
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/inventory/inventory.js', { stockStatus: 'out_of_stock' });
@@ -785,11 +825,19 @@ async function run() {
     home.data.scanDescription === i18n.t('scanDescription'),
     'outbound permission must keep the outbound scan description',
   );
+  // 工作管理入口：持有 work:read 时展示，点击进入分包列表页。
+  assert(home.data.entryVisible.workTasks === true, 'work:read must show the work tasks entry');
 
   const originalScanCode = global.wx.scanCode;
   const originalHomeNavigate = global.wx.navigateTo;
   const navigatedTo = [];
   global.wx.navigateTo = (options) => navigatedTo.push(options.url);
+
+  home.openWorkTasks();
+  assert(
+    navigatedTo.pop() === '/packages/work/pages/work-tasks/work-tasks',
+    'the work entry must open the work tasks subpackage page',
+  );
 
   // 物资码：有出库写权限时进入出库确认页
   global.wx.scanCode = ({ success }) =>
@@ -834,6 +882,10 @@ async function run() {
   assert(
     liteHome.data.entryVisible.inventoryLite === true && liteHome.data.entryVisible.inventoryPro === false,
     'lite-only users must see only the Lite warehouse entry',
+  );
+  assert(
+    liteHome.data.entryVisible.workTasks === false,
+    'users without work:read must not see the work tasks entry',
   );
   assert(
     liteHome.data.scanDescription === i18n.t('scanDescriptionGeneric'),

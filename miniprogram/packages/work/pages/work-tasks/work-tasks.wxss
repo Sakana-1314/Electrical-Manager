@@ -1,0 +1,50 @@
+/* 卡片骨架、分割线与箭头由 app.wxss 的 .list-card 通用件承担，这里只保留本页的列宽与进度条。 */
+.work-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.progress-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.date-item {
+  flex: none;
+  min-width: 170rpx;
+}
+
+/* 完成度：细进度条 + 百分比（与网页端表格的进度列同一读法）。 */
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 8rpx;
+}
+
+.progress-track {
+  flex: 1;
+  min-width: 0;
+  height: 10rpx;
+  overflow: hidden;
+  border-radius: 6rpx;
+  background: var(--app-bg);
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 6rpx;
+  background: var(--app-brand);
+}
+
+.progress-fill-done {
+  background: var(--app-status-success);
+}
+
+.progress-value {
+  flex: none;
+  color: var(--app-text-subtle);
+  font-size: 22rpx;
+  font-variant-numeric: tabular-nums;
+}

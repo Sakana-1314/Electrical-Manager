@@ -55,6 +55,11 @@ function canWriteHazards() {
   return hasPermission('hazard:write');
 }
 
+/** 工作管理写操作（新增 / 编辑 / 删除任务）：用户持有工作管理写权限位。 */
+function canWriteWorkTasks() {
+  return hasPermission('work:write');
+}
+
 /** 各功能入口对应的读权限键：入口是否展示只看权限位。 */
 const ENTRY_PERMISSION = {
   inventoryPro: 'warehouse:read',
@@ -64,6 +69,7 @@ const ENTRY_PERMISSION = {
   purchaseRecords: 'purchase:read',
   ledger: 'ledger:read',
   hazards: 'hazard:read',
+  workTasks: 'work:read',
   materialCodes: 'purchase:read',
 };
 
@@ -81,4 +87,5 @@ module.exports = {
   canOutbound,
   canManageStock,
   canWriteHazards,
+  canWriteWorkTasks,
 };

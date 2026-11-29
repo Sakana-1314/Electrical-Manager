@@ -1,0 +1,12 @@
+{
+  "navigationBarTitleText": "任务详情",
+  "usingComponents": {
+    "app-navbar": "/components/app-navbar/app-navbar",
+    "copy-text": "/components/copy-text/copy-text",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-empty": "tdesign-miniprogram/empty/empty",
+    "t-loading": "tdesign-miniprogram/loading/loading",
+    "t-tag": "tdesign-miniprogram/tag/tag",
+    "t-toast": "tdesign-miniprogram/toast/toast"
+  }
+}

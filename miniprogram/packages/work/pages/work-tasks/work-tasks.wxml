@@ -1,0 +1,93 @@
+<app-navbar title="{{i18n.workTasksTitle}}" />
+<view class="page-shell list-page">
+  <view class="list-tools">
+    <filter-panel
+      keyword="{{keyword}}"
+      placeholder="{{i18n.workSearchPlaceholder}}"
+      sections="{{filterSections}}"
+      active="{{filters}}"
+      options-failed="{{optionsFailed}}"
+      bind:retryoptions="onRetryOptions"
+      field-defs="{{fieldDefs}}"
+      field-values="{{fieldValues}}"
+      bind:search="onSearchChange"
+      bind:change="onFilterChange"
+    />
+  </view>
+
+  <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+
+  <view wx:if="{{loading && !items.length}}" class="state-panel">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingWorkTasks}}" />
+  </view>
+
+  <view wx:elif="{{!items.length}}" class="state-panel empty-panel">
+    <t-empty
+      icon="file"
+      description="{{keyword || filtered ? i18n.workTasksEmptyFiltered : i18n.workTasksEmpty}}"
+    />
+  </view>
+
+  <view wx:else class="work-list">
+    <view
+      wx:for="{{items}}"
+      wx:key="id"
+      class="list-card"
+      hover-class="list-card-active"
+      data-id="{{item.id}}"
+      bind:tap="goDetail"
+    >
+      <view class="card-topline">
+        <view class="card-date">{{item.start_label || item.end_label}}</view>
+        <view class="topline-right">
+          <t-tag theme="{{item.done ? 'success' : 'warning'}}" variant="light" size="small">
+            {{item.done ? i18n.workStatusDone : i18n.workStatusDoing}}
+          </t-tag>
+        </view>
+      </view>
+      <view class="card-heading">
+        <view class="material-name">{{item.name}}</view>
+      </view>
+      <view wx:if="{{item.owner_label}}" class="material-spec">{{item.owner_label}}</view>
+      <view class="card-divider"></view>
+      <view class="card-meta">
+        <view class="meta-item progress-item">
+          <view class="meta-label">{{i18n.workProgressLabel}}</view>
+          <view class="progress-row">
+            <view class="progress-track">
+              <view class="progress-fill {{item.done ? 'progress-fill-done' : ''}}" style="width: {{item.progress}}%"></view>
+            </view>
+            <view class="progress-value">{{item.progress_label}}</view>
+          </view>
+        </view>
+        <view class="meta-item date-item">
+          <view class="meta-label">{{i18n.workEndDateLabel}}</view>
+          <view class="meta-value">{{item.end_label}}</view>
+        </view>
+        <t-icon class="card-arrow" name="chevron-right" size="36rpx" />
+      </view>
+    </view>
+  </view>
+
+  <view wx:if="{{loadingMore}}" class="load-more">
+    <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
+  </view>
+  <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+
+  <t-fab
+    wx:if="{{canWrite}}"
+    icon="add"
+    text="{{i18n.workCreateAction}}"
+    bind:click="goCreate"
+  />
+
+  <t-toast id="work-tasks-toast" />
+  <button
+    wx:if="{{backTopVisible}}"
+    class="back-top-fab"
+    aria-label="{{i18n.backToTop}}"
+    bind:tap="scrollToTop"
+  >
+    <t-icon name="backtop" size="52rpx" />
+  </button>
+</view>

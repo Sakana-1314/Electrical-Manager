@@ -72,6 +72,15 @@ func Register(r *web.Router) {
 	g.POST("/hazards", createHazard, user, readPerm(domain.PermHazardWrite))
 	g.GET("/hazards/{hazard_id}", hazardDetail, user, readPerm(domain.PermHazardRead))
 	g.PATCH("/hazards/{hazard_id}", updateHazard, user, readPerm(domain.PermHazardWrite))
+	// 工作管理：与网页端 /work-tasks 同一套服务逻辑，读取按 work:read、写操作按 work:write。
+	// 静态子路径（work-task-tags / work-tasks/images）先于 /work-tasks/{task_id}。
+	g.GET("/work-tasks", workTasks, user, readPerm(domain.PermWorkRead))
+	g.GET("/work-task-tags", workTaskTags, user, readPerm(domain.PermWorkRead))
+	g.POST("/work-tasks/images", uploadWorkImage, user, readPerm(domain.PermWorkWrite))
+	g.GET("/work-tasks/{task_id}", workTaskDetail, user, readPerm(domain.PermWorkRead))
+	g.POST("/work-tasks", createWorkTask, user, readPerm(domain.PermWorkWrite))
+	g.PATCH("/work-tasks/{task_id}", updateWorkTask, user, readPerm(domain.PermWorkWrite))
+	g.DELETE("/work-tasks/{task_id}", deleteWorkTask, user, readPerm(domain.PermWorkWrite))
 
 	if os.Getenv("APP_TEST_HOOKS") == "1" {
 		// 测试钩子：把微信接口改投到本地桩服务（{"base_url": ""} 恢复），同时清空 access_token / 小程序码缓存。
