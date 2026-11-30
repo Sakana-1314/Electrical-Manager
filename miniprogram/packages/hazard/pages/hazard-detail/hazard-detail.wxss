@@ -10,48 +10,7 @@
   min-height: 360rpx;
 }
 
-.summary-card {
-  background: var(--app-brand-strong-gradient);
-}
-
-.summary-topline {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.summary-date {
-  color: var(--app-on-brand-soft);
-  font-size: 24rpx;
-}
-
-.summary-tags {
-  display: flex;
-  align-items: center;
-  gap: 8rpx;
-  margin-left: auto;
-}
-
-.summary-description {
-  margin-top: 14rpx;
-  color: var(--app-on-brand);
-  font-size: 34rpx;
-  font-weight: 650;
-  line-height: 1.45;
-}
-
-.summary-meta {
-  display: flex;
-  align-items: center;
-  gap: 12rpx;
-  margin-top: 16rpx;
-}
-
-.summary-type {
-  color: var(--app-on-brand-soft);
-  font-size: 24rpx;
-}
-
+/* 顶部头图由 app.wxss 的 .detail-hero 公共件承担，本页只保留下方分组卡片样式。 */
 .detail-list {
   display: flex;
   flex-direction: column;

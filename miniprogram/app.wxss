@@ -32,6 +32,9 @@ page, .page {
   --app-brand-text: var(--td-text-color-brand);
   --app-brand-icon: var(--td-brand-color);
   --app-brand-strong-gradient: var(--td-brand-strong-gradient);
+  --app-hero-glow-a: var(--td-hero-glow-a);
+  --app-hero-glow-b: var(--td-hero-glow-b);
+  --app-hero-sheen: var(--td-hero-sheen);
   --app-on-brand: var(--td-text-color-anti);
   --app-on-brand-soft: var(--td-font-white-1);
   --app-on-brand-line: var(--td-font-white-4);
@@ -136,6 +139,248 @@ page {
   color: var(--app-text-muted);
   font-size: 26rpx;
   line-height: 1.6;
+}
+
+/* ===== 顶部头图：首页品牌头图与各详情页摘要卡共用同一套底座 =====
+ * 品牌蓝渐变 + 左上柔光 + 28rpx 圆角 + 统一留白；首页只在此之上叠加轨道装饰与品牌文案。
+ * 结构：顶栏（日期 / 单号 + 状态标签）→ 标题 → 型号 / 说明 → 分割线 → 数据区。
+ * 头图只承载摘要，不做点击复制：虚线下划线只用于下方分组卡片里的字段值。 */
+.detail-hero {
+  position: relative;
+  z-index: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 18rpx;
+  padding: 30rpx;
+  border-radius: 28rpx;
+  background:
+    radial-gradient(circle at 14% 12%, var(--app-on-brand-glow), transparent 25%),
+    var(--app-brand-strong-gradient);
+  box-shadow: 0 18rpx 44rpx var(--app-brand-strong-shadow-color);
+  color: var(--app-on-brand);
+}
+
+/* 头图光影：两片柔光在卡内缓慢漂移，另有一道斜向高光周期性扫过。
+ * 伪元素放在负 z-index（.detail-hero 的 z-index: 0 已建立层叠上下文），压在内容下方；
+ * 只动 transform / opacity，交给合成层，避免滚动时反复重排。 */
+.detail-hero::before,
+.detail-hero::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.detail-hero::before {
+  top: -70%;
+  left: -25%;
+  width: 95%;
+  height: 190%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 26% 32%, var(--app-hero-glow-a) 0%, transparent 58%),
+    radial-gradient(circle at 78% 72%, var(--app-hero-glow-b) 0%, transparent 62%);
+  animation: hero-glow-drift 15s ease-in-out infinite alternate;
+}
+
+.detail-hero::after {
+  top: -60%;
+  left: -45%;
+  width: 35%;
+  height: 220%;
+  background: linear-gradient(90deg, transparent 0%, var(--app-hero-sheen) 50%, transparent 100%);
+  transform: rotate(10deg);
+  animation: hero-sheen-sweep 9s ease-in-out infinite;
+}
+
+@keyframes hero-glow-drift {
+  0% {
+    transform: translate3d(-8%, -4%, 0) scale(1);
+    opacity: .65;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(18%, 10%, 0) scale(1.25);
+    opacity: .8;
+  }
+}
+
+@keyframes hero-sheen-sweep {
+  0% {
+    transform: translate3d(-160%, 0, 0) rotate(10deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: .9;
+  }
+  55% {
+    transform: translate3d(380%, 0, 0) rotate(10deg);
+    opacity: .55;
+  }
+  100% {
+    transform: translate3d(380%, 0, 0) rotate(10deg);
+    opacity: 0;
+  }
+}
+
+/* 系统开启「减少动态效果」时保留静态渐变，不再漂移/扫光。 */
+@media (prefers-reduced-motion: reduce) {
+  .detail-hero::before,
+  .detail-hero::after {
+    animation: none;
+  }
+}
+
+/* 顶栏：左侧日期 / 单号，右侧状态标签。 */
+.detail-hero-topline {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.detail-hero-date {
+  color: var(--app-on-brand-soft);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.detail-hero-tags {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-left: auto;
+}
+
+/* 标题 / 型号：标题独占一行，型号折行。 */
+.detail-hero-title {
+  margin: 0;
+  font-size: 36rpx;
+  font-weight: 650;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.detail-hero-title-spaced {
+  margin-top: 14rpx;
+}
+
+.detail-hero-subtitle {
+  margin-top: 10rpx;
+  color: var(--app-on-brand-soft);
+  font-size: 26rpx;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+/* 标题与状态标签同一行（申购计划 / 申购记录 / 物资摘要卡）。 */
+.detail-hero-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+}
+
+.detail-hero-heading .detail-hero-title {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 数据区：标签在上、数值在下，左右两块底部对齐。
+ * 数量用 detail-hero-emphasis 强调；单位跟在数值后用小字。 */
+.detail-hero-footer {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20rpx;
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 2rpx solid var(--app-on-brand-line);
+}
+
+.detail-hero-block {
+  flex: 1;
+  min-width: 0;
+}
+
+.detail-hero-block-end {
+  text-align: right;
+}
+
+.detail-hero-label {
+  color: var(--app-on-brand-soft);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.detail-hero-value {
+  margin-top: 4rpx;
+  font-size: 28rpx;
+  font-weight: 550;
+  line-height: 1.3;
+  word-break: break-all;
+}
+
+.detail-hero-emphasis {
+  margin-top: 4rpx;
+  font-size: 48rpx;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.detail-hero-unit {
+  margin-left: 8rpx;
+  color: var(--app-on-brand-soft);
+  font-size: 26rpx;
+  font-weight: 550;
+}
+
+/* 隐患等级 / 类型这类补充信息。 */
+.detail-hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 16rpx;
+}
+
+.detail-hero-note {
+  color: var(--app-on-brand-soft);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+/* 头图内的完成度：半透明白轨道 + 白色填充（已完成转绿）。 */
+.detail-hero-progress {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 10rpx;
+}
+
+.detail-hero-track {
+  flex: 1;
+  min-width: 0;
+  height: 12rpx;
+  overflow: hidden;
+  border-radius: 6rpx;
+  background: var(--app-on-brand-line);
+}
+
+.detail-hero-fill {
+  height: 100%;
+  border-radius: 6rpx;
+  background: var(--app-on-brand);
+}
+
+.detail-hero-fill-done {
+  background: var(--app-status-success);
+}
+
+.detail-hero-progress-value {
+  flex: none;
+  color: var(--app-on-brand-soft);
+  font-size: 24rpx;
+  font-variant-numeric: tabular-nums;
 }
 
 .section-card {

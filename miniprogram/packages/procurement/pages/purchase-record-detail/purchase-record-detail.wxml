@@ -8,20 +8,22 @@
     <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
   </view>
   <block wx:elif="{{record}}">
-    <view class="plan-summary-card">
-      <view class="summary-heading">
-        <view class="plan-name"><copy-text value="{{record.material_name}}" /></view>
-        <t-tag theme="{{record.status_theme}}" variant="light" size="small">{{record.status}}</t-tag>
-      </view>
-      <view class="plan-spec"><copy-text value="{{record.model_spec}}" /></view>
-      <view class="summary-footer">
-        <view>
-          <view class="summary-label">{{i18n.planDate}}</view>
-          <view class="summary-date"><copy-text value="{{record.plan_date_label}}" /></view>
+    <view class="detail-hero">
+      <view class="detail-hero-heading">
+        <view class="detail-hero-title">{{record.material_name}}</view>
+        <view class="detail-hero-tags">
+          <t-tag theme="{{record.status_theme}}" variant="light" size="small">{{record.status}}</t-tag>
         </view>
-        <view class="quantity-block">
-          <view class="summary-label">{{i18n.purchaseQuantity}}</view>
-          <view class="quantity-value"><copy-text value="{{record.quantity_label}}" /></view>
+      </view>
+      <view wx:if="{{record.model_spec}}" class="detail-hero-subtitle">{{record.model_spec}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.planDate}}</view>
+          <view class="detail-hero-value">{{record.plan_date_label}}</view>
+        </view>
+        <view class="detail-hero-block detail-hero-block-end">
+          <view class="detail-hero-label">{{i18n.purchaseQuantity}}</view>
+          <view class="detail-hero-emphasis">{{record.quantity_label}}</view>
         </view>
       </view>
     </view>

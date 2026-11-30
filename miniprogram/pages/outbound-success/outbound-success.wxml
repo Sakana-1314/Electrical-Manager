@@ -12,19 +12,19 @@
     />
   </view>
 
-  <view wx:if="{{result}}" class="material-card">
-    <view class="summary-heading">
-      <view class="material-name"><copy-text value="{{result.material_name}}" /></view>
+  <view wx:if="{{result}}" class="detail-hero">
+    <view class="detail-hero-heading">
+      <view class="detail-hero-title">{{result.material_name}}</view>
     </view>
-    <view class="material-spec"><copy-text value="{{result.model_spec}}" /></view>
-    <view class="stock-block">
-      <view>
-        <view class="stock-label">{{i18n.outboundQuantity}}</view>
-        <view class="quantity-value"><text user-select="{{true}}">{{result.quantity}}<text class="quantity-unit">{{result.unit_name}}</text></text></view>
+    <view wx:if="{{result.model_spec}}" class="detail-hero-subtitle">{{result.model_spec}}</view>
+    <view class="detail-hero-footer">
+      <view class="detail-hero-block">
+        <view class="detail-hero-label">{{i18n.outboundQuantity}}</view>
+        <view class="detail-hero-emphasis">{{result.quantity}}<text class="detail-hero-unit">{{result.unit_name}}</text></view>
       </view>
-      <view class="after-block">
-        <view class="stock-label">{{i18n.remainingStock}}</view>
-        <view class="after-value"><copy-text value="{{result.after_qty}} {{result.unit_name}}" /></view>
+      <view class="detail-hero-block detail-hero-block-end">
+        <view class="detail-hero-label">{{i18n.remainingStock}}</view>
+        <view class="detail-hero-value">{{result.after_qty}} {{result.unit_name}}</view>
       </view>
     </view>
   </view>

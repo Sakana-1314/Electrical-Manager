@@ -1,6 +1,6 @@
 <app-navbar title="{{i18n.bindTitle}}" back="{{false}}" />
 <view class="page-shell profile-page">
-  <view class="brand-panel">
+  <view class="detail-hero brand-panel">
     <view class="brand-orbit brand-orbit-large"></view>
     <view class="brand-orbit brand-orbit-small"></view>
     <view class="brand-content">

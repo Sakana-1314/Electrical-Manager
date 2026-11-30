@@ -1,17 +1,17 @@
 <view wx:if="{{displayMaterial}}" class="material-summary-card">
   <view class="summary-heading">
-    <view class="material-name"><copy-text value="{{displayMaterial.name}}" /></view>
+    <view class="material-name">{{displayMaterial.name}}</view>
     <t-tag theme="{{displayMaterial.stock_status_theme}}" variant="light">
       {{displayMaterial.stock_status_label}}
     </t-tag>
   </view>
-  <view class="material-spec"><copy-text value="{{displayMaterial.model_spec}}" /></view>
+  <view wx:if="{{displayMaterial.model_spec}}" class="material-spec">{{displayMaterial.model_spec}}</view>
   <view class="stock-block">
     <view>
       <view class="stock-label">{{i18n.currentStock}}</view>
-      <view class="stock-number"><copy-text value="{{displayMaterial.current_qty}}" /></view>
+      <view class="stock-number">{{displayMaterial.current_qty}}</view>
     </view>
-    <view class="stock-unit"><copy-text value="{{displayMaterial.unit_name}}" /></view>
+    <view class="stock-unit">{{displayMaterial.unit_name}}</view>
   </view>
-  <view wx:if="{{displayMaterial.minimum_stock_label}}" class="minimum-tip"><copy-text value="{{displayMaterial.minimum_stock_label}}" /></view>
+  <view wx:if="{{displayMaterial.minimum_stock_label}}" class="minimum-tip">{{displayMaterial.minimum_stock_label}}</view>
 </view>

@@ -9,10 +9,15 @@
   </view>
 
   <block wx:elif="{{detail}}">
-    <view class="summary-card">
-      <view class="summary-name"><copy-text value="{{detail.name}}" /></view>
-      <view wx:if="{{detail.model_spec}}" class="summary-spec"><copy-text value="{{detail.model_spec}}" /></view>
-      <view class="summary-code"><copy-text value="{{detail.material_code}}" /></view>
+    <view class="detail-hero">
+      <view class="detail-hero-title">{{detail.name}}</view>
+      <view wx:if="{{detail.model_spec}}" class="detail-hero-subtitle">{{detail.model_spec}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.materialCodeLabel}}</view>
+          <view class="detail-hero-value">{{detail.material_code}}</view>
+        </view>
+      </view>
     </view>
 
     <view class="section-card">

@@ -8,24 +8,24 @@
     <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
   </view>
   <block wx:elif="{{task}}">
-    <view class="summary-card">
-      <view class="summary-topline">
-        <view class="summary-date">{{task.start_label}}</view>
-        <view class="summary-tags">
+    <view class="detail-hero">
+      <view class="detail-hero-topline">
+        <view class="detail-hero-date">{{task.start_label}}</view>
+        <view class="detail-hero-tags">
           <t-tag theme="{{task.done ? 'success' : 'warning'}}" variant="light" size="small">
             {{task.done ? i18n.workStatusDone : i18n.workStatusDoing}}
           </t-tag>
         </view>
       </view>
-      <view class="summary-name">{{task.name}}</view>
-      <view class="summary-footer">
-        <view class="summary-progress">
-          <view class="summary-label">{{i18n.workProgressLabel}}</view>
-          <view class="progress-row">
-            <view class="progress-track">
-              <view class="progress-fill {{task.done ? 'progress-fill-done' : ''}}" style="width: {{task.progress}}%"></view>
+      <view class="detail-hero-title detail-hero-title-spaced">{{task.name}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.workProgressLabel}}</view>
+          <view class="detail-hero-progress">
+            <view class="detail-hero-track">
+              <view class="detail-hero-fill {{task.done ? 'detail-hero-fill-done' : ''}}" style="width: {{task.progress}}%"></view>
             </view>
-            <view class="progress-value">{{task.progress_label}}</view>
+            <view class="detail-hero-progress-value">{{task.progress_label}}</view>
           </view>
         </view>
       </view>

@@ -2,73 +2,7 @@
 .detail-state { display: flex; min-height: 72vh; align-items: center; justify-content: center; }
 .failed-state { flex-direction: column; gap: 24rpx; }
 
-.plan-summary-card {
-  margin-bottom: 18rpx;
-  padding: 28rpx 30rpx;
-  border-radius: 28rpx;
-  background: var(--app-brand-strong-gradient);
-  box-shadow: 0 18rpx 44rpx var(--app-brand-strong-shadow-color);
-  color: var(--app-on-brand);
-}
-
-.summary-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 24rpx;
-}
-
-.plan-name {
-  flex: 1;
-  min-width: 0;
-  font-size: 36rpx;
-  font-weight: 650;
-  line-height: 1.4;
-  word-break: break-all;
-}
-
-.plan-spec {
-  margin-top: 10rpx;
-  color: var(--app-on-brand-soft);
-  font-size: 26rpx;
-  line-height: 1.45;
-  word-break: break-all;
-}
-
-.summary-footer {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-top: 24rpx;
-  padding-top: 20rpx;
-  border-top: 2rpx solid var(--app-on-brand-line);
-}
-
-.summary-label {
-  color: var(--app-on-brand-soft);
-  font-size: 24rpx;
-}
-
-.summary-date {
-  margin-top: 4rpx;
-  font-size: 28rpx;
-  font-weight: 550;
-  line-height: 1.2;
-  color: var(--app-on-brand);
-}
-
-.quantity-block {
-  text-align: right;
-}
-
-.quantity-value {
-  margin-top: 4rpx;
-  font-size: 48rpx;
-  font-weight: 700;
-  line-height: 1.1;
-  color: var(--app-on-brand);
-}
-
+/* 顶部头图由 app.wxss 的 .detail-hero 公共件承担，本页只保留下方分组卡片样式。 */
 .detail-card { margin-bottom: 18rpx; }
 .detail-card .section-heading, .image-card .section-heading { display: flex; align-items: center; justify-content: space-between; padding: 18rpx 22rpx; }
 .detail-card .section-divider, .image-card .section-divider { margin: 0 22rpx; }
