@@ -2,19 +2,11 @@
   padding: 24rpx 24rpx calc(184rpx + env(safe-area-inset-bottom));
 }
 
-/* 品牌头图：与绑定页（pages/bind）同一套品牌面板语言，深色渐变 + 轨道装饰。
+/* 品牌头图：底座复用 app.wxss 的 .detail-hero（品牌蓝渐变 + 28rpx 圆角 + 统一阴影），
+ * 与各详情页摘要卡完全同一套；这里只补首页特有的轨道装饰与底部间距。
  * 只承载标题与身份入口，首屏先立住品牌，再往下铺扫一扫与功能入口。 */
-.brand-panel {
-  position: relative;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding: 34rpx 34rpx 36rpx;
-  border-radius: 32rpx;
-  background:
-    radial-gradient(circle at 14% 12%, var(--app-on-brand-glow), transparent 25%),
-    var(--app-brand-strong-gradient);
-  box-shadow: 0 20rpx 48rpx var(--app-brand-strong-shadow-color);
-  color: var(--app-on-brand);
+.detail-hero.brand-panel {
+  margin-bottom: 0;
 }
 
 .brand-top {

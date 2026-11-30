@@ -5,18 +5,18 @@
   </view>
 
   <block wx:elif="{{hazard}}">
-    <view class="section-card summary-card">
-      <view class="summary-topline">
-        <view class="summary-date"><copy-text value="{{hazard.date_label}}" /></view>
-        <view class="summary-tags">
+    <view class="detail-hero">
+      <view class="detail-hero-topline">
+        <view class="detail-hero-date">{{hazard.date_label}}</view>
+        <view class="detail-hero-tags">
           <t-tag wx:if="{{hazard.overdue}}" theme="danger" variant="light" size="small">{{i18n.hazardOverdue}}</t-tag>
           <t-tag theme="{{hazard.status_theme}}" variant="light" size="small">{{hazard.status}}</t-tag>
         </view>
       </view>
-      <view class="summary-description"><copy-text value="{{hazard.description}}" /></view>
-      <view class="summary-meta">
+      <view class="detail-hero-title detail-hero-title-spaced">{{hazard.description}}</view>
+      <view class="detail-hero-meta">
         <t-tag theme="{{hazard.level_theme}}" variant="light" size="small">{{hazard.level}}</t-tag>
-        <view class="summary-type"><copy-text value="{{hazard.type_label}}" /></view>
+        <view class="detail-hero-note">{{hazard.type_label}}</view>
       </view>
     </view>
 

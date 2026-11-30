@@ -8,17 +8,17 @@
     <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
   </view>
   <block wx:elif="{{record}}">
-    <view class="summary-card">
-      <view class="summary-name"><copy-text value="{{record.name}}" /></view>
-      <view class="summary-spec"><copy-text value="{{record.model_spec}}" /></view>
-      <view class="summary-footer">
-        <view>
-          <view class="summary-label">{{i18n.subitemNo}}</view>
-          <view class="summary-value"><copy-text value="{{record.subitem_no_label}}" /></view>
+    <view class="detail-hero">
+      <view class="detail-hero-title">{{record.name}}</view>
+      <view wx:if="{{record.model_spec}}" class="detail-hero-subtitle">{{record.model_spec}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.subitemNo}}</view>
+          <view class="detail-hero-value">{{record.subitem_no_label}}</view>
         </view>
-        <view class="quantity-block">
-          <view class="summary-label">{{i18n.quantityLabel}}</view>
-          <view class="quantity-value"><copy-text value="{{record.quantity_label}}" /></view>
+        <view class="detail-hero-block detail-hero-block-end">
+          <view class="detail-hero-label">{{i18n.quantityLabel}}</view>
+          <view class="detail-hero-emphasis">{{record.quantity_label}}</view>
         </view>
       </view>
     </view>

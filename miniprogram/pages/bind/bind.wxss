@@ -3,18 +3,10 @@
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
-.brand-panel {
-  position: relative;
-  overflow: hidden;
+/* 品牌面板：底座复用 app.wxss 的 .detail-hero，与首页头图、详情页摘要卡同一套。 */
+.detail-hero.brand-panel {
   min-height: 236rpx;
-  padding: 38rpx 36rpx;
-  border-radius: 32rpx;
-  background:
-    radial-gradient(circle at 14% 12%, var(--app-on-brand-glow), transparent 25%),
-    var(--app-brand-strong-gradient);
-  box-shadow: 0 20rpx 48rpx var(--app-brand-strong-shadow-color);
-  box-sizing: border-box;
-  color: var(--app-on-brand);
+  margin-bottom: 0;
 }
 
 .brand-content {

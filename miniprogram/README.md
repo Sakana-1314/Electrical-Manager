@@ -67,6 +67,7 @@
 | 导航栏 | `components/app-navbar` | 内部用 `t-navbar`，底色 / 标题色引用 `--app-*`，自动跟随主题 |
 
 - 页面与组件样式**只引用 `--app-*` / `--td-*` 变量，不写颜色字面量**（`npm run check` 会拦截），也不在页面里用 `@media (prefers-color-scheme)`。
+- 顶部头图统一：首页品牌头图、绑定页品牌面板、个人信息身份卡、各详情页摘要卡与物资摘要卡共用 `app.wxss` 的 `.detail-hero` 底座（品牌蓝渐变 + 左上柔光 + `28rpx` 圆角 + 统一留白），首页只在这层之上叠加轨道装饰；头图内**不放点击复制字段**。
 - 不再有 `utils/theme.js`、`withTheme`、`themeClass`、外观选择器或本机档位 storage；系统切换深色时无需任何 JS。
 - 全站 `navigationStyle: custom`，每个页面首行是 `<app-navbar title="{{i18n.xxx}}" />`；列表页不再写顶部大标题，详情统一走独立页面而不是弹窗（`npm run check` 会校验 app-navbar 接线）。
 
@@ -125,7 +126,9 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 ## 字段值点击复制
 
-详情 / 信息页的字段值统一用共享组件 `components/copy-text`：**虚线下划线 + 点击整段写入剪贴板**（TDesign Toast 提示「已复制」），**空值不渲染**。长按选择（`user-select`）保留，两种方式并存。新增详情字段时把值包成 `<copy-text value="{{...}}" />`，并在页面 `usingComponents` 里注册（`npm run check` 会校验组件文件存在）。
+详情 / 信息页下方分组卡片里的字段值统一用共享组件 `components/copy-text`：**虚线下划线 + 点击整段写入剪贴板**（TDesign Toast 提示「已复制」），**空值不渲染**。长按选择（`user-select`）保留，两种方式并存。新增详情字段时把值包成 `<copy-text value="{{...}}" />`，并在页面 `usingComponents` 里注册（`npm run check` 会校验组件文件存在）。
+
+顶部头图（首页品牌头图、详情页摘要卡、个人信息身份卡、物资摘要卡）只做摘要展示，**不使用 `copy-text`、不带虚线下划线**；点击复制只出现在下方分组卡片的字段里。
 
 ## 当前项目（项目隔离）
 

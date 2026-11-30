@@ -9,17 +9,17 @@
   </view>
 
   <block wx:elif="{{detail}}">
-    <view class="summary-card">
-      <view class="summary-name"><copy-text value="{{detail.name}}" /></view>
-      <view wx:if="{{detail.model_spec}}" class="summary-spec"><copy-text value="{{detail.model_spec}}" /></view>
-      <view class="summary-footer">
-        <view>
-          <view class="summary-label">{{i18n.quantityLabel}}</view>
-          <view class="summary-value"><copy-text value="{{detail.quantity_label}}" /></view>
+    <view class="detail-hero">
+      <view class="detail-hero-title">{{detail.name}}</view>
+      <view wx:if="{{detail.model_spec}}" class="detail-hero-subtitle">{{detail.model_spec}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.quantityLabel}}</view>
+          <view class="detail-hero-emphasis">{{detail.quantity_label}}</view>
         </view>
-        <view class="unit-block">
-          <view class="summary-label">{{i18n.unitLabel}}</view>
-          <view class="unit-value"><copy-text value="{{detail.unit_name}}" /></view>
+        <view class="detail-hero-block detail-hero-block-end">
+          <view class="detail-hero-label">{{i18n.unitLabel}}</view>
+          <view class="detail-hero-value">{{detail.unit_name}}</view>
         </view>
       </view>
     </view>

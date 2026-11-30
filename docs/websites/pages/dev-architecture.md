@@ -992,7 +992,7 @@ flowchart LR
 | `packages/warehouse`（华星） | 华星总库存、华星库存详情（与二级库同分包） |
 | `packages/tools` | 水印相机、水印设置 |
 
-公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」，空值不渲染，详情 / 信息页的字段值统一使用）；工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目头与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
+公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」，空值不渲染；只用于下方分组卡片里的字段值，头图内不使用）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目头与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
 
 ### 列表页筛选面板（`components/filter-panel`）
 
@@ -1148,7 +1148,7 @@ flowchart TD
     G --> J["删除带 If-Match 头"]
 ```
 
-- 分包 `packages/work` 三个页面：列表（`work-tasks`）、详情（`work-task-detail`）、新增 / 编辑（`work-task-form`，同一个页面按有无 `id` 区分模式）；列表页底部 FAB 只在 `work:write` 时出现。
+- 分包 `packages/work` 三个页面：列表（`work-tasks`）、详情（`work-task-detail`）、新增 / 编辑（`work-task-form`，同一个页面按有无 `id` 区分模式）；列表页底部 FAB 只在 `work:write` 时出现。列表卡片的完成度进度条连同百分比占数据区宽度的 2/3，右侧留白；详情页顶部复用统一的 `.detail-hero` 品牌蓝头图（不另做白卡摘要）。
 - 接口是管理端能力的**薄适配**：`/mini-program/work-tasks`（列表 / 新增）、`/mini-program/work-tasks/{task_id}`（详情 / 编辑 / 删除）、`/mini-program/work-task-tags`（标签候选）、`/mini-program/work-tasks/images`（图片上传）全部直接调用 `internal/service/work`，与管理端 `/work-tasks*` 同一套 SQL 与校验，没有第二条实现。
 - 筛选口径与网页端一致：关键字跨任务名 / 步骤 / 责任人 / 备注 / 标签，`tags` 以英文逗号串传、命中任意一个即可，完成状态以 `progress >= 100` 判定；标签候选与列表刷新共用 `utils/request.js` 的短时缓存，写操作成功后按前缀失效。
 - 图片上传与网页端、隐患共用同一套存储与去重规则；编辑页把已上传图片按 `image_ids` 随任务整体提交，保存前禁用在途上传，避免漏图。
