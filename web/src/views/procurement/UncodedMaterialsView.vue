@@ -165,21 +165,21 @@ function handleExport(key: string) {
 <template>
   <div class="page">
     <div class="page-header">
+      <div class="page-actions page-actions-start">
+        <ColumnVisibilityPicker
+          :value="visibleColumnKeys"
+          :options="fieldOptions"
+          storage-key="procurement.uncoded-materials.visible-columns.v1"
+          @update:value="setVisibleColumnKeys"
+        />
+      </div>
       <div class="page-actions">
-        <n-space>
-          <ColumnVisibilityPicker
-            :value="visibleColumnKeys"
-            :options="fieldOptions"
-            storage-key="procurement.uncoded-materials.visible-columns.v1"
-            @update:value="setVisibleColumnKeys"
-          />
-          <ExportButton
-            :options="exportOptions"
-            :loading="exporting"
-            :disabled="!total"
-            @select="handleExport"
-          />
-        </n-space>
+        <ExportButton
+          :options="exportOptions"
+          :loading="exporting"
+          :disabled="!total"
+          @select="handleExport"
+        />
       </div>
     </div>
     <n-card class="data-card">

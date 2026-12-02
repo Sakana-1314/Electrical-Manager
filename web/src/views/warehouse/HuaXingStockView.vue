@@ -551,6 +551,12 @@ function onFileChange(event: Event) {
               已启用 {{ activeFilterCount }} 项
             </span>
             <FilterExpandButton v-model:expanded="filterExpanded" />
+            <ColumnVisibilityPicker
+              :value="visibleColumnKeys"
+              :options="fieldOptions"
+              storage-key="warehouse.hua-xing-stock.visible-columns.v1"
+              @update:value="setVisibleColumnKeys"
+            />
             <span class="muted"
               >共 {{ total.toLocaleString() }} 条 · 上次导入：{{ lastImportAt || '—' }}</span
             >
@@ -565,12 +571,6 @@ function onFileChange(event: Event) {
                 导入表格全量更新
               </n-button>
 
-              <ColumnVisibilityPicker
-                :value="visibleColumnKeys"
-                :options="fieldOptions"
-                storage-key="warehouse.hua-xing-stock.visible-columns.v1"
-                @update:value="setVisibleColumnKeys"
-              />
               <n-button @click="resetFilters">重置</n-button>
               <n-button type="primary" :loading="loading" @click="query">查询</n-button>
             </div>

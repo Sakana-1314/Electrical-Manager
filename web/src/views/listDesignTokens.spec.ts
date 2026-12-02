@@ -168,6 +168,30 @@ describe('列表页 / 控件令牌', () => {
     expect(styles).not.toContain('.filter-title {')
   })
 
+  it('操作行首个工具按钮不会被推到右侧', () => {
+    // 折叠开关 / 字段选择是左侧工具，不能命中「首个按钮推到右侧」的兜底规则：
+    // 它们经常是操作行的第一个元素，被右推后整行左侧工具都会离开行首。
+    expect(styles).toMatch(
+      /\.filter-actions > \.n-button:first-child:not\(\.filter-collapse-btn\):not\(\.column-picker-trigger\) \{/,
+    )
+  })
+
+  it('列选择器放在操作行左侧，不放进右侧按钮组', () => {
+    const using = vueFiles(`${WEB_ROOT}/src/views`).filter((path) =>
+      readFileSync(path, 'utf8').includes('<ColumnVisibilityPicker'),
+    )
+    expect(using.length).toBeGreaterThan(5)
+
+    for (const path of using) {
+      const source = readFileSync(path, 'utf8')
+      const pickerAt = source.indexOf('<ColumnVisibilityPicker')
+      const groupAt = source.indexOf('class="filter-action-buttons"')
+      if (groupAt !== -1) {
+        expect(pickerAt, `${path} 的列选择器放进了右侧按钮组`).toBeLessThan(groupAt)
+      }
+    }
+  })
+
   it('「已启用 N 项」放在操作行左侧且不再用 n-tag / 标题行', () => {
     const files = [...vueFiles(`${WEB_ROOT}/src/views`), ...vueFiles(`${WEB_ROOT}/src/components`)]
     const counted = files.filter((path) =>
