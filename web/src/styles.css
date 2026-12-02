@@ -322,13 +322,18 @@ a {
 .page-header:has(.title-row) {
   justify-content: space-between;
 }
-/* 页头右侧操作区：单个容器（不随标题换行），内部按钮在窄屏仍保持同一行 */
+/* 页头操作区：单侧只有一个容器（不随标题换行），内部按钮在窄屏仍保持同一行 */
 .page-actions {
   display: flex;
   flex: none;
   min-width: 0;
   align-items: center;
   gap: var(--list-inline-gap);
+}
+/* 页头左侧的工具控件（如没有筛选卡片时的字段选择）用 auto 外边距贴左，
+ * 右侧业务操作仍保持靠右；页头本身是 flex-end，单个操作容器不会跨整行。 */
+.page-actions-start {
+  margin-right: auto;
 }
 /* 无操作 / 无信息的页头不再占位（视图里的标题块已移除，这里兜底历史残留） */
 .page-header:not(:has(.page-actions, .title-row)) {
@@ -804,9 +809,11 @@ a {
   line-height: var(--list-filter-count-line-height);
   white-space: nowrap;
 }
-/* 简单页面只有直接放置的按钮：首个按钮用 auto 外边距推到右侧；
- * 复杂页面的左侧说明 / 字段选择 + 右侧按钮组由 `.filter-action-buttons` 的 auto 外边距分开。 */
-.filter-actions > .n-button:first-child {
+/* 简单页面只有直接放置的业务按钮：首个按钮用 auto 外边距推到右侧；
+ * 复杂页面的左侧说明 / 字段选择 + 右侧按钮组由 `.filter-action-buttons` 的 auto 外边距分开。
+ * 左侧工具按钮（更多筛选 / 字段选择）不能参与右推：它们常是操作行的第一个元素，
+ * 一旦带上 auto 外边距，整行左侧工具会跟着贴到右边（「已显示 N 个字段」不靠左）。 */
+.filter-actions > .n-button:first-child:not(.filter-collapse-btn):not(.column-picker-trigger) {
   margin-left: auto;
 }
 /* ============ 横向树共用样式（vue3-tree-org 颜色令牌适配） ============
