@@ -637,6 +637,10 @@ func parseIntAny(in any) (int64, bool) {
 		if n, err := x.Int64(); err == nil {
 			return n, true
 		}
+		// 纯十进制整数字面量在 Int64 失败时已经确定越界，不能再交给 float64 舍入。
+		if isDecimalIntegerLiteral(x.String()) {
+			return 0, false
+		}
 		f, err := x.Float64()
 		if err != nil || f != math.Trunc(f) || math.IsInf(f, 0) {
 			return 0, false
@@ -674,10 +678,47 @@ func ParseIntString(s string) (int64, bool) {
 			return n, true
 		}
 	}
+	// 纯十进制整数字面量（含下划线分隔）已经解析失败，说明超出 int64；
+	// 不能再用 float64 回退，否则 -9223372036854775809 会被舍入成 -2^63 后接受。
+	if isDecimalIntegerLiteral(s) {
+		return 0, false
+	}
 	if f, err := strconv.ParseFloat(s, 64); err == nil && f == math.Trunc(f) && !strings.ContainsAny(s, "eEnN") {
 		return floatToInt64(f)
 	}
 	return 0, false
+}
+
+// isDecimalIntegerLiteral 判断 s 是否为「可选正负号 + 十进制数字（可带合法的下划线分隔）」。
+// 该形式的字符串已经由 ParseInt 尝试解析；解析失败即表示超出 int64，不能再走浮点回退。
+func isDecimalIntegerLiteral(s string) bool {
+	if s == "" {
+		return false
+	}
+	i := 0
+	if s[0] == '+' || s[0] == '-' {
+		i++
+	}
+	if i == len(s) {
+		return false
+	}
+	hasDigit := false
+	prevUnderscore := false
+	for ; i < len(s); i++ {
+		switch c := s[i]; {
+		case c == '_':
+			if !hasDigit || prevUnderscore {
+				return false
+			}
+			prevUnderscore = true
+		case c >= '0' && c <= '9':
+			hasDigit = true
+			prevUnderscore = false
+		default:
+			return false
+		}
+	}
+	return hasDigit && !prevUnderscore
 }
 
 func parseFloatAny(in any) (float64, bool) {

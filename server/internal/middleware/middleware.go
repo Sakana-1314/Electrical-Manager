@@ -19,7 +19,8 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-const clientIPKey = "client_ip"
+// clientIPKey 与 web.ClientIPKey 共用同一个上下文键，避免两处字符串定义漂移。
+const clientIPKey = web.ClientIPKey
 
 // RealIP 采用可信边缘代理提供的客户端 IP：EO-Connecting-IP → X-Real-IP → X-Forwarded-For 首段。
 func RealIP() gin.HandlerFunc {

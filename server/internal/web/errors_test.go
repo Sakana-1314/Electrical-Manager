@@ -85,6 +85,23 @@ func TestDatabaseErrorClassification(t *testing.T) {
 	}
 }
 
+// 数据库输入类错误兜底为 422 时也要带 details.errors（空数组表示无法定位字段），
+// 与 api-conventions 的 422 响应结构保持一致。
+func TestDatabaseDataErrorReturnsEmptyFieldErrors(t *testing.T) {
+	status, body, _ := writeErrorFor(t, pgError("22003", "integer out of range"))
+	if status != 422 || body["code"] != "VALIDATION_ERROR" {
+		t.Fatalf("got %d %v", status, body["code"])
+	}
+	details, ok := body["details"].(map[string]any)
+	if !ok {
+		t.Fatalf("details = %#v", body["details"])
+	}
+	errs, ok := details["errors"].([]any)
+	if !ok || len(errs) != 0 {
+		t.Fatalf("details.errors = %#v, want empty array", details["errors"])
+	}
+}
+
 // eventWriter 记录响应头真正发出的时刻（WriteHeader），用于断言「提交早于响应」。
 type eventWriter struct {
 	http.ResponseWriter

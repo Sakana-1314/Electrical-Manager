@@ -310,7 +310,8 @@ func WriteError(g *gin.Context, err error) {
 		WriteErrorBody(g, 422, "VALIDATION_ERROR", "请求参数校验失败", map[string]any{"errors": ve.Errors})
 	case db.IsDataError(err):
 		slog.Warn(fmt.Sprintf("database data error request_id=%s error=%v", rid, err))
-		WriteErrorBody(g, 422, "VALIDATION_ERROR", "请求参数校验失败", nil)
+		// 数据库兜底无法定位到具体字段，但仍按契约返回 errors 数组（空数组表示没有字段级详情）。
+		WriteErrorBody(g, 422, "VALIDATION_ERROR", "请求参数校验失败", map[string]any{"errors": []any{}})
 	case db.IsIntegrity(err):
 		slog.Warn(fmt.Sprintf("database integrity error request_id=%s error=%v", rid, err))
 		WriteErrorBody(g, 409, "DATA_CONFLICT", "数据约束冲突", nil)
