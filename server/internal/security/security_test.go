@@ -4,6 +4,7 @@ package security
 
 import (
 	"crypto/sha256"
+	"regexp"
 	"sort"
 	"testing"
 
@@ -88,5 +89,29 @@ func TestFernetPrefersDedicatedKey(t *testing.T) {
 	old, _ := fernet.EncryptAndSign([]byte("v"), &jwtKey)
 	if DecryptSecret(string(old)) != nil {
 		t.Fatal("配置独立密钥后不应再用 jwt 派生密钥解密")
+	}
+}
+
+// 用户不存在 / 没有密码时登录走假哈希校验：参数与真实哈希一致，且任何口令都校验失败。
+func TestDummyPasswordHashUsesRealArgon2ParamsAndNeverMatches(t *testing.T) {
+	hash := DummyPasswordHash()
+	if hash == "" {
+		t.Fatal("DummyPasswordHash 不应为空")
+	}
+	if !regexp.MustCompile(`^\$argon2id\$v=19\$m=65536,t=3,p=4\$[A-Za-z0-9+/]{22}\$[A-Za-z0-9+/]{43}$`).MatchString(hash) {
+		t.Fatalf("假哈希不是与 HashPassword 相同参数的 argon2id PHC 字符串：%s", hash)
+	}
+	if DummyPasswordHash() != hash {
+		t.Fatal("假哈希应只生成一次（sync.Once）")
+	}
+	for _, password := range []string{"", "123456", "anything-else"} {
+		if VerifyPassword(password, hash) {
+			t.Fatalf("假哈希不应匹配口令 %q", password)
+		}
+	}
+	// 与真实哈希同参数：真实哈希能通过校验，假哈希不能。
+	real := HashPassword("123456")
+	if !VerifyPassword("123456", real) {
+		t.Fatal("真实哈希应能校验通过")
 	}
 }

@@ -3049,6 +3049,7 @@ _ERROR_BY_STATUS: dict[str, tuple[str, str]] = {
     "403": ("FORBIDDEN", "没有执行此操作的权限"),
     "409": ("VERSION_CONFLICT", "数据已被其他用户修改，请刷新后重试"),
     "422": ("VALIDATION_ERROR", "请求字段或筛选参数不合法"),
+    "429": ("TOO_MANY_LOGIN_ATTEMPTS", "登录失败次数过多，请稍后再试"),
 }
 
 _OPERATION_METHODS = {"get", "post", "put", "patch", "delete"}

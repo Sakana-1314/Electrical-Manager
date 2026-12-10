@@ -7,6 +7,7 @@
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
 | `INVALID_CREDENTIALS` | 401 | 用户名或密码错误 | `api/system` |
+| `TOO_MANY_LOGIN_ATTEMPTS` | 429 | 登录失败次数过多，请稍后再试 | `api/system` |
 | `INVALID_CURRENT_PASSWORD` | 400 | 当前密码错误（用户设置里修改密码时校验） | `service/dictionary` |
 | `INVALID_REFRESH_TOKEN` | 401 | 续期凭证无效或已过期 | `api/system` |
 | `INVALID_WEB_OPEN_TICKET` | 401 | 小程序进入网页版的一次性票据无效或已过期（2 分钟、一次性） | `api/system` |
