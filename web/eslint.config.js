@@ -19,6 +19,10 @@ export default tseslint.config(
   {
     files: ['**/*.vue'],
     languageOptions: { parserOptions: { parser: tseslint.parser } },
-    rules: { 'vue/multi-word-component-names': 'off' },
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      // 输出编码兜底：模板一律走文本插值 / 输入框 value，禁止 v-html 把后端文本当 HTML 解析。
+      'vue/no-v-html': 'error',
+    },
   },
 )

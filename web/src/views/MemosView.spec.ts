@@ -171,6 +171,18 @@ describe('MemosView 编辑与保存', () => {
   })
 })
 
+describe('MemosView 输出编码', () => {
+  it('正文里的 HTML / 脚本按纯文本回显，不会生成 script 元素', async () => {
+    const content = '<script>alert(1)</script>关闭'
+    const view = await mountView([memo({ content })])
+
+    const textarea = view.get('textarea').element as HTMLTextAreaElement
+    // 正文走 textarea 的 value（文本插值），标签原样保留、不会被解析。
+    expect(textarea.value).toBe(content)
+    expect(view.element.querySelectorAll('script')).toHaveLength(0)
+  })
+})
+
 describe('MemosView 新建与删除确认', () => {
   it('新建必须先经弹窗确认，请求在途时忽略重复确认', async () => {
     const view = await mountView([memo()])
