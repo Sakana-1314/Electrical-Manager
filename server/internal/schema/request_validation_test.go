@@ -122,3 +122,26 @@ func TestPurchaseMaterialRejectsUnknownStatus(t *testing.T) {
 		t.Fatal("unknown status should be rejected")
 	}
 }
+
+func TestWorkTaskProgressRangeAndIntegerOverflow(t *testing.T) {
+	create := NewWorkTaskCreate()
+	requireError(t, decode(t, map[string]any{"name": "巡检", "progress": 101}, &create), "less than or equal to 100")
+	create = NewWorkTaskCreate()
+	requireError(t, decode(t, map[string]any{"name": "巡检", "progress": "12345678901234567890"}, &create), "unable to parse string as an integer")
+
+	update := WorkTaskUpdate{}
+	requireError(t, decode(t, map[string]any{"progress": 101, "version": 1}, &update), "less than or equal to 100")
+	update = WorkTaskUpdate{}
+	requireError(t, decode(t, map[string]any{"progress": "12345678901234567890", "version": 1}, &update), "unable to parse string as an integer")
+}
+
+func TestLedgerItemQuantityRejectsInt32Overflow(t *testing.T) {
+	payload := map[string]any{
+		"name": "抽屉柜", "model_spec": "MNS-400", "unit_name": "台", "usage": "配电室", "quantity": 3000000000,
+	}
+	create := NewLedgerItemCreate()
+	requireError(t, decode(t, payload, &create), "less than or equal to 2147483647")
+
+	update := LedgerItemUpdate{}
+	requireError(t, decode(t, map[string]any{"quantity": 3000000000, "version": 1}, &update), "less than or equal to 2147483647")
+}

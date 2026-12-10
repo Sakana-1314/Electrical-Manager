@@ -308,6 +308,9 @@ func WriteError(g *gin.Context, err error) {
 		WriteErrorBody(g, ae.Status, ae.Code, ae.Message, ae.Details)
 	case errors.As(err, &ve):
 		WriteErrorBody(g, 422, "VALIDATION_ERROR", "请求参数校验失败", map[string]any{"errors": ve.Errors})
+	case db.IsDataError(err):
+		slog.Warn(fmt.Sprintf("database data error request_id=%s error=%v", rid, err))
+		WriteErrorBody(g, 422, "VALIDATION_ERROR", "请求参数校验失败", nil)
 	case db.IsIntegrity(err):
 		slog.Warn(fmt.Sprintf("database integrity error request_id=%s error=%v", rid, err))
 		WriteErrorBody(g, 409, "DATA_CONFLICT", "数据约束冲突", nil)

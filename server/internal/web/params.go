@@ -42,9 +42,7 @@ func (p *Params) fail(typ string, loc []any, msg string, input any) {
 }
 
 func (p *Params) checkStr(loc []any, s string, tag string) {
-	if tag == "" {
-		return
-	}
+	// 即使没有长度约束也要检查 NUL / 非法 UTF-8（keyword 等空 tag 路径）。
 	d := &decoder{}
 	d.checkString(s, loc, parseRulesCached(tag))
 	p.errs = append(p.errs, d.errs...)

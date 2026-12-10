@@ -240,3 +240,11 @@ async def test_generate_twice_creates_distinct_plans(client: AsyncClient) -> Non
             ).all()
         )
         assert len(rows) == 2
+
+
+@pytest.mark.asyncio
+async def test_list_rejects_nul_name(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    response = await client.get(BASE, headers=headers, params={"name": "模板\x00"})
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "VALIDATION_ERROR"

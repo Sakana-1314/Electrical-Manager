@@ -522,6 +522,12 @@ func (d *decoder) checkString(s string, loc []any, r *rules) { d.checkStringInpu
 
 // checkStringInput 按去空白后的值校验，错误里的 input 报原始输入（与 Pydantic 一致）。
 func (d *decoder) checkStringInput(s, orig string, loc []any, r *rules) {
+	if strings.IndexByte(s, 0) >= 0 {
+		d.add("string_contains_nul", loc, "String should not contain NUL characters", orig, nil)
+	}
+	if !utf8.ValidString(s) {
+		d.add("string_invalid_encoding", loc, "String should be valid UTF-8", orig, nil)
+	}
 	n := utf8.RuneCountInString(s)
 	if r.min != nil && n < *r.min {
 		d.add("string_too_short", loc, fmt.Sprintf("String should have at least %d character%s", *r.min, plural(*r.min)), orig, map[string]any{"min_length": *r.min})
@@ -585,6 +591,19 @@ func (d *decoder) decimal(v reflect.Value, in any, loc []any, r *rules) {
 }
 
 func (d *decoder) checkNumber(n jtype.Decimal, loc []any, r *rules, input any) {
+	// 数字型字段的 min / max 是数值上下界（字符串 / 列表字段的同名规则是长度，不会走到这里）。
+	if r.min != nil {
+		min := jtype.DecFromInt(int64(*r.min))
+		if n.LessThan(min.Decimal) {
+			d.add("greater_than_equal", loc, "Input should be greater than or equal to "+min.Normalized(), input, map[string]any{"ge": numCtx(&min)})
+		}
+	}
+	if r.max != nil {
+		max := jtype.DecFromInt(int64(*r.max))
+		if n.GreaterThan(max.Decimal) {
+			d.add("less_than_equal", loc, "Input should be less than or equal to "+max.Normalized(), input, map[string]any{"le": numCtx(&max)})
+		}
+	}
 	if r.gt != nil && !n.GreaterThan(r.gt.Decimal) {
 		d.add("greater_than", loc, "Input should be greater than "+r.gt.Normalized(), input, map[string]any{"gt": numCtx(r.gt)})
 	}
@@ -622,7 +641,7 @@ func parseIntAny(in any) (int64, bool) {
 		if err != nil || f != math.Trunc(f) || math.IsInf(f, 0) {
 			return 0, false
 		}
-		return int64(f), true
+		return floatToInt64(f)
 	case string:
 		return ParseIntString(x)
 	case bool:
@@ -632,6 +651,16 @@ func parseIntAny(in any) (int64, bool) {
 		return 0, true
 	}
 	return 0, false
+}
+
+// floatToInt64 把整数值浮点转成 int64，只接受 [-2^63, 2^63) 范围；
+// 2^63 用浮点常量表示（int64 存不下，不能直接转）。
+func floatToInt64(f float64) (int64, bool) {
+	const maxInt64PlusOne = 9223372036854775808.0 // 2^63
+	if math.IsNaN(f) || f < -maxInt64PlusOne || f >= maxInt64PlusOne {
+		return 0, false
+	}
+	return int64(f), true
 }
 
 // ParseIntString 解析整数字符串（允许首尾空白与下划线分隔、允许 "1.0" 这种整数值小数）。
@@ -646,7 +675,7 @@ func ParseIntString(s string) (int64, bool) {
 		}
 	}
 	if f, err := strconv.ParseFloat(s, 64); err == nil && f == math.Trunc(f) && !strings.ContainsAny(s, "eEnN") {
-		return int64(f), true
+		return floatToInt64(f)
 	}
 	return 0, false
 }

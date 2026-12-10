@@ -75,7 +75,7 @@ type WorkTaskCreate struct {
 	StartDate *jtype.Date `json:"start_date"`
 	EndDate   *jtype.Date `json:"end_date"`
 	Owner     *string     `json:"owner" v:"max=255"`
-	Progress  int64       `json:"progress" v:"min=0,max=100"`
+	Progress  int64       `json:"progress" v:"ge=0,le=100"`
 	Remark    *string     `json:"remark" v:"max=1000"`
 	Tags      string      `json:"tags" v:"max=500"`
 	ImageIDs  []string    `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
@@ -101,7 +101,7 @@ type WorkTaskUpdate struct {
 	StartDate web.Opt[jtype.Date] `json:"start_date"`
 	EndDate   web.Opt[jtype.Date] `json:"end_date"`
 	Owner     web.Opt[string]     `json:"owner" v:"max=255"`
-	Progress  *int64              `json:"progress" v:"min=0,max=100"`
+	Progress  *int64              `json:"progress" v:"ge=0,le=100"`
 	Remark    web.Opt[string]     `json:"remark" v:"max=1000"`
 	Tags      web.Opt[string]     `json:"tags" v:"max=500"`
 	ImageIDs  *[]string           `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`

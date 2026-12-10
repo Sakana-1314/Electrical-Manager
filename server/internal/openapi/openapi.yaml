@@ -25137,6 +25137,7 @@ components:
           title: Subitem No
         quantity:
           type: integer
+          maximum: 2147483647
           minimum: 0.0
           title: Quantity
           default: 0
@@ -25313,6 +25314,7 @@ components:
         quantity:
           anyOf:
           - type: integer
+            maximum: 2147483647
             minimum: 0.0
           - type: 'null'
           title: Quantity

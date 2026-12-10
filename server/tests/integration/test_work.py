@@ -275,3 +275,25 @@ async def test_tasks_and_tags_are_project_scoped(client: AsyncClient) -> None:
         client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
     assert no_project.status_code == 400, no_project.text
     assert no_project.json()["code"] == "PROJECT_REQUIRED"
+
+
+async def test_progress_rejects_out_of_range_and_overflow(client: AsyncClient) -> None:
+    admin = await auth_headers(client, "admin")
+    for progress in (101, "12345678901234567890"):
+        response = await client.post(
+            "/api/v1/work-tasks",
+            headers=admin,
+            json={"name": "完成度越界", "progress": progress},
+        )
+        assert response.status_code == 422, response.text
+        assert response.json()["code"] == "VALIDATION_ERROR"
+
+    task = await create_task(client, admin, name="待改完成度")
+    for progress in (101, "12345678901234567890"):
+        patched = await client.patch(
+            f"/api/v1/work-tasks/{task['id']}",
+            headers=admin,
+            json={"progress": progress, "version": task["version"]},
+        )
+        assert patched.status_code == 422, patched.text
+        assert patched.json()["code"] == "VALIDATION_ERROR"

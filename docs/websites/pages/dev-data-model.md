@@ -719,7 +719,7 @@ erDiagram
 | `work_task` | `steps` | VARCHAR(1000) | 是 | NULL | 事项或步骤（PATCH 传空串即清空） |
 | `work_task` | `start_date` / `end_date` | DATE | 是 | NULL | 开始 / 完成时间；都填时完成不得早于开始（400 `WORK_DATE_RANGE`） |
 | `work_task` | `owner` | VARCHAR(255) | 是 | NULL | 责任人（文本，可多人） |
-| `work_task` | `progress` | SMALLINT UNSIGNED | 否 | `0` | 完成度百分比（0~100，100 = 已完成） |
+| `work_task` | `progress` | SMALLINT UNSIGNED | 否 | `0` | 完成度百分比（0~100，100 = 已完成），`CHECK (progress BETWEEN 0 AND 100)`（`ck_work_task_progress_range`） |
 | `work_task` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `work_task` | `tags` | VARCHAR(500) | 否 | `''` | 标签，英文逗号分隔（如 `'安全,检修'`），空串 = 无标签；写入时去空、去重、按英文逗号规范化，最多 20 个 |
 | `work_task` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |

@@ -677,6 +677,7 @@ sequenceDiagram
 | --- | --- |
 | `*apperr.Error` | 用错误自身的 `Code` 与 `Status`；`Details` 原样透出 |
 | `*web.ValidationError` | `422 VALIDATION_ERROR`（message「请求参数校验失败」），`details.errors` 为字段错误列表（`type` / `loc` / `msg` / `input`，部分带 `ctx`） |
+| SQLSTATE `22` 输入类（`22001` 超长 / `22003` 数值越界 / `22021` 编码不合法 / `22P02` 文本无法解析，含 `22007` / `22018`） | `422 VALIDATION_ERROR`（message「请求参数校验失败」，记 warning 日志） |
 | SQLSTATE `23` 类（唯一键 / 外键 / 非空 / CHECK） | `409 DATA_CONFLICT`（记 warning 日志） |
 | SQLSTATE `42` 类（语法错误 / 未定义列 / 未定义表 / 列名歧义） | `500 DATABASE_QUERY_ERROR` |
 | SQLSTATE `08` / `53` 类、`57P*`，以及连接被拒、连接已关闭、超时等驱动层错误 | `503 DATABASE_UNAVAILABLE` |

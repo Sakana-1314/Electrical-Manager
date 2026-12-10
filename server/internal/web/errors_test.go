@@ -63,7 +63,12 @@ func TestDatabaseErrorClassification(t *testing.T) {
 		{"超时是不可用", fmt.Errorf("acquire conn: %w", context.DeadlineExceeded), 503, "DATABASE_UNAVAILABLE", "database unavailable"},
 		{"连接被拒是不可用", errors.New("dial tcp 127.0.0.1:5432: connect: connection refused"), 503, "DATABASE_UNAVAILABLE", "database unavailable"},
 		{"完整性约束（23505）是数据冲突", pgError("23505", "duplicate key value violates unique constraint"), 409, "DATA_CONFLICT", "database integrity error"},
-		{"其它数据库错误是 DATABASE_ERROR", pgError("22P02", "invalid input syntax for type integer"), 500, "DATABASE_ERROR", "database error request_id=request-123"},
+		{"文本无法解析（22P02）是输入错误", pgError("22P02", "invalid input syntax for type integer"), 422, "VALIDATION_ERROR", "database data error request_id=request-123"},
+		{"字符串超长（22001）是输入错误", pgError("22001", "value too long for type character varying(10)"), 422, "VALIDATION_ERROR", "database data error"},
+		{"数值越界（22003）是输入错误", pgError("22003", "integer out of range"), 422, "VALIDATION_ERROR", "database data error"},
+		{"编码不合法（22021）是输入错误", pgError("22021", "invalid byte sequence for encoding UTF8"), 422, "VALIDATION_ERROR", "database data error"},
+		{"除零（22012）不是输入错误", pgError("22012", "division by zero"), 500, "DATABASE_ERROR", "database error"},
+		{"其它数据库错误是 DATABASE_ERROR", pgError("XX000", "internal error"), 500, "DATABASE_ERROR", "database error request_id=request-123"},
 		{"非数据库错误是内部错误", errors.New("bad state"), 500, "INTERNAL_SERVER_ERROR", "unexpected server error"},
 		{"业务错误按错误码", apperr.New("NOT_FOUND", "物资不存在"), 400, "NOT_FOUND", ""},
 	}
