@@ -72,6 +72,10 @@ func (w *timingWriter) stamp() {
 	w.dbMS = min(w.timing.TotalMS(), w.elapsedMS)
 	h := w.ResponseWriter.Header()
 	h.Set("X-Request-ID", w.requestID)
+	// 生产环境不输出耗时 / SQL 分项头，避免向客户端泄露内部执行细节；X-Request-ID 始终保留。
+	if config.S.Environment == "production" {
+		return
+	}
 	h.Set("X-Response-Time", fmt.Sprintf("%.2f", w.elapsedMS))
 	h.Set("X-DB-Time", fmt.Sprintf("%.2f", w.dbMS))
 	h.Set("X-Compute-Time", fmt.Sprintf("%.2f", w.elapsedMS-w.dbMS))
@@ -151,7 +155,7 @@ func ProjectHeader() gin.HandlerFunc {
 
 const (
 	allowMethods  = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT"
-	exposeHeaders = "Content-Disposition, X-Request-ID, X-Response-Time, X-DB-Time, X-DB-Queries, X-Compute-Time"
+	exposeHeaders = "Content-Disposition, X-Request-ID, Retry-After"
 )
 
 func originFromURL(value string) string {

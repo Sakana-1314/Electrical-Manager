@@ -684,26 +684,42 @@ sequenceDiagram
 | 其它带 SQLSTATE 的数据库错误 | `500 DATABASE_ERROR` |
 | 其余错误（含处理函数 panic） | `500 INTERNAL_SERVER_ERROR`（记 error 日志） |
 禁止 HTTP 404：资源不存在时 service 用 `apperr.NotFound(resource)` → `400 NOT_FOUND`（message「<资源>不存在」）；未匹配路由由 Gin 的 `NoRoute` 返回 `400 ROUTE_NOT_FOUND`（message「接口路径不存在」）；方法不匹配由 `NoMethod` 返回 `405 HTTP_ERROR`（message `Method Not Allowed`）；后端对外不产生 404，文件类接口同样遵循。
-#### 中间件与性能响应头（`server/internal/middleware`）
-`RequestContext` 为每个请求注入 `request_id`（取第一个 `X-Request-ID` 请求头，截断到 128 个字符，否则生成 UUIDv4）并写访问日志；耗时响应头在**响应头写出前一刻**补上（包住 `ResponseWriter`），因此包含事务提交耗时，只计量服务端时间。
+#### 安全响应头与性能响应头（`server/internal/middleware`）
+`SecurityHeaders` 注册在中间件链最外层（`SecurityHeaders` → `RealIP` → `RequestContext` → `Recovery` → `ProjectHeader` → `CORS`），所有响应（含 `NoRoute` / `NoMethod` / `Recovery`）都带以下安全头：
+
+| 响应头 | 值 / 说明 |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Content-Security-Policy` | 普通接口 `default-src 'none'; frame-ancestors 'none'`；`/api/docs` 单独放行 jsDelivr CDN、`fastapi.tiangolo.com` 图标、内联脚本 / 样式与 `data:` 图片，并允许同源读取 `openapi.json`，保证 Swagger UI 可加载 |
+| `Cache-Control` | 默认 `no-store`（在 `c.Next()` 之前设置）；图片 / 小程序码等长缓存接口在自身响应里覆盖同名头 |
+| `Strict-Transport-Security` | 仅 `APP_ENVIRONMENT=production`：`max-age=31536000; includeSubDomains` |
+
+刻意不设置 `Cross-Origin-Opener-Policy` / `Cross-Origin-Resource-Policy`：前者会切断油猴脚本等打开窗口对 `window.opener` 的访问，后者会阻止跨域页面直接加载图片。
+
+`RequestContext` 为每个请求注入 `request_id`（取第一个 `X-Request-ID` 请求头，截断到 128 个字符，否则生成 UUIDv4）并写访问日志；耗时响应头在**响应头写出前一刻**补上（包住 `ResponseWriter`），因此包含事务提交耗时，只计量服务端时间。**耗时 / SQL 分项头仅在非生产环境输出**（`APP_ENVIRONMENT != production`），生产环境只保留 `X-Request-ID`，避免向客户端泄露内部执行细节。
 
 | 响应头 | 含义 |
 | --- | --- |
-| `X-Request-ID` | 本次请求标识，与日志 `request_id` 一致 |
-| `X-Response-Time` | 服务端处理总耗时（毫秒），从进入中间件到写出响应头 |
-| `X-DB-Time` | 数据库语句执行耗时合计（毫秒），取 `min(采集值, 总耗时)` |
-| `X-Compute-Time` | `总耗时 - DB 耗时`（毫秒），含校验/权限/序列化 |
-| `X-DB-Queries` | 本次请求执行的 SQL 条数（含提交），用于识别 N+1 |
-这 5 个头（加 `Content-Disposition`）都在 CORS 中间件的 `Access-Control-Expose-Headers` 中，跨域时可读。
+| `X-Request-ID` | 本次请求标识，与日志 `request_id` 一致（所有环境都输出） |
+| `X-Response-Time` | 服务端处理总耗时（毫秒），从进入中间件到写出响应头（仅非生产环境） |
+| `X-DB-Time` | 数据库语句执行耗时合计（毫秒），取 `min(采集值, 总耗时)`（仅非生产环境） |
+| `X-Compute-Time` | `总耗时 - DB 耗时`（毫秒），含校验/权限/序列化（仅非生产环境） |
+| `X-DB-Queries` | 本次请求执行的 SQL 条数（含提交），用于识别 N+1（仅非生产环境） |
+
+CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Request-ID` 与 `Retry-After`（登录限流等 429 响应的重试等待秒数）；性能头不再跨域暴露。
 
 | 中间件 | 规则 |
 | --- | --- |
+| `SecurityHeaders` | 安全头、默认 `Cache-Control: no-store`、普通接口 CSP 与 `/api/docs` 专用 CSP；位于最外层，覆盖未匹配路由与 panic 兜底响应 |
 | `RealIP` | 取可信边缘代理给出的真实 IP，优先级 `EO-Connecting-IP` → `X-Real-IP` → `X-Forwarded-For` 的第一段；候选值需能被 `net.ParseIP` 解析，全部无效则用连接的远端地址 |
-| `RequestContext` | request_id、DB 计时器、耗时响应头、访问日志（见「日志与 request_id」） |
+| `RequestContext` | request_id、DB 计时器、耗时响应头（仅非生产环境）、访问日志（见「日志与 request_id」） |
 | `Recovery` | 兜底中间件层未捕获的 panic，响应尚未写出时返回 `500 INTERNAL_SERVER_ERROR` |
 | `ProjectHeader` | 把可解析的正整数 `X-Project-Id` 落进请求上下文（只解析、不查库）；`web.H` 新建会话时据此设定项目，真正的校验由 `auth.RequireProject` 完成 |
 | `CORS` | **Referer 优先**（兼容不发 `Origin` 的内嵌 WebView/微信），无效或缺失回退 `Origin`；`Referer: null` 原样返回 `null`。白名单（`APP_CORS_ORIGINS`）为空表示不限制；否则需 `origin` 精确命中、或 `*`、或与 host 相同、或 `allowed` 以 `.` 开头时按 host 后缀匹配（`.example.com` 匹配 `app.example.com`）；未命中不回显 CORS 头。预检（`OPTIONS` + `Access-Control-Request-Method`）直接 200，方法白名单 `DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT`，回显请求的 `Access-Control-Request-Headers`，`Access-Control-Request-Private-Network: true` 时回私有网络头；正常响应补 `Vary: Origin, Referer` |
-`internal/middleware` 的单元测试覆盖真实 IP、request_id 与耗时头、CORS 白名单与预检。
+
+`internal/middleware` 的单元测试覆盖真实 IP、request_id 与耗时头（含生产环境收敛）、安全头与缓存覆盖、CORS 白名单与预检。
 
 </TabsContent>
 
@@ -770,7 +786,7 @@ flowchart LR
 | --- | --- |
 | 传递 | `RequestContext` 新建 `db.Timing`，经 `db.WithTiming` 放进请求的 `context.Context` |
 | 采集 | `db.NewSession(ctx)` 取出计时器；`Get` / `Select` / `Exec` / `Query` 与 `Commit` 每次执行后原子累加耗时并 `count += 1` |
-| 响应前 | 写响应头前一刻读出合计，生成 `X-DB-Time` / `X-DB-Queries` |
+| 响应前 | 写响应头前一刻读出合计，非生产环境生成 `X-DB-Time` / `X-DB-Queries` |
 | 只统计请求内 SQL | 启动清理、常驻任务与请求派生的导入 / 导出 goroutine 都以 `context.Background()` 建会话，不携带计时器，不计入任何请求；并发请求互不干扰 |
 
 ### 分页与排序约定
@@ -812,7 +828,7 @@ flowchart LR
 | 字段 | 环境变量 | 类型 | 默认值 | 校验/说明 |
 | --- | --- | --- | --- | --- |
 | `AppName` | `APP_APP_NAME` | `string` | `电气车间备件管理系统` | Swagger UI 标题、`/version` 的 `app_name` |
-| `Environment` | `APP_ENVIRONMENT` | `string` | `development` | 启动日志打印；compose 设 `production` |
+| `Environment` | `APP_ENVIRONMENT` | `string` | `development` | 启动日志、生产环境安全头（HSTS）与隐藏性能响应头；compose 设 `production` |
 | `DatabaseURL` | `APP_DATABASE_URL` | `string` | `postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts` | 连接串，接受 `postgresql+asyncpg://` / `postgresql://` / `postgres://`，由 `PostgresDSN()` 转成 pgx DSN |
 | `JWTSecret` | `APP_JWT_SECRET` | `string` | `change-me-in-production` | 至少 16 个字符，生产必须替换 |
 | `JWTAlgorithm` | `APP_JWT_ALGORITHM` | `string` | `HS256` | JWT 签名算法 |
@@ -940,7 +956,7 @@ flowchart LR
 #### 健康检查与接口文档
 | 项 | 内容 |
 | --- | --- |
-| `GET /health` | 不在契约内；5 秒超时执行 `SELECT 1`，成功返回 `{"status":"ok","database":"ok"}`；失败记录 warning 并返回 `503 DATABASE_UNAVAILABLE`；不写访问日志 |
+| `GET /health` | 不在契约内；5 秒超时执行 `SELECT 1`，成功返回 `{"status":"ok"}`；失败记录 warning 并返回 `503 DATABASE_UNAVAILABLE`；不写访问日志 |
 | 容器健康检查 | `/app/server healthcheck` 子命令请求 `http://127.0.0.1:$APP_PORT/health`（3 秒超时），200 返回 0，否则 1 |
 | Swagger / OpenAPI | Swagger UI 在 `/api/docs`（页面从 jsDelivr 加载 swagger-ui-dist），OpenAPI JSON 在 `/api/v1/openapi.json`，内容即内嵌契约转成的 JSON（版本号取契约 `info.version`） |
 | 契约文件 | `docs/openapi.yaml` 是**手工维护**的唯一来源：改接口时先改契约，再 `make sync-openapi` 把它复制到 `server/internal/openapi/openapi.yaml`（`go:embed` 内嵌）；`TestEmbeddedSpecMatchesDocs` 校验两份一致。示例数据由 `server/scripts/openapi_examples.py` 补齐，前端类型由契约生成 |
