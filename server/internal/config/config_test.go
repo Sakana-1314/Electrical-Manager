@@ -143,3 +143,47 @@ func TestWebhookEnabledRequiresURL(t *testing.T) {
 		t.Fatal("启用 Webhook 但缺少 URL 时应启动失败")
 	}
 }
+
+func TestLoginRateLimitDefaults(t *testing.T) {
+	preparePreviewEnv(t)
+	// 清空外部环境可能残留的值，确保读到代码默认值。
+	t.Setenv("APP_LOGIN_MAX_ATTEMPTS", "")
+	t.Setenv("APP_LOGIN_LOCK_MINUTES", "")
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.LoginMaxAttempts != 5 {
+		t.Fatalf("LoginMaxAttempts = %d, want 5", s.LoginMaxAttempts)
+	}
+	if s.LoginLockMinutes != 15 {
+		t.Fatalf("LoginLockMinutes = %d, want 15", s.LoginLockMinutes)
+	}
+}
+
+func TestLoginRateLimitFromEnv(t *testing.T) {
+	preparePreviewEnv(t)
+	t.Setenv("APP_LOGIN_MAX_ATTEMPTS", "3")
+	t.Setenv("APP_LOGIN_LOCK_MINUTES", "30")
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.LoginMaxAttempts != 3 || s.LoginLockMinutes != 30 {
+		t.Fatalf("LoginMaxAttempts/LoginLockMinutes = %d/%d, want 3/30", s.LoginMaxAttempts, s.LoginLockMinutes)
+	}
+}
+
+func TestLoginRateLimitRejectsInvalid(t *testing.T) {
+	for _, key := range []string{"APP_LOGIN_MAX_ATTEMPTS", "APP_LOGIN_LOCK_MINUTES"} {
+		for _, value := range []string{"0", "-1", "abc"} {
+			t.Run(key+"="+value, func(t *testing.T) {
+				preparePreviewEnv(t)
+				t.Setenv(key, value)
+				if _, err := Load(); err == nil {
+					t.Fatalf("%s=%q 应报错", key, value)
+				}
+			})
+		}
+	}
+}

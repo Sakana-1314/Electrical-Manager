@@ -817,6 +817,8 @@ flowchart LR
 | `JWTAlgorithm` | `APP_JWT_ALGORITHM` | `string` | `HS256` | JWT 签名算法 |
 | `AccessTokenMinutes` | `APP_ACCESS_TOKEN_MINUTES` | `int` | `30` | `≥1`；管理端与小程序访问令牌有效期 |
 | `RefreshTokenDays` | `APP_REFRESH_TOKEN_DAYS` | `int` | `7` | `≥1` |
+| `LoginMaxAttempts` | `APP_LOGIN_MAX_ATTEMPTS` | `int` | `5` | `≥1`；单个用户名连续登录失败达到该次数后锁定（第 N 次失败仍返回 401，之后返回 429） |
+| `LoginLockMinutes` | `APP_LOGIN_LOCK_MINUTES` | `int` | `15` | `≥1`；锁定分钟数，同时作为失败计数的固定窗口长度 |
 | `FernetKey` | `APP_FERNET_KEY` | `string` | `""` | 为空时由 `APP_JWT_SECRET` 派生（经 SHA-256 定长，`internal/security`），影响用户接口令牌密文可解密性 |
 | `WechatMiniProgramAppID` | `APP_WECHAT_MINI_PROGRAM_APP_ID` | `string` | `""` | 多个 AppID 逗号分隔，顺序须与 secret 一致（数量或唯一性不符返回 503 `WECHAT_CONFIGURATION_INVALID`） |
 | `WechatMiniProgramAppSecret` | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | `string` | `""` | 同上，仅后端保存 |
@@ -868,6 +870,7 @@ flowchart LR
 | `APP_DATABASE_URL` | 必填，指向外部 PostgreSQL |
 | `APP_JWT_SECRET` | 必填 |
 | `APP_ACCESS_TOKEN_MINUTES` | 默认 `480` |
+| `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `5` / `15` |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 默认空 |
 | `APP_UPLOAD_DIR` | `/app/data/uploads` |
 | `APP_PREVIEW_CACHE_DIR` | `/app/data/preview-cache` |

@@ -44,6 +44,22 @@ func HashPassword(password string) string {
 		argonMemory, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key))
 }
 
+var (
+	dummyHashOnce sync.Once
+	dummyHash     string
+)
+
+// DummyPasswordHash 返回一个用真实 Argon2 参数（m/t/p 与 HashPassword 完全一致）、
+// 但不对应任何已知口令的哈希。登录时用户不存在或账号没有密码（小程序来源用户）
+// 也要走一次同样开销的校验，避免用响应时间判断用户名是否存在。
+func DummyPasswordHash() string {
+	dummyHashOnce.Do(func() {
+		// 口令只用于制造与真实校验一致的计算量，每次进程启动重新随机生成。
+		dummyHash = HashPassword(UUID4())
+	})
+	return dummyHash
+}
+
 // VerifyPassword 校验 PHC 格式哈希（支持 argon2id / argon2i）；格式错误视为不匹配。
 func VerifyPassword(password, encoded string) bool {
 	parts := strings.Split(encoded, "$")

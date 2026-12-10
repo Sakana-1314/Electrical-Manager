@@ -55,7 +55,7 @@ type UserApiTokenRead struct {
 }
 
 type LoginRequest struct {
-	Username string `json:"username" v:"required,min=1"`
+	Username string `json:"username" v:"required,min=1,max=64"`
 	Password string `json:"password" v:"required,min=1,max=128"`
 }
 

@@ -105,6 +105,22 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '429':
+          description: 登录失败次数过多（按用户名临时锁定）
+          headers:
+            Retry-After:
+              description: 剩余锁定秒数
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: TOO_MANY_LOGIN_ATTEMPTS
+                message: 登录失败次数过多，请稍后再试
+                details: {}
+                request_id: 5b6e2f5a-8f3e-4f2b-9f6f-1d0c1e7a2b44
   /api/v1/auth/refresh:
     post:
       tags:
@@ -25614,6 +25630,7 @@ components:
       properties:
         username:
           type: string
+          maxLength: 64
           minLength: 1
           title: Username
         password:

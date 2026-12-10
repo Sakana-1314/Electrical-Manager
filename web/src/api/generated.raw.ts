@@ -12705,6 +12705,25 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
+            /** @description 登录失败次数过多（按用户名临时锁定） */
+            429: {
+                headers: {
+                    /** @description 剩余锁定秒数 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "TOO_MANY_LOGIN_ATTEMPTS",
+                     *       "message": "登录失败次数过多，请稍后再试",
+                     *       "details": {},
+                     *       "request_id": "5b6e2f5a-8f3e-4f2b-9f6f-1d0c1e7a2b44"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
         };
     };
     refresh_api_v1_auth_refresh_post: {

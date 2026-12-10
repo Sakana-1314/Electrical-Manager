@@ -78,6 +78,47 @@ async def test_change_my_password_checks_current_and_updates_login(client: Async
 
 
 @pytest.mark.asyncio
+async def test_login_locks_username_after_repeated_failures(client: AsyncClient) -> None:
+    """按用户名锁定：第 5 次失败仍 401，第 6 次起 429 + Retry-After，即使密码正确也继续 429。"""
+    admin = await auth_headers(client, "admin")
+    username = "login-lockout-user"
+    created = await client.post(
+        "/api/v1/users",
+        headers=admin,
+        json={
+            "username": username,
+            "password": "123456",
+            "display_name": "登录锁定用例用户",
+            "permissions": ["warehouse:read"],
+        },
+    )
+    assert created.status_code == 201, created.text
+
+    for attempt in range(1, 6):
+        response = await client.post(
+            "/api/v1/auth/login", json={"username": username, "password": "wrong-password"}
+        )
+        assert response.status_code == 401, f"第 {attempt} 次失败: {response.text}"
+        assert response.json()["code"] == "INVALID_CREDENTIALS"
+
+    locked = await client.post(
+        "/api/v1/auth/login", json={"username": username, "password": "wrong-password"}
+    )
+    assert locked.status_code == 429, locked.text
+    assert locked.json()["code"] == "TOO_MANY_LOGIN_ATTEMPTS"
+    assert locked.json()["message"] == "登录失败次数过多，请稍后再试"
+    retry_after = int(locked.headers["Retry-After"])
+    assert 0 < retry_after <= 15 * 60
+
+    # 锁定期内密码正确也不放行，且不泄漏「密码是否正确」。
+    correct = await client.post(
+        "/api/v1/auth/login", json={"username": username, "password": "123456"}
+    )
+    assert correct.status_code == 429, correct.text
+    assert correct.json()["code"] == "TOO_MANY_LOGIN_ATTEMPTS"
+
+
+@pytest.mark.asyncio
 async def test_login_returns_timestamps_and_refreshes_last_used_at(client: AsyncClient) -> None:
     """登录响应回显创建时间，并把最近登录时间落库；/me 读到同一份数据。"""
     login = await client.post(

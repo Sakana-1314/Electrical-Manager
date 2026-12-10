@@ -23,6 +23,7 @@ var defaultStatusByCode = map[string]int{
 	"WORK_DATE_RANGE":             400,
 	"INVALID_TOKEN":               401,
 	"UNAUTHORIZED":                401,
+	"TOO_MANY_LOGIN_ATTEMPTS":     429,
 	"FORBIDDEN":                   403,
 	"VALIDATION_ERROR":            422,
 	"PROJECT_REQUIRED":            400,

@@ -2,6 +2,11 @@
 package system
 
 import (
+	"log/slog"
+	"strconv"
+	"strings"
+	"time"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
@@ -34,6 +39,8 @@ func Register(r *web.Router) {
 	// 供未升级的小程序或未配置 APP_WEB_BASE_URL 的部署回退（只接受小程序令牌）。
 	a.POST("/web-open/tickets", createWebOpenTicket, auth.MiniProgramUser)
 	a.POST("/web-open/redeem", redeemWebOpenTicket)
+
+	registerTestHooks(r)
 
 	r.GET("/users", listUsers, auth.SystemAdmin)
 	r.POST("/users", addUser, auth.SystemAdmin)
@@ -71,14 +78,42 @@ func login(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
+	// 限速键用校验后（已去首尾空白）的用户名：大小写敏感，与数据库查询口径一致。
+	key := strings.TrimSpace(data.Username)
+	maxAttempts := config.S.LoginMaxAttempts
+	lock := time.Duration(config.S.LoginLockMinutes) * time.Minute
+	// 锁定预检查放在 DB 查询与 Argon2 之前，锁定期内不消耗 CPU / 内存。
+	if retryAfter, locked := auth.LoginLimiter.Check(key, maxAttempts, lock); locked {
+		retrySeconds := int((retryAfter + time.Second - 1) / time.Second)
+		if retrySeconds < 1 {
+			retrySeconds = 1
+		}
+		c.Header("Retry-After", strconv.Itoa(retrySeconds))
+		slog.Warn("login blocked: too many failed attempts",
+			"username", key, "client_ip", c.GetString(web.ClientIPKey), "request_id", web.RequestID(c.Context))
+		return apperr.New("TOO_MANY_LOGIN_ATTEMPTS", "登录失败次数过多，请稍后再试").WithStatus(429)
+	}
 	var u model.User
 	ok, err := c.DB.Find(&u, "SELECT "+model.ColsUser+" FROM app_user WHERE username = ?", data.Username)
 	if err != nil {
 		return err
 	}
-	if !ok || !security.VerifyPassword(data.Password, u.PasswordHash) {
+	valid := false
+	if ok && u.PasswordHash != "" {
+		valid = security.VerifyPassword(data.Password, u.PasswordHash)
+	} else {
+		// 用户不存在或小程序来源用户没有密码：用同 Argon2 参数的假哈希走一次等价开销的校验，
+		// 让两种情况与「密码错误」在耗时上不可区分。
+		_ = security.VerifyPassword(data.Password, security.DummyPasswordHash())
+	}
+	if !valid {
+		locked := auth.LoginLimiter.RecordFailure(key, maxAttempts, lock)
+		slog.Warn("login failed",
+			"username", key, "client_ip", c.GetString(web.ClientIPKey), "request_id", web.RequestID(c.Context),
+			"locked", locked)
 		return apperr.New("INVALID_CREDENTIALS", "用户名或密码错误").WithStatus(401)
 	}
+	auth.LoginLimiter.Reset(key)
 	if err := auth.MarkLastUsed(c.DB, &u); err != nil {
 		return err
 	}

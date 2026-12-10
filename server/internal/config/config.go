@@ -27,6 +27,8 @@ type Settings struct {
 	JWTAlgorithm               string
 	AccessTokenMinutes         int
 	RefreshTokenDays           int
+	LoginMaxAttempts           int // 单个用户名连续登录失败上限，达到后锁定 LoginLockMinutes 分钟
+	LoginLockMinutes           int
 	FernetKey                  string
 	WechatMiniProgramAppID     string
 	WechatMiniProgramAppSecret string
@@ -123,6 +125,12 @@ func Load() (*Settings, error) {
 		return nil, err
 	}
 	if s.RefreshTokenDays, err = envInt("APP_REFRESH_TOKEN_DAYS", 7, 1); err != nil {
+		return nil, err
+	}
+	if s.LoginMaxAttempts, err = envInt("APP_LOGIN_MAX_ATTEMPTS", 5, 1); err != nil {
+		return nil, err
+	}
+	if s.LoginLockMinutes, err = envInt("APP_LOGIN_LOCK_MINUTES", 15, 1); err != nil {
 		return nil, err
 	}
 	if s.LogBackupCount, err = envInt("APP_LOG_BACKUP_COUNT", 90, 1); err != nil {
