@@ -334,6 +334,17 @@ func IsIntegrity(err error) bool { return strings.HasPrefix(sqlState(err), "23")
 // IsForeignKey 外键约束错误（23503）。
 func IsForeignKey(err error) bool { return sqlState(err) == "23503" }
 
+// IsDataError 输入类数据错误（22 类里由客户端输入直接触发的子类）：
+// 22001 字符串超长、22003 数值越界、22021 编码不合法、22P02 文本无法解析（可加 22007 日期格式、22018 字符值转换）。
+// 不含 22012（除零）等腰内部逻辑错误，避免把服务端缺陷误判成 422。
+func IsDataError(err error) bool {
+	switch sqlState(err) {
+	case "22001", "22003", "22007", "22018", "22021", "22P02":
+		return true
+	}
+	return false
+}
+
 // IsQueryError SQL 本身有误（42 类：语法错误、未定义列 / 表、列名歧义等）。
 func IsQueryError(err error) bool { return strings.HasPrefix(sqlState(err), "42") }
 

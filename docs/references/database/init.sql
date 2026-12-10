@@ -915,6 +915,7 @@ CREATE TABLE IF NOT EXISTS work_task (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_work_task PRIMARY KEY (id),
+  CONSTRAINT ck_work_task_progress_range CHECK (progress BETWEEN 0 AND 100),
   CONSTRAINT fk_work_task_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
@@ -1546,7 +1547,7 @@ COMMENT ON COLUMN work_task."steps" IS '事项或步骤（PATCH 传空串即清�
 COMMENT ON COLUMN work_task."start_date" IS '开始时间';
 COMMENT ON COLUMN work_task."end_date" IS '完成时间；与开始时间都填时结束不得早于开始（400 `WORK_DATE_RANGE`）';
 COMMENT ON COLUMN work_task."owner" IS '责任人（文本，可多人）';
-COMMENT ON COLUMN work_task."progress" IS '完成度百分比（0~100，100 = 已完成）';
+COMMENT ON COLUMN work_task."progress" IS '完成度百分比（0~100，100 = 已完成），`CHECK (progress BETWEEN 0 AND 100)`';
 COMMENT ON COLUMN work_task."remark" IS '备注';
 COMMENT ON COLUMN work_task."tags" IS '标签，英文逗号分隔（如 `''安全,检修''`），空串 = 无标签；写入时去空、去重、按英文逗号规范化，最多 20 个';
 COMMENT ON COLUMN work_task."created_at" IS '创建时间';

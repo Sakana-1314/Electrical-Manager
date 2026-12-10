@@ -150,3 +150,13 @@ async def test_memo_content_length_validation(client: AsyncClient) -> None:
         "/api/v1/memos", headers=headers, json={"title": "超长", "content": too_long}
     )
     assert response.status_code == 422, response.text
+
+
+@pytest.mark.asyncio
+async def test_memo_rejects_nul_content(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "admin")
+    response = await client.post(
+        "/api/v1/memos", headers=headers, json={"title": "非法字符", "content": "a\x00b"}
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "VALIDATION_ERROR"

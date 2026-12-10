@@ -487,6 +487,20 @@ async def test_create_item_normalizes_tags_and_rejects_unknown_tag(
     )
     assert negative.status_code == 422, negative.text
 
+    overflow = await client.post(
+        "/api/v1/ledger-items",
+        headers=headers,
+        json={
+            "name": "x",
+            "model_spec": "y",
+            "unit_name": "台",
+            "usage": "测试用途",
+            "quantity": 3000000000,
+        },
+    )
+    assert overflow.status_code == 422, overflow.text
+    assert overflow.json()["code"] == "VALIDATION_ERROR"
+
 
 async def test_item_tag_path_uses_full_hierarchy(client: AsyncClient) -> None:
     headers = await auth_headers(client, "ledger")

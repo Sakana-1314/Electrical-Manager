@@ -428,3 +428,13 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
     assert items["C011-00001"]["model_spec"] == "Φ115×120cm"
     assert items["C011-00001"]["unit_name"] == "个"
     assert items["N004-00012"]["model_spec"] == "型" * 255
+
+
+@pytest.mark.asyncio
+async def test_keyword_rejects_nul(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    response = await client.get(
+        "/api/v1/material-code-library", headers=headers, params={"keyword": "接触器\x00"}
+    )
+    assert response.status_code == 422, response.text
+    assert response.json()["code"] == "VALIDATION_ERROR"

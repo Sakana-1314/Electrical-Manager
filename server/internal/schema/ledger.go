@@ -78,7 +78,7 @@ type LedgerItemCreate struct {
 	Name      string   `json:"name" v:"required,min=1,max=128"`
 	ModelSpec string   `json:"model_spec" v:"required,min=1,max=255"`
 	SubitemNo *string  `json:"subitem_no" v:"max=64"`
-	Quantity  int64    `json:"quantity" v:"ge=0"`
+	Quantity  int64    `json:"quantity" v:"ge=0,le=2147483647"`
 	UnitName  string   `json:"unit_name" v:"required,min=1,max=32"`
 	Usage     string   `json:"usage" v:"required,min=1,max=500"`
 	Remark    *string  `json:"remark" v:"max=1000"`
@@ -99,7 +99,7 @@ type LedgerItemUpdate struct {
 	Name      *string   `json:"name" v:"min=1,max=128"`
 	ModelSpec *string   `json:"model_spec" v:"min=1,max=255"`
 	SubitemNo *string   `json:"subitem_no" v:"max=64"`
-	Quantity  *int64    `json:"quantity" v:"ge=0"`
+	Quantity  *int64    `json:"quantity" v:"ge=0,le=2147483647"`
 	UnitName  *string   `json:"unit_name" v:"min=1,max=32"`
 	Usage     *string   `json:"usage" v:"min=1,max=500"`
 	Remark    *string   `json:"remark" v:"max=1000"`
