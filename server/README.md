@@ -70,7 +70,7 @@ Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+，实现细节见 [
 
 ## 安全响应头与缓存
 
-每个 HTTP 响应都带以下安全头（由 `internal/middleware` 的 `SecurityHeaders` 在中间件链最外层统一设置，
+每个 HTTP 响应都带以下安全头（HSTS 仅在 `APP_ENVIRONMENT=production` 时输出；由 `internal/middleware` 的 `SecurityHeaders` 在中间件链最外层统一设置，
 未匹配路由与 panic 兜底的响应同样适用）：
 
 | 响应头 | 值 |

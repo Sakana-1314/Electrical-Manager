@@ -80,7 +80,7 @@ func Load() (*Settings, error) {
 	loadDotEnv(filepath.Join(base, ".env"))
 	s := &Settings{
 		AppName:                    env("APP_APP_NAME", "电气车间备件管理系统"),
-		Environment:                env("APP_ENVIRONMENT", "development"),
+		Environment:                strings.ToLower(strings.TrimSpace(env("APP_ENVIRONMENT", "development"))),
 		DatabaseURL:                env("APP_DATABASE_URL", "postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts"),
 		JWTSecret:                  env("APP_JWT_SECRET", "change-me-in-production"),
 		JWTAlgorithm:               env("APP_JWT_ALGORITHM", "HS256"),

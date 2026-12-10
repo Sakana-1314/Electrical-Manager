@@ -48,6 +48,8 @@ docker compose up -d
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
 | `BACKEND_PORT` / `FRONTEND_PORT` | 宿主机映射端口，默认 8000 / 8080。 |
 
+登录锁定按用户名计数，可被用来临时锁住已知账号；未知用户名的每次尝试也会执行一次 Argon2 校验。建议同时在 Cloudflare / EdgeOne 对 `/api/v1/auth/login` 配置 IP 速率限制（例如每分钟 30 次），缓解随机用户名喷洒带来的 CPU / 内存压力。
+
 模板见 `docs/env/.env.example`（Compose 部署）与 `docs/env/backend.env.example`、`docs/env/frontend.env.example`（独立部署后端 / 前端时使用）；完整清单（含日志、跨域、限流等）见[架构设计](/dev-architecture)。
 
 ## 运行形态

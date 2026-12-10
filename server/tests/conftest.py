@@ -108,14 +108,9 @@ async def client() -> AsyncIterator[AsyncClient]:
                 },
             )
         # 登录失败锁定同样保存在服务进程内存里：每个用例前清空，避免用例之间互相锁定。
+        # 测试服务必须设置 APP_TEST_HOOKS=1；钩子缺失时直接失败，不能静默跳过。
         reset = await http.post("/__test__/auth/reset-login-limit")
-        if reset.status_code != 200:
-            # 旧版服务或未开启 APP_TEST_HOOKS 时没有该钩子，忽略（未知路径返回 400 ROUTE_NOT_FOUND / 404）。
-            try:
-                code = reset.json().get("code")
-            except ValueError:
-                code = None
-            assert reset.status_code == 404 or code == "ROUTE_NOT_FOUND", reset.text
+        assert reset.status_code == 200, reset.text
         yield http
 
 

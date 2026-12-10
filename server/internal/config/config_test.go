@@ -187,3 +187,15 @@ func TestLoginRateLimitRejectsInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestEnvironmentIsTrimmedAndLowercased(t *testing.T) {
+	preparePreviewEnv(t)
+	t.Setenv("APP_ENVIRONMENT", "  Production ")
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Environment != "production" {
+		t.Fatalf("Environment = %q, want production", s.Environment)
+	}
+}

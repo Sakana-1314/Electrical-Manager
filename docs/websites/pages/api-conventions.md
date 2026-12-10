@@ -48,6 +48,8 @@
 | `input` | 原始输入值 |
 | `ctx` | 可选，校验规则的上下文（如长度上限 `max_length`） |
 
+数据库输入类错误（SQLSTATE 22）兜底为 422 时无法定位具体字段，`details.errors` 返回空数组。
+
 ```json
 {
   "code": "VALIDATION_ERROR",

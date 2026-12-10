@@ -79,6 +79,13 @@ jobs:
         working-directory: web
         run: npm ci
 
+      # 只让 error 失败：仓库仍有既有 prettier warning，`npm run lint` 的 --max-warnings 0
+      # 会在无关文件上失败；这里用 eslint 默认的「error 退出 1、warning 退出 0」语义，
+      # 确保 vue/no-v-html 等输出编码规则能在 PR 阶段拦住新代码。
+      - name: ESLint（error 即失败）
+        working-directory: web
+        run: npx eslint src
+
       # 显式设成 test：Vue 的 exports 会按 NODE_ENV 选构建产物，production 会解析到
       # vue.cjs.prod.js，而 prod 构建移除了 devtools hook——@vue/test-utils 的
       # `wrapper.emitted()` 正靠它捕获自定义事件，会让所有断 emit 的用例静默失败。

@@ -36,6 +36,7 @@ func TestParseIntStringStrictInt64Range(t *testing.T) {
 		{"9223372036854775807", 9223372036854775807, true},
 		{"-9223372036854775808", -9223372036854775808, true},
 		{"9223372036854775808", 0, false},
+		{"-9223372036854775809", 0, false},
 		{"12345678901234567890", 0, false},
 		{"-12345678901234567890", 0, false},
 		{"1.0", 1, true},
@@ -58,8 +59,14 @@ func TestDecodeJSONIntRejectsOutOfInt64Range(t *testing.T) {
 	if _, errs := decodeIntValue(t, `{"value": 9223372036854775808}`); !hasErrorType(errs, "int_parsing") {
 		t.Fatalf("超过 int64 上限应报 int_parsing，got %+v", errs)
 	}
+	if _, errs := decodeIntValue(t, `{"value": -9223372036854775809}`); !hasErrorType(errs, "int_parsing") {
+		t.Fatalf("低于 int64 下限应报 int_parsing，got %+v", errs)
+	}
 	if _, errs := decodeIntValue(t, `{"value": "`+long+`"}`); !hasErrorType(errs, "int_parsing") {
 		t.Fatalf("超范围数字字符串应报 int_parsing，got %+v", errs)
+	}
+	if _, errs := decodeIntValue(t, `{"value": "-9223372036854775809"}`); !hasErrorType(errs, "int_parsing") {
+		t.Fatalf("低于 int64 下限的数字字符串应报 int_parsing，got %+v", errs)
 	}
 }
 
@@ -172,5 +179,8 @@ func TestParseIntAnyFromJSONNumber(t *testing.T) {
 	}
 	if _, ok := parseIntAny(json.Number("12345678901234567890")); ok {
 		t.Fatal("20 位整数不应解析成功")
+	}
+	if _, ok := parseIntAny(json.Number("-9223372036854775809")); ok {
+		t.Fatal("低于 int64 下限的 JSON 数字不应解析成功")
 	}
 }
