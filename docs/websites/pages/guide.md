@@ -126,7 +126,7 @@ Vary: Origin, Referer
 
 | 项 | 内容 |
 | --- | --- |
-| 响应头 | 暴露 `Content-Disposition`、`X-Request-ID` 与性能头 `X-Response-Time`、`X-DB-Time`、`X-Compute-Time`、`X-DB-Queries` |
+| 响应头 | 暴露 `Content-Disposition`、`X-Request-ID` 与 `Retry-After`（登录限速 429 等场景让前端能读到等待秒数） |
 | 错误体 | 不使用 HTTP 404，错误统一为结构化业务错误体，见[接口约定](/api-conventions) |
 
 | 配置 | 默认 | 说明 |
@@ -136,6 +136,57 @@ Vary: Origin, Referer
 
 正常部署时 `Referer` 所属站点应与浏览器 `Origin` 相同；浏览器不发送 `Referer` 时自动回退 `Origin`。
 
+### 安全响应头与 CSP
+
+静态站与后端接口分开部署，响应头由各自一层下发，不要只配其中一边：
+
+| 层 | 下发位置 | 响应头 |
+| --- | --- | --- |
+| 静态站（Docker / nginx） | `web/security-headers.conf`、`web/csp.conf`，由 `web/nginx.conf` 各 location include | 基础安全头 + SPA CSP |
+| 静态站（EdgeOne Pages） | `web/edgeone.json` 的 `/*` 规则 | 基础安全头 + SPA CSP |
+| 后端接口 | `server/internal/middleware` 的安全头中间件 | 基础安全头 + 接口 CSP + `Cache-Control: no-store` |
+
+基础安全头（静态站与 API 都带，错误响应也带）：
+
+```text
+X-Content-Type-Options: nosniff
+X-Frame-Options: DENY
+Referrer-Policy: strict-origin-when-cross-origin
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+```
+
+静态站的 CSP（`web/csp.conf` 与 `web/edgeone.json` 的 `/*` 规则保持一致）：
+
+```text
+default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
+img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:;
+frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+```
+
+| 指令 | 取值理由 |
+| --- | --- |
+| `script-src 'self'` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval` |
+| `style-src 'self' 'unsafe-inline'` | Naive UI / css-render 在运行时插入 `<style>`，且没有 nonce；这是当前唯一保留的 `unsafe-inline` |
+| `img-src 'self' data: blob: https:` | 图片预览使用 data/blob，后端附件可能来自另一个域名的 https |
+| `connect-src 'self' https:` | 接口可部署在独立域名（`VITE_API_BASE_URL`），需要跨域 https 请求 |
+| `frame-ancestors 'none'` | 与 `X-Frame-Options: DENY` 双重禁止页面被 iframe 嵌入 |
+
+接口侧的 CSP 与静态站不同：普通 API 响应是 `default-src 'none'; frame-ancestors 'none'`，并把 `Cache-Control` 默认设为 `no-store`；`/api/docs`（Swagger UI）单独放宽，允许 `cdn.jsdelivr.net`、`fastapi.tiangolo.com` 与内联样式/脚本。因此 `web/nginx.conf` 的 `/api/` 反代只继承基础安全头，不套静态站的 SPA CSP。
+
+**`style-src 'unsafe-inline'` 的残留风险**：攻击者若能把内容注入页面，虽然无法执行脚本，但可以插入 `<style>` / `style=` 做界面伪装、隐藏提示或覆盖点击区域。后续给 Naive UI 的运行时样式加 nonce，或改成构建期样式后，应把该指令收紧为 `'self'`。
+
+**`Referrer-Policy` 与 CORS 的关系**：后端 CORS 优先按 `Referer` 解析前端站点（见上一节），所以这里用 `strict-origin-when-cross-origin` 而不是 `no-referrer`——同源请求保留完整路径便于排障，跨域请求仍发送源（scheme + host + port），CORS 在浏览器不发 `Referer` 时还能回退 `Origin`。若把策略设成 `no-referrer`，跨域请求只剩 `Origin`，旧 WebView / 微信内嵌场景的兼容性会变差。
+
+部署后检查：
+
+```bash
+curl -I https://spares.example.com/                  # HTML：no-cache + 基础头 + CSP
+curl -I https://spares.example.com/yangrucheng-assets/xxx.js  # 长缓存 immutable + 安全头
+curl -I https://api.example.com/api/v1/version       # API：基础头 + default-src 'none'
+```
+
+若站点前面还有一层反向代理或 CDN，注意 nginx 的 `add_header` 不会自动穿透到带自己 `add_header` 的 location，新增响应头时每个 location 都要 include；CDN 也不要把这些头覆盖或删除。
+
 ### EdgeOne Pages
 
 | 项 | 值 |
@@ -143,9 +194,35 @@ Vary: Origin, Referer
 | 部署配置 | `web/edgeone.json`（EdgeOne 项目根目录为 `web/`） |
 | 构建命令 | `npm run build` 经 `web/scripts/build.mjs` 在 POSIX 构建机上先尽量提升 `nofile`，再执行 `vue-tsc -b && vite build`（即 `build:ci`）。EdgeOne 构建容器的 nofile 软限制较低，直接构建可能报 `EMFILE: too many open files`；若平台仍失败，把构建命令改成 `sh -c 'ulimit -n 65535; npm run build'`。 |
 | 构建产物 | `dist/`（JS/CSS 在 `dist/yangrucheng-assets/`，文件名带内容 hash） |
-| 缓存规则 | `/yangrucheng-assets/*`、`/*.png`、`/*.jpg` → `max-age=1209600`（14 天） |
+| 安全响应头 | `/*` 规则下发基础安全头与 SPA CSP（与 nginx 的 `security-headers.conf` / `csp.conf` 一致） |
+| 缓存规则 | `/*` → `Cache-Control: no-cache`（入口 HTML 与深链每次协商）；`/yangrucheng-assets/*` → `public, max-age=31536000, immutable`；`/*.png`、`/*.jpg` → `public, max-age=1209600`（14 天） |
 
 图片（`logo.png`、`qrcode.png`）在 `dist/` 根目录，因此 png/jpg 规则用全站后缀匹配而非限定在 `yangrucheng-assets/` 内；`edgeone.json` 的 `source` 是 URL 通配符（以 `/` 开头、最多一个 `*`）。
+
+`/*` 的 `no-cache` 是兜底：除带 hash 的构建资源外，入口 HTML、`/scripts/` 下的引导脚本和演示深链都走协商缓存，发版后不会继续用 14 天前的旧入口。更具体的 `/yangrucheng-assets/*` 与 `/*.png`、`/*.jpg` 规则负责长缓存。
+
+EdgeOne 对多条同时命中的 `headers` 规则的优先级没有写在文档里。部署后必须用 `curl -I` 分别检查：
+
+```bash
+curl -I https://electrical.example.com/dashboard                 # no-cache + CSP + 基础头
+curl -I https://electrical.example.com/yangrucheng-assets/x.js   # immutable 长缓存
+curl -I https://electrical.example.com/logo.png                  # 14 天缓存
+```
+
+若发现全局 `no-cache` 覆盖了 `/yangrucheng-assets/*` 的长缓存（表现为资源也返回 `no-cache`），说明该平台按「先匹配」而非「更具体优先」处理规则：把资源规则移到 `/*` 之前，或在 EdgeOne 控制台改用具名缓存规则。
+
+### TLS 最低版本
+
+TLS 1.0 / 1.1 与 SHA-1 套件属于 Cloudflare / EdgeOne 控制台配置，不是代码问题，部署时必须确认：
+
+| 项 | 要求 |
+| --- | --- |
+| 最低版本 | Cloudflare 与 EdgeOne 均把 Minimum TLS Version 设为 **TLS 1.2**，关闭 1.0 / 1.1 |
+| 最高版本 | 开启 TLS 1.3（两端支持时优先协商 1.3） |
+| 证书与套件 | 不使用 SHA-1 签名套件；证书链完整、域名与站点一致 |
+| 复核 | `testssl.sh --protocols --cipher-per-proto https://你的域名`，确认输出里没有 TLS 1.0 / 1.1 与 SHA-1 |
+
+HSTS 只有在 HTTPS 正常后才生效；首次开启前确认全站（含 API 与图片域名）都能用 HTTPS 访问，避免把用户锁在无法访问的域名上。
 
 ## 文档站点
 

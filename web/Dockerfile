@@ -17,6 +17,9 @@ RUN npm run build
 FROM nginx:1.27-alpine
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+# 安全响应头与 CSP：nginx.conf 在各 location 里 include 这两个文件
+# （location 自己声明 add_header 后不再继承 server 级 add_header）。
+COPY security-headers.conf csp.conf /etc/nginx/snippets/
 COPY --from=build /app/dist /usr/share/nginx/html
 
 EXPOSE 80
