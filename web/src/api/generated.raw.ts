@@ -12705,7 +12705,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 登录失败次数过多（按用户名临时锁定） */
+            /** @description 登录失败次数过多（按客户端 IP 临时锁定） */
             429: {
                 headers: {
                     /** @description 剩余锁定秒数 */

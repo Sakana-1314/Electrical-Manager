@@ -33,6 +33,9 @@ func TestRequestLogUsesRealIPFromProxy(t *testing.T) {
 		want    string
 	}{
 		{map[string]string{"EO-Connecting-IP": "203.0.113.9", "X-Real-IP": "198.51.100.1"}, "203.0.113.9"},
+		{map[string]string{"EO-Connecting-IP": "203.0.113.9", "CF-Connecting-IP": "203.0.113.10"}, "203.0.113.10"},
+		{map[string]string{"CF-Connecting-IP": "203.0.113.10", "X-Real-IP": "198.51.100.1"}, "203.0.113.10"},
+		{map[string]string{"CF-Connecting-IP": "invalid", "EO-Connecting-IP": "203.0.113.9"}, "203.0.113.9"},
 		{map[string]string{"EO-Connecting-IP": "bad", "X-Real-IP": "198.51.100.1"}, "198.51.100.1"},
 		{map[string]string{"X-Forwarded-For": " 192.0.2.7 , 10.0.0.1"}, "192.0.2.7"},
 	}

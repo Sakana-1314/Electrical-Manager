@@ -37,8 +37,8 @@ docker compose up -d
 | `APP_DATABASE_URL` | 如 `postgresql+asyncpg://user:pass@postgresql:5432/db`（也接受 `postgresql://`），密码需 URL 编码。 |
 | `APP_JWT_SECRET` | 至少 32 位随机字符串，生产环境必须修改。 |
 | `APP_ACCESS_TOKEN_MINUTES` | 登录有效期（分钟），默认 480。 |
-| `APP_LOGIN_MAX_ATTEMPTS` | 单个用户名允许的连续登录失败次数，达到后锁定，默认 5（最小 1）。 |
-| `APP_LOGIN_LOCK_MINUTES` | 登录失败锁定分钟数，默认 15（最小 1）；锁定期内该用户名即使密码正确也返回 429。 |
+| `APP_LOGIN_MAX_ATTEMPTS` | 同一客户端 IP 允许的连续登录失败次数，达到后锁定，默认 20（最小 1）。 |
+| `APP_LOGIN_LOCK_MINUTES` | 登录失败锁定分钟数，默认 15（最小 1）；锁定期内该 IP 即使密码正确也返回 429。 |
 | `APP_FERNET_KEY` | 可选，加密用户接口令牌的专用密钥；留空则从 `APP_JWT_SECRET` 派生。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` | HXNI 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
@@ -48,7 +48,7 @@ docker compose up -d
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
 | `BACKEND_PORT` / `FRONTEND_PORT` | 宿主机映射端口，默认 8000 / 8080。 |
 
-登录锁定按用户名计数，可被用来临时锁住已知账号；未知用户名的每次尝试也会执行一次 Argon2 校验。建议同时在 Cloudflare / EdgeOne 对 `/api/v1/auth/login` 配置 IP 速率限制（例如每分钟 30 次），缓解随机用户名喷洒带来的 CPU / 内存压力。
+登录失败锁定按客户端 IP 计数，不会因为别人尝试登录而封住某个账号；代价是同一 NAT / 代理出口下的用户共享计数，默认阈值取 20 次以降低误伤，可用 `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` 调整。IP 优先取 Cloudflare 的 `CF-Connecting-IP`，缺失时再用 EdgeOne 的 `EO-Connecting-IP`，源站应只接受对应 CDN 的回源（或启用 Authenticated Origin Pulls），避免有人直连源站伪造该头绕过限速。建议同时在 Cloudflare / EdgeOne 对 `/api/v1/auth/login` 配置 IP 速率限制（例如每分钟 30 次），缓解随机用户名喷洒带来的 CPU / 内存压力。
 
 模板见 `docs/env/.env.example`（Compose 部署）与 `docs/env/backend.env.example`、`docs/env/frontend.env.example`（独立部署后端 / 前端时使用）；完整清单（含日志、跨域、限流等）见[架构设计](/dev-architecture)。
 

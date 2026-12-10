@@ -713,7 +713,7 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 | 中间件 | 规则 |
 | --- | --- |
 | `SecurityHeaders` | 安全头、默认 `Cache-Control: no-store`、普通接口 CSP 与 `/api/docs` 专用 CSP；位于最外层，覆盖未匹配路由与 panic 兜底响应 |
-| `RealIP` | 取可信边缘代理给出的真实 IP，优先级 `EO-Connecting-IP` → `X-Real-IP` → `X-Forwarded-For` 的第一段；候选值需能被 `net.ParseIP` 解析，全部无效则用连接的远端地址 |
+| `RealIP` | 取可信边缘代理给出的真实 IP，优先级 `CF-Connecting-IP` → `EO-Connecting-IP` → `X-Real-IP` → `X-Forwarded-For` 的第一段；候选值需能被 `net.ParseIP` 解析，全部无效则用连接的远端地址 |
 | `RequestContext` | request_id、DB 计时器、耗时响应头（仅非生产环境）、访问日志（见「日志与 request_id」） |
 | `Recovery` | 兜底中间件层未捕获的 panic，响应尚未写出时返回 `500 INTERNAL_SERVER_ERROR` |
 | `ProjectHeader` | 把可解析的正整数 `X-Project-Id` 落进请求上下文（只解析、不查库）；`web.H` 新建会话时据此设定项目，真正的校验由 `auth.RequireProject` 完成 |
@@ -834,7 +834,7 @@ flowchart LR
 | `JWTAlgorithm` | `APP_JWT_ALGORITHM` | `string` | `HS256` | JWT 签名算法 |
 | `AccessTokenMinutes` | `APP_ACCESS_TOKEN_MINUTES` | `int` | `30` | `≥1`；管理端与小程序访问令牌有效期 |
 | `RefreshTokenDays` | `APP_REFRESH_TOKEN_DAYS` | `int` | `7` | `≥1` |
-| `LoginMaxAttempts` | `APP_LOGIN_MAX_ATTEMPTS` | `int` | `5` | `≥1`；单个用户名连续登录失败达到该次数后锁定（第 N 次失败仍返回 401，之后返回 429） |
+| `LoginMaxAttempts` | `APP_LOGIN_MAX_ATTEMPTS` | `int` | `20` | `≥1`；同一客户端 IP 连续登录失败达到该次数后锁定（第 N 次失败仍返回 401，之后返回 429）；不按用户名，避免替别人封号 |
 | `LoginLockMinutes` | `APP_LOGIN_LOCK_MINUTES` | `int` | `15` | `≥1`；锁定分钟数，同时作为失败计数的固定窗口长度 |
 | `FernetKey` | `APP_FERNET_KEY` | `string` | `""` | 为空时由 `APP_JWT_SECRET` 派生（经 SHA-256 定长，`internal/security`），影响用户接口令牌密文可解密性 |
 | `WechatMiniProgramAppID` | `APP_WECHAT_MINI_PROGRAM_APP_ID` | `string` | `""` | 多个 AppID 逗号分隔，顺序须与 secret 一致（数量或唯一性不符返回 503 `WECHAT_CONFIGURATION_INVALID`） |
@@ -887,7 +887,7 @@ flowchart LR
 | `APP_DATABASE_URL` | 必填，指向外部 PostgreSQL |
 | `APP_JWT_SECRET` | 必填 |
 | `APP_ACCESS_TOKEN_MINUTES` | 默认 `480` |
-| `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `5` / `15` |
+| `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `20` / `15` |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 默认空 |
 | `APP_UPLOAD_DIR` | `/app/data/uploads` |
 | `APP_PREVIEW_CACHE_DIR` | `/app/data/preview-cache` |

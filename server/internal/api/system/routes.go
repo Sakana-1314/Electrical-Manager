@@ -78,8 +78,13 @@ func login(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	// 限速键用校验后（已去首尾空白）的用户名：大小写敏感，与数据库查询口径一致。
-	key := strings.TrimSpace(data.Username)
+	// 限速键用客户端 IP：按用户名锁定会让攻击者用错误密码锁住别人的账号。
+	// RealIP 优先取边缘代理覆盖的 CF-Connecting-IP / EO-Connecting-IP，避免拿到 Cloudflare 边缘 IP。
+	clientIP := strings.TrimSpace(c.GetString(web.ClientIPKey))
+	if clientIP == "" {
+		clientIP = c.ClientIP()
+	}
+	key := clientIP
 	maxAttempts := config.S.LoginMaxAttempts
 	lock := time.Duration(config.S.LoginLockMinutes) * time.Minute
 	// 锁定预检查放在 DB 查询与 Argon2 之前，锁定期内不消耗 CPU / 内存。
@@ -90,7 +95,7 @@ func login(c *web.Ctx) error {
 		}
 		c.Header("Retry-After", strconv.Itoa(retrySeconds))
 		slog.Warn("login blocked: too many failed attempts",
-			"username", key, "client_ip", c.GetString(web.ClientIPKey), "request_id", web.RequestID(c.Context))
+			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context))
 		return apperr.New("TOO_MANY_LOGIN_ATTEMPTS", "登录失败次数过多，请稍后再试").WithStatus(429)
 	}
 	var u model.User
@@ -109,7 +114,7 @@ func login(c *web.Ctx) error {
 	if !valid {
 		locked := auth.LoginLimiter.RecordFailure(key, maxAttempts, lock)
 		slog.Warn("login failed",
-			"username", key, "client_ip", c.GetString(web.ClientIPKey), "request_id", web.RequestID(c.Context),
+			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context),
 			"locked", locked)
 		return apperr.New("INVALID_CREDENTIALS", "用户名或密码错误").WithStatus(401)
 	}

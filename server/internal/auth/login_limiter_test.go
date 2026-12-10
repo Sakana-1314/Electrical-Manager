@@ -21,30 +21,30 @@ func TestLoginLimiterLocksAfterMaxFailures(t *testing.T) {
 	const max, lock = 5, 15 * time.Minute
 
 	for i := 1; i <= max-1; i++ {
-		if locked := limiter.RecordFailure("alice", max, lock); locked {
+		if locked := limiter.RecordFailure("203.0.113.10", max, lock); locked {
 			t.Fatalf("第 %d 次失败不应锁定", i)
 		}
-		if _, locked := limiter.Check("alice", max, lock); locked {
+		if _, locked := limiter.Check("203.0.113.10", max, lock); locked {
 			t.Fatalf("第 %d 次失败后不应锁定", i)
 		}
 	}
-	if locked := limiter.RecordFailure("alice", max, lock); !locked {
+	if locked := limiter.RecordFailure("203.0.113.10", max, lock); !locked {
 		t.Fatalf("第 %d 次失败后应进入锁定", max)
 	}
-	retry, locked := limiter.Check("alice", max, lock)
+	retry, locked := limiter.Check("203.0.113.10", max, lock)
 	if !locked || retry != lock {
 		t.Fatalf("锁定预检查 = (%v, %v), want (%v, true)", retry, locked, lock)
 	}
 	clock.Advance(14 * time.Minute)
-	if retry, locked := limiter.Check("alice", max, lock); !locked || retry != time.Minute {
+	if retry, locked := limiter.Check("203.0.113.10", max, lock); !locked || retry != time.Minute {
 		t.Fatalf("剩余锁定 = (%v, %v), want (1m, true)", retry, locked)
 	}
 	clock.Advance(time.Minute)
-	if retry, locked := limiter.Check("alice", max, lock); locked || retry != 0 {
+	if retry, locked := limiter.Check("203.0.113.10", max, lock); locked || retry != 0 {
 		t.Fatalf("锁定窗口结束后 = (%v, %v), want (0, false)", retry, locked)
 	}
 	// 窗口结束后的失败从 1 重新累计。
-	if locked := limiter.RecordFailure("alice", max, lock); locked {
+	if locked := limiter.RecordFailure("203.0.113.10", max, lock); locked {
 		t.Fatal("锁定窗口结束后的第一次失败不应立即锁定")
 	}
 }
@@ -53,50 +53,50 @@ func TestLoginLimiterResetsOnSuccess(t *testing.T) {
 	limiter, _ := newTestLimiter(t)
 	const max, lock = 5, 15 * time.Minute
 	for i := 0; i < max-1; i++ {
-		limiter.RecordFailure("bob", max, lock)
+		limiter.RecordFailure("203.0.113.11", max, lock)
 	}
-	limiter.Reset("bob")
+	limiter.Reset("203.0.113.11")
 	for i := 0; i < max-1; i++ {
-		if locked := limiter.RecordFailure("bob", max, lock); locked {
+		if locked := limiter.RecordFailure("203.0.113.11", max, lock); locked {
 			t.Fatalf("成功登录清零后第 %d 次失败不应锁定", i+1)
 		}
 	}
-	if locked := limiter.RecordFailure("bob", max, lock); !locked {
+	if locked := limiter.RecordFailure("203.0.113.11", max, lock); !locked {
 		t.Fatal("清零后重新累计到上限应锁定")
 	}
 }
 
-func TestLoginLimiterIsPerUsername(t *testing.T) {
+func TestLoginLimiterIsPerClientIP(t *testing.T) {
 	limiter, _ := newTestLimiter(t)
 	const max, lock = 2, 15 * time.Minute
-	limiter.RecordFailure("alice", max, lock)
-	limiter.RecordFailure("alice", max, lock)
-	if _, locked := limiter.Check("alice", max, lock); !locked {
-		t.Fatal("alice 应被锁定")
+	limiter.RecordFailure("203.0.113.10", max, lock)
+	limiter.RecordFailure("203.0.113.10", max, lock)
+	if _, locked := limiter.Check("203.0.113.10", max, lock); !locked {
+		t.Fatal("203.0.113.10 应被锁定")
 	}
-	if _, locked := limiter.Check("bob", max, lock); locked {
-		t.Fatal("bob 不应受 alice 的失败影响")
+	if _, locked := limiter.Check("203.0.113.11", max, lock); locked {
+		t.Fatal("203.0.113.11 不应受 203.0.113.10 的失败影响")
 	}
-	if locked := limiter.RecordFailure("bob", max, lock); locked {
-		t.Fatal("bob 的第一次失败不应锁定")
+	if locked := limiter.RecordFailure("203.0.113.11", max, lock); locked {
+		t.Fatal("203.0.113.11 的第一次失败不应锁定")
 	}
 }
 
 func TestLoginLimiterExpiresUnlockedFailures(t *testing.T) {
 	limiter, clock := newTestLimiter(t)
 	const max, lock = 5, 15 * time.Minute
-	limiter.RecordFailure("carol", max, lock)
+	limiter.RecordFailure("203.0.113.12", max, lock)
 	clock.Advance(lock)
-	if _, locked := limiter.Check("carol", max, lock); locked {
+	if _, locked := limiter.Check("203.0.113.12", max, lock); locked {
 		t.Fatal("计数窗口已过，不应锁定")
 	}
 	// 过期条目应被清理，之后重新累计。
 	for i := 1; i <= max-1; i++ {
-		if locked := limiter.RecordFailure("carol", max, lock); locked {
+		if locked := limiter.RecordFailure("203.0.113.12", max, lock); locked {
 			t.Fatalf("窗口过期后第 %d 次失败不应锁定", i)
 		}
 	}
-	if _, exists := limiter.entries["carol"]; !exists {
+	if _, exists := limiter.entries["203.0.113.12"]; !exists {
 		t.Fatal("重新累计后应存在计数器")
 	}
 }
@@ -105,16 +105,16 @@ func TestLoginLimiterCapsEntries(t *testing.T) {
 	limiter, _ := newTestLimiter(t)
 	limiter.maxEntries = 3
 	const max, lock = 5, 15 * time.Minute
-	for _, name := range []string{"u1", "u2", "u3", "u4"} {
+	for _, name := range []string{"198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4"} {
 		limiter.RecordFailure(name, max, lock)
 	}
 	if len(limiter.entries) > 3 {
 		t.Fatalf("条目数 = %d, want ≤ 3", len(limiter.entries))
 	}
-	if _, exists := limiter.entries["u1"]; exists {
+	if _, exists := limiter.entries["198.51.100.1"]; exists {
 		t.Fatal("超出上限时应淘汰最早的条目")
 	}
-	for _, name := range []string{"u2", "u3", "u4"} {
+	for _, name := range []string{"198.51.100.2", "198.51.100.3", "198.51.100.4"} {
 		if _, exists := limiter.entries[name]; !exists {
 			t.Fatalf("新条目不应被误删：%s", name)
 		}

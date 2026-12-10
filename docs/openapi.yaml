@@ -106,7 +106,7 @@ paths:
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
         '429':
-          description: 登录失败次数过多（按用户名临时锁定）
+          description: 登录失败次数过多（按客户端 IP 临时锁定）
           headers:
             Retry-After:
               description: 剩余锁定秒数
