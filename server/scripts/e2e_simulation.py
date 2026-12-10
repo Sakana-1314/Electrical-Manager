@@ -61,7 +61,7 @@ def main() -> int:
     with httpx.Client(base_url=BASE_URL, timeout=30.0) as client:
         # 1. 健康检查（匿名）
         health = client.get("/health")
-        assert health.status_code == 200 and health.json()["database"] == "ok", "健康检查失败"
+        assert health.status_code == 200 and health.json()["status"] == "ok", "健康检查失败"
         print("✅ 健康检查")
 
         # 2. 默认项目与七种角色登录

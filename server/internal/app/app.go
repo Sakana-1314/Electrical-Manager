@@ -27,8 +27,9 @@ func New() *gin.Engine {
 	r.RedirectFixedPath = false
 	r.ContextWithFallback = true
 	r.MaxMultipartMemory = 32 << 20
-	// 中间件由外到内：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ 项目头 → CORS。
-	r.Use(middleware.RealIP(), middleware.RequestContext(), middleware.Recovery(), middleware.ProjectHeader(), middleware.CORS())
+	// 中间件由外到内：安全头 / 默认不缓存 → 真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）
+	// → 项目头 → CORS。安全头放最外层，未匹配路由与 panic 兜底的响应也带上。
+	r.Use(middleware.SecurityHeaders(), middleware.RealIP(), middleware.RequestContext(), middleware.Recovery(), middleware.ProjectHeader(), middleware.CORS())
 
 	// 约定：禁止对外产生 404；未匹配路径返回 400 + ROUTE_NOT_FOUND。
 	r.NoRoute(func(c *gin.Context) {
@@ -66,5 +67,5 @@ func health(c *gin.Context) {
 		return
 	}
 	c.Header("Content-Type", "application/json")
-	c.String(http.StatusOK, `{"status":"ok","database":"ok"}`)
+	c.String(http.StatusOK, `{"status":"ok"}`)
 }

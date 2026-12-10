@@ -54,6 +54,7 @@ func TestRequestLogUsesRealIPFromProxy(t *testing.T) {
 }
 
 func TestRequestIDAndTimingHeaders(t *testing.T) {
+	withEnvironment(t, "development")
 	req := httptest.NewRequest(http.MethodGet, "/ping", nil)
 	req.Header.Set("X-Request-ID", strings.Repeat("a", 200))
 	rec := httptest.NewRecorder()

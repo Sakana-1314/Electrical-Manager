@@ -68,10 +68,25 @@ Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+，实现细节见 [
 | `templates` | Excel 导出模板（运行时目录由 `APP_TEMPLATE_DIR` 指定） |
 | `tests` | 黑盒契约测试（pytest 通过 HTTP 调用运行中的服务，直连同一 PostgreSQL 校验落库结果） |
 
+## 安全响应头与缓存
+
+每个 HTTP 响应都带以下安全头（由 `internal/middleware` 的 `SecurityHeaders` 在中间件链最外层统一设置，
+未匹配路由与 panic 兜底的响应同样适用）：
+
+| 响应头 | 值 |
+| --- | --- |
+| `X-Content-Type-Options` | `nosniff` |
+| `X-Frame-Options` | `DENY` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` |
+| `Content-Security-Policy` | 普通接口 `default-src 'none'; frame-ancestors 'none'`；`/api/docs` 单独放行 Swagger UI 依赖的 jsDelivr CDN、favicon 站点与内联脚本 / 样式 |
+| `Cache-Control` | 默认 `no-store`；图片、小程序码等需要长缓存的接口在自身响应里覆盖 |
+| `Strict-Transport-Security` | 仅 `APP_ENVIRONMENT=production`：`max-age=31536000; includeSubDomains` |
+
 ## 接口性能响应头
 
-每个 HTTP 响应的头部都带有服务端耗时分项（均在服务端计量，不含网络传输时间），可用于判断
-接口慢在数据库、慢在应用计算，还是慢在网络链路：
+非生产环境（`APP_ENVIRONMENT` 不是 `production`）的每个 HTTP 响应额外带有服务端耗时分项
+（均在服务端计量，不含网络传输时间），可用于判断接口慢在数据库、慢在应用计算，还是慢在网络链路；
+生产环境不输出这些头，避免向客户端泄露内部执行细节（`X-Request-ID` 始终输出）：
 
 | 响应头 | 含义 |
 | --- | --- |
@@ -79,14 +94,15 @@ Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+，实现细节见 [
 | `X-DB-Time` | 其中数据库语句执行耗时合计（毫秒） |
 | `X-Compute-Time` | 其中应用计算耗时（毫秒）= 总耗时 - 数据库耗时，含参数校验、权限、编码、序列化等 |
 | `X-DB-Queries` | 本次请求执行的 SQL 条数，便于识别 N+1 |
-| `X-Request-ID` | 本次请求标识，与访问日志中的 `request_id` 一致（请求头传入时沿用） |
+| `X-Request-ID` | 本次请求标识，与访问日志中的 `request_id` 一致（请求头传入时沿用；所有环境都输出） |
 
 示例：`X-Response-Time: 63.44` + `X-DB-Time: 0.79` + `X-Compute-Time: 62.65` 表示耗时几乎
 全在应用计算（密码哈希等）；`X-DB-Time` 接近 `X-Response-Time` 则说明瓶颈在数据库。
 
 数据库耗时由请求级会话（`internal/db`）在每条语句执行时按请求累计，后台任务（定时清理、Webhook 投递等）的 SQL
-不计入任何请求。访问日志同样记录 `db=… query` 与 `compute=…` 分项。跨域部署时这四个耗时头
-（含 `X-Response-Time`）都已在 `Access-Control-Expose-Headers` 中暴露。
+不计入任何请求。访问日志同样记录 `db=… query` 与 `compute=…` 分项。跨域部署时
+`Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Request-ID` 与 `Retry-After`（登录限流等
+429 响应的重试等待秒数）。
 
 ## 跨域配置
 

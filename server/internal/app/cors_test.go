@@ -86,9 +86,15 @@ func TestCORSHeadersAreAddedToRouteNotFoundResponse(t *testing.T) {
 		t.Fatalf("missing allow-origin: %v", rec.Header())
 	}
 	exposed := strings.ToLower(rec.Header().Get("Access-Control-Expose-Headers"))
-	for _, name := range []string{"content-disposition", "x-request-id", "x-response-time", "x-db-time", "x-db-queries", "x-compute-time"} {
+	for _, name := range []string{"content-disposition", "x-request-id", "retry-after"} {
 		if !strings.Contains(exposed, name) {
 			t.Errorf("Access-Control-Expose-Headers 缺少 %s：%s", name, exposed)
+		}
+	}
+	// 性能头只在非生产环境输出，也不再跨域暴露。
+	for _, name := range []string{"x-response-time", "x-db-time", "x-db-queries", "x-compute-time"} {
+		if strings.Contains(exposed, name) {
+			t.Errorf("Access-Control-Expose-Headers 不应暴露 %s：%s", name, exposed)
 		}
 	}
 }
