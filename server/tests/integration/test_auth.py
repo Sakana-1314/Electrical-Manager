@@ -78,8 +78,8 @@ async def test_change_my_password_checks_current_and_updates_login(client: Async
 
 
 @pytest.mark.asyncio
-async def test_login_locks_username_after_repeated_failures(client: AsyncClient) -> None:
-    """按用户名锁定：第 5 次失败仍 401，第 6 次起 429 + Retry-After，即使密码正确也继续 429。"""
+async def test_login_locks_client_ip_after_repeated_failures(client: AsyncClient) -> None:
+    """按客户端 IP 锁定：不同用户名共享计数；第 21 次起 429 + Retry-After，即使密码正确也继续 429。"""
     admin = await auth_headers(client, "admin")
     username = "login-lockout-user"
     created = await client.post(
@@ -94,9 +94,11 @@ async def test_login_locks_username_after_repeated_failures(client: AsyncClient)
     )
     assert created.status_code == 201, created.text
 
-    for attempt in range(1, 6):
+    # 交替使用存在/不存在的用户名，证明计数按 IP 而不是按 username。
+    for attempt in range(1, 21):
+        target = username if attempt % 2 else "ip-lock-nonexistent-user"
         response = await client.post(
-            "/api/v1/auth/login", json={"username": username, "password": "wrong-password"}
+            "/api/v1/auth/login", json={"username": target, "password": "wrong-password"}
         )
         assert response.status_code == 401, f"第 {attempt} 次失败: {response.text}"
         assert response.json()["code"] == "INVALID_CREDENTIALS"

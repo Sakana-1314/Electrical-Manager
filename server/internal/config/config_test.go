@@ -153,8 +153,8 @@ func TestLoginRateLimitDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.LoginMaxAttempts != 5 {
-		t.Fatalf("LoginMaxAttempts = %d, want 5", s.LoginMaxAttempts)
+	if s.LoginMaxAttempts != 20 {
+		t.Fatalf("LoginMaxAttempts = %d, want 20", s.LoginMaxAttempts)
 	}
 	if s.LoginLockMinutes != 15 {
 		t.Fatalf("LoginLockMinutes = %d, want 15", s.LoginLockMinutes)

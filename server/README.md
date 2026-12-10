@@ -147,5 +147,5 @@ tools/run_contract_tests.sh   # 黑盒契约测试：重建本地 PostgreSQL 测
 
 运行日志默认写入 `server/data/logs/spare-parts-api.log`。日志每天轮转，历史文件按
 `YYYY-MM` 目录归档并保留 90 天；可通过 `APP_LOG_DIR` 和 `APP_LOG_BACKUP_COUNT` 调整。
-控制台默认输出 ANSI 颜色，设置 `NO_COLOR=1` 可关闭。请求日志依次采用
-`EO-Connecting-IP`、`X-Real-IP`、`X-Forwarded-For` 中的有效 IP；部署时应由可信反向代理覆盖这些请求头。
+控制台默认输出 ANSI 颜色，设置 `NO_COLOR=1` 可关闭。请求日志与登录 IP 限速依次采用
+`CF-Connecting-IP`、`EO-Connecting-IP`、`X-Real-IP`、`X-Forwarded-For` 中的有效 IP；部署时应由可信反向代理覆盖这些请求头，且不要把后端端口直接暴露给公网。

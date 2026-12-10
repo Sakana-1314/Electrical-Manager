@@ -22,11 +22,14 @@ import (
 // clientIPKey 与 web.ClientIPKey 共用同一个上下文键，避免两处字符串定义漂移。
 const clientIPKey = web.ClientIPKey
 
-// RealIP 采用可信边缘代理提供的客户端 IP：EO-Connecting-IP → X-Real-IP → X-Forwarded-For 首段。
+// RealIP 采用可信边缘代理提供的客户端 IP：CF-Connecting-IP → EO-Connecting-IP →
+// X-Real-IP → X-Forwarded-For 首段。生产 API 在 Cloudflare 后面，CF 优先可避免客户端
+// 自带 EO-Connecting-IP 时被 Cloudflare 透传绕过；EdgeOne 部署则在没有 CF 头时回落到 EO。
 func RealIP() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		ip := ""
 		candidates := []string{
+			c.GetHeader("CF-Connecting-IP"),
 			c.GetHeader("EO-Connecting-IP"),
 			c.GetHeader("X-Real-IP"),
 			strings.SplitN(c.GetHeader("X-Forwarded-For"), ",", 2)[0],

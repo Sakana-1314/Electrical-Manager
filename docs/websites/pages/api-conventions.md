@@ -74,7 +74,7 @@
 | 409 | 版本冲突 / 数据约束冲突 / 状态机不允许 | `VERSION_CONFLICT`、`DATA_CONFLICT`、`INVALID_STATUS_TRANSITION` |
 | 413 | 请求体过大 | `IMAGE_TOO_LARGE` |
 | 422 | 请求参数校验失败 | `VALIDATION_ERROR` |
-| 429 | 登录失败次数过多（按用户名临时锁定，响应头 `Retry-After` 为剩余秒数） | `TOO_MANY_LOGIN_ATTEMPTS` |
+| 429 | 登录失败次数过多（按客户端 IP 临时锁定，响应头 `Retry-After` 为剩余秒数） | `TOO_MANY_LOGIN_ATTEMPTS` |
 | 500 | 服务内部错误 | `INTERNAL_SERVER_ERROR`、`DATABASE_ERROR`、`DATABASE_QUERY_ERROR` |
 | 502 / 503 | 上游不可用 / 服务不可用 | `WECHAT_ACCESS_TOKEN_FAILED`、`WECHAT_AUTH_UNAVAILABLE`、`DATABASE_UNAVAILABLE` |
 

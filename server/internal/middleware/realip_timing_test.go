@@ -26,6 +26,8 @@ func TestRealIPUsesFirstForwardedAddressAndFallsBack(t *testing.T) {
 		{map[string]string{"X-Forwarded-For": " 2001:db8::1, 10.0.0.1"}, "10.0.0.2:80", "2001:db8::1"},
 		{map[string]string{"X-Forwarded-For": "not-an-ip"}, "10.0.0.2:1234", "10.0.0.2"},
 		{map[string]string{"EO-Connecting-IP": "invalid", "X-Real-IP": "198.51.100.9"}, "", "198.51.100.9"},
+		{map[string]string{"CF-Connecting-IP": "198.51.100.10", "X-Real-IP": "198.51.100.9"}, "", "198.51.100.10"},
+		{map[string]string{"CF-Connecting-IP": "invalid", "X-Real-IP": "198.51.100.9"}, "", "198.51.100.9"},
 		{nil, "", "unknown"},
 	}
 	for _, tc := range cases {

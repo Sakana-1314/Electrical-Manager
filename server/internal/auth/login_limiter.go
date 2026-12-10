@@ -5,13 +5,13 @@ import (
 	"time"
 )
 
-// DefaultLoginMaxEntries 是限速器同时跟踪的用户名条目上限。
-// username 已限制 64 字符；随机用户名打满内存时按「最早失败的条目」淘汰。
+// DefaultLoginMaxEntries 是限速器同时跟踪的客户端 IP 条目上限。
+// 条目满时按「最早失败的条目」淘汰，避免大量来源 IP 打爆内存。
 const DefaultLoginMaxEntries = 10000
 
 const loginLimiterCleanupEvery = 1024
 
-// loginAttempt 是一个用户名的固定窗口失败计数。
+// loginAttempt 是一个客户端 IP 的固定窗口失败计数。
 type loginAttempt struct {
 	failures     int
 	firstFailure time.Time
@@ -27,14 +27,15 @@ func (a *loginAttempt) expired(now time.Time, lock time.Duration) bool {
 	return now.Sub(a.firstFailure) >= lock
 }
 
-// LoginAttemptLimiter 按用户名在进程内记录登录失败次数并做临时锁定：
+// LoginAttemptLimiter 按客户端 IP 在进程内记录登录失败次数并做临时锁定：
 //
+//   - 不按 username 锁定：否则攻击者可以用错误密码故意锁住别人的账号；
 //   - 失败次数在固定窗口（时长等于锁定时间）内累计，成功登录清零；
 //   - 达到上限的那次失败仍按普通失败处理，之后的请求在预检查阶段直接拒绝；
 //   - 只保存在内存，不写数据库：登录失败会导致请求事务回滚，计数必须独立于 DB；
-//   - 条目数和过期清理有上限，避免随机用户名把内存打爆。
+//   - 条目数和过期清理有上限，避免大量来源 IP 把内存打爆。
 //
-// 多副本部署时各自独立计数（同一账号的失败次数不跨进程累加），这是可接受的降级。
+// 多副本部署时各自独立计数（同一 IP 的失败次数不跨进程累加），这是可接受的降级。
 type LoginAttemptLimiter struct {
 	mu         sync.Mutex
 	now        func() time.Time
@@ -103,7 +104,7 @@ func (l *LoginAttemptLimiter) RecordFailure(key string, max int, lock time.Durat
 	return false
 }
 
-// Reset 在登录成功后清零该用户名的失败计数。
+// Reset 在登录成功后清零该客户端 IP 的失败计数。
 func (l *LoginAttemptLimiter) Reset(key string) {
 	if key == "" {
 		return
