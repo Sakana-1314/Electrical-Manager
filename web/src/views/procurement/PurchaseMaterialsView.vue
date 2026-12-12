@@ -14,6 +14,7 @@ import { procurementApi } from '@/api/procurement'
 import { AppError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportLoadingOverlay from '@/components/ExportLoadingOverlay.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
@@ -277,6 +278,13 @@ const selectedPlans = computed(() => {
   const selected = new Set(checkedRowKeys.value.map(Number))
   return items.value.filter((item) => selected.has(item.id))
 })
+/** 批量修改里勾选了几个字段（按钮上的数字）。 */
+const batchChangedCount = computed(
+  () =>
+    Object.entries(batchEditForm).filter(
+      ([key, value]) => key.startsWith('update_') && value === true,
+    ).length,
+)
 const exportOptions = computed<ExportOption[]>(() => {
   const options: ExportOption[] = [
     { label: `导出查询结果（共 ${total.value} 条）`, key: 'results' },
@@ -1088,13 +1096,16 @@ onBeforeUnmount(() => {
         </div>
       </n-card>
     </div>
-    <n-modal
-      v-model:show="showBatchEdit"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="showBatchEdit"
+      storage-key="purchase-plan-batch-edit"
       title="批量修改申购计划"
-      style="width: min(620px, calc(100vw - 24px))"
-      :mask-closable="false"
+      drawer-width="min(620px, 100vw)"
+      modal-width="min(620px, calc(100vw - 24px))"
+      @update:show="showBatchEdit = $event"
+      @close="showBatchEdit = false"
+      @mask-click="showBatchEdit = false"
+      @esc="showBatchEdit = false"
     >
       <n-alert type="info">
         已选择 {{ selectedPlans.length }} 条计划。仅勾选的字段会被统一修改。
@@ -1209,12 +1220,17 @@ onBeforeUnmount(() => {
       <template #footer>
         <n-space justify="end">
           <n-button @click="showBatchEdit = false">取消</n-button>
-          <n-button type="primary" :loading="batchUpdating" @click="batchUpdate">
-            保存修改
+          <n-button
+            type="primary"
+            :loading="batchUpdating"
+            :disabled="batchChangedCount === 0"
+            @click="batchUpdate"
+          >
+            保存修改（{{ batchChangedCount }} 项）
           </n-button>
         </n-space>
       </template>
-    </n-modal>
+    </FormSurface>
     <n-modal
       v-model:show="showBatch"
       preset="card"

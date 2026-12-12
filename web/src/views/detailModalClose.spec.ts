@@ -2,15 +2,13 @@
 /**
  * 「详情弹窗」的接线守卫。
  *
- * 详情页已全部改为列表页弹窗（物资档案 / 操作记录 / 申购计划 / 申购记录），并且要求
- * **点击弹窗外部（遮罩）就能关闭**，同时有未保存修改时先二次确认。这条交互完全靠模板上
- * 一组约定接线，缺一条都不会报错、只会静默失效：
+ * 详情页已全部改为列表页表单表面（物资档案 / 操作记录 / 申购计划 / 申购记录），默认从右侧抽屉打开，
+ * 并且要求**点击遮罩 / 按 ESC 就能关闭**，同时有未保存修改时先二次确认。接线分成两层：
  *
- * 1) `:mask-closable="false"` + `:close-on-esc="false"`：naive-ui 的这两个开关会**直接**
- *    改 show、绕过 `onClose`，留着就绕开了未保存修改的确认；
- * 2) `@mask-click` / `@esc` / `@close` 三个事件都要转发到 `requestClose`，否则点了没反应；
- * 3) `@close` 的处理函数必须返回 `false`（`Modal.handleCloseClick` 只在返回值不为 false
- *    时关闭），否则「继续编辑」拦不住。
+ * 1) `FormSurface.vue` 负责表面本身：禁用 naive 的 `mask-closable` / `close-on-esc`（它们会直接改
+ *    show、绕开确认），把遮罩 / ESC / × 分别 emit 给调用方，并带 `data-detail-modal` 标记；
+ * 2) 4 个详情组件把 `@mask-click` / `@esc` / `@close` 都转发到 `useMaskCloseGuard` 的
+ *    `requestClose`，且 `@close` 的处理函数返回 `false`（保留旧约定，防止以后退回 NModal 时静默失效）。
  *
  * 另外守住「不再有详情页」：视图与组件里不应再出现 4 个详情路由名或硬编码详情路径。
  * 纯读文件，因此用 node 环境（与 mobileDialog.spec.ts 同一思路）。
@@ -21,14 +19,10 @@ import { describe, expect, it } from 'vitest'
 const WEB_ROOT = process.cwd()
 const ROUTER_PATH = `${WEB_ROOT}/src/router/index.ts`
 
-/** 详情弹窗在模板上的统一标记。 */
+/** 详情弹窗在模板上的统一标记（只出现在 FormSurface 里）。 */
 const MARKER = 'data-detail-modal'
 
-/**
- * 全部详情弹窗（相对 `web/src` 的路径）。
- *
- * 逐个列出而不是只数数量：标记丢了或新详情弹窗漏接，数量断言可能照样通过。
- */
+/** 全部详情弹窗（相对 `web/src` 的路径）。 */
 const DETAIL_MODAL_FILES = [
   'components/StockMaterialFormModal.vue', // 二级库物资详情
   'components/OperationDetailModal.vue', // 出入库流水详情
@@ -70,45 +64,38 @@ const files = [...vueFiles(`${WEB_ROOT}/src/views`), ...vueFiles(`${WEB_ROOT}/sr
   (path) => ({ path, source: stripComments(readFileSync(path, 'utf8')) }),
 )
 
-const detailModals = files.filter((file) => file.source.includes(MARKER))
+const formSurface = files.find((file) => file.path.endsWith('/src/components/FormSurface.vue'))
 
 describe('详情弹窗的关闭接线', () => {
-  it('已知的详情弹窗都在，且都带统一标记', () => {
+  it('FormSurface 统一禁用 naive 的遮罩 / ESC 关闭，并带详情标记', () => {
+    expect(formSurface, '未找到 FormSurface.vue').toBeDefined()
+    expect(formSurface!.source).toContain(MARKER)
+    expect(formSurface!.source).toContain(':mask-closable="false"')
+    expect(formSurface!.source).toContain(':close-on-esc="false"')
+    // 遮罩 / ESC / × 三条路径交给调用方决定是否关闭。
+    expect(formSurface!.source).toContain(`@mask-click="emit('mask-click')"`)
+    expect(formSurface!.source).toContain(`@esc="emit('esc')"`)
+    expect(formSurface!.source).toContain(`@update:show="emit('update:show', $event)"`)
+  })
+
+  it('已知的详情弹窗都改用 FormSurface，且带 detail 标记', () => {
     for (const relative of DETAIL_MODAL_FILES) {
       const file = files.find((item) => item.path.endsWith(`/src/${relative}`))
       expect(file, `未找到详情弹窗 ${relative}`).toBeDefined()
-      expect(file!.source, `${relative} 缺少 ${MARKER} 标记`).toContain(MARKER)
-    }
-  })
-
-  it('带标记的文件恰好就是已知清单（新增详情弹窗必须同步接线与清单）', () => {
-    const actual = detailModals.map((file) => file.path.replace(`${WEB_ROOT}/src/`, '')).sort()
-    expect(actual).toEqual([...DETAIL_MODAL_FILES].sort())
-  })
-
-  it('详情弹窗必须禁用 naive 自身的遮罩与 ESC 关闭，改由 requestClose 收口', () => {
-    for (const file of detailModals) {
-      // 只看标记所在的那个弹窗标签：从标记往前找到 <n-modal
-      const at = file.source.indexOf(MARKER)
-      const open = file.source.lastIndexOf('<n-modal', at)
-      const close = file.source.indexOf('>', at)
-      const tag = file.source.slice(open, close + 1)
-      expect(tag, file.path).toContain(':mask-closable="false"')
-      expect(tag, file.path).toContain(':close-on-esc="false"')
+      expect(file!.source, `${relative} 未使用 FormSurface`).toContain('<FormSurface')
+      expect(file!.source, `${relative} 缺少 detail 标记`).toMatch(/^ {4}detail$/m)
     }
   })
 
   it('点遮罩、按 ESC、点 × 三条路径都转发给 requestClose', () => {
-    for (const file of detailModals) {
-      const at = file.source.indexOf(MARKER)
-      const open = file.source.lastIndexOf('<n-modal', at)
-      const close = file.source.indexOf('>', at)
-      const tag = file.source.slice(open, close + 1)
-      expect(tag, file.path).toContain('@mask-click="requestClose')
-      expect(tag, file.path).toContain('@esc="requestClose')
+    for (const relative of DETAIL_MODAL_FILES) {
+      const file = files.find((item) => item.path.endsWith(`/src/${relative}`))
+      expect(file, `未找到详情弹窗 ${relative}`).toBeDefined()
+      expect(file!.source, relative).toContain('@mask-click="requestClose')
+      expect(file!.source, relative).toContain('@esc="requestClose')
       // 关闭按钮走 @close，且处理函数要能返回 false 才能拦住「继续编辑」
-      expect(tag, file.path).toMatch(/@close="handleCloseClick"/)
-      expect(file.source, file.path).toMatch(/function handleCloseClick\(\): false/)
+      expect(file!.source, relative).toMatch(/@close="handleCloseClick"/)
+      expect(file!.source, relative).toMatch(/function handleCloseClick\(\): false/)
     }
   })
 

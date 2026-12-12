@@ -8,7 +8,6 @@ import {
   NForm,
   NFormItem,
   NInput,
-  NModal,
   NSwitch,
   useDialog,
   useMessage,
@@ -17,6 +16,9 @@ import {
 } from 'naive-ui'
 import { hazardApi } from '@/api/hazards'
 import type { HazardUnit } from '@/api/generated'
+import FormSurface from '@/components/FormSurface.vue'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import {
   getTableScrollX,
   preventTableColumnCompression,
@@ -50,6 +52,24 @@ const togglingId = ref<number | null>(null)
 const editing = ref<HazardUnit | null>(null)
 const formRef = ref<FormInst | null>(null)
 const form = ref({ name: '', person: '', remark: '', enabled: true })
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.value.name,
+  person: form.value.person,
+  remark: form.value.remark,
+  enabled: form.value.enabled,
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    showModal.value = false
+  },
+})
 
 const rules: FormRules = {
   name: { required: true, message: '请输入单位名称', trigger: ['input', 'blur'] },
@@ -97,6 +117,7 @@ function openCreate(): void {
   editing.value = null
   form.value = { name: '', person: '', remark: '', enabled: true }
   showModal.value = true
+  markFormClean()
 }
 
 function openEdit(row: HazardUnit): void {
@@ -108,6 +129,7 @@ function openEdit(row: HazardUnit): void {
     enabled: row.enabled,
   }
   showModal.value = true
+  markFormClean()
 }
 
 function rowProps(row: HazardUnit) {
@@ -158,6 +180,7 @@ async function handleSave(): Promise<void> {
       message.success('新增成功')
     }
     showModal.value = false
+    markFormClean()
     await load()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '保存失败')
@@ -215,13 +238,16 @@ function confirmDelete(): void {
       />
     </n-card>
 
-    <n-modal
-      v-model:show="showModal"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="showModal"
+      storage-key="hazard-unit"
       :title="editing ? '编辑责任单位' : '新增责任单位'"
-      style="width: min(560px, calc(100vw - 24px))"
-      :mask-closable="false"
+      drawer-width="min(560px, 100vw)"
+      modal-width="min(560px, calc(100vw - 24px))"
+      @update:show="showModal = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
     >
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="top" size="small">
         <n-form-item label="单位名称" path="name">
@@ -253,12 +279,17 @@ function confirmDelete(): void {
             </n-button>
           </div>
           <div class="modal-footer-right">
-            <n-button @click="showModal = false">取消</n-button>
-            <n-button type="primary" :loading="saving" @click="handleSave">保存</n-button>
+            <n-button @click="requestClose">取消</n-button>
+            <n-button
+              type="primary"
+              :loading="saving"
+              @click="handleSave"
+              >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
+            >
           </div>
         </div>
       </template>
-    </n-modal>
+    </FormSurface>
   </div>
 </template>
 

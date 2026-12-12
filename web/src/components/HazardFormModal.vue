@@ -14,7 +14,6 @@ import {
   NGrid,
   NGridItem,
   NInput,
-  NModal,
   NSelect,
   useDialog,
   useMessage,
@@ -37,7 +36,10 @@ import ImageUploader from '@/components/ImageUploader.vue'
 import { dateToTimestamp, toShanghaiDate } from '@/utils/time'
 import { hazardLevels, hazardStatuses } from '@/utils/hazard'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const props = withDefaults(defineProps<{ show: boolean; hazardId?: number | null }>(), {
   hazardId: null,
@@ -93,6 +95,32 @@ const rules: FormRules = {
   hazardUnitId: { required: true, type: 'number', message: '请选择责任单位', trigger: ['change'] },
   hazardTypeId: { required: true, type: 'number', message: '请选择隐患类型', trigger: ['change'] },
 }
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  inspection_area: form.inspectionArea,
+  inspection_date: form.inspectionDate,
+  inspector: form.inspector,
+  level: form.level,
+  description: form.description,
+  suggestion: form.suggestion,
+  hazard_unit_id: form.hazardUnitId,
+  due_date: form.dueDate,
+  recheck_person: form.recheckPerson,
+  rectify_person: form.rectifyPerson,
+  status: form.status,
+  hazard_type_id: form.hazardTypeId,
+  remark: form.remark,
+  before_image_ids: beforeImages.value.map((file) => file.id),
+  after_image_ids: afterImages.value.map((file) => file.id),
+}))
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close,
+})
 
 // 停用单位不再出现在新增下拉里（历史隐患仍保留其名称快照）。
 const unitOptions = computed<SelectOption[]>(() =>
@@ -151,6 +179,7 @@ function resetForm(): void {
   beforeImages.value = []
   afterImages.value = []
   submitKey.reset()
+  markFormClean()
   formRef.value?.restoreValidation()
 }
 
@@ -184,6 +213,7 @@ async function prepare(): Promise<void> {
     if (props.hazardId !== null && props.hazardId !== undefined) {
       applyDetail(await hazardApi.hazard(props.hazardId))
     }
+    markFormClean()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '加载隐患信息失败')
   } finally {
@@ -264,6 +294,7 @@ async function handleSubmit(): Promise<void> {
       message.success('登记成功')
     }
     submitKey.reset()
+    markFormClean()
     emit('saved')
     close()
   } catch (error) {
@@ -305,14 +336,16 @@ function confirmDelete(): void {
 </script>
 
 <template>
-  <n-modal
+  <FormSurface
     :show="show"
-    preset="card"
-    draggable
+    storage-key="hazard-form"
     :title="isEdit ? '编辑隐患' : '登记隐患'"
-    style="width: min(860px, calc(100vw - 24px))"
-    :mask-closable="false"
+    drawer-width="min(760px, 100vw)"
+    modal-width="min(860px, calc(100vw - 24px))"
     @update:show="close"
+    @close="requestClose"
+    @mask-click="requestClose"
+    @esc="requestClose"
   >
     <div class="modal-body">
       <n-form
@@ -457,19 +490,14 @@ function confirmDelete(): void {
           <n-button
             type="primary"
             :loading="saving"
-            :disabled="beforeImagesUploading || afterImagesUploading"
+            :disabled="
+              beforeImagesUploading || afterImagesUploading
+            "
             @click="handleSubmit"
-            >保存</n-button
+            >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
           >
         </div>
       </div>
     </template>
-  </n-modal>
+  </FormSurface>
 </template>
-
-<style scoped>
-.modal-body {
-  max-height: var(--dialog-body-max-height);
-  overflow-y: auto;
-}
-</style>

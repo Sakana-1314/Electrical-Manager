@@ -18,6 +18,7 @@ import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import PurchaseRecordDetailModal from '@/components/PurchaseRecordDetailModal.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
 import {
@@ -260,6 +261,13 @@ const batchEditForm = reactive({
   update_record_remark: false,
   record_remark: '',
 })
+/** 批量修改里勾选了几个字段（按钮上的数字）。 */
+const batchChangedCount = computed(
+  () =>
+    Object.entries(batchEditForm).filter(
+      ([key, value]) => key.startsWith('update_') && value === true,
+    ).length,
+)
 const activeFilterCount = computed(
   () =>
     Object.entries(filters)
@@ -1076,13 +1084,16 @@ onMounted(() => {
         </div>
       </n-card>
     </div>
-    <n-modal
-      v-model:show="showBatchEdit"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="showBatchEdit"
+      storage-key="purchase-record-batch-edit"
       title="批量修改申购记录"
-      style="width: 760px; max-width: calc(100vw - 32px)"
-      :mask-closable="false"
+      drawer-width="min(760px, 100vw)"
+      modal-width="min(760px, calc(100vw - 32px))"
+      @update:show="showBatchEdit = $event"
+      @close="showBatchEdit = false"
+      @mask-click="showBatchEdit = false"
+      @esc="showBatchEdit = false"
     >
       <n-alert type="info">
         已选择 {{ selectedRecords.length }}
@@ -1317,12 +1328,17 @@ onMounted(() => {
       <template #footer>
         <n-space justify="end">
           <n-button @click="showBatchEdit = false">取消</n-button>
-          <n-button type="primary" :loading="batchUpdating" @click="batchUpdate">
-            保存修改
+          <n-button
+            type="primary"
+            :loading="batchUpdating"
+            :disabled="batchChangedCount === 0"
+            @click="batchUpdate"
+          >
+            保存修改（{{ batchChangedCount }} 项）
           </n-button>
         </n-space>
       </template>
-    </n-modal>
+    </FormSurface>
     <PurchaseRecordDetailModal
       :show="showEdit"
       :record="editing"

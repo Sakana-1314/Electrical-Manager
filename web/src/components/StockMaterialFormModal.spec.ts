@@ -14,12 +14,14 @@ import {
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
+import { NDrawer } from 'naive-ui'
 import type { FileObject, InventoryBalance, StockMaterial } from '@/api/generated'
 import { fileApi as fileApiUpload } from '@/api/files'
 import { inventoryApi } from '@/api/inventory'
 import { useAuthStore } from '@/stores/auth'
 import ImageUploader from './ImageUploader.vue'
 import StockMaterialFormModal from './StockMaterialFormModal.vue'
+import FormSurface from './FormSurface.vue'
 
 vi.mock('@/api/inventory', () => ({
   inventoryApi: {
@@ -140,7 +142,7 @@ function buttonTexts(w: VueWrapper): string[] {
 function findButton(w: VueWrapper, label: string) {
   return modal(w)
     .findAllComponents(NButton)
-    .find((item) => item.text().trim() === label)
+    .find((item) => item.text().trim().startsWith(label))
 }
 
 /** 按当前值定位一个文本输入框并写入新值。 */
@@ -194,8 +196,8 @@ describe('StockMaterialFormModal', () => {
   it('最后更新时间在标题右侧，且不带「最后更新：」前缀', async () => {
     wrapper = await mountModal({ show: true, materialId: 9 })
 
-    // 弹窗 teleport 到 body，`.n-card-header__extra` 不在 wrapper 内，要从 document 查
-    const headerExtra = document.querySelector('.n-card-header__extra')
+    // 弹窗 teleport 到 body，`.form-surface-header-extra` 不在 wrapper 内，要从 document 查
+    const headerExtra = document.querySelector('.form-surface-header-extra')
     expect(headerExtra).not.toBeNull()
     expect(headerExtra!.querySelector('.card-header-time')?.textContent).toBe('2026/02/01 10:00:00')
     // 去掉前缀后只剩时间，正文里不该再出现「最后更新」
@@ -245,7 +247,7 @@ describe('StockMaterialFormModal', () => {
     wrapper = await mountModal({ show: true, materialId: 9 })
 
     // 组件库的关闭按钮由 @close 接管：clean 时必须真的关闭
-    const closeButton = document.querySelector<HTMLElement>('.n-card-header__close')
+    const closeButton = document.querySelector<HTMLElement>('button[aria-label="关闭"]')
     expect(closeButton).not.toBeNull()
     closeButton!.click()
     await nextTick()
@@ -262,19 +264,20 @@ describe('StockMaterialFormModal', () => {
 
   it('遮罩点击在无修改时直接关闭，有修改时先二次确认', async () => {
     wrapper = await mountModal({ show: true, materialId: 9 })
-    const nModal = modal(wrapper).findComponent(NModal)
-    expect(nModal.props('maskClosable')).toBe(false)
-    expect(nModal.props('closeOnEsc')).toBe(false)
+    const surface = modal(wrapper).findComponent(FormSurface)
+    const drawer = surface.findComponent(NDrawer)
+    expect(drawer.props('maskClosable')).toBe(false)
+    expect(drawer.props('closeOnEsc')).toBe(false)
 
     // 无修改：直接请求关闭
-    nModal.vm.$emit('mask-click')
+    surface.vm.$emit('mask-click')
     await nextTick()
     await flushPromises()
     expect(document.querySelector('.n-dialog')).toBeNull()
 
     // 有修改：先弹确认，不立即关
     await setInputValue(wrapper, '塑壳断路器', '改过了')
-    nModal.vm.$emit('mask-click')
+    surface.vm.$emit('mask-click')
     await nextTick()
     await flushPromises()
     expect(document.querySelector('.n-dialog')).not.toBeNull()
@@ -290,6 +293,7 @@ describe('StockMaterialFormModal', () => {
     URL.revokeObjectURL = vi.fn()
     wrapper = await mountModal({ show: true, materialId: 9, realUploader: true })
 
+    await setInputValue(wrapper, '塑壳断路器', '新名称')
     const saveButton = findButton(wrapper, '保存修改')!
     expect(saveButton.props('disabled')).not.toBe(true)
 

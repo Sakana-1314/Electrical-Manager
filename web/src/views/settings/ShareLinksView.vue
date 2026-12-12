@@ -16,6 +16,9 @@ import {
 } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { formatShanghaiTime } from '@/utils/time'
+import FormSurface from '@/components/FormSurface.vue'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -39,6 +42,22 @@ const editingShare = ref<ShareListRead | null>(null)
 const selectedColumns = ref<string[]>([])
 const selectedExpiry = ref<ShareExpiryOption | 'keep'>('keep')
 const saving = ref(false)
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  columns: [...selectedColumns.value],
+  expiry: selectedExpiry.value,
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    showEditModal.value = false
+  },
+})
 
 const columnOptions = computed<ShareColumnOption[]>(() =>
   editingShare.value ? shareColumnOptions(editingShare.value.share_type) : [],
@@ -68,6 +87,7 @@ function openEditModal(row: ShareListRead) {
       : allKeys.filter((key) => row.columns?.includes(key))
   selectedExpiry.value = 'keep'
   showEditModal.value = true
+  markFormClean()
 }
 
 function toggleColumn(key: string) {
@@ -100,6 +120,7 @@ async function saveEdit() {
     })
     message.success('分享链接已更新')
     showEditModal.value = false
+    markFormClean()
     await load()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '保存失败')
@@ -252,13 +273,16 @@ const tableScrollX = getTableScrollX(columns)
       </div>
     </n-card>
 
-    <n-modal
-      v-model:show="showEditModal"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="showEditModal"
+      storage-key="share-link-edit"
       title="编辑分享链接"
-      style="width: min(640px, calc(100vw - 32px))"
-      :mask-closable="false"
+      drawer-width="min(640px, 100vw)"
+      modal-width="min(640px, calc(100vw - 32px))"
+      @update:show="showEditModal = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
     >
       <template v-if="editingShare">
         <n-alert type="info" :bordered="false">
@@ -309,12 +333,14 @@ const tableScrollX = getTableScrollX(columns)
         <n-space justify="space-between" align="center">
           <n-button type="error" secondary :disabled="saving" @click="deleteShare">删除</n-button>
           <n-space>
-            <n-button :disabled="saving" @click="showEditModal = false">取消</n-button>
-            <n-button type="primary" :loading="saving" @click="saveEdit">保存</n-button>
+            <n-button :disabled="saving" @click="requestClose">取消</n-button>
+            <n-button type="primary" :loading="saving" @click="saveEdit"
+              >保存修改（{{ changedFieldCount }} 项）</n-button
+            >
           </n-space>
         </n-space>
       </template>
-    </n-modal>
+    </FormSurface>
   </div>
 </template>
 

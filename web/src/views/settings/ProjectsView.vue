@@ -10,6 +10,9 @@ import {
   tableColumnWidths,
 } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
+import FormSurface from '@/components/FormSurface.vue'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const message = useMessage()
 const dialog = useDialog()
@@ -32,6 +35,24 @@ const form = reactive({
   is_default: false,
   remark: '',
   version: 0,
+})
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.name,
+  enabled: form.enabled,
+  is_default: form.is_default,
+  remark: form.remark,
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    show.value = false
+  },
 })
 const columns = preventTableColumnCompression<Project>([
   { title: '名称', key: 'name', width: tableColumnWidths.name },
@@ -91,6 +112,7 @@ function open(row?: Project) {
         },
   )
   show.value = true
+  markFormClean()
 }
 async function save() {
   const name = form.name.trim()
@@ -107,12 +129,12 @@ async function save() {
     }
     if (editing.value) {
       await projectApi.update(editing.value.id, { ...payload, version: form.version })
-      message.success('保存成功')
     } else {
       await projectApi.create(payload)
-      message.success('项目已创建')
     }
+    message.success(editing.value ? '保存成功' : '项目已创建')
     show.value = false
+    markFormClean()
     await load()
   } catch (e) {
     // 「当前项目不能修改」「默认项目不能停用」等由服务端给出明确原因，这里直接提示
@@ -158,12 +180,16 @@ function remove(row: Project) {
         :row-key="(r: Project) => r.id"
       />
     </n-card>
-    <n-modal
-      v-model:show="show"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="show"
+      storage-key="project-edit"
       :title="editing ? '编辑项目' : '新建项目'"
-      style="width: min(560px, calc(100vw - 32px))"
+      drawer-width="min(560px, 100vw)"
+      modal-width="min(560px, calc(100vw - 32px))"
+      @update:show="show = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
     >
       <n-form label-placement="top" size="small" :show-feedback="false">
         <n-form-item label="名称" required>
@@ -184,11 +210,13 @@ function remove(row: Project) {
       </n-form>
       <template #footer>
         <n-space justify="end">
-          <n-button @click="show = false">取消</n-button>
-          <n-button type="primary" @click="save">保存</n-button>
+          <n-button @click="requestClose">取消</n-button>
+          <n-button type="primary" @click="save">{{
+            editing ? `保存修改（${changedFieldCount} 项）` : '保存'
+          }}</n-button>
         </n-space>
       </template>
-    </n-modal>
+    </FormSurface>
   </div>
 </template>
 

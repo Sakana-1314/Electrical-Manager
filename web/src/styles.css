@@ -643,6 +643,109 @@ a {
   font-size: var(--dialog-caption-size);
   line-height: var(--dialog-caption-line-height);
 }
+/* ============ 表单抽屉（FormSurface）============
+ * 一级编辑表单默认从右侧抽屉打开：header / footer 固定，只有内容区滚动；
+ * 字号、间距、页脚按钮沿用「弹窗统一排版」的 --dialog-* 令牌，不另起一套密度。
+ * 组件只负责表面，窄屏下画布宽度由这里收成 100vw。 */
+.form-surface-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.form-surface-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-strong);
+  font-size: var(--dialog-title-size);
+  font-weight: var(--dialog-title-weight);
+  line-height: var(--dialog-title-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.form-surface-header-extra {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+.n-drawer .n-drawer-header {
+  padding: var(--dialog-header-padding);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.n-drawer .n-drawer-body-content-wrapper {
+  font-size: var(--dialog-body-size);
+  line-height: var(--dialog-body-line-height);
+}
+.n-drawer .n-drawer-footer {
+  padding: var(--dialog-footer-padding);
+  border-top: 1px solid var(--color-border-subtle);
+}
+.n-drawer .n-form-item {
+  margin-bottom: var(--dialog-field-gap);
+}
+.n-drawer .n-form-item:last-child {
+  margin-bottom: 0;
+}
+.n-drawer .n-form-item-label {
+  font-size: var(--dialog-label-size);
+  line-height: var(--dialog-label-line-height);
+}
+.n-drawer .n-form-item .n-form-item-feedback-wrapper {
+  min-height: 0;
+}
+.n-drawer .n-card {
+  border-radius: var(--dialog-block-radius);
+}
+.n-drawer .n-card > .n-card-content {
+  padding: var(--dialog-block-padding);
+}
+.n-drawer .dialog-section-title {
+  margin: 0 0 var(--dialog-section-title-gap);
+  font-size: var(--dialog-section-title-size);
+  line-height: var(--dialog-section-title-line-height);
+}
+.n-drawer .dialog-hint,
+.n-drawer .muted {
+  font-size: var(--dialog-caption-size);
+  line-height: var(--dialog-caption-line-height);
+}
+.n-drawer .n-drawer-footer .n-space,
+.n-drawer .n-drawer-footer .modal-footer {
+  gap: var(--dialog-footer-gap) !important;
+}
+.n-drawer .n-drawer-footer .n-button {
+  height: var(--dialog-footer-button-height);
+  padding: var(--dialog-footer-button-padding);
+  font-size: var(--dialog-footer-button-size);
+}
+@media (max-width: 768px), (max-height: 560px) {
+  .n-drawer.form-surface-drawer {
+    width: 100vw !important;
+    max-width: 100vw;
+  }
+  .n-drawer .n-drawer-header {
+    padding: var(--dialog-header-padding);
+  }
+  .n-drawer .n-drawer-body-content-wrapper {
+    padding: var(--dialog-content-padding) !important;
+  }
+  .n-drawer .n-drawer-footer {
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .n-drawer .n-drawer-footer::-webkit-scrollbar {
+    display: none;
+  }
+  .n-drawer .n-drawer-footer .n-space,
+  .n-drawer .n-drawer-footer .modal-footer {
+    flex-wrap: nowrap !important;
+    min-width: 0;
+  }
+}
 /* ============ 浮动标签（输入框 / 下拉 / 多选 / 日期 / 文本域） ============
  * 未输入且未聚焦时：标签显示在控件框内（隐藏控件自带占位层，避免重叠）；
  * 聚焦或有值后：标签缩小并移到控件上方，一直显示。

@@ -13,6 +13,7 @@ declare module 'vue' {
     ExportButton: typeof import('./src/components/ExportButton.vue')['default']
     ExportLoadingOverlay: typeof import('./src/components/ExportLoadingOverlay.vue')['default']
     FilterExpandButton: typeof import('./src/components/FilterExpandButton.vue')['default']
+    FormSurface: typeof import('./src/components/FormSurface.vue')['default']
     HazardFormModal: typeof import('./src/components/HazardFormModal.vue')['default']
     HazardLevelTag: typeof import('./src/components/HazardLevelTag.vue')['default']
     HazardStatusTag: typeof import('./src/components/HazardStatusTag.vue')['default']

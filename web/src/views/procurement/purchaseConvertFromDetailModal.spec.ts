@@ -10,7 +10,8 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import * as naiveUi from 'naive-ui'
-import { NButton, NDialogProvider, NForm, NMessageProvider, NModal } from 'naive-ui'
+import { NButton, NDialogProvider, NForm, NMessageProvider } from 'naive-ui'
+import FormSurface from '@/components/FormSurface.vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
@@ -244,9 +245,9 @@ async function clickButton(label: string) {
  *   不会渲染内容，`displayDirective` 默认为 `if`）。
  */
 function detailModal(): VueWrapper {
-  const modals = wrapper!.findAllComponents(NModal).filter((item) => item.props('show') === true)
-  expect(modals.length).toBe(1)
-  return modals[0]
+  const surfaces = wrapper!.findAllComponents(FormSurface).filter((item) => item.props('show') === true)
+  expect(surfaces.length).toBe(1)
+  return surfaces[0]
 }
 
 function bodyText(): string {

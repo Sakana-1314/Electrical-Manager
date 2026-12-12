@@ -17,10 +17,12 @@ import { submitConfig } from '@/api/idempotency'
 import { useAuthStore } from '@/stores/auth'
 import { formatShanghaiTime, toIsoWithTimezone } from '@/utils/time'
 import LoadingMask from '@/components/LoadingMask.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import OperationLinesEditor, {
   type OperationLineModel,
 } from '@/components/OperationLinesEditor.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
 import ReverseOperationDialog from '@/components/ReverseOperationDialog.vue'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { compareDecimal, isDecimalString, subtractDecimal } from '@/utils/decimal'
@@ -89,22 +91,23 @@ const edit = reactive({
 })
 
 /** 脏判定只针对编辑态：只读看详情时点遮罩应当直接关。 */
-function snapshot(): string {
-  return JSON.stringify({
-    operation_type: edit.operation_type,
-    occurred_at: edit.occurred_at,
-    business_reason: edit.business_reason,
-    receiver_unit: edit.receiver_unit,
-    receiver_name: edit.receiver_name,
-    subitem_no: edit.subitem_no,
-    source_type: edit.source_type,
-    lines: edit.lines.map((line) => [line.stock_material_id, line.quantity]),
-  })
-}
-const baseline = ref('')
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  operation_type: edit.operation_type,
+  occurred_at: edit.occurred_at,
+  business_reason: edit.business_reason,
+  receiver_unit: edit.receiver_unit,
+  receiver_name: edit.receiver_name,
+  subitem_no: edit.subitem_no,
+  source_type: edit.source_type,
+  lines: edit.lines.map((line) => [line.stock_material_id, line.quantity]),
+}))
 
 const { requestClose } = useMaskCloseGuard({
-  isDirty: () => editing.value && snapshot() !== baseline.value,
+  isDirty: () => editing.value && formDirty.value,
   close: () => {
     showModel.value = false
   },
@@ -139,7 +142,7 @@ async function resetEditor(value: StockOperation) {
     })),
   })
   submitKey.reset()
-  baseline.value = snapshot()
+  markFormClean()
 }
 
 async function load() {
@@ -195,6 +198,7 @@ async function save() {
       submitConfig(submitKey.current()),
     )
     submitKey.reset()
+    markFormClean()
     message.success('流水已修改，库存已重新计算')
     editing.value = false
     await load()
@@ -301,15 +305,14 @@ watch(
 </script>
 
 <template>
-  <n-modal
-    v-model:show="showModel"
-    preset="card"
-    draggable
-    data-detail-modal
+  <FormSurface
+    :show="showModel"
+    storage-key="form-operation"
+    detail
     title="出入库流水详情"
-    style="width: min(960px, calc(100vw - 24px))"
-    :mask-closable="false"
-    :close-on-esc="false"
+    drawer-width="min(860px, 100vw)"
+    modal-width="min(960px, calc(100vw - 24px))"
+    @update:show="showModel = $event"
     @mask-click="requestClose"
     @esc="requestClose"
     @close="handleCloseClick"
@@ -480,14 +483,19 @@ watch(
         <span v-else></span>
         <n-space justify="end">
           <n-button v-if="editing" @click="cancelEdit">取消</n-button>
-          <n-button v-if="editing" type="primary" :loading="saving" @click="confirmSave">
-            保存修改
+          <n-button
+            v-if="editing"
+            type="primary"
+            :loading="saving"
+            @click="confirmSave"
+          >
+            保存修改（{{ changedFieldCount }} 项）
           </n-button>
           <n-button v-else @click="requestClose">关闭</n-button>
         </n-space>
       </n-space>
     </template>
-  </n-modal>
+  </FormSurface>
 
   <ReverseOperationDialog
     v-model:show="showReverse"

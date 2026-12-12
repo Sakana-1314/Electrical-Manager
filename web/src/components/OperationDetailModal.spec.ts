@@ -8,6 +8,7 @@ import {
   NDescriptionsItem,
   NDialogProvider,
   NDivider,
+  NDrawer,
   NForm,
   NFormItem,
   NInput,
@@ -25,6 +26,7 @@ import type { StockMaterial, StockOperation } from '@/api/generated'
 import { inventoryApi } from '@/api/inventory'
 import { useAuthStore } from '@/stores/auth'
 import OperationDetailModal from './OperationDetailModal.vue'
+import FormSurface from './FormSurface.vue'
 
 vi.mock('@/api/inventory', () => ({
   inventoryApi: {
@@ -237,7 +239,7 @@ describe('OperationDetailModal', () => {
     const nextLabels = modal(wrapper)
       .findAllComponents(NButton)
       .map((item) => item.text().trim())
-    expect(nextLabels).toContain('保存修改')
+    expect(nextLabels.some((label) => label.startsWith('保存修改'))).toBe(true)
   })
 
   it('已冲销 / 无剩余可冲量时冲销入口禁用', async () => {
@@ -266,12 +268,13 @@ describe('OperationDetailModal', () => {
 
   it('遮罩点击：只读态直接关闭，编辑态有改动时先二次确认', async () => {
     wrapper = await mountModal({ show: true, operationId: 2 })
-    const nModal = modal(wrapper).findComponent(NModal)
-    expect(nModal.props('maskClosable')).toBe(false)
-    expect(nModal.props('closeOnEsc')).toBe(false)
+    const surface = modal(wrapper).findComponent(FormSurface)
+    const drawer = surface.findComponent(NDrawer)
+    expect(drawer.props('maskClosable')).toBe(false)
+    expect(drawer.props('closeOnEsc')).toBe(false)
 
     // 只读态无未保存修改 → 直接关
-    nModal.vm.$emit('mask-click')
+    surface.vm.$emit('mask-click')
     await nextTick()
     await flushPromises()
     expect(document.querySelector('.n-dialog')).toBeNull()
@@ -288,7 +291,7 @@ describe('OperationDetailModal', () => {
     reasonInput!.vm.$emit('update:value', '改过的用途')
     await flushPromises()
 
-    nModal.vm.$emit('mask-click')
+    surface.vm.$emit('mask-click')
     await nextTick()
     await flushPromises()
     expect(document.querySelector('.n-dialog')).not.toBeNull()
