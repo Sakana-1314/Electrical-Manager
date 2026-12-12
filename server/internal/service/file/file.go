@@ -9,6 +9,7 @@ package file
 
 import (
 	"bytes"
+	"context"
 	"database/sql"
 	"errors"
 	"fmt"
@@ -21,7 +22,6 @@ import (
 	"regexp"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -31,6 +31,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
@@ -157,34 +158,27 @@ func Get(s *db.Session, fileID string) (*model.FileObject, error) {
 
 // ---------------- 上传 ----------------
 
-type digestLockEntry struct {
-	mu    sync.Mutex
-	users int
-}
-
-var (
-	digestLocks      = map[string]*digestLockEntry{}
-	digestLocksGuard sync.Mutex
-)
-
-func lockDigest(digest string) func() {
-	digestLocksGuard.Lock()
-	entry, ok := digestLocks[digest]
-	if !ok {
-		entry = &digestLockEntry{}
-		digestLocks[digest] = entry
+// lockDigest 用 Redis 锁串行化同一 sha256 的上传查重（多实例共享）；锁不可用时 fail-open，
+// 由文件内容比对与后续人工清理兜底。
+func lockDigest(ctx context.Context, digest string) func() {
+	if !redisx.Ready() {
+		return func() {}
 	}
-	entry.users++
-	digestLocksGuard.Unlock()
-	entry.mu.Lock()
-	return func() {
-		entry.mu.Unlock()
-		digestLocksGuard.Lock()
-		entry.users--
-		if entry.users == 0 {
-			delete(digestLocks, digest)
+	key := redisx.Key("lock", "file", "digest", digest)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		lock, ok, err := redisx.Default.TryLock(ctx, key, 30*time.Second)
+		if err == nil && ok {
+			return func() { _ = lock.Release(context.WithoutCancel(ctx)) }
 		}
-		digestLocksGuard.Unlock()
+		if err != nil || time.Now().After(deadline) {
+			return func() {}
+		}
+		select {
+		case <-ctx.Done():
+			return func() {}
+		case <-time.After(100 * time.Millisecond):
+		}
 	}
 }
 
@@ -290,7 +284,7 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 	// 原始字节指纹在进摘要锁之前算好：只对超过阈值的文件记录，用于前端免重复上传。
 	fingerprint := ComputeSourceFingerprint(raw)
 
-	unlock := lockDigest(digest)
+	unlock := lockDigest(s.Ctx(), digest)
 	defer unlock()
 	// 结束鉴权依赖开启的只读事务，让下面的查重读到其他请求已提交的同摘要记录。
 	if err := s.Commit(); err != nil {

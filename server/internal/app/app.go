@@ -15,6 +15,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/middleware"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/openapi"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
@@ -64,6 +65,11 @@ func health(c *gin.Context) {
 	if err := db.DB.QueryRowContext(ctx, "SELECT 1").Scan(&one); err != nil {
 		slog.Warn("database health check failed", "error", err)
 		web.WriteErrorBody(c, 503, "DATABASE_UNAVAILABLE", "数据库连接不可用", nil)
+		return
+	}
+	if err := redisx.Default.Ping(ctx); err != nil {
+		slog.Warn("redis health check failed", "error", err)
+		web.WriteErrorBody(c, 503, "CACHE_UNAVAILABLE", "缓存服务暂不可用", nil)
 		return
 	}
 	c.Header("Content-Type", "application/json")

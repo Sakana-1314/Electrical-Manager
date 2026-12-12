@@ -15,7 +15,7 @@
 - 项目站点：VitePress，位于 `docs/websites/`，由 CI 构建后发布到 `gh-pages` 分支（GitHub Pages）。
 - 前后端契约统一维护在 `docs/openapi.yaml`，前端类型由它生成（`src/api/generated.raw.ts`、`src/api/generated.ts`），**禁止手改生成文件**。
 - 数据库只维护 `docs/references/database/init.sql`（结构与种子数据唯一来源，**不提交迁移脚本**，见下文「数据库结构约定」），env 模板位于 `docs/env/`。
-- 部署：Docker Compose 使用 `ghcr.io/sakana-1314/electrical-manager:server` 与 `:web` 两个镜像，由 CI 在合并后推送到 GitHub Container Registry；`web/.dockerignore` 与 `server/.dockerignore` 各自对应其构建上下文。
+- 部署：Docker Compose 使用 `ghcr.io/sakana-1314/electrical-manager:server` 与 `:web` 两个镜像，由 CI 在合并后推送到 GitHub Container Registry；`web/.dockerignore` 与 `server/.dockerignore` 各自对应其构建上下文。后端依赖 Redis（compose 内置 `redis` 服务，AOF 持久化），启动时连不上直接退出。
 - 默认工作目录：仓库根目录 `/workspace/备件管理系统`。
 
 ## 必读先做
@@ -74,7 +74,7 @@ npm run test              # vitest 单测（如有涉及组件）
 npm run build             # 类型检查 + 生产构建
 ```
 
-后端在 `server/` 目录：`gofmt -l .`（应无输出）、`go vet ./...`、`go test ./...`、`tools/run_contract_tests.sh`（黑盒契约测试，需本机 PostgreSQL）。
+后端在 `server/` 目录：`gofmt -l .`（应无输出）、`go vet ./...`、`go test ./...`、`tools/run_contract_tests.sh`（黑盒契约测试，需本机 PostgreSQL 与 Redis；脚本默认用 `redis://127.0.0.1:6379/1`，可用 `APP_REDIS_URL` 覆盖）。
 注意 CI 含「校验 openapi / generated.ts 未漂移」：`docs/openapi.yaml` 是手工维护的接口契约，改接口时先改契约、`make sync-openapi` 同步后端内嵌副本（`server/internal/openapi/openapi.yaml`），再在 `web/` 重新生成前端类型并提交，否则 CI 失败；后端路由必须与契约逐一对应（`server/internal/app` 的路由一致性测试）。
 
 ## 代码与提交规范

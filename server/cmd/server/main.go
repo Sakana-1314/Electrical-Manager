@@ -17,6 +17,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/lifecycle"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/logx"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
 
 func main() {
@@ -40,6 +41,14 @@ func main() {
 	if err := os.MkdirAll(s.PreviewCacheDir, 0o755); err != nil {
 		slog.Warn("无法创建缩略图缓存目录，预览将不使用缓存", "dir", s.PreviewCacheDir, "error", err)
 	}
+	// Redis 是必需依赖：扫码会话、登录限流、幂等与读缓存都在这里；连不上直接退出，
+	// 避免服务在「看似可用但会话/限流失效」的状态下对外提供接口。
+	redisClient, err := redisx.Open(context.Background(), s.RedisURL, s.RedisKeyPrefix)
+	if err != nil {
+		slog.Error("初始化 Redis 失败", "error", err)
+		os.Exit(1)
+	}
+	defer func() { _ = redisClient.Close() }()
 	dsn, err := s.PostgresDSN()
 	if err != nil {
 		slog.Error(err.Error())

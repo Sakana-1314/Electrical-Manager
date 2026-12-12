@@ -14,7 +14,10 @@ import (
 
 // createQrSession 创建扫码登录会话（匿名）：返回 session id 与过期时间，二维码图片另行拉取。
 func createQrSession(c *web.Ctx) error {
-	id, expires := qrlogin.Create()
+	id, expires, err := qrlogin.Create(c.Std())
+	if err != nil {
+		return err
+	}
 	return c.Created(schema.QrLoginSessionRead{SessionID: id, ExpiresAt: jtype.NewUTC(expires)})
 }
 
@@ -25,7 +28,10 @@ func pollQrSession(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	session, status := qrlogin.Take(raw)
+	session, status, err := qrlogin.Take(c.Std(), raw)
+	if err != nil {
+		return err
+	}
 	switch status {
 	case qrlogin.StatusExpired:
 		return c.OK(schema.QrLoginPollRead{Status: string(qrlogin.StatusExpired)})
@@ -61,11 +67,16 @@ func qrSessionCode(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	session, status := qrlogin.Poll(raw)
+	session, status, err := qrlogin.Poll(c.Std(), raw)
+	if err != nil {
+		return err
+	}
 	if status == qrlogin.StatusExpired || session == nil {
 		return apperr.New("QR_SESSION_EXPIRED", "登录二维码已过期，请刷新后重新扫码").WithStatus(400)
 	}
-	if code, ok := qrlogin.Code(session.ID); ok {
+	if code, ok, err := qrlogin.Code(c.Std(), session.ID); err != nil {
+		return err
+	} else if ok {
 		return qrCodeResponse(c, code)
 	}
 	env := appsettings.GetMiniProgramCodeEnv()
@@ -77,7 +88,9 @@ func qrSessionCode(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	qrlogin.SetCode(session.ID, code)
+	if _, err := qrlogin.SetCode(c.Std(), session.ID, code); err != nil {
+		return err
+	}
 	return qrCodeResponse(c, code)
 }
 

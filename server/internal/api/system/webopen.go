@@ -67,7 +67,10 @@ func createWebOpenTicket(c *web.Ctx) error {
 		return err
 	}
 	path := webOpenPath(data.Path)
-	ticket, expires := webopen.Create(u.ID, pid, path)
+	ticket, expires, err := webopen.Create(c.Std(), u.ID, pid, path)
+	if err != nil {
+		return err
+	}
 	url := webOpenBaseURL(c) + "/web-open?ticket=" + ticket + "&path=" + path
 	return c.Created(schema.WebOpenTicketRead{
 		Ticket:    ticket,
@@ -84,7 +87,10 @@ func redeemWebOpenTicket(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	ticket, ok := webopen.Take(data.Ticket)
+	ticket, ok, err := webopen.Take(c.Std(), data.Ticket)
+	if err != nil {
+		return err
+	}
 	if !ok {
 		return invalidWebOpenTicket()
 	}

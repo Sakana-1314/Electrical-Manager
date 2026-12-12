@@ -14,12 +14,26 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/alicebob/miniredis/v2"
+	goredis "github.com/redis/go-redis/v9"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
+
+func withTestRedis(t *testing.T) {
+	t.Helper()
+	mr := miniredis.RunT(t)
+	rdb := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	redisx.Default = redisx.New(rdb, "test:")
+	t.Cleanup(func() { redisx.Default = nil })
+}
 
 func withWechatConfig(t *testing.T, appIDs, secrets string) {
 	t.Helper()
+	withTestRedis(t)
 	oldID, oldSecret := config.S.WechatMiniProgramAppID, config.S.WechatMiniProgramAppSecret
 	config.S.WechatMiniProgramAppID, config.S.WechatMiniProgramAppSecret = appIDs, secrets
 	t.Cleanup(func() {

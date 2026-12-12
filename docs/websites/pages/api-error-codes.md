@@ -165,6 +165,7 @@
 | `DATABASE_ERROR` | 500 | 数据库操作失败 | `web`（`WriteError`） |
 | `DATABASE_QUERY_ERROR` | 500 | 数据库查询执行失败 | `web`（`WriteError`） |
 | `DATABASE_UNAVAILABLE` | 503 | 数据库暂时不可用 | `web`（`WriteError`）、`app`（`/health`） |
+| `CACHE_UNAVAILABLE` | 503 | Redis 缓存服务暂时不可用（扫码会话 / 登录锁定 / 幂等状态依赖它） | `service/qrlogin`、`service/userscriptauth`、`service/webopen`、`app`（`/health`） |
 
 ## 不在上表的码
 

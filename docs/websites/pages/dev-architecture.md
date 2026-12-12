@@ -18,7 +18,7 @@ flowchart LR
 | 部分 | 技术 | 版本约束 |
 | --- | --- | --- |
 | 服务端语言与框架 | Go + Gin + pgx（经 `database/sql` 驱动，查询用 sqlx）；单个静态二进制（构建镜像 `golang:1.26-alpine`，运行镜像 `alpine:3.22`） | Go `1.26`；Gin `v1.12.0`；pgx `v5.11.0`；sqlx `v1.4.0`（`server/go.mod`、`server/Dockerfile`） |
-| 服务端依赖与数据库 | 配置读 `APP_` 前缀环境变量 + `server/.env`（`internal/config`）；golang-jwt（JWT）+ `golang.org/x/crypto/argon2`（argon2id 密码哈希）；fernet-go（凭证加密）；excelize（xlsx 读写与导出渲染）+ mscfb（`.xls` 复合文档解析）；`golang.org/x/image` + gen2brain/webp（图片解码与预览）；shopspring/decimal（数量与金额）；google/uuid；yaml.v3（内嵌接口契约）；PostgreSQL 16+ | golang-jwt `v5.3.1`；`golang.org/x/crypto v0.58.0`；fernet-go `v0.0.0-20240119011108-303da6aec611`；excelize `v2.11.0`、mscfb `v1.0.9`；`golang.org/x/image v0.47.0`、webp `v0.6.4`；decimal `v1.6.0`；uuid `v1.6.0`；yaml.v3 `v3.0.1`；PostgreSQL 16+（`server/go.mod`） |
+| 服务端依赖与数据库 | 配置读 `APP_` 前缀环境变量 + `server/.env`（`internal/config`）；golang-jwt（JWT）+ `golang.org/x/crypto/argon2`（argon2id 密码哈希）；fernet-go（凭证加密）；excelize（xlsx 读写与导出渲染）+ mscfb（`.xls` 复合文档解析）；`golang.org/x/image` + gen2brain/webp（图片解码与预览）；shopspring/decimal（数量与金额）；google/uuid；yaml.v3（内嵌接口契约）；go-redis（会话 / 限流 / 幂等 / 缓存）；Redis 7+；PostgreSQL 16+ | golang-jwt `v5.3.1`；`golang.org/x/crypto v0.58.0`；fernet-go `v0.0.0-20240119011108-303da6aec611`；excelize `v2.11.0`、mscfb `v1.0.9`；`golang.org/x/image v0.47.0`、webp `v0.6.4`；decimal `v1.6.0`；uuid `v1.6.0`；yaml.v3 `v3.0.1`；go-redis `v9.24.1`；Redis 7+；PostgreSQL 16+（`server/go.mod`） |
 | 网页端 | Vue、Vue Router、Pinia、Naive UI、Axios、VueUse | `^3.5.17`、`^4.5.1`、`^3.0.3`、`^2.42.0`、`^1.10.0`、`^13.5.0` |
 | 网页端构建与测试 | Vite、TypeScript、vue-tsc；Vitest、Vue Test Utils、jsdom；openapi-typescript（契约生成） | Vite `^7.0.4`、TypeScript `~5.8.3`、vue-tsc `^3.0.3`；Vitest `^3.2.4`、Vue Test Utils `^2.4.6`、jsdom `^26.1.0`；openapi-typescript `^7.8.0`（`web/package.json`） |
 | 小程序与站点 | 微信小程序原生（WXML/WXSS/JS）+ tdesign-miniprogram、miniprogram-ci；VitePress 站点（`srcDir: pages`、`base: /Electrical-Manager/`） | tdesign `^1.15.3`、miniprogram-ci `2.1.31`；VitePress `^1.6.4`（`miniprogram/package.json`、`docs/websites/package.json`、`docs/websites/.vitepress/config.ts`） |
@@ -437,8 +437,8 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 ```text
 server/
-├── cmd/server/main.go  # 入口：读配置 → 建上传目录 → 初始化日志 → 打开连接池 → 启动清理 → 后台任务 → HTTP 服务；`server healthcheck` 子命令
-├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
+├── cmd/server/main.go  # 入口：读配置 → 连 Redis（失败退出）→ 建上传目录 → 初始化日志 → 打开连接池 → 启动清理 → 后台任务 → HTTP 服务；`server healthcheck` 子命令
+├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
 ├── internal/api/       # 16 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
 │                       #   miniprogram、purchase、secondary、settings、share、stock、system、work
 ├── internal/service/   # 28 个业务包：attachment、codelib、common、dashboard、dictionary、excelexport、
@@ -447,7 +447,8 @@ server/
 │                       #   replenishment、share、webhook、work
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
-├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析
+├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
+├── internal/redisx/    # Redis 连接、键前缀、分布式锁、固定窗口计数、按前缀清理（仅测试钩子）
 ├── internal/middleware/ # RealIP、RequestContext（request_id / 耗时头 / 访问日志）、Recovery、ProjectHeader、CORS
 ├── internal/config/    # Settings（APP_ 前缀环境变量 + server/.env）
 ├── internal/logx/      # 控制台 + 按天轮转、按月归档的文件日志（log/slog）
@@ -584,28 +585,35 @@ sequenceDiagram
 | `mini_program_registration` | `security.CreateMiniProgramRegistrationToken` | 固定 10 分钟，带 `app_id` 声明 | `auth.MiniProgramRegistration` |
 三类凭据互不通用；注册令牌只能用于绑定/注册接口（`token_type` 不匹配即 `INVALID_TOKEN`）。密码哈希为 argon2id（PHC 字符串，`t=3, m=65536, p=4`），同时能校验 argon2i 格式。
 
-#### 小程序扫码登录（内存会话）
+#### 小程序扫码登录（Redis 会话）
 
-网页登录页的「小程序扫码」页签调用匿名接口创建会话，服务只把会话放在进程内存（`service/qrlogin`），**不写数据库、不写审计**：
+网页登录页的「小程序扫码」页签调用匿名接口创建会话，服务把会话放在 Redis（`service/qrlogin`），**不写数据库、不写审计**；多副本共享，进程重启后已发起的会话仍可继续：
 
 ```mermaid
 sequenceDiagram
     participant W as 网页登录页
-    participant API as 服务端
+    participant API as 服务端（多个副本）
+    participant R as Redis
     participant M as 微信小程序
     W->>API: POST /auth/qr-sessions
+    API->>R: HSET qr:sess:<id> status=pending，TTL 5 分钟
     API-->>W: session_id（UUID）+ expires_at（5 分钟）
     W->>API: GET /auth/qr-sessions/{id}/code
+    API->>R: GET qr:code:<id>（命中直接返回）
     API->>微信: getwxacodeunlimit（scene=紧凑 UUID，page=pages/web-login/web-login）
-    API-->>W: 小程序码 PNG（同一会话内存缓存）
+    API->>R: SET qr:code:<id>（TTL 5 分钟）
+    API-->>W: 小程序码 PNG
     W->>M: 用户用微信扫码
     M->>API: POST /mini-program/qr-login/confirm（小程序令牌 + session_id）
+    API->>R: Lua 校验状态并写 user_id
     API-->>M: 会话标记 confirmed（记录 user_id）
     W->>API: GET /auth/qr-sessions/{id}（轮询）
-    API-->>W: confirmed + 一次性 access/refresh + user（随后删除会话）
+    API->>R: Lua 读取并在 confirmed 时 DEL（一次性）
+    API-->>W: confirmed + 一次性 access/refresh + user
 ```
 
-- 会话状态只有 `pending` / `confirmed` / `expired`；轮询只消费一次，取走登录结果后立即删除；5 分钟未确认自动过期。
+- 会话状态只有 `pending` / `confirmed` / `expired`；轮询只消费一次，取走登录结果后立即删除；5 分钟未确认由 Redis TTL 自动过期。
+- Redis 不可用时创建 / 轮询 / 确认都返回 503 `CACHE_UNAVAILABLE`，不降级为进程内存。
 - 确认接口要求小程序登录态；同一会话被不同账号重复确认返回 `QR_SESSION_CONFLICT`，过期/已消费返回 `QR_SESSION_EXPIRED`。
 - 小程序码 `scene` 是去掉连字符的 32 位 UUID；网页展示的是微信小程序码，微信扫码直接打开 `pages/web-login/web-login` 确认页；已在小程序内时用首页「扫一扫」扫同一张码会进入同一个确认页。
 - 登录成功后服务端签发管理端 `management_access` / `management_refresh` 令牌，网页与密码登录共用同一套权限位与项目选择逻辑。
@@ -789,6 +797,27 @@ flowchart LR
 | 响应前 | 写响应头前一刻读出合计，非生产环境生成 `X-DB-Time` / `X-DB-Queries` |
 | 只统计请求内 SQL | 启动清理、常驻任务与请求派生的导入 / 导出 goroutine 都以 `context.Background()` 建会话，不携带计时器，不计入任何请求；并发请求互不干扰 |
 
+### Redis 状态与缓存（`server/internal/redisx`）
+
+Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Open()` 做一次 PING，失败直接退出；`/health` 同时探测 DB 与 Redis。所有键统一加 `APP_REDIS_KEY_PREFIX`（默认 `em:`）。
+
+| 用途 | Key | TTL | 故障行为 |
+| --- | --- | --- | --- |
+| 扫码登录会话 / 小程序码 | `qr:sess:<id>` / `qr:code:<id>` | 5 分钟 | 创建/轮询/确认返回 503 `CACHE_UNAVAILABLE` |
+| 油猴授权会话 | `userscript:sess:<id>` | 5 分钟 | 同上 |
+| 网页直传票据 | `webopen:ticket:<id>` | 2 分钟 | 同上 |
+| 登录失败计数 / 锁定 | `login:fail:<ip>` / `login:lock:<ip>` | 锁定分钟数 | fail-open（不锁定、不计数） |
+| 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |
+| 物资小程序码 | `wechat:code:<hash>` | 7 天 | fail-open（直接调微信） |
+| 分布式锁 | `lock:<domain>:<key>` | 10~30s，令牌比对释放 | fail-open（退回单实例语义） |
+
+约束：
+
+- **进程内不再保存跨请求业务状态**；保留的只有纯函数派生缓存（SQL 方言转换、校验反射规则）、不可变目录（OpenAPI / MCP，`sync.Once`）与本地磁盘缩略图缓存，迁移到 Redis 只会增加延迟。
+- 会话类键都自带 TTL，删除三个 30s 清理 goroutine（`qrlogin` / `userscriptauth` / `webopen`）；一次性消费用 Lua 保证「读取 + 删除」原子。
+- 锁只保护短临界区（导入登记、微信 token 换取、同摘要上传）：TTL 到期自动释放，释放前比对令牌，不会误删别人的锁。
+- compose 的 Redis 用 AOF + `volatile-lru` + 256MB：只有带 TTL 的键会被淘汰，不会把无 TTL 的长期键清掉。
+
 ### 分页与排序约定
 | 项 | 约定 |
 | --- | --- |
@@ -823,13 +852,15 @@ flowchart LR
 | 环境文件 | `<APP_BASE_DIR>/.env`（默认当前工作目录，即 `server/.env`）：逐行 `KEY=VALUE`，不覆盖已存在的环境变量 |
 | 变量前缀 | `APP_`（如 `APP_DATABASE_URL`） |
 | 解析失败 | 整数 / 布尔值非法、小于下限，或 `APP_JWT_SECRET` 不足 16 个字符时启动失败并退出 |
-| 必填字段 | 代码层没有必填字段（部署时由 compose 要求 `APP_DATABASE_URL`、`APP_JWT_SECRET`） |
+| 必填字段 | `APP_REDIS_URL` 不能为空且启动时必须能 PING 通；部署时由 compose 要求 `APP_DATABASE_URL`、`APP_JWT_SECRET` |
 
 | 字段 | 环境变量 | 类型 | 默认值 | 校验/说明 |
 | --- | --- | --- | --- | --- |
 | `AppName` | `APP_APP_NAME` | `string` | `电气车间备件管理系统` | Swagger UI 标题、`/version` 的 `app_name` |
 | `Environment` | `APP_ENVIRONMENT` | `string` | `development` | 启动日志、生产环境安全头（HSTS）与隐藏性能响应头；compose 设 `production` |
 | `DatabaseURL` | `APP_DATABASE_URL` | `string` | `postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts` | 连接串，接受 `postgresql+asyncpg://` / `postgresql://` / `postgres://`，由 `PostgresDSN()` 转成 pgx DSN |
+| `RedisURL` | `APP_REDIS_URL` | `string` | `redis://127.0.0.1:6379/0` | 必需；支持 `redis://` / `rediss://` 与 URL 内嵌密码。启动时 PING 失败直接退出 |
+| `RedisKeyPrefix` | `APP_REDIS_KEY_PREFIX` | `string` | `em:` | 所有键的统一前缀（自动补末尾 `:`）；多环境共用一个 Redis 时用不同前缀隔离 |
 | `JWTSecret` | `APP_JWT_SECRET` | `string` | `change-me-in-production` | 至少 16 个字符，生产必须替换 |
 | `JWTAlgorithm` | `APP_JWT_ALGORITHM` | `string` | `HS256` | JWT 签名算法 |
 | `AccessTokenMinutes` | `APP_ACCESS_TOKEN_MINUTES` | `int` | `30` | `≥1`；管理端与小程序访问令牌有效期 |
@@ -869,6 +900,8 @@ flowchart LR
 | --- | --- |
 | `APP_ENVIRONMENT` | `development` |
 | `APP_DATABASE_URL` | `postgresql+asyncpg://user:pass@host:5432/spare_parts` |
+| `APP_REDIS_URL` | 必需，如 `redis://127.0.0.1:6379/0`；compose 内置 redis 服务时为 `redis://redis:6379/0` |
+| `APP_REDIS_KEY_PREFIX` | 默认 `em:`；多环境共用一个 Redis 时必须区分 |
 | `APP_JWT_SECRET` | `replace-with-at-least-32-random-characters` |
 | `APP_ACCESS_TOKEN_MINUTES` / `APP_REFRESH_TOKEN_DAYS` | `30` / `7` |
 | `APP_WEB_BASE_URL` | 网页端站点地址，如 `https://electrical.example.com`；小程序「进入网页版」直接拼 `/web-open?token=…`，留空则回退一次性票据 |
@@ -885,6 +918,7 @@ flowchart LR
 | --- | --- |
 | `APP_ENVIRONMENT` | `production` |
 | `APP_DATABASE_URL` | 必填，指向外部 PostgreSQL |
+| `APP_REDIS_URL` / `APP_REDIS_KEY_PREFIX` | 默认 `redis://redis:6379/0` / `em:`；compose 同时启动 redis 服务（AOF、256MB、volatile-lru） |
 | `APP_JWT_SECRET` | 必填 |
 | `APP_ACCESS_TOKEN_MINUTES` | 默认 `480` |
 | `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `20` / `15` |
@@ -899,13 +933,14 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-    A["config.Load"] --> B["创建上传目录"]
+    A["config.Load"] --> R["redisx.Open<br/>PING 失败直接退出"]
+    R --> B["创建上传目录"]
     B --> C["logx.Configure"]
     C --> D["db.Open 连接池"]
     D --> E["lifecycle.RunStartup<br/>按 order 执行启动清理"]
     E --> F["lifecycle.StartWorkers<br/>每个常驻任务一个 goroutine"]
     F --> G["HTTP 服务 app.New()"]
-    G --> H["SIGINT / SIGTERM：取消 ctx → Shutdown(20s) → 等待常驻任务 → OnShutdown → 关闭连接池"]
+    G --> H["SIGINT / SIGTERM：取消 ctx → Shutdown(20s) → 等待常驻任务 → OnShutdown → 关闭连接池与 Redis"]
 ```
 
 #### 启动时的一次性清理（`lifecycle.RunStartup`）
@@ -956,7 +991,7 @@ flowchart LR
 #### 健康检查与接口文档
 | 项 | 内容 |
 | --- | --- |
-| `GET /health` | 不在契约内；5 秒超时执行 `SELECT 1`，成功返回 `{"status":"ok"}`；失败记录 warning 并返回 `503 DATABASE_UNAVAILABLE`；不写访问日志 |
+| `GET /health` | 不在契约内；5 秒超时先 `SELECT 1`，再 PING Redis；两者都成功返回 `{"status":"ok"}`；数据库失败返回 `503 DATABASE_UNAVAILABLE`，Redis 失败返回 `503 CACHE_UNAVAILABLE`；不写访问日志 |
 | 容器健康检查 | `/app/server healthcheck` 子命令请求 `http://127.0.0.1:$APP_PORT/health`（3 秒超时），200 返回 0，否则 1 |
 | Swagger / OpenAPI | Swagger UI 在 `/api/docs`（页面从 jsDelivr 加载 swagger-ui-dist），OpenAPI JSON 在 `/api/v1/openapi.json`，内容即内嵌契约转成的 JSON（版本号取契约 `info.version`） |
 | 契约文件 | `docs/openapi.yaml` 是**手工维护**的唯一来源：改接口时先改契约，再 `make sync-openapi` 把它复制到 `server/internal/openapi/openapi.yaml`（`go:embed` 内嵌）；`TestEmbeddedSpecMatchesDocs` 校验两份一致。示例数据由 `server/scripts/openapi_examples.py` 补齐，前端类型由契约生成 |
@@ -967,8 +1002,8 @@ flowchart LR
 | --- | --- |
 | 静态检查 | `gofmt -l .`（应无输出）、`go vet ./...` |
 | Go 单元测试 | `go test ./...`：中间件、健康检查与未知路由、契约 / 路由一致性、MCP 目录、各 service 的纯逻辑（Excel 渲染、导入解析、图片重编码、附件保留期、Webhook 等）；少数需要 PostgreSQL 的用例默认连本机 `em_go_test` 库（可用 `GO_TEST_DATABASE_URL` 覆盖，CI 指向服务容器），连不上时跳过 |
-| 黑盒契约测试 | `server/tools/run_contract_tests.sh`：重建本地 PostgreSQL 测试库（导入 `init.sql`）→ 编译并启动 Go 服务（独立上传 / 日志目录，`APP_DISABLE_WORKERS=1`、`APP_TEST_HOOKS=1`）→ 运行 `server/tests/` 下的 pytest 用例，通过 HTTP 调用服务并直连同一数据库校验落库结果；`PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 可覆盖连接 |
-| CI | `.github/workflows/api-test.yml`：PostgreSQL 16 服务容器 + 静态检查 + `go test ./...` + 黑盒契约测试；`contract-check.yml`：契约与内嵌副本、路由一致，前端生成类型未漂移；`e2e-simulation.yml`：编译后端连真实 PostgreSQL 跑 `server/scripts/e2e_simulation.py` 模拟用户操作 |
+| 黑盒契约测试 | `server/tools/run_contract_tests.sh`：重建本地 PostgreSQL 测试库（导入 `init.sql`）→ 清空独立 Redis 库（`APP_REDIS_URL` 默认 `redis://127.0.0.1:6379/1`）→ 编译并启动 Go 服务（独立上传 / 日志目录，`APP_DISABLE_WORKERS=1`、`APP_TEST_HOOKS=1`）→ 运行 `server/tests/` 下的 pytest 用例，通过 HTTP 调用服务并直连同一数据库校验落库结果；`PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 可覆盖连接 |
+| CI | `.github/workflows/api-test.yml`：PostgreSQL 16 + Redis 7 服务容器 + 静态检查 + `go test ./...` + 黑盒契约测试；`contract-check.yml`：契约与内嵌副本、路由一致，前端生成类型未漂移；`e2e-simulation.yml`：编译后端连真实 PostgreSQL + Redis 跑 `server/scripts/e2e_simulation.py` 模拟用户操作 |
 #### Docker 与部署
 | 项 | 内容（`server/Dockerfile`、`docker-compose.yml`） |
 | --- | --- |
@@ -976,7 +1011,8 @@ flowchart LR
 | 运行阶段 | `alpine:3.22` + `ca-certificates`、`tzdata`，非 root 用户 `app`；`WORKDIR /app`，复制二进制 `/app/server` 与 `templates/` 到 `/app/templates`，创建 `/app/data/uploads`、`/app/data/preview-cache`、`/app/data/logs` |
 | 环境与构建参数 | `ENV APP_BASE_DIR=/app`、`APP_TEMPLATE_DIR=/app/templates`、`APP_UPLOAD_DIR=/app/data/uploads`、`APP_PREVIEW_CACHE_DIR=/app/data/preview-cache`、`APP_LOG_DIR=/app/data/logs`；`ARG BUILD_TIME` / `ARG GIT_SHA` → `APP_BUILD_TIME` / `APP_GIT_SHA` |
 | 端口/启动 | `EXPOSE 8000`；`ENTRYPOINT ["/app/server"]`；`HEALTHCHECK` 执行 `/app/server healthcheck`（15s 间隔、5s 超时、10s 起始宽限、10 次重试） |
-| compose 后端 | 镜像 `ghcr.io/sakana-1314/electrical-manager:server`，端口 `${BACKEND_PORT:-8000}:8000`，卷 `uploads:/app/data/uploads`、`preview-cache:/app/data/preview-cache`、`logs:/app/data/logs`，健康检查 `["CMD", "/app/server", "healthcheck"]`（15s 间隔，30s 起始宽限） |
+| compose 后端 | 镜像 `ghcr.io/sakana-1314/electrical-manager:server`，端口 `${BACKEND_PORT:-8000}:8000`，卷 `uploads:/app/data/uploads`、`preview-cache:/app/data/preview-cache`、`logs:/app/data/logs`，`depends_on: redis: service_healthy`，健康检查 `["CMD", "/app/server", "healthcheck"]`（15s 间隔，30s 起始宽限） |
+| compose Redis | `redis:7-alpine`，`--appendonly yes --maxmemory 256mb --maxmemory-policy volatile-lru`，卷 `redis-data:/data`，仅在 `1panel-network` 内暴露（不映射主机端口） |
 | compose 前端 | 镜像 `ghcr.io/sakana-1314/electrical-manager:web`，端口 `${FRONTEND_PORT:-8080}:80`，`depends_on: backend: service_healthy` |
 | 网络 | 外部网络 `1panel-network` |
 运行时依赖全部编译进二进制，镜像内不需要 Go 工具链；依赖清单见 `server/go.mod`。

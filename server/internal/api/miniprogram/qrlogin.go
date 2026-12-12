@@ -15,7 +15,7 @@ func confirmQrLogin(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	if err := qrlogin.Confirm(data.SessionID, c.UserID); err != nil {
+	if err := qrlogin.Confirm(c.Std(), data.SessionID, c.UserID); err != nil {
 		return err
 	}
 	// 扫码登录同样是一次登录：刷新最近登录时间（与密码登录 / 小程序登录同一实现）。

@@ -50,20 +50,21 @@ MCP 不接受 SQL、数据库表名或任意 URL，只能按 OpenAPI 中登记�
 仓库只保留 init.sql，不保存增量迁移脚本；已有数据库的结构调整由部署方自行完成（先备份，再参照
 init.sql 改库）。
 
-Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+，实现细节见 [架构设计](../docs/websites/pages/dev-architecture.md)。
+Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+ + Redis 7+，实现细节见 [架构设计](../docs/websites/pages/dev-architecture.md)。
 
 ## 目录结构
 
 | 路径 | 说明 |
 | --- | --- |
-| `cmd/server` | 入口：读配置、初始化日志与连接池、执行启动清理、启动后台任务与 HTTP 服务；`server healthcheck` 供容器健康检查 |
+| `cmd/server` | 入口：读配置、连 Redis（失败退出）、初始化日志与连接池、执行启动清理、启动后台任务与 HTTP 服务；`server healthcheck` 供容器健康检查 |
 | `internal/api/<模块>` | 路由与处理函数（依赖顺序、参数校验、响应） |
 | `internal/service/<模块>` | 业务逻辑与 SQL |
 | `internal/schema` | 请求 / 响应结构体（与接口契约字段、格式逐一对应） |
 | `internal/model` | 表结构体（与 init.sql 一致） |
 | `internal/web` | Gin 之上的薄封装：依赖链、参数校验（422 错误体）、提交事务后再写响应、统一错误体 |
 | `internal/db` | 请求级事务会话、项目隔离上下文、SQL 方言转换、语句耗时统计、错误分类 |
-| `internal/auth` | 管理端 / 小程序鉴权、权限位与项目依赖 |
+| `internal/auth` | 管理端 / 小程序鉴权、权限位与项目依赖；登录失败限流（Redis） |
+| `internal/redisx` | Redis 连接与键前缀、分布式锁、固定窗口计数 |
 | `internal/openapi` | 内嵌的接口契约副本（`docs/openapi.yaml`），供 `/api/v1/openapi.json`、`/api/docs` 与 MCP 使用 |
 | `templates` | Excel 导出模板（运行时目录由 `APP_TEMPLATE_DIR` 指定） |
 | `tests` | 黑盒契约测试（pytest 通过 HTTP 调用运行中的服务，直连同一 PostgreSQL 校验落库结果） |
@@ -110,16 +111,18 @@ Go 1.26 + Gin + pgx（database/sql + sqlx）+ PostgreSQL 16+，实现细节见 [
 
 ## 本地启动
 
-要求 Go 1.26+ 和 PostgreSQL 16+：
+要求 Go 1.26+、PostgreSQL 16+ 和 Redis 7+：
 
 ```bash
 cp ../docs/env/backend.env.example .env
 psql -h <数据库地址> -U <用户名> -d <数据库名> -f ../docs/references/database/init.sql
+docker run --rm -d -p 6379:6379 --name em-redis redis:7-alpine   # 本地 Redis
 go run ./cmd/server
 ```
 
 `APP_DATABASE_URL` 沿用 `postgresql+asyncpg://user:pass@host:5432/db` 写法（也接受 `postgresql://`）。
-空数据库初始化通过 `../docs/references/database/init.sql` 完成；`/health` 仅检查数据库连接。
+`APP_REDIS_URL` 默认 `redis://127.0.0.1:6379/0`，启动时 PING 失败会直接退出。
+空数据库初始化通过 `../docs/references/database/init.sql` 完成；`/health` 同时检查数据库与 Redis。
 不提供远程任意 SQL 接口。接口文档位于 `http://localhost:8000/api/docs`。初始账号为 `admin`、
 `warehouse`、`purchase`、`readonly`，初始密码均为 `123456`，首次登录后请修改。
 
@@ -132,8 +135,9 @@ go test ./...                 # 单元测试 + 契约 / 文档一致性校验
 tools/run_contract_tests.sh   # 黑盒契约测试：重建本地 PostgreSQL 测试库、启动服务、运行 tests/
 ```
 
-黑盒契约测试需要 `pip install -r tests/requirements.txt` 与本机 PostgreSQL（默认 `postgres@127.0.0.1:5432`，
-可用 `PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 覆盖）。
+黑盒契约测试需要 `pip install -r tests/requirements.txt`、本机 PostgreSQL（默认 `postgres@127.0.0.1:5432`，
+可用 `PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 覆盖）和本机 Redis（默认 `redis://127.0.0.1:6379/1`，
+可用 `APP_REDIS_URL` 覆盖）。
 
 接口契约以 `../docs/openapi.yaml` 为唯一来源（手工维护）：改接口时先改契约，再执行 `make sync-openapi`
 同步内嵌副本；`go test ./internal/app` 会校验契约里的每个操作都有路由、且没有契约外的业务路由。

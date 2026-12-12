@@ -1,58 +1,86 @@
 package userscriptauth
 
 import (
+	"context"
 	"testing"
 	"time"
+
+	"github.com/alicebob/miniredis/v2"
+	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
 
+func newTestRedis(t *testing.T) (*miniredis.Miniredis, context.Context) {
+	t.Helper()
+	mr := miniredis.RunT(t)
+	rdb := goredis.NewClient(&goredis.Options{Addr: mr.Addr()})
+	t.Cleanup(func() { _ = rdb.Close() })
+	redisx.Default = redisx.New(rdb, "test:")
+	t.Cleanup(func() { redisx.Default = nil })
+	return mr, context.Background()
+}
+
 func TestSessionConfirmAndTakeOnce(t *testing.T) {
-	ResetForTest()
-	id, expires := Create("http://43.154.152.157:8080")
+	_, ctx := newTestRedis(t)
+	id, expires, err := Create(ctx, "http://43.154.152.157:8080")
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, ok := CanonicalID(id); !ok {
 		t.Fatalf("session id is not a uuid: %s", id)
 	}
 	if !expires.After(time.Now()) {
 		t.Fatalf("expires at %v", expires)
 	}
-	session, status := Poll(id)
-	if status != StatusPending || session == nil {
-		t.Fatalf("pending poll = %v %v", session, status)
+	session, status, err := Poll(ctx, id)
+	if err != nil || status != StatusPending || session == nil {
+		t.Fatalf("pending poll = %v %v %v", session, status, err)
 	}
 	if session.Origin != "http://43.154.152.157:8080" {
 		t.Fatalf("origin = %q", session.Origin)
 	}
 
-	if err := Confirm(id, 7); err != nil {
+	if err := Confirm(ctx, id, 7); err != nil {
 		t.Fatal(err)
 	}
 	// 同一账号重复确认是幂等的（用户可能点了两次授权）。
-	if err := Confirm(id, 7); err != nil {
+	if err := Confirm(ctx, id, 7); err != nil {
 		t.Fatal(err)
 	}
 	// 不同账号确认同一会话：拒绝，避免两个账号的登录态混进同一次交接。
-	if err := Confirm(id, 8); err == nil {
+	if err := Confirm(ctx, id, 8); err == nil {
 		t.Fatal("different user should conflict")
 	}
 
-	taken, status := Take(id)
+	taken, status, err := Take(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if status != StatusConfirmed || taken == nil || taken.UserID == nil || *taken.UserID != 7 {
 		t.Fatalf("take = %+v %v", taken, status)
 	}
 	// 登录凭据只能取一次：脚本重复轮询会拿到 expired，不会二次签发令牌。
-	if _, status := Take(id); status != StatusExpired {
+	if _, status, _ := Take(ctx, id); status != StatusExpired {
 		t.Fatalf("second take = %v", status)
 	}
 }
 
 func TestSessionPollDoesNotConsume(t *testing.T) {
-	ResetForTest()
-	id, _ := Create("")
-	if err := Confirm(id, 3); err != nil {
+	_, ctx := newTestRedis(t)
+	id, _, err := Create(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Confirm(ctx, id, 3); err != nil {
 		t.Fatal(err)
 	}
 	// Poll 是只读的：确认后多次查看状态都不该消费会话。
 	for i := 0; i < 3; i++ {
-		session, status := Poll(id)
+		session, status, err := Poll(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
 		if status != StatusConfirmed || session == nil || session.UserID == nil || *session.UserID != 3 {
 			t.Fatalf("poll #%d = %+v %v", i, session, status)
 		}
@@ -60,32 +88,33 @@ func TestSessionPollDoesNotConsume(t *testing.T) {
 }
 
 func TestSessionExpires(t *testing.T) {
-	ResetForTest()
-	now := time.Now()
-	nowFunc = func() time.Time { return now }
-	id, _ := Create("")
-	now = now.Add(SessionTTL + time.Second)
-	if session, status := Poll(id); status != StatusExpired || session != nil {
+	mr, ctx := newTestRedis(t)
+	id, _, err := Create(ctx, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	mr.FastForward(SessionTTL + time.Second)
+	if session, status, _ := Poll(ctx, id); status != StatusExpired || session != nil {
 		t.Fatalf("expired poll = %v %v", session, status)
 	}
 	// 过期后既不能确认也不能取走。
-	if err := Confirm(id, 1); err == nil {
+	if err := Confirm(ctx, id, 1); err == nil {
 		t.Fatal("confirm on expired session should fail")
 	}
-	if _, status := Take(id); status != StatusExpired {
+	if _, status, _ := Take(ctx, id); status != StatusExpired {
 		t.Fatalf("take on expired = %v", status)
 	}
 }
 
 func TestUnknownSession(t *testing.T) {
-	ResetForTest()
-	if _, status := Poll("0198f3a7-2c00-7000-8000-0000000000ff"); status != StatusExpired {
+	_, ctx := newTestRedis(t)
+	if _, status, _ := Poll(ctx, "0198f3a7-2c00-7000-8000-0000000000ff"); status != StatusExpired {
 		t.Fatalf("poll unknown = %v", status)
 	}
-	if err := Confirm("not-a-uuid", 1); err == nil {
+	if err := Confirm(ctx, "not-a-uuid", 1); err == nil {
 		t.Fatal("confirm with malformed id should fail")
 	}
-	if _, status := Take("not-a-uuid"); status != StatusExpired {
+	if _, status, _ := Take(ctx, "not-a-uuid"); status != StatusExpired {
 		t.Fatalf("take malformed = %v", status)
 	}
 }

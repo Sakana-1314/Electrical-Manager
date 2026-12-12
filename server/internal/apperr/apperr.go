@@ -24,6 +24,7 @@ var defaultStatusByCode = map[string]int{
 	"INVALID_TOKEN":               401,
 	"UNAUTHORIZED":                401,
 	"TOO_MANY_LOGIN_ATTEMPTS":     429,
+	"CACHE_UNAVAILABLE":           503,
 	"FORBIDDEN":                   403,
 	"VALIDATION_ERROR":            422,
 	"PROJECT_REQUIRED":            400,

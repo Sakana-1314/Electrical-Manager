@@ -18,6 +18,7 @@ import (
 	"mime/multipart"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/lifecycle"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
@@ -46,16 +48,9 @@ const (
 )
 
 var (
-	// typeLocks 按 import_type 串行化「检查进行中 + 登记」两步，保证 409 判断原子（单进程内）。
-	typeLocks sync.Map // string → *sync.Mutex
 	// running 跟踪运行中的后台任务（测试 / 优雅退出时可等待）。
 	running sync.WaitGroup
 )
-
-func typeLock(importType string) *sync.Mutex {
-	l, _ := typeLocks.LoadOrStore(importType, &sync.Mutex{})
-	return l.(*sync.Mutex)
-}
 
 func init() {
 	lifecycle.OnStartup(10, "mark stale excel import jobs", func(ctx context.Context) error {
@@ -145,10 +140,22 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
 	}
-	lock := typeLock(importType)
-	lock.Lock()
+	// 用 Redis 锁把「检查进行中 + 登记」串行化，保证多实例下 409 判断原子；
+	// Redis 不可用时退回单实例语义（只靠下面的 DB 查询），不阻断导入。
+	var lock *redisx.Lock
+	if redisx.Ready() {
+		lockKey := redisx.Key("lock", "import", strconv.FormatInt(pid, 10), importType)
+		l, ok, lockErr := redisx.Default.TryLock(s.Ctx(), lockKey, 15*time.Second)
+		if lockErr != nil {
+			slog.Warn("import lock unavailable, falling back to db check", "error", lockErr)
+		} else if !ok {
+			return schema.ExcelImportJobRead{}, apperr.New("IMPORT_IN_PROGRESS", "同类导入任务正在进行中，请稍后再试").WithStatus(409)
+		} else {
+			lock = l
+			defer func() { _ = lock.Release(context.WithoutCancel(s.Ctx())) }()
+		}
+	}
 	job, err := func() (*model.ExcelImportJob, error) {
-		defer lock.Unlock()
 		ss := db.ProjectSession(context.Background(), pid)
 		defer ss.Close()
 		var active int64
