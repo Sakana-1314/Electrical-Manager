@@ -146,6 +146,15 @@ MCP 有两层工具（`server/internal/api/mcp`，契约副本见 `server/intern
 - **排除项必须显式且同步**：需要排除的接口（登录/刷新、小程序专用前缀等）写进 `server/internal/api/mcp` 的 `ExcludedPaths` / `ExcludedPrefixes`，同时更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节；排除项必须仍能命中存活路由（端点删除后要清理），由 `server` 目录下的 Go 测试校验。
 - **文档同步**：改工具清单、排除清单或 MCP 链接参数（`project_id` 在 `token` 之前）时必须同步文档，否则 CI 的文档一致性测试失败。
 
+## 业务模块与数据所有权（必须遵守）
+
+- **每张表只有一个归属模块**：模块划分与表所有权见 `docs/websites/pages/dev-architecture.md` 的「业务模块与数据所有权」；`server/internal/archtest` 的 `tableOwner` 是代码侧同一份清单。
+- **写入口唯一**：表的 INSERT / UPDATE / DELETE 只能出现在归属模块的 service；其它模块通过该模块的 service 门面（同一 `*db.Session`，共享事务）读写，禁止跨模块拼 SQL。
+- **API 层零 SQL**：`internal/api/**` 只做参数校验、调用 service、组装响应；`internal/archtest` 会扫描并失败。
+- **共享表**：`file_object`、`business_event_log`、`project`、`app_user` 可以跨模块读，写入仍回归属模块；`miniprogram` / `dashboard` 作为读模型 / 适配层可以跨模块读，但必须登记在 `allowedForeign` 与文档里，且不能写。
+- **新增表 / 新越界**：新增表同时改 `init.sql`、Go 模型、`archtest/tableOwner` 与文档；确需临时越界时在 `allowedForeign` 登记原因，清理后删除条目。
+- **验证**：`cd server && go test ./internal/archtest`（`go test ./...` 已包含）。
+
 ## 后端（Go）编码约定
 
 - 分层：`internal/api/<模块>`（路由、依赖、参数）→ `internal/service/<模块>`（业务与 SQL）→ `internal/schema`（请求/响应结构体）/ `internal/model`（表结构体）。service 之间单向依赖，不得循环导入。

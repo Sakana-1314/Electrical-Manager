@@ -438,8 +438,38 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | 模型层 | `server/internal/model` | 表结构体与列清单常量（`models_gen.go`，与 `docs/references/database/init.sql` 一致），项目域表清单 `ProjectScopedTables` |
 | 基础层 | `server/internal/{web,db,auth,middleware,config,logx,lifecycle,openapi,apperr,jtype,security}`、`server/internal/app` | 请求处理框架、事务会话与项目上下文、鉴权依赖、中间件、配置、日志、启动清理与后台任务登记、内嵌契约、错误体、JSON 类型（`jtype.UTCTime` / `jtype.Date` / `jtype.Decimal`）、密码哈希 / JWT / Fernet / UUIDv7；`app.New()` 组装 Gin 引擎 |
 
+## 业务模块与数据所有权
+
+后端按业务能力划成 7 个模块 + 适配层；**每张表只有一个归属模块**，跨模块只允许三种方式：同事务门面调用、事务内 outbox（Webhook）、提交后 `AfterCommit` 副作用。`internal/archtest` 守住「API 层零 SQL」与「service 只访问本模块拥有的表」，新越界会让 `go test ./...` 直接失败。
+
+| 模块 | service 子包 | 拥有的表 |
+| --- | --- | --- |
+| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share | `project`、`app_user`、`system_setting`、`business_event_log`、`webhook_delivery`、`memo`、`share_link` |
+| **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
+| **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
+| **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
+| **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
+| **ledger** | ledger | `ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image` |
+| **work** | work | `work_task`、`work_task_image` |
+| **adapters**（读模型 / 协议适配 / 表格任务） | miniprogram、dashboard、importjob、exportjob、excelexport、importfile | `excel_import_job`、`excel_export_job` |
+
+规则：
+
+1. **写入口唯一**：每张表的 INSERT / UPDATE / DELETE 只允许出现在归属模块；其它模块通过该模块的 service / 门面函数读写，不直接拼 SQL。
+2. **共享表**：`file_object`（附件池）、`business_event_log`（审计）、`project` / `app_user`（身份只读）可以跨模块读，但写入仍回到归属模块。
+3. **API 层零 SQL**：路由包只做参数校验、调用 service、组装响应；`api/purchase`、`api/system`、`api/mcp` 里原有的 3 处 SQL 已下沉。
+4. **适配层可以跨模块读**：`miniprogram`（小程序读模型）、`dashboard`（工作台聚合）允许直接读多模块表，但必须在本节登记，不能写。
+5. **集成方式**：同步读 / 命令走 service 门面（同一 `*db.Session`，共享事务）；外部副作用走 `webhook_delivery` 事务内 outbox；提交后缓存失效走 `db.AfterCommit`。
+
+历史债务（`internal/archtest/allowedForeign` 逐条登记，清理一条删一条）：
+
+- `service/material` 仍是「二级库物资 + 申购计划」双聚合，直接读写 `purchase_material` / `purchase_request_line`；
+- `plantemplate` 读 `stock_material`、`replenishment` 读 `purchase_material`、`share` 读 `purchase_material`，等待仓储 / 采购门面；
+- `miniprogram` / `dashboard` 的跨模块只读 SQL（适配层，已登记）；
+- `file` 的引用计数通过 `ReferenceTables` 硬编码业务图片表（后续改为模块注册）。
+
 ## 后端目录结构
-`server/` 下 `cmd/` 与 `internal/` 共 118 个非测试 Go 文件：
+`server/` 下 `cmd/` 与 `internal/` 共 141 个非测试 Go 文件：
 
 ```text
 server/
@@ -447,15 +477,17 @@ server/
 ├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
 ├── internal/api/       # 16 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
 │                       #   miniprogram、purchase、secondary、settings、share、stock、system、work
-├── internal/service/   # 28 个业务包：attachment、codelib、common、dashboard、dictionary、excelexport、
+├── internal/service/   # 32 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、
-│                       #   memo、miniprogram、plancleanup、plantemplate、price、project、purchaserequest、recordsync、
-│                       #   replenishment、share、webhook、work
+│                       #   memo、miniprogram、plancleanup、plantemplate、price、project、purchaserequest、qrlogin、
+│                       #   recordsync、replenishment、share、userscriptauth、webhook、webopen、work
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
 ├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
 ├── internal/redisx/    # Redis 连接、键前缀、分布式锁、固定窗口计数、按前缀清理（仅测试钩子）
 ├── internal/cache/     # 读缓存：按「作用域 + 版本号」缓存 JSON，写后递增版本失效；Redis 故障 fail-open
+├── internal/idempotency/ # 写接口幂等：Idempotency-Key → 已提交响应，Redis 去重
+├── internal/archtest/  # 模块边界守护测试：API 零 SQL、service 只访问本模块拥有的表
 ├── internal/middleware/ # RealIP、RequestContext（request_id / 耗时头 / 访问日志）、Recovery、ProjectHeader、CORS
 ├── internal/config/    # Settings（APP_ 前缀环境变量 + server/.env）
 ├── internal/logx/      # 控制台 + 按天轮转、按月归档的文件日志（log/slog）
@@ -763,7 +795,7 @@ flowchart LR
     SYS["系统级入口：s.System() / db.SystemSession / auth.SystemScope"] --> DB
 ```
 
-项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（32 张，删除项目前的数据统计依赖它）；新增业务表必须带 `project_id` 并登记进该清单，同时改 `init.sql` 与 Go 模型（`AGENTS.md` 已写成约定）。
+项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（31 张，删除项目前的数据统计依赖它）；新增业务表必须带 `project_id` 并登记进该清单，同时改 `init.sql` 与 Go 模型（`AGENTS.md` 已写成约定）。
 
 上下文来源：
 

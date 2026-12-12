@@ -20,6 +20,17 @@ type UserWithToken struct {
 	APIToken *string
 }
 
+// FindByUsername 按用户名查用户（登录鉴权用；不存在返回 nil, nil）。
+// 放在用户域内，避免 API 层直接写 app_user 的 SQL。
+func FindByUsername(s *db.Session, username string) (*model.User, error) {
+	var u model.User
+	ok, err := s.Find(&u, "SELECT "+model.ColsUser+" FROM app_user WHERE username = ?", username)
+	if err != nil || !ok {
+		return nil, err
+	}
+	return &u, nil
+}
+
 func (u *UserWithToken) Read() schema.UserApiTokenRead {
 	return schema.UserApiTokenRead{UserRead: schema.NewUserRead(&u.User), APIToken: u.APIToken}
 }

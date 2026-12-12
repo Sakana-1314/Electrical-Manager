@@ -330,6 +330,27 @@ func savePurchase(s *db.Session, item *Purchase) error {
 	return err
 }
 
+// LinkStockMaterial 把计划绑定到二级库物资（乐观锁版本由 expected 校验）。
+// 从 API 层下沉：处理函数不再直接写 purchase_material 的 SQL。
+func LinkStockMaterial(s *db.Session, item *Purchase, stockMaterialID int64, expected *int64) (*Purchase, error) {
+	if err := apperr.ValidateVersion(expected, item.Version); err != nil {
+		return nil, err
+	}
+	stock, err := ValidateStockLink(s, &stockMaterialID)
+	if err != nil {
+		return nil, err
+	}
+	item.StockMaterialID = &stockMaterialID
+	item.StockMaterial = stock
+	item.Version++
+	item.UpdatedAt = common.UTCNow()
+	if _, err := s.Exec("UPDATE purchase_material SET stock_material_id = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+		item.StockMaterialID, item.Version, item.UpdatedAt, item.ID, item.ProjectID); err != nil {
+		return nil, err
+	}
+	return item, nil
+}
+
 // UpdatePurchase 对应 update_purchase_material：image_ids 为 nil 时不动图片；status 只有显式传入才修改。
 func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialUpdate) (*Purchase, error) {
 	if err := apperr.ValidateVersion(&data.Version, item.Version); err != nil {
