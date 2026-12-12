@@ -18,10 +18,10 @@ import type {
 
 export const authApi = {
   login: (payload: LoginRequest) =>
-    apiClient.post<LoginResponse>('/auth/login', payload).then((r) => r.data),
+    apiClient.post<LoginResponse>('/auth/login', payload, { retry: false }).then((r) => r.data),
   refresh: (refreshToken: string) =>
     apiClient
-      .post<TokenPairResponse>('/auth/refresh', { refresh_token: refreshToken })
+      .post<TokenPairResponse>('/auth/refresh', { refresh_token: refreshToken }, { retry: false })
       .then((r) => r.data),
   me: (options?: { skipAuthRedirect?: boolean }) =>
     apiClient.get<User>('/auth/me', options).then((r) => r.data),
@@ -32,17 +32,25 @@ export const authApi = {
     apiClient.patch<void>('/auth/me/password', payload),
   /** 小程序「进入网页版」：用登录令牌换一次性票据（返回拼好的 web-view 地址）。 */
   createWebOpenTicket: (payload: WebOpenTicketCreate) =>
-    apiClient.post<WebOpenTicketRead>('/auth/web-open/tickets', payload).then((r) => r.data),
+    apiClient
+      .post<WebOpenTicketRead>('/auth/web-open/tickets', payload, { retry: false })
+      .then((r) => r.data),
   /** 网页 /web-open 页兑换票据（匿名，一次性）：换回登录令牌与落地路由。 */
   redeemWebOpenTicket: (
     payload: WebOpenTicketRedeemRequest,
     options?: { skipAuthRedirect?: boolean },
   ) =>
     apiClient
-      .post<WebOpenTicketRedeemRead>('/auth/web-open/redeem', payload, options)
+      .post<WebOpenTicketRedeemRead>('/auth/web-open/redeem', payload, {
+        retry: false,
+        ...options,
+      })
       .then((r) => r.data),
-  /** 创建扫码登录会话（匿名；会话只存在服务端内存）。 */
-  createQrSession: () => apiClient.post<QrLoginSession>('/auth/qr-sessions').then((r) => r.data),
+  /** 创建扫码登录会话（匿名；会话存在 Redis）。 */
+  createQrSession: () =>
+    apiClient
+      .post<QrLoginSession>('/auth/qr-sessions', undefined, { retry: false })
+      .then((r) => r.data),
   /** 轮询扫码登录状态；confirmed 时返回一次性登录凭据。 */
   qrSession: (sessionId: string) =>
     apiClient

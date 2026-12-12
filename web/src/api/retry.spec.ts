@@ -7,7 +7,18 @@ import {
 } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppError, apiClient } from './client'
-import { MAX_ATTEMPTS, REQUEST_TIMEOUT_MS, isReplayable, retryDelayMs, shouldRetry } from './retry'
+import {
+  MAX_ATTEMPTS,
+  MAX_RETRIES,
+  REQUEST_TIMEOUT_MS,
+  cancelRetry,
+  isReplayable,
+  retryAfterMs,
+  retryDelayMs,
+  shouldRetry,
+  subscribeRetry,
+  type RetryStatus,
+} from './retry'
 
 function configOf(overrides: Partial<InternalAxiosRequestConfig>): InternalAxiosRequestConfig {
   return { method: 'get', headers: {}, ...overrides } as InternalAxiosRequestConfig
@@ -29,26 +40,29 @@ function networkFailure(config: InternalAxiosRequestConfig, code = AxiosError.ER
   return new AxiosError('Network Error', code, config)
 }
 
-function statusFailure(status: number, config: InternalAxiosRequestConfig): AxiosError {
+function statusFailure(
+  status: number,
+  config: InternalAxiosRequestConfig,
+  headers: Record<string, string> = {},
+): AxiosError {
   return new AxiosError(`HTTP ${status}`, AxiosError.ERR_BAD_RESPONSE, config, null, {
     status,
     statusText: '',
-    headers: {},
+    headers,
     config,
     data: {},
   })
 }
 
 describe('isReplayable', () => {
-  it('缺省只重放无副作用的读请求', () => {
+  it('缺省所有方法都可重放（写请求由服务端幂等键去重）', () => {
     expect(isReplayable(configOf({ method: 'get' }))).toBe(true)
-    expect(isReplayable(configOf({ method: 'HEAD' }))).toBe(true)
-    expect(isReplayable(configOf({ method: 'post' }))).toBe(false)
-    expect(isReplayable(configOf({ method: 'PATCH' }))).toBe(false)
+    expect(isReplayable(configOf({ method: 'post' }))).toBe(true)
+    expect(isReplayable(configOf({ method: 'patch' }))).toBe(true)
+    expect(isReplayable(configOf({ method: 'delete' }))).toBe(true)
   })
 
-  it('retry: true 让业务幂等的写请求可重放，retry: false 关闭重放', () => {
-    expect(isReplayable(configOf({ method: 'post', retry: true }))).toBe(true)
+  it('retry: false 关闭重放', () => {
     expect(isReplayable(configOf({ method: 'get', retry: false }))).toBe(false)
     expect(isReplayable(configOf({ method: 'post', retry: false }))).toBe(false)
   })
@@ -61,18 +75,19 @@ describe('shouldRetry', () => {
     expect(shouldRetry(networkError(), MAX_ATTEMPTS - 1)).toBe(false)
   })
 
-  it('只重试服务端尚未受理的状态码', () => {
-    for (const status of [408, 429, 500, 502, 503, 504]) {
+  it('只重试网络类状态码', () => {
+    for (const status of [408, 502, 503, 504]) {
       expect(shouldRetry(statusError(status), 0)).toBe(true)
     }
-    for (const status of [400, 401, 403, 404, 409, 422]) {
+    // 429 限流与 500 服务内部错误不重试：重放不会让它们变好，反而放大压力。
+    for (const status of [400, 401, 403, 404, 409, 422, 429, 500, 501, 505]) {
       expect(shouldRetry(statusError(status), 0)).toBe(false)
     }
   })
 
-  it('写请求默认不重试，显式声明幂等后才重试', () => {
-    expect(shouldRetry(statusError(503, { method: 'post' }), 0)).toBe(false)
-    expect(shouldRetry(statusError(503, { method: 'post', retry: true }), 0)).toBe(true)
+  it('写请求默认重试，retry: false 时关闭', () => {
+    expect(shouldRetry(statusError(503, { method: 'post' }), 0)).toBe(true)
+    expect(shouldRetry(statusError(503, { method: 'post', retry: false }), 0)).toBe(false)
     expect(shouldRetry(statusError(503, { method: 'get', retry: false }), 0)).toBe(false)
   })
 
@@ -86,19 +101,26 @@ describe('shouldRetry', () => {
 })
 
 describe('retryDelayMs', () => {
-  it('指数退避并叠加抖动', () => {
-    const first = retryDelayMs(1)
-    const second = retryDelayMs(2)
-    expect(first).toBeGreaterThanOrEqual(600)
-    expect(first).toBeLessThanOrEqual(Math.round(600 * 1.3))
-    expect(second).toBeGreaterThanOrEqual(1800)
-    expect(second).toBeLessThanOrEqual(Math.round(1800 * 1.3))
+  it('600ms 起、每次 ×1.5，不叠加抖动', () => {
+    expect([1, 2, 3, 4, 5].map(retryDelayMs)).toEqual([600, 900, 1350, 2025, 3038])
   })
 
-  it('退避有上限，不会长时间静默等待', () => {
-    for (let attempt = 1; attempt <= 10; attempt += 1) {
-      expect(retryDelayMs(attempt)).toBeLessThanOrEqual(Math.round(6_000 * 1.3))
+  it('单次等待有上限', () => {
+    for (let attempt = 1; attempt <= 20; attempt += 1) {
+      expect(retryDelayMs(attempt)).toBeLessThanOrEqual(5_000)
     }
+  })
+})
+
+describe('retryAfterMs', () => {
+  it('读取服务端 Retry-After 秒数', () => {
+    expect(retryAfterMs(statusFailure(503, configOf({}), { 'retry-after': '2' }))).toBe(2_000)
+  })
+
+  it('非法或缺失的头返回 0，超大值有上限', () => {
+    expect(retryAfterMs(statusFailure(503, configOf({}), {}))).toBe(0)
+    expect(retryAfterMs(statusFailure(503, configOf({}), { 'retry-after': 'soon' }))).toBe(0)
+    expect(retryAfterMs(statusFailure(503, configOf({}), { 'retry-after': '3600' }))).toBe(30_000)
   })
 })
 
@@ -120,11 +142,12 @@ describe('apiClient 的弱网重试', () => {
     failures: number,
     makeError: (config: InternalAxiosRequestConfig, attempt: number) => AxiosError,
   ) {
-    const attempts: Array<{ id: unknown; data: unknown }> = []
+    const attempts: Array<{ id: unknown; data: unknown; idempotencyKey: unknown }> = []
     const adapter: AxiosAdapter = (config) => {
       attempts.push({
         id: config.headers['X-Request-ID'],
         data: config.data as unknown,
+        idempotencyKey: config.headers['Idempotency-Key'],
       })
       if (attempts.length <= failures) throw makeError(config, attempts.length)
       return Promise.resolve({
@@ -154,7 +177,7 @@ describe('apiClient 的弱网重试', () => {
     await vi.advanceTimersByTimeAsync(10_000)
 
     await expect(pending).resolves.toMatchObject({ status: 200 })
-    expect(attempts).toHaveLength(MAX_ATTEMPTS)
+    expect(attempts).toHaveLength(3)
     expect(attempts.every((attempt) => attempt.id === attempts[0].id)).toBe(true)
     expect(attempts[0].id).toEqual(expect.any(String))
   })
@@ -173,40 +196,65 @@ describe('apiClient 的弱网重试', () => {
     expect(error.requestId).toBe(attempts[0].id)
   })
 
-  it('未声明幂等的写请求不重试，避免重复落库', async () => {
+  it('写请求默认重试，并带稳定的幂等键', async () => {
     vi.useFakeTimers()
-    const attempts = stubAdapter(Number.POSITIVE_INFINITY, (config) => statusFailure(503, config))
-
-    const failure = apiClient
-      .post('/inventory/inbounds', { client_request_id: 'k1' })
-      .catch((error: unknown) => error)
-    await vi.advanceTimersByTimeAsync(20_000)
-
-    expect(attempts).toHaveLength(1)
-    expect((await failure) as AppError).toMatchObject({ code: 'SERVER_ERROR' })
-  })
-
-  it('带幂等键的提交可重试，且请求体不会被二次编码', async () => {
-    vi.useFakeTimers()
-    const body = { client_request_id: 'k1', quantity: '2' }
+    const body = { quantity: '2' }
     const attempts = stubAdapter(1, (config) => networkFailure(config))
 
-    const pending = apiClient.post('/inventory/outbounds', body, { retry: true })
+    const pending = apiClient.post('/inventory/outbounds', body)
     await vi.advanceTimersByTimeAsync(3_000)
 
     await expect(pending).resolves.toMatchObject({ status: 200 })
     expect(attempts).toHaveLength(2)
     expect(attempts[1].data).toBe(JSON.stringify(body))
+    expect(attempts[0].idempotencyKey).toEqual(expect.any(String))
+    expect(attempts[1].idempotencyKey).toBe(attempts[0].idempotencyKey)
   })
 
-  it('显式 retry: false 的请求不重放：启动探针这类请求必须快速失败', async () => {
+  it('retry: false 的请求不重放：上传 / 登录这类请求必须快速失败', async () => {
+    vi.useFakeTimers()
     const attempts = stubAdapter(Number.POSITIVE_INFINITY, (config) => networkFailure(config))
 
     const failure = apiClient
-      .get('/memos', { retry: false, timeout: 3000 })
+      .post('/auth/login', { username: 'admin' }, { retry: false })
       .catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(10_000)
 
     expect((await failure) as AppError).toMatchObject({ code: 'NETWORK_ERROR' })
     expect(attempts).toHaveLength(1)
+  })
+
+  it('订阅者能看到重试进度，成功后收到结束事件', async () => {
+    vi.useFakeTimers()
+    stubAdapter(1, (config) => networkFailure(config))
+    const events: RetryStatus[] = []
+    const unsubscribe = subscribeRetry((status) => events.push(status))
+
+    const pending = apiClient.get('/inventory/balances')
+    await vi.advanceTimersByTimeAsync(3_000)
+    await expect(pending).resolves.toMatchObject({ status: 200 })
+    unsubscribe()
+
+    expect(events[0]).toMatchObject({ active: true, attempt: 1, maxRetries: MAX_RETRIES })
+    expect(events[events.length - 1]).toMatchObject({ active: false })
+  })
+
+  it('取消重试会中止后续尝试', async () => {
+    vi.useFakeTimers()
+    const attempts = stubAdapter(Number.POSITIVE_INFINITY, (config) => networkFailure(config))
+    let requestId = ''
+    const unsubscribe = subscribeRetry((status) => {
+      if (status.active) requestId = status.requestId
+    })
+
+    const failure = apiClient.get('/inventory/balances').catch((error: unknown) => error)
+    await vi.advanceTimersByTimeAsync(100)
+    expect(requestId).not.toBe('')
+    cancelRetry(requestId)
+    await vi.advanceTimersByTimeAsync(10_000)
+    unsubscribe()
+
+    expect(attempts).toHaveLength(1)
+    await expect(failure).resolves.toBeInstanceOf(AppError)
   })
 })

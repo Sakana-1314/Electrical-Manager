@@ -131,7 +131,7 @@ apiClient.interceptors.response.use(
       redirectToLogin()
     }
     const payload = error.response?.data
-    // 两次重试共用同一个 X-Request-ID：弱网失败时带着它，服务端日志里能对上（超时的请求可能已经落库）。
+    // 同一逻辑请求的多次尝试共用 X-Request-ID / Idempotency-Key：弱网失败时带着它，服务端日志能对上，重试也能去重。
     const requestId = originalRequest?.headers?.['X-Request-ID'] ?? ''
     const fallback: ApiError = error.response
       ? {

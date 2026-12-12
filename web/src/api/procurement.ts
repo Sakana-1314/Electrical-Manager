@@ -95,6 +95,7 @@ export const procurementApi = {
     return apiClient
       .post<ExcelImportJob>('/material-code-library/import', formData, {
         params: { table },
+        retry: false,
         timeout: 120_000,
       })
       .then((r) => r.data)

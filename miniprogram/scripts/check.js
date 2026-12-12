@@ -35,6 +35,19 @@ if (
 const appConfig = JSON.parse(read('app.json'));
 JSON.parse(read('project.config.json'));
 
+// 弱网策略与网页端保持同一套参数（600ms × 1.5、首次 + 5 次重试、只重试网络类失败），
+// 并给写请求带幂等键；这些常量被误改时不会报错，只会静默改变重试行为，所以在这里守住。
+const requestSource = read('utils/request.js');
+for (const [pattern, message] of [
+  [/const MAX_ATTEMPTS = 6;/, '弱网重试次数必须是首次 + 5 次（MAX_ATTEMPTS = 6）'],
+  [/const BASE_DELAY_MS = 600;/, '弱网退避必须从 600ms 起步'],
+  [/const DELAY_FACTOR = 1\.5;/, '弱网退避必须每次 ×1.5'],
+  [/const RETRYABLE_STATUS = \[408, 502, 503, 504\];/, '只允许重试网络类状态码 408/502/503/504'],
+  [/Idempotency-Key/, '写请求必须带 Idempotency-Key'],
+]) {
+  if (!pattern.test(requestSource)) throw new Error(message);
+}
+
 // 页面清单以 app.json 为准，避免检查清单与实际页面漂移。
 const pages = appConfig.pages.map((page) => page.replace(/^pages\//, ''));
 const requiredFiles = ['app.js', 'app.json', 'app.wxss', 'theme.wxss'];

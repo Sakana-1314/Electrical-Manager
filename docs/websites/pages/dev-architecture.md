@@ -197,11 +197,12 @@ web/src/
 
 | 维度 | 规则 |
 | --- | --- |
-| 可重放 | 缺省只有 `GET` / `HEAD` / `OPTIONS`；写请求需业务显式声明幂等（`{ retry: true }`，如带 `client_request_id` 的 `inventory.inbound` / `inventory.outbound` / `inventory.reverseOperation`）；`{ retry: false }` 关闭重试（启动路径上的两个 3000ms 探针） |
-| 触发条件 | 无 `response`（连接层失败）或状态码 ∈ `408 / 429 / 500 / 502 / 503 / 504`；`axios.isCancel` 与已 `abort` 的请求不重试 |
-| 次数与节奏 | 最多 3 次尝试；失败后退避 600ms → 1800ms（上限 6s），叠加 30% 以内抖动，避免并发请求同时复活 |
-| 最坏耗时 | 单次 30s × 3 + 退避 ≈ 92s |
-| 重放方式 | 复用同一份 config 重发：`X-Request-ID` 不变、`Authorization` 重新读取（等待期间 token 可能刚刷新） |
+| 可重放 | 缺省所有方法都可重放：写请求由 `client.ts` 统一带 `Idempotency-Key`，服务端按键去重（见「写接口幂等」）；`{ retry: false }` 关闭重试：图片 / Excel 上传、`/auth/*`、扫码轮询、启动探针 |
+| 触发条件 | **只重试网络类失败**：无 `response`（连接层失败）或状态码 ∈ `408 / 502 / 503 / 504`；`429 / 500` 与全部业务 4xx 不重试；`axios.isCancel` 与已 `abort` 的请求不重试 |
+| 次数与节奏 | 首次 + 5 次重试（共 6 次尝试）；失败后 600ms 起、每次 ×1.5：600 / 900 / 1350 / 2025 / 3038ms（单次上限 5s，不叠加抖动）；服务端带 `Retry-After` 时取较大值（上限 30s） |
+| 最坏耗时 | 单次 30s × 6 + 退避 ≈ 3.1 分钟；连接被快速拒绝时约 8 秒结束 |
+| 进度与取消 | `retry.ts` 通过 `subscribeRetry` 广播进度，`NetworkRetryAlert` 在页面底部显示「正在重试 n/5」并提供取消（`cancelRetry` 中止当前逻辑请求） |
+| 重放方式 | 复用同一份 config 重发：`X-Request-ID` 与 `Idempotency-Key` 不变、`Authorization` 重新读取（等待期间 token 可能刚刷新） |
 | 拦截器顺序 | 重试拦截器注册在 401 刷新与错误归一化**之前**：只有它拿得到原始 `AxiosError`（状态码、取消标记） |
 
 #### 双后端线路（`web/src/api/backend.ts`）
@@ -250,7 +251,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 32 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 33 个 `.vue`（不含 `.spec.ts`）：
 
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
@@ -265,6 +266,7 @@ web/src/
 | `MaterialCodeSelector.vue` | 物料编码库弹窗选择器，支持按编码/名称/型号检索分页 | props：`modelValue: string`、`defaultName?`、`defaultModelSpec?`、`disabled?`；emits：`update:modelValue`、`select: [MaterialCodeLibrary]` |
 | `MaterialSelector.vue` | 二级库物资下拉选择（默认候选走 `stockMaterialCache` 的 15s 共享缓存，关键词搜索 300ms 防抖并丢弃过期响应，始终合并已选物资以免显示裸 id；支持排除已选） | props：`value: number \| null`、`selected?: StockMaterial \| null`、`disabled?`、`excludeIds?: number[]`；emits：`update:value`、`select: [StockMaterial?]` |
 | `RouteProgress.vue` | 路由切换顶部进度条（无渲染输出，须放在 `n-loading-bar-provider` 内）：导航开始启动、结束收起、代码块加载失败标红；同路由只改 query 不触发 | 无 props / emits |
+| `NetworkRetryAlert.vue` | 弱网重试进度条（挂在 `App.vue` 布局层）：订阅 `retry.ts` 的事件，显示「正在重试 n/5」，点「取消」中止当前逻辑请求；全部结束自动隐藏 | 无 props / emits |
 | `OperationLinesEditor.vue` | 出入库行编辑器（选物资 + 数量，出库多一列领用信息） | props：`lines: OperationLineModel[]`、`type: 'INBOUND' \| 'OUTBOUND'`、`disabled?`；emit：`update:lines` |
 | `StockMaterialFormModal.vue` | 二级库物资详情 / 新建 / 编辑弹窗（当前库存与建议申购数量只读、补库策略、出库小程序码预览与下载、删除；无写权限时只读） | props：`show: boolean`、`materialId?: number \| null`（默认 null，null 为新建）；emits：`update:show`、`saved` |
 | `MobileTableCards.vue` | 移动端「表格 → 卡片」渲染（≤768px 时由 `PersistentDataTable` 挂载）：第一列做标题、其余列「标签 + 值」、操作列放卡片底部，与桌面表格共用 columns / data / row-key / row-props | props：`columns`、`data`、`rowKey?`、`rowProps?` |
@@ -1234,11 +1236,11 @@ flowchart TD
 
 | 维度 | 规则 |
 | --- | --- |
-| 可重放 | 缺省只有 `GET` / `HEAD` / `OPTIONS`；写请求需业务显式声明幂等（`retry: true`，出库与隐患登记都带 `client_request_id`、服务端按键去重）；`retry: false` 关闭重试 |
-| 触发条件 | `fail` 回调（断网、超时、连接被重置）或状态码 ∈ `408 / 429 / 500 / 502 / 503 / 504` |
-| 次数与节奏 | 最多 3 次尝试；失败后退避 600ms → 1800ms（上限 6s），叠加 30% 以内抖动 |
-| 最坏耗时 | 单次 30s × 3 + 退避 ≈ 92s（原先是一次 60s 的默认超时，中途断连只能整单重来） |
-| 重放方式 | 复用同一份 `options`（`data` 里的 `client_request_id` 不变），每次重新读取 token，重登后自动带上新凭证 |
+| 可重放 | 缺省所有方法都可重放：写请求自动带 `Idempotency-Key`（一次逻辑请求一个，重试复用），服务端按键去重；`retry: false` 关闭重试 |
+| 触发条件 | 只重试网络类失败：`fail` 回调（断网、超时、连接被重置）或状态码 ∈ `408 / 502 / 503 / 504`；`429 / 500` 与业务 4xx 不重试 |
+| 次数与节奏 | 首次 + 5 次重试（共 6 次尝试）；失败后 600ms 起、每次 ×1.5（600 / 900 / 1350 / 2025 / 3038ms，上限 5s） |
+| 最坏耗时 | 单次 30s × 6 + 退避 ≈ 3.1 分钟；连接被快速拒绝时约 8 秒结束；第 2 次重试起 toast 提示「网络不稳定，正在重试」 |
+| 重放方式 | 复用同一份 `options`（`data` 与 `Idempotency-Key` 不变），每次重新读取 token，重登后自动带上新凭证 |
 | 图片上传 | `uploadImage`（`wx.uploadFile`）单次 120s 且不自动重放：包体大、慢，重发会重复建附件 |
 
 鉴权失效单独走一次静默重登，不占用弱网重试额度（两者计数分开：`_attempt` 与 `_retried`）：
