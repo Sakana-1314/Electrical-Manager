@@ -1,0 +1,1 @@
+import{r as t}from"./vendor-vue-CjMNOg5d.js";function o(e){return{headers:{"Idempotency-Key":e}}}function a(){const e=t("");function r(){return e.value||(e.value=crypto.randomUUID()),e.value}function n(){e.value=""}return{key:e,current:r,reset:n}}export{o as s,a as u};
