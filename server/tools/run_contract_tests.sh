@@ -18,10 +18,20 @@ mkdir -p "$WORK_DIR/uploads" "$WORK_DIR/logs"
 "$PSQL" -q -d postgres -c "DROP DATABASE IF EXISTS \"$DB_NAME\" WITH (FORCE);" -c "CREATE DATABASE \"$DB_NAME\" ENCODING 'UTF8';"
 "$PSQL" -q -v ON_ERROR_STOP=1 -d "$DB_NAME" -f "$REPO/docs/references/database/init.sql" >/dev/null
 
+# 契约测试用独立 Redis 库（默认 /1）：清空会话、限流与幂等记录，避免用例互相影响。
+if command -v redis-cli >/dev/null 2>&1; then
+  if ! redis-cli -u "$APP_REDIS_URL" ping >/dev/null 2>&1; then
+    echo "契约测试需要可用的 Redis：$APP_REDIS_URL（可用 docker run --rm -d -p 6379:6379 redis:7-alpine）" >&2
+    exit 1
+  fi
+  redis-cli -u "$APP_REDIS_URL" FLUSHDB >/dev/null
+fi
+
 (cd "$HERE" && go build -o "$WORK_DIR/server" ./cmd/server)
 PGPASS_PART=""
 if [ -n "${PGPASSWORD:-}" ]; then PGPASS_PART=":$PGPASSWORD"; fi
 export APP_DATABASE_URL="postgresql+asyncpg://$PGUSER$PGPASS_PART@$PGHOST:$PGPORT/$DB_NAME"
+export APP_REDIS_URL="${APP_REDIS_URL:-redis://127.0.0.1:6379/1}"
 export APP_JWT_SECRET="test-secret-that-is-long-enough-123456"
 export APP_WECHAT_MINI_PROGRAM_APP_ID="wx-test-primary,wx-test-secondary"
 export APP_WECHAT_MINI_PROGRAM_APP_SECRET="test-primary-secret,test-secondary-secret"

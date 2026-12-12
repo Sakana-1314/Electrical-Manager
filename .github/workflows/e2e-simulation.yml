@@ -37,6 +37,15 @@ jobs:
           --health-interval=5s
           --health-timeout=5s
           --health-retries=30
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=30
 
     steps:
       - name: 检出代码
@@ -75,6 +84,7 @@ jobs:
         working-directory: server
         env:
           APP_DATABASE_URL: "postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/spare_parts"
+          APP_REDIS_URL: "redis://127.0.0.1:6379/1"
           APP_JWT_SECRET: "e2e-test-secret-that-is-long-enough-123456"
           APP_WECHAT_MINI_PROGRAM_APP_ID: "wx-test-primary,wx-test-secondary"
           APP_WECHAT_MINI_PROGRAM_APP_SECRET: "test-primary-secret,test-secondary-secret"

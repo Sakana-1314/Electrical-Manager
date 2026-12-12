@@ -15,7 +15,7 @@
 
 ## Docker 部署
 
-前提：外部 PostgreSQL 16+（库先建好）与外部网络 `1panel-network`。
+前提：外部 PostgreSQL 16+（库先建好）与外部网络 `1panel-network`；Redis 7+ 由 compose 内置的 `redis` 服务提供，不需要单独准备。
 
 ```bash
 git clone https://github.com/Sakana-1314/Electrical-Manager.git
@@ -35,6 +35,8 @@ docker compose up -d
 | 变量 | 说明 |
 | --- | --- |
 | `APP_DATABASE_URL` | 如 `postgresql+asyncpg://user:pass@postgresql:5432/db`（也接受 `postgresql://`），密码需 URL 编码。 |
+| `APP_REDIS_URL` | Redis 连接串，compose 默认 `redis://redis:6379/0`；后端启动时 PING 失败会直接退出。 |
+| `APP_REDIS_KEY_PREFIX` | 键前缀，默认 `em:`；多个环境共用一个 Redis 时必须区分。 |
 | `APP_JWT_SECRET` | 至少 32 位随机字符串，生产环境必须修改。 |
 | `APP_ACCESS_TOKEN_MINUTES` | 登录有效期（分钟），默认 480。 |
 | `APP_LOGIN_MAX_ATTEMPTS` | 同一客户端 IP 允许的连续登录失败次数，达到后锁定，默认 20（最小 1）。 |
@@ -56,10 +58,11 @@ docker compose up -d
 
 | 组件 | 端口 | 说明 |
 | --- | --- | --- |
-| 后端 | 8000 | `/health`（含 DB 探测）、`/api/docs`（Swagger）、`/api/v1/openapi.json`、`/api/v1/*`、`/api/v1/mcp` |
+| 后端 | 8000 | `/health`（DB + Redis 探测）、`/api/docs`（Swagger）、`/api/v1/openapi.json`、`/api/v1/*`、`/api/v1/mcp` |
 | 前端 | 容器 80，宿主默认 8080 | Nginx 托管静态资源并代理 `/api` 到后端 |
+| Redis | 仅 `1panel-network` 内 | 扫码会话、登录失败锁定、幂等去重与热点缓存；AOF 持久化到 `redis-data` 卷，不映射主机端口 |
 | 数据库 | 外部 PostgreSQL 16+ | 由部署方用 `docs/references/database/init.sql` 初始化；容器不自动执行脚本 |
-| 持久化 | `uploads`、`logs` 两个命名卷 | 图片、导入临时文件、导出文件与日志 |
+| 持久化 | `uploads`、`preview-cache`、`logs`、`redis-data` 命名卷 | 图片、缩略图、导入/导出文件、日志与 Redis AOF |
 
 ## 数据库
 

@@ -17,7 +17,10 @@ func createUserScriptAuthSession(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	id, expires := userscriptauth.Create(userscriptauth.NormalizeOrigin(data.Origin))
+	id, expires, err := userscriptauth.Create(c.Std(), userscriptauth.NormalizeOrigin(data.Origin))
+	if err != nil {
+		return err
+	}
 	return c.Created(schema.UserScriptAuthSessionCreateRead{
 		SessionID: id,
 		ExpiresAt: jtype.NewUTC(expires),
@@ -35,7 +38,7 @@ func confirmUserScriptAuthSession(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	if err := userscriptauth.Confirm(data.SessionID, auth.User(c).ID); err != nil {
+	if err := userscriptauth.Confirm(c.Std(), data.SessionID, auth.User(c).ID); err != nil {
 		return err
 	}
 	return c.OK(schema.UserScriptAuthSessionConfirmRead{Status: string(userscriptauth.StatusConfirmed)})
@@ -48,7 +51,10 @@ func pollUserScriptAuthSession(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	session, status := userscriptauth.Take(raw)
+	session, status, err := userscriptauth.Take(c.Std(), raw)
+	if err != nil {
+		return err
+	}
 	switch status {
 	case userscriptauth.StatusExpired:
 		return c.OK(schema.UserScriptAuthSessionPollRead{Status: string(userscriptauth.StatusExpired)})

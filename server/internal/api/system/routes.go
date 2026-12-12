@@ -85,10 +85,11 @@ func login(c *web.Ctx) error {
 		clientIP = c.ClientIP()
 	}
 	key := clientIP
+	ctx := c.Std()
 	maxAttempts := config.S.LoginMaxAttempts
 	lock := time.Duration(config.S.LoginLockMinutes) * time.Minute
 	// 锁定预检查放在 DB 查询与 Argon2 之前，锁定期内不消耗 CPU / 内存。
-	if retryAfter, locked := auth.LoginLimiter.Check(key, maxAttempts, lock); locked {
+	if retryAfter, locked := auth.LoginLimiter.Check(ctx, key, maxAttempts, lock); locked {
 		retrySeconds := int((retryAfter + time.Second - 1) / time.Second)
 		if retrySeconds < 1 {
 			retrySeconds = 1
@@ -112,13 +113,13 @@ func login(c *web.Ctx) error {
 		_ = security.VerifyPassword(data.Password, security.DummyPasswordHash())
 	}
 	if !valid {
-		locked := auth.LoginLimiter.RecordFailure(key, maxAttempts, lock)
+		locked := auth.LoginLimiter.RecordFailure(ctx, key, maxAttempts, lock)
 		slog.Warn("login failed",
 			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context),
 			"locked", locked)
 		return apperr.New("INVALID_CREDENTIALS", "用户名或密码错误").WithStatus(401)
 	}
-	auth.LoginLimiter.Reset(key)
+	auth.LoginLimiter.Reset(ctx, key)
 	if err := auth.MarkLastUsed(c.DB, &u); err != nil {
 		return err
 	}

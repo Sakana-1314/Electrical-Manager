@@ -5,6 +5,8 @@ package miniprogram
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -17,6 +19,7 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
 
 // ---------------- 微信凭证（对应 core/wechat.py） ----------------
@@ -75,32 +78,18 @@ func GetWechatCredentials(appID string) (string, string, error) {
 		WithDetails(apperr.D{"app_id": detail})
 }
 
-// ---------------- 微信接口根地址与进程内缓存 ----------------
+// ---------------- 微信接口根地址与 Redis 缓存 ----------------
+
+const materialCodeTTL = 7 * 24 * time.Hour
 
 var (
 	apiBaseMu       sync.RWMutex
 	apiBaseOverride string
 
-	// _wechat_access_tokens：app_id → (token, 过期时刻)；读写受 tokenCacheMu 保护，
-	// 换取过程由 tokenLock（对应 _wechat_access_token_lock）串行化。
-	tokenCacheMu sync.RWMutex
-	accessTokens = map[string]cachedToken{}
-	tokenLock    sync.Mutex
-
-	// _material_code_cache：(material_uuid, env, app_id) → PNG；codeLock 对应 _material_code_lock。
-	codeCacheMu   sync.RWMutex
-	materialCodes = map[codeKey][]byte{}
-	codeLock      sync.Mutex
-
 	// 与 Python httpx.AsyncClient(timeout=5/10) 一致。
 	authClient = &http.Client{Timeout: 5 * time.Second}
 	codeClient = &http.Client{Timeout: 10 * time.Second}
 )
-
-type cachedToken struct {
-	token   string
-	expires time.Time // 带单调时钟读数，等价 time.monotonic()
-}
 
 type codeKey struct{ uuid, env, appID string }
 
@@ -123,14 +112,33 @@ func SetTestWechatAPIBase(base string) {
 	ResetCaches()
 }
 
-// ResetCaches 清空进程内的 access_token 与小程序码缓存（测试用）。
+// ResetCaches 清空 Redis 里的 access_token 与小程序码缓存（测试用）。
 func ResetCaches() {
-	tokenCacheMu.Lock()
-	accessTokens = map[string]cachedToken{}
-	tokenCacheMu.Unlock()
-	codeCacheMu.Lock()
-	materialCodes = map[codeKey][]byte{}
-	codeCacheMu.Unlock()
+	if !redisx.Ready() {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, _ = redisx.Default.DeleteByPattern(ctx, redisx.Key("wechat", "*"))
+}
+
+func wechatTokenKey(appID string) string { return redisx.Key("wechat", "token", appID) }
+func wechatTokenLockKey(appID string) string {
+	return redisx.Key("lock", "wechat", "token", appID)
+}
+
+func wechatCodeLockKey(key codeKey) string {
+	return redisx.Key("lock", "wechat", "code", codeKeyHash(key))
+}
+
+// codeKeyHash 把 (uuid, env, app_id) 压成短键，避免 Redis key 过长。
+func codeKeyHash(key codeKey) string {
+	sum := sha256.Sum256([]byte(key.uuid + "|" + key.env + "|" + key.appID))
+	return hex.EncodeToString(sum[:16])
+}
+
+func wechatCodeKey(key codeKey) string {
+	return redisx.Key("wechat", "code", codeKeyHash(key))
 }
 
 // ---------------- 微信接口调用 ----------------
@@ -233,14 +241,33 @@ func ExchangeWechatCode(ctx context.Context, code, appID string) (string, string
 	return effectiveAppID, openid, nil
 }
 
-func cachedAccessToken(appID string) (string, bool) {
-	tokenCacheMu.RLock()
-	defer tokenCacheMu.RUnlock()
-	cached, ok := accessTokens[appID]
-	if ok && time.Now().Before(cached.expires) {
-		return cached.token, true
+func cachedAccessToken(ctx context.Context, appID string) (string, bool) {
+	if !redisx.Ready() {
+		return "", false
 	}
-	return "", false
+	token, ok, err := redisx.Default.Get(ctx, wechatTokenKey(appID))
+	if err != nil || !ok {
+		return "", false
+	}
+	return token, true
+}
+
+// waitCachedAccessToken 在另一个实例正在刷新 token 时短暂轮询缓存，避免并发重复换取。
+func waitCachedAccessToken(ctx context.Context, appID string, timeout time.Duration) (string, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		if token, ok := cachedAccessToken(ctx, appID); ok {
+			return token, true
+		}
+		if time.Now().After(deadline) {
+			return "", false
+		}
+		select {
+		case <-ctx.Done():
+			return "", false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // pyInt 复刻 int(value)（JSON 值）：数字截断、数字字符串解析、布尔 0/1；其它类型报错（Python 抛异常 → 500）。
@@ -274,18 +301,33 @@ func pyInt(v any) (int64, error) {
 
 // getWechatAccessToken 对应 _get_wechat_access_token(app_id)：按 AppID 缓存，提前 5 分钟（至少 60 秒）过期。
 func getWechatAccessToken(ctx context.Context, appID string) (string, error) {
-	appID, appSecret, err := GetWechatCredentials(appID)
+	effectiveAppID, appSecret, err := GetWechatCredentials(appID)
 	if err != nil {
 		return "", err
 	}
-	if token, ok := cachedAccessToken(appID); ok {
+	if token, ok := cachedAccessToken(ctx, effectiveAppID); ok {
 		return token, nil
 	}
-	tokenLock.Lock()
-	defer tokenLock.Unlock()
-	if token, ok := cachedAccessToken(appID); ok {
-		return token, nil
+
+	// 用 Redis 锁串行化换取：多副本只有一个实例真正调微信，其余实例等它写缓存。
+	if redisx.Ready() {
+		lock, ok, lockErr := redisx.Default.TryLock(ctx, wechatTokenLockKey(effectiveAppID), 15*time.Second)
+		if lockErr == nil && ok {
+			defer func() { _ = lock.Release(context.WithoutCancel(ctx)) }()
+			if token, ok := cachedAccessToken(ctx, effectiveAppID); ok {
+				return token, nil
+			}
+			return fetchAndCacheAccessToken(ctx, effectiveAppID, appSecret)
+		}
+		if token, ok := waitCachedAccessToken(ctx, effectiveAppID, 3*time.Second); ok {
+			return token, nil
+		}
 	}
+	// Redis 不可用或等待超时：兜底直连（可能产生一次重复换取，但不阻断登录 / 小程序码）。
+	return fetchAndCacheAccessToken(ctx, effectiveAppID, appSecret)
+}
+
+func fetchAndCacheAccessToken(ctx context.Context, appID, appSecret string) (string, error) {
 	params := url.Values{}
 	params.Set("grant_type", "client_credential")
 	params.Set("appid", appID)
@@ -314,9 +356,9 @@ func getWechatAccessToken(ctx context.Context, appID string) (string, error) {
 	if ttl < 60 {
 		ttl = 60
 	}
-	tokenCacheMu.Lock()
-	accessTokens[appID] = cachedToken{token: token, expires: time.Now().Add(time.Duration(ttl) * time.Second)}
-	tokenCacheMu.Unlock()
+	if redisx.Ready() {
+		_ = redisx.Default.Set(ctx, wechatTokenKey(appID), token, time.Duration(ttl)*time.Second)
+	}
 	return token, nil
 }
 
@@ -329,34 +371,68 @@ type unlimitedCodeRequest struct {
 	Width      int    `json:"width"`
 }
 
-func cachedMaterialCode(key codeKey) ([]byte, bool) {
-	codeCacheMu.RLock()
-	defer codeCacheMu.RUnlock()
-	code, ok := materialCodes[key]
-	return code, ok
+func cachedMaterialCode(ctx context.Context, key codeKey) ([]byte, bool) {
+	if !redisx.Ready() {
+		return nil, false
+	}
+	code, ok, err := redisx.Default.Get(ctx, wechatCodeKey(key))
+	if err != nil || !ok {
+		return nil, false
+	}
+	return []byte(code), true
+}
+
+// waitCachedMaterialCode 在其它实例正在生成时短暂轮询缓存。
+func waitCachedMaterialCode(ctx context.Context, key codeKey, timeout time.Duration) ([]byte, bool) {
+	deadline := time.Now().Add(timeout)
+	for {
+		if code, ok := cachedMaterialCode(ctx, key); ok {
+			return code, true
+		}
+		if time.Now().After(deadline) {
+			return nil, false
+		}
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // GenerateUnlimitedMaterialCode 对应 generate_unlimited_material_code(material_uuid, env, app_id)：
-// 生成扫码出库页的不限量小程序码（scene 为去掉连字符的 UUID），按 (UUID, 环境, AppID) 进程内缓存。
+// 生成扫码出库页的不限量小程序码（scene 为去掉连字符的 UUID），按 (UUID, 环境, AppID) 在 Redis 缓存 7 天。
 // materialUUID 为规范化的带连字符 UUID；env 为 trial / release。
 func GenerateUnlimitedMaterialCode(ctx context.Context, materialUUID, env, appID string) ([]byte, error) {
 	key := codeKey{uuid: materialUUID, env: env, appID: appID}
-	if code, ok := cachedMaterialCode(key); ok {
+	if code, ok := cachedMaterialCode(ctx, key); ok {
 		return code, nil
 	}
-	codeLock.Lock()
-	defer codeLock.Unlock()
-	if code, ok := cachedMaterialCode(key); ok {
-		return code, nil
+	if redisx.Ready() {
+		lock, ok, lockErr := redisx.Default.TryLock(ctx, wechatCodeLockKey(key), 30*time.Second)
+		if lockErr == nil && ok {
+			defer func() { _ = lock.Release(context.WithoutCancel(ctx)) }()
+			if code, ok := cachedMaterialCode(ctx, key); ok {
+				return code, nil
+			}
+			return generateAndCacheMaterialCode(ctx, key)
+		}
+		if code, ok := waitCachedMaterialCode(ctx, key, 5*time.Second); ok {
+			return code, nil
+		}
 	}
-	code, err := generateUnlimitedCode(ctx, strings.ReplaceAll(strings.ToLower(materialUUID), "-", ""),
-		"pages/outbound/outbound", env, appID)
+	return generateAndCacheMaterialCode(ctx, key)
+}
+
+func generateAndCacheMaterialCode(ctx context.Context, key codeKey) ([]byte, error) {
+	code, err := generateUnlimitedCode(ctx, strings.ReplaceAll(strings.ToLower(key.uuid), "-", ""),
+		"pages/outbound/outbound", key.env, key.appID)
 	if err != nil {
 		return nil, err
 	}
-	codeCacheMu.Lock()
-	materialCodes[key] = code
-	codeCacheMu.Unlock()
+	if redisx.Ready() {
+		_ = redisx.Default.Set(ctx, wechatCodeKey(key), string(code), materialCodeTTL)
+	}
 	return code, nil
 }
 

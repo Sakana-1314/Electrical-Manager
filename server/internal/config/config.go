@@ -20,9 +20,12 @@ type WebhookConfig struct {
 }
 
 type Settings struct {
-	AppName                    string
-	Environment                string
-	DatabaseURL                string
+	AppName     string
+	Environment string
+	DatabaseURL string
+	// Redis 是必需依赖：会话、限流、幂等与读缓存都放在这里，启动时 PING 失败即退出。
+	RedisURL                   string
+	RedisKeyPrefix             string
 	JWTSecret                  string
 	JWTAlgorithm               string
 	AccessTokenMinutes         int
@@ -82,6 +85,8 @@ func Load() (*Settings, error) {
 		AppName:                    env("APP_APP_NAME", "电气车间备件管理系统"),
 		Environment:                strings.ToLower(strings.TrimSpace(env("APP_ENVIRONMENT", "development"))),
 		DatabaseURL:                env("APP_DATABASE_URL", "postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts"),
+		RedisURL:                   strings.TrimSpace(env("APP_REDIS_URL", "redis://127.0.0.1:6379/0")),
+		RedisKeyPrefix:             env("APP_REDIS_KEY_PREFIX", "em:"),
 		JWTSecret:                  env("APP_JWT_SECRET", "change-me-in-production"),
 		JWTAlgorithm:               env("APP_JWT_ALGORITHM", "HS256"),
 		FernetKey:                  env("APP_FERNET_KEY", ""),
@@ -141,6 +146,9 @@ func Load() (*Settings, error) {
 	}
 	if s.Port, err = envInt("APP_PORT", 8000, 1); err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(s.RedisURL) == "" {
+		return nil, fmt.Errorf("APP_REDIS_URL 不能为空")
 	}
 	maxImage, err := envInt("APP_MAX_IMAGE_BYTES", 10*1024*1024, 1)
 	if err != nil {
