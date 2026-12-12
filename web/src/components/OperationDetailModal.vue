@@ -13,12 +13,14 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
 import type { OperationType, SourceType, StockOperation } from '@/api/generated'
 import { inventoryApi } from '@/api/inventory'
+import { submitConfig } from '@/api/idempotency'
 import { useAuthStore } from '@/stores/auth'
 import { formatShanghaiTime, toIsoWithTimezone } from '@/utils/time'
 import LoadingMask from '@/components/LoadingMask.vue'
 import OperationLinesEditor, {
   type OperationLineModel,
 } from '@/components/OperationLinesEditor.vue'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 import ReverseOperationDialog from '@/components/ReverseOperationDialog.vue'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { compareDecimal, isDecimalString, subtractDecimal } from '@/utils/decimal'
@@ -53,6 +55,7 @@ const operation = ref<StockOperation | null>(null)
 const loading = ref(false)
 const editing = ref(false)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const canWrite = computed(() => auth.can('warehouse:write'))
 
 const sourceTypeLabels: Record<SourceType, string> = {
@@ -135,6 +138,7 @@ async function resetEditor(value: StockOperation) {
       material: materials[index],
     })),
   })
+  submitKey.reset()
   baseline.value = snapshot()
 }
 
@@ -169,23 +173,28 @@ async function save() {
   if (!operation.value) return
   saving.value = true
   try {
-    operation.value = await inventoryApi.updateOperation(operation.value.id, {
-      version: operation.value.version,
-      operation_type: edit.operation_type,
-      occurred_at: toIsoWithTimezone(edit.occurred_at),
-      business_reason: edit.business_reason.trim(),
-      receiver_unit:
-        edit.operation_type === 'OUTBOUND' ? edit.receiver_unit.trim() || undefined : undefined,
-      receiver_name:
-        edit.operation_type === 'OUTBOUND' ? edit.receiver_name.trim() || undefined : undefined,
-      subitem_no:
-        edit.operation_type === 'OUTBOUND' ? edit.subitem_no.trim() || undefined : undefined,
-      source_type: edit.source_type,
-      lines: edit.lines.map((line) => ({
-        stock_material_id: line.stock_material_id!,
-        quantity: line.quantity,
-      })),
-    })
+    operation.value = await inventoryApi.updateOperation(
+      operation.value.id,
+      {
+        version: operation.value.version,
+        operation_type: edit.operation_type,
+        occurred_at: toIsoWithTimezone(edit.occurred_at),
+        business_reason: edit.business_reason.trim(),
+        receiver_unit:
+          edit.operation_type === 'OUTBOUND' ? edit.receiver_unit.trim() || undefined : undefined,
+        receiver_name:
+          edit.operation_type === 'OUTBOUND' ? edit.receiver_name.trim() || undefined : undefined,
+        subitem_no:
+          edit.operation_type === 'OUTBOUND' ? edit.subitem_no.trim() || undefined : undefined,
+        source_type: edit.source_type,
+        lines: edit.lines.map((line) => ({
+          stock_material_id: line.stock_material_id!,
+          quantity: line.quantity,
+        })),
+      },
+      submitConfig(submitKey.current()),
+    )
+    submitKey.reset()
     message.success('流水已修改，库存已重新计算')
     editing.value = false
     await load()

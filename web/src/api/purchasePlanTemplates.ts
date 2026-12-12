@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type {
   Page,
@@ -31,17 +33,21 @@ export const purchasePlanTemplateApi = {
       .then((r) => r.data),
   template: (id: number) =>
     apiClient.get<PurchasePlanTemplate>(`/purchase-plan-templates/${id}`).then((r) => r.data),
-  createTemplate: (payload: PurchasePlanTemplateWrite) =>
-    apiClient.post<PurchasePlanTemplate>('/purchase-plan-templates', payload).then((r) => r.data),
-  updateTemplate: (id: number, payload: PurchasePlanTemplateUpdate) =>
+  createTemplate: (payload: PurchasePlanTemplateWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<PurchasePlanTemplate>(`/purchase-plan-templates/${id}`, payload)
+      .post<PurchasePlanTemplate>('/purchase-plan-templates', payload, config)
+      .then((r) => r.data),
+  updateTemplate: (id: number, payload: PurchasePlanTemplateUpdate, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<PurchasePlanTemplate>(`/purchase-plan-templates/${id}`, payload, config)
       .then((r) => r.data),
   deleteTemplate: (id: number, version: number) =>
     apiClient.delete(`/purchase-plan-templates/${id}`, {
       headers: { 'If-Match': String(version) },
     }),
   /** 把模板完整复制为一条今天的申购计划（plan_date=生成当天），模板本身不删除 */
-  generatePurchasePlan: (id: number) =>
-    apiClient.post<PurchaseMaterial>(`/purchase-plan-templates/${id}/generate`).then((r) => r.data),
+  generatePurchasePlan: (id: number, config?: AxiosRequestConfig) =>
+    apiClient
+      .post<PurchaseMaterial>(`/purchase-plan-templates/${id}/generate`, undefined, config)
+      .then((r) => r.data),
 }

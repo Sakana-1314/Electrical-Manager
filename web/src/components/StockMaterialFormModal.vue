@@ -13,6 +13,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useDialog, useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import { inventoryApi } from '@/api/inventory'
+import { submitConfig } from '@/api/idempotency'
 import type {
   FileObject,
   InventoryBalance,
@@ -24,6 +25,7 @@ import LoadingMask from '@/components/LoadingMask.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 import { isDecimalString } from '@/utils/decimal'
 import { formatShanghaiTime } from '@/utils/time'
 
@@ -60,6 +62,9 @@ const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
+// 新建成功后先记住物资：最低库存保存失败时，用户再次点保存走 PATCH，不会重复建档案。
+const createdMaterial = ref<StockMaterial | null>(null)
+const submitKey = useSubmitKey()
 const miniProgramCodeFilename = computed(
   () => `物资-${material.value?.uuid ?? '出库'}-小程序码.png`,
 )
@@ -128,6 +133,8 @@ function resetForm() {
   images.value = []
   material.value = null
   balance.value = null
+  createdMaterial.value = null
+  submitKey.reset()
 }
 
 function syncForm(value: StockMaterial) {
@@ -213,15 +220,32 @@ async function save() {
       remark: form.remark?.trim() || undefined,
     }
     const targetId = props.materialId ?? null
-    const saved =
-      targetId === null
-        ? await inventoryApi.createMaterial(payload)
-        : await inventoryApi.updateMaterial(targetId, payload)
-    await inventoryApi.savePolicy(saved.id, {
-      minimum_qty: policy.minimum_qty,
-      enabled: policy.enabled,
-      version: targetId === null ? undefined : policy.version,
-    })
+    // 同一次「打开 → 保存成功」复用同一个幂等键：最低库存保存失败后用户再点保存，
+    // 服务端会重放已创建的物资，而不是再建一条。
+    const config = submitConfig(submitKey.current())
+    let saved: StockMaterial
+    if (targetId === null) {
+      saved = createdMaterial.value
+        ? await inventoryApi.updateMaterial(
+            createdMaterial.value.id,
+            { ...payload, version: createdMaterial.value.version },
+            config,
+          )
+        : await inventoryApi.createMaterial(payload, config)
+      createdMaterial.value = saved
+    } else {
+      saved = await inventoryApi.updateMaterial(targetId, payload, config)
+    }
+    await inventoryApi.savePolicy(
+      saved.id,
+      {
+        minimum_qty: policy.minimum_qty,
+        enabled: policy.enabled,
+        version: targetId === null ? saved.replenishment_policy?.version : policy.version,
+      },
+      config,
+    )
+    submitKey.reset()
     message.success(targetId === null ? '物资档案已创建' : '物资档案已保存')
     baseline.value = snapshot()
     showModel.value = false

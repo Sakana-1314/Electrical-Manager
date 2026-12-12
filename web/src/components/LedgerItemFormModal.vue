@@ -23,10 +23,12 @@ import {
   type TreeSelectOption,
 } from 'naive-ui'
 import { ledgerApi } from '@/api/ledger'
+import { submitConfig } from '@/api/idempotency'
 import type { FileObject, LedgerItem, LedgerItemWrite, LedgerTag } from '@/api/generated'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { tagSelectOptions } from '@/utils/ledger'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 
 const props = withDefaults(defineProps<{ show: boolean; itemId?: number | null }>(), {
   itemId: null,
@@ -45,6 +47,7 @@ const isEdit = computed(() => props.itemId !== null && props.itemId !== undefine
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const deleting = ref(false)
 const tags = ref<LedgerTag[]>([])
 const images = ref<FileObject[]>([])
@@ -86,6 +89,7 @@ function resetForm(): void {
     remark: '',
   })
   images.value = []
+  submitKey.reset()
   formRef.value?.restoreValidation()
 }
 
@@ -156,12 +160,17 @@ async function handleSubmit(): Promise<void> {
     if (isEdit.value && props.itemId !== null) {
       // 编辑：带上版本号做乐观锁，冲突时后端返回 VERSION_CONFLICT。
       const current = await ledgerApi.item(props.itemId)
-      await ledgerApi.updateItem(props.itemId, { ...payload(), version: current.version })
+      await ledgerApi.updateItem(
+        props.itemId,
+        { ...payload(), version: current.version },
+        submitConfig(submitKey.current()),
+      )
       message.success('保存成功')
     } else {
-      await ledgerApi.createItem(payload())
+      await ledgerApi.createItem(payload(), submitConfig(submitKey.current()))
       message.success('新增成功')
     }
+    submitKey.reset()
     emit('saved')
     close()
   } catch (error) {

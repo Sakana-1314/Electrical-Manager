@@ -27,6 +27,14 @@ const DELAY_FACTOR = 3;
 const MAX_DELAY_MS = 6000;
 const JITTER_RATIO = 0.3;
 
+/** 写请求的幂等键：一次逻辑请求一个，自动重试沿用同一个（服务端按键去重）。 */
+function idempotencyKeyFor(options) {
+  if (!options._idempotencyKey) {
+    options._idempotencyKey = `mp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
+  return options._idempotencyKey;
+}
+
 /** 可重放 = 方法无副作用或业务显式声明幂等（`retry: true`），且未被显式关闭。 */
 function isReplayable(options, method) {
   if (options.retry === false) return false;
@@ -148,6 +156,9 @@ function requestOnce(options) {
       });
       if (token && options.auth !== false) {
         headers.Authorization = `Bearer ${token}`;
+      }
+      if (IDEMPOTENT_METHODS.indexOf(method) < 0 && !headers['Idempotency-Key']) {
+        headers['Idempotency-Key'] = idempotencyKeyFor(options);
       }
 
       wx.request({

@@ -402,10 +402,27 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 		ClientRequestID: data.ClientRequestID, MiniProgramUserNameSnapshot: miniName,
 		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}}
+	// 并发同 key：两个请求可能都通过了上面的复查，最终由唯一约束兜底。
+	// 用保存点包住 INSERT，撞键后回滚到保存点再回查既有流水，避免把 409 DATA_CONFLICT 抛给客户端。
+	if _, err := s.Exec("SAVEPOINT stock_operation_client_request_id"); err != nil {
+		return nil, err
+	}
 	id, err := s.Insert("INSERT INTO stock_operation (operation_no, operation_type, occurred_at, business_reason, receiver_unit, receiver_name, subitem_no, source_type, reversal_of_id, client_request_id, mini_program_user_name_snapshot, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		op.OperationNo, op.OperationType, op.OccurredAt, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo,
 		op.SourceType, op.ReversalOfID, op.ClientRequestID, op.MiniProgramUserNameSnapshot, op.ProjectID, op.CreatedAt, op.UpdatedAt, op.Version)
 	if err != nil {
+		if db.IsDuplicate(err) {
+			if _, rollbackErr := s.Exec("ROLLBACK TO SAVEPOINT stock_operation_client_request_id"); rollbackErr != nil {
+				return nil, rollbackErr
+			}
+			_, _ = s.Exec("RELEASE SAVEPOINT stock_operation_client_request_id")
+			if existing, findErr := findByClientRequestID(s, data.ClientRequestID, true); findErr == nil && existing != nil {
+				return existing, nil
+			}
+		}
+		return nil, err
+	}
+	if _, err := s.Exec("RELEASE SAVEPOINT stock_operation_client_request_id"); err != nil {
 		return nil, err
 	}
 	op.ID = id

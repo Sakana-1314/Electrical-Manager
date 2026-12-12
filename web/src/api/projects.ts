@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type { Project, ProjectCreate, ProjectUpdate } from './generated'
 
@@ -7,10 +9,10 @@ import type { Project, ProjectCreate, ProjectUpdate } from './generated'
  */
 export const projectApi = {
   list: () => apiClient.get<Project[]>('/projects').then((r) => r.data),
-  create: (payload: ProjectCreate) =>
-    apiClient.post<Project>('/projects', payload).then((r) => r.data),
-  update: (id: number, payload: ProjectUpdate) =>
-    apiClient.patch<Project>(`/projects/${id}`, payload).then((r) => r.data),
+  create: (payload: ProjectCreate, config?: AxiosRequestConfig) =>
+    apiClient.post<Project>('/projects', payload, config).then((r) => r.data),
+  update: (id: number, payload: ProjectUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<Project>(`/projects/${id}`, payload, config).then((r) => r.data),
   remove: (id: number, version: number) =>
     apiClient.delete(`/projects/${id}`, { headers: { 'If-Match': String(version) } }),
 }

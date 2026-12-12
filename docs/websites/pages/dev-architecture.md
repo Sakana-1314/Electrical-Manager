@@ -178,7 +178,7 @@ web/src/
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
-- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `X-Project-Id`（项目隔离必需）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）。
+- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `X-Project-Id`（项目隔离必需）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
 - 版本头：客户端**不统一注入**，由业务模块按需传 `If-Match`（值均为 `String(version)`），共 13 处：
   `procurement.deleteMaterial`、`procurement.restoreRecordToPlan`、`purchasePlanTemplates.deleteTemplate`、
   `inventory.deleteMaterial`、`dictionaries.deleteMiniProgramUser`、`projects.deleteProject`、
@@ -243,6 +243,7 @@ web/src/
 | `work.ts` | `/work-tasks*`、`/work-task-tags` | 工作任务 CRUD（一行一个任务）与项目内标签清单（筛选下拉与标签输入辅助共用） |
 | `files.ts` | `/files/images*` | 图片上传与删除、上传前摘要查重（`dedup-check`）、附件列表、未引用附件软删除与撤销 |
 | `retry.ts` | —（axios 拦截器） | 弱网自动重试：可重放方法判定、退避与抖动（见下文「弱网自动重试」） |
+| `idempotency.ts` | —（请求配置） | `submitConfig(key)`：把 `useSubmitKey()` 的幂等键放进 `Idempotency-Key` 请求头 |
 | `version.ts` | `/version` | 版本信息（关于页） |
 `web/src/utils/download.ts` 的 `exportDownloadUrl(fileUuid)` 直接拼导出文件下载地址（该端点不鉴权）。
 
@@ -286,7 +287,7 @@ web/src/
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注、图片；新增子标签时预填上级） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
 ### Composable 清单
-`web/src/composables/` 下 7 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 8 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -295,6 +296,7 @@ web/src/
 | `useImportJob.ts` | 异步导入任务轮询：同样的提交+轮询流程，带同步重入保护（重复提交抛 `IMPORT_IN_PROGRESS`），成功返回 `result` | `running`、`run(file)` | `HuaXingStockView`、`SecondaryWarehouseLiteView`、`MaterialCodeLibraryView` |
 | `useImportConfirm.ts` | 全量更新导入的确认弹窗：确认后立刻禁用按钮并切换进行中文案，防重复提交（`maskClosable/closeOnEsc` 均为 false），错误交给 `onError` | 返回 `confirmImport(options)` 函数 | 同上三个导入页面 |
 | `useMaskCloseGuard.ts` | 详情弹窗的统一关闭入口（点遮罩 / ESC / 右上角 ×）：无未保存修改直接关，有修改先二次确认；脏判定由调用方实时求值 | `requestClose()` | 4 个详情弹窗（物资 / 流水 / 计划 / 记录） |
+| `useSubmitKey.ts` | 写表单的幂等键：一次「打开 → 保存成功」周期内复用同一个 `Idempotency-Key`，成功后 `reset()`；响应丢失后用户手动重试仍命中同一次提交，不会重复建档 | `key`、`current()`、`reset()` | 物资 / 隐患 / 台账 / 台账标签 / 工作任务 / 流水 / 申购计划 / 申购记录表单 |
 | `useShiftWheelHorizontalScroll.ts` | 在表格滚动容器上支持 Shift+滚轮横向滚动 | 无返回值（内部挂/卸 `wheel` 监听，`passive: false`） | 申购 3 个列表页 |
 | `useAppTabs.ts` | 顶部标签页状态：标签按路由名去重、记录每页最后一次的完整地址（切回连筛选一起还原）；关闭 / 淘汰标签时切换实例代号强制重新挂载；标签列表存 sessionStorage（刷新与发版自愈后保留）；`isTabRoute` 排除登录 / 分享 / 404 与 `meta.noTab` 单据页 | `tabs`、`activeKey`、`useAppTabs()`、`trackRoute`、`activateTab`、`closeAppTab`、`isTabRoute` | `layouts/AppTabs.vue`、`layouts/AppLayout.vue` |
 
@@ -716,7 +718,7 @@ sequenceDiagram
 | `X-Compute-Time` | `总耗时 - DB 耗时`（毫秒），含校验/权限/序列化（仅非生产环境） |
 | `X-DB-Queries` | 本次请求执行的 SQL 条数（含提交），用于识别 N+1（仅非生产环境） |
 
-CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Request-ID` 与 `Retry-After`（登录限流等 429 响应的重试等待秒数）；性能头不再跨域暴露。
+CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Request-ID`、`Retry-After` 与 `Idempotent-Replay`（登录限流等 429 响应的重试等待秒数、幂等重放标记）；性能头不再跨域暴露。
 
 | 中间件 | 规则 |
 | --- | --- |
@@ -817,6 +819,21 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 - 会话类键都自带 TTL，删除三个 30s 清理 goroutine（`qrlogin` / `userscriptauth` / `webopen`）；一次性消费用 Lua 保证「读取 + 删除」原子。
 - 锁只保护短临界区（导入登记、微信 token 换取、同摘要上传）：TTL 到期自动释放，释放前比对令牌，不会误删别人的锁。
 - compose 的 Redis 用 AOF + `volatile-lru` + 256MB：只有带 TTL 的键会被淘汰，不会把无 TTL 的长期键清掉。
+
+### 写接口幂等（`server/internal/idempotency` + `server/internal/web`）
+
+`web.H` 在依赖执行后、处理函数前检查幂等（项目 / 用户 / 请求体此时已确定）：写方法带 `Idempotency-Key`（缺省回退 `X-Request-ID`）时，用 Redis 键 `idem:<project>:<user>:<method>:<path>:<hash(key)>` 占位；事务提交成功后把状态码 / `Content-Type` / 响应体写回（60 分钟），失败或回滚则删除占位。
+
+| 状态 | 行为 |
+| --- | --- |
+| 首次 | `SET NX PX 120s` 后正常执行 |
+| 处理中 | 409 `REQUEST_IN_PROGRESS` + `Retry-After: 1` |
+| 已完成且请求体相同 | 重放原响应 + `Idempotent-Replay: true`，不执行处理函数 |
+| 同 key 不同请求体 | 409 `IDEMPOTENCY_KEY_REUSED` |
+
+- 跳过 `/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、`multipart/*` 与 GET/HEAD/OPTIONS；请求体 >4MB 不做幂等；响应体 >512KB 不存（删占位并记日志）。
+- Redis 故障时 fail-open：照常执行业务，只记错误日志；库存流水 / 小程序隐患的 `client_request_id` + 唯一键仍是最后防线（并发撞键时回滚到保存点再回查，不向客户端抛 `DATA_CONFLICT`）。
+- 客户端侧见 [接口约定](/api-conventions) 的「写接口幂等」；`docs/openapi.yaml` 在 `components.parameters` 里登记了 `IdempotencyKey` 头，MCP `call_api_operation` 可通过 `headers` 传入。
 
 ### 分页与排序约定
 | 项 | 约定 |

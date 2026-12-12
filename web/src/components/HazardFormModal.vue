@@ -23,6 +23,7 @@ import {
   type SelectOption,
 } from 'naive-ui'
 import { hazardApi } from '@/api/hazards'
+import { submitConfig } from '@/api/idempotency'
 import type {
   FileObject,
   Hazard,
@@ -36,6 +37,7 @@ import ImageUploader from '@/components/ImageUploader.vue'
 import { dateToTimestamp, toShanghaiDate } from '@/utils/time'
 import { hazardLevels, hazardStatuses } from '@/utils/hazard'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 
 const props = withDefaults(defineProps<{ show: boolean; hazardId?: number | null }>(), {
   hazardId: null,
@@ -54,6 +56,7 @@ const isEdit = computed(() => props.hazardId !== null && props.hazardId !== unde
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const deleting = ref(false)
 const units = ref<HazardUnit[]>([])
 const types = ref<HazardType[]>([])
@@ -147,6 +150,7 @@ function resetForm(): void {
   dueTouched = false
   beforeImages.value = []
   afterImages.value = []
+  submitKey.reset()
   formRef.value?.restoreValidation()
 }
 
@@ -249,12 +253,17 @@ async function handleSubmit(): Promise<void> {
     if (props.hazardId !== null && props.hazardId !== undefined) {
       // 编辑：带上版本号做乐观锁，冲突时后端返回 VERSION_CONFLICT。
       const current = await hazardApi.hazard(props.hazardId)
-      await hazardApi.updateHazard(props.hazardId, { ...payload, version: current.version })
+      await hazardApi.updateHazard(
+        props.hazardId,
+        { ...payload, version: current.version },
+        submitConfig(submitKey.current()),
+      )
       message.success('保存成功')
     } else {
-      await hazardApi.createHazard(payload)
+      await hazardApi.createHazard(payload, submitConfig(submitKey.current()))
       message.success('登记成功')
     }
+    submitKey.reset()
     emit('saved')
     close()
   } catch (error) {

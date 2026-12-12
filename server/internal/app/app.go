@@ -13,6 +13,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/mcp"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/idempotency"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/middleware"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/openapi"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
@@ -31,6 +32,9 @@ func New() *gin.Engine {
 	// 中间件由外到内：安全头 / 默认不缓存 → 真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）
 	// → 项目头 → CORS。安全头放最外层，未匹配路由与 panic 兜底的响应也带上。
 	r.Use(middleware.SecurityHeaders(), middleware.RealIP(), middleware.RequestContext(), middleware.Recovery(), middleware.ProjectHeader(), middleware.CORS())
+
+	// 写接口幂等：Redis 不可用时 Store 返回错误，web 层 fail-open 照常处理。
+	web.SetIdempotencyStore(idempotency.New(redisx.Default))
 
 	// 约定：禁止对外产生 404；未匹配路径返回 400 + ROUTE_NOT_FOUND。
 	r.NoRoute(func(c *gin.Context) {

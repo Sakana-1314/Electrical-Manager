@@ -28,10 +28,12 @@ import {
   type SelectOption,
 } from 'naive-ui'
 import { workApi } from '@/api/work'
+import { submitConfig } from '@/api/idempotency'
 import type { FileObject, WorkTask, WorkTaskWrite } from '@/api/generated'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { dateToTimestamp, toShanghaiDate } from '@/utils/time'
 import { joinWorkTags, splitWorkTags } from '@/utils/work'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 
 const props = withDefaults(
   defineProps<{
@@ -54,6 +56,7 @@ const isEdit = computed(() => props.taskId !== null && props.taskId !== undefine
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const deleting = ref(false)
 const images = ref<FileObject[]>([])
 /** 图片附件是否还有在途上传：有则禁用保存，避免 `image_ids` 漏掉还没传完的图。 */
@@ -89,6 +92,7 @@ function resetForm(): void {
   })
   images.value = []
   version.value = 1
+  submitKey.reset()
   formRef.value?.restoreValidation()
 }
 
@@ -179,12 +183,17 @@ async function handleSubmit(): Promise<void> {
     if (isEdit.value && props.taskId !== null && props.taskId !== undefined) {
       // 编辑：取最新版本号再提交，冲突时后端返回 VERSION_CONFLICT。
       const current = await workApi.task(props.taskId)
-      await workApi.updateTask(props.taskId, { ...payload(), version: current.version })
+      await workApi.updateTask(
+        props.taskId,
+        { ...payload(), version: current.version },
+        submitConfig(submitKey.current()),
+      )
       message.success('保存成功')
     } else {
-      await workApi.createTask(payload())
+      await workApi.createTask(payload(), submitConfig(submitKey.current()))
       message.success('新增成功')
     }
+    submitKey.reset()
     emit('saved')
     close()
   } catch (error) {

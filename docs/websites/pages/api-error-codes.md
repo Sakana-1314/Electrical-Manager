@@ -45,6 +45,8 @@
 | `INVALID_STATUS_TRANSITION` | 409 | 当前状态不允许执行此操作（details 带 `current_status`/`action`） | `apperr`（`InvalidTransition`；当前没有调用点会返回它） |
 | `DATA_CONFLICT` | 409 | 数据约束冲突 | `web`（`WriteError`） |
 | `CLIENT_REQUEST_ID_CONFLICT` | 409 | 请求标识已被其他业务使用 | `service/miniprogram` |
+| `REQUEST_IN_PROGRESS` | 409 | 同一幂等键的上一次提交仍在处理中，请稍后重试（响应带 `Retry-After: 1`） | `web`（幂等层） |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | 同一幂等键已用于另一次不同内容的提交，请刷新页面后重试 | `web`（幂等层） |
 | `DUPLICATE_MATERIAL` | 409 | 相同名称、型号规格和单位的物资已存在 | `service/material` |
 | `DUPLICATE_USERNAME` | 409 | 用户名已存在 | `service/dictionary` |
 | `INVALID_PERMISSIONS` | 422 | 用户保存时包含未知的权限键（details 带 `permissions`） | `service/dictionary` |

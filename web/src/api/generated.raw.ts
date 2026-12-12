@@ -12558,7 +12558,10 @@ export interface components {
         APIKeyHeader: Record<string, never>;
     };
     responses: never;
-    parameters: never;
+    parameters: {
+        /** @description 写请求的幂等键（最长 256，缺省回退 X-Request-ID）。服务端按「项目 + 用户 + 方法 + 路径 + 键」 去重：处理中返回 409 REQUEST_IN_PROGRESS，已完成直接重放原响应并带 Idempotent-Replay: true， 同键不同请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+        IdempotencyKey: string;
+    };
     requestBodies: never;
     headers: never;
     pathItems: never;

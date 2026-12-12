@@ -107,7 +107,7 @@ async def client() -> AsyncIterator[AsyncClient]:
                     "subscribed_events": [],
                 },
             )
-        # 登录失败锁定同样保存在服务进程内存里：每个用例前清空，避免用例之间互相锁定。
+        # 登录失败锁定保存在 Redis：每个用例前清空，避免用例之间互相锁定。
         # 测试服务必须设置 APP_TEST_HOOKS=1；钩子缺失时直接失败，不能静默跳过。
         reset = await http.post("/__test__/auth/reset-login-limit")
         assert reset.status_code == 200, reset.text

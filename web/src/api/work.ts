@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type { Page, PagedQueryParams, WorkTask, WorkTaskUpdate, WorkTaskWrite } from './generated'
 
@@ -12,11 +14,11 @@ export const workApi = {
   tasks: (params?: WorkTaskListQuery) =>
     apiClient.get<Page<WorkTask>>('/work-tasks', { params }).then((r) => r.data),
   task: (id: number) => apiClient.get<WorkTask>(`/work-tasks/${id}`).then((r) => r.data),
-  createTask: (payload: WorkTaskWrite) =>
-    apiClient.post<WorkTask>('/work-tasks', payload).then((r) => r.data),
+  createTask: (payload: WorkTaskWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<WorkTask>('/work-tasks', payload, config).then((r) => r.data),
   // 更新走请求体里的 version 乐观锁（与台账 / 隐患等模块一致）
-  updateTask: (id: number, payload: WorkTaskUpdate) =>
-    apiClient.patch<WorkTask>(`/work-tasks/${id}`, payload).then((r) => r.data),
+  updateTask: (id: number, payload: WorkTaskUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<WorkTask>(`/work-tasks/${id}`, payload, config).then((r) => r.data),
   // 删除走 If-Match 头，避免版本号进入访问日志
   deleteTask: (id: number, version: number) =>
     apiClient.delete(`/work-tasks/${id}`, { headers: { 'If-Match': String(version) } }),

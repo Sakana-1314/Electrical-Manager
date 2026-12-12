@@ -25,6 +25,8 @@ var defaultStatusByCode = map[string]int{
 	"UNAUTHORIZED":                401,
 	"TOO_MANY_LOGIN_ATTEMPTS":     429,
 	"CACHE_UNAVAILABLE":           503,
+	"REQUEST_IN_PROGRESS":         409,
+	"IDEMPOTENCY_KEY_REUSED":      409,
 	"FORBIDDEN":                   403,
 	"VALIDATION_ERROR":            422,
 	"PROJECT_REQUIRED":            400,

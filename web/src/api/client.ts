@@ -80,6 +80,11 @@ apiClient.interceptors.request.use((config) => {
   if (projectId) config.headers['X-Project-Id'] = projectId
   // 一个逻辑请求一个 id：重试沿用同一个，服务端日志里多次尝试能串成同一次请求。
   config.headers['X-Request-ID'] ??= crypto.randomUUID()
+  // 写请求带幂等键：服务端用它去重（自动重试复用同一份 config，因此键不变）。
+  // 表单如需「用户手动重试也命中同一次提交」，由 useSubmitKey 显式传入同一个键。
+  if (!['get', 'head', 'options'].includes((config.method ?? 'get').toLowerCase())) {
+    config.headers['Idempotency-Key'] ??= crypto.randomUUID()
+  }
   return config
 })
 
