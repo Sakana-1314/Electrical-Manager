@@ -159,7 +159,7 @@ func ProjectHeader() gin.HandlerFunc {
 
 const (
 	allowMethods  = "DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT"
-	exposeHeaders = "Content-Disposition, X-Request-ID, Retry-After"
+	exposeHeaders = "Content-Disposition, X-Request-ID, Retry-After, Idempotent-Replay"
 )
 
 func originFromURL(value string) string {

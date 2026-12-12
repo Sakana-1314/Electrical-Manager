@@ -21,10 +21,12 @@ import {
   type TreeSelectOption,
 } from 'naive-ui'
 import { ledgerApi } from '@/api/ledger'
+import { submitConfig } from '@/api/idempotency'
 import type { FileObject, LedgerTag, LedgerTagWrite } from '@/api/generated'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { tagParentOptions } from '@/utils/ledger'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 
 const props = withDefaults(
   defineProps<{
@@ -48,6 +50,7 @@ const dialog = useDialog()
 const isEdit = computed(() => props.tag !== null && props.tag !== undefined)
 const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const deleting = ref(false)
 const images = ref<FileObject[]>([])
 /** 图片附件是否还有在途上传：有则禁用保存，避免 `image_ids` 漏掉还没传完的图。 */
@@ -88,6 +91,7 @@ function resetForm(): void {
     remark: props.tag?.remark ?? '',
   })
   images.value = props.tag ? [...props.tag.images] : []
+  submitKey.reset()
   formRef.value?.restoreValidation()
 }
 
@@ -119,18 +123,23 @@ async function handleSubmit(): Promise<void> {
       image_ids: images.value.map((file) => file.id),
     }
     if (isEdit.value && props.tag) {
-      await ledgerApi.updateTag(props.tag.id, {
-        parent_id: payload.parent_id,
-        name: payload.name,
-        remark: payload.remark,
-        image_ids: payload.image_ids,
-        version: props.tag.version,
-      })
+      await ledgerApi.updateTag(
+        props.tag.id,
+        {
+          parent_id: payload.parent_id,
+          name: payload.name,
+          remark: payload.remark,
+          image_ids: payload.image_ids,
+          version: props.tag.version,
+        },
+        submitConfig(submitKey.current()),
+      )
       message.success('保存成功')
     } else {
-      await ledgerApi.createTag(payload)
+      await ledgerApi.createTag(payload, submitConfig(submitKey.current()))
       message.success('新增成功')
     }
+    submitKey.reset()
     emit('saved')
     close()
   } catch (error) {

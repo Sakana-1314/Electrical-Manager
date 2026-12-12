@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type {
   Hazard,
@@ -40,11 +42,11 @@ export const hazardApi = {
   hazards: (params?: HazardListQuery) =>
     apiClient.get<Page<Hazard>>('/hazards', { params }).then((r) => r.data),
   hazard: (id: number) => apiClient.get<Hazard>(`/hazards/${id}`).then((r) => r.data),
-  createHazard: (payload: HazardWrite) =>
-    apiClient.post<Hazard>('/hazards', payload).then((r) => r.data),
+  createHazard: (payload: HazardWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<Hazard>('/hazards', payload, config).then((r) => r.data),
   // 更新走请求体里的 version 乐观锁（与申购计划等模块一致）
-  updateHazard: (id: number, payload: HazardUpdate) =>
-    apiClient.patch<Hazard>(`/hazards/${id}`, payload).then((r) => r.data),
+  updateHazard: (id: number, payload: HazardUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<Hazard>(`/hazards/${id}`, payload, config).then((r) => r.data),
   // 删除走 If-Match 头，避免版本号进入访问日志
   deleteHazard: (id: number, version: number) =>
     apiClient.delete(`/hazards/${id}`, { headers: { 'If-Match': String(version) } }),
@@ -54,18 +56,18 @@ export const hazardApi = {
 
   units: (params?: HazardUnitListQuery) =>
     apiClient.get<HazardUnit[]>('/hazard-units', { params }).then((r) => r.data),
-  createUnit: (payload: HazardUnitWrite) =>
-    apiClient.post<HazardUnit>('/hazard-units', payload).then((r) => r.data),
-  updateUnit: (id: number, payload: HazardUnitUpdate) =>
-    apiClient.patch<HazardUnit>(`/hazard-units/${id}`, payload).then((r) => r.data),
+  createUnit: (payload: HazardUnitWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<HazardUnit>('/hazard-units', payload, config).then((r) => r.data),
+  updateUnit: (id: number, payload: HazardUnitUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<HazardUnit>(`/hazard-units/${id}`, payload, config).then((r) => r.data),
   deleteUnit: (id: number, version: number) =>
     apiClient.delete(`/hazard-units/${id}`, { headers: { 'If-Match': String(version) } }),
 
   types: () => apiClient.get<HazardType[]>('/hazard-types').then((r) => r.data),
-  createType: (payload: HazardTypeWrite) =>
-    apiClient.post<HazardType>('/hazard-types', payload).then((r) => r.data),
-  updateType: (id: number, payload: HazardTypeUpdate) =>
-    apiClient.patch<HazardType>(`/hazard-types/${id}`, payload).then((r) => r.data),
+  createType: (payload: HazardTypeWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<HazardType>('/hazard-types', payload, config).then((r) => r.data),
+  updateType: (id: number, payload: HazardTypeUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<HazardType>(`/hazard-types/${id}`, payload, config).then((r) => r.data),
   deleteType: (id: number, version: number) =>
     apiClient.delete(`/hazard-types/${id}`, { headers: { 'If-Match': String(version) } }),
 }

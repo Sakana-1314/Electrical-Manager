@@ -383,13 +383,49 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 		UpdatedAt:       now,
 		Version:         1,
 	}
-	id, err := s.Insert("INSERT INTO hazard (inspection_area, inspection_date, inspector, description, suggestion, hazard_unit_id, person, due_date, recheck_person, rectify_person, status, hazard_type_id, level, remark, client_request_id, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion, item.HazardUnitID, item.Person,
-		item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID, item.Level, item.Remark,
-		item.ClientRequestID, item.ProjectID, item.CreatedAt, item.UpdatedAt, item.Version)
+	// 小程序弱网并发：两个请求可能都没查到既有记录，最终由唯一约束兜底。
+	// 用保存点包住 INSERT，撞键后回滚到保存点再回查，避免把 409 DATA_CONFLICT 抛给客户端。
+	const insertHazard = "INSERT INTO hazard (inspection_area, inspection_date, inspector, description, suggestion, hazard_unit_id, person, due_date, recheck_person, rectify_person, status, hazard_type_id, level, remark, client_request_id, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	insertID, existingID, err := func() (int64, int64, error) {
+		if clientRequestID == nil {
+			id, err := s.Insert(insertHazard,
+				item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion, item.HazardUnitID, item.Person,
+				item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID, item.Level, item.Remark,
+				item.ClientRequestID, item.ProjectID, item.CreatedAt, item.UpdatedAt, item.Version)
+			return id, 0, err
+		}
+		if _, err := s.Exec("SAVEPOINT hazard_client_request_id"); err != nil {
+			return 0, 0, err
+		}
+		id, err := s.Insert(insertHazard,
+			item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion, item.HazardUnitID, item.Person,
+			item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID, item.Level, item.Remark,
+			item.ClientRequestID, item.ProjectID, item.CreatedAt, item.UpdatedAt, item.Version)
+		if err != nil {
+			if db.IsDuplicate(err) {
+				if _, rollbackErr := s.Exec("ROLLBACK TO SAVEPOINT hazard_client_request_id"); rollbackErr != nil {
+					return 0, 0, rollbackErr
+				}
+				_, _ = s.Exec("RELEASE SAVEPOINT hazard_client_request_id")
+				if existing, findErr := findByClientRequestID(s, *clientRequestID); findErr == nil && existing != nil {
+					return 0, existing.ID, nil
+				}
+			}
+			return 0, 0, err
+		}
+		if _, err := s.Exec("RELEASE SAVEPOINT hazard_client_request_id"); err != nil {
+			return 0, 0, err
+		}
+		return id, 0, nil
+	}()
 	if err != nil {
 		return schema.HazardRead{}, err
 	}
+	// 并发撞键时回查到的既有记录：直接返回它（图片由先到的请求写入）。
+	if existingID != 0 {
+		return GetHazardRead(s, existingID)
+	}
+	id := insertID
 	item.ID = id
 	if err := insertImages(s, tableBefore, "hazard_id", id, beforeFiles); err != nil {
 		return schema.HazardRead{}, err

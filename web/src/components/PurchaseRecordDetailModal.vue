@@ -4,11 +4,13 @@ import { useDialog, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
 import type { FileObject, PurchaseRecord, PurchaseRecordWrite } from '@/api/generated'
 import { procurementApi } from '@/api/procurement'
+import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import MaterialSelector from '@/components/MaterialSelector.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import { purchaseCategoryOptions } from '@/constants/purchase'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 import { useAuthStore } from '@/stores/auth'
 import { dateToTimestamp, formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import PinyinSelect from '@/components/PinyinSelect.vue'
@@ -40,6 +42,7 @@ const activeTab = ref<RecordDetailTab>('material')
 
 const editing = ref<PurchaseRecord | null>(null)
 const editSaving = ref(false)
+const submitKey = useSubmitKey()
 const editPlanDate = ref<number | null>(null)
 const editPurchaseDate = ref<number | null>(null)
 const editConsolidationDate = ref<number | null>(null)
@@ -146,6 +149,7 @@ function syncEditForm(value: PurchaseRecord) {
   const unitPrice = value.unit_price ? Number(value.unit_price) : null
   editUnitPrice.value = unitPrice !== null && Number.isFinite(unitPrice) ? unitPrice : null
   editImages.value = [...value.images]
+  submitKey.reset()
 }
 
 /**
@@ -354,32 +358,37 @@ async function saveEditRecord() {
   }
   editSaving.value = true
   try {
-    await procurementApi.updateRecord(editing.value.line_id, {
-      ...editForm,
-      plan_date: toShanghaiDate(planDate),
-      purchase_date: toShanghaiDate(purchaseDate),
-      consolidation_date: editConsolidationDate.value
-        ? toShanghaiDate(editConsolidationDate.value)
-        : undefined,
-      sailing_date: editSailingDate.value ? toShanghaiDate(editSailingDate.value) : undefined,
-      contract_sign_date: editContractSignDate.value
-        ? toShanghaiDate(editContractSignDate.value)
-        : undefined,
-      // 单价可留空：留空即清空该字段（后端 PATCH 是全量覆盖）。
-      unit_price: editUnitPrice.value === null ? null : editUnitPrice.value.toFixed(2),
-      material_code: editForm.material_code?.trim() || undefined,
-      category: editForm.category?.trim() || undefined,
-      subitem_no: editForm.subitem_no?.trim() || undefined,
-      plan_remark: editForm.plan_remark?.trim() || undefined,
-      record_remark: editForm.record_remark?.trim() || undefined,
-      purchase_order_no: editForm.purchase_order_no?.trim() || null,
-      trace_no: editForm.trace_no?.trim() || null,
-      contract_no: editForm.contract_no?.trim() || null,
-      vessel_no: editForm.vessel_no?.trim() || null,
-      consolidation_port: editForm.consolidation_port?.trim() || null,
-      salesperson: editForm.salesperson?.trim() || undefined,
-      image_ids: editImages.value.map((image) => image.id),
-    })
+    await procurementApi.updateRecord(
+      editing.value.line_id,
+      {
+        ...editForm,
+        plan_date: toShanghaiDate(planDate),
+        purchase_date: toShanghaiDate(purchaseDate),
+        consolidation_date: editConsolidationDate.value
+          ? toShanghaiDate(editConsolidationDate.value)
+          : undefined,
+        sailing_date: editSailingDate.value ? toShanghaiDate(editSailingDate.value) : undefined,
+        contract_sign_date: editContractSignDate.value
+          ? toShanghaiDate(editContractSignDate.value)
+          : undefined,
+        // 单价可留空：留空即清空该字段（后端 PATCH 是全量覆盖）。
+        unit_price: editUnitPrice.value === null ? null : editUnitPrice.value.toFixed(2),
+        material_code: editForm.material_code?.trim() || undefined,
+        category: editForm.category?.trim() || undefined,
+        subitem_no: editForm.subitem_no?.trim() || undefined,
+        plan_remark: editForm.plan_remark?.trim() || undefined,
+        record_remark: editForm.record_remark?.trim() || undefined,
+        purchase_order_no: editForm.purchase_order_no?.trim() || null,
+        trace_no: editForm.trace_no?.trim() || null,
+        contract_no: editForm.contract_no?.trim() || null,
+        vessel_no: editForm.vessel_no?.trim() || null,
+        consolidation_port: editForm.consolidation_port?.trim() || null,
+        salesperson: editForm.salesperson?.trim() || undefined,
+        image_ids: editImages.value.map((image) => image.id),
+      },
+      submitConfig(submitKey.current()),
+    )
+    submitKey.reset()
     message.success('申购记录已保存')
     emit('saved')
     closeModal()

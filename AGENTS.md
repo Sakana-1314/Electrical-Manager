@@ -123,6 +123,14 @@ npm run build             # 类型检查 + 生产构建
 - **小程序差异只做薄适配**：确需不同鉴权（`auth.MiniProgramUser`）、响应裁剪或聚合时，才在 `/api/v1/mini-program/*` 增加适配端点；适配层只做参数与返回结构调整，并复用既有 service / schema。
 - **新增端点前先查重**：先检索现有接口与 `docs/openapi.yaml`；能通过现有接口增加可选参数 / 字段满足的，不新增端点。确需新增时在 PR 描述中说明为什么不能复用。
 
+## 写接口幂等约定（必须遵守）
+
+- **写请求必须可安全重放**：服务端在 `web.H` 用 Redis 对 `Idempotency-Key`（缺省回退 `X-Request-ID`）去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，并记录请求体哈希；已完成重放原响应（`Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同请求体 409 `IDEMPOTENCY_KEY_REUSED`。
+- **不参与幂等**：`/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（响应回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、`multipart/form-data` 上传、GET/HEAD/OPTIONS、文件响应；请求体 >4MB 不做幂等，响应体 >512KB 不存。
+- **新增写接口时**：不要依赖「一次请求只执行一次」；同一事务内的副作用必须可重复执行，事务外副作用走 `AfterCommit` / 事务内 outbox；不要用幂等键重传大文件。
+- **客户端幂等键**：`web/src/api/client.ts` 自动给写请求生成键；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用；小程序 `utils/request.js` 同样跨重试复用。
+- **业务幂等键仍保留**：库存流水 / 小程序隐患的请求体 `client_request_id` + 数据库唯一约束继续作为最后防线，并发撞键时回滚保存点后回查既有记录，不要向客户端抛 `DATA_CONFLICT`。
+
 ## MCP 可调用性约定（必须遵守）
 
 MCP 有两层工具（`server/internal/api/mcp`，契约副本见 `server/internal/openapi`）：

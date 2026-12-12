@@ -25,6 +25,7 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/idempotency"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 )
 
@@ -46,15 +47,26 @@ type Ctx struct {
 	bodyRead bool
 	body     []byte
 	bodyErr  error
+
+	// 幂等：本次请求占用的键与请求体指纹；replayed 表示响应来自 Redis 重放。
+	idem     *idempotencyRequest
+	replayed bool
+}
+
+type idempotencyRequest struct {
+	key         string
+	requestHash string
 }
 
 type pendingResponse struct {
-	status   int
-	write    func(w gin.ResponseWriter) error
-	headers  map[string]string
-	filePath string
-	fileName string
-	fileType string
+	status      int
+	body        []byte
+	contentType string
+	write       func(w gin.ResponseWriter) error
+	headers     map[string]string
+	filePath    string
+	fileName    string
+	fileType    string
 }
 
 // Dep 是一个依赖：按声明顺序执行，返回错误则终止请求。
@@ -74,7 +86,7 @@ func (c *Ctx) JSON(status int, v any) error {
 	if err != nil {
 		return err
 	}
-	c.pending = &pendingResponse{status: status, write: func(w gin.ResponseWriter) error {
+	c.pending = &pendingResponse{status: status, body: body, contentType: "application/json", write: func(w gin.ResponseWriter) error {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Content-Length", strconv.Itoa(len(body)))
 		w.WriteHeader(status)
@@ -101,7 +113,7 @@ func (c *Ctx) NoContent() error {
 
 // Bytes 登记二进制响应。
 func (c *Ctx) Bytes(status int, contentType string, data []byte, headers map[string]string) error {
-	c.pending = &pendingResponse{status: status, write: func(w gin.ResponseWriter) error {
+	c.pending = &pendingResponse{status: status, body: data, contentType: contentType, write: func(w gin.ResponseWriter) error {
 		for k, v := range headers {
 			w.Header().Set(k, v)
 		}
@@ -210,6 +222,7 @@ func H(fn HandlerFunc, deps ...Dep) gin.HandlerFunc {
 		defer c.DB.Close()
 		err := run(c, fn, deps)
 		if err != nil {
+			abortIdempotency(c)
 			c.DB.Rollback()
 			WriteError(g, err)
 			return
@@ -218,9 +231,11 @@ func H(fn HandlerFunc, deps ...Dep) gin.HandlerFunc {
 			_ = c.NoContent()
 		}
 		if err := c.DB.Commit(); err != nil {
+			abortIdempotency(c)
 			WriteError(g, err)
 			return
 		}
+		completeIdempotency(c)
 		p := c.pending
 		if p.filePath != "" {
 			if err := writeFile(g, p); err != nil {
@@ -247,7 +262,151 @@ func run(c *Ctx, fn HandlerFunc, deps []Dep) (err error) {
 			return err
 		}
 	}
+	// 依赖通过后再做幂等检查：此时项目、用户与请求体都已确定。
+	if replay, err := beginIdempotency(c); err != nil {
+		return err
+	} else if replay {
+		return nil
+	}
 	return fn(c)
+}
+
+// ---------------- 幂等 ----------------
+
+// IdempotencyStore 是幂等记录存储；由 app.New 注入，测试可替换。
+type IdempotencyStore interface {
+	Begin(ctx context.Context, key, requestHash string) (idempotency.State, *idempotency.StoredResponse, error)
+	Complete(ctx context.Context, key, requestHash string, resp idempotency.StoredResponse) error
+	Abort(ctx context.Context, key, requestHash string) error
+}
+
+var idempotencyStore IdempotencyStore
+
+// SetIdempotencyStore 注入幂等存储（启动时调用一次；传 nil 关闭幂等）。
+func SetIdempotencyStore(store IdempotencyStore) { idempotencyStore = store }
+
+// IdempotentReplayHeader 标记本次响应来自幂等重放。
+const IdempotentReplayHeader = "Idempotent-Replay"
+
+// maxIdempotentBodyBytes：请求体超过该值不做幂等（避免把大请求整个读进内存）。
+const maxIdempotentBodyBytes = 4 << 20
+
+func idempotentMethod(method string) bool {
+	switch method {
+	case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+		return true
+	}
+	return false
+}
+
+// beginIdempotency 在依赖执行后占用幂等键；replay=true 表示已写好重放响应，跳过处理函数。
+func beginIdempotency(c *Ctx) (replay bool, err error) {
+	if idempotencyStore == nil || !idempotentMethod(c.Request.Method) {
+		return false, nil
+	}
+	path := c.Request.URL.Path
+	// 登录 / 刷新 / 扫码 / 票据都会下发或交换令牌：不落 Redis、不重放。
+	if strings.HasPrefix(path, "/api/v1/auth/") {
+		return false, nil
+	}
+	// 用户管理响应会回显接口令牌（长期凭证），不写进幂等缓存。
+	if strings.HasPrefix(path, "/api/v1/users") {
+		return false, nil
+	}
+	// MCP 是 JSON-RPC 长协议：调用方可能把 Idempotency-Key 透传给内部业务接口，外层不再去重。
+	if strings.HasPrefix(path, "/api/v1/mcp/") {
+		return false, nil
+	}
+	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/") {
+		return false, nil
+	}
+	rawKey := c.GetHeader("Idempotency-Key")
+	if rawKey == "" {
+		rawKey = c.GetHeader("X-Request-ID")
+	}
+	if rawKey == "" {
+		return false, nil
+	}
+	if len(rawKey) > 256 {
+		return false, apperr.New("VALIDATION_ERROR", "Idempotency-Key 过长").
+			WithDetails(map[string]any{"errors": []any{}})
+	}
+	body, bodyErr := c.RawBody()
+	if bodyErr != nil || len(body) > maxIdempotentBodyBytes {
+		return false, nil
+	}
+	requestHash := idempotency.RequestHash(c.Request.Method, path, body)
+	key := idempotency.Key(c.ProjectID, c.UserID, c.Request.Method, path, rawKey)
+	state, stored, beginErr := idempotencyStore.Begin(c.Std(), key, requestHash)
+	if beginErr != nil {
+		// Redis 故障：fail-open，照常处理请求（/health 会暴露依赖故障）。
+		slog.Warn("idempotency begin failed, proceeding without dedup", "error", beginErr, "request_id", RequestID(c.Context))
+		return false, nil
+	}
+	switch state {
+	case idempotency.StateProcessing:
+		c.Header("Retry-After", "1")
+		return false, apperr.New("REQUEST_IN_PROGRESS", "上一次提交还在处理中，请稍后重试").WithStatus(409)
+	case idempotency.StateKeyReused:
+		return false, apperr.New("IDEMPOTENCY_KEY_REUSED", "该请求标识已用于另一次提交，请刷新页面后重试").WithStatus(409)
+	case idempotency.StateDone:
+		if stored == nil {
+			return false, nil
+		}
+		c.replayed = true
+		c.Header(IdempotentReplayHeader, "true")
+		c.pending = &pendingResponse{
+			status:      stored.Status,
+			body:        stored.Body,
+			contentType: stored.ContentType,
+			write: func(w gin.ResponseWriter) error {
+				if stored.ContentType != "" {
+					w.Header().Set("Content-Type", stored.ContentType)
+				}
+				w.Header().Set("Content-Length", strconv.Itoa(len(stored.Body)))
+				w.WriteHeader(stored.Status)
+				if len(stored.Body) == 0 {
+					return nil
+				}
+				_, err := w.Write(stored.Body)
+				return err
+			},
+		}
+		return true, nil
+	default:
+		c.idem = &idempotencyRequest{key: key, requestHash: requestHash}
+		return false, nil
+	}
+}
+
+// completeIdempotency 在事务提交后保存响应；Redis 故障只记日志，不影响已成功的业务。
+func completeIdempotency(c *Ctx) {
+	if idempotencyStore == nil || c.idem == nil || c.replayed || c.pending == nil || c.pending.filePath != "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Std()), 2*time.Second)
+	defer cancel()
+	resp := idempotency.StoredResponse{
+		Status:      c.pending.status,
+		ContentType: c.pending.contentType,
+		Body:        c.pending.body,
+	}
+	if err := idempotencyStore.Complete(ctx, c.idem.key, c.idem.requestHash, resp); err != nil {
+		slog.Warn("idempotency complete failed", "error", err, "request_id", RequestID(c.Context))
+	}
+}
+
+// abortIdempotency 在失败 / 回滚时释放占位，让修正后的重试可以继续。
+func abortIdempotency(c *Ctx) {
+	if idempotencyStore == nil || c.idem == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Std()), 2*time.Second)
+	defer cancel()
+	if err := idempotencyStore.Abort(ctx, c.idem.key, c.idem.requestHash); err != nil {
+		slog.Warn("idempotency abort failed", "error", err, "request_id", RequestID(c.Context))
+	}
+	c.idem = nil
 }
 
 type panicError struct{ value any }

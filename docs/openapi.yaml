@@ -23284,6 +23284,16 @@ paths:
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
 components:
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: 写请求的幂等键（最长 256，缺省回退 X-Request-ID）；处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应，同键不同请求体返回
+        409 IDEMPOTENCY_KEY_REUSED。
+      schema:
+        type: string
+        maxLength: 256
   schemas:
     AdvancedSettingsRead:
       properties:

@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type {
   ManagedUser,
@@ -24,16 +26,16 @@ export interface UserListQuery extends PagedQueryParams {
 export const dictionaryApi = {
   users: (params?: UserListQuery) =>
     apiClient.get<Page<ManagedUser>>('/users', { params }).then((r) => r.data),
-  createUser: (payload: UserCreate) =>
-    apiClient.post<ManagedUser>('/users', payload).then((r) => r.data),
-  updateUser: (id: number, payload: UserUpdate) =>
-    apiClient.patch<ManagedUser>(`/users/${id}`, payload).then((r) => r.data),
+  createUser: (payload: UserCreate, config?: AxiosRequestConfig) =>
+    apiClient.post<ManagedUser>('/users', payload, config).then((r) => r.data),
+  updateUser: (id: number, payload: UserUpdate, config?: AxiosRequestConfig) =>
+    apiClient.patch<ManagedUser>(`/users/${id}`, payload, config).then((r) => r.data),
   regenerateUserApiToken: (id: number, version: number) =>
     apiClient
       .post<ManagedUser>(`/users/${id}/api-token/regenerate`, { version })
       .then((r) => r.data),
   deleteUser: (id: number) => apiClient.delete(`/users/${id}`),
   /** 合并账号：目标保留资料；来源微信身份随迁、权限位取并集；来源账号删除 */
-  mergeUser: (targetId: number, payload: UserMergeRequest) =>
-    apiClient.post<ManagedUser>(`/users/${targetId}/merge`, payload).then((r) => r.data),
+  mergeUser: (targetId: number, payload: UserMergeRequest, config?: AxiosRequestConfig) =>
+    apiClient.post<ManagedUser>(`/users/${targetId}/merge`, payload, config).then((r) => r.data),
 }

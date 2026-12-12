@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type {
   DashboardSummary,
@@ -47,18 +49,19 @@ export const inventoryApi = {
         responseType: 'blob',
       })
       .then((r) => r.data),
-  createMaterial: (payload: StockMaterialWrite) =>
-    apiClient.post<StockMaterial>('/stock-materials', payload).then((r) => r.data),
-  updateMaterial: (id: number, payload: StockMaterialWrite) =>
-    apiClient.patch<StockMaterial>(`/stock-materials/${id}`, payload).then((r) => r.data),
+  createMaterial: (payload: StockMaterialWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<StockMaterial>('/stock-materials', payload, config).then((r) => r.data),
+  updateMaterial: (id: number, payload: StockMaterialWrite, config?: AxiosRequestConfig) =>
+    apiClient.patch<StockMaterial>(`/stock-materials/${id}`, payload, config).then((r) => r.data),
   deleteMaterial: (id: number, version: number) =>
     apiClient.delete(`/stock-materials/${id}`, { headers: { 'If-Match': String(version) } }),
   savePolicy: (
     id: number,
     payload: Pick<ReplenishmentPolicy, 'minimum_qty' | 'enabled'> & { version?: number },
+    config?: AxiosRequestConfig,
   ) =>
     apiClient
-      .put<StockMaterial>(`/stock-materials/${id}/replenishment-policy`, payload)
+      .put<StockMaterial>(`/stock-materials/${id}/replenishment-policy`, payload, config)
       .then((r) => r.data),
   balances: (params?: InventoryBalanceListQuery) =>
     apiClient.get<Page<InventoryBalance>>('/inventory/balances', { params }).then((r) => r.data),
@@ -69,20 +72,22 @@ export const inventoryApi = {
   replenishmentDefaults: () =>
     apiClient.get<ReplenishmentDefaults>('/inventory/replenishment-defaults').then((r) => r.data),
   // 出入库/冲销都携带 client_request_id（服务端按键去重），业务上幂等：允许弱网自动重试。
-  inbound: (payload: OperationWrite) =>
+  inbound: (payload: OperationWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .post<StockOperation>('/inventory/inbounds', payload, { retry: true })
+      .post<StockOperation>('/inventory/inbounds', payload, { retry: true, ...config })
       .then((r) => r.data),
-  outbound: (payload: OperationWrite) =>
+  outbound: (payload: OperationWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .post<StockOperation>('/inventory/outbounds', payload, { retry: true })
+      .post<StockOperation>('/inventory/outbounds', payload, { retry: true, ...config })
       .then((r) => r.data),
   operations: (params?: StockOperationListQuery) =>
     apiClient.get<Page<StockOperation>>('/inventory/operations', { params }).then((r) => r.data),
   operation: (id: number) =>
     apiClient.get<StockOperation>(`/inventory/operations/${id}`).then((r) => r.data),
-  updateOperation: (id: number, payload: OperationUpdate) =>
-    apiClient.patch<StockOperation>(`/inventory/operations/${id}`, payload).then((r) => r.data),
+  updateOperation: (id: number, payload: OperationUpdate, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<StockOperation>(`/inventory/operations/${id}`, payload, config)
+      .then((r) => r.data),
   reverseOperation: (
     id: number,
     payload: {
@@ -90,15 +95,20 @@ export const inventoryApi = {
       reason: string
       lines: Array<{ stock_material_id: number; quantity: string }>
     },
+    config?: AxiosRequestConfig,
   ) =>
     apiClient
-      .post<StockOperation>(`/inventory/operations/${id}/reverse`, payload, { retry: true })
+      .post<StockOperation>(`/inventory/operations/${id}/reverse`, payload, {
+        retry: true,
+        ...config,
+      })
       .then((r) => r.data),
-  replenish: (id: number, payload: ReplenishmentDraftWrite) =>
+  replenish: (id: number, payload: ReplenishmentDraftWrite, config?: AxiosRequestConfig) =>
     apiClient
       .post<{ next: 'purchase_material'; resource_id: number }>(
         `/inventory/low-stock/${id}/create-replenishment-draft`,
         payload,
+        config,
       )
       .then((r) => r.data),
 }

@@ -1,3 +1,5 @@
+import type { AxiosRequestConfig } from 'axios'
+
 import { apiClient } from './client'
 import type {
   ExcelExportJob,
@@ -113,30 +115,46 @@ export const procurementApi = {
       .then((r) => r.data),
   material: (id: number) =>
     apiClient.get<PurchaseMaterial>(`/purchase-materials/${id}`).then((r) => r.data),
-  createMaterial: (payload: PurchaseMaterialWrite) =>
-    apiClient.post<PurchaseMaterial>('/purchase-materials', payload).then((r) => r.data),
-  updateMaterial: (id: number, payload: PurchaseMaterialWrite) =>
-    apiClient.patch<PurchaseMaterial>(`/purchase-materials/${id}`, payload).then((r) => r.data),
-  batchUpdateMaterials: (payload: PurchaseMaterialBatchUpdate) =>
-    apiClient.patch<PurchaseMaterial[]>('/purchase-materials/batch', payload).then((r) => r.data),
+  createMaterial: (payload: PurchaseMaterialWrite, config?: AxiosRequestConfig) =>
+    apiClient.post<PurchaseMaterial>('/purchase-materials', payload, config).then((r) => r.data),
+  updateMaterial: (id: number, payload: PurchaseMaterialWrite, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<PurchaseMaterial>(`/purchase-materials/${id}`, payload, config)
+      .then((r) => r.data),
+  batchUpdateMaterials: (payload: PurchaseMaterialBatchUpdate, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<PurchaseMaterial[]>('/purchase-materials/batch', payload, config)
+      .then((r) => r.data),
   deleteMaterial: (id: number, version: number) =>
     apiClient.delete(`/purchase-materials/${id}`, { headers: { 'If-Match': String(version) } }),
-  linkStock: (id: number, stock_material_id: number) =>
+  linkStock: (id: number, stock_material_id: number, config?: AxiosRequestConfig) =>
     apiClient
-      .post<PurchaseMaterial>(`/purchase-materials/${id}/link-stock-material`, {
-        stock_material_id,
-      })
+      .post<PurchaseMaterial>(
+        `/purchase-materials/${id}/link-stock-material`,
+        {
+          stock_material_id,
+        },
+        config,
+      )
       .then((r) => r.data),
-  movePlanToRecord: (id: number, payload: MovePurchasePlansWrite) =>
+  movePlanToRecord: (id: number, payload: MovePurchasePlansWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .post<PurchaseRecord>(`/purchase-materials/${id}/move-to-record`, payload)
+      .post<PurchaseRecord>(`/purchase-materials/${id}/move-to-record`, payload, config)
       .then((r) => r.data),
-  batchMovePlansToRecord: (materialIds: number[], payload: MovePurchasePlansWrite) =>
+  batchMovePlansToRecord: (
+    materialIds: number[],
+    payload: MovePurchasePlansWrite,
+    config?: AxiosRequestConfig,
+  ) =>
     apiClient
-      .post<PurchaseRecord[]>('/purchase-materials/batch-move-to-record', {
-        ...payload,
-        material_ids: materialIds,
-      })
+      .post<PurchaseRecord[]>(
+        '/purchase-materials/batch-move-to-record',
+        {
+          ...payload,
+          material_ids: materialIds,
+        },
+        config,
+      )
       .then((r) => r.data),
   exportPurchaseApplication: (materialIds: number[]) =>
     apiClient
@@ -167,8 +185,10 @@ export const procurementApi = {
       .then((r) => r.data),
   records: (params?: PurchaseRecordListQuery) =>
     apiClient.get<Page<PurchaseRecord>>('/purchase-records', { params }).then((r) => r.data),
-  batchUpdateRecords: (payload: PurchaseRecordBatchUpdate) =>
-    apiClient.patch<PurchaseRecord[]>('/purchase-records/batch', payload).then((r) => r.data),
+  batchUpdateRecords: (payload: PurchaseRecordBatchUpdate, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<PurchaseRecord[]>('/purchase-records/batch', payload, config)
+      .then((r) => r.data),
   recordFilterOptions: () =>
     apiClient
       .get<PurchaseRecordFilterOptions>('/purchase-records/filter-options')
@@ -180,12 +200,15 @@ export const procurementApi = {
     apiClient.get<ExcelExportJob>(`/excel-export-jobs/${jobId}`).then((r) => r.data),
   record: (lineId: number) =>
     apiClient.get<PurchaseRecord>(`/purchase-records/${lineId}`).then((r) => r.data),
-  restoreRecordToPlan: (lineId: number, version: number) =>
+  restoreRecordToPlan: (lineId: number, version: number, config?: AxiosRequestConfig) =>
     apiClient
       .post<PurchaseMaterial>(`/purchase-records/${lineId}/restore-to-plan`, null, {
-        headers: { 'If-Match': String(version) },
+        ...config,
+        headers: { ...config?.headers, 'If-Match': String(version) },
       })
       .then((r) => r.data),
-  updateRecord: (lineId: number, payload: PurchaseRecordWrite) =>
-    apiClient.patch<PurchaseRecord>(`/purchase-records/${lineId}`, payload).then((r) => r.data),
+  updateRecord: (lineId: number, payload: PurchaseRecordWrite, config?: AxiosRequestConfig) =>
+    apiClient
+      .patch<PurchaseRecord>(`/purchase-records/${lineId}`, payload, config)
+      .then((r) => r.data),
 }

@@ -10,6 +10,7 @@ import type {
   PurchaseRecord,
 } from '@/api/generated'
 import { procurementApi } from '@/api/procurement'
+import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
 import MaterialSelector from '@/components/MaterialSelector.vue'
@@ -24,6 +25,7 @@ import {
   purchaseUrgencyOptions,
 } from '@/constants/purchase'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
+import { useSubmitKey } from '@/composables/useSubmitKey'
 import { useAuthStore } from '@/stores/auth'
 import {
   defaultPurchaseOrderNo,
@@ -70,6 +72,7 @@ const showModel = computed({
 const editing = ref<PurchaseMaterial | null>(null)
 const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
+const submitKey = useSubmitKey()
 const deleting = ref(false)
 const showHistory = ref(false)
 const images = ref<FileObject[]>([])
@@ -190,6 +193,7 @@ function syncEditForm(row: PurchaseMaterial) {
   // 每次打开都回到第一个 tab：上次停在「备注与附件」不该让这次也先看到它
   detailTab.value = 'material'
   editBaseline.value = editSnapshot()
+  submitKey.reset()
 }
 
 function resetCreateForm() {
@@ -219,6 +223,7 @@ function resetCreateForm() {
   detailTab.value = 'material'
   // 新建也要刷新脏基准：否则会拿上一条计划的基准去比，刚打开就判成「有未保存修改」
   editBaseline.value = editSnapshot()
+  submitKey.reset()
 }
 
 // 打开方式只由 props 决定：`plan` 有值即查看/编辑详情，`null` 即新建。
@@ -302,14 +307,16 @@ async function save() {
       subitem_no: form.subitem_no?.trim() || undefined,
     }
     const created = !editing.value
+    const config = submitConfig(submitKey.current())
     if (editing.value) {
-      await procurementApi.updateMaterial(editing.value.id, payload)
+      await procurementApi.updateMaterial(editing.value.id, payload, config)
       message.success('申购计划已保存')
     } else {
-      await procurementApi.createMaterial(payload)
+      await procurementApi.createMaterial(payload, config)
       rememberPurchaseResponsible(form.purchase_responsible || '')
       message.success('申购计划已创建')
     }
+    submitKey.reset()
     closeDetail()
     emit('saved', created)
   } catch (e) {
