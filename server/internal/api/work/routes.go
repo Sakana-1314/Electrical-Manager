@@ -5,11 +5,21 @@
 package work
 
 import (
+	"context"
+	"strconv"
+	"time"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	svc "github.com/Sakana-1314/Electrical-Manager/server/internal/service/work"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
+
+// taskTagsScope 是「项目内出现过的标签」的缓存作用域；任务写操作后递增版本。
+func taskTagsScope(c *web.Ctx) string {
+	return cache.Scope("work", "tags", strconv.FormatInt(c.ProjectID, 10))
+}
 
 func Register(r *web.Router) {
 	g := r.Group("", auth.RequireProject)
@@ -46,7 +56,10 @@ func listTaskTags(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	tags, err := svc.ListTags(c.DB)
+	tags, err := cache.GetOrLoad(c.Std(), taskTagsScope(c), 5*time.Minute,
+		func(context.Context) ([]string, error) {
+			return svc.ListTags(c.DB)
+		})
 	if err != nil {
 		return err
 	}
@@ -77,6 +90,7 @@ func createTask(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, taskTagsScope(c))
 	return c.Created(out)
 }
 
@@ -92,6 +106,7 @@ func updateTask(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, taskTagsScope(c))
 	return c.OK(out)
 }
 
@@ -105,5 +120,6 @@ func deleteTask(c *web.Ctx) error {
 	if err := svc.DeleteTask(c.DB, id, ifMatch); err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, taskTagsScope(c))
 	return c.NoContent()
 }

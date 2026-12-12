@@ -4,10 +4,12 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
@@ -64,6 +66,17 @@ func normalStatusFor(c *web.Ctx) *string {
 	}
 	v := domain.PlanStatusNormal
 	return &v
+}
+
+// purchaseOptionsVersion 是申购筛选项（计划 / 记录 / 模板）的缓存版本作用域；
+// 任一申购写操作后递增一次，三个接口的所有参数变体一起失效。
+func purchaseOptionsVersion(c *web.Ctx) string {
+	return cache.Scope("purchase", "options", strconv.FormatInt(c.ProjectID, 10))
+}
+
+// bumpPurchaseOptions 在申购写操作提交后递增筛选项版本（计划 / 记录 / 模板共用）。
+func bumpPurchaseOptions(c *web.Ctx) {
+	cache.BumpAfterCommit(c.DB, purchaseOptionsVersion(c))
 }
 
 // imagePaths 计划 / 记录附带的、磁盘上真实存在的原图路径（缺失的跳过）。
@@ -140,13 +153,30 @@ func materialFilterOptions(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	persons, responsibles, subitems, categories, err := material.PurchaseFilterOptions(c.DB, moved, normalStatusFor(c))
+	status := normalStatusFor(c)
+	statusKey := "all"
+	if status != nil {
+		statusKey = *status
+	}
+	movedKey := "all"
+	if moved != nil {
+		movedKey = strconv.FormatBool(*moved)
+	}
+	scope := cache.Scope("purchase", "plan-options", strconv.FormatInt(c.ProjectID, 10), movedKey, statusKey)
+	out, err := cache.GetOrLoadVersioned(c.Std(), scope, purchaseOptionsVersion(c), 5*time.Minute,
+		func(context.Context) (schema.PurchaseFilterOptions, error) {
+			persons, responsibles, subitems, categories, err := material.PurchaseFilterOptions(c.DB, moved, status)
+			if err != nil {
+				return schema.PurchaseFilterOptions{}, err
+			}
+			return schema.PurchaseFilterOptions{
+				ActualDemandPersons: persons, PurchaseResponsibles: responsibles, SubitemNos: subitems, Categories: categories,
+			}, nil
+		})
 	if err != nil {
 		return err
 	}
-	return c.OK(schema.PurchaseFilterOptions{
-		ActualDemandPersons: persons, PurchaseResponsibles: responsibles, SubitemNos: subitems, Categories: categories,
-	})
+	return c.OK(out)
 }
 
 func createMaterial(c *web.Ctx) error {
@@ -160,6 +190,7 @@ func createMaterial(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	out, err := material.PurchaseRead(c.DB, item, nil)
 	if err != nil {
 		return err
@@ -384,6 +415,7 @@ func batchMoveToRecord(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
@@ -398,6 +430,7 @@ func batchUpdateMaterials(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	reads, err := material.PurchaseReads(c.DB, items)
 	if err != nil {
 		return err
@@ -440,6 +473,7 @@ func updateMaterial(c *web.Ctx) error {
 	if item, err = material.UpdatePurchase(c.DB, item, data); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	out, err := material.PurchaseRead(c.DB, item, nil)
 	if err != nil {
 		return err
@@ -461,6 +495,7 @@ func deleteMaterial(c *web.Ctx) error {
 	if err := material.DeletePurchase(c.DB, item, ifMatch); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.NoContent()
 }
 
@@ -492,6 +527,7 @@ func linkStockMaterial(c *web.Ctx) error {
 		item.StockMaterialID, item.Version, item.UpdatedAt, item.ID, item.ProjectID); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	out, err := material.PurchaseRead(c.DB, item, nil)
 	if err != nil {
 		return err
@@ -511,5 +547,6 @@ func moveToRecord(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordRead(line))
 }

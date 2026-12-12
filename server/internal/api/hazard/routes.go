@@ -4,11 +4,21 @@
 package hazard
 
 import (
+	"context"
+	"strconv"
+	"time"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	svc "github.com/Sakana-1314/Electrical-Manager/server/internal/service/hazard"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
+
+// hazardOptionsScope 是隐患筛选项（类型 / 单位 / 整改人）的缓存作用域；写操作后递增版本。
+func hazardOptionsScope(c *web.Ctx) string {
+	return cache.Scope("hazard", "options", strconv.FormatInt(c.ProjectID, 10))
+}
 
 func Register(r *web.Router) {
 	g := r.Group("", auth.RequireProject)
@@ -60,7 +70,10 @@ func listHazards(c *web.Ctx) error {
 }
 
 func filterOptions(c *web.Ctx) error {
-	out, err := svc.HazardFilterOptions(c.DB)
+	out, err := cache.GetOrLoad(c.Std(), hazardOptionsScope(c), 5*time.Minute,
+		func(context.Context) (schema.HazardFilterOptionsRead, error) {
+			return svc.HazardFilterOptions(c.DB)
+		})
 	if err != nil {
 		return err
 	}
@@ -99,6 +112,7 @@ func createHazard(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.Created(out)
 }
 
@@ -114,6 +128,7 @@ func updateHazard(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.OK(out)
 }
 
@@ -127,6 +142,7 @@ func deleteHazard(c *web.Ctx) error {
 	if err := svc.DeleteHazard(c.DB, id, ifMatch); err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.NoContent()
 }
 
@@ -161,6 +177,7 @@ func createUnit(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.Created(schema.NewHazardUnitRead(u))
 }
 
@@ -176,6 +193,7 @@ func updateUnit(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.OK(schema.NewHazardUnitRead(u))
 }
 
@@ -189,6 +207,7 @@ func deleteUnit(c *web.Ctx) error {
 	if err := svc.DeleteUnit(c.DB, id, ifMatch); err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.NoContent()
 }
 
@@ -217,6 +236,7 @@ func createType(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.Created(schema.NewHazardTypeRead(t))
 }
 
@@ -232,6 +252,7 @@ func updateType(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.OK(schema.NewHazardTypeRead(t))
 }
 
@@ -245,5 +266,6 @@ func deleteType(c *web.Ctx) error {
 	if err := svc.DeleteType(c.DB, id, ifMatch); err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, hazardOptionsScope(c))
 	return c.NoContent()
 }

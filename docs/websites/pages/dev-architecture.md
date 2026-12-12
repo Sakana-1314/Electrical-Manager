@@ -453,6 +453,7 @@ server/
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
 ├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
 ├── internal/redisx/    # Redis 连接、键前缀、分布式锁、固定窗口计数、按前缀清理（仅测试钩子）
+├── internal/cache/     # 读缓存：按「作用域 + 版本号」缓存 JSON，写后递增版本失效；Redis 故障 fail-open
 ├── internal/middleware/ # RealIP、RequestContext（request_id / 耗时头 / 访问日志）、Recovery、ProjectHeader、CORS
 ├── internal/config/    # Settings（APP_ 前缀环境变量 + server/.env）
 ├── internal/logx/      # 控制台 + 按天轮转、按月归档的文件日志（log/slog）
@@ -836,6 +837,28 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 - 跳过 `/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、`multipart/*` 与 GET/HEAD/OPTIONS；请求体 >4MB 不做幂等；响应体 >512KB 不存（删占位并记日志）。
 - Redis 故障时 fail-open：照常执行业务，只记错误日志；库存流水 / 小程序隐患的 `client_request_id` + 唯一键仍是最后防线（并发撞键时回滚到保存点再回查，不向客户端抛 `DATA_CONFLICT`）。
 - 客户端侧见 [接口约定](/api-conventions) 的「写接口幂等」；`docs/openapi.yaml` 在 `components.parameters` 里登记了 `IdempotencyKey` 头，MCP `call_api_operation` 可通过 `headers` 传入。
+
+#### 热点只读缓存（`server/internal/cache`）
+
+按「作用域 + 版本号」缓存 JSON：数据键 `cache:v<version>:<scope>`（TTL 5 分钟 + 0~20% 抖动），版本键 `cache:ver:<versionScope>` 长期存在；写操作提交后、写响应前 `BumpAfterCommit` 递增版本（Redis 慢时最多等 1 秒），旧键自然过期，保证「写完立刻读」不读到旧值。同一组筛选项的不同参数变体共用一个版本作用域，一次写入即可全部失效。
+
+| 缓存项 | 作用域（含项目） | 失效时机 |
+| --- | --- | --- |
+| 隐患筛选项（类型 / 单位 / 整改人） | `hazard:options:<project>` | 隐患、责任单位、隐患类型的增删改 |
+| 申购计划筛选项（含 `moved` / 状态变体） | `purchase:plan-options:<project>:<moved>:<status>` | 申购计划 / 记录 / 模板的增删改、批量更新、转入 / 退回 |
+| 申购模板筛选项 | `purchase:template-options:<project>` | 同上（共用 `purchase:options:<project>` 版本） |
+| 申购记录筛选项 | `purchase:record-options:<project>` | 同上 |
+| 工作任务标签 | `work:tags:<project>` | 工作任务增删改 |
+| 台账标签树（含使用数量） | `ledger:tags:<project>:<keyword>:<scope>` | 台账记录 / 标签的增删改 |
+| 项目列表 | `platform:projects` | 项目增删改 |
+| 高级设置 | `platform:advanced-settings` | 高级设置保存 |
+
+约束：
+
+- 进程内 `singleflight` 合并同进程并发回源；跨实例不做互斥（最坏多查一次，不阻塞）。
+- Redis / 反序列化失败按未命中处理，直接查库；写缓存失败只记日志。
+- **不缓存**：库存余额、权限判定、按用户筛选的列表、分页结果、任何带写事务副作用的读模型；这些一律直查数据库。
+- 缓存值为 JSON，不存敏感凭证；`/users`、`/auth/*` 等响应不进缓存。
 
 ### 分页与排序约定
 | 项 | 约定 |
