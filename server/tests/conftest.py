@@ -111,6 +111,10 @@ async def client() -> AsyncIterator[AsyncClient]:
         # 测试服务必须设置 APP_TEST_HOOKS=1；钩子缺失时直接失败，不能静默跳过。
         reset = await http.post("/__test__/auth/reset-login-limit")
         assert reset.status_code == 200, reset.text
+        # 热点读缓存在 Redis 里跨用例存在：清掉版本与数据键，避免上一个用例的
+        # 筛选项 / 项目列表残留（数据库已 truncate，缓存不能比数据库新）。
+        reset_cache = await http.post("/__test__/cache/reset")
+        assert reset_cache.status_code == 200, reset_cache.text
         yield http
 
 
