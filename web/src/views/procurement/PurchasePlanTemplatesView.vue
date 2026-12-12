@@ -16,6 +16,7 @@ import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
 import MaterialSelector from '@/components/MaterialSelector.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
@@ -32,6 +33,8 @@ import {
 } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { renderMaterialCode, renderQuantityWithUnit, renderTwoLineText } from '@/utils/tableText'
 import { formatShanghaiTime } from '@/utils/time'
@@ -181,6 +184,22 @@ const rules: FormRules = {
   ],
   usage: { required: true, message: '请输入用途' },
 }
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  ...form,
+  image_ids: images.value.map((image) => image.id),
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    show.value = false
+  },
+})
 
 useShiftWheelHorizontalScroll(tableAreaRef)
 
@@ -429,6 +448,7 @@ function openCreate() {
   images.value = []
   createAdvancedSections.value = []
   show.value = true
+  markFormClean()
 }
 function openEdit(row: PurchasePlanTemplate) {
   editing.value = row
@@ -451,6 +471,7 @@ function openEdit(row: PurchasePlanTemplate) {
   images.value = [...row.images]
   createAdvancedSections.value = []
   show.value = true
+  markFormClean()
 }
 function applyMaterialCode(item: MaterialCodeLibrary) {
   form.material_code = item.material_code
@@ -478,6 +499,7 @@ async function save() {
       message.success('周期性计划已创建')
     }
     show.value = false
+    markFormClean()
     editing.value = null
     page.value = 1
     await Promise.all([load(), loadFilterOptions()])
@@ -495,6 +517,7 @@ async function deleteTemplate() {
     await purchasePlanTemplateApi.deleteTemplate(target.id, target.version)
     message.success('周期性计划已删除')
     show.value = false
+    markFormClean()
     editing.value = null
     if (items.value.length === 1 && page.value > 1) page.value -= 1
     await Promise.all([load(), loadFilterOptions()])
@@ -664,13 +687,16 @@ onBeforeUnmount(() => {
         </div>
       </n-card>
     </div>
-    <n-modal
-      v-model:show="show"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="show"
+      storage-key="purchase-plan-template"
       :title="editing ? '编辑周期性计划' : '新建周期性计划'"
-      style="width: min(680px, calc(100vw - 24px))"
-      :mask-closable="false"
+      drawer-width="min(680px, 100vw)"
+      modal-width="min(680px, calc(100vw - 24px))"
+      @update:show="show = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
     >
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="top" size="small">
         <div class="form-grid">
@@ -785,14 +811,18 @@ onBeforeUnmount(() => {
             </n-button>
           </n-space>
           <n-space justify="end">
-            <n-button @click="show = false">取消</n-button>
-            <n-button type="primary" :loading="saving" :disabled="imagesUploading" @click="save"
-              >保存</n-button
+            <n-button @click="requestClose">取消</n-button>
+            <n-button
+              type="primary"
+              :loading="saving"
+              :disabled="imagesUploading"
+              @click="save"
+              >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
             >
           </n-space>
         </n-space>
       </template>
-    </n-modal>
+    </FormSurface>
   </div>
 </template>
 

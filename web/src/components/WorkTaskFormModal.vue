@@ -18,7 +18,6 @@ import {
   NGridItem,
   NInput,
   NInputNumber,
-  NModal,
   NSelect,
   NSlider,
   useDialog,
@@ -30,10 +29,13 @@ import {
 import { workApi } from '@/api/work'
 import { submitConfig } from '@/api/idempotency'
 import type { FileObject, WorkTask, WorkTaskWrite } from '@/api/generated'
+import FormSurface from '@/components/FormSurface.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { dateToTimestamp, toShanghaiDate } from '@/utils/time'
 import { joinWorkTags, splitWorkTags } from '@/utils/work'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const props = withDefaults(
   defineProps<{
@@ -79,6 +81,29 @@ const rules: FormRules = {
   name: { required: true, message: '请输入工作任务', trigger: ['input', 'blur'] },
 }
 
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.name,
+  steps: form.steps,
+  start: form.start,
+  end: form.end,
+  owner: form.owner,
+  progress: form.progress,
+  remark: form.remark,
+  tags: [...form.tags],
+  image_ids: images.value.map((image) => image.id),
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => !props.readonly && formDirty.value,
+  close: () => {
+    close()
+  },
+})
+
 function resetForm(): void {
   Object.assign(form, {
     name: '',
@@ -93,6 +118,7 @@ function resetForm(): void {
   images.value = []
   version.value = 1
   submitKey.reset()
+  markFormClean()
   formRef.value?.restoreValidation()
 }
 
@@ -127,6 +153,7 @@ async function prepare(): Promise<void> {
     if (isEdit.value && props.taskId !== null && props.taskId !== undefined) {
       applyDetail(await workApi.task(props.taskId))
     }
+    markFormClean()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '加载任务失败')
   } finally {
@@ -194,6 +221,7 @@ async function handleSubmit(): Promise<void> {
       message.success('新增成功')
     }
     submitKey.reset()
+    markFormClean()
     emit('saved')
     close()
   } catch (error) {
@@ -232,14 +260,17 @@ function confirmDelete(): void {
 </script>
 
 <template>
-  <n-modal
+  <FormSurface
     :show="show"
-    preset="card"
-    draggable
+    storage-key="work-task"
+    :detail="readonly"
     :title="readonly ? '任务详情' : isEdit ? '编辑任务' : '新增任务'"
-    style="width: min(760px, calc(100vw - 24px))"
-    :mask-closable="false"
+    drawer-width="min(720px, 100vw)"
+    modal-width="min(760px, calc(100vw - 24px))"
     @update:show="close"
+    @close="requestClose"
+    @mask-click="requestClose"
+    @esc="requestClose"
   >
     <n-form
       ref="formRef"
@@ -365,13 +396,13 @@ function confirmDelete(): void {
               :loading="saving"
               :disabled="imagesUploading"
               @click="handleSubmit"
-              >保存</n-button
+              >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
             >
           </template>
         </div>
       </div>
     </template>
-  </n-modal>
+  </FormSurface>
 </template>
 
 <style scoped>

@@ -251,7 +251,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 33 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 34 个 `.vue`（不含 `.spec.ts`）：
 
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
@@ -260,6 +260,7 @@ web/src/
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
 | `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`） | props：`expanded: boolean`；emit：`update:expanded` |
+| `FormSurface.vue` | 一级编辑表单的统一表面：默认右侧抽屉、可切换为弹窗并记在 `localStorage`（`form.surface:<key>`）；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；`detail` 时带 `data-detail-modal` | props：`show`、`storageKey`、`title`、`drawerWidth?`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
 | `ImageThumbnails.vue` | 图片缩略图（最多显示 3 张 + 剩余数量），用 `imagePreviewUrl`/`imageUrl` | props：`images: FileObject[]` |
 | `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览），并处理 ESC 只关一层预览的捕获逻辑 | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
 | `LoadingMask.vue` | 元素内局部加载遮罩（模糊宿主 + 居中 loading） | props：`show: boolean`、`text?: string` |
@@ -289,7 +290,7 @@ web/src/
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注、图片；新增子标签时预填上级） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
 ### Composable 清单
-`web/src/composables/` 下 8 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 9 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -298,6 +299,7 @@ web/src/
 | `useImportJob.ts` | 异步导入任务轮询：同样的提交+轮询流程，带同步重入保护（重复提交抛 `IMPORT_IN_PROGRESS`），成功返回 `result` | `running`、`run(file)` | `HuaXingStockView`、`SecondaryWarehouseLiteView`、`MaterialCodeLibraryView` |
 | `useImportConfirm.ts` | 全量更新导入的确认弹窗：确认后立刻禁用按钮并切换进行中文案，防重复提交（`maskClosable/closeOnEsc` 均为 false），错误交给 `onError` | 返回 `confirmImport(options)` 函数 | 同上三个导入页面 |
 | `useMaskCloseGuard.ts` | 详情弹窗的统一关闭入口（点遮罩 / ESC / 右上角 ×）：无未保存修改直接关，有修改先二次确认；脏判定由调用方实时求值 | `requestClose()` | 4 个详情弹窗（物资 / 流水 / 计划 / 记录） |
+| `useFormDiff.ts` | 按「打开时快照 vs 当前值」计算本次修改了哪些字段（数组按值比较，可忽略 `version` 等服务端列）；`changedCount` 用于按钮「修改（n 项）」，`isDirty` 交给 `useMaskCloseGuard` | `changedKeys`、`changedCount`、`isDirty`、`markClean()` | 一级编辑表单（FormSurface 内的保存按钮与关闭守卫） |
 | `useSubmitKey.ts` | 写表单的幂等键：一次「打开 → 保存成功」周期内复用同一个 `Idempotency-Key`，成功后 `reset()`；响应丢失后用户手动重试仍命中同一次提交，不会重复建档 | `key`、`current()`、`reset()` | 物资 / 隐患 / 台账 / 台账标签 / 工作任务 / 流水 / 申购计划 / 申购记录表单 |
 | `useShiftWheelHorizontalScroll.ts` | 在表格滚动容器上支持 Shift+滚轮横向滚动 | 无返回值（内部挂/卸 `wheel` 监听，`passive: false`） | 申购 3 个列表页 |
 | `useAppTabs.ts` | 顶部标签页状态：标签按路由名去重、记录每页最后一次的完整地址（切回连筛选一起还原）；关闭 / 淘汰标签时切换实例代号强制重新挂载；标签列表存 sessionStorage（刷新与发版自愈后保留）；`isTabRoute` 排除登录 / 分享 / 404 与 `meta.noTab` 单据页 | `tabs`、`activeKey`、`useAppTabs()`、`trackRoute`、`activateTab`、`closeAppTab`、`isTabRoute` | `layouts/AppTabs.vue`、`layouts/AppLayout.vue` |

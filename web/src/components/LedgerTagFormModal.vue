@@ -13,7 +13,6 @@ import {
   NForm,
   NFormItem,
   NInput,
-  NModal,
   useDialog,
   useMessage,
   type FormInst,
@@ -23,10 +22,13 @@ import {
 import { ledgerApi } from '@/api/ledger'
 import { submitConfig } from '@/api/idempotency'
 import type { FileObject, LedgerTag, LedgerTagWrite } from '@/api/generated'
+import FormSurface from '@/components/FormSurface.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { tagParentOptions } from '@/utils/ledger'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const props = withDefaults(
   defineProps<{
@@ -64,6 +66,22 @@ const rules: FormRules = {
   name: { required: true, message: '请输入标签名称', trigger: ['input', 'blur'] },
 }
 
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.name,
+  parent_id: form.parentId,
+  remark: form.remark,
+  image_ids: images.value.map((image) => image.id),
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close,
+})
+
 /**
  * 上级标签选项：第 3 层节点不能挂子标签，编辑时自身与自己的子孙也不能选（会成环）。
  * 不选上级就是一级标签。
@@ -92,6 +110,7 @@ function resetForm(): void {
   })
   images.value = props.tag ? [...props.tag.images] : []
   submitKey.reset()
+  markFormClean()
   formRef.value?.restoreValidation()
 }
 
@@ -140,6 +159,7 @@ async function handleSubmit(): Promise<void> {
       message.success('新增成功')
     }
     submitKey.reset()
+    markFormClean()
     emit('saved')
     close()
   } catch (error) {
@@ -178,14 +198,16 @@ function confirmDelete(): void {
 </script>
 
 <template>
-  <n-modal
+  <FormSurface
     :show="show"
-    preset="card"
-    draggable
+    storage-key="ledger-tag"
     :title="isEdit ? '编辑标签' : '新增标签'"
-    style="width: min(600px, calc(100vw - 24px))"
-    :mask-closable="false"
+    drawer-width="min(600px, 100vw)"
+    modal-width="min(600px, calc(100vw - 24px))"
     @update:show="close"
+    @close="requestClose"
+    @mask-click="requestClose"
+    @esc="requestClose"
   >
     <n-form ref="formRef" :model="form" :rules="rules" label-placement="top" size="small">
       <n-form-item label="名称" path="name">
@@ -227,10 +249,10 @@ function confirmDelete(): void {
             :loading="saving"
             :disabled="imagesUploading"
             @click="handleSubmit"
-            >保存</n-button
+            >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
           >
         </div>
       </div>
     </template>
-  </n-modal>
+  </FormSurface>
 </template>

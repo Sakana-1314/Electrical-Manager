@@ -12,7 +12,6 @@ import {
   NForm,
   NFormItem,
   NInput,
-  NModal,
   NSpin,
   NTag,
   useDialog,
@@ -29,6 +28,9 @@ import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
 import { buildHazardTypeTree } from '@/utils/hazard'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import FormSurface from '@/components/FormSurface.vue'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 const auth = useAuthStore()
 const message = useMessage()
@@ -52,6 +54,22 @@ const deleting = ref(false)
 const editing = ref<HazardType | null>(null)
 const formRef = ref<FormInst | null>(null)
 const form = ref({ major: '', minor: '' })
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  major: form.value.major,
+  minor: form.value.minor,
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    showModal.value = false
+  },
+})
 
 /** 树数据（每次由列表数据重新派生，避免组件往节点上写的 `$` 字段污染列表）。 */
 const treeData = computed(() => buildHazardTypeTree(items.value))
@@ -111,12 +129,14 @@ function openCreate(): void {
   editing.value = null
   form.value = { major: '', minor: '' }
   showModal.value = true
+  markFormClean()
 }
 
 function openEdit(row: HazardType): void {
   editing.value = row
   form.value = { major: row.major, minor: row.minor }
   showModal.value = true
+  markFormClean()
 }
 
 async function handleSave(): Promise<void> {
@@ -139,6 +159,7 @@ async function handleSave(): Promise<void> {
       message.success('新增成功')
     }
     showModal.value = false
+    markFormClean()
     await load()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '保存失败')
@@ -222,13 +243,16 @@ function confirmDelete(): void {
       </n-spin>
     </n-card>
 
-    <n-modal
-      v-model:show="showModal"
-      preset="card"
-      draggable
+    <FormSurface
+      :show="showModal"
+      storage-key="hazard-type"
       :title="editing ? '编辑隐患类型' : '新增隐患类型'"
-      style="width: min(520px, calc(100vw - 24px))"
-      :mask-closable="false"
+      drawer-width="min(520px, 100vw)"
+      modal-width="min(520px, calc(100vw - 24px))"
+      @update:show="showModal = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
     >
       <n-form ref="formRef" :model="form" :rules="rules" label-placement="top" size="small">
         <n-form-item label="大类" path="major">
@@ -253,12 +277,17 @@ function confirmDelete(): void {
             </n-button>
           </div>
           <div class="modal-footer-right">
-            <n-button @click="showModal = false">取消</n-button>
-            <n-button type="primary" :loading="saving" @click="handleSave">保存</n-button>
+            <n-button @click="requestClose">取消</n-button>
+            <n-button
+              type="primary"
+              :loading="saving"
+              @click="handleSave"
+              >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
+            >
           </div>
         </div>
       </template>
-    </n-modal>
+    </FormSurface>
   </div>
 </template>
 

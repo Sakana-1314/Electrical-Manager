@@ -213,7 +213,7 @@ function tabLabels(): string[] {
 /** 当前激活 tab 面板里各字段的表单标签（按 DOM 顺序）。 */
 function activePaneFieldLabels(): string[] {
   const panes = Array.from(
-    document.body.querySelectorAll<HTMLElement>('.n-card.n-modal .n-tab-pane'),
+    document.body.querySelectorAll<HTMLElement>('.form-surface-drawer .n-tab-pane'),
   )
   const pane = panes.find((item) => item.style.display !== 'none')
   if (!pane) return []
@@ -224,7 +224,7 @@ function activePaneFieldLabels(): string[] {
 
 /** 弹窗里被渲染成独立文本节点的尖括号（模板里写坏 `<` / `>` 会漏到界面上）。 */
 function strayAngleBrackets(): string[] {
-  const root = document.body.querySelector('.n-card.n-modal')
+  const root = document.body.querySelector('.form-surface-drawer')
   if (!root) return []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const found: string[] = []
@@ -245,7 +245,7 @@ async function clickTab(label: string) {
 }
 
 async function clickButton(label: string) {
-  const button = wrapper!.findAllComponents(NButton).find((item) => item.text().trim() === label)
+  const button = wrapper!.findAllComponents(NButton).find((item) => item.text().trim().startsWith(label))
   if (!button) throw new Error(`按钮「${label}」不存在`)
   await button.trigger('click')
   await flushPromises()
@@ -316,8 +316,8 @@ describe('申购计划详情弹窗的字段分组', () => {
 
     // 弹窗排版已统一（不再按该标记分叉行距），但关闭接线与 detailModalClose.spec.ts
     // 的清单仍依赖它；组件库改版把 attrs 挪走时这里会先失败。
-    const card = document.body.querySelector('.n-card.n-modal')
-    expect(card?.hasAttribute('data-detail-modal')).toBe(true)
+    const surface = document.body.querySelector('[data-detail-modal]')
+    expect(surface).not.toBeNull()
   })
 
   it('缺必填项时自动切回「物资信息」并提示，不调保存接口', async () => {

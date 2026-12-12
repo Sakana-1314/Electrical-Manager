@@ -12,6 +12,7 @@ import type {
 import { procurementApi } from '@/api/procurement'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
 import MaterialSelector from '@/components/MaterialSelector.vue'
 import PurchaseRecordHistoryDialog from '@/components/PurchaseRecordHistoryDialog.vue'
@@ -26,6 +27,7 @@ import {
 } from '@/constants/purchase'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
 import { useAuthStore } from '@/stores/auth'
 import {
   defaultPurchaseOrderNo,
@@ -155,16 +157,20 @@ onBeforeUnmount(() => {
  * 未保存修改的脏判定：与打开时的快照比对。用快照而不是 `watch(deep)`，
  * 避免回填表单时被 watcher 的刷新时序误判成用户改动。
  */
-const editBaseline = ref('')
-function editSnapshot(): string {
-  return JSON.stringify({
-    form: { ...form },
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(
+  () => ({
+    ...form,
     plan_date: createPlanDate.value,
     image_ids: images.value.map((image) => image.id),
-  })
-}
+  }),
+  { ignore: ['version'] },
+)
 function isEditDirty(): boolean {
-  return editBaseline.value !== '' && editSnapshot() !== editBaseline.value
+  return formDirty.value
 }
 
 function syncEditForm(row: PurchaseMaterial) {
@@ -192,7 +198,7 @@ function syncEditForm(row: PurchaseMaterial) {
   createPlanDate.value = dateToTimestamp(row.plan_date)
   // 每次打开都回到第一个 tab：上次停在「备注与附件」不该让这次也先看到它
   detailTab.value = 'material'
-  editBaseline.value = editSnapshot()
+  markFormClean()
   submitKey.reset()
 }
 
@@ -222,7 +228,7 @@ function resetCreateForm() {
   // 新建从第一个 tab 开始填
   detailTab.value = 'material'
   // 新建也要刷新脏基准：否则会拿上一条计划的基准去比，刚打开就判成「有未保存修改」
-  editBaseline.value = editSnapshot()
+  markFormClean()
   submitKey.reset()
 }
 
@@ -317,6 +323,7 @@ async function save() {
       message.success('申购计划已创建')
     }
     submitKey.reset()
+    markFormClean()
     closeDetail()
     emit('saved', created)
   } catch (e) {
@@ -456,15 +463,14 @@ function openHistoryRecord(record: PurchaseRecord) {
 </script>
 
 <template>
-  <n-modal
-    v-model:show="showModel"
-    preset="card"
-    draggable
-    data-detail-modal
+  <FormSurface
+    :show="showModel"
+    storage-key="purchase-plan-detail"
+    detail
     :title="editing ? '申购计划详情' : '新建申购计划'"
-    style="width: min(680px, calc(100vw - 24px))"
-    :mask-closable="false"
-    :close-on-esc="false"
+    drawer-width="min(760px, 100vw)"
+    modal-width="min(680px, calc(100vw - 24px))"
+    @update:show="showModel = $event"
     @mask-click="requestCloseDetail"
     @esc="requestCloseDetail"
     @close="handleCloseClick"
@@ -648,11 +654,11 @@ function openHistoryRecord(record: PurchaseRecord) {
             :loading="saving"
             :disabled="imagesUploading"
             @click="save"
-            >保存</n-button
+            >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
           ></n-space
         ></n-space
       ></template
-    ></n-modal
+    ></FormSurface
   >
   <n-modal
     v-model:show="showMove"

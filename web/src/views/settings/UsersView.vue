@@ -13,6 +13,9 @@ import { useProjectStore } from '@/stores/project'
 import { formatShanghaiTime } from '@/utils/time'
 import PinyinSelect from '@/components/PinyinSelect.vue'
 import PermissionMatrix from '@/components/PermissionMatrix.vue'
+import FormSurface from '@/components/FormSurface.vue'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
 // 权限位目录（GET /permissions）：系统管理 + 各功能读写，勾选后按位存进用户 permissions。
 const permissionOptions = ref<PermissionRead[]>([])
@@ -96,6 +99,25 @@ const form = reactive({
   permissions: [] as string[],
   password: '',
   version: 0,
+})
+
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  username: form.username,
+  display_name: form.display_name,
+  department_name: form.department_name,
+  permissions: [...form.permissions],
+  password: form.password,
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close: () => {
+    show.value = false
+  },
 })
 onMounted(() => {
   permissionApi
@@ -206,6 +228,7 @@ function open(row?: ManagedUser): void {
         },
   )
   show.value = true
+  markFormClean()
 }
 async function save() {
   if (!form.username.trim() || !form.display_name.trim() || (!editing.value && !form.password)) {
@@ -226,6 +249,7 @@ async function save() {
       await dictionaryApi.createUser({ ...payload, password: form.password })
     }
     message.success('保存成功')
+    markFormClean()
     show.value = false
     await load()
   } catch (e) {
@@ -367,13 +391,16 @@ function remove(row: ManagedUser) {
         :scroll-x="tableScrollX"
         :row-key="(r: ManagedUser) => r.id"
         :row-props="rowProps" /></n-card
-    ><n-modal
-      v-model:show="show"
-      preset="card"
-      draggable
-      class="user-edit-modal"
+    ><FormSurface
+      :show="show"
+      storage-key="user-edit"
       :title="editing ? '用户详情' : '新建用户'"
-      style="width: min(660px, calc(100vw - 32px))"
+      drawer-width="min(660px, 100vw)"
+      modal-width="min(660px, calc(100vw - 32px))"
+      @update:show="show = $event"
+      @close="requestClose"
+      @mask-click="requestClose"
+      @esc="requestClose"
       ><n-form size="small" :show-feedback="false"
         ><div class="form-grid">
           <n-form-item label="用户名" required
@@ -460,11 +487,13 @@ function remove(row: ManagedUser) {
               >合并账号</n-button
             ></n-space
           ><n-space justify="end"
-            ><n-button size="small" @click="show = false">取消</n-button
-            ><n-button size="small" type="primary" @click="save">保存</n-button></n-space
+            ><n-button size="small" @click="requestClose">取消</n-button
+            ><n-button size="small" type="primary" @click="save">{{
+              editing ? `保存修改（${changedFieldCount} 项）` : '保存'
+            }}</n-button></n-space
           ></n-space
         ></template
-      ></n-modal
+      ></FormSurface
     ><n-modal
       v-model:show="showMerge"
       preset="card"

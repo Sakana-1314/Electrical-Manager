@@ -6,11 +6,13 @@ import type { FileObject, PurchaseRecord, PurchaseRecordWrite } from '@/api/gene
 import { procurementApi } from '@/api/procurement'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import MaterialSelector from '@/components/MaterialSelector.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import { purchaseCategoryOptions } from '@/constants/purchase'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
 import { useAuthStore } from '@/stores/auth'
 import { dateToTimestamp, formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import PinyinSelect from '@/components/PinyinSelect.vue'
@@ -102,7 +104,6 @@ const reapplyForm = reactive({
   subitem_no: '',
   plan_remark: '',
 })
-const editBaseline = ref('')
 
 const showModel = computed({
   get: () => props.show,
@@ -156,9 +157,13 @@ function syncEditForm(value: PurchaseRecord) {
  * 未保存修改的脏判定：与打开时的快照比对（`watch(deep)` 会被 `syncEditForm` 回填的
  * 刷新时序误判成用户改动）。
  */
-function editSnapshot(): string {
-  return JSON.stringify({
-    form: { ...editForm },
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(
+  () => ({
+    ...editForm,
     plan_date: editPlanDate.value,
     purchase_date: editPurchaseDate.value,
     consolidation_date: editConsolidationDate.value,
@@ -166,11 +171,12 @@ function editSnapshot(): string {
     contract_sign_date: editContractSignDate.value,
     unit_price: editUnitPrice.value,
     image_ids: editImages.value.map((image) => image.id),
-  })
-}
+  }),
+  { ignore: ['version'] },
+)
 
 function isEditDirty(): boolean {
-  return editBaseline.value !== '' && editSnapshot() !== editBaseline.value
+  return formDirty.value
 }
 
 function openRecord(value: PurchaseRecord) {
@@ -178,12 +184,12 @@ function openRecord(value: PurchaseRecord) {
   syncEditForm(value)
   // 每次打开都回到第一个 tab：上次停在「备注与附件」不该让这次也先看到它
   activeTab.value = 'material'
-  editBaseline.value = editSnapshot()
+  markFormClean()
 }
 
 function resetState() {
   editing.value = null
-  editBaseline.value = ''
+  markFormClean()
   showReapply.value = false
 }
 
@@ -389,6 +395,7 @@ async function saveEditRecord() {
       submitConfig(submitKey.current()),
     )
     submitKey.reset()
+    markFormClean()
     message.success('申购记录已保存')
     emit('saved')
     closeModal()
@@ -401,15 +408,14 @@ async function saveEditRecord() {
 </script>
 
 <template>
-  <n-modal
-    v-model:show="showModel"
-    preset="card"
-    draggable
-    data-detail-modal
+  <FormSurface
+    :show="showModel"
+    storage-key="form-purchase-record"
+    detail
     title="申购记录详情"
-    style="width: 760px; max-width: calc(100vw - 32px)"
-    :mask-closable="false"
-    :close-on-esc="false"
+    drawer-width="min(820px, 100vw)"
+    modal-width="min(760px, calc(100vw - 32px))"
+    @update:show="showModel = $event"
     @mask-click="requestClose"
     @esc="requestClose"
     @close="handleCloseClick"
@@ -639,12 +645,12 @@ async function saveEditRecord() {
             :disabled="editImagesUploading"
             @click="saveEditRecord"
           >
-            保存
+            {{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}
           </n-button>
         </n-space>
       </n-space>
     </template>
-  </n-modal>
+  </FormSurface>
   <n-modal
     v-model:show="showReapply"
     preset="card"

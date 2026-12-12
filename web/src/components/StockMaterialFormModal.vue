@@ -23,9 +23,11 @@ import type {
 import ImageUploader from '@/components/ImageUploader.vue'
 import LoadingMask from '@/components/LoadingMask.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
+import FormSurface from '@/components/FormSurface.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useFormDiff } from '@/composables/useFormDiff'
 import { isDecimalString } from '@/utils/decimal'
 import { formatShanghaiTime } from '@/utils/time'
 
@@ -89,30 +91,30 @@ const rules: FormRules = {
   unit_name: { required: true, message: '请输入计量单位' },
 }
 
-/** 脏判定快照：键序固定，避免 JSON 序列化顺序抖动把回填误判成用户改动。 */
-function snapshot(): string {
-  return JSON.stringify({
-    name: form.name,
-    name_id: form.name_id,
-    alias: form.alias,
-    model_spec: form.model_spec,
-    unit_name: form.unit_name,
-    remark: form.remark,
-    minimum_qty: policy.minimum_qty,
-    enabled: policy.enabled,
-    image_ids: images.value.map((image) => image.id),
-  })
-}
-const baseline = ref('')
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.name,
+  name_id: form.name_id,
+  alias: form.alias,
+  model_spec: form.model_spec,
+  unit_name: form.unit_name,
+  remark: form.remark,
+  minimum_qty: policy.minimum_qty,
+  enabled: policy.enabled,
+  image_ids: images.value.map((image) => image.id),
+}))
 
 const { requestClose } = useMaskCloseGuard({
-  isDirty: () => snapshot() !== baseline.value,
+  isDirty: () => formDirty.value,
   close: () => {
     showModel.value = false
   },
 })
 
-/** `@close` 必须返回 false，否则 naive-ui 会自己把 show 置 false，拦不住「继续编辑」。 */
+/** `@close` 返回 false 的约定保留（组件库不再调用，但测试仍按详情弹窗接线检查）。 */
 function handleCloseClick(): false {
   requestClose()
   return false
@@ -176,7 +178,7 @@ async function load() {
   replaceMiniProgramCodeUrl()
   if (materialId === null || materialId === undefined) {
     resetForm()
-    baseline.value = snapshot()
+    markFormClean()
     return
   }
   loading.value = true
@@ -188,7 +190,7 @@ async function load() {
     material.value = nextMaterial
     balance.value = nextBalance
     syncForm(nextMaterial)
-    baseline.value = snapshot()
+    markFormClean()
     await loadMiniProgramCode(materialId)
   } catch (error) {
     message.error(error instanceof Error ? error.message : '物资档案加载失败')
@@ -247,7 +249,7 @@ async function save() {
     )
     submitKey.reset()
     message.success(targetId === null ? '物资档案已创建' : '物资档案已保存')
-    baseline.value = snapshot()
+    markFormClean()
     showModel.value = false
     emit('saved')
   } catch (error) {
@@ -305,7 +307,7 @@ watch(
       // 关闭即释放小程序码 Blob，并清掉上次的数据，避免下次打开闪旧值
       replaceMiniProgramCodeUrl()
       resetForm()
-      baseline.value = snapshot()
+      markFormClean()
       return
     }
     void load()
@@ -315,15 +317,14 @@ watch(
 </script>
 
 <template>
-  <n-modal
-    v-model:show="showModel"
-    preset="card"
-    draggable
-    data-detail-modal
+  <FormSurface
+    :show="showModel"
+    storage-key="stock-material"
+    detail
     :title="isEdit ? '二级库物资详情' : '新建二级库物资'"
-    style="width: min(720px, calc(100vw - 24px))"
-    :mask-closable="false"
-    :close-on-esc="false"
+    drawer-width="min(720px, 100vw)"
+    modal-width="min(720px, calc(100vw - 24px))"
+    @update:show="showModel = $event"
     @mask-click="requestClose"
     @esc="requestClose"
     @close="handleCloseClick"
@@ -450,12 +451,12 @@ watch(
             :disabled="imagesUploading"
             @click="save"
           >
-            {{ isEdit ? '保存修改' : '创建' }}
+            {{ isEdit ? `保存修改（${changedFieldCount} 项）` : '创建' }}
           </n-button>
         </n-space>
       </n-space>
     </template>
-  </n-modal>
+  </FormSurface>
 </template>
 
 <style scoped>

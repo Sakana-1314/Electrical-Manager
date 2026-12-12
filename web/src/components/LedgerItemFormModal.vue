@@ -15,7 +15,6 @@ import {
   NGridItem,
   NInput,
   NInputNumber,
-  NModal,
   useDialog,
   useMessage,
   type FormInst,
@@ -25,8 +24,11 @@ import {
 import { ledgerApi } from '@/api/ledger'
 import { submitConfig } from '@/api/idempotency'
 import type { FileObject, LedgerItem, LedgerItemWrite, LedgerTag } from '@/api/generated'
+import FormSurface from '@/components/FormSurface.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import { tagSelectOptions } from '@/utils/ledger'
+import { useFormDiff } from '@/composables/useFormDiff'
+import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
 
@@ -72,6 +74,27 @@ const rules: FormRules = {
   usage: { required: true, message: '请输入用途', trigger: ['input', 'blur'] },
 }
 
+const {
+  changedCount: changedFieldCount,
+  isDirty: formDirty,
+  markClean: markFormClean,
+} = useFormDiff(() => ({
+  name: form.name,
+  model_spec: form.modelSpec,
+  subitem_no: form.subitemNo,
+  quantity: form.quantity,
+  unit_name: form.unitName,
+  usage: form.usage,
+  tag_ids: [...form.tagIds],
+  remark: form.remark,
+  image_ids: images.value.map((image) => image.id),
+}))
+
+const { requestClose } = useMaskCloseGuard({
+  isDirty: () => formDirty.value,
+  close,
+})
+
 /** 标签选择器选项：与标签树同构，任意层级都能选中。 */
 const tagOptions = computed<TreeSelectOption[]>(
   () => tagSelectOptions(tags.value) as unknown as TreeSelectOption[],
@@ -90,6 +113,7 @@ function resetForm(): void {
   })
   images.value = []
   submitKey.reset()
+  markFormClean()
   formRef.value?.restoreValidation()
 }
 
@@ -115,6 +139,7 @@ async function prepare(): Promise<void> {
     if (isEdit.value && props.itemId !== null) {
       applyDetail(await ledgerApi.item(props.itemId))
     }
+    markFormClean()
   } catch (error) {
     message.error(error instanceof Error ? error.message : '加载台账信息失败')
   } finally {
@@ -171,6 +196,7 @@ async function handleSubmit(): Promise<void> {
       message.success('新增成功')
     }
     submitKey.reset()
+    markFormClean()
     emit('saved')
     close()
   } catch (error) {
@@ -210,14 +236,16 @@ function confirmDelete(): void {
 </script>
 
 <template>
-  <n-modal
+  <FormSurface
     :show="show"
-    preset="card"
-    draggable
+    storage-key="ledger-item"
     :title="isEdit ? '编辑台账' : '新增台账'"
-    style="width: min(720px, calc(100vw - 24px))"
-    :mask-closable="false"
+    drawer-width="min(720px, 100vw)"
+    modal-width="min(720px, calc(100vw - 24px))"
     @update:show="close"
+    @close="requestClose"
+    @mask-click="requestClose"
+    @esc="requestClose"
   >
     <n-form
       ref="formRef"
@@ -318,12 +346,12 @@ function confirmDelete(): void {
             :loading="saving"
             :disabled="imagesUploading"
             @click="handleSubmit"
-            >保存</n-button
+            >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
           >
         </div>
       </div>
     </template>
-  </n-modal>
+  </FormSurface>
 </template>
 
 <style scoped>
