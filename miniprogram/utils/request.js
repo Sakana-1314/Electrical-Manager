@@ -13,19 +13,16 @@ const errorMessageKeys = {
 let refreshPromise = null;
 
 // 弱网策略，与 Web 端 `web/src/api/retry.ts` 同一套参数：
-// 单次 30s（小程序默认 60s 一次等太久）、最多 3 次尝试、指数退避 + 抖动，最坏约 92s。
+// 单次 30s、最多 6 次尝试（首次 + 5 次重试）、600ms 起每次 ×1.5，只重试网络类失败。
 const REQUEST_TIMEOUT_MS = 30000;
 /** 图片上传包体大又不自动重放，单次给足时间（微信默认 60s）。 */
 const UPLOAD_TIMEOUT_MS = 120000;
-const MAX_ATTEMPTS = 3;
-/** 无副作用、可安全重放的方法。 */
-const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS'];
-/** 服务端尚未受理的失败：连接超时 / 限流 / 网关与上游抖动。 */
-const RETRYABLE_STATUS = [408, 429, 500, 502, 503, 504];
+const MAX_ATTEMPTS = 6;
+/** 服务端尚未受理的网络类失败：连接超时 / 网关与上游抖动。429 / 500 不重试。 */
+const RETRYABLE_STATUS = [408, 502, 503, 504];
 const BASE_DELAY_MS = 600;
-const DELAY_FACTOR = 3;
-const MAX_DELAY_MS = 6000;
-const JITTER_RATIO = 0.3;
+const DELAY_FACTOR = 1.5;
+const MAX_DELAY_MS = 5000;
 
 /** 写请求的幂等键：一次逻辑请求一个，自动重试沿用同一个（服务端按键去重）。 */
 function idempotencyKeyFor(options) {
@@ -35,16 +32,14 @@ function idempotencyKeyFor(options) {
   return options._idempotencyKey;
 }
 
-/** 可重放 = 方法无副作用或业务显式声明幂等（`retry: true`），且未被显式关闭。 */
-function isReplayable(options, method) {
-  if (options.retry === false) return false;
-  return options.retry === true || IDEMPOTENT_METHODS.indexOf(method) >= 0;
+/** 可重放 = 未被显式关闭（写请求带幂等键，服务端按键去重）。 */
+function isReplayable(options) {
+  return options.retry !== false;
 }
 
-/** 第 n 次尝试失败后的等待时长（n 从 1 起）：退避 + 抖动，避免并发请求同时复活又打满弱网。 */
+/** 第 n 次重试前的等待时长（n 从 1 起）：600ms × 1.5^(n-1)，单次上限 5s。 */
 function retryDelayMs(attempt) {
-  const backoff = Math.min(BASE_DELAY_MS * Math.pow(DELAY_FACTOR, attempt - 1), MAX_DELAY_MS);
-  return Math.round(backoff * (1 + Math.random() * JITTER_RATIO));
+  return Math.round(Math.min(BASE_DELAY_MS * Math.pow(DELAY_FACTOR, attempt - 1), MAX_DELAY_MS));
 }
 
 function clearAuthStorage() {
@@ -138,10 +133,13 @@ function requestOnce(options) {
     function retryIfPossible(response) {
       const attemptsMade = options._attempt || 0;
       if (attemptsMade + 1 >= MAX_ATTEMPTS) return false;
-      if (!isReplayable(options, method)) return false;
+      if (!isReplayable(options)) return false;
       // 有响应时只看状态码；没有响应（fail 回调）即连接层失败，值得换条连接再试。
       if (response && RETRYABLE_STATUS.indexOf(response.statusCode) < 0) return false;
       options._attempt = attemptsMade + 1;
+      if (options._attempt >= 2) {
+        wx.showToast({ title: '网络不稳定，正在重试', icon: 'none', duration: 1200 });
+      }
       setTimeout(doRequest, retryDelayMs(options._attempt));
       return true;
     }

@@ -41,6 +41,8 @@ export const fileApi = {
     return apiClient
       .post<FileObject>('/files/images', form, {
         signal,
+        // 上传不自动重放：大文件重传成本高，且 multipart 不参与服务端幂等。
+        retry: false,
         // 30 分钟：大图 + 慢上行不能按全局 30s 判定失败（见 IMAGE_UPLOAD_TIMEOUT_MS）
         timeout: IMAGE_UPLOAD_TIMEOUT_MS,
         onUploadProgress: (event) => {

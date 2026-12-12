@@ -14,7 +14,10 @@ export const secondaryWarehouseApi = {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient
-      .post<ExcelImportJob>('/secondary-warehouse/import', formData, { timeout: 120_000 })
+      .post<ExcelImportJob>('/secondary-warehouse/import', formData, {
+        retry: false,
+        timeout: 120_000,
+      })
       .then((r) => r.data)
   },
   importJob: (jobId: number) =>

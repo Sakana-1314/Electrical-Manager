@@ -28,7 +28,10 @@ export const huaXingInventoryApi = {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient
-      .post<ExcelImportJob>('/huaxing-inventory/import', formData, { timeout: 120_000 })
+      .post<ExcelImportJob>('/huaxing-inventory/import', formData, {
+        retry: false,
+        timeout: 120_000,
+      })
       .then((r) => r.data)
   },
   importJob: (jobId: number) =>

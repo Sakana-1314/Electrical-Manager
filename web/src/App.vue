@@ -6,6 +6,7 @@ import { useThemeStore } from '@/stores/theme'
 import { useAuthStore } from '@/stores/auth'
 import { loadNaiveDarkTheme, naiveDarkTheme } from '@/utils/naiveDarkTheme'
 import RouteProgress from '@/components/RouteProgress.vue'
+import NetworkRetryAlert from '@/components/NetworkRetryAlert.vue'
 
 const theme = useThemeStore()
 const auth = useAuthStore()
@@ -35,6 +36,7 @@ const overrides = computed(() => themeOverrides(theme.isDark ? 'dark' : 'light')
   >
     <n-loading-bar-provider>
       <RouteProgress />
+      <NetworkRetryAlert />
       <n-dialog-provider>
         <n-notification-provider>
           <n-message-provider>
