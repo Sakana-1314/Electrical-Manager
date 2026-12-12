@@ -12,7 +12,6 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/dictionary"
@@ -101,20 +100,19 @@ func login(c *web.Ctx) error {
 			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context))
 		return apperr.New("TOO_MANY_LOGIN_ATTEMPTS", "登录失败次数过多，请稍后再试").WithStatus(429)
 	}
-	var u model.User
-	ok, err := c.DB.Find(&u, "SELECT "+model.ColsUser+" FROM app_user WHERE username = ?", data.Username)
+	u, err := dictionary.FindByUsername(c.DB, data.Username)
 	if err != nil {
 		return err
 	}
 	valid := false
-	if ok && u.PasswordHash != "" {
+	if u != nil && u.PasswordHash != "" {
 		valid = security.VerifyPassword(data.Password, u.PasswordHash)
 	} else {
 		// 用户不存在或小程序来源用户没有密码：用同 Argon2 参数的假哈希走一次等价开销的校验，
 		// 让两种情况与「密码错误」在耗时上不可区分。
 		_ = security.VerifyPassword(data.Password, security.DummyPasswordHash())
 	}
-	if !valid {
+	if !valid || u == nil {
 		locked := auth.LoginLimiter.RecordFailure(ctx, key, maxAttempts, lock)
 		slog.Warn("login failed",
 			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context),
@@ -122,10 +120,10 @@ func login(c *web.Ctx) error {
 		return apperr.New("INVALID_CREDENTIALS", "用户名或密码错误").WithStatus(401)
 	}
 	auth.LoginLimiter.Reset(ctx, key)
-	if err := auth.MarkLastUsed(c.DB, &u); err != nil {
+	if err := auth.MarkLastUsed(c.DB, u); err != nil {
 		return err
 	}
-	read := schema.NewUserRead(&u)
+	read := schema.NewUserRead(u)
 	return c.OK(schema.LoginResponse{
 		AccessToken:  security.CreateAccessToken(u.ID),
 		RefreshToken: security.CreateRefreshToken(u.ID, u.Version),

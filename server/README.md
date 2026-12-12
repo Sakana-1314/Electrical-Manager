@@ -132,6 +132,7 @@ go run ./cmd/server
 gofmt -l .                    # 应无输出
 go vet ./...
 go test ./...                 # 单元测试 + 契约 / 文档一致性校验
+go test ./internal/archtest   # 模块边界：API 层零 SQL、service 只访问本模块拥有的表
 tools/run_contract_tests.sh   # 黑盒契约测试：重建本地 PostgreSQL 测试库、启动服务、运行 tests/
 ```
 

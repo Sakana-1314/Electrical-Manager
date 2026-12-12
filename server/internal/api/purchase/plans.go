@@ -511,20 +511,8 @@ func linkStockMaterial(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := apperr.ValidateVersion(data.Version, item.Version); err != nil {
-		return err
-	}
-	stock, err := material.ValidateStockLink(c.DB, &data.StockMaterialID)
+	item, err = material.LinkStockMaterial(c.DB, item, data.StockMaterialID, data.Version)
 	if err != nil {
-		return err
-	}
-	stockID := data.StockMaterialID
-	item.StockMaterialID = &stockID
-	item.StockMaterial = stock
-	item.Version++
-	item.UpdatedAt = common.UTCNow()
-	if _, err := c.DB.Exec("UPDATE purchase_material SET stock_material_id = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		item.StockMaterialID, item.Version, item.UpdatedAt, item.ID, item.ProjectID); err != nil {
 		return err
 	}
 	bumpPurchaseOptions(c)

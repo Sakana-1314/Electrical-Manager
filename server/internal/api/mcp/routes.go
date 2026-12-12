@@ -28,8 +28,8 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/openapi"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/project"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
@@ -387,12 +387,11 @@ func systemWhoami(c *gin.Context, ident *identity) (map[string]any, error) {
 	if ident.ProjectID != nil {
 		s := db.NewSession(c.Request.Context())
 		defer s.Close()
-		var p model.Project
-		ok, err := s.Find(&p, "SELECT "+model.ColsProject+" FROM project WHERE id = ?", *ident.ProjectID)
+		p, err := project.Get(s, *ident.ProjectID)
 		if err != nil {
 			return nil, err
 		}
-		if ok {
+		if p != nil {
 			payload["project_name"] = p.Name
 		}
 	}
