@@ -6,12 +6,15 @@
 package settings
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/webhook"
@@ -32,12 +35,21 @@ func Register(r *web.Router) {
 	}
 }
 
+const advancedSettingsScope = "platform:advanced-settings"
+
 func getAdvancedSettings(c *web.Ctx) error {
-	setting, err := appsettings.Get(c.DB)
+	out, err := cache.GetOrLoad(c.Std(), advancedSettingsScope, 5*time.Minute,
+		func(context.Context) (schema.AdvancedSettingsRead, error) {
+			setting, err := appsettings.Get(c.DB)
+			if err != nil {
+				return schema.AdvancedSettingsRead{}, err
+			}
+			return appsettings.Read(setting), nil
+		})
 	if err != nil {
 		return err
 	}
-	return c.OK(appsettings.Read(setting))
+	return c.OK(out)
 }
 
 func updateAdvancedSettings(c *web.Ctx) error {
@@ -51,6 +63,7 @@ func updateAdvancedSettings(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	cache.BumpAfterCommit(c.DB, advancedSettingsScope)
 	return c.OK(appsettings.Read(setting))
 }
 

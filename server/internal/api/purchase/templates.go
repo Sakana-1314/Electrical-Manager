@@ -1,6 +1,11 @@
 package purchase
 
 import (
+	"context"
+	"strconv"
+	"time"
+
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/plantemplate"
@@ -37,13 +42,21 @@ func listTemplates(c *web.Ctx) error {
 }
 
 func templateFilterOptions(c *web.Ctx) error {
-	persons, responsibles, categories, err := plantemplate.FilterOptions(c.DB)
+	scope := cache.Scope("purchase", "template-options", strconv.FormatInt(c.ProjectID, 10))
+	out, err := cache.GetOrLoadVersioned(c.Std(), scope, purchaseOptionsVersion(c), 5*time.Minute,
+		func(context.Context) (schema.PurchasePlanTemplateFilterOptions, error) {
+			persons, responsibles, categories, err := plantemplate.FilterOptions(c.DB)
+			if err != nil {
+				return schema.PurchasePlanTemplateFilterOptions{}, err
+			}
+			return schema.PurchasePlanTemplateFilterOptions{
+				ActualDemandPersons: persons, PurchaseResponsibles: responsibles, Categories: categories,
+			}, nil
+		})
 	if err != nil {
 		return err
 	}
-	return c.OK(schema.PurchasePlanTemplateFilterOptions{
-		ActualDemandPersons: persons, PurchaseResponsibles: responsibles, Categories: categories,
-	})
+	return c.OK(out)
 }
 
 func createTemplate(c *web.Ctx) error {
@@ -57,6 +70,7 @@ func createTemplate(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.Created(plantemplate.TemplateRead(t))
 }
 
@@ -88,6 +102,7 @@ func updateTemplate(c *web.Ctx) error {
 	if t, err = plantemplate.UpdateTemplate(c.DB, t, data); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.OK(plantemplate.TemplateRead(t))
 }
 
@@ -105,6 +120,7 @@ func deleteTemplate(c *web.Ctx) error {
 	if err := plantemplate.DeleteTemplate(c.DB, t, ifMatch); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.NoContent()
 }
 
@@ -123,6 +139,7 @@ func generatePurchasePlan(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	out, err := material.PurchaseRead(c.DB, item, nil)
 	if err != nil {
 		return err

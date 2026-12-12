@@ -4,7 +4,10 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strconv"
+	"time"
 
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
@@ -84,22 +87,30 @@ func listPurchaseRecords(c *web.Ctx) error {
 }
 
 func purchaseRecordFilterOptions(c *web.Ctx) error {
-	persons, responsibles, subitems, categories, err := purchaserequest.PurchaseRecordFilterOptions(c.DB)
+	scope := cache.Scope("purchase", "record-options", strconv.FormatInt(c.ProjectID, 10))
+	out, err := cache.GetOrLoadVersioned(c.Std(), scope, purchaseOptionsVersion(c), 5*time.Minute,
+		func(context.Context) (schema.PurchaseRecordFilterOptions, error) {
+			persons, responsibles, subitems, categories, err := purchaserequest.PurchaseRecordFilterOptions(c.DB)
+			if err != nil {
+				return schema.PurchaseRecordFilterOptions{}, err
+			}
+			salespersons, err := purchaserequest.PurchaseSalespersonOptions(c.DB)
+			if err != nil {
+				return schema.PurchaseRecordFilterOptions{}, err
+			}
+			statuses, err := purchaserequest.PurchaseStatusOptions(c.DB)
+			if err != nil {
+				return schema.PurchaseRecordFilterOptions{}, err
+			}
+			return schema.PurchaseRecordFilterOptions{
+				ActualDemandPersons: persons, PurchaseResponsibles: responsibles, SubitemNos: subitems,
+				Categories: categories, Salespersons: salespersons, Statuses: statuses,
+			}, nil
+		})
 	if err != nil {
 		return err
 	}
-	salespersons, err := purchaserequest.PurchaseSalespersonOptions(c.DB)
-	if err != nil {
-		return err
-	}
-	statuses, err := purchaserequest.PurchaseStatusOptions(c.DB)
-	if err != nil {
-		return err
-	}
-	return c.OK(schema.PurchaseRecordFilterOptions{
-		ActualDemandPersons: persons, PurchaseResponsibles: responsibles, SubitemNos: subitems,
-		Categories: categories, Salespersons: salespersons, Statuses: statuses,
-	})
+	return c.OK(out)
 }
 
 // exportPurchaseRecordResults 查询结果导出（含图片，耗时较长）：202 秒回任务，渲染在后台异步执行。
@@ -204,6 +215,7 @@ func batchEditPurchaseRecords(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
@@ -235,6 +247,7 @@ func restorePurchaseRecordToPlan(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	out, err := material.PurchaseRead(c.DB, item, nil)
 	if err != nil {
 		return err
@@ -257,5 +270,6 @@ func editPurchaseRecord(c *web.Ctx) error {
 	if line, err = purchaserequest.UpdatePurchaseRecord(c.DB, line, data); err != nil {
 		return err
 	}
+	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordRead(line))
 }
