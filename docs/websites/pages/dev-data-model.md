@@ -134,7 +134,7 @@ erDiagram
 | `is_default` | `BOOLEAN` | 唯一默认项目：小程序 / MCP 未指定项目时兜底 |
 | `remark` | `VARCHAR(500)` | 备注 |
 
-项目没有编码字段：标识一律用自增 `id`（`X-Project-Id` 请求头、小程序 / MCP 链接的 `project_id` 参数都是它），
+项目没有编码字段：标识一律用自增 `id`（申购接口的 `?project_id=` 查询参数、小程序 / MCP 链接的 `project_id` 都是它），
 人读的部分只有名称，因此名称不能重复（`uq_project_name`）。
 
 默认项目不能停用、不能删除，也不能直接取消默认（把别的项目设为默认即可）；项目下已有申购数据时不能删除，只能停用。
@@ -179,12 +179,12 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    H["请求头 X-Project-Id"] --> P["申购接口：缺失即 400 PROJECT_REQUIRED"]
+    H["查询参数 ?project_id="] --> P["申购接口：缺失即 400 PROJECT_REQUIRED"]
     M["小程序：申购接口缺失时落默认项目"] --> D["默认项目 is_default"]
     MCP["MCP：申购操作请求头优先，缺省用默认项目"] --> D
     ANON["匿名分享页：按 share_link.project_id"] --> R["读取时切到该分享所属项目"]
     JOB["导入 / 导出后台任务：按任务行的 project_id"] --> R
-    G["仓库 / 隐患 / 台账 / 工作接口"] --> ALL["不读取项目头，直接读写全局数据"]
+    G["仓库 / 隐患 / 台账 / 工作接口"] --> ALL["不读取项目参数，直接读写全局数据"]
 ```
 
 </TabsContent>

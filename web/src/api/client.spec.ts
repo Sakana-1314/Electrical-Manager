@@ -2,7 +2,7 @@ import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from 'ax
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { apiClient } from './client'
 
-describe('apiClient 的当前项目请求头', () => {
+describe('apiClient 的当前申购项目查询参数', () => {
   const originalAdapter = apiClient.defaults.adapter
 
   beforeEach(() => {
@@ -14,11 +14,11 @@ describe('apiClient 的当前项目请求头', () => {
     localStorage.clear()
   })
 
-  /** 替换适配器，记录每次请求实际带上的请求头。 */
-  function captureHeaders(): Array<Record<string, unknown>> {
-    const headers: Array<Record<string, unknown>> = []
+  /** 替换适配器，记录每次请求实际带上的参数与请求头。 */
+  function captureRequests(): InternalAxiosRequestConfig[] {
+    const requests: InternalAxiosRequestConfig[] = []
     const adapter: AxiosAdapter = (config: InternalAxiosRequestConfig) => {
-      headers.push(config.headers as Record<string, unknown>)
+      requests.push(config)
       return Promise.resolve({
         data: { ok: true },
         status: 200,
@@ -28,32 +28,43 @@ describe('apiClient 的当前项目请求头', () => {
       } as AxiosResponse)
     }
     apiClient.defaults.adapter = adapter
-    return headers
+    return requests
   }
 
-  it('localStorage 有 current_project_id 时注入 X-Project-Id', async () => {
+  it('申购接口在 localStorage 有 current_project_id 时注入 ?project_id=', async () => {
     localStorage.setItem('current_project_id', '5')
-    const headers = captureHeaders()
+    const requests = captureRequests()
+
+    await apiClient.get('/purchase-materials')
+
+    expect(requests[0].params).toMatchObject({ project_id: '5' })
+    expect(requests[0].headers['X-Project-Id']).toBeUndefined()
+  })
+
+  it('全局接口不带 project_id，也不带旧项目头', async () => {
+    localStorage.setItem('current_project_id', '5')
+    const requests = captureRequests()
 
     await apiClient.get('/inventory/balances')
 
-    expect(headers[0]['X-Project-Id']).toBe('5')
+    expect(requests[0].params?.project_id).toBeUndefined()
+    expect(requests[0].headers['X-Project-Id']).toBeUndefined()
   })
 
-  it('未选择项目时不带 X-Project-Id（由后端按 PROJECT_REQUIRED 拒绝）', async () => {
-    const headers = captureHeaders()
+  it('未选择项目时申购接口不带 project_id（由后端按 PROJECT_REQUIRED 拒绝）', async () => {
+    const requests = captureRequests()
 
-    await apiClient.get('/inventory/balances')
+    await apiClient.get('/purchase-materials')
 
-    expect(headers[0]['X-Project-Id']).toBeUndefined()
+    expect(requests[0].params?.project_id).toBeUndefined()
   })
 
-  it('项目列表请求同样按本地记录携带（服务端不要求，行为保持一致）', async () => {
+  it('请求已有的 project_id 不被本地当前项目覆盖', async () => {
     localStorage.setItem('current_project_id', '12')
-    const headers = captureHeaders()
+    const requests = captureRequests()
 
-    await apiClient.get('/projects')
+    await apiClient.get('/purchase-materials', { params: { project_id: 3 } })
 
-    expect(headers[0]['X-Project-Id']).toBe('12')
+    expect(requests[0].params?.project_id).toBe(3)
   })
 })

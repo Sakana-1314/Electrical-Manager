@@ -1,5 +1,5 @@
 // Package middleware 对应原 core/middleware.py：真实 IP、请求上下文（request_id、耗时头、访问日志）、
-// Referer 优先的 CORS、X-Project-Id 解析。
+// Referer 优先的 CORS、真实 IP、请求上下文与 panic 兜底。
 package middleware
 
 import (

@@ -798,9 +798,9 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
 {
   const requestScript = read('utils/request.js');
   for (const snippet of [
-    "const headers = withProjectHeader({",
-    "const header = withProjectHeader({",
-    "headers['X-Project-Id']",
+    'withProjectQuery(options.url)',
+    'withProjectQuery(url)',
+    'project_id=',
     'recoverCurrentProject',
     '_projectRetried',
   ]) {

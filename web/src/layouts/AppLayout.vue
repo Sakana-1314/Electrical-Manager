@@ -6,11 +6,14 @@ import { MenuOutline } from '@vicons/ionicons5'
 import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { buildMainMenu } from '@/layouts/mainMenu'
+import { buildAdminMenu } from '@/layouts/adminMenu'
 import AppTabs from '@/layouts/AppTabs.vue'
 import UserMenu from '@/layouts/UserMenu.vue'
 import { LOGO_MARK_URL } from '@/constants/branding'
 import { isTabRoute, MAX_APP_TABS, useAppTabs } from '@/composables/useAppTabs'
 import { accordionExpandedKeys, groupKeyForRoute } from '@/layouts/menuAccordion'
+
+const props = withDefaults(defineProps<{ admin?: boolean }>(), { admin: false })
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -30,15 +33,18 @@ function isTabPage(current: RouteLocationNormalizedLoaded): boolean {
 }
 
 /**
- * 导航项在 `layouts/mainMenu.ts` 里拼装（纯逻辑，有单测）：
- * 一级项按权限位过滤，系统管理按 system:admin 权限显示。
+ * 导航项在 `layouts/mainMenu.ts` / `layouts/adminMenu.ts` 里拼装（纯逻辑）：
+ * 业务端按权限位过滤一级项；管理端使用固定的系统管理菜单。
  */
 const menuOptions = computed<MenuOption[]>(() =>
-  buildMainMenu({
-    can: (permission) => auth.can(permission),
-    onNavigate: closeDrawer,
-  }),
+  props.admin
+    ? buildAdminMenu({ onNavigate: closeDrawer })
+    : buildMainMenu({
+        can: (permission) => auth.can(permission),
+        onNavigate: closeDrawer,
+      }),
 )
+const brandTitle = computed(() => (props.admin ? '管理控制台' : 'HXNI 电气无忧'))
 
 /**
  * 折叠分组做成手风琴：左侧菜单同时只展开一个分组。
@@ -82,7 +88,7 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
     >
       <div class="brand" :class="{ compact: collapsed }">
         <img class="brand-mark" :src="LOGO_MARK_URL" alt="系统 Logo" />
-        <span v-if="!collapsed">HXNI 电气无忧</span>
+        <span v-if="!collapsed">{{ brandTitle }}</span>
       </div>
       <n-menu
         class="sider-menu"
@@ -97,7 +103,7 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
       />
       <!-- 用户菜单固定在侧栏左下角：外观（自动 / 浅色 / 深色）+ 项目切换 + 退出登录 -->
       <div class="sider-user">
-        <UserMenu :collapsed="collapsed" />
+        <UserMenu :collapsed="collapsed" :show-project="!admin" />
       </div>
     </n-layout-sider>
     <n-layout>
@@ -151,7 +157,7 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
   >
     <div class="drawer-brand">
       <img class="brand-mark" :src="LOGO_MARK_URL" alt="系统 Logo" />
-      <span>HXNI 电气无忧</span>
+      <span>{{ brandTitle }}</span>
     </div>
     <n-menu
       class="drawer-menu"
@@ -164,7 +170,7 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
     />
     <div class="drawer-user">
       <!-- 抽屉内的下拉浮层挂在 body 上，必须显式高于抽屉（2000），否则会被抽屉与遮罩压住 -->
-      <UserMenu :z-index="2001" />
+      <UserMenu :z-index="2001" :show-project="!admin" />
     </div>
   </n-drawer>
 </template>

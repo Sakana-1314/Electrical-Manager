@@ -74,7 +74,7 @@ web/src/
 ├── index.html              含两段入口脚本：首屏预置界面外观（读 theme.mode → html[data-theme] + color-scheme）、演示站深链回退
 ├── api/client.ts           axios 实例、拦截器、AppError
 ├── layouts/AppLayout.vue   业务布局：顶部标签栏（即导航条）+ 侧边菜单/移动端抽屉 + 左下角用户菜单
-├── layouts/AdminLayout.vue 管理端布局（`/admin`）：系统管理侧栏 / 移动抽屉 + 返回业务系统，不渲染顶部标签栏
+├── layouts/adminMenu.ts     管理端侧栏菜单：用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统（纯逻辑）
 ├── layouts/AppTabs.vue     顶部标签栏：等宽标签切换 / 关闭 / 中键关闭，非标签页补不可关闭的当前页签
 ├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 项目切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
@@ -125,7 +125,7 @@ web/src/
 | `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量（合并单位展示）/ 用途 / 备注 / 图片）、关键字与标签多选筛选（命中选中标签及其全部子孙标签）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注与图片、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
-| `/admin` | — | `layouts/AdminLayout.vue` | `system:admin` | 管理端独立外壳：侧栏只放系统管理页面（用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于），退出入口回业务系统；移动端用抽屉；默认重定向到 `users` |
+| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
 | `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
 | `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
@@ -173,7 +173,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `X-Project-Id`，只有申购页面在左下角用户菜单显示切换；全局接口忽略该头 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`，只有申购页面在左下角用户菜单显示切换；全局接口忽略该参数 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -190,7 +190,7 @@ web/src/
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
-- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `X-Project-Id`（只有申购接口使用，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
+- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `?project_id=` 查询参数（只有申购接口使用，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
 - 版本头：客户端**不统一注入**，由业务模块按需传 `If-Match`（值均为 `String(version)`），共 13 处：
   `procurement.deleteMaterial`、`procurement.restoreRecordToPlan`、`purchasePlanTemplates.deleteTemplate`、
   `inventory.deleteMaterial`、`dictionaries.deleteMiniProgramUser`、`projects.deleteProject`、
@@ -367,7 +367,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 由 `layouts/AdminLayout.vue` 提供独立外壳（侧栏为用户管理 / 三方账号 / 项目管理 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统，移动端为抽屉，不渲染顶部标签栏），仅 `system:admin` 可进入，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
@@ -547,7 +547,7 @@ server/
 | --- | --- | --- |
 | `api/system` | `/auth`、`/users`、`/third-party-accounts`、`/memos`、`/version`、`/projects` | `auth.CurrentUser`、`auth.SystemAdmin`；`/version`、`/auth/login`、`/auth/refresh`、`/auth/qr-sessions*`、`/auth/userscript-sessions`（创建与轮询）公开，同一前缀的 `/confirm` 需登录 |
 | `api/settings` | `/system-settings` | `advanced-settings` 读写均需系统管理位（公开运行模式端点已移除） |
-| `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目头 |
+| `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目参数 |
 | `api/codelib` | `/material-code-library` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |
 | `api/huaxing` | `/huaxing-inventory` | `auth.HuaxingReader`、`auth.HuaxingWriter`（全局库存） |
 | `api/secondary` | `/secondary-warehouse` | `auth.LiteReader`、`auth.LiteWriter`（全局库存） |
@@ -567,7 +567,7 @@ server/
 
 ## 请求处理链
 
-中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → CORS；之后进入 `web.H` 包装的处理函数。项目头只在申购路由的 `auth.RequireProject` 依赖里解析。
+中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → CORS；之后进入 `web.H` 包装的处理函数。项目查询参数只在申购路由的 `auth.RequireProject` 依赖里解析。
 
 ```mermaid
 sequenceDiagram
@@ -633,9 +633,9 @@ sequenceDiagram
 | `auth.WorkWriter` | `RequirePermission(PermWorkWrite)` | 工作管理写操作（任务与任务图片） |
 | `auth.SystemAdmin` | `RequirePermission(PermSystemAdmin)` | 系统配置、用户、文件治理；没有独立「超级管理员角色」 |
 | 图片上传 | `auth.FileWriter`（任一业务写权限位） | 图片上传与上传前查重 |
-| `auth.MiniProgramUser` | 依赖 | 小程序用户；同时落定项目上下文（带 `X-Project-Id` 按头校验，缺头用默认项目） |
+| `auth.MiniProgramUser` | 依赖 | 小程序用户；同时落定项目上下文（带 `?project_id=` 按项目校验，缺省用默认项目） |
 | `auth.MiniProgramRegistration` | 依赖 | 校验注册凭证，`auth.Registration(c)` 返回 `(app_id, openid)`，供注册 / 绑定用 |
-| `auth.RequireProject` | 依赖 | 校验 `X-Project-Id` 并设为本请求会话的项目上下文（见「项目隔离与数据库」） |
+| `auth.RequireProject` | 依赖 | 校验 `?project_id=` 并设为本请求会话的项目上下文（旧 `X-Project-Id` 头仅兼容兜底，见「项目隔离与数据库」） |
 | `auth.SystemScope` | 依赖 | 把整个请求切到系统（跨项目）上下文，用于全局附件池接口 |
 | `c.DB` | `*db.Session` | 请求级会话，由 `web.H` 创建 |
 | `p.IfMatch()` | 参数读取 | 从 `If-Match` 头读乐观锁版本 |
@@ -812,7 +812,7 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 
 | 机制 | 实现 |
 | --- | --- |
-| 项目上下文 | `auth.RequireProject` 直接读取 `X-Project-Id`（缺头 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上 |
+| 项目上下文 | `auth.RequireProject` 读取业务查询参数 `?project_id=`（缺省 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上。旧客户端的 `X-Project-Id` 头仅兼容兜底 |
 | 读写过滤 | 申购域表的每条 SQL 都显式写 `project_id = ?`，项目 id 取 `s.ProjectID()`；列表查询用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件；INSERT 写入当前项目 id |
 | fail-closed | 申购服务调用 `s.ProjectID()` 时未设定项目返回 400 `PROJECT_REQUIRED`，不会静默变成「看到全部项目」 |
 | 全局数据 | 仓库 / 隐患 / 台账 / 工作服务不再读取项目上下文，SQL 不带 `project_id`，也不挂 `auth.RequireProject` |
@@ -822,11 +822,11 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 
 ```mermaid
 flowchart LR
-    H["请求头 X-Project-Id"] --> R["申购路由依赖 auth.RequireProject：校验项目存在且启用"]
+    H["查询参数 ?project_id="] --> R["申购路由依赖 auth.RequireProject：校验项目存在且启用"]
     R --> S["web.H：会话设定项目"]
     S --> Q["申购 service：s.ProjectID() + SQL 显式 project_id = ?"]
     Q --> DB[("PostgreSQL")]
-    G["仓库 / 隐患 / 台账 / 工作路由：不读项目头"] --> DB
+    G["仓库 / 隐患 / 台账 / 工作路由：不读项目参数"] --> DB
     SYS["申购域系统级入口：s.System() / db.SystemSession / auth.SystemScope"] --> DB
 ```
 
@@ -836,10 +836,10 @@ flowchart LR
 
 | 入口 | 项目从哪来 |
 | --- | --- |
-| 网页端申购接口 | `X-Project-Id`（前端 `web/src/api/client.ts` 统一注入；左下角用户菜单只在申购页面显示项目切换，切换后整页刷新） |
+| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；左下角用户菜单只在申购页面显示项目切换，切换后整页刷新） |
 | 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
-| 小程序申购接口 | 请求头 `X-Project-Id`；不带时落默认项目（`auth.MiniProgramUser` 内统一解析） |
-| MCP | 申购操作：请求头 `X-Project-Id` 优先，其次链接上的 `?project_id=`，都缺省时用默认项目；仓库 / 隐患等全局操作忽略项目 |
+| 小程序申购接口 | `?project_id=`；不带时落默认项目（`auth.MiniProgramUser` 内统一解析） |
+| MCP | 连接链接上的 `?project_id=`，缺省时用默认项目；`call_api_operation` 把项目作为查询参数注入，仓库 / 隐患等全局操作忽略项目 |
 | 匿名分享页 | 先在系统上下文里按 token 取 `share_link`，再 `s.WithProject(link.ProjectID)` 读数据 |
 | 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务归属与去重 |
 | 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
@@ -1094,11 +1094,11 @@ flowchart LR
 | 工具（基础 / 高级） | `get_current_user`（返回令牌对应用户、权限键、当前项目与项目来源）、`list_projects`（列出全部项目）、`find_api_operations`（业务工具不覆盖时按标签/关键字查管理端接口）、`describe_api_operation`（返回某接口的参数、请求体、响应契约与参数落位提示 `call_arguments`）、`call_api_operation`（以 `X-API-Token` 调用任意管理端接口；`path_params` / `query` / `headers` / `body` / `file` 分别对应路径参数、查询参数、请求头、JSON 请求体与附件，附件用 `file.content_base64` 上传，二进制响应超过 25 MB 报错） |
 | 默认值对齐 | 业务工具按网页端默认值补齐条件：`list_purchase_plans` 缺省 `status=["正常"]`、`moved=false`（网页端申购计划页只看正常且未转入的计划）；`list_work_tasks` 按开始时间倒序、`tags` 命中任意一个即可；`create_inventory_inbound` / `create_inventory_outbound` 自动补 `client_request_id`、`occurred_at`（当前时间）与 `source_type=MANUAL`；`create_purchase_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`；`move_purchase_plans_to_record` 缺省 `purchase_date=今天`、`status=已申购`；`create_hazard` 缺省 `inspection_date=今天`、`level=一般隐患`、`status=待整改`；`create_work_task` 缺省 `progress=0`。列表工具缺省 `page=1`、`page_size=20`（与网页端 `usePagedTable` 同一默认值，上限 200），所有分页型工具都要求接口确实声明了 `page` / `page_size`（由 Go 测试 `TestBusinessToolPagingMatchesContract` 守住）。查询条件与网页端一一对应：`list_inventory_balances` 带 `low_stock` 开关、`list_inventory_operations` 可按 `source_type` 过滤、申购计划 / 记录支持 `search_field` + `search_value` 按字段搜索、`empty_*` 空值过滤与 `sort_by` / `sort_order` 排序、`list_work_tasks` 支持 `tags` / `status`。高级接口 `call_api_operation` 不注入任何默认值，参数原样转发 |
 | 操作目录 | 由内嵌契约（`server/internal/openapi` 的 `openapi.Operations()`，按契约文件顺序）生成，按 `operationId` 索引；`ExcludedPaths` 排除 `/api/v1/auth/login`、`/api/v1/auth/refresh`，`ExcludedPrefixes` 排除小程序专用前缀 `/api/v1/mini-program/`、扫码登录会话前缀 `/api/v1/auth/qr-sessions` 与油猴脚本弹窗授权会话前缀 `/api/v1/auth/userscript-sessions`，其余管理端接口全部可调用。小程序专用接口的能力都由管理端接口覆盖（库存与流水 → `/inventory/*`、隐患 → `/hazards*`、Lite 库存 → `/secondary-warehouse`、物料编码库 → `/material-code-library`、项目 → `/projects`），所以「完整操作所有功能」不依赖小程序端点 |
-| 参数映射 | `describe_api_operation` 的 `call_arguments` 由契约派生：`path_params` / `query` 是名字列表，`headers` 是 `{name, note}` 列表（如 `if-match` 说明「乐观锁版本号（String(version)）；不传则不校验版本」），`body` 是请求体 content-type 列表（multipart 时为 `null`，改用 `file`），`file` 是上传表单字段名（固定 `file`）。`headers` 只接受契约里该操作声明的请求头；令牌头与项目头（`ManagedHeaders`）由 MCP 层统一设置，不接受调用方传入 |
+| 参数映射 | `describe_api_operation` 的 `call_arguments` 由契约派生：`path_params` / `query` 是名字列表，`headers` 是 `{name, note}` 列表（如 `if-match` 说明「乐观锁版本号（String(version)）；不传则不校验版本」），`body` 是请求体 content-type 列表（multipart 时为 `null`，改用 `file`），`file` 是上传表单字段名（固定 `file`）。`headers` 只接受契约里该操作声明的请求头；令牌头由 `ManagedHeaders` 统一设置，`project_id` 由 MCP 连接上下文作为查询参数注入，均不接受调用方覆盖 |
 | 字段中文名 | `describe_api_operation` 的 `parameters[].schema.title` 与 `schemas[].properties[].title` 按网页端 / 小程序端界面文案显示（`field_labels.go`），字段键名与 `operationId` 不变：默认按字段名取中文名，同名字段按接口标签与 schema 名消歧（`actual_demand_person` = 提报员工、`purchase_responsible` = 实际需求人；`name` 在二级库是物资名称、华星总库存是货品名称、工作管理是工作任务）。中文名只写入 MCP 的深拷贝目录，契约与 `/api/v1/openapi.json` / Swagger 的英文 title 保持原样；新增参数与请求体字段必须补中文名（Go 测试校验） |
 | 上限 | 请求体上限 16 MB（附件 base64 编码后约 12MB 原文）；单次返回二进制不超过 25 MB，超出报错 |
 | 调用方式 | 业务工具与 `call_api_operation` 都用 `httptest.ResponseRecorder` 把请求在进程内交给应用自身的 Gin 引擎（`mcp.SetHandler`），仍完整经过中间件、参数校验、权限位、乐观锁与事务；最多跟随 5 次重定向。带乐观锁的写操作把版本号放进 `headers`（如 `{"If-Match": "3"}`），与网页端同一个入口（`If-Match` 头） |
-| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户后解析项目（`X-Project-Id` → `?project_id=` → 默认项目），失败返回 `401` + `{"code":"INVALID_TOKEN", ...}` |
+| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户后解析项目（`?project_id=` → 默认项目），失败返回 `401` + `{"code":"INVALID_TOKEN", ...}` |
 | 一致性测试 | `internal/api/mcp` 的 Go 测试校验：业务工具名唯一且绑定的 `operation_id` 与参数落位仍在契约里（路径 / 查询 / 请求体字段存在）、默认值与网页端一致、目录不含排除项、排除项仍能命中存活路由、目录 + 排除项覆盖契约里的全部操作；改排除清单或业务工具时同步本小节 |
 #### 健康检查与接口文档
 | 项 | 内容 |
@@ -1160,7 +1160,7 @@ flowchart LR
 | `packages/warehouse`（华星） | 华星总库存、华星库存详情（与二级库同分包） |
 | `packages/tools` | 水印相机、水印设置 |
 
-公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」，空值不渲染；只用于下方分组卡片里的字段值，头图内不使用）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目头与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
+公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」，空值不渲染；只用于下方分组卡片里的字段值，头图内不使用）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目查询参数与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
 
 ### 列表页筛选面板（`components/filter-panel`）
 
@@ -1215,8 +1215,8 @@ flowchart LR
 | --- | --- |
 | 列表来源 | `GET /mini-program/projects`（小程序令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
 | 存储 | storage 键 `currentProjectId`，不落库；本机切换不影响网页端 |
-| 请求头 | `utils/request.js` 在请求与图片上传时都带上 `X-Project-Id`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
-| 默认兜底 | 不带项目头时服务端用默认项目，因此未升级的旧客户端照常可用 |
+| 查询参数 | `utils/request.js` 在请求与图片上传时都带上 `?project_id=`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
+| 默认兜底 | 不带项目参数时服务端用默认项目，因此未升级的旧客户端照常可用 |
 | 切换入口 | 首页「个人信息」弹窗的「当前项目」行打开 `t-picker` + `t-picker-item`（选项按组件的 `label` / `value` 契约传入，`popup-props` 抬高层级以盖住弹窗），取消 / 确认文案来自 `utils/i18n.js`；确认后整页重启回首页 |
 | 失效恢复 | 服务端返回 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时，小程序清掉已存项目、重新解析默认项目并重试一次 |
 

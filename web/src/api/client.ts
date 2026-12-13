@@ -63,6 +63,22 @@ export class AppError extends Error {
   }
 }
 
+/** 申购域接口前缀：只有这些请求携带 ?project_id=；仓库 / 隐患 / 台账等全局接口不带。 */
+const PROJECT_SCOPED_API_PREFIXES = [
+  '/purchase-materials',
+  '/purchase-plan-templates',
+  '/purchase-records',
+  '/purchase-record-sync',
+  '/material-code-library',
+  '/shares',
+  '/excel-export-jobs',
+]
+
+function isProjectScopedApi(url: string | undefined): boolean {
+  if (!url) return false
+  return PROJECT_SCOPED_API_PREFIXES.some((prefix) => url.startsWith(prefix))
+}
+
 export const apiClient = axios.create({
   // 只是初始值：每条请求由拦截器按当前选中的线路覆盖，切换线路后无需重建实例。
   baseURL: activeBackendUrl(),
@@ -75,9 +91,16 @@ apiClient.interceptors.request.use((config) => {
   config.baseURL = activeBackendUrl()
   const token = localStorage.getItem('access_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
-  // 业务数据按项目隔离：所有业务请求都带上当前项目，未选择时后端回 PROJECT_REQUIRED。
+  // 申购数据按项目隔离：项目是业务查询字段 ?project_id=，不再放在请求头。
+  // 只有申购 / 编码库 / 分享 / 导出任务带该参数，全局接口保持干净。
   const projectId = localStorage.getItem(CURRENT_PROJECT_STORAGE_KEY)
-  if (projectId) config.headers['X-Project-Id'] = projectId
+  if (
+    projectId &&
+    isProjectScopedApi(config.url) &&
+    !(config.params as Record<string, unknown> | undefined)?.project_id
+  ) {
+    config.params = { ...(config.params ?? {}), project_id: projectId }
+  }
   // 一个逻辑请求一个 id：重试沿用同一个，服务端日志里多次尝试能串成同一次请求。
   config.headers['X-Request-ID'] ??= crypto.randomUUID()
   // 写请求带幂等键：服务端用它去重（自动重试复用同一份 config，因此键不变）。

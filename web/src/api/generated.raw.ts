@@ -874,7 +874,7 @@ export interface paths {
          * 项目列表
          * @description 小程序端项目列表（首页「个人信息」弹窗里切换当前项目用）。
          *
-         *     业务接口不带头 `X-Project-Id` 时默认用默认项目 P05，因此旧版客户端不受影响。
+         *     业务接口不带 `?project_id=` 时默认用默认项目 P05，因此旧版客户端不受影响。
          */
         get: operations["mini_program_projects_api_v1_mini_program_projects_get"];
         put?: never;
@@ -18122,10 +18122,9 @@ export interface operations {
                 name?: string | null;
                 model_spec?: string | null;
                 material_code?: string | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -18472,10 +18471,9 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -18586,10 +18584,9 @@ export interface operations {
         parameters: {
             query: {
                 material_code: string;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -18701,10 +18698,9 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -18830,10 +18826,9 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 job_id: number;
             };
@@ -26884,10 +26879,9 @@ export interface operations {
                 keyword?: string | null;
                 tags?: string | null;
                 status?: string | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -27078,10 +27072,10 @@ export interface operations {
     };
     mini_program_create_work_task_api_v1_mini_program_work_tasks_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -27230,10 +27224,10 @@ export interface operations {
     };
     mini_program_work_task_tags_api_v1_mini_program_work_task_tags_get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -27464,10 +27458,10 @@ export interface operations {
     };
     mini_program_work_task_detail_api_v1_mini_program_work_tasks__task_id__get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -27599,9 +27593,10 @@ export interface operations {
     };
     mini_program_delete_work_task_api_v1_mini_program_work_tasks__task_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: number | null;
+            };
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -27707,10 +27702,10 @@ export interface operations {
     };
     mini_program_update_work_task_api_v1_mini_program_work_tasks__task_id__patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -27880,10 +27875,9 @@ export interface operations {
                 moved?: boolean | null;
                 sort_by?: ("plan_no" | "plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
                 sort_order?: "asc" | "desc";
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -28412,10 +28406,10 @@ export interface operations {
     };
     create_material_api_v1_purchase_materials_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -28553,10 +28547,9 @@ export interface operations {
         parameters: {
             query?: {
                 moved?: boolean | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -28689,10 +28682,10 @@ export interface operations {
     };
     export_material_results_api_v1_purchase_materials_export_results_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -28824,10 +28817,9 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -28931,10 +28923,10 @@ export interface operations {
     };
     export_purchase_application_api_v1_purchase_materials_export_purchase_application_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -29042,10 +29034,10 @@ export interface operations {
     };
     export_purchase_approval_api_v1_purchase_materials_export_purchase_approval_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -29175,10 +29167,10 @@ export interface operations {
     };
     batch_move_to_record_api_v1_purchase_materials_batch_move_to_record_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -29327,10 +29319,10 @@ export interface operations {
     };
     batch_update_materials_api_v1_purchase_materials_batch_patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -29468,10 +29460,10 @@ export interface operations {
     };
     material_detail_api_v1_purchase_materials__material_id__get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -29605,9 +29597,10 @@ export interface operations {
     };
     delete_material_api_v1_purchase_materials__material_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: number | null;
+            };
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -29713,10 +29706,10 @@ export interface operations {
     };
     update_material_api_v1_purchase_materials__material_id__patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -29854,10 +29847,10 @@ export interface operations {
     };
     move_to_record_api_v1_purchase_materials__material_id__move_to_record_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -30022,10 +30015,9 @@ export interface operations {
                 category?: string | null;
                 sort_by?: string | null;
                 sort_order?: "asc" | "desc";
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -30226,10 +30218,10 @@ export interface operations {
     };
     create_template_api_v1_purchase_plan_templates_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -30361,10 +30353,10 @@ export interface operations {
     };
     filter_options_api_v1_purchase_plan_templates_filter_options_get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -30486,10 +30478,10 @@ export interface operations {
     };
     template_detail_api_v1_purchase_plan_templates__template_id__get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 template_id: number;
             };
@@ -30619,9 +30611,10 @@ export interface operations {
     };
     delete_template_api_v1_purchase_plan_templates__template_id__delete: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: number | null;
+            };
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -30727,10 +30720,10 @@ export interface operations {
     };
     update_template_api_v1_purchase_plan_templates__template_id__patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 template_id: number;
             };
@@ -30864,10 +30857,10 @@ export interface operations {
     };
     generate_purchase_plan_api_v1_purchase_plan_templates__template_id__generate_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 template_id: number;
             };
@@ -31010,10 +31003,9 @@ export interface operations {
                 min_purchase_order_no?: string | null;
                 /** @description 只返回申购单号（purchase_order_no）< 该值的记录（不含该值） */
                 max_purchase_order_no?: string | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -31130,10 +31122,10 @@ export interface operations {
     };
     sync_trace_api_v1_purchase_record_sync_trace__trace_no__post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 trace_no: string;
             };
@@ -31258,10 +31250,9 @@ export interface operations {
                 min_purchase_order_no?: string | null;
                 /** @description 只返回申购单号（purchase_order_no）< 该值的记录（不含该值） */
                 max_purchase_order_no?: string | null;
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -31380,10 +31371,10 @@ export interface operations {
     };
     sync_order_apply_api_v1_purchase_record_sync_orders__purchase_order_no__apply_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 purchase_order_no: string;
             };
@@ -31532,10 +31523,9 @@ export interface operations {
                 empty_subitem_no?: boolean;
                 sort_by?: ("purchase_qty" | "plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "demand_department" | "material_name" | "model_spec" | "material_code" | "actual_demand_person" | "usage" | "purchase_responsible" | "salesperson" | "status" | "purchase_date" | "images" | "subitem_no") | null;
                 sort_order?: "asc" | "desc";
+                project_id?: number | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -31833,10 +31823,10 @@ export interface operations {
     };
     purchase_record_filter_options_api_v1_purchase_records_filter_options_get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -31973,10 +31963,10 @@ export interface operations {
     };
     export_purchase_record_results_api_v1_purchase_records_export_results_post: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -32106,10 +32096,10 @@ export interface operations {
     };
     batch_edit_purchase_records_api_v1_purchase_records_batch_patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -32258,10 +32248,10 @@ export interface operations {
     };
     purchase_record_api_v1_purchase_records__line_id__get: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 line_id: number;
             };
@@ -32406,10 +32396,10 @@ export interface operations {
     };
     edit_purchase_record_api_v1_purchase_records__line_id__patch: {
         parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
+            query?: {
+                project_id?: number | null;
             };
+            header?: never;
             path: {
                 line_id: number;
             };
@@ -32558,9 +32548,10 @@ export interface operations {
     };
     restore_purchase_record_to_plan_api_v1_purchase_records__line_id__restore_to_plan_post: {
         parameters: {
-            query?: never;
+            query?: {
+                project_id?: number | null;
+            };
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {

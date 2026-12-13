@@ -341,8 +341,11 @@ func TestBusinessToolForwardsDefaultsAndSurfacesErrors(t *testing.T) {
 	if body["source_type"] != "MANUAL" || body["client_request_id"] == "" || body["occurred_at"] == "" {
 		t.Fatalf("入库默认值没有带上：%#v", body)
 	}
-	if captured.Header.Get("X-API-Token") != "token-123" || captured.Header.Get("X-Project-Id") != "2" {
+	if captured.Header.Get("X-API-Token") != "token-123" || captured.Header.Get("X-Project-Id") != "" {
 		t.Fatalf("托管头未设置：%v", captured.Header)
+	}
+	if captured.URL.Query().Get("project_id") != "2" {
+		t.Fatalf("项目查询参数未注入：%v", captured.URL.Query())
 	}
 
 	status = http.StatusUnprocessableEntity

@@ -24,6 +24,13 @@ describe('管理端路由', () => {
     }
   })
 
+  it('管理端复用业务端 AppLayout，只切换菜单', () => {
+    const record = router.resolve({ name: 'users' }).matched[0] as unknown as {
+      props?: { default?: Record<string, unknown> }
+    }
+    expect(record.props?.default).toMatchObject({ admin: true })
+  })
+
   it('/admin 默认进入用户管理', () => {
     expect(router.resolve('/admin').matched[0]?.redirect).toEqual({ name: 'users' })
   })

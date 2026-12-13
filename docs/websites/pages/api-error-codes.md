@@ -24,11 +24,11 @@
 
 ## 申购项目（数据隔离）
 
-> 只有申购管理按项目隔离：申购接口需带 `X-Project-Id`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该头。
+> 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。旧 `X-Project-Id` 请求头仅作兼容兜底。
 
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
-| `PROJECT_REQUIRED` | 400 | 未选择项目（请求缺少 `X-Project-Id`，或系统级任务未声明项目上下文） | `db`（`Session.ProjectID`）、`auth`（`RequireProject`） |
+| `PROJECT_REQUIRED` | 400 | 未选择项目（请求缺少 `project_id`，或系统级任务未声明项目上下文） | `db`（`Session.ProjectID`）、`auth`（`RequireProject`） |
 | `PROJECT_NOT_FOUND` | 400 | 项目不存在 | `auth`、`service/project` |
 | `PROJECT_DISABLED` | 400 | 项目已停用，请切换到其他项目 | `auth` |
 | `PROJECT_MISMATCH` | 409 | 不能跨项目写入或删除数据 | `apperr`（默认状态码已登记；业务 SQL 显式按 `project_id` 过滤，当前没有调用点会返回它） |

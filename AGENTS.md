@@ -107,14 +107,14 @@ npm run build             # 类型检查 + 生产构建
 
 只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；
 仓库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。实现集中在 `server/internal/db`（会话上的项目上下文）
-与 `server/internal/auth`（`RequireProject` 依赖）：请求头 `X-Project-Id` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。改代码时遵守以下约定：
+与 `server/internal/auth`（`RequireProject` 依赖）：业务查询参数 `?project_id=` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。项目不是请求头；旧客户端的 `X-Project-Id` 头仅作兼容兜底。改代码时遵守以下约定：
 
 - **新增申购表才带 `project_id` 并登记到 `server/internal/model` 的 `ProjectScopedTables`**（同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。新增仓库 / 隐患 / 台账 / 工作表**不要**带 `project_id`，也不要登记。
-- **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目头时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
+- **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目参数时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
 - **申购表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
 - **后台任务与匿名入口必须显式声明上下文**：按行记录恢复用 `db.ProjectSession(ctx, job.ProjectID)` / `s.WithProject(pid)`；系统级（清理、附件引用统计、匿名导出下载）用 `db.SystemSession(ctx)` / `s.System()`。
 - **申购唯一键要带 `project_id`**（如 `(project_id, plan_no)`）：编号/编码按项目生成，跨项目必须允许同号；仓库 / 隐患的编号是全局唯一。
-- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `X-Project-Id`。
+- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
 - **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。
 
@@ -158,7 +158,7 @@ MCP 有两层工具（`server/internal/api/mcp`，契约副本见 `server/intern
 
 - **业务工具绑定契约**：每个业务工具用 `operation_id` 绑定契约接口，参数落位（路径 / 查询 / 请求体字段）由 `business_tools_test.go` 校验；新增业务工具要同时更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节，否则文档一致性测试失败。
 - **参数位置只用** 路径 / 查询 / 请求头 / JSON 请求体；文件上传只能单文件 multipart 且表单字段名必须是 `file`（cookie、多文件或其它表单字段 MCP 传不进去，新增这类接口必须同时扩展 `call_api_operation`）。
-- **乐观锁版本号走 `If-Match` 请求头**：网页端由 `web/src/api/*.ts` 按需传，MCP 端用 `call_api_operation` 的 `headers` 传（如 `{"If-Match": "3"}`）；批量编辑业务工具的数组项带 `id` / `line_id` 与 `version`。`X-API-Token` 与 `X-Project-Id` 由 MCP 层统一设置，不接受调用方传入。
+- **乐观锁版本号走 `If-Match` 请求头**：网页端由 `web/src/api/*.ts` 按需传，MCP 端用 `call_api_operation` 的 `headers` 传（如 `{"If-Match": "3"}`）；批量编辑业务工具的数组项带 `id` / `line_id` 与 `version`。`X-API-Token` 由 MCP 层统一设置，`project_id` 由 MCP 连接上下文作为查询参数注入，均不接受调用方覆盖。
 - **排除项必须显式且同步**：需要排除的接口（登录/刷新、小程序专用前缀等）写进 `server/internal/api/mcp` 的 `ExcludedPaths` / `ExcludedPrefixes`，同时更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节；排除项必须仍能命中存活路由（端点删除后要清理），由 `server` 目录下的 Go 测试校验。
 - **文档同步**：改工具清单、排除清单或 MCP 链接参数（`project_id` 在 `token` 之前）时必须同步文档，否则 CI 的文档一致性测试失败。
 

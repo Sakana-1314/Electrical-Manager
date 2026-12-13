@@ -96,7 +96,7 @@
     // 网页弹窗授权拿到的会话（JWT）：只存脚本管理器私有存储，不写页面 localStorage。
     sessionToken: "",
     sessionUsername: "",
-    // 当前项目 id（0 = 未选择）：后端按项目隔离数据，业务接口都要带 X-Project-Id。
+    // 当前项目 id（0 = 未选择）：后端按项目隔离申购数据，业务接口都要带 ?project_id=。
     projectId: 0,
     intervalMinutes: 10,
     batchSize: 30,
@@ -753,15 +753,19 @@
   const apiRequest = async (options) => {
     let result;
     try {
+      const projectQuery =
+        Number(config.projectId) > 0
+          ? `project_id=${encodeURIComponent(String(config.projectId))}`
+          : "";
+      const url = projectQuery
+        ? `${options.url}${options.url.includes("?") ? "&" : "?"}${projectQuery}`
+        : options.url;
       result = await json({
         ...options,
+        url,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${config.sessionToken}`,
-          // 业务接口一律带当前项目（项目隔离）；未选择项目时不带，由后端返回 PROJECT_REQUIRED。
-          ...(Number(config.projectId) > 0
-            ? { "X-Project-Id": String(config.projectId) }
-            : {}),
           ...(options.headers || {}),
         },
       });
@@ -959,7 +963,7 @@
     return state.promise;
   };
   // —— 项目（多项目隔离）——
-  // 项目列表接口本身不带 X-Project-Id；业务接口通过 apiRequest 统一带上。
+  // 项目列表接口本身不带 project_id；业务接口通过 apiRequest 统一带上。
   let projects = [];
   const enabledProjects = () => projects.filter((item) => item?.enabled === true);
   // 项目没有编码，界面一律只显示名称（下拉项本身就是名称，状态栏是「项目：<名称>」）。

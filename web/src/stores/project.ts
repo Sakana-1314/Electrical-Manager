@@ -28,7 +28,7 @@ function writeStoredProjectId(id: number | null) {
  *   切换项目走 `select`，本地记录后**整页刷新**——页面大量使用 keep-alive，
  *   不刷新会继续显示上一个项目的数据。
  * - 当前项目解析顺序：本地已选且仍是启用项目 → 默认项目 → 第一个启用项目；
- *   解析结果写回本地，供 api/client.ts 的拦截器给每个业务请求带 `X-Project-Id`。
+ *   解析结果写回本地，供 api/client.ts 的拦截器给每个业务请求带 `?project_id=`。
  * - 拉取失败不抛错（否则首次导航整页白屏）：保持「未加载」，下次导航自动重试。
  */
 export const useProjectStore = defineStore('project', () => {

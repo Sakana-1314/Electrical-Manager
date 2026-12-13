@@ -71,7 +71,7 @@ func TestMCPMountIsNotPartOfBusinessOpenAPI(t *testing.T) {
 }
 
 // call_api_operation 把 If-Match 之类的已声明请求头（大小写不敏感，转发时用契约声明的名字）转发给业务接口；
-// 托管头（X-API-Token / X-Project-Id）由 MCP 层设置，调用方不能覆盖。
+// 托管头 X-API-Token 与查询参数 project_id 由 MCP 层设置，调用方不能覆盖。
 func TestOperationCallForwardsDeclaredHeaders(t *testing.T) {
 	var captured *http.Request
 	SetHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -104,8 +104,11 @@ func TestOperationCallForwardsDeclaredHeaders(t *testing.T) {
 	if got := captured.Header.Get("If-Match"); got != `"3"` {
 		t.Fatalf("If-Match = %q", got)
 	}
-	if captured.Header.Get("X-API-Token") != "token-123" || captured.Header.Get("X-Project-Id") != "2" {
+	if captured.Header.Get("X-API-Token") != "token-123" || captured.Header.Get("X-Project-Id") != "" {
 		t.Fatalf("managed headers = %v", captured.Header)
+	}
+	if captured.URL.Query().Get("project_id") != "2" {
+		t.Fatalf("managed project query = %v", captured.URL.Query())
 	}
 
 	// 不带 headers 时不报错，也不转发 If-Match。
@@ -121,7 +124,7 @@ func TestOperationCallForwardsDeclaredHeaders(t *testing.T) {
 		message string
 	}{
 		{map[string]any{"X-API-Token": "spoofed"}, "由 MCP 统一设置"},
-		{map[string]any{"X-Project-Id": "2"}, "由 MCP 统一设置"},
+		{map[string]any{"X-Project-Id": "2"}, "不接受请求头"},
 		{map[string]any{"X-Trace": "1"}, "不接受请求头"},
 		{map[string]any{"If-Match": float64(3)}, "必须是字符串"},
 	} {

@@ -4240,14 +4240,14 @@ paths:
             maxLength: 64
           - type: 'null'
           title: Material Code
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -4505,14 +4505,14 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -4596,14 +4596,14 @@ paths:
           minLength: 1
           maxLength: 64
           title: Material Code
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -4686,14 +4686,14 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -4797,14 +4797,14 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -6579,7 +6579,7 @@ paths:
       description: '小程序端项目列表（首页「个人信息」弹窗里切换当前项目用）。
 
 
-        业务接口不带头 `X-Project-Id` 时默认用默认项目 P05，因此旧版客户端不受影响。'
+        业务接口不带 `?project_id=` 时默认用默认项目 P05，因此旧版客户端不受影响。'
       operationId: mini_program_projects_api_v1_mini_program_projects_get
       responses:
         '200':
@@ -11403,14 +11403,14 @@ paths:
           description: 完成状态：未完成 / 已完成（可逗号分隔；两个都传或非法值表示不限）
           title: Status
       - &id001
-        name: X-Project-Id
-        in: header
+        name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -12272,14 +12272,14 @@ paths:
           type: string
           default: asc
           title: Sort Order
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -12740,14 +12740,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -12859,14 +12859,14 @@ paths:
           - type: boolean
           - type: 'null'
           title: Moved
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -12962,14 +12962,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13073,14 +13073,14 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -13152,14 +13152,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13245,14 +13245,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13348,14 +13348,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13474,14 +13474,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13595,14 +13595,14 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -13705,14 +13705,14 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -13821,14 +13821,14 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       - name: if-match
         in: header
         required: false
@@ -13911,14 +13911,14 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -14131,14 +14131,14 @@ paths:
           type: string
           default: asc
           title: Sort Order
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -14295,14 +14295,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -14402,14 +14402,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -14500,14 +14500,14 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -14606,14 +14606,14 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -14718,14 +14718,14 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       - name: if-match
         in: header
         required: false
@@ -14809,14 +14809,14 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -14963,14 +14963,14 @@ paths:
           description: 只返回申购单号（purchase_order_no）< 该值的记录（不含该值）
           title: Max Purchase Order No
         description: 只返回申购单号（purchase_order_no）< 该值的记录（不含该值）
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -15056,14 +15056,14 @@ paths:
         schema:
           type: string
           title: Trace No
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -15195,14 +15195,14 @@ paths:
           description: 只返回申购单号（purchase_order_no）< 该值的记录（不含该值）
           title: Max Purchase Order No
         description: 只返回申购单号（purchase_order_no）< 该值的记录（不含该值）
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -15290,14 +15290,14 @@ paths:
         schema:
           type: string
           title: Purchase Order No
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -15624,14 +15624,14 @@ paths:
           type: string
           default: asc
           title: Sort Order
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -15884,14 +15884,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -15989,14 +15989,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -16092,14 +16092,14 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -16224,14 +16224,14 @@ paths:
         schema:
           type: integer
           title: Line Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -16345,14 +16345,14 @@ paths:
         schema:
           type: integer
           title: Line Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       requestBody:
         required: true
         content:
@@ -16473,14 +16473,14 @@ paths:
         schema:
           type: integer
           title: Line Id
-      - name: X-Project-Id
-        in: header
+      - name: project_id
+        in: query
         required: false
         schema:
           anyOf:
           - type: integer
           - type: 'null'
-          title: X-Project-Id
+          title: Project Id
       - name: if-match
         in: header
         required: false

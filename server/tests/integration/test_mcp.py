@@ -64,7 +64,7 @@ async def _issue_admin_api_token(client: AsyncClient) -> str:
 async def test_mcp_streamable_http_with_user_token_lists_tools_and_resolves_project(
     client: AsyncClient,
 ) -> None:
-    """MCP 端到端：工具清单可读、项目按「请求头 → 链接 ?project_id= → 默认项目」解析，
+    """MCP 端到端：工具清单可读、项目按「链接 ?project_id= → 默认项目」解析，
     并能用 call_api_operation 完成一次带 If-Match 的真实写入。
     """
     token = await _issue_admin_api_token(client)
@@ -135,11 +135,11 @@ async def test_mcp_streamable_http_with_user_token_lists_tools_and_resolves_proj
         assert from_link["project_name"] == "二期项目"
         assert from_link["project_source"] == "link"
 
-        # 请求头优先于链接
-        from_header = await whoami("/api/v1/mcp/?project_id=2", {"X-Project-Id": "1"})
-        assert from_header["project_id"] == 1
-        assert from_header["project_name"] == "华星现有项目"
-        assert from_header["project_source"] == "header"
+        # 旧 X-Project-Id 请求头不再参与 MCP 项目解析：仍以链接为准
+        ignored_header = await whoami("/api/v1/mcp/?project_id=2", {"X-Project-Id": "1"})
+        assert ignored_header["project_id"] == 2
+        assert ignored_header["project_name"] == "二期项目"
+        assert ignored_header["project_source"] == "link"
 
         # 未知 id 不落到别的项目，而是回退默认项目
         unknown = await whoami("/api/v1/mcp/?project_id=999999")
