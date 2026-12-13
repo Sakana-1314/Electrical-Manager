@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="T extends DataTableRowData">
-import { computed, ref, watch } from 'vue'
-import { useMediaQuery } from '@vueuse/core'
+import { computed, watch } from 'vue'
 import {
   NButton,
   NCard,
@@ -12,9 +11,10 @@ import {
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import type { ExportOption } from '@/types/export'
+import { useTableMode } from '@/composables/useTableMode'
 
 /**
- * 统一数据表格：列宽持久化、移动端卡片、分页、行点击、多选、紧凑模式、Excel 网格视图、
+ * 统一数据表格：列宽持久化、移动端卡片、分页、行点击、多选、全局表格模式（网格 / 紧凑 / 舒适）、
  * 表格内导出与批量操作插槽。
  *
  * 页面只负责列定义、数据和业务动作；工具栏、筛选、批量操作、空态通过插槽组合：
@@ -61,10 +61,6 @@ const props = withDefaults(
       ExportOption[] | ((context: Omit<TableExportContext<T>, 'key'>) => ExportOption[])
     exportLoading?: boolean
     emptyText?: string
-    /** 初始密度；默认读取本地记忆。 */
-    density?: 'comfortable' | 'compact'
-    /** 初始视图；默认读取本地记忆。 */
-    viewMode?: 'standard' | 'grid'
     /** Excel 网格模式的最大高度（默认 calc(100vh - 320px)），用于粘性表头/纵向滚动。 */
     maxHeight?: string | number
     /** 数据（翻页/刷新/筛选）变化时清空选中；跨页选择可设为 false。 */
@@ -81,8 +77,6 @@ const props = withDefaults(
     exportOptions: () => [],
     exportLoading: false,
     emptyText: '暂无数据',
-    density: undefined,
-    viewMode: undefined,
     maxHeight: undefined,
     clearSelectionOnDataChange: true,
     embedded: false,
@@ -100,59 +94,12 @@ const selectedKeys = defineModel<Array<string | number>>('selectedKeys', {
   default: () => [],
 })
 
-const DENSITY_KEY = 'table-density:v1'
-const VIEW_MODE_KEY = 'table-view-mode:v1'
-
-function readStoredChoice<K extends string>(key: string, allowed: readonly K[], fallback: K): K {
-  try {
-    const raw = localStorage.getItem(`${key}:${props.storageKey}`)
-    if (raw && (allowed as readonly string[]).includes(raw)) return raw as K
-  } catch {
-    // localStorage 不可用时使用默认值
-  }
-  return fallback
-}
-
-const density = ref<'comfortable' | 'compact'>(
-  props.density ??
-    readStoredChoice(DENSITY_KEY, ['comfortable', 'compact'] as const, 'comfortable'),
+const { mode: tableMode } = useTableMode()
+/** 表格模式为全局偏好：grid 对应 Excel 网格，其余两个都是列表（密度不同）。 */
+const isGrid = computed(() => tableMode.value === 'grid')
+const density = computed<'comfortable' | 'compact'>(() =>
+  tableMode.value === 'compact' ? 'compact' : 'comfortable',
 )
-const viewMode = ref<'standard' | 'grid'>(
-  props.viewMode ?? readStoredChoice(VIEW_MODE_KEY, ['standard', 'grid'] as const, 'standard'),
-)
-
-watch(
-  () => props.density,
-  (value) => {
-    if (value) density.value = value
-  },
-)
-watch(
-  () => props.viewMode,
-  (value) => {
-    if (value) viewMode.value = value
-  },
-)
-watch(
-  () => props.storageKey,
-  () => {
-    density.value =
-      props.density ??
-      readStoredChoice(DENSITY_KEY, ['comfortable', 'compact'] as const, 'comfortable')
-    viewMode.value =
-      props.viewMode ?? readStoredChoice(VIEW_MODE_KEY, ['standard', 'grid'] as const, 'standard')
-  },
-)
-watch([density, viewMode], () => {
-  try {
-    localStorage.setItem(`${DENSITY_KEY}:${props.storageKey}`, density.value)
-    localStorage.setItem(`${VIEW_MODE_KEY}:${props.storageKey}`, viewMode.value)
-  } catch {
-    // 持久化失败只影响下次进入，当前渲染已生效
-  }
-})
-
-const isMobile = useMediaQuery('(max-width: 768px)')
 
 /** 页面自带选择列时不再追加，避免迁移期出现两列复选框。 */
 const hasSelectionColumn = computed(() =>
@@ -203,7 +150,7 @@ const resolvedExportOptions = computed<ExportOption[]>(() => {
 
 const gridMaxHeight = computed(() => {
   if (props.maxHeight !== undefined) return props.maxHeight
-  return viewMode.value === 'grid' ? 'calc(100vh - 320px)' : undefined
+  return isGrid.value ? 'calc(100vh - 320px)' : undefined
 })
 
 function onCheckedKeys(keys: Array<string | number>) {
@@ -221,14 +168,6 @@ function clearSelection() {
   selectedKeys.value = []
 }
 
-function toggleDensity() {
-  density.value = density.value === 'compact' ? 'comfortable' : 'compact'
-}
-
-function toggleViewMode() {
-  viewMode.value = viewMode.value === 'grid' ? 'standard' : 'grid'
-}
-
 function onExport(key: string) {
   emit('export', { key, ...exportContext.value })
 }
@@ -236,7 +175,10 @@ function onExport(key: string) {
 
 <template>
   <component :is="embedded ? 'div' : NCard" class="data-card data-table-card" :bordered="false">
-    <div class="data-table-toolbar">
+    <div
+      v-if="$slots.toolbar || $slots['toolbar-actions'] || resolvedExportOptions.length"
+      class="data-table-toolbar"
+    >
       <div class="data-table-toolbar-main">
         <slot name="toolbar" />
       </div>
@@ -248,25 +190,6 @@ function onExport(key: string) {
           :loading="exportLoading"
           @select="onExport"
         />
-        <n-button
-          size="small"
-          quaternary
-          :aria-pressed="density === 'compact'"
-          :title="density === 'compact' ? '切换为舒适密度' : '切换为紧凑密度'"
-          @click="toggleDensity"
-        >
-          {{ density === 'compact' ? '紧凑' : '舒适' }}
-        </n-button>
-        <n-button
-          v-if="!isMobile"
-          size="small"
-          quaternary
-          :aria-pressed="viewMode === 'grid'"
-          :title="viewMode === 'grid' ? '切换为普通表格视图' : '切换为 Excel 网格视图'"
-          @click="toggleViewMode"
-        >
-          {{ viewMode === 'grid' ? '网格' : '列表' }}
-        </n-button>
       </div>
     </div>
 
@@ -280,10 +203,7 @@ function onExport(key: string) {
       <n-button text size="small" @click="clearSelection">取消选择</n-button>
     </div>
 
-    <div
-      class="data-table"
-      :class="{ 'is-compact': density === 'compact', 'is-grid': viewMode === 'grid' }"
-    >
+    <div class="data-table" :class="{ 'is-compact': density === 'compact', 'is-grid': isGrid }">
       <PersistentDataTable
         :storage-key="storageKey"
         :columns="resolvedColumns"
@@ -296,7 +216,7 @@ function onExport(key: string) {
         :checked-keys="selectedKeys"
         :on-toggle-check="onMobileToggle"
         :checked-row-keys="selectable ? selectedKeys : undefined"
-        :single-line="viewMode !== 'grid'"
+        :single-line="!isGrid"
         :max-height="gridMaxHeight"
         remote
         :bordered="false"

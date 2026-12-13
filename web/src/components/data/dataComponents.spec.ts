@@ -3,6 +3,7 @@ import { NPagination, type DataTableRowData } from 'naive-ui'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import DataTable from './DataTable.vue'
+import { useTableMode } from '@/composables/useTableMode'
 import FilterPanel from './FilterPanel.vue'
 import FormDialog from './FormDialog.vue'
 
@@ -51,6 +52,7 @@ describe('DataTable', () => {
   beforeEach(() => {
     mockMatchMedia(false)
     localStorage.clear()
+    useTableMode().setMode('comfortable')
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -87,21 +89,26 @@ describe('DataTable', () => {
     expect(payload.selected.map((row) => row.id)).toEqual([1])
   })
 
-  it('紧凑与 Excel 网格视图可切换并按 storageKey 持久化', async () => {
+  it('表格模式由全局偏好决定：网格 / 紧凑列表 / 舒适列表', async () => {
     const wrapper = mountTable()
-    const buttons = wrapper.findAll('button')
-    const density = buttons.find((button) => button.text() === '舒适')
-    const viewMode = buttons.find((button) => button.text() === '列表')
-    expect(density).toBeTruthy()
-    expect(viewMode).toBeTruthy()
+    const table = () => wrapper.find('.data-table')
 
-    await density!.trigger('click')
-    await viewMode!.trigger('click')
+    expect(table().classes()).not.toContain('is-grid')
+    expect(table().classes()).not.toContain('is-compact')
 
-    expect(wrapper.text()).toContain('紧凑')
-    expect(wrapper.text()).toContain('网格')
-    expect(localStorage.getItem('table-density:v1:test/table')).toBe('compact')
-    expect(localStorage.getItem('table-view-mode:v1:test/table')).toBe('grid')
+    useTableMode().setMode('grid')
+    await nextTick()
+    expect(table().classes()).toContain('is-grid')
+
+    useTableMode().setMode('compact')
+    await nextTick()
+    expect(table().classes()).toContain('is-compact')
+    expect(table().classes()).not.toContain('is-grid')
+
+    useTableMode().setMode('comfortable')
+    await nextTick()
+    expect(table().classes()).not.toContain('is-compact')
+    expect(localStorage.getItem('table.mode.v1')).toBe('comfortable')
   })
 
   it('分页变化通过事件交给页面处理', async () => {

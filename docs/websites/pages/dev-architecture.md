@@ -60,7 +60,7 @@ Electrical-Manager/
 | `npm run test` / `npm run test:watch` | `vitest run` / 监听模式单测 |
 | `npm run lint` / `npm run format` | `eslint . --max-warnings 0` / `prettier --write .` |
 | `npm run generate:api` | `openapi-typescript ../docs/openapi.yaml -o src/api/generated.raw.ts` |
-测试文件为 `*.spec.ts`，共 84 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
+测试文件为 `*.spec.ts`，共 85 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
 
 > **`NODE_ENV` 必须是 `test`**：Vue 的 `package.json` exports 在 `require` 条件下按 `NODE_ENV` 选构建产物，`production` 会解析到 `vue.cjs.prod.js`，而 prod 构建**移除了 devtools hook**——`@vue/test-utils` 的 `wrapper.emitted()` 正是靠这个 hook 捕获自定义事件。外部若是 `NODE_ENV=production`（CI / 生产 shell / Docker），所有断 `emit` 的用例都会静默失败、看起来像代码 bug。`vitest.config.ts` 已在加载 Vue 前强制改回 `test`，因此本地与 CI 结果一致；改动该文件时不要去掉这行。
 
@@ -78,6 +78,7 @@ web/src/
 ├── layouts/AppTabs.vue     顶部标签栏：等宽标签切换 / 关闭 / 中键关闭，非标签页补不可关闭的当前页签
 ├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 项目切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
+├── layouts/tableModeMenu.ts 用户菜单「表格」二级菜单与模式判定（纯逻辑，有单测）
 ├── layouts/backendMenu.ts  用户菜单「线路」二级菜单：多后端地址切换、线路显示名与 key 解析（纯逻辑，有单测）
 ├── layouts/mainMenu.ts     侧边菜单一级项拼装：按权限位与二级库模式过滤（纯逻辑，有单测）
 ├── layouts/menuAccordion.ts 侧边菜单手风琴：最多展开一个分组，进入页面时自动展开当前页所在组（纯逻辑，有单测）
@@ -271,7 +272,7 @@ web/src/
 
 | 组件 | 职责 |
 | --- | --- |
-| `data/DataTable.vue` | 管理列表统一表格：多选（`v-model:selected-keys`）、分页、表格内导出、紧凑 / Excel 网格视图、工具栏 / 筛选 / 批量操作 / 空态插槽；`embedded` 嵌在页面已有卡片内；内部调用 `PersistentDataTable`，并按 `storageKey` 持久化密度与视图模式 |
+| `data/DataTable.vue` | 管理列表统一表格：多选（`v-model:selected-keys`）、分页、表格内导出、工具栏 / 筛选 / 批量操作 / 空态插槽；`embedded` 嵌在页面已有卡片内；表格模式（表格模式 / 紧凑列表 / 舒适列表）来自左下角用户菜单的全局偏好 `table.mode.v1`；内部调用 `PersistentDataTable`，按 `storageKey` 持久化列宽 |
 | `data/FilterPanel.vue` | 统一筛选卡片：折叠 / 展开、生效条件计数、`#actions` 与 `#buttons` 插槽；页面只放筛选项，不重复写 `.filter-panel` / `.filter-actions` 布局 |
 | `data/FormDialog.vue` | 一级编辑弹窗包装：在 `FormSurface` 之上统一取消 / 保存按钮、提交 loading 与页脚插槽 |
 | `data/DetailDialog.vue` | 只读详情弹窗包装：沿用 `FormSurface` 的 `data-detail-modal` 标记与关闭语义 |
@@ -313,7 +314,7 @@ web/src/
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注、图片；新增子标签时预填上级） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
 ### Composable 清单
-`web/src/composables/` 下 9 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 10 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -325,6 +326,7 @@ web/src/
 | `useFormDiff.ts` | 按「打开时快照 vs 当前值」计算本次修改了哪些字段（数组按值比较，可忽略 `version` 等服务端列）；`changedCount` 用于按钮「修改（n 项）」，`isDirty` 交给 `useMaskCloseGuard` | `changedKeys`、`changedCount`、`isDirty`、`markClean()` | 一级编辑表单（FormSurface 内的保存按钮与关闭守卫） |
 | `useSubmitKey.ts` | 写表单的幂等键：一次「打开 → 保存成功」周期内复用同一个 `Idempotency-Key`，成功后 `reset()`；响应丢失后用户手动重试仍命中同一次提交，不会重复建档 | `key`、`current()`、`reset()` | 物资 / 隐患 / 台账 / 台账标签 / 工作任务 / 流水 / 申购计划 / 申购记录表单 |
 | `useShiftWheelHorizontalScroll.ts` | 在表格滚动容器上支持 Shift+滚轮横向滚动 | 无返回值（内部挂/卸 `wheel` 监听，`passive: false`） | 申购 3 个列表页 |
+| `useTableMode.ts` | 全局表格模式（表格模式 / 紧凑列表 / 舒适列表）：模块级 `ref`，所有 `DataTable` 共用；`setMode` 写 `localStorage` 的 `table.mode.v1`，不产生请求 | `mode`、`setMode` | 用户菜单「表格」子菜单、`components/data/DataTable.vue` |
 | `useAppTabs.ts` | 顶部标签页状态：标签按路由名去重、记录每页最后一次的完整地址（切回连筛选一起还原）；关闭 / 淘汰标签时切换实例代号强制重新挂载；标签列表存 sessionStorage（刷新与发版自愈后保留）；`isTabRoute` 排除登录 / 分享 / 404 与 `meta.noTab` 单据页 | `tabs`、`activeKey`、`useAppTabs()`、`trackRoute`、`activateTab`、`closeAppTab`、`isTabRoute` | `layouts/AppTabs.vue`、`layouts/AppLayout.vue` |
 
 
@@ -341,6 +343,7 @@ web/src/
 | `memoFontSize.ts` | 备忘录编辑区字号偏好（`localStorage` key `memos.font-size`，档位 `14/16/18/20/24`，默认 16px）：`MEMO_FONT_SIZE_OPTIONS`、`normalizeMemoFontSize`、`readMemoFontSize`、`writeMemoFontSize`；非法 / 越界值回落默认且不写回脏值，存储不可用时静默降级 |
 | `naiveDarkTheme.ts` | Naive UI 深色主题按需加载：`loadNaiveDarkTheme()`（缓存同一个 Promise，首次需要深色时才动态导入 `naive-ui/es/themes/dark`）、`naiveDarkTheme`（已加载的主题，未加载为 null）；`App.vue` 在解析为深色时触发，`main.ts` 在深色档下 mount 前等它就绪避免首屏先浅后深 |
 | `stockMaterialCache.ts` | 物资选择器的请求合并：`fetchDefaultStockMaterials()`（前 200 条，15s 短时缓存，失败不缓存）、`fetchStockMaterial(id)`（只合并同时发出的重复请求）、`invalidateStockMaterialCache()`（出入库成功后调用） |
+| `tableMode.ts` | 表格模式偏好（`localStorage` key `table.mode.v1`，档位 `grid` / `compact` / `comfortable`，默认 `comfortable`）：`TABLE_MODE_OPTIONS`、`TABLE_MODE_LABELS`、`readTableMode`、`writeTableMode`、`isTableMode` |
 | `themeMode.ts` | 界面外观偏好（`localStorage` key `theme.mode`，档位 `auto` / `light` / `dark`，默认 `auto`）：`THEME_MODE_OPTIONS`、`normalizeThemeMode`、`readThemeMode`、`writeThemeMode`；非法值回落 `auto` 且不写回脏值，存储不可用时静默降级。`index.html` 的首屏预置脚本用同一套 key 与档位规则 |
 | `purchase.ts` | 申购默认值辅助：`defaultPurchaseOrderNo`、`getLastPurchaseResponsible`、`rememberPurchaseResponsible`（本地记住上次填写人） |
 | `pinyinFilter.ts` | 下拉框拼音筛选：把选项文本转成「原文 + 全拼 + 首字母」索引并缓存（上限 5000 条）；`pinyinSelectFilter`、`pinyinTreeSelectFilter` 供 `PinyinSelect` / `PinyinTreeSelect` 使用，原文包含匹配保持不变 |
