@@ -60,7 +60,7 @@ Electrical-Manager/
 | `npm run test` / `npm run test:watch` | `vitest run` / 监听模式单测 |
 | `npm run lint` / `npm run format` | `eslint . --max-warnings 0` / `prettier --write .` |
 | `npm run generate:api` | `openapi-typescript ../docs/openapi.yaml -o src/api/generated.raw.ts` |
-测试文件为 `*.spec.ts`，共 85 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
+测试文件为 `*.spec.ts`，共 86 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
 
 > **`NODE_ENV` 必须是 `test`**：Vue 的 `package.json` exports 在 `require` 条件下按 `NODE_ENV` 选构建产物，`production` 会解析到 `vue.cjs.prod.js`，而 prod 构建**移除了 devtools hook**——`@vue/test-utils` 的 `wrapper.emitted()` 正是靠这个 hook 捕获自定义事件。外部若是 `NODE_ENV=production`（CI / 生产 shell / Docker），所有断 `emit` 的用例都会静默失败、看起来像代码 bug。`vitest.config.ts` 已在加载 Vue 前强制改回 `test`，因此本地与 CI 结果一致；改动该文件时不要去掉这行。
 
@@ -126,11 +126,12 @@ web/src/
 | `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量（合并单位展示）/ 用途 / 备注 / 图片）、关键字与标签多选筛选（命中选中标签及其全部子孙标签）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注与图片、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
-| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
+| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
 | `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
 | `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
-| `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、启停、部门、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
+| `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、组织归属（树选择 + 列表按组织筛选）、部门自由文本、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
+| `/admin/organizations` | `organizations` | `views/settings/OrganizationsView.vue` | `system:admin`（父路由） | 组织架构：横向树（至多 3 层）、新增一级 / 下级、改名 / 排序 / 备注、默认组织唯一、删除校验（有下级 / 有用户 / 默认组织不可删） |
 | `/admin/third-party-accounts` | `third-party-accounts` | `views/settings/ThirdPartyAccountsView.vue` | `system:admin`（父路由） | 三方账号：列表/筛选、绑定、解绑、转移；一个用户可绑定多个微信小程序账号 |
 | `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
 | `/admin/about` | `about` | `views/settings/AboutView.vue` | `system:admin`（父路由） | 版本信息与构建时间（`versionApi.get()`） |
@@ -251,6 +252,7 @@ web/src/
 | `thirdPartyAccounts.ts` | `/third-party-accounts*` | 三方账号列表、绑定/解绑/转移、已配置小程序 AppID |
 | `pushChannels.ts` | `/push-channels*`、`/push-events` | 自定义推送渠道 CRUD、事件目录、测试发送 |
 | `projects.ts` | `/projects*` | 项目列表、新增、编辑（名称/启停）与删除 |
+| `organizations.ts` | `/organizations*` | 组织架构列表（登录用户可读，用户编辑与报修表单共用）、新增 / 编辑 / 删除（系统管理） |
 | `systemSettings.ts` | `/system-settings/advanced-settings` | 高级设置（注册开关 + 默认用户权限）读写；公开的 mini-program-features 端点已随运行模式一起移除 |
 | `share.ts` | `/shares*` | 创建/读取/列取/更新/撤回匿名分享链接 |
 | `memos.ts` | `/memos*` | 个人备忘录 CRUD |
@@ -354,6 +356,7 @@ web/src/
 | `mobileCards.ts` | 移动端表格折叠逻辑：`buildMobileCards(columns, rows, rowKey?)` 把列定义与行数据折成「标题 + 字段 + 操作」卡片（选择列 / 展开列 / 无标题列跳过，空值显示 `—`，标题含「操作」的列进底部操作区） |
 | `userscriptHandoff.ts` | 油猴脚本的「弹窗登录 → 授权 → 回传登录态」协议，两条通道：**会话通道（主）** `sessionHandoffRequest(query)` 从 `?userscript=1&session=<UUID>` 读出会话，授权时网页只调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户、由脚本轮询取令牌，**不依赖 `window.opener`**（发起窗口被刷新/回收也能送达）；**postMessage 通道（快速，兼容旧脚本）** `handoffRequest(query)` 要求 `window.opener` + nonce，`deliverSession(request, session, apiBase)` 按 targetOrigin 回传令牌与权限。`hasHandoffIntent(query)` 只校验参数形态（白名单纯 origin + 合法 nonce 或会话 id），供路由守卫放行——已登录用户打开授权弹窗时不能被送去落地页 |
 | `tableRowNavigation.ts` | `createTableRowClickGuard()`：区分行点击与行内按钮/选择交互，避免误跳转 |
+| `organization.ts` | 组织架构纯逻辑：`ORGANIZATION_MAX_LEVEL`（3 层）、`buildOrganizationTree`（扁平组织 → 横向树，按 sort_order / id 排序）、`buildOrganizationOptions`（组织树选择项，默认组织带「默认」后缀）、`organizationNameOf` |
 | `tableText.ts` | `renderTwoLineText(primary, secondary)`：表格单元格两行文本渲染；`renderMaterialCode(value)`：物料编码列等宽展示 |
 | `time.ts` | 时间格式化（东八区）：`formatShanghaiTime`、`toIsoWithTimezone`、`toShanghaiDate`、`formatDate`、`dateToTimestamp`（空值返回 null，避免日期选择器默认成今天） |
 | `hazard.ts` | 隐患纯逻辑：`hazardStatuses` / `hazardLevels` / `hazardStatusTypes` / `hazardLevelTypes`（状态与等级选项、标签色）、`initialHazardFilters()` / `hazardQuery(filters)`（筛选默认值与 URL query 互转）、`isHazardOverdue(dueDate, status, today)`（逾期判定）、`buildHazardTypeTree(types)`（扁平「大类 + 小类」→ 两级横向树） |
@@ -370,7 +373,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
@@ -470,7 +473,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
-| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share；`internal/events` 事件总线 | `project`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
+| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
 | **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
@@ -508,18 +511,18 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 - `file` 的引用计数通过 `ReferenceTables` 硬编码业务图片表（后续改为模块注册）。
 
 ## 后端目录结构
-`server/` 下 `cmd/` 与 `internal/` 共 141 个非测试 Go 文件：
+`server/` 下 `cmd/` 与 `internal/` 共 154 个非测试 Go 文件：
 
 ```text
 server/
 ├── cmd/server/main.go  # 入口：读配置 → 连 Redis（失败退出）→ 建上传目录 → 初始化日志 → 打开连接池 → 启动清理 → 后台任务 → HTTP 服务；`server healthcheck` 子命令
 ├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
-├── internal/api/       # 16 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
-│                       #   miniprogram、purchase、secondary、settings、share、stock、system、work
-├── internal/service/   # 33 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
+├── internal/api/       # 17 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
+│                       #   miniprogram、organization、purchase、secondary、settings、share、stock、system、work
+├── internal/service/   # 34 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、
-│                       #   memo、miniprogram、plancleanup、plantemplate、price、project、purchaserequest、qrlogin、
-│                       #   recordsync、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
+│                       #   memo、miniprogram、organization、plancleanup、plantemplate、price、project、purchaserequest、
+│                       #   qrlogin、recordsync、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
 ├── internal/events/    # 领域事件 outbox：Publish、dispatcher、事件目录与失败退避
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
@@ -549,6 +552,7 @@ server/
 | 路由包 | 接口前缀 | 依赖（按需列出） |
 | --- | --- | --- |
 | `api/system` | `/auth`、`/users`、`/third-party-accounts`、`/memos`、`/version`、`/projects` | `auth.CurrentUser`、`auth.SystemAdmin`；`/version`、`/auth/login`、`/auth/refresh`、`/auth/qr-sessions*`、`/auth/userscript-sessions`（创建与轮询）公开，同一前缀的 `/confirm` 需登录 |
+| `api/organization` | `/organizations*` | 读：`auth.CurrentUser`（用户编辑与报修表单要选组织）；写：`auth.SystemAdmin` |
 | `api/settings` | `/system-settings` | `advanced-settings` 读写均需系统管理位（公开运行模式端点已移除） |
 | `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目参数 |
 | `api/codelib` | `/material-code-library` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |

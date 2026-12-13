@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **41 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **42 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -145,15 +145,16 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（29 张，不隔离）
+### 全局表（30 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
 | `project` | 项目自身就是申购模块的隔离维度 |
 | `app_user` | 用户与权限位属用户管理 |
 | `third_party_account` | 三方身份是全局账号体系（一个用户可绑定多个微信账号） |
+| `organization` | 组织架构是全车间共用的一棵树，用户归属与报修单都引用它 |
 | `system_setting` | 系统配置类（高级设置：小程序注册开关、默认用户权限位） |
 | `webhook_delivery` | 集成投递队列（环境变量渠道与管理端自定义渠道共用，`channel_id` 为空表示环境变量渠道） |
 | `push_channel` | 管理端自定义推送渠道（WebHook URL / Secret 加密入库、读取回显；事件按渠道勾选） |
@@ -197,7 +198,8 @@ flowchart TD
 
 | 表名 | Go 结构体（`model.<名称>`） | 中文含义 | 所属域 |
 | --- | --- | --- | --- |
-| `app_user` | `User` | 统一用户（网页端 + 小程序端共用；权限位图直接落 `permissions`；`wechat_openid` 为过渡期兼容字段） | 用户 |
+| `app_user` | `User` | 统一用户（网页端 + 小程序端共用；权限位图直接落 `permissions`；`organization_id` 指向组织树；`wechat_openid` 为过渡期兼容字段） | 用户 |
+| `organization` | `Organization` | 组织架构树（一级组织 + 二级单位，至多 3 层；`is_default` 标记新用户默认归属） | 用户 |
 | `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
 | `business_event_log` | `BusinessEventLog` | 业务事件日志（状态流转与数据快照） | 系统配置 |
@@ -244,12 +246,16 @@ flowchart TD
 
 ```mermaid
 erDiagram
+    organization ||--o{ app_user : "组织归属"
+    organization ||--o{ organization : "上级 / 下级"
     app_user ||--o{ third_party_account : "绑定多个三方账号"
     app_user ||--o{ memo : "拥有备忘录"
     app_user ||--o{ share_link : "创建分享链接"
     app_user ||--o{ excel_import_job : "创建导入任务"
     app_user ||--o{ excel_export_job : "创建导出任务"
 ```
+
+`organization` 是全局组织树（一级组织 + 二级单位，至多 3 层）：同级名称唯一用 `COALESCE(parent_id, 0)` 表达式唯一索引兜底；`is_default` 标记唯一的默认组织，新建用户与小程序首次注册未指定组织时落在默认组织（种子为一级组织「游客」）。`app_user.organization_id` 是必填归属，历史种子账号统一在「检修维护部」。
 
 `app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。三方身份拆到 `third_party_account`：同一用户可绑定多个微信小程序账号，`(provider, app_id, openid)` 唯一，登录按账号反查用户；`app_user.wechat_openid` 仅为旧库迁移与旧客户端的过渡字段，首次绑定仍会同步写入，但不再作为唯一身份来源。
 
@@ -360,11 +366,19 @@ erDiagram
 | `app_user` | `api_token_hash` | VARCHAR(64) | 否 | `''` | 接口令牌 SHA-256，非空值唯一（部分唯一索引，未设置令牌的账号为空串），用于认证查找 |
 | `app_user` | `api_token_enc` | VARCHAR(512) | 否 | `''` | 接口令牌 Fernet 密文，供读取接口解密回显 |
 | `app_user` | `display_name` | VARCHAR(128) | 否 | 无 | 显示名称 |
-| `app_user` | `department_name` | VARCHAR(128) | 否 | `''` | 部门单位 |
+| `app_user` | `department_name` | VARCHAR(128) | 否 | `''` | 部门单位（自由文本补充说明；小程序绑定仍在写） |
+| `app_user` | `organization_id` | BIGINT UNSIGNED | 否 | 无 | 所属组织（组织架构树节点，外键 RESTRICT；新用户未指定时落默认组织） |
 | `app_user` | `wechat_openid` | VARCHAR(128) | 是 | NULL | 过渡期兼容字段：旧库迁移与旧客户端回显；新身份以 `third_party_account` 为准 |
 | `app_user` | `permissions` | BIGINT | 否 | `0` | 权限位图（按位判断）：bit0 系统管理、其余位为各功能读写（含二级库 Pro warehouse 与二级库 Lite lite 两套位，见 `PermissionCatalog`）；写权限自动包含同模块读权限 |
 | `app_user` | `last_used_at` | TIMESTAMP | 是 | NULL | 最近登录时间（网页密码登录与小程序登录均刷新，不自增 version） |
-| `app_user` | *索引 / 外键* | — | — | — | 索引 `pk_app_user(id)`；唯一 `uq_app_user_username(username)`；部分唯一索引 `uq_app_user_api_token_hash(api_token_hash) WHERE api_token_hash <> ''`、`uq_app_user_wechat_openid(wechat_openid) WHERE wechat_openid IS NOT NULL`；外键：无 |
+| `app_user` | *索引 / 外键* | — | — | — | 索引 `pk_app_user(id)`；唯一 `uq_app_user_username(username)`；部分唯一索引 `uq_app_user_api_token_hash(api_token_hash) WHERE api_token_hash <> ''`、`uq_app_user_wechat_openid(wechat_openid) WHERE wechat_openid IS NOT NULL`；`ix_app_user_organization_id(organization_id)`；外键 `organization_id → organization.id`（RESTRICT） |
+| `organization` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
+| `organization` | `parent_id` | BIGINT UNSIGNED | 是 | NULL | 上级组织；NULL 为一级组织 |
+| `organization` | `name` | VARCHAR(128) | 否 | 无 | 组织名称（同级唯一） |
+| `organization` | `sort_order` | INT | 否 | `0` | 同级排序，小的在前 |
+| `organization` | `is_default` | BOOLEAN | 否 | `FALSE` | 是否默认组织（唯一；新用户未指定组织时落在这里） |
+| `organization` | `remark` | VARCHAR(500) | 是 | NULL | 备注 |
+| `organization` | *索引 / 外键* | — | — | — | 索引 `pk_organization(id)`、`ix_organization_parent_id(parent_id)`；唯一表达式索引 `uq_organization_parent_name((COALESCE(parent_id, 0)), name)`（同级名称唯一，NULL 上级不会因 `NULLS DISTINCT` 漏判）；部分唯一索引 `uq_organization_default(is_default) WHERE is_default`；外键 `parent_id → organization.id`（RESTRICT） |
 | `third_party_account` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `third_party_account` | `user_id` | BIGINT UNSIGNED | 否 | 无 | 所属用户，删除用户时级联删除 |
 | `third_party_account` | `provider` | VARCHAR(32) | 否 | 无 | 三方平台，当前为 `wechat_miniprogram` |
@@ -853,7 +867,11 @@ flowchart LR
 
 
 ### 种子数据
-`init.sql` 有三段 `INSERT`：先插入项目表里的默认项目，再插入 `hazard_type` 隐患类型字典（全局字典），最后插入 `app_user` 表 7 个初始账号。
+`init.sql` 有四段 `INSERT`：先插入项目表里的默认项目，再插入 `organization` 组织架构，接着插入 `hazard_type` 隐患类型字典（全局字典），最后插入 `app_user` 表 7 个初始账号。
+
+#### 组织架构
+
+`organization` 预置一级组织「波马拉火法事业部」+ 8 个二级单位（检修维护部、冶炼厂、动力厂、生产调度中心、储运物流部、质量保证部、应急管理部、综合管理部），以及一级组织「游客」（`is_default = TRUE`，新用户与小程序首次注册的默认归属）。重复导入按「父节点 + 名称」跳过已存在节点，不覆盖管理员改名 / 排序 / 默认组织设置。
 
 #### 隐患类型字典
 
@@ -872,7 +890,7 @@ flowchart LR
 
 #### 初始账号
 
-`app_user` 表插入 7 个初始账号（口令哈希相同，默认密码 123456，重复导入不会重置已有账号密码与权限位，语句带 `ON CONFLICT (username) DO UPDATE display_name/department_name`）：
+`app_user` 表插入 7 个初始账号（口令哈希相同，默认密码 123456，重复导入不会重置已有账号密码与权限位，语句带 `ON CONFLICT (username) DO UPDATE display_name/department_name`；`organization_id` 首次导入统一指向「检修维护部」，重复导入不覆盖管理员调整后的组织归属）：
 
 | `username` | `display_name` | 权限位（十进制） | `api_token_hash` |
 | --- | --- | --- | --- |
@@ -884,7 +902,7 @@ flowchart LR
 | `work` | 工作管理员 | 6144（工作管理读写） | `sha256(gen_random_uuid())` |
 | `readonly` | 只读用户 | 10922（各功能只读，含二级库 Pro 查看） | `sha256(gen_random_uuid())` |
 
-七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`hazard_type` 与 `app_user` 三表外，其余 38 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
+七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`organization`、`hazard_type` 与 `app_user` 四表外，其余 38 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
 
 约束名直接写在 `init.sql` 里，按统一前缀命名，Go 代码不生成 DDL：
 

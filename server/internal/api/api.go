@@ -11,6 +11,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/ledger"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/mcp"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/miniprogram"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/purchase"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/secondary"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/settings"
@@ -37,6 +38,7 @@ func Register(r *web.Router) {
 	hazard.Register(r)      // hazards
 	ledger.Register(r)      // ledger
 	system.RegisterProjects(r)
-	work.Register(r) // work
-	mcp.Register(r)  // /api/v1/mcp
+	organization.Register(r) // organizations
+	work.Register(r)         // work
+	mcp.Register(r)          // /api/v1/mcp
 }

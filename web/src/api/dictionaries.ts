@@ -20,6 +20,8 @@ export interface UserListQuery extends PagedQueryParams {
   /** 小程序来源用户不再单列：统一列表按 source / 微信身份区分 */
 
   keyword?: string
+  /** 按组织归属过滤（组织架构树节点 id） */
+  organization_id?: number
 }
 
 /** 管理端用户维护 */

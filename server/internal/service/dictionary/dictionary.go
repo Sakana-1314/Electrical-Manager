@@ -13,12 +13,14 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
 )
 
-// UserWithToken 是带明文令牌回显的用户。
+// UserWithToken 是带明文令牌回显的用户（OrganizationName 由列表 / 详情查询填充）。
 type UserWithToken struct {
 	model.User
+	OrganizationName       string
 	APIToken               *string
 	ThirdPartyAccountCount int64
 }
@@ -36,6 +38,7 @@ func FindByUsername(s *db.Session, username string) (*model.User, error) {
 
 func (u *UserWithToken) Read() schema.UserApiTokenRead {
 	read := schema.NewUserRead(&u.User)
+	read.OrganizationName = u.OrganizationName
 	read.ThirdPartyAccountCount = u.ThirdPartyAccountCount
 	return schema.UserApiTokenRead{UserRead: read, APIToken: u.APIToken}
 }
@@ -102,12 +105,41 @@ func permissionBits(keys []string) (domain.Permission, error) {
 	return bits, nil
 }
 
-// ListUsers 对应 list_users：关键字匹配用户名 / 姓名 / 部门（含小程序来源用户），按 id 分页。
-func ListUsers(s *db.Session, keyword *string, page, pageSize int64) ([]UserWithToken, int64, error) {
+// organizationNameMap 批量取组织名（用户列表避免 N+1）。
+func organizationNameMap(s *db.Session, ids []int64) (map[int64]string, error) {
+	out := map[int64]string{}
+	uniq := make([]int64, 0, len(ids))
+	seen := map[int64]bool{}
+	for _, id := range ids {
+		if id == 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		uniq = append(uniq, id)
+	}
+	if len(uniq) == 0 {
+		return out, nil
+	}
+	var rows []model.Organization
+	if err := s.SelectIn(&rows, "SELECT id, name FROM organization WHERE id IN (?)", uniq); err != nil {
+		return nil, err
+	}
+	for i := range rows {
+		out[rows[i].ID] = rows[i].Name
+	}
+	return out, nil
+}
+
+// ListUsers 对应 list_users：关键字匹配用户名 / 姓名 / 部门（含小程序来源用户），
+// organizationID 非空时按组织归属过滤，按 id 分页。
+func ListUsers(s *db.Session, keyword *string, organizationID *int64, page, pageSize int64) ([]UserWithToken, int64, error) {
 	w := common.Where{}
 	if keyword != nil && *keyword != "" {
 		like := "%" + common.LikeEscape(*keyword) + "%"
 		w.Add("(username LIKE ? ESCAPE '/' OR display_name LIKE ? ESCAPE '/' OR department_name LIKE ? ESCAPE '/')", like, like, like)
+	}
+	if organizationID != nil && *organizationID > 0 {
+		w.Add("organization_id = ?", *organizationID)
 	}
 	var total int64
 	if err := s.Get(&total, "SELECT COUNT(*) FROM app_user"+w.SQL(), w.Args...); err != nil {
@@ -120,10 +152,16 @@ func ListUsers(s *db.Session, keyword *string, page, pageSize int64) ([]UserWith
 	}
 	out := make([]UserWithToken, len(users))
 	ids := make([]int64, len(users))
+	orgIDs := make([]int64, len(users))
 	for i := range users {
 		ids[i] = users[i].ID
+		orgIDs[i] = users[i].OrganizationID
 		out[i] = UserWithToken{User: users[i]}
 		echoAPIToken(&out[i])
+	}
+	orgNames, err := organizationNameMap(s, orgIDs)
+	if err != nil {
+		return nil, 0, err
 	}
 	counts, err := thirdparty.CountByUserIDs(s, ids)
 	if err != nil {
@@ -134,6 +172,7 @@ func ListUsers(s *db.Session, keyword *string, page, pageSize int64) ([]UserWith
 		return nil, 0, err
 	}
 	for i := range out {
+		out[i].OrganizationName = orgNames[out[i].OrganizationID]
 		out[i].ThirdPartyAccountCount = counts[out[i].ID]
 		// 过渡期回显：老前端仍读 wechat_openid，取最早绑定的微信账号 openid。
 		if out[i].WechatOpenid == nil {
@@ -157,16 +196,26 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 	} else if bits, err = appsettings.GetDefaultPermissions(s); err != nil {
 		return nil, err
 	}
+	// 未指定组织时落默认组织（高级设置里不维护默认组织，统一由组织架构的 is_default 决定）。
+	var org *model.Organization
+	if data.OrganizationID != nil {
+		org, err = organization.Resolve(s, *data.OrganizationID)
+	} else {
+		org, err = organization.Default(s)
+	}
+	if err != nil {
+		return nil, err
+	}
 	now := common.UTCNow()
 	u := &UserWithToken{User: model.User{
 		Username: data.Username, PasswordHash: security.HashPassword(data.Password), DisplayName: data.DisplayName,
-		DepartmentName: data.DepartmentName, Permissions: int64(bits),
+		DepartmentName: data.DepartmentName, OrganizationID: org.ID, Permissions: int64(bits),
 		CreatedAt: now, UpdatedAt: now, Version: 1,
-	}}
+	}, OrganizationName: org.Name}
 	issueAPIToken(u)
-	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, permissions, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, organization_id, permissions, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		u.Username, u.PasswordHash, u.APITokenHash, u.APITokenEnc, u.DisplayName, u.DepartmentName,
-		u.Permissions, u.CreatedAt, u.UpdatedAt, u.Version)
+		u.OrganizationID, u.Permissions, u.CreatedAt, u.UpdatedAt, u.Version)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateUsername()
@@ -176,7 +225,8 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 	u.ID = id
 	if err := events.Publish(s, domain.EventUserCreated, "app_user", id, map[string]any{
 		"id": id, "username": u.Username, "display_name": u.DisplayName,
-		"department_name": u.DepartmentName, "permissions": domain.Permission(u.Permissions).Keys(),
+		"department_name": u.DepartmentName, "organization_id": u.OrganizationID,
+		"permissions": domain.Permission(u.Permissions).Keys(),
 	}); err != nil {
 		return nil, err
 	}
@@ -192,8 +242,24 @@ func getUser(s *db.Session, id int64) (*UserWithToken, error) {
 		return nil, apperr.NotFound("用户")
 	}
 	out := &UserWithToken{User: *u}
+	if org, err := organization.Get(s, u.OrganizationID); err != nil {
+		return nil, err
+	} else if org != nil {
+		out.OrganizationName = org.Name
+	}
 	// 令牌回显约定：每次读取都解密回显明文令牌（加密入库、哈希认证查找）。
 	echoAPIToken(out)
+	return out, nil
+}
+
+// UserRead 把用户行转成带组织名的读模型（登录 / 刷新 / 当前用户等直接持有用户行的场景）。
+func UserRead(s *db.Session, u *model.User) (schema.UserRead, error) {
+	out := schema.NewUserRead(u)
+	if org, err := organization.Get(s, u.OrganizationID); err != nil {
+		return schema.UserRead{}, err
+	} else if org != nil {
+		out.OrganizationName = org.Name
+	}
 	return out, nil
 }
 
@@ -214,6 +280,14 @@ func UpdateUser(s *db.Session, id int64, data schema.UserUpdate) (*UserWithToken
 	if data.DepartmentName != nil {
 		u.DepartmentName = *data.DepartmentName
 	}
+	if data.OrganizationID != nil {
+		org, err := organization.Resolve(s, *data.OrganizationID)
+		if err != nil {
+			return nil, err
+		}
+		u.OrganizationID = org.ID
+		u.OrganizationName = org.Name
+	}
 	if data.Password != nil && *data.Password != "" {
 		u.PasswordHash = security.HashPassword(*data.Password)
 	}
@@ -226,8 +300,8 @@ func UpdateUser(s *db.Session, id int64, data schema.UserUpdate) (*UserWithToken
 	}
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE app_user SET username = ?, display_name = ?, department_name = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
-		u.Username, u.DisplayName, u.DepartmentName, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID)
+	_, err = s.Exec("UPDATE app_user SET username = ?, display_name = ?, department_name = ?, organization_id = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
+		u.Username, u.DisplayName, u.DepartmentName, u.OrganizationID, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateUsername()

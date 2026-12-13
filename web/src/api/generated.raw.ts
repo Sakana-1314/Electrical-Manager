@@ -2570,6 +2570,54 @@ export interface paths {
         patch: operations["update_ledger_item_api_v1_ledger_items__item_id__patch"];
         trace?: never;
     };
+    "/api/v1/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 组织列表
+         * @description 全局组织树（平铺返回，靠 parent_id 表达层级）；登录用户即可读取，用于报修表单选择组织。
+         */
+        get: operations["list_organizations_api_v1_organizations_get"];
+        put?: never;
+        /**
+         * 新增组织
+         * @description 同级名称唯一；组织最多 3 层；is_default 为 true 时把其他组织的默认标记清掉。
+         */
+        post: operations["add_organization_api_v1_organizations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{organization_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删除组织
+         * @description 有下级、仍有用户归属或为默认组织时返回 409；版本号走 If-Match。
+         */
+        delete: operations["delete_organization_api_v1_organizations__organization_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 编辑组织
+         * @description parent_id 走「字段是否出现」区分：传 null 表示移为一级，不传表示不改上级；改上级会校验整棵子树的层级。
+         */
+        patch: operations["edit_organization_api_v1_organizations__organization_id__patch"];
+        trace?: never;
+    };
     "/api/v1/projects": {
         parameters: {
             query?: never;
@@ -10212,6 +10260,120 @@ export interface components {
             total: number;
         };
         /**
+         * OrganizationCreate
+         * @example {
+         *       "parent_id": 1,
+         *       "name": "冶炼厂",
+         *       "sort_order": 20,
+         *       "is_default": false,
+         *       "remark": "二级单位"
+         *     }
+         */
+        OrganizationCreate: {
+            /**
+             * Parent Id
+             * @description 上级组织；不传或传 null 表示一级组织
+             */
+            parent_id?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Sort Order
+             * @description 同级排序，小的在前
+             * @default 0
+             */
+            sort_order: number;
+            /**
+             * Is Default
+             * @description 设为默认组织（新用户未指定组织时的归属）；同一时刻只有一个默认组织
+             * @default false
+             */
+            is_default: boolean;
+            /** Remark */
+            remark?: string | null;
+        };
+        /**
+         * OrganizationRead
+         * @description 组织架构节点：全局树，靠 parent_id 表达层级（至多 3 层）。
+         * @example {
+         *       "id": 2,
+         *       "parent_id": 1,
+         *       "name": "检修维护部",
+         *       "sort_order": 10,
+         *       "is_default": false,
+         *       "remark": "二级单位",
+         *       "level": 2,
+         *       "created_at": "2026-01-05T09:00:00+08:00",
+         *       "updated_at": "2026-01-05T09:00:00+08:00",
+         *       "version": 1
+         *     }
+         */
+        OrganizationRead: {
+            /** Id */
+            id: number;
+            /**
+             * Parent Id
+             * @description 上级组织；null 为一级组织
+             */
+            parent_id?: number | null;
+            /** Name */
+            name: string;
+            /** Sort Order */
+            sort_order: number;
+            /**
+             * Is Default
+             * @description 是否默认组织（新用户未指定组织时归属）
+             */
+            is_default: boolean;
+            /** Remark */
+            remark?: string | null;
+            /**
+             * Level
+             * @description 层级，从 1 起（一级组织 = 1）
+             */
+            level: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * OrganizationUpdate
+         * @example {
+         *       "name": "检修维护部（改名）",
+         *       "sort_order": 10,
+         *       "version": 2
+         *     }
+         */
+        OrganizationUpdate: {
+            /**
+             * Parent Id
+             * @description 传 null 表示移为一级组织；不传表示不改上级
+             */
+            parent_id?: number | null;
+            /** Name */
+            name?: string | null;
+            /** Sort Order */
+            sort_order?: number | null;
+            /**
+             * Is Default
+             * @description 设为默认组织；默认组织不能直接取消（先把其他组织设为默认）
+             */
+            is_default?: boolean | null;
+            /** Remark */
+            remark?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
          * ProjectCreate
          * @example {
          *       "name": "三期项目",
@@ -12030,6 +12192,16 @@ export interface components {
             /** Department Name */
             department_name: string;
             /**
+             * Organization Id
+             * @description 所属组织（组织架构树节点）
+             */
+            organization_id: number;
+            /**
+             * Organization Name
+             * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+             */
+            organization_name: string;
+            /**
              * Wechat Openid
              * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）
              */
@@ -12080,6 +12252,7 @@ export interface components {
          *       "password": "123456",
          *       "display_name": "仓库管理员",
          *       "department_name": "华星检修维护部电气车间",
+         *       "organization_id": 2,
          *       "permissions": [
          *         "warehouse:read",
          *         "warehouse:write",
@@ -12097,6 +12270,11 @@ export interface components {
             display_name: string;
             /** Department Name */
             department_name?: string;
+            /**
+             * Organization Id
+             * @description 所属组织；不传时落默认组织
+             */
+            organization_id?: number | null;
             /**
              * Permissions
              * @description 权限键列表（写权限自动带上同模块读权限；省略表示无权限）
@@ -12216,6 +12394,16 @@ export interface components {
             display_name: string;
             /** Department Name */
             department_name: string;
+            /**
+             * Organization Id
+             * @description 所属组织（组织架构树节点）
+             */
+            organization_id: number;
+            /**
+             * Organization Name
+             * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+             */
+            organization_name: string;
             /**
              * Wechat Openid
              * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）
@@ -12603,6 +12791,11 @@ export interface components {
             display_name?: string | null;
             /** Department Name */
             department_name?: string | null;
+            /**
+             * Organization Id
+             * @description 所属组织（缺省表示不修改）
+             */
+            organization_id?: number | null;
             /** Password */
             password?: string | null;
             /** Version */
@@ -33327,6 +33520,7 @@ export interface operations {
                 page?: number;
                 page_size?: number;
                 keyword?: string | null;
+                organization_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -39032,6 +39226,297 @@ export interface operations {
                      *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
                      *     }
                      */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_organizations_api_v1_organizations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "parent_id": null,
+                     *         "name": "波马拉火法事业部",
+                     *         "sort_order": 10,
+                     *         "is_default": false,
+                     *         "remark": "一级组织",
+                     *         "level": 1,
+                     *         "created_at": "2026-01-05T09:00:00+08:00",
+                     *         "updated_at": "2026-01-05T09:00:00+08:00",
+                     *         "version": 1
+                     *       },
+                     *       {
+                     *         "id": 2,
+                     *         "parent_id": 1,
+                     *         "name": "检修维护部",
+                     *         "sort_order": 10,
+                     *         "is_default": false,
+                     *         "remark": "二级单位",
+                     *         "level": 2,
+                     *         "created_at": "2026-01-05T09:00:00+08:00",
+                     *         "updated_at": "2026-01-05T09:00:00+08:00",
+                     *         "version": 1
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["OrganizationRead"][];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    add_organization_api_v1_organizations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_organization_api_v1_organizations__organization_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "if-match"?: string | null;
+            };
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    edit_organization_api_v1_organizations__organization_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organization_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrganizationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
