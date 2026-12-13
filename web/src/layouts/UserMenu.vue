@@ -9,6 +9,7 @@ import { useProjectStore } from '@/stores/project'
 import { useThemeStore } from '@/stores/theme'
 import { activeBackendIndex, backendCandidates, selectBackend } from '@/api/backend'
 import { buildThemeMenuSubmenu, isThemeModeKey } from '@/layouts/appearanceMenu'
+import { buildTableModeSubmenu, isTableModeKey } from '@/layouts/tableModeMenu'
 import {
   backendIndexFromMenuKey,
   buildBackendMenuSubmenu,
@@ -21,6 +22,7 @@ import {
   projectIdFromMenuKey,
 } from '@/layouts/projectMenu'
 import { resetAppTabs } from '@/composables/useAppTabs'
+import { useTableMode } from '@/composables/useTableMode'
 
 const props = withDefaults(
   defineProps<{
@@ -42,6 +44,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const project = useProjectStore()
 const theme = useThemeStore()
+const table = useTableMode()
 /** 「用户设置」弹窗：个人资料只读，只能改密码与复制自己的 MCP 令牌。 */
 const showAccountSettings = ref(false)
 
@@ -81,6 +84,7 @@ const permissionLabel = computed(() => {
  * 菜单结构在 backendMenu.ts（有单测）。 */
 const userMenuOptions = computed<MenuOption[]>(() => [
   ...buildThemeMenuSubmenu(theme.mode, theme.isDark, renderIcon),
+  ...buildTableModeSubmenu(table.mode.value, renderIcon),
   ...(props.showProject && isProjectScopedRoute(route.name)
     ? buildProjectMenuSubmenu(
         project.enabledProjects,
@@ -113,6 +117,10 @@ function onUserMenuSelect(key: string) {
   }
   if (isThemeModeKey(key)) {
     theme.setMode(key)
+    return
+  }
+  if (isTableModeKey(key)) {
+    table.setMode(key)
     return
   }
   if (isProjectMenuKey(key)) {
