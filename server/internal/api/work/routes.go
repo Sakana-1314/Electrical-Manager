@@ -6,7 +6,6 @@ package work
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
@@ -17,12 +16,12 @@ import (
 )
 
 // taskTagsScope 是「项目内出现过的标签」的缓存作用域；任务写操作后递增版本。
-func taskTagsScope(c *web.Ctx) string {
-	return cache.Scope("work", "tags", strconv.FormatInt(c.ProjectID, 10))
+func taskTagsScope(*web.Ctx) string {
+	return cache.Scope("work", "tags", "global")
 }
 
 func Register(r *web.Router) {
-	g := r.Group("", auth.RequireProject)
+	g := r.Group("")
 
 	g.GET("/work-tasks", listTasks, auth.WorkReader)
 	g.GET("/work-task-tags", listTaskTags, auth.WorkReader)

@@ -25,6 +25,22 @@ export const PROJECT_ITEM_KEY_PREFIX = 'project:'
 export const PROJECT_NONE_KEY = 'project:none'
 export const PROJECT_NONE_LABEL = '暂无可用项目'
 
+/** 只有申购域页面展示项目切换；仓库 / 隐患 / 台账 / 工作等全局页面不展示。 */
+export const PROJECT_SCOPED_ROUTE_NAMES = [
+  'purchase-materials',
+  'purchase-plan-templates',
+  'uncoded-materials',
+  'material-code-library',
+  'purchase-records',
+] as const
+
+/** 路由名是否属于申购域（未知 / 非申购路由返回 false）。 */
+export function isProjectScopedRoute(name: unknown): boolean {
+  return (
+    typeof name === 'string' && (PROJECT_SCOPED_ROUTE_NAMES as readonly string[]).includes(name)
+  )
+}
+
 /** key 是否属于项目子项（父项 key 是 `project-menu`，不会被当成选择）。 */
 export function isProjectMenuKey(key: string): boolean {
   return key.startsWith(PROJECT_ITEM_KEY_PREFIX)

@@ -375,7 +375,7 @@ func TestProjectScopedTablesMatchInitSQL(t *testing.T) {
 		}
 		seen[table] = true
 	}
-	if len(ProjectScopedTables) < 20 {
+	if len(ProjectScopedTables) < 10 {
 		t.Fatalf("ProjectScopedTables 只有 %d 张表，解析可能失效", len(ProjectScopedTables))
 	}
 	// models_gen.go 的「（项目域）」标注与登记清单一致。

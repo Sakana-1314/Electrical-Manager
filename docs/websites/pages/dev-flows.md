@@ -542,7 +542,7 @@ sequenceDiagram
     participant S as 服务端
     participant DB as PostgreSQL
     W->>S: 任务列表（标签 / 完成状态 / 关键字 + 分页）
-    S->>DB: 按 project_id 过滤；标签用「,标签,」精确匹配（多个标签命中任意一个）、完成度过滤，按开始时间倒序
+    S->>DB: 全局数据不按项目过滤；标签用「,标签,」精确匹配（多个标签命中任意一个）、完成度过滤，按开始时间倒序
     S-->>W: 一行一个任务（Excel 列 + 标签 + 图片）
     W->>S: 新增 / 编辑任务（工作任务、事项或步骤、开始 / 完成时间、责任人、完成度、备注、标签、image_ids；编辑带 version）    S->>S: 校验完成时间不早于开始时间；标签拆分去空、去重、按英文逗号规范化
     S->>DB: 写 work_task，并整表替换 work_task_image 关联

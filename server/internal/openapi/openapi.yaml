@@ -910,14 +910,6 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -1425,15 +1417,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -1549,14 +1532,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -1665,14 +1640,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -1787,14 +1754,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -1891,14 +1850,6 @@ paths:
           minLength: 1
           maxLength: 64
           title: Appid
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -1975,14 +1926,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '307':
           description: Successful Response
@@ -2057,14 +2000,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -2224,14 +2159,6 @@ paths:
           type: boolean
           default: false
           title: Low Stock
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -2541,14 +2468,6 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -2839,14 +2758,6 @@ paths:
         schema:
           type: integer
           title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -2928,15 +2839,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -3067,15 +2969,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -3272,14 +3165,6 @@ paths:
           - type: string
           - type: 'null'
           title: End At
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -3823,14 +3708,6 @@ paths:
         schema:
           type: integer
           title: Operation Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -3961,14 +3838,6 @@ paths:
         schema:
           type: integer
           title: Operation Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -4106,14 +3975,6 @@ paths:
         schema:
           type: integer
           title: Operation Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -4244,15 +4105,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -5447,14 +5299,6 @@ paths:
             format: date
           - type: 'null'
           title: Date To
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -5664,15 +5508,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -5753,15 +5588,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -5835,15 +5661,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -5941,14 +5758,6 @@ paths:
           type: integer
           minimum: 1
           title: Job Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -6069,14 +5878,6 @@ paths:
             maxLength: 255
           - type: 'null'
           title: Model Spec
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -6201,15 +6002,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -6283,15 +6075,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -6389,14 +6172,6 @@ paths:
           type: integer
           minimum: 1
           title: Job Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -19162,14 +18937,6 @@ paths:
           type: boolean
           default: false
           title: Overdue
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -19419,15 +19186,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -19541,15 +19299,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -19627,15 +19376,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -19719,14 +19459,6 @@ paths:
         schema:
           type: integer
           title: Hazard Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -19840,14 +19572,6 @@ paths:
         schema:
           type: integer
           title: Hazard Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -19967,14 +19691,6 @@ paths:
         schema:
           type: integer
           title: Hazard Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -20068,14 +19784,6 @@ paths:
           - type: boolean
           - type: 'null'
           title: Enabled
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -20158,15 +19866,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -20260,14 +19959,6 @@ paths:
         schema:
           type: integer
           title: Unit Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -20360,14 +20051,6 @@ paths:
         schema:
           type: integer
           title: Unit Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -20443,15 +20126,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -20532,15 +20206,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -20632,14 +20297,6 @@ paths:
         schema:
           type: integer
           title: Type Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -20730,14 +20387,6 @@ paths:
         schema:
           type: integer
           title: Type Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -20836,14 +20485,6 @@ paths:
           description: orphan=只看孤立标签（无父无子）；tree=只看处在层级里的标签
           title: Scope
         description: orphan=只看孤立标签（无父无子）；tree=只看处在层级里的标签
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -20935,15 +20576,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -21046,14 +20678,6 @@ paths:
         schema:
           type: integer
           title: Tag Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -21155,14 +20779,6 @@ paths:
         schema:
           type: integer
           title: Tag Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -21276,14 +20892,6 @@ paths:
           description: 英文逗号分隔的标签 id，命中任一（含其子孙）即返回
           title: Tag Ids
         description: 英文逗号分隔的标签 id，命中任一（含其子孙）即返回
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -21471,15 +21079,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -21589,14 +21188,6 @@ paths:
         schema:
           type: integer
           title: Item Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -21699,14 +21290,6 @@ paths:
         schema:
           type: integer
           title: Item Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -21815,14 +21398,6 @@ paths:
         schema:
           type: integer
           title: Item Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false
@@ -22292,14 +21867,6 @@ paths:
           description: 完成状态：未完成 / 已完成（可逗号分隔；两个都传或非法值表示不限）
           title: Status
         description: 完成状态：未完成 / 已完成（可逗号分隔；两个都传或非法值表示不限）
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -22420,15 +21987,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -22538,15 +22096,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -22633,14 +22182,6 @@ paths:
         schema:
           type: integer
           title: Task Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       responses:
         '200':
           description: Successful Response
@@ -22739,14 +22280,6 @@ paths:
         schema:
           type: integer
           title: Task Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       requestBody:
         required: true
         content:
@@ -22856,14 +22389,6 @@ paths:
         schema:
           type: integer
           title: Task Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
       - name: if-match
         in: header
         required: false

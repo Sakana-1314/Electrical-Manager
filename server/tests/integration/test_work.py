@@ -246,35 +246,32 @@ async def test_write_permissions(client: AsyncClient) -> None:
     assert denied_read.json()["code"] == "PERMISSION_DENIED"
 
 
-async def test_tasks_and_tags_are_project_scoped(client: AsyncClient) -> None:
+async def test_tasks_and_tags_are_global(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    task = await create_task(client, admin, name="项目隔离任务", tags="公用电检")
+    task = await create_task(client, admin, name="全局工作任务", tags="公用电检")
 
+    # 工作管理不再按项目隔离：另一个项目头也看到同一份任务与标签。
     other = {**admin, "X-Project-Id": str(SECOND_PROJECT_ID)}
     tasks = await client.get("/api/v1/work-tasks", headers=other)
     assert tasks.status_code == 200, tasks.text
-    assert tasks.json()["items"] == []
+    assert [item["id"] for item in tasks.json()["items"]] == [task["id"]]
     tags = await client.get("/api/v1/work-task-tags", headers=other)
-    assert tags.json() == []
+    assert tags.json() == ["公用电检"]
 
-    # 另一个项目可以用同名任务（任务名本来就不唯一）
+    # 另一个项目可以继续新增任务，数据对所有人可见。
     created = await client.post(
-        "/api/v1/work-tasks", headers=other, json={"name": "项目隔离任务"}
+        "/api/v1/work-tasks", headers=other, json={"name": "第二项目新增任务"}
     )
     assert created.status_code == 201, created.text
 
-    # 直接按 id 取另一个项目的任务 → 不可见（读过滤生效）
-    detail = await client.get(f"/api/v1/work-tasks/{task['id']}", headers=other)
-    assert detail.status_code == 400
-
-    # 缺项目头 → PROJECT_REQUIRED（fixture 给客户端设了默认头，这里临时摘掉）
+    # 缺项目头也能正常读写（全局接口不要求 X-Project-Id）。
     client.headers.pop("X-Project-Id", None)
     try:
         no_project = await client.get("/api/v1/work-tasks", headers=admin)
     finally:
         client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
-    assert no_project.status_code == 400, no_project.text
-    assert no_project.json()["code"] == "PROJECT_REQUIRED"
+    assert no_project.status_code == 200, no_project.text
+    assert {item["id"] for item in no_project.json()["items"]} >= {task["id"], created.json()["id"]}
 
 
 async def test_progress_rejects_out_of_range_and_overflow(client: AsyncClient) -> None:

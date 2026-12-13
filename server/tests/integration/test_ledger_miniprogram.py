@@ -146,28 +146,21 @@ async def test_ledger_detail_missing_returns_not_found(client: AsyncClient) -> N
     assert response.json()["code"] == "NOT_FOUND"
 
 
-async def test_ledger_list_is_project_isolated(client: AsyncClient) -> None:
-    """台账按项目隔离：另一个项目看不到本项目的记录，详情也取不到。"""
+async def test_ledger_list_is_global(client: AsyncClient) -> None:
+    """台账是全局数据：另一个项目头也看到同一条记录，详情可读。"""
     admin = await auth_headers(client, "admin")
-    item = await create_ledger_item(client, admin, name="本项目台账")
+    item = await create_ledger_item(client, admin, name="全局台账")
 
     headers = await mini_headers()
     headers_other = {**headers, "X-Project-Id": str(SECOND_PROJECT_ID)}
     other_list = await client.get("/api/v1/mini-program/ledger-items", headers=headers_other)
     assert other_list.status_code == 200, other_list.text
-    assert other_list.json()["items"] == [] and other_list.json()["total"] == 0
+    assert [row["id"] for row in other_list.json()["items"]] == [item["id"]]
 
     other_detail = await client.get(
         f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers_other
     )
-    assert other_detail.status_code == 400
-    assert other_detail.json()["code"] == "NOT_FOUND"
-
-    # 本项目仍能读到
-    same_list = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
-    assert [row["name"] for row in same_list.json()["items"]] == ["本项目台账"]
-
-
+    assert other_detail.status_code == 200, other_detail.text
 async def test_ledger_endpoints_require_mini_program_token(client: AsyncClient) -> None:
     """管理端令牌不能读小程序台账端点（项目上下文与鉴权都按小程序口径）。"""
     admin = await auth_headers(client, "admin")

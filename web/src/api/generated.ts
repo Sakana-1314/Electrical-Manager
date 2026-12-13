@@ -51,7 +51,7 @@ export type WebOpenTicketRedeemRead = components['schemas']['WebOpenTicketRedeem
 export type MiniProgramLoginResponse = components['schemas']['MiniProgramLoginResponse']
 export type AdvancedSettings = components['schemas']['AdvancedSettingsRead']
 export type AdvancedSettingsWrite = components['schemas']['AdvancedSettingsUpdate']
-/* 项目（多项目数据隔离）：业务数据都挂在项目下，右上角切换当前项目。 */
+/* 申购项目：只有申购数据挂在项目下，申购页面在左下角用户菜单切换。 */
 export type Project = components['schemas']['ProjectRead']
 export type ProjectCreate = components['schemas']['ProjectCreate']
 export type ProjectUpdate = components['schemas']['ProjectUpdate']

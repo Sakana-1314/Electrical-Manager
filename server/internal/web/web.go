@@ -214,11 +214,6 @@ func writeFile(c *gin.Context, p *pendingResponse) error {
 func H(fn HandlerFunc, deps ...Dep) gin.HandlerFunc {
 	return func(g *gin.Context) {
 		c := &Ctx{Context: g, DB: db.NewSession(g.Request.Context())}
-		if pid, ok := g.Get(HeaderProjectKey); ok {
-			if id, ok := pid.(int64); ok && id > 0 {
-				c.DB.SetProject(id)
-			}
-		}
 		defer c.DB.Close()
 		err := run(c, fn, deps)
 		if err != nil {
@@ -476,7 +471,7 @@ func WriteError(g *gin.Context, err error) {
 		WriteErrorBody(g, 409, "DATA_CONFLICT", "数据约束冲突", nil)
 	case db.IsQueryError(err):
 		slog.Error(fmt.Sprintf("database query error request_id=%s error=%v", rid, err))
-		WriteErrorBody(g, 500, "DATABASE_QUERY_ERROR", "数据库查询执行失败，请联系管理员", nil)
+		WriteErrorBody(g, 500, "DATABASE_QUERY_ERROR", "数据库查询执行失败，请联系管理员", debugErrorDetails(err))
 	case db.IsConnectionError(err):
 		slog.Error(fmt.Sprintf("database unavailable request_id=%s error=%v", rid, err))
 		WriteErrorBody(g, 503, "DATABASE_UNAVAILABLE", "数据库暂时不可用，请稍后重试", nil)
@@ -488,8 +483,16 @@ func WriteError(g *gin.Context, err error) {
 		WriteErrorBody(g, 503, "DATABASE_UNAVAILABLE", "数据库暂时不可用，请稍后重试", nil)
 	default:
 		slog.Error(fmt.Sprintf("unexpected server error request_id=%s error=%v", rid, err))
-		WriteErrorBody(g, 500, "INTERNAL_SERVER_ERROR", "服务内部异常，请联系管理员", nil)
+		WriteErrorBody(g, 500, "INTERNAL_SERVER_ERROR", "服务内部异常，请联系管理员", debugErrorDetails(err))
 	}
+}
+
+// debugErrorDetails 只在测试钩子开启时把底层错误带进响应，便于契约测试定位 SQL / panic；生产不返回。
+func debugErrorDetails(err error) any {
+	if os.Getenv("APP_TEST_HOOKS") != "1" {
+		return nil
+	}
+	return map[string]any{"error": err.Error()}
 }
 
 func isUnavailable(err error) bool {

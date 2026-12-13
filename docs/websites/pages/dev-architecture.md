@@ -171,7 +171,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 当前项目：由 `web/src/api/client.ts` 注入 `X-Project-Id`，左下角用户菜单与 MCP 链接共用 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `X-Project-Id`，只有申购页面在左下角用户菜单显示切换；全局接口忽略该头 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -188,7 +188,7 @@ web/src/
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
-- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `X-Project-Id`（项目隔离必需）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
+- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `X-Project-Id`（只有申购接口使用，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
 - 版本头：客户端**不统一注入**，由业务模块按需传 `If-Match`（值均为 `String(version)`），共 13 处：
   `procurement.deleteMaterial`、`procurement.restoreRecordToPlan`、`purchasePlanTemplates.deleteTemplate`、
   `inventory.deleteMaterial`、`dictionaries.deleteMiniProgramUser`、`projects.deleteProject`、
@@ -508,7 +508,7 @@ server/
 ├── internal/cache/     # 读缓存：按「作用域 + 版本号」缓存 JSON，写后递增版本失效；Redis 故障 fail-open
 ├── internal/idempotency/ # 写接口幂等：Idempotency-Key → 已提交响应，Redis 去重
 ├── internal/archtest/  # 模块边界守护测试：API 零 SQL、service 只访问本模块拥有的表
-├── internal/middleware/ # RealIP、RequestContext（request_id / 耗时头 / 访问日志）、Recovery、ProjectHeader、CORS
+├── internal/middleware/ # RealIP、RequestContext（request_id / 耗时头 / 访问日志）、Recovery、CORS
 ├── internal/config/    # Settings（APP_ 前缀环境变量 + server/.env）
 ├── internal/logx/      # 控制台 + 按天轮转、按月归档的文件日志（log/slog）
 ├── internal/lifecycle/ # 启动任务 / 常驻任务 / 退出收尾的登记与调度
@@ -530,18 +530,18 @@ server/
 | --- | --- | --- |
 | `api/system` | `/auth`、`/users`、`/third-party-accounts`、`/memos`、`/version`、`/projects` | `auth.CurrentUser`、`auth.SystemAdmin`；`/version`、`/auth/login`、`/auth/refresh`、`/auth/qr-sessions*`、`/auth/userscript-sessions`（创建与轮询）公开，同一前缀的 `/confirm` 需登录 |
 | `api/settings` | `/system-settings` | `advanced-settings` 读写均需系统管理位（公开运行模式端点已移除） |
-| `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.RequireProject`、`auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仪表盘汇总只要求登录 |
+| `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目头 |
 | `api/codelib` | `/material-code-library` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |
-| `api/huaxing` | `/huaxing-inventory` | `auth.RequireProject`、`auth.HuaxingReader`、`auth.HuaxingWriter` |
-| `api/secondary` | `/secondary-warehouse` | `auth.RequireProject`、`auth.WarehouseReader`、`auth.WarehouseWriter` |
+| `api/huaxing` | `/huaxing-inventory` | `auth.HuaxingReader`、`auth.HuaxingWriter`（全局库存） |
+| `api/secondary` | `/secondary-warehouse` | `auth.LiteReader`、`auth.LiteWriter`（全局库存） |
 | `api/miniprogram` | `/mini-program-users`（管理端）、`/mini-program/*`（小程序） | `auth.SystemAdmin`；`auth.MiniProgramUser`、`auth.MiniProgramRegistration` |
 | `api/purchase` | `/purchase-materials`、`/purchase-plan-templates`、`/purchase-record-sync/*`、`/purchase-records*` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |
-| `api/share` | `/shares` | `auth.CurrentUser`；`GET /shares/{token}` 匿名 |
-| `api/exportjob` | `/excel-export-jobs` | `auth.CurrentUser`；`GET /excel-export-jobs/files/{file_uuid}` 匿名 |
+| `api/share` | `/shares` | 管理端点 `auth.RequireProject`、`auth.CurrentUser`；`GET /shares/{token}` 匿名 |
+| `api/exportjob` | `/excel-export-jobs` | `GET /{job_id}` 挂 `auth.RequireProject`、`auth.CurrentUser`；`GET /files/{file_uuid}` 匿名 |
 | `api/files` | `/files/images` | 分组挂 `auth.SystemScope`；上传 / 查重用各写权限位（`auth.FileWriter`），附件治理用 `auth.SystemAdmin`；读图公开 |
-| `api/hazard` | `/hazards*`、`/hazard-types`、`/hazard-units` | `auth.RequireProject`、`auth.HazardReader`、`auth.HazardWriter` |
-| `api/ledger` | `/ledger-items`、`/ledger-tags` | `auth.RequireProject`、`auth.LedgerReader`、`auth.LedgerWriter` |
-| `api/work` | `/work-tasks`、`/work-task-tags` | `auth.RequireProject`、`auth.WorkReader`、`auth.WorkWriter` |
+| `api/hazard` | `/hazards*`、`/hazard-types`、`/hazard-units` | `auth.HazardReader`、`auth.HazardWriter`（全局数据） |
+| `api/ledger` | `/ledger-items`、`/ledger-tags` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
+| `api/work` | `/work-tasks`、`/work-task-tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/mcp` | `/mcp/` | 自带令牌认证（见 MCP 小节） |
 
 路由注册顺序集中在 `internal/api/api.go` 的 `Register`。`/__test__/*` 钩子只在 `APP_TEST_HOOKS=1` 时注册，供契约测试驱动后台任务与上游桩服务，生产环境不存在。
@@ -550,23 +550,21 @@ server/
 
 ## 请求处理链
 
-中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → 项目头 → CORS；之后进入 `web.H` 包装的处理函数。
+中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → CORS；之后进入 `web.H` 包装的处理函数。项目头只在申购路由的 `auth.RequireProject` 依赖里解析。
 
 ```mermaid
 sequenceDiagram
     participant C as 客户端
     participant RIP as RealIP
     participant RC as RequestContext
-    participant PH as ProjectHeader
     participant CORS as CORS
     participant H as web.H
     participant DB as PostgreSQL
     C->>RIP: HTTP 请求
     RIP->>RC: 取可信代理头里的真实 IP
-    RC->>PH: 生成 / 沿用 request_id，挂上 DB 计时器
-    PH->>CORS: 可解析的正整数 X-Project-Id 落进请求上下文
+    RC->>CORS: 生成 / 沿用 request_id，挂上 DB 计时器
     CORS->>H: 预检直接 200 返回；正常请求补 CORS 头
-    H->>H: 新建请求会话（带上项目头）
+    H->>H: 新建请求会话
     H->>H: 依赖按声明顺序执行（分组依赖在前、路由依赖在后）
     H->>H: 参数统一校验，全部错误合并为一次 422
     H->>DB: 处理函数执行 SQL（首条语句时惰性开启事务）
@@ -582,7 +580,7 @@ sequenceDiagram
 
 | 环节 | 实现 |
 | --- | --- |
-| 中间件 | `middleware.RealIP()` → `middleware.RequestContext()` → `middleware.Recovery()` → `middleware.ProjectHeader()` → `middleware.CORS()`（`internal/app/app.go`）；`RequestContext` 在 RealIP 内层以便日志读到改写后的 IP；CORS 在最内层，`NoRoute` 的 400 与各类错误体同样带 CORS 头 |
+| 中间件 | `middleware.RealIP()` → `middleware.RequestContext()` → `middleware.Recovery()` → `middleware.CORS()`（`internal/app/app.go`）；`RequestContext` 在 RealIP 内层以便日志读到改写后的 IP；CORS 在最内层，`NoRoute` 的 400 与各类错误体同样带 CORS 头 |
 | 依赖顺序 | `web.Router.Group(prefix, deps...)` 的分组依赖先于路由依赖；习惯顺序为项目（`auth.RequireProject`）→ 鉴权（`auth.CurrentUser`）→ 权限位（`auth.WarehouseReader` / `auth.WarehouseWriter` 等，内部会先确保已鉴权）→ 其它（`deps.RequireFullSecondaryWarehouse`）；任一依赖返回错误立即中止，参数尚未校验 |
 | 参数校验与 422 | 依赖全部通过后，处理函数用 `c.Params()` 读取路径（`PathInt`）、查询（`QueryStr` / `QueryInt` / `Page` …）、请求头（`IfMatch`）、JSON 请求体（`Body`），每处的错误都追加进同一个列表，最后 `p.Err()` 一次性返回 `*web.ValidationError` → 422 `VALIDATION_ERROR`，`details.errors` 为 `type` / `loc` / `msg` / `input` 结构（与 Pydantic 兼容） |
 | 先提交再写响应 | 处理函数通过 `c.OK` / `c.Created` / `c.NoContent` / `c.File` 等只是**登记**响应；`web.H` 在函数返回后先 `c.DB.Commit()` 再写出响应，所以客户端拿到 2xx 时写库已可见；提交失败按数据库错误返回错误体。出错则 `Rollback()`。处理函数不手动提交，提交后才做的事登记 `c.DB.AfterCommit`（回滚后的补偿用 `AfterRollback`） |
@@ -752,7 +750,7 @@ sequenceDiagram
 | 其余错误（含处理函数 panic） | `500 INTERNAL_SERVER_ERROR`（记 error 日志） |
 禁止 HTTP 404：资源不存在时 service 用 `apperr.NotFound(resource)` → `400 NOT_FOUND`（message「<资源>不存在」）；未匹配路由由 Gin 的 `NoRoute` 返回 `400 ROUTE_NOT_FOUND`（message「接口路径不存在」）；方法不匹配由 `NoMethod` 返回 `405 HTTP_ERROR`（message `Method Not Allowed`）；后端对外不产生 404，文件类接口同样遵循。
 #### 安全响应头与性能响应头（`server/internal/middleware`）
-`SecurityHeaders` 注册在中间件链最外层（`SecurityHeaders` → `RealIP` → `RequestContext` → `Recovery` → `ProjectHeader` → `CORS`），所有响应（含 `NoRoute` / `NoMethod` / `Recovery`）都带以下安全头：
+`SecurityHeaders` 注册在中间件链最外层（`SecurityHeaders` → `RealIP` → `RequestContext` → `Recovery` → `CORS`），所有响应（含 `NoRoute` / `NoMethod` / `Recovery`）都带以下安全头：
 
 | 响应头 | 值 / 说明 |
 | --- | --- |
@@ -783,7 +781,6 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 | `RealIP` | 取可信边缘代理给出的真实 IP，优先级 `CF-Connecting-IP` → `EO-Connecting-IP` → `X-Real-IP` → `X-Forwarded-For` 的第一段；候选值需能被 `net.ParseIP` 解析，全部无效则用连接的远端地址 |
 | `RequestContext` | request_id、DB 计时器、耗时响应头（仅非生产环境）、访问日志（见「日志与 request_id」） |
 | `Recovery` | 兜底中间件层未捕获的 panic，响应尚未写出时返回 `500 INTERNAL_SERVER_ERROR` |
-| `ProjectHeader` | 把可解析的正整数 `X-Project-Id` 落进请求上下文（只解析、不查库）；`web.H` 新建会话时据此设定项目，真正的校验由 `auth.RequireProject` 完成 |
 | `CORS` | **Referer 优先**（兼容不发 `Origin` 的内嵌 WebView/微信），无效或缺失回退 `Origin`；`Referer: null` 原样返回 `null`。白名单（`APP_CORS_ORIGINS`）为空表示不限制；否则需 `origin` 精确命中、或 `*`、或与 host 相同、或 `allowed` 以 `.` 开头时按 host 后缀匹配（`.example.com` 匹配 `app.example.com`）；未命中不回显 CORS 头。预检（`OPTIONS` + `Access-Control-Request-Method`）直接 200，方法白名单 `DELETE, GET, HEAD, OPTIONS, PATCH, POST, PUT`，回显请求的 `Access-Control-Request-Headers`，`Access-Control-Request-Private-Network: true` 时回私有网络头；正常响应补 `Vary: Origin, Referer` |
 
 `internal/middleware` 的单元测试覆盖真实 IP、request_id 与耗时头（含生产环境收敛）、安全头与缓存覆盖、CORS 白名单与预检。
@@ -792,42 +789,43 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 
 <TabsContent id="be-data">
 
-### 项目隔离（`server/internal/db` + `server/internal/auth`）
+### 项目隔离（只属于申购模块）
 
-业务数据按项目隔离，但**不是**多租户：没有用户-项目授权表，任何登录用户都能访问全部项目，只是同一请求只能处于一个项目。隔离由「会话上的项目上下文 + 业务 SQL 显式按 `project_id` 过滤」实现。
+项目不是全局多租户：只有**申购管理**的 12 张表带 `project_id`，仓库、华星、二级库 Lite、隐患、台账、工作管理都是全局数据。项目维度由「申购路由依赖 + 会话上的项目上下文 + 申购 SQL 显式按 `project_id` 过滤」实现，不参与全局中间件。
 
 | 机制 | 实现 |
 | --- | --- |
-| 项目上下文 | `db.Session` 携带项目 id 与「系统上下文」标记；`auth.RequireProject` 校验 `X-Project-Id`（缺头 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)` |
-| 读写过滤 | 项目域表的每条 SQL 都显式写 `project_id = ?`，项目 id 一律取 `s.ProjectID()`；列表查询用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件；INSERT 写入当前项目 id |
-| fail-closed | `s.ProjectID()` 在未设定项目时返回 400 `PROJECT_REQUIRED`，绝不静默放行成「看到全部项目」 |
-| 系统上下文 | 确实跨项目的入口显式进入系统上下文：`s.System()`（共享同一事务的副本）、`db.SystemSession(ctx)`（独立会话）、`auth.SystemScope`（整个请求）；系统上下文里 `ScopeFilter` 不加项目条件 |
+| 项目上下文 | `auth.RequireProject` 直接读取 `X-Project-Id`（缺头 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上 |
+| 读写过滤 | 申购域表的每条 SQL 都显式写 `project_id = ?`，项目 id 取 `s.ProjectID()`；列表查询用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件；INSERT 写入当前项目 id |
+| fail-closed | 申购服务调用 `s.ProjectID()` 时未设定项目返回 400 `PROJECT_REQUIRED`，不会静默变成「看到全部项目」 |
+| 全局数据 | 仓库 / 隐患 / 台账 / 工作服务不再读取项目上下文，SQL 不带 `project_id`，也不挂 `auth.RequireProject` |
+| 系统上下文 | 申购域里确实跨项目的入口显式进入系统上下文：`s.System()`、`db.SystemSession(ctx)`、`auth.SystemScope`；系统上下文里 `ScopeFilter` 不加项目条件 |
 | 切换项目 | `s.WithProject(pid)` 返回共享同一事务、处于指定项目的副本；后台任务用 `db.ProjectSession(ctx, job.ProjectID)` 按任务行恢复项目 |
-| 唯一键 | 项目域唯一键都带 `project_id`（如 `(project_id, plan_no)`），编号按项目生成 |
+| 唯一键 | 申购域唯一键带 `project_id`（如 `(project_id, plan_no)`），编号按项目生成；仓库 / 隐患的编号全局唯一 |
 
 ```mermaid
 flowchart LR
-    H["请求头 X-Project-Id"] --> M["ProjectHeader 中间件：解析进请求上下文"]
-    M --> S["web.H：新建会话并设定项目"]
-    S --> D["业务路由依赖 auth.RequireProject：校验项目存在且启用"]
-    D --> Q["service：s.ProjectID() + SQL 显式 project_id = ?"]
+    H["请求头 X-Project-Id"] --> R["申购路由依赖 auth.RequireProject：校验项目存在且启用"]
+    R --> S["web.H：会话设定项目"]
+    S --> Q["申购 service：s.ProjectID() + SQL 显式 project_id = ?"]
     Q --> DB[("PostgreSQL")]
-    SYS["系统级入口：s.System() / db.SystemSession / auth.SystemScope"] --> DB
+    G["仓库 / 隐患 / 台账 / 工作路由：不读项目头"] --> DB
+    SYS["申购域系统级入口：s.System() / db.SystemSession / auth.SystemScope"] --> DB
 ```
 
-项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（31 张，删除项目前的数据统计依赖它）；新增业务表必须带 `project_id` 并登记进该清单，同时改 `init.sql` 与 Go 模型（`AGENTS.md` 已写成约定）。
+项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（12 张，删除项目前的数据统计依赖它）；新增**申购**表必须带 `project_id` 并登记进该清单，同时改 `init.sql` 与 Go 模型。新增仓库 / 隐患 / 台账 / 工作表则不登记。
 
 上下文来源：
 
 | 入口 | 项目从哪来 |
 | --- | --- |
-| 网页端业务接口 | `X-Project-Id`（前端 `web/src/api/client.ts` 统一注入；右上角切换项目后整页刷新），由 `auth.RequireProject` 校验 |
-| `/shares`、`/excel-export-jobs` 管理端接口 | 不挂 `RequireProject`（同组有匿名端点）：会话项目取自 `ProjectHeader` 解析的 `X-Project-Id`，用到项目 id 时缺失即 `PROJECT_REQUIRED` |
-| 小程序 | 同上请求头；不带时落默认项目（`auth.MiniProgramUser` 内统一解析，端点无需各自声明） |
-| MCP | 请求头 `X-Project-Id` 优先，其次 MCP 链接上的 `?project_id=`，都缺省时用系统默认项目（`get_current_user` 回显项目与 `project_source`）；`call_api_operation` 转发时带上项目头 |
+| 网页端申购接口 | `X-Project-Id`（前端 `web/src/api/client.ts` 统一注入；左下角用户菜单只在申购页面显示项目切换，切换后整页刷新） |
+| 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
+| 小程序申购接口 | 请求头 `X-Project-Id`；不带时落默认项目（`auth.MiniProgramUser` 内统一解析） |
+| MCP | 申购操作：请求头 `X-Project-Id` 优先，其次链接上的 `?project_id=`，都缺省时用默认项目；仓库 / 隐患等全局操作忽略项目 |
 | 匿名分享页 | 先在系统上下文里按 token 取 `share_link`，再 `s.WithProject(link.ProjectID)` 读数据 |
-| 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文 |
-| 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（这些入口本就不属于单个项目） |
+| 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务归属与去重 |
+| 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
 
 ### 数据库会话与事务
 | 项 | 真实配置（`server/internal/db`） |
@@ -1193,13 +1191,13 @@ flowchart LR
 
 ### 当前项目（多项目数据隔离）
 
-业务数据按项目隔离，小程序同样一次只处理一个项目的数据：默认使用默认项目，可在首页「个人信息」弹窗里切换（`utils/project.js` + `pages/home/home.*`，切换后 `wx.reLaunch` 回首页，避免其它页面残留上一个项目的数据）。切换交互是 `t-picker` 滚轮选择器（选项用组件约定的 `label` / `value`，`value` 即项目 id，`value` 属性传 `[当前项目 id]` 以定位当前项），入口是弹窗里的单行触发器。
+只有申购数据按项目隔离，小程序一次只处理一个申购项目：默认使用默认项目，可在「个人信息」页里切换（`utils/project.js` + `pages/profile/profile.*`，切换后 `wx.reLaunch` 回首页，避免其它页面残留上一个项目的数据）。仓库 / 隐患 / 台账 / 工作为全局数据，不随项目切换。切换交互是 `t-picker` 滚轮选择器（选项用组件约定的 `label` / `value`，`value` 即项目 id，`value` 属性传 `[当前项目 id]` 以定位当前项），入口是弹窗里的单行触发器。
 
 | 项 | 实现 |
 | --- | --- |
 | 列表来源 | `GET /mini-program/projects`（小程序令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
 | 存储 | storage 键 `currentProjectId`，不落库；本机切换不影响网页端 |
-| 请求头 | `utils/request.js` 在请求与图片上传时都带上 `X-Project-Id`（每次尝试重新读取，重登/重试后仍生效） |
+| 请求头 | `utils/request.js` 在请求与图片上传时都带上 `X-Project-Id`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
 | 默认兜底 | 不带项目头时服务端用默认项目，因此未升级的旧客户端照常可用 |
 | 切换入口 | 首页「个人信息」弹窗的「当前项目」行打开 `t-picker` + `t-picker-item`（选项按组件的 `label` / `value` 契约传入，`popup-props` 抬高层级以盖住弹窗），取消 / 确认文案来自 `utils/i18n.js`；确认后整页重启回首页 |
 | 失效恢复 | 服务端返回 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时，小程序清掉已存项目、重新解析默认项目并重试一次 |

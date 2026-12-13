@@ -11,7 +11,7 @@ import (
 
 // Register 注册 stock_materials 与 inventory 路由（顺序与原版一致）。
 func Register(r *web.Router) {
-	m := r.Group("/stock-materials", auth.RequireProject)
+	m := r.Group("/stock-materials")
 	m.GET("", listMaterials, auth.WarehouseReader)
 	m.POST("", createMaterial, auth.WarehouseWriter)
 	m.GET("/{material_id}", materialDetail, auth.WarehouseReader)
@@ -21,7 +21,7 @@ func Register(r *web.Router) {
 	m.DELETE("/{material_id}", deleteMaterial, auth.WarehouseWriter)
 	m.PUT("/{material_id}/replenishment-policy", savePolicy, auth.WarehouseWriter)
 
-	registerInventory(r.Group("", auth.RequireProject))
+	registerInventory(r.Group(""))
 }
 
 func stockRead(c *web.Ctx, materialID int64) (schema.StockMaterialRead, error) {

@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/exportjob"
@@ -109,7 +110,7 @@ func registerTestHooks(r *web.Router) {
 			return err
 		}
 		return c.OK(job)
-	})
+	}, auth.RequireProject)
 }
 
 type hookRun struct {

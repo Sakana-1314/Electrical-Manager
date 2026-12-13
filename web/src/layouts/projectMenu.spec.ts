@@ -11,6 +11,7 @@ import {
   PROJECT_NONE_LABEL,
   buildProjectMenuSubmenu,
   isProjectMenuKey,
+  isProjectScopedRoute,
   projectIdFromMenuKey,
   projectOptionLabel,
 } from './projectMenu'
@@ -87,6 +88,29 @@ describe('projectMenu（用户菜单的项目二级菜单）', () => {
     expect(projectOptionLabel({ name: ' 华星现有项目 ' })).toBe('华星现有项目')
     // 名称意外为空时退回占位文案，菜单项不会变成空白
     expect(projectOptionLabel({ name: '  ' })).toBe('未命名项目')
+  })
+
+  it('只有申购域路由展示项目切换', () => {
+    for (const name of [
+      'purchase-materials',
+      'purchase-plan-templates',
+      'uncoded-materials',
+      'material-code-library',
+      'purchase-records',
+    ]) {
+      expect(isProjectScopedRoute(name), name).toBe(true)
+    }
+    for (const name of [
+      undefined,
+      null,
+      '',
+      'dashboard',
+      'stock',
+      'hazard-records',
+      'ledger-items',
+    ]) {
+      expect(isProjectScopedRoute(name), String(name)).toBe(false)
+    }
   })
 
   it('key → 项目判定只认 project:<id> 形式的子项（父项与占位项不算项目）', () => {

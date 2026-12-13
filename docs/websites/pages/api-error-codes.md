@@ -22,9 +22,9 @@
 | `MINI_PROGRAM_REGISTRATION_DISABLED` | 403 | 当前暂未开放新用户绑定 | `service/miniprogram` |
 | `ARCHIVED_PURCHASE_PLAN_FORBIDDEN` | 403 | 仅系统管理员可查询已归档申购计划 | `api/purchase` |
 
-## 项目（多项目数据隔离）
+## 申购项目（数据隔离）
 
-> 业务数据按项目隔离：请求需带 `X-Project-Id`，同一时刻只能读写当前项目的数据。
+> 只有申购管理按项目隔离：申购接口需带 `X-Project-Id`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该头。
 
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |

@@ -27,35 +27,29 @@ func todayRange(now time.Time) (time.Time, time.Time) {
 // 合并后一次往返完成，各子查询仍按 project_id 走各自索引。
 func Summary(s *db.Session) (schema.DashboardSummaryRead, error) {
 	var out schema.DashboardSummaryRead
-	pid, err := s.ProjectID()
-	if err != nil {
-		return out, err
-	}
 	normal := domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal)
 	start, end := todayRange(time.Now())
 	inbound := domain.OperationType.ToDB(domain.OperationInbound)
 	outbound := domain.OperationType.ToDB(domain.OperationOutbound)
+	// 仓库 / 华星 / 二级库 Lite 是全局数据；申购计数也按全部项目汇总（工作台不属于申购模块）。
 	query := "SELECT " +
-		"(SELECT COUNT(id) FROM stock_material WHERE project_id = ?) AS stock_material_count, " +
-		"(SELECT COUNT(id) FROM lite_inventory WHERE project_id = ?) AS lite_inventory_count, " +
-		"(SELECT COUNT(m.id) FROM stock_material m JOIN stock_balance b ON m.id = b.stock_material_id AND b.project_id = ? JOIN stock_replenishment_policy p ON m.id = p.stock_material_id AND p.project_id = ? WHERE p.enabled = ? AND b.quantity <= p.minimum_qty AND m.project_id = ?) AS low_stock_count, " +
-		"(SELECT COUNT(id) FROM purchase_material WHERE material_code IS NULL AND status = ? AND project_id = ?) AS uncoded_purchase_material_count, " +
-		"(SELECT COUNT(id) FROM purchase_request_line WHERE project_id = ?) AS purchase_record_count, " +
-		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ? AND pm.project_id = ? AND NOT EXISTS (SELECT 1 FROM purchase_request_line prl WHERE prl.purchase_material_id = pm.id AND prl.project_id = ?)) AS pending_purchase_plan_count, " +
-		"(SELECT COUNT(id) FROM purchase_request_line WHERE status <> ? AND project_id = ?) AS purchase_in_progress_count, " +
-		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ? AND project_id = ?) AS today_inbound_count, " +
-		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ? AND project_id = ?) AS today_outbound_count"
-	args := append([]any{},
-		pid,
-		pid,
-		pid, pid, true, pid,
-		normal, pid,
-		pid,
-		normal, pid, pid,
-		purchaseLineDone, pid,
-		inbound, start, end, pid,
-		outbound, start, end, pid,
-	)
+		"(SELECT COUNT(id) FROM stock_material) AS stock_material_count, " +
+		"(SELECT COUNT(id) FROM lite_inventory) AS lite_inventory_count, " +
+		"(SELECT COUNT(m.id) FROM stock_material m JOIN stock_balance b ON m.id = b.stock_material_id JOIN stock_replenishment_policy p ON m.id = p.stock_material_id WHERE p.enabled = ? AND b.quantity <= p.minimum_qty) AS low_stock_count, " +
+		"(SELECT COUNT(id) FROM purchase_material WHERE material_code IS NULL AND status = ?) AS uncoded_purchase_material_count, " +
+		"(SELECT COUNT(id) FROM purchase_request_line) AS purchase_record_count, " +
+		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ? AND NOT EXISTS (SELECT 1 FROM purchase_request_line prl WHERE prl.purchase_material_id = pm.id)) AS pending_purchase_plan_count, " +
+		"(SELECT COUNT(id) FROM purchase_request_line WHERE status <> ?) AS purchase_in_progress_count, " +
+		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_inbound_count, " +
+		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_outbound_count"
+	args := []any{
+		true,
+		normal,
+		normal,
+		purchaseLineDone,
+		inbound, start, end,
+		outbound, start, end,
+	}
 	var row struct {
 		StockMaterialCount           int64 `db:"stock_material_count"`
 		LiteInventoryCount           int64 `db:"lite_inventory_count"`

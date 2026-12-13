@@ -30,15 +30,8 @@ type Operation struct {
 
 // ---------------- 通用 ----------------
 
-func scopeAnd(s *db.Session, alias string) (string, []any, error) {
-	cond, args, err := s.ScopeFilter(alias)
-	if err != nil {
-		return "", nil, err
-	}
-	if cond == "1=1" {
-		return "", nil, nil
-	}
-	return " AND " + cond, args, nil
+func scopeAnd(_ *db.Session, _ string) (string, []any, error) {
+	return "", nil, nil
 }
 
 func prefixCols(cols, alias string) string {
@@ -281,17 +274,14 @@ func replayMaterials(s *db.Session, materialIDs []int64, inMemory map[int64]*mod
 		ids = append(ids, id)
 	}
 	sortInt64(ids)
-	pid, err := s.ProjectID()
-	if err != nil {
-		return err
-	}
+
 	type row struct {
 		model.StockOperationLine
 		OpType string `db:"op_operation_type"`
 	}
 	for _, materialID := range ids {
 		var balance model.StockBalance
-		ok, err := s.Find(&balance, "SELECT "+model.ColsStockBalance+" FROM stock_balance WHERE stock_material_id = ? AND project_id = ? FOR UPDATE", materialID, pid)
+		ok, err := s.Find(&balance, "SELECT "+model.ColsStockBalance+" FROM stock_balance WHERE stock_material_id = ? FOR UPDATE", materialID)
 		if err != nil {
 			return err
 		}
@@ -300,8 +290,8 @@ func replayMaterials(s *db.Session, materialIDs []int64, inMemory map[int64]*mod
 		}
 		var rows []row
 		// 锁读：读取最新已提交的流水行（并发出库在余额行锁释放后能看到彼此的行，避免丢失扣减）。
-		if err := s.Select(&rows, "SELECT "+prefixCols(model.ColsStockOperationLine, "l.")+", o.operation_type AS op_operation_type FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id AND o.project_id = ? WHERE l.stock_material_id = ? AND l.project_id = ? ORDER BY o.occurred_at, o.id, l.id FOR UPDATE",
-			pid, materialID, pid); err != nil {
+		if err := s.Select(&rows, "SELECT "+prefixCols(model.ColsStockOperationLine, "l.")+", o.operation_type AS op_operation_type FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id WHERE l.stock_material_id = ? ORDER BY o.occurred_at, o.id, l.id FOR UPDATE",
+			materialID); err != nil {
 			return err
 		}
 		running := zero
@@ -322,14 +312,14 @@ func replayMaterials(s *db.Session, materialIDs []int64, inMemory map[int64]*mod
 			line.AfterQty = running
 			if changed {
 				line.UpdatedAt = now
-				if _, err := s.Exec("UPDATE stock_operation_line SET before_qty = ?, after_qty = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-					line.BeforeQty, line.AfterQty, line.UpdatedAt, line.ID, pid); err != nil {
+				if _, err := s.Exec("UPDATE stock_operation_line SET before_qty = ?, after_qty = ?, updated_at = ? WHERE id = ?",
+					line.BeforeQty, line.AfterQty, line.UpdatedAt, line.ID); err != nil {
 					return err
 				}
 			}
 		}
-		if _, err := s.Exec("UPDATE stock_balance SET quantity = ?, version = ?, updated_at = ? WHERE stock_material_id = ? AND project_id = ?",
-			running, balance.Version+1, now, materialID, pid); err != nil {
+		if _, err := s.Exec("UPDATE stock_balance SET quantity = ?, version = ?, updated_at = ? WHERE stock_material_id = ?",
+			running, balance.Version+1, now, materialID); err != nil {
 			return err
 		}
 	}
@@ -380,10 +370,6 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 	if existing != nil {
 		return existing, nil
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	sourceType := data.SourceType
 	if sourceType == domain.SourceMiniProgram {
 		sourceType = domain.SourceManual
@@ -400,16 +386,16 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 		BusinessReason: data.BusinessReason, ReceiverUnit: data.ReceiverUnit, ReceiverName: data.ReceiverName,
 		SubitemNo: data.SubitemNo, SourceType: sourceType, ReversalOfID: opt.ReversalOfID,
 		ClientRequestID: data.ClientRequestID, MiniProgramUserNameSnapshot: miniName,
-		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}}
 	// 并发同 key：两个请求可能都通过了上面的复查，最终由唯一约束兜底。
 	// 用保存点包住 INSERT，撞键后回滚到保存点再回查既有流水，避免把 409 DATA_CONFLICT 抛给客户端。
 	if _, err := s.Exec("SAVEPOINT stock_operation_client_request_id"); err != nil {
 		return nil, err
 	}
-	id, err := s.Insert("INSERT INTO stock_operation (operation_no, operation_type, occurred_at, business_reason, receiver_unit, receiver_name, subitem_no, source_type, reversal_of_id, client_request_id, mini_program_user_name_snapshot, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO stock_operation (operation_no, operation_type, occurred_at, business_reason, receiver_unit, receiver_name, subitem_no, source_type, reversal_of_id, client_request_id, mini_program_user_name_snapshot, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		op.OperationNo, op.OperationType, op.OccurredAt, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo,
-		op.SourceType, op.ReversalOfID, op.ClientRequestID, op.MiniProgramUserNameSnapshot, op.ProjectID, op.CreatedAt, op.UpdatedAt, op.Version)
+		op.SourceType, op.ReversalOfID, op.ClientRequestID, op.MiniProgramUserNameSnapshot, op.CreatedAt, op.UpdatedAt, op.Version)
 	if err != nil {
 		if db.IsDuplicate(err) {
 			if _, rollbackErr := s.Exec("ROLLBACK TO SAVEPOINT stock_operation_client_request_id"); rollbackErr != nil {
@@ -453,7 +439,7 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 		quantities[l.StockMaterialID] = l.Quantity
 	}
 	op.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE stock_operation SET operation_no = ?, updated_at = ? WHERE id = ? AND project_id = ?", op.OperationNo, op.UpdatedAt, op.ID, pid); err != nil {
+	if _, err := s.Exec("UPDATE stock_operation SET operation_no = ?, updated_at = ? WHERE id = ?", op.OperationNo, op.UpdatedAt, op.ID); err != nil {
 		return nil, err
 	}
 	inMemory := map[int64]*model.StockOperationLine{}
@@ -464,11 +450,11 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 		line := &model.StockOperationLine{
 			OperationID: op.ID, StockMaterialID: l.StockMaterialID, Quantity: q, RemainingQty: q,
 			BeforeQty: zero, AfterQty: zero, MaterialNameSnapshot: m.Name, ModelSpecSnapshot: m.ModelSpec,
-			UnitNameSnapshot: m.UnitName, ProjectID: pid, CreatedAt: lineNow, UpdatedAt: lineNow, Version: 1,
+			UnitNameSnapshot: m.UnitName, CreatedAt: lineNow, UpdatedAt: lineNow, Version: 1,
 		}
-		lid, err := s.Insert("INSERT INTO stock_operation_line (operation_id, stock_material_id, quantity, remaining_qty, before_qty, after_qty, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		lid, err := s.Insert("INSERT INTO stock_operation_line (operation_id, stock_material_id, quantity, remaining_qty, before_qty, after_qty, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			line.OperationID, line.StockMaterialID, line.Quantity, line.RemainingQty, line.BeforeQty, line.AfterQty,
-			line.MaterialNameSnapshot, line.ModelSpecSnapshot, line.UnitNameSnapshot, line.ProjectID, line.CreatedAt, line.UpdatedAt, line.Version)
+			line.MaterialNameSnapshot, line.ModelSpecSnapshot, line.UnitNameSnapshot, line.CreatedAt, line.UpdatedAt, line.Version)
 		if err != nil {
 			return nil, err
 		}
@@ -481,8 +467,8 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 			original := originalLines[l.StockMaterialID]
 			original.RemainingQty = jtype.Decimal{Decimal: original.RemainingQty.Sub(quantities[l.StockMaterialID].Decimal)}
 			original.UpdatedAt = common.UTCNow()
-			if _, err := s.Exec("UPDATE stock_operation_line SET remaining_qty = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-				original.RemainingQty, original.UpdatedAt, original.ID, pid); err != nil {
+			if _, err := s.Exec("UPDATE stock_operation_line SET remaining_qty = ?, updated_at = ? WHERE id = ?",
+				original.RemainingQty, original.UpdatedAt, original.ID); err != nil {
 				return nil, err
 			}
 			inMemory[original.ID] = original
@@ -556,10 +542,6 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	if err != nil {
 		return nil, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	op.OperationType = data.OperationType
 	op.OccurredAt = data.OccurredAtTime.UTC().Truncate(time.Microsecond)
 	op.SourceType = data.SourceType
@@ -573,8 +555,8 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	op.Version++
 	now := common.UTCNow()
 	op.UpdatedAt = now
-	if _, err := s.Exec("UPDATE stock_operation SET operation_type = ?, occurred_at = ?, source_type = ?, business_reason = ?, receiver_unit = ?, receiver_name = ?, subitem_no = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		op.OperationType, op.OccurredAt, op.SourceType, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo, op.Version, op.UpdatedAt, op.ID, pid); err != nil {
+	if _, err := s.Exec("UPDATE stock_operation SET operation_type = ?, occurred_at = ?, source_type = ?, business_reason = ?, receiver_unit = ?, receiver_name = ?, subitem_no = ?, version = ?, updated_at = ? WHERE id = ?",
+		op.OperationType, op.OccurredAt, op.SourceType, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo, op.Version, op.UpdatedAt, op.ID); err != nil {
 		return nil, err
 	}
 	existing := map[int64]*model.StockOperationLine{}
@@ -588,7 +570,7 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 		m := materials[l.StockMaterialID]
 		stored, ok := existing[l.StockMaterialID]
 		if !ok {
-			stored = &model.StockOperationLine{OperationID: op.ID, StockMaterialID: l.StockMaterialID, BeforeQty: zero, AfterQty: zero, RemainingQty: l.Quantity, ProjectID: pid}
+			stored = &model.StockOperationLine{OperationID: op.ID, StockMaterialID: l.StockMaterialID, BeforeQty: zero, AfterQty: zero, RemainingQty: l.Quantity}
 		}
 		stored.Quantity = l.Quantity
 		if l.Quantity.LessThan(stored.RemainingQty.Decimal) {
@@ -601,8 +583,8 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 		if ok {
 			stored.Version++
 			kept[stored.ID] = true
-			if _, err := s.Exec("UPDATE stock_operation_line SET quantity = ?, remaining_qty = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-				stored.Quantity, stored.RemainingQty, stored.MaterialNameSnapshot, stored.ModelSpecSnapshot, stored.UnitNameSnapshot, stored.Version, stored.UpdatedAt, stored.ID, pid); err != nil {
+			if _, err := s.Exec("UPDATE stock_operation_line SET quantity = ?, remaining_qty = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, version = ?, updated_at = ? WHERE id = ?",
+				stored.Quantity, stored.RemainingQty, stored.MaterialNameSnapshot, stored.ModelSpecSnapshot, stored.UnitNameSnapshot, stored.Version, stored.UpdatedAt, stored.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -610,7 +592,7 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	}
 	for _, l := range op.Lines {
 		if !kept[l.ID] {
-			if _, err := s.Exec("DELETE FROM stock_operation_line WHERE id = ? AND project_id = ?", l.ID, pid); err != nil {
+			if _, err := s.Exec("DELETE FROM stock_operation_line WHERE id = ?", l.ID); err != nil {
 				return nil, err
 			}
 		}
@@ -619,9 +601,9 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 		if stored.ID == 0 {
 			stored.Version = 1
 			stored.CreatedAt = now
-			lid, err := s.Insert("INSERT INTO stock_operation_line (operation_id, stock_material_id, quantity, remaining_qty, before_qty, after_qty, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			lid, err := s.Insert("INSERT INTO stock_operation_line (operation_id, stock_material_id, quantity, remaining_qty, before_qty, after_qty, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				stored.OperationID, stored.StockMaterialID, stored.Quantity, stored.RemainingQty, stored.BeforeQty, stored.AfterQty,
-				stored.MaterialNameSnapshot, stored.ModelSpecSnapshot, stored.UnitNameSnapshot, stored.ProjectID, stored.CreatedAt, stored.UpdatedAt, stored.Version)
+				stored.MaterialNameSnapshot, stored.ModelSpecSnapshot, stored.UnitNameSnapshot, stored.CreatedAt, stored.UpdatedAt, stored.Version)
 			if err != nil {
 				return nil, err
 			}
@@ -684,9 +666,6 @@ type OperationSearch struct {
 // SearchOperations 对应 search_operations：按发生时间、id 倒序分页（含行）。
 func SearchOperations(s *db.Session, q OperationSearch) ([]*Operation, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, "o."); err != nil {
-		return nil, 0, err
-	}
 	from := " FROM stock_operation o"
 	if q.OperationNo != nil && *q.OperationNo != "" {
 		w.Add("o.operation_no LIKE ?", "%"+*q.OperationNo+"%")
@@ -695,13 +674,10 @@ func SearchOperations(s *db.Session, q OperationSearch) ([]*Operation, int64, er
 		w.Add("o.operation_type = ?", *q.OperationType)
 	}
 	// 按物资名称筛选用 EXISTS 半连接而不是 JOIN + DISTINCT：单据头不会因多行明细重复，
-	// 列表查询不必再对全部命中单据去重排序，可以直接按 (project_id, occurred_at, id) 索引顺序取一页。
+	// 列表查询不必再对全部命中单据去重排序，可以直接按 (occurred_at, id) 索引顺序取一页。
 	if q.MaterialName != nil && *q.MaterialName != "" {
 		lw := common.Where{}
 		lw.Add("l.operation_id = o.id")
-		if err := lw.Scope(s, "l."); err != nil {
-			return nil, 0, err
-		}
 		lw.ContainsAny([]string{"l.material_name_snapshot", "l.model_spec_snapshot"}, q.MaterialName)
 		w.Add("EXISTS (SELECT 1 FROM stock_operation_line l"+lw.SQL()+")", lw.Args...)
 	}
@@ -765,9 +741,6 @@ type BalanceSearch struct {
 // InventoryBalances 对应 inventory_balances（search_inventory_materials + 余额读模型组装）。
 func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanceRead, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, "m."); err != nil {
-		return nil, 0, err
-	}
 	bscope, bargs, err := scopeAnd(s, "b.")
 	if err != nil {
 		return nil, 0, err

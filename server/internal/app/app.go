@@ -30,8 +30,8 @@ func New() *gin.Engine {
 	r.ContextWithFallback = true
 	r.MaxMultipartMemory = 32 << 20
 	// 中间件由外到内：安全头 / 默认不缓存 → 真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）
-	// → 项目头 → CORS。安全头放最外层，未匹配路由与 panic 兜底的响应也带上。
-	r.Use(middleware.SecurityHeaders(), middleware.RealIP(), middleware.RequestContext(), middleware.Recovery(), middleware.ProjectHeader(), middleware.CORS())
+	// → CORS。项目只由申购路由的 auth.RequireProject 解析，全局接口不再读取 X-Project-Id。
+	r.Use(middleware.SecurityHeaders(), middleware.RealIP(), middleware.RequestContext(), middleware.Recovery(), middleware.CORS())
 
 	// 写接口幂等：Redis 不可用时 Store 返回错误，web 层 fail-open 照常处理。
 	web.SetIdempotencyStore(idempotency.New(redisx.Default))

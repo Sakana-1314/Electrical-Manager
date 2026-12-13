@@ -325,7 +325,7 @@ func RequireDefaultProject(s *db.Session) (*model.Project, error) {
 		return nil, err
 	}
 	if p == nil {
-		return nil, apperr.New("PROJECT_NOT_FOUND", "系统里还没有可用项目，请在「系统管理 → 项目管理」中创建").WithStatus(400)
+		return nil, apperr.New("PROJECT_NOT_FOUND", "系统里还没有可用项目，请在「管理控制台 → 项目管理」中创建").WithStatus(400)
 	}
 	return p, nil
 }

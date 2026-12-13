@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref, type Component as VueComponent } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { NIcon, type MenuOption } from 'naive-ui'
 import { LogOutOutline, PersonCircleOutline, SettingsOutline } from '@vicons/ionicons5'
 import AccountSettingsModal from '@/components/AccountSettingsModal.vue'
@@ -17,6 +17,7 @@ import {
 import {
   buildProjectMenuSubmenu,
   isProjectMenuKey,
+  isProjectScopedRoute,
   projectIdFromMenuKey,
 } from '@/layouts/projectMenu'
 import { resetAppTabs } from '@/composables/useAppTabs'
@@ -37,6 +38,7 @@ const props = withDefaults(
 )
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const project = useProjectStore()
 const theme = useThemeStore()
@@ -79,7 +81,7 @@ const permissionLabel = computed(() => {
  * 菜单结构在 backendMenu.ts（有单测）。 */
 const userMenuOptions = computed<MenuOption[]>(() => [
   ...buildThemeMenuSubmenu(theme.mode, theme.isDark, renderIcon),
-  ...(props.showProject
+  ...(props.showProject && isProjectScopedRoute(route.name)
     ? buildProjectMenuSubmenu(
         project.enabledProjects,
         project.currentProject?.id ?? null,

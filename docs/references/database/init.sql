@@ -81,8 +81,8 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
 
--- 项目（业务数据隔离维度）：所有业务表都带 project_id，同一时刻只能看到当前项目的数据。
--- 项目只对外显示名称，标识用自增 id（请求头 X-Project-Id / 链接参数 project_id 都用它，不外显编码）。
+-- 项目（申购业务的隔离维度）：只有申购相关表带 project_id，同一时刻只处理当前项目下的申购数据。
+-- 项目只对外显示名称，标识用自增 id（X-Project-Id 只用于申购接口，不外显编码）；仓库、隐患、台账、工作管理为全局数据。
 -- is_default 标记唯一的默认项目：小程序 / MCP 未指定项目时用它兜底。
 
 CREATE TABLE IF NOT EXISTS project (
@@ -328,7 +328,6 @@ CREATE INDEX IF NOT EXISTS ix_share_link_project_id ON share_link (project_id);
 
 CREATE TABLE IF NOT EXISTS huaxing_inventory (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   first_inbound_date DATE NULL,
   warehouse VARCHAR(128) NULL,
   material_code VARCHAR(64) NULL,
@@ -340,30 +339,23 @@ CREATE TABLE IF NOT EXISTS huaxing_inventory (
   purchase_department VARCHAR(128) NULL,
   subitem_no_name VARCHAR(255) NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  CONSTRAINT pk_huaxing_inventory PRIMARY KEY (id),
-  CONSTRAINT fk_huaxing_inventory_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT pk_huaxing_inventory PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_huaxing_inventory_first_inbound_date
   ON huaxing_inventory (first_inbound_date);
-CREATE INDEX IF NOT EXISTS ix_huaxing_inventory_project_id ON huaxing_inventory (project_id);
 
 CREATE TABLE IF NOT EXISTS lite_inventory (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   name VARCHAR(128) NOT NULL,
   model_spec VARCHAR(255) NULL,
   unit_name VARCHAR(32) NULL,
   quantity NUMERIC(18, 2) NULL,
   remark VARCHAR(1000) NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  CONSTRAINT pk_lite_inventory PRIMARY KEY (id),
-  CONSTRAINT fk_lite_inventory_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT pk_lite_inventory PRIMARY KEY (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_lite_inventory_project_id ON lite_inventory (project_id);
 
 CREATE TABLE IF NOT EXISTS purchase_request (
   id BIGSERIAL NOT NULL,
@@ -388,7 +380,6 @@ CREATE INDEX IF NOT EXISTS ix_purchase_request_project_id ON purchase_request (p
 
 CREATE TABLE IF NOT EXISTS stock_material (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   uuid VARCHAR(36) NOT NULL,
   name VARCHAR(128) NOT NULL,
   name_id VARCHAR(128) NULL,
@@ -402,16 +393,12 @@ CREATE TABLE IF NOT EXISTS stock_material (
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_stock_material PRIMARY KEY (id),
   CONSTRAINT uq_stock_material_uuid UNIQUE (uuid),
-  CONSTRAINT uq_stock_material_project_identity_hash UNIQUE (project_id, identity_hash),
-  CONSTRAINT fk_stock_material_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT uq_stock_material_identity_hash UNIQUE (identity_hash)
 );
 
-CREATE INDEX IF NOT EXISTS ix_stock_material_project_id ON stock_material (project_id);
 
 CREATE TABLE IF NOT EXISTS stock_operation (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   operation_no VARCHAR(32) NOT NULL,
   operation_type operationtype NOT NULL,
   occurred_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
@@ -427,12 +414,10 @@ CREATE TABLE IF NOT EXISTS stock_operation (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_stock_operation PRIMARY KEY (id),
-  CONSTRAINT uq_stock_operation_project_operation_no UNIQUE (project_id, operation_no),
-  CONSTRAINT uq_stock_operation_project_client_request_id UNIQUE (project_id, client_request_id),
+  CONSTRAINT uq_stock_operation_operation_no UNIQUE (operation_no),
+  CONSTRAINT uq_stock_operation_client_request_id UNIQUE (client_request_id),
   CONSTRAINT fk_stock_operation_reversal_of_id_stock_operation
-    FOREIGN KEY (reversal_of_id) REFERENCES stock_operation (id),
-  CONSTRAINT fk_stock_operation_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (reversal_of_id) REFERENCES stock_operation (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_stock_operation_occurred_at ON stock_operation (occurred_at);
@@ -442,10 +427,9 @@ CREATE INDEX IF NOT EXISTS ix_stock_operation_type_occurred
   ON stock_operation (operation_type, occurred_at);
 CREATE INDEX IF NOT EXISTS ix_stock_operation_reversal_of_id
   ON stock_operation (reversal_of_id);
-CREATE INDEX IF NOT EXISTS ix_stock_operation_project_id ON stock_operation (project_id);
 -- 操作记录默认排序（发生时间倒序）分页与工作台「今日出入库」计数。
-CREATE INDEX IF NOT EXISTS ix_stock_operation_project_occurred
-  ON stock_operation (project_id, occurred_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_stock_operation_occurred_id ON stock_operation (occurred_at DESC, id DESC);
+-- 操作记录默认排序（发生时间倒序）分页与工作台「今日出入库」计数。
 
 CREATE TABLE IF NOT EXISTS purchase_material (
   id BIGSERIAL NOT NULL,
@@ -481,41 +465,31 @@ CREATE INDEX IF NOT EXISTS ix_purchase_material_project_id ON purchase_material 
 
 CREATE TABLE IF NOT EXISTS stock_balance (
   stock_material_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   quantity NUMERIC(18, 1) NOT NULL DEFAULT 0,
   version INTEGER NOT NULL DEFAULT 1,
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_stock_balance PRIMARY KEY (stock_material_id),
   CONSTRAINT fk_stock_balance_stock_material_id_stock_material
-    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id) ON DELETE CASCADE,
-  CONSTRAINT fk_stock_balance_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id) ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS ix_stock_balance_project_id ON stock_balance (project_id);
 
 CREATE TABLE IF NOT EXISTS stock_material_image (
   material_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_stock_material_image PRIMARY KEY (material_id, file_id),
   CONSTRAINT fk_stock_material_image_material_id_stock_material
     FOREIGN KEY (material_id) REFERENCES stock_material (id) ON DELETE CASCADE,
   CONSTRAINT fk_stock_material_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_stock_material_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_stock_material_image_project_id
-  ON stock_material_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_stock_material_image_file_id ON stock_material_image (file_id);
 
 CREATE TABLE IF NOT EXISTS stock_replenishment_policy (
   stock_material_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   minimum_qty NUMERIC(18, 1) NOT NULL,
   enabled BOOLEAN NOT NULL DEFAULT TRUE,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
@@ -524,13 +498,9 @@ CREATE TABLE IF NOT EXISTS stock_replenishment_policy (
   CONSTRAINT pk_stock_replenishment_policy PRIMARY KEY (stock_material_id),
   CONSTRAINT ck_stock_replenishment_policy_minimum_nonnegative CHECK (minimum_qty >= 0),
   CONSTRAINT fk_stock_replenishment_policy_stock_material_id_stock_material
-    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id) ON DELETE CASCADE,
-  CONSTRAINT fk_stock_replenishment_policy_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id) ON DELETE CASCADE
 );
 
-CREATE INDEX IF NOT EXISTS ix_stock_replenishment_policy_project_id
-  ON stock_replenishment_policy (project_id);
 
 CREATE TABLE IF NOT EXISTS purchase_material_image (
   material_id BIGINT NOT NULL,
@@ -669,7 +639,6 @@ CREATE INDEX IF NOT EXISTS ix_purchase_request_line_image_file_id ON purchase_re
 
 CREATE TABLE IF NOT EXISTS stock_operation_line (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   operation_id BIGINT NOT NULL,
   stock_material_id BIGINT NOT NULL,
   quantity NUMERIC(18, 1) NOT NULL,
@@ -688,15 +657,11 @@ CREATE TABLE IF NOT EXISTS stock_operation_line (
   CONSTRAINT fk_stock_operation_line_operation_id_stock_operation
     FOREIGN KEY (operation_id) REFERENCES stock_operation (id) ON DELETE CASCADE,
   CONSTRAINT fk_stock_operation_line_stock_material_id_stock_material
-    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id),
-  CONSTRAINT fk_stock_operation_line_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_operation_line_material_operation
   ON stock_operation_line (stock_material_id, operation_id);
-CREATE INDEX IF NOT EXISTS ix_stock_operation_line_project_id
-  ON stock_operation_line (project_id);
 
 CREATE TABLE IF NOT EXISTS memo (
   id BIGSERIAL NOT NULL,
@@ -718,7 +683,6 @@ CREATE INDEX IF NOT EXISTS ix_memo_created_by ON memo (created_by);
 
 CREATE TABLE IF NOT EXISTS hazard_unit (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   name VARCHAR(128) NOT NULL,
   person VARCHAR(64) NOT NULL,
   remark VARCHAR(255) NULL,
@@ -727,32 +691,24 @@ CREATE TABLE IF NOT EXISTS hazard_unit (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_hazard_unit PRIMARY KEY (id),
-  CONSTRAINT uq_hazard_unit_project_name UNIQUE (project_id, name),
-  CONSTRAINT fk_hazard_unit_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT uq_hazard_unit_name UNIQUE (name)
 );
 
-CREATE INDEX IF NOT EXISTS ix_hazard_unit_project_id ON hazard_unit (project_id);
 
 CREATE TABLE IF NOT EXISTS hazard_type (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   major VARCHAR(128) NOT NULL,
   minor VARCHAR(128) NOT NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_hazard_type PRIMARY KEY (id),
-  CONSTRAINT uq_hazard_type_project_major UNIQUE (project_id, major, minor),
-  CONSTRAINT fk_hazard_type_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT uq_hazard_type_major UNIQUE (major, minor)
 );
 
-CREATE INDEX IF NOT EXISTS ix_hazard_type_project_id ON hazard_type (project_id);
 
 CREATE TABLE IF NOT EXISTS hazard (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   inspection_area VARCHAR(128) NOT NULL DEFAULT '华星现场',
   inspection_date DATE NOT NULL,
   inspector VARCHAR(64) NOT NULL DEFAULT '电气自查',
@@ -772,58 +728,46 @@ CREATE TABLE IF NOT EXISTS hazard (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_hazard PRIMARY KEY (id),
-  CONSTRAINT uq_hazard_project_client_request_id UNIQUE (project_id, client_request_id),
+  CONSTRAINT uq_hazard_client_request_id UNIQUE (client_request_id),
   CONSTRAINT fk_hazard_hazard_unit_id_hazard_unit
     FOREIGN KEY (hazard_unit_id) REFERENCES hazard_unit (id),
   CONSTRAINT fk_hazard_hazard_type_id_hazard_type
-    FOREIGN KEY (hazard_type_id) REFERENCES hazard_type (id),
-  CONSTRAINT fk_hazard_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (hazard_type_id) REFERENCES hazard_type (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_hazard_unit_id ON hazard (hazard_unit_id);
 CREATE INDEX IF NOT EXISTS ix_hazard_type_id ON hazard (hazard_type_id);
-CREATE INDEX IF NOT EXISTS ix_hazard_project_status ON hazard (project_id, status);
 -- 隐患台账默认排序（登记时间倒序）分页。
-CREATE INDEX IF NOT EXISTS ix_hazard_project_created ON hazard (project_id, created_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ix_hazard_due_date ON hazard (due_date);
-CREATE INDEX IF NOT EXISTS ix_hazard_project_id ON hazard (project_id);
+CREATE INDEX IF NOT EXISTS ix_hazard_status ON hazard (status);
+-- 隐患台账默认按创建时间倒序分页。
+CREATE INDEX IF NOT EXISTS ix_hazard_created ON hazard (created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS hazard_before_image (
   hazard_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_hazard_before_image PRIMARY KEY (hazard_id, file_id),
   CONSTRAINT fk_hazard_before_image_hazard_id_hazard
     FOREIGN KEY (hazard_id) REFERENCES hazard (id) ON DELETE CASCADE,
   CONSTRAINT fk_hazard_before_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_hazard_before_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_hazard_before_image_project_id
-  ON hazard_before_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_hazard_before_image_file_id ON hazard_before_image (file_id);
 
 CREATE TABLE IF NOT EXISTS hazard_after_image (
   hazard_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_hazard_after_image PRIMARY KEY (hazard_id, file_id),
   CONSTRAINT fk_hazard_after_image_hazard_id_hazard
     FOREIGN KEY (hazard_id) REFERENCES hazard (id) ON DELETE CASCADE,
   CONSTRAINT fk_hazard_after_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_hazard_after_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_hazard_after_image_project_id
-  ON hazard_after_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_hazard_after_image_file_id ON hazard_after_image (file_id);
 
@@ -835,7 +779,6 @@ CREATE INDEX IF NOT EXISTS ix_hazard_after_image_file_id ON hazard_after_image (
 
 CREATE TABLE IF NOT EXISTS ledger_tag (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   parent_id BIGINT NULL,
   name VARCHAR(128) NOT NULL,
   remark VARCHAR(500) NULL,
@@ -844,35 +787,27 @@ CREATE TABLE IF NOT EXISTS ledger_tag (
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_ledger_tag PRIMARY KEY (id),
   CONSTRAINT fk_ledger_tag_parent_id_ledger_tag
-    FOREIGN KEY (parent_id) REFERENCES ledger_tag (id),
-  CONSTRAINT fk_ledger_tag_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (parent_id) REFERENCES ledger_tag (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_ledger_tag_parent_id ON ledger_tag (parent_id);
-CREATE INDEX IF NOT EXISTS ix_ledger_tag_project_id ON ledger_tag (project_id);
 
 CREATE TABLE IF NOT EXISTS ledger_tag_image (
   tag_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_ledger_tag_image PRIMARY KEY (tag_id, file_id),
   CONSTRAINT fk_ledger_tag_image_tag_id_ledger_tag
     FOREIGN KEY (tag_id) REFERENCES ledger_tag (id) ON DELETE CASCADE,
   CONSTRAINT fk_ledger_tag_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_ledger_tag_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_ledger_tag_image_project_id ON ledger_tag_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_ledger_tag_image_file_id ON ledger_tag_image (file_id);
 
 CREATE TABLE IF NOT EXISTS ledger (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   name VARCHAR(128) NOT NULL,
   model_spec VARCHAR(255) NOT NULL,
   subitem_no VARCHAR(64) NULL,
@@ -884,32 +819,26 @@ CREATE TABLE IF NOT EXISTS ledger (
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
-  CONSTRAINT pk_ledger PRIMARY KEY (id),
-  CONSTRAINT fk_ledger_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT pk_ledger PRIMARY KEY (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_ledger_project_id ON ledger (project_id);
 -- 台账总览默认排序（创建时间倒序）分页。
-CREATE INDEX IF NOT EXISTS ix_ledger_project_created ON ledger (project_id, created_at DESC, id DESC);
 
 CREATE TABLE IF NOT EXISTS ledger_image (
   ledger_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_ledger_image PRIMARY KEY (ledger_id, file_id),
   CONSTRAINT fk_ledger_image_ledger_id_ledger
     FOREIGN KEY (ledger_id) REFERENCES ledger (id) ON DELETE CASCADE,
   CONSTRAINT fk_ledger_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_ledger_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_ledger_image_project_id ON ledger_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_ledger_image_file_id ON ledger_image (file_id);
+-- 台账默认按创建时间倒序分页。
+CREATE INDEX IF NOT EXISTS ix_ledger_created ON ledger (created_at DESC, id DESC);
 
 -- 工作管理：一行一个任务，列与车间《任务详细计划》表一致
 -- （工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注）。
@@ -917,7 +846,6 @@ CREATE INDEX IF NOT EXISTS ix_ledger_image_file_id ON ledger_image (file_id);
 -- （同一件活可以在不同周重复登记），不再区分任务与人员视图。
 CREATE TABLE IF NOT EXISTS work_task (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   name VARCHAR(500) NOT NULL,
   steps VARCHAR(1000) NULL,
   start_date DATE NULL,
@@ -930,43 +858,36 @@ CREATE TABLE IF NOT EXISTS work_task (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_work_task PRIMARY KEY (id),
-  CONSTRAINT ck_work_task_progress_range CHECK (progress BETWEEN 0 AND 100),
-  CONSTRAINT fk_work_task_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT ck_work_task_progress_range CHECK (progress BETWEEN 0 AND 100)
 );
 
-CREATE INDEX IF NOT EXISTS ix_work_task_project_created ON work_task (project_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS ix_work_task_project_id ON work_task (project_id);
 
 CREATE TABLE IF NOT EXISTS work_task_image (
   task_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_work_task_image PRIMARY KEY (task_id, file_id),
   CONSTRAINT fk_work_task_image_task_id_work_task
     FOREIGN KEY (task_id) REFERENCES work_task (id) ON DELETE CASCADE,
   CONSTRAINT fk_work_task_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_work_task_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_work_task_image_project_id ON work_task_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_work_task_image_file_id ON work_task_image (file_id);
+-- 工作任务默认按开始时间排序，分页按创建时间倒序兜底。
+CREATE INDEX IF NOT EXISTS ix_work_task_created ON work_task (created_at DESC, id DESC);
 
--- 默认项目（首次导入的既有数据都归它）。重复导入不改变已有项目的启用状态。
+-- 默认项目（未指定项目的申购数据与后台任务归它）。重复导入不改变已有项目的启用状态。
 INSERT INTO project (name, enabled, is_default, remark)
 VALUES ('华星现有项目', TRUE, TRUE, '系统初始项目')
 ON CONFLICT (name) DO UPDATE SET is_default = EXCLUDED.is_default;
 
 -- 隐患类型字典（大类 + 小类两级；源自旧隐患系统，共 157 条 / 16 个大类）。
--- 重复导入不改变已有行，仅按 (project_id, major, minor) 唯一键跳过。
-INSERT INTO hazard_type (project_id, major, minor)
-SELECT p.id, v.major, v.minor
-FROM project p
-CROSS JOIN (VALUES
+-- 重复导入不改变已有行，仅按 (major, minor) 唯一键跳过。
+INSERT INTO hazard_type (major, minor)
+SELECT v.major, v.minor
+FROM (VALUES
   ('个人防护用品', '个体劳动防护用品、用具未使用或未能正确使用'),
   ('个人防护用品', '劳动防护用品用具缺乏或有缺陷'),
   ('个人防护用品', '防护用品维护、更换不及时'),
@@ -1125,8 +1046,7 @@ CROSS JOIN (VALUES
   ('高风险作业安全', '检修作业安全措施不到位'),
   ('高风险作业安全', '高处作业不规范')
 ) AS v(major, minor)
-WHERE p.is_default = TRUE
-ON CONFLICT (project_id, major, minor) DO NOTHING;
+ON CONFLICT (major, minor) DO NOTHING;
 
 -- 首次登录账号，默认密码均为 123456。重复导入不会重置已有账号密码与权限位。
 -- 权限位（BIGINT）：bit0 系统管理、bit1-2 二级库读写、bit3-4 申购读写、bit5 华星只读、
@@ -1284,7 +1204,6 @@ COMMENT ON COLUMN share_link."created_at" IS '创建时间';
 COMMENT ON COLUMN share_link."updated_at" IS '更新时间';
 COMMENT ON TABLE huaxing_inventory IS '华兴库存（外部库存导入数据）';
 COMMENT ON COLUMN huaxing_inventory."id" IS '主键';
-COMMENT ON COLUMN huaxing_inventory."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN huaxing_inventory."first_inbound_date" IS '首次入库日期';
 COMMENT ON COLUMN huaxing_inventory."warehouse" IS '仓库';
 COMMENT ON COLUMN huaxing_inventory."material_code" IS '物资编码';
@@ -1298,7 +1217,6 @@ COMMENT ON COLUMN huaxing_inventory."subitem_no_name" IS '子项号名称';
 COMMENT ON COLUMN huaxing_inventory."created_at" IS '创建时间';
 COMMENT ON TABLE lite_inventory IS '精简二级库库存';
 COMMENT ON COLUMN lite_inventory."id" IS '主键';
-COMMENT ON COLUMN lite_inventory."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN lite_inventory."name" IS '名称';
 COMMENT ON COLUMN lite_inventory."model_spec" IS '型号规格';
 COMMENT ON COLUMN lite_inventory."unit_name" IS '单位';
@@ -1321,7 +1239,6 @@ COMMENT ON COLUMN purchase_request."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_request."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON TABLE stock_material IS '二级库物资';
 COMMENT ON COLUMN stock_material."id" IS '主键';
-COMMENT ON COLUMN stock_material."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_material."uuid" IS '对外 UUID，唯一';
 COMMENT ON COLUMN stock_material."name" IS '名称';
 COMMENT ON COLUMN stock_material."name_id" IS '名称编号（别名索引）';
@@ -1335,7 +1252,6 @@ COMMENT ON COLUMN stock_material."updated_at" IS '更新时间';
 COMMENT ON COLUMN stock_material."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON TABLE stock_operation IS '出入库单据头';
 COMMENT ON COLUMN stock_operation."id" IS '主键';
-COMMENT ON COLUMN stock_operation."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_operation."operation_no" IS '单据编号，项目内唯一';
 COMMENT ON COLUMN stock_operation."operation_type" IS '出入库方向';
 COMMENT ON COLUMN stock_operation."occurred_at" IS '业务发生时间（必填，无默认值）';
@@ -1374,18 +1290,15 @@ COMMENT ON COLUMN purchase_material."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_material."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON TABLE stock_balance IS '物资库存余额';
 COMMENT ON COLUMN stock_balance."stock_material_id" IS '主键，1:1 关联物资';
-COMMENT ON COLUMN stock_balance."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_balance."quantity" IS '当前余额';
 COMMENT ON COLUMN stock_balance."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON COLUMN stock_balance."updated_at" IS '更新时间';
 COMMENT ON TABLE stock_material_image IS '二级库物资图片关联';
 COMMENT ON COLUMN stock_material_image."material_id" IS '主键之一，关联物资';
-COMMENT ON COLUMN stock_material_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_material_image."file_id" IS '主键之一，关联文件';
 COMMENT ON COLUMN stock_material_image."sort_order" IS '展示排序';
-COMMENT ON TABLE stock_replenishment_policy IS '补库策略（最低库存阈值）';
+COMMENT ON TABLE stock_replenishment_policy IS '安全库存策略（最低库存阈值，仅用于仓库自身预警）';
 COMMENT ON COLUMN stock_replenishment_policy."stock_material_id" IS '主键，1:1 关联物资';
-COMMENT ON COLUMN stock_replenishment_policy."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_replenishment_policy."minimum_qty" IS '最低库存阈值，`CHECK (minimum_qty >= 0)`';
 COMMENT ON COLUMN stock_replenishment_policy."enabled" IS '是否启用补库策略';
 COMMENT ON COLUMN stock_replenishment_policy."created_at" IS '创建时间';
@@ -1455,7 +1368,6 @@ COMMENT ON COLUMN purchase_request_line_image."file_id" IS '主键之一，关�
 COMMENT ON COLUMN purchase_request_line_image."sort_order" IS '展示排序';
 COMMENT ON TABLE stock_operation_line IS '出入库单据明细行';
 COMMENT ON COLUMN stock_operation_line."id" IS '主键';
-COMMENT ON COLUMN stock_operation_line."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN stock_operation_line."operation_id" IS '所属单据头';
 COMMENT ON COLUMN stock_operation_line."stock_material_id" IS '物资（与 `operation_id` 组合唯一）';
 COMMENT ON COLUMN stock_operation_line."quantity" IS '本次数量，`CHECK (quantity > 0)`';
@@ -1478,7 +1390,6 @@ COMMENT ON COLUMN memo."updated_at" IS '更新时间';
 COMMENT ON COLUMN memo."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON TABLE hazard_unit IS '隐患责任单位（单位与责任人一一对应）';
 COMMENT ON COLUMN hazard_unit."id" IS '主键';
-COMMENT ON COLUMN hazard_unit."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN hazard_unit."name" IS '单位名称（唯一）';
 COMMENT ON COLUMN hazard_unit."person" IS '责任人（与单位一一对应，登记隐患时快照到隐患）';
 COMMENT ON COLUMN hazard_unit."remark" IS '备注';
@@ -1488,7 +1399,6 @@ COMMENT ON COLUMN hazard_unit."updated_at" IS '更新时间';
 COMMENT ON COLUMN hazard_unit."version" IS '乐观锁版本';
 COMMENT ON TABLE hazard_type IS '隐患类型（一行一个「大类 + 小类」组合）';
 COMMENT ON COLUMN hazard_type."id" IS '主键';
-COMMENT ON COLUMN hazard_type."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN hazard_type."major" IS '大类';
 COMMENT ON COLUMN hazard_type."minor" IS '小类';
 COMMENT ON COLUMN hazard_type."created_at" IS '创建时间';
@@ -1496,7 +1406,6 @@ COMMENT ON COLUMN hazard_type."updated_at" IS '更新时间';
 COMMENT ON COLUMN hazard_type."version" IS '乐观锁版本';
 COMMENT ON TABLE hazard IS '隐患台账主表（检查信息 + 责任人快照 + 整改状态）';
 COMMENT ON COLUMN hazard."id" IS '主键';
-COMMENT ON COLUMN hazard."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN hazard."inspection_area" IS '检查区域';
 COMMENT ON COLUMN hazard."inspection_date" IS '检查日期';
 COMMENT ON COLUMN hazard."inspector" IS '检查人员：网页端登记缺省为「电气自查」，小程序登记缺省为当前小程序用户姓名';
@@ -1517,17 +1426,14 @@ COMMENT ON COLUMN hazard."updated_at" IS '更新时间';
 COMMENT ON COLUMN hazard."version" IS '乐观锁版本';
 COMMENT ON TABLE hazard_before_image IS '隐患「整改前」图片关联';
 COMMENT ON COLUMN hazard_before_image."hazard_id" IS '隐患（与 `file_id` 组合主键）';
-COMMENT ON COLUMN hazard_before_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN hazard_before_image."file_id" IS '图片对象';
 COMMENT ON COLUMN hazard_before_image."sort_order" IS '展示顺序（按上传顺序）';
 COMMENT ON TABLE hazard_after_image IS '隐患「整改后」图片关联';
 COMMENT ON COLUMN hazard_after_image."hazard_id" IS '隐患（与 `file_id` 组合主键）';
-COMMENT ON COLUMN hazard_after_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN hazard_after_image."file_id" IS '图片对象';
 COMMENT ON COLUMN hazard_after_image."sort_order" IS '展示顺序';
 COMMENT ON TABLE ledger_tag IS '台账标签节点（自引用邻接表，至多 3 层）';
 COMMENT ON COLUMN ledger_tag."id" IS '主键';
-COMMENT ON COLUMN ledger_tag."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN ledger_tag."parent_id" IS '上级标签；NULL 表示根节点（该节点层级 1，全树至多 3 层）';
 COMMENT ON COLUMN ledger_tag."name" IS '标签名称（同一层级下唯一，由服务端校验）';
 COMMENT ON COLUMN ledger_tag."remark" IS '备注（节点悬停浮层展示）';
@@ -1536,12 +1442,10 @@ COMMENT ON COLUMN ledger_tag."updated_at" IS '更新时间';
 COMMENT ON COLUMN ledger_tag."version" IS '乐观锁版本';
 COMMENT ON TABLE ledger_tag_image IS '台账标签图片关联';
 COMMENT ON COLUMN ledger_tag_image."tag_id" IS '标签（与 `file_id` 组合主键）';
-COMMENT ON COLUMN ledger_tag_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN ledger_tag_image."file_id" IS '图片对象';
 COMMENT ON COLUMN ledger_tag_image."sort_order" IS '展示顺序（按上传顺序，每个标签最多 9 张）';
 COMMENT ON TABLE ledger IS '台账记录（名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 标签）';
 COMMENT ON COLUMN ledger."id" IS '主键';
-COMMENT ON COLUMN ledger."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN ledger."name" IS '名称';
 COMMENT ON COLUMN ledger."model_spec" IS '型号';
 COMMENT ON COLUMN ledger."subitem_no" IS '子项号（技改项目下的子项编号，可留空；PATCH 传空串即清空）';
@@ -1555,12 +1459,10 @@ COMMENT ON COLUMN ledger."updated_at" IS '更新时间';
 COMMENT ON COLUMN ledger."version" IS '乐观锁版本';
 COMMENT ON TABLE ledger_image IS '台账记录图片关联';
 COMMENT ON COLUMN ledger_image."ledger_id" IS '台账记录（与 `file_id` 组合主键）';
-COMMENT ON COLUMN ledger_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN ledger_image."file_id" IS '图片对象';
 COMMENT ON COLUMN ledger_image."sort_order" IS '展示顺序（按上传顺序，每条记录最多 9 张）';
 COMMENT ON TABLE work_task IS '工作任务：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签）';
 COMMENT ON COLUMN work_task."id" IS '主键';
-COMMENT ON COLUMN work_task."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN work_task."name" IS '工作任务（允许重名：同一件活可在不同周重复登记）';
 COMMENT ON COLUMN work_task."steps" IS '事项或步骤（PATCH 传空串即清空）';
 COMMENT ON COLUMN work_task."start_date" IS '开始时间';
@@ -1574,6 +1476,5 @@ COMMENT ON COLUMN work_task."updated_at" IS '更新时间';
 COMMENT ON COLUMN work_task."version" IS '乐观锁版本';
 COMMENT ON TABLE work_task_image IS '任务图片关联';
 COMMENT ON COLUMN work_task_image."task_id" IS '任务（与 `file_id` 组合主键）';
-COMMENT ON COLUMN work_task_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN work_task_image."file_id" IS '图片对象';
 COMMENT ON COLUMN work_task_image."sort_order" IS '展示顺序（按上传顺序，每个任务最多 9 张）';

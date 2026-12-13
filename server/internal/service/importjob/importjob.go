@@ -133,10 +133,33 @@ func RemoveFile(path string) {
 	}
 }
 
+// jobProjectID 导入任务记录仍带 project_id：请求有项目上下文用当前项目，
+// 没有（华星 / 二级库等全局数据导入）时落到默认项目，仅用于任务归属与并发去重。
+func jobProjectID(s *db.Session) (int64, error) {
+	if pid := s.ProjectIDOrZero(); pid > 0 {
+		return pid, nil
+	}
+	var id int64
+	ok, err := s.Find(&id, "SELECT id FROM project WHERE is_default IS TRUE AND enabled IS TRUE ORDER BY id LIMIT 1")
+	if err != nil {
+		return 0, err
+	}
+	if !ok {
+		ok, err = s.Find(&id, "SELECT id FROM project WHERE enabled IS TRUE ORDER BY id LIMIT 1")
+		if err != nil {
+			return 0, err
+		}
+	}
+	if !ok {
+		return 0, apperr.New("PROJECT_NOT_FOUND", "系统里还没有可用项目，请在「管理控制台 → 项目管理」中创建").WithStatus(400)
+	}
+	return id, nil
+}
+
 // EnqueueImport 登记 PENDING 任务并启动后台执行；同项目同类任务进行中时报 409 IMPORT_IN_PROGRESS。
 // s 只用于取当前请求的项目上下文；登记在独立会话里立即提交。
 func EnqueueImport(s *db.Session, importType, originalFilename, filePath string, processor Processor, createdBy *int64) (schema.ExcelImportJobRead, error) {
-	pid, err := s.ProjectID()
+	pid, err := jobProjectID(s)
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
 	}
@@ -204,7 +227,7 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 
 // GetImportJob 按 id + 类型读取当前项目的导入任务。
 func GetImportJob(s *db.Session, importType string, jobID int64) (schema.ExcelImportJobRead, error) {
-	pid, err := s.ProjectID()
+	pid, err := jobProjectID(s)
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
 	}
@@ -221,7 +244,7 @@ func GetImportJob(s *db.Session, importType string, jobID int64) (schema.ExcelIm
 
 // LatestImportFinishedAt 当前项目该导入类型最近一次成功导入的完成时间（从未成功返回 nil）。
 func LatestImportFinishedAt(s *db.Session, importType string) (*time.Time, error) {
-	pid, err := s.ProjectID()
+	pid, err := jobProjectID(s)
 	if err != nil {
 		return nil, err
 	}

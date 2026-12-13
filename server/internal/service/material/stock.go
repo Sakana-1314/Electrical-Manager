@@ -33,7 +33,7 @@ func LoadStockRelations(s *db.Session, items []*Stock) error {
 	for i, it := range items {
 		ids[i] = it.ID
 	}
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func LoadStockRelations(s *db.Session, items []*Stock) error {
 }
 
 func findStock(s *db.Session, where string, arg any) (*Stock, error) {
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func StockIDsWithOperations(s *db.Session, materialIDs []int64) (map[int64]bool,
 	if len(materialIDs) == 0 {
 		return out, nil
 	}
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return nil, err
 	}
@@ -164,17 +164,13 @@ func DeleteStock(s *db.Session, item *Stock, version *int64) error {
 	if len(used) > 0 {
 		return apperr.New("STOCK_MATERIAL_IN_USE", "该物资已有出入库操作记录，仅支持编辑，不能删除").WithStatus(409)
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return err
-	}
 	for _, q := range []string{
-		"DELETE FROM stock_material_image WHERE material_id = ? AND project_id = ?",
-		"DELETE FROM stock_balance WHERE stock_material_id = ? AND project_id = ?",
-		"DELETE FROM stock_replenishment_policy WHERE stock_material_id = ? AND project_id = ?",
-		"DELETE FROM stock_material WHERE id = ? AND project_id = ?",
+		"DELETE FROM stock_material_image WHERE material_id = ?",
+		"DELETE FROM stock_balance WHERE stock_material_id = ?",
+		"DELETE FROM stock_replenishment_policy WHERE stock_material_id = ?",
+		"DELETE FROM stock_material WHERE id = ?",
 	} {
-		if _, err := s.Exec(q, item.ID, pid); err != nil {
+		if _, err := s.Exec(q, item.ID); err != nil {
 			return err
 		}
 	}
@@ -187,19 +183,15 @@ func CreateStock(s *db.Session, data schema.StockMaterialCreate) (*Stock, error)
 	if err != nil {
 		return nil, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	now := common.UTCNow()
 	m := model.StockMaterial{
 		UUID: security.UUID4(), Name: data.Name, NameID: emptyToNil(data.NameID), Alias: emptyToNil(data.Alias),
 		ModelSpec: data.ModelSpec, UnitName: data.UnitName, Remark: data.Remark,
 		IdentityHash: common.IdentityHash(data.Name, data.ModelSpec, data.UnitName),
-		ProjectID:    pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		CreatedAt:    now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO stock_material (uuid, name, name_id, alias, model_spec, unit_name, remark, identity_hash, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		m.UUID, m.Name, m.NameID, m.Alias, m.ModelSpec, m.UnitName, m.Remark, m.IdentityHash, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
+	id, err := s.Insert("INSERT INTO stock_material (uuid, name, name_id, alias, model_spec, unit_name, remark, identity_hash, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		m.UUID, m.Name, m.NameID, m.Alias, m.ModelSpec, m.UnitName, m.Remark, m.IdentityHash, m.CreatedAt, m.UpdatedAt, m.Version)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateMaterial()
@@ -207,9 +199,9 @@ func CreateStock(s *db.Session, data schema.StockMaterialCreate) (*Stock, error)
 		return nil, err
 	}
 	m.ID = id
-	balance := &model.StockBalance{StockMaterialID: id, Quantity: zero, Version: 1, UpdatedAt: now, ProjectID: pid}
-	if _, err := s.Exec("INSERT INTO stock_balance (stock_material_id, quantity, version, updated_at, project_id) VALUES (?, ?, ?, ?, ?)",
-		balance.StockMaterialID, balance.Quantity, balance.Version, balance.UpdatedAt, balance.ProjectID); err != nil {
+	balance := &model.StockBalance{StockMaterialID: id, Quantity: zero, Version: 1, UpdatedAt: now}
+	if _, err := s.Exec("INSERT INTO stock_balance (stock_material_id, quantity, version, updated_at) VALUES (?, ?, ?, ?)",
+		balance.StockMaterialID, balance.Quantity, balance.Version, balance.UpdatedAt); err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateMaterial()
 		}
@@ -250,8 +242,8 @@ func UpdateStock(s *db.Session, item *Stock, data schema.StockMaterialUpdate) (*
 	}
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE stock_material SET name = ?, name_id = ?, alias = ?, model_spec = ?, unit_name = ?, remark = ?, identity_hash = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		item.Name, item.NameID, item.Alias, item.ModelSpec, item.UnitName, item.Remark, item.IdentityHash, item.Version, item.UpdatedAt, item.ID, item.ProjectID)
+	_, err := s.Exec("UPDATE stock_material SET name = ?, name_id = ?, alias = ?, model_spec = ?, unit_name = ?, remark = ?, identity_hash = ?, version = ?, updated_at = ? WHERE id = ?",
+		item.Name, item.NameID, item.Alias, item.ModelSpec, item.UnitName, item.Remark, item.IdentityHash, item.Version, item.UpdatedAt, item.ID)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateMaterial()
@@ -273,9 +265,6 @@ func UpdateStock(s *db.Session, item *Stock, data schema.StockMaterialUpdate) (*
 // SearchStock 对应 search_stock_materials：名称 / 名称编号 / 别名 / 型号 OR 关键词，按 id 倒序分页。
 func SearchStock(s *db.Session, keyword *string, page, pageSize int64) ([]*Stock, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"name", "name_id", "alias", "model_spec"}, keyword)
 	var total int64
 	if err := s.Get(&total, "SELECT COUNT(*) FROM stock_material"+w.SQL(), w.Args...); err != nil {

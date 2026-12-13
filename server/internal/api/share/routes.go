@@ -1,7 +1,6 @@
 // Package share 是链接分享接口（对应 api/v1/share.py）。
 //
-// 路由不挂项目依赖：匿名读取端点按分享行自身记录的项目读取数据；其余端点按 X-Project-Id 请求头
-// 落定的项目上下文工作（缺头时项目域语句 fail-closed 报 PROJECT_REQUIRED）。
+// 匿名读取端点按分享行自身记录的项目读取数据；管理端点仍属申购域，显式声明项目依赖。
 package share
 
 import (
@@ -16,11 +15,11 @@ import (
 // Register 注册本模块路由。
 func Register(r *web.Router) {
 	g := r.Group("/shares")
-	g.GET("", listShares, auth.CurrentUser)
-	g.POST("", createShare, auth.CurrentUser)
+	g.GET("", listShares, auth.RequireProject, auth.CurrentUser)
+	g.POST("", createShare, auth.RequireProject, auth.CurrentUser)
 	g.GET("/{token}", getShare)
-	g.PATCH("/{token}", updateShare, auth.CurrentUser)
-	g.DELETE("/{token}", revokeShare, auth.CurrentUser)
+	g.PATCH("/{token}", updateShare, auth.RequireProject, auth.CurrentUser)
+	g.DELETE("/{token}", revokeShare, auth.RequireProject, auth.CurrentUser)
 	registerTestHooks(r)
 }
 

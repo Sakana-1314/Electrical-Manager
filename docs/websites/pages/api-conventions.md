@@ -157,18 +157,20 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 
 ## 项目上下文（`X-Project-Id`）
 
-业务数据按项目隔离：业务接口都必须带 `X-Project-Id: <项目 id>`，服务端据此只读写该项目的
-数据（实现见 [数据模型](/dev-data-model) 与 [架构设计](/dev-architecture)）。
+只有**申购管理**按项目隔离：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务必须带
+`X-Project-Id: <项目 id>`；仓库、华星总库存、二级库 Lite、隐患、台账、工作管理是全局数据，不读取该头
+（实现见 [数据模型](/dev-data-model) 与 [架构设计](/dev-architecture)）。
 
 | 场景 | 行为 |
 | --- | --- |
-| 业务接口（库存、申购、隐患、台账、导入导出、分享链接等） | 必须带 `X-Project-Id`；缺失 → 400 `PROJECT_REQUIRED`；项目不存在 / 已停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED` |
-| 全局接口（登录、项目列表、管理端用户、系统设置、图片读取） | 不需要项目上下文，带了也不改变行为 |
+| 申购接口（`/purchase-materials`、`/purchase-plan-templates`、`/purchase-records`、`/material-code-library`、`/shares` 管理端点、`/excel-export-jobs/{id}`） | 必须带 `X-Project-Id`；缺失 → 400 `PROJECT_REQUIRED`；项目不存在 / 已停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED` |
+| 全局业务接口（库存、华星、二级库 Lite、隐患、台账、工作、工作台） | 不读取项目头，带了也不改变行为；不需要项目上下文 |
+| 全局接口（登录、项目列表、管理端用户、系统设置、图片读取） | 不需要项目上下文 |
 | 匿名分享页 `GET /shares/{token}` | 不带项目头，服务端按分享记录所属项目读取数据 |
 | 匿名导出下载 `GET /excel-export-jobs/files/{file_uuid}` | 不带项目头（uuid 不可猜解；查任务行取下载名时按全项目处理） |
-| 小程序 | 可带 `X-Project-Id` 切换项目；不带时落默认项目，旧版本客户端因此不受影响 |
-| MCP | 请求头 `X-Project-Id` 优先，其次 MCP 链接上的 `?project_id=`，都缺省时用默认项目；`call_api_operation` 会把项目头转发给业务接口 |
-| 后台任务（导入 / 导出 / 清理） | 按任务行上记录的项目恢复上下文；跨项目的系统级任务显式声明「全项目」上下文 |
+| 小程序 | 申购接口可带 `X-Project-Id` 切换项目，不带时落默认项目；仓库 / 隐患 / 台账等全局接口忽略该头 |
+| MCP | 申购操作：请求头 `X-Project-Id` 优先，其次 MCP 链接上的 `?project_id=`，都缺省时用默认项目；`call_api_operation` 会把项目头转发给申购接口，全局接口忽略 |
+| 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 
 ## 前端如何消费
 

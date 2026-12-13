@@ -16,15 +16,11 @@ func SetPolicy(s *db.Session, stock *material.Stock, data schema.ReplenishmentPo
 	if err := common.ValidateQuantityPrecision(data.MinimumQty); err != nil {
 		return nil, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	now := common.UTCNow()
 	if stock.Policy == nil {
-		p := &model.StockReplenishmentPolicy{StockMaterialID: stock.ID, MinimumQty: data.MinimumQty, Enabled: data.Enabled, CreatedAt: now, UpdatedAt: now, Version: 1, ProjectID: pid}
-		if _, err := s.Exec("INSERT INTO stock_replenishment_policy (stock_material_id, minimum_qty, enabled, created_at, updated_at, version, project_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			p.StockMaterialID, p.MinimumQty, p.Enabled, p.CreatedAt, p.UpdatedAt, p.Version, p.ProjectID); err != nil {
+		p := &model.StockReplenishmentPolicy{StockMaterialID: stock.ID, MinimumQty: data.MinimumQty, Enabled: data.Enabled, CreatedAt: now, UpdatedAt: now, Version: 1}
+		if _, err := s.Exec("INSERT INTO stock_replenishment_policy (stock_material_id, minimum_qty, enabled, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?)",
+			p.StockMaterialID, p.MinimumQty, p.Enabled, p.CreatedAt, p.UpdatedAt, p.Version); err != nil {
 			return nil, err
 		}
 		stock.Policy = p
@@ -38,8 +34,8 @@ func SetPolicy(s *db.Session, stock *material.Stock, data schema.ReplenishmentPo
 	p.Enabled = data.Enabled
 	p.Version++
 	p.UpdatedAt = now
-	if _, err := s.Exec("UPDATE stock_replenishment_policy SET minimum_qty = ?, enabled = ?, version = ?, updated_at = ? WHERE stock_material_id = ? AND project_id = ?",
-		p.MinimumQty, p.Enabled, p.Version, p.UpdatedAt, p.StockMaterialID, pid); err != nil {
+	if _, err := s.Exec("UPDATE stock_replenishment_policy SET minimum_qty = ?, enabled = ?, version = ?, updated_at = ? WHERE stock_material_id = ?",
+		p.MinimumQty, p.Enabled, p.Version, p.UpdatedAt, p.StockMaterialID); err != nil {
 		return nil, err
 	}
 	return stock, nil

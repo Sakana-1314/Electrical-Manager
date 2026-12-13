@@ -37,7 +37,7 @@ func ImageIDs(images []Image) []string {
 	return out
 }
 
-// scopeAnd 返回 " AND <alias>project_id = ?"（系统上下文返回空串）。
+// scopeAnd 返回 " AND <alias>project_id = ?"：申购数据仍按项目隔离。
 func scopeAnd(s *db.Session, alias string) (string, []any, error) {
 	cond, args, err := s.ScopeFilter(alias)
 	if err != nil {
@@ -47,6 +47,11 @@ func scopeAnd(s *db.Session, alias string) (string, []any, error) {
 		return "", nil, nil
 	}
 	return " AND " + cond, args, nil
+}
+
+// globalScopeAnd 仓库数据是全局的，不再按项目过滤。
+func globalScopeAnd(_ *db.Session, _ string) (string, []any, error) {
+	return "", nil, nil
 }
 
 // prefixCols 给 model.ColsXxx 的每一列加表别名前缀（兼容反引号 / 双引号两种引用风格，统一输出反引号）。
@@ -108,15 +113,12 @@ func loadImages(s *db.Session, table, ownerCol string, ownerIDs []int64) (map[in
 	if len(ownerIDs) == 0 {
 		return out, nil
 	}
-	scope, sargs, err := scopeAnd(s, "i.")
-	if err != nil {
-		return nil, err
-	}
 	var rows []imageRow
+	// 关联行按 owner id 读取：owner id 全局唯一，申购 / 仓库图片都不需要再按项目过滤。
 	q := "SELECT i.`" + ownerCol + "` AS link_owner_id, i.sort_order AS link_sort_order, " + prefixCols(model.ColsFileObject, "f.") +
-		" FROM `" + table + "` i JOIN file_object f ON f.id = i.file_id WHERE i.`" + ownerCol + "` IN (?)" + scope +
+		" FROM `" + table + "` i JOIN file_object f ON f.id = i.file_id WHERE i.`" + ownerCol + "` IN (?)" +
 		" ORDER BY i.`" + ownerCol + "`, i.sort_order"
-	if err := s.SelectIn(&rows, q, append([]any{ownerIDs}, sargs...)...); err != nil {
+	if err := s.SelectIn(&rows, q, ownerIDs); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
@@ -125,13 +127,19 @@ func loadImages(s *db.Session, table, ownerCol string, ownerIDs []int64) (map[in
 	return out, nil
 }
 
-// replaceImages 整表替换图片关联（delete-orphan + 新列表按顺序写 sort_order）。
+// replaceImages 整表替换图片关联。申购图片表仍带 project_id，仓库图片表已全局化。
 func replaceImages(s *db.Session, table, ownerCol string, ownerID int64, files []model.FileObject) error {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return err
+	if table == "purchase_material_image" {
+		pid, err := s.ProjectID()
+		if err != nil {
+			return err
+		}
+		if _, err := s.Exec("DELETE FROM `"+table+"` WHERE `"+ownerCol+"` = ? AND project_id = ?", ownerID, pid); err != nil {
+			return err
+		}
+		return insertImages(s, table, ownerCol, ownerID, files)
 	}
-	if _, err := s.Exec("DELETE FROM `"+table+"` WHERE `"+ownerCol+"` = ? AND project_id = ?", ownerID, pid); err != nil {
+	if _, err := s.Exec("DELETE FROM `"+table+"` WHERE `"+ownerCol+"` = ?", ownerID); err != nil {
 		return err
 	}
 	return insertImages(s, table, ownerCol, ownerID, files)
@@ -141,17 +149,27 @@ func insertImages(s *db.Session, table, ownerCol string, ownerID int64, files []
 	if len(files) == 0 {
 		return nil
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
+	if table == "purchase_material_image" {
+		pid, err := s.ProjectID()
+		if err != nil {
+			return err
+		}
+		values := make([]string, len(files))
+		args := make([]any, 0, len(files)*4)
+		for i, f := range files {
+			values[i] = "(?, ?, ?, ?)"
+			args = append(args, ownerID, f.ID, i, pid)
+		}
+		_, err = s.Exec("INSERT INTO `"+table+"` (`"+ownerCol+"`, file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...)
 		return err
 	}
 	values := make([]string, len(files))
-	args := make([]any, 0, len(files)*4)
+	args := make([]any, 0, len(files)*3)
 	for i, f := range files {
-		values[i] = "(?, ?, ?, ?)"
-		args = append(args, ownerID, f.ID, i, pid)
+		values[i] = "(?, ?, ?)"
+		args = append(args, ownerID, f.ID, i)
 	}
-	_, err = s.Exec("INSERT INTO `"+table+"` (`"+ownerCol+"`, file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...)
+	_, err := s.Exec("INSERT INTO `"+table+"` (`"+ownerCol+"`, file_id, sort_order) VALUES "+strings.Join(values, ", "), args...)
 	return err
 }
 

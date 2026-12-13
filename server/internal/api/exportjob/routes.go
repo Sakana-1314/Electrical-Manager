@@ -9,10 +9,10 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册本模块路由（无分组项目依赖：下载端点匿名）。
+// Register 注册本模块路由：查询任务属于申购域，显式声明项目依赖；下载端点匿名。
 func Register(r *web.Router) {
 	g := r.Group("/excel-export-jobs")
-	g.GET("/{job_id}", getExportJob, auth.CurrentUser)
+	g.GET("/{job_id}", getExportJob, auth.RequireProject, auth.CurrentUser)
 	g.GET("/files/{file_uuid}", downloadExportFile)
 	registerTestHooks(r)
 }

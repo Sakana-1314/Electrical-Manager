@@ -38,12 +38,8 @@ func trim(v *string) *string {
 	return &t
 }
 
-func scoped(s *db.Session, alias string) (*common.Where, error) {
-	w := &common.Where{}
-	if err := w.Scope(s, alias); err != nil {
-		return nil, err
-	}
-	return w, nil
+func scoped(_ *db.Session, _ string) (*common.Where, error) {
+	return &common.Where{}, nil
 }
 
 func nonNil(items []schema.FileObjectRead) []schema.FileObjectRead {
@@ -225,18 +221,14 @@ func CreateTask(s *db.Session, data schema.WorkTaskCreate) (schema.WorkTaskRead,
 	if err != nil {
 		return schema.WorkTaskRead{}, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.WorkTaskRead{}, err
-	}
 	now := common.UTCNow()
 	t := model.WorkTask{
 		Name: data.Name, Steps: trim(data.Steps), StartDate: data.StartDate, EndDate: data.EndDate,
 		Owner: trim(data.Owner), Progress: data.Progress, Remark: trim(data.Remark), Tags: data.Tags,
-		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO work_task (name, steps, start_date, end_date, owner, progress, remark, tags, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		t.Name, t.Steps, t.StartDate, t.EndDate, t.Owner, t.Progress, t.Remark, t.Tags, t.ProjectID, t.CreatedAt, t.UpdatedAt, t.Version)
+	id, err := s.Insert("INSERT INTO work_task (name, steps, start_date, end_date, owner, progress, remark, tags, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		t.Name, t.Steps, t.StartDate, t.EndDate, t.Owner, t.Progress, t.Remark, t.Tags, t.CreatedAt, t.UpdatedAt, t.Version)
 	if err != nil {
 		return schema.WorkTaskRead{}, err
 	}

@@ -13812,9 +13812,7 @@ export interface operations {
                 page_size?: number;
                 keyword?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -14437,9 +14435,7 @@ export interface operations {
     create_material_api_v1_stock_materials_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -14588,9 +14584,7 @@ export interface operations {
     material_detail_api_v1_stock_materials__material_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -14738,7 +14732,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -14845,9 +14838,7 @@ export interface operations {
     update_material_api_v1_stock_materials__material_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -15001,9 +14992,7 @@ export interface operations {
                 env: components["schemas"]["MiniProgramCodeEnv"];
                 appid: string;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_uuid: string;
             };
@@ -15110,9 +15099,7 @@ export interface operations {
     material_mini_program_code_redirect_api_v1_stock_materials__material_id__mini_program_code_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -15217,9 +15204,7 @@ export interface operations {
     save_policy_api_v1_stock_materials__material_id__replenishment_policy_put: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -15377,9 +15362,7 @@ export interface operations {
                 max_qty?: number | string | null;
                 low_stock?: boolean;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -15750,9 +15733,7 @@ export interface operations {
                 page_size?: number;
                 keyword?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -16119,9 +16100,7 @@ export interface operations {
     balance_detail_api_v1_inventory_balances__material_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 material_id: number;
             };
@@ -16241,9 +16220,7 @@ export interface operations {
     inbound_api_v1_inventory_inbounds_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -16417,9 +16394,7 @@ export interface operations {
     outbound_api_v1_inventory_outbounds_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -16602,9 +16577,7 @@ export interface operations {
                 start_at?: string | null;
                 end_at?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -17273,9 +17246,7 @@ export interface operations {
     operation_detail_api_v1_inventory_operations__operation_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 operation_id: number;
             };
@@ -17447,9 +17418,7 @@ export interface operations {
     edit_operation_api_v1_inventory_operations__operation_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 operation_id: number;
             };
@@ -17625,9 +17594,7 @@ export interface operations {
     reverse_operation_api_v1_inventory_operations__operation_id__reverse_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 operation_id: number;
             };
@@ -17803,9 +17770,7 @@ export interface operations {
     summary_api_v1_dashboard_summary_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -19235,9 +19200,7 @@ export interface operations {
                 date_from?: string | null;
                 date_to?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -19507,9 +19470,7 @@ export interface operations {
     filter_options_api_v1_huaxing_inventory_filter_options_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -19628,9 +19589,7 @@ export interface operations {
     last_import_api_v1_huaxing_inventory_last_import_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -19740,9 +19699,7 @@ export interface operations {
     import_huaxing_inventory_api_v1_huaxing_inventory_import_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -19867,9 +19824,7 @@ export interface operations {
     get_import_job_api_v1_huaxing_inventory_import_jobs__job_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 job_id: number;
             };
@@ -19997,9 +19952,7 @@ export interface operations {
                 name?: string | null;
                 model_spec?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -20177,9 +20130,7 @@ export interface operations {
     last_import_api_v1_secondary_warehouse_last_import_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -20289,9 +20240,7 @@ export interface operations {
     import_lite_inventory_api_v1_secondary_warehouse_import_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -20416,9 +20365,7 @@ export interface operations {
     get_import_job_api_v1_secondary_warehouse_import_jobs__job_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 job_id: number;
             };
@@ -35503,9 +35450,7 @@ export interface operations {
                 /** @description 只看逾期未整改（未「已整改」且整改期限早于今天，今天到期不算逾期） */
                 overdue?: boolean;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -35823,9 +35768,7 @@ export interface operations {
     create_hazard_api_v1_hazards_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -35979,9 +35922,7 @@ export interface operations {
     hazard_filter_options_api_v1_hazards_filter_options_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -36096,9 +36037,7 @@ export interface operations {
     hazard_stats_api_v1_hazards_stats_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -36211,9 +36150,7 @@ export interface operations {
     get_hazard_api_v1_hazards__hazard_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 hazard_id: number;
             };
@@ -36366,7 +36303,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -36473,9 +36409,7 @@ export interface operations {
     update_hazard_api_v1_hazards__hazard_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 hazard_id: number;
             };
@@ -36634,9 +36568,7 @@ export interface operations {
                 keyword?: string | null;
                 enabled?: boolean | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -36755,9 +36687,7 @@ export interface operations {
     create_hazard_unit_api_v1_hazard_units_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -36879,7 +36809,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -36986,9 +36915,7 @@ export interface operations {
     update_hazard_unit_api_v1_hazard_units__unit_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 unit_id: number;
             };
@@ -37111,9 +37038,7 @@ export interface operations {
     list_hazard_types_api_v1_hazard_types_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37230,9 +37155,7 @@ export interface operations {
     create_hazard_type_api_v1_hazard_types_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37352,7 +37275,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -37459,9 +37381,7 @@ export interface operations {
     update_hazard_type_api_v1_hazard_types__type_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 type_id: number;
             };
@@ -37586,9 +37506,7 @@ export interface operations {
                 /** @description orphan=只看孤立标签（无父无子）；tree=只看处在层级里的标签 */
                 scope?: ("orphan" | "tree") | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37719,9 +37637,7 @@ export interface operations {
     create_ledger_tag_api_v1_ledger_tags_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -37855,7 +37771,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -37962,9 +37877,7 @@ export interface operations {
     update_ledger_tag_api_v1_ledger_tags__tag_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 tag_id: number;
             };
@@ -38105,9 +38018,7 @@ export interface operations {
                 /** @description 英文逗号分隔的标签 id，命中任一（含其子孙）即返回 */
                 tag_ids?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -38371,9 +38282,7 @@ export interface operations {
     create_ledger_item_api_v1_ledger_items_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -38517,9 +38426,7 @@ export interface operations {
     get_ledger_item_api_v1_ledger_items__item_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 item_id: number;
             };
@@ -38662,7 +38569,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -38769,9 +38675,7 @@ export interface operations {
     update_ledger_item_api_v1_ledger_items__item_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 item_id: number;
             };
@@ -39396,9 +39300,7 @@ export interface operations {
                 /** @description 完成状态：未完成 / 已完成（可逗号分隔；两个都传或非法值表示不限） */
                 status?: string | null;
             };
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -39566,9 +39468,7 @@ export interface operations {
     create_work_task_api_v1_work_tasks_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -39718,9 +39618,7 @@ export interface operations {
     list_work_task_tags_api_v1_work_task_tags_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -39833,9 +39731,7 @@ export interface operations {
     get_work_task_api_v1_work_tasks__task_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
@@ -39969,7 +39865,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-Project-Id"?: number | null;
                 "if-match"?: string | null;
             };
             path: {
@@ -40076,9 +39971,7 @@ export interface operations {
     update_work_task_api_v1_work_tasks__task_id__patch: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
+            header?: never;
             path: {
                 task_id: number;
             };
