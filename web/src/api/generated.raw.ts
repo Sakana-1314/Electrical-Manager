@@ -6405,7 +6405,85 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** Page[RepairRead] */
+        /**
+         * Page[RepairRead]
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "order_no": "PLAN-20260805-001",
+         *           "sub_item_no": "PLAN-20260805-001",
+         *           "sub_item_name": "sub_item_name-示例",
+         *           "equipment_no": "PLAN-20260805-001",
+         *           "equipment_name": "equipment_name-示例",
+         *           "organization_id": 1,
+         *           "organization_name": "organization_name-示例",
+         *           "reporter_id": 1,
+         *           "reporter_name": "reporter_name-示例",
+         *           "reporter_phone": "reporter_phone-示例",
+         *           "report_department": "检修维护部电气自动化车间",
+         *           "reported_at": "2026-09-13T10:30:00+08:00",
+         *           "fault_description": "fault_description-示例",
+         *           "risk_control": "risk_control-示例",
+         *           "status": "已申购",
+         *           "maintenance_department": "检修维护部电气自动化车间",
+         *           "maintenance_workshop": "maintenance_workshop-示例",
+         *           "maintenance_leader_id": 1,
+         *           "maintenance_leader_name": "maintenance_leader_name-示例",
+         *           "maintenance_leader_phone": "maintenance_leader_phone-示例",
+         *           "accepted_at": "2026-09-13T10:30:00+08:00",
+         *           "maintenance_participants": "maintenance_participants-示例",
+         *           "workshop_support": "workshop_support-示例",
+         *           "fault_phenomenon": "fault_phenomenon-示例",
+         *           "fault_cause": "fault_cause-示例",
+         *           "handling_method": "handling_method-示例",
+         *           "maintenance_result": "maintenance_result-示例",
+         *           "fault_category": "fault_category-示例",
+         *           "personnel_evacuated": true,
+         *           "materials_checked": true,
+         *           "temporary_facilities_removed": true,
+         *           "site_cleaned": true,
+         *           "trial_run": true,
+         *           "delivered": true,
+         *           "leader_signature": "leader_signature-示例",
+         *           "finished_at": "2026-09-13T10:30:00+08:00",
+         *           "acceptance_result": "acceptance_result-示例",
+         *           "service_quality": "service_quality-示例",
+         *           "acceptor_id": 1,
+         *           "acceptor_signature": "acceptor_signature-示例",
+         *           "verified_at": "2026-09-13T10:30:00+08:00",
+         *           "cancel_reason": "1#回转窑主电机控制柜检修更换",
+         *           "cancelled_at": "2026-09-13T10:30:00+08:00",
+         *           "report_images": [
+         *             {
+         *               "id": null,
+         *               "original_name": null,
+         *               "mime_type": null,
+         *               "size_bytes": null,
+         *               "width": null,
+         *               "height": null
+         *             }
+         *           ],
+         *           "completion_images": [
+         *             {
+         *               "id": null,
+         *               "original_name": null,
+         *               "mime_type": null,
+         *               "size_bytes": null,
+         *               "width": null,
+         *               "height": null
+         *             }
+         *           ],
+         *           "created_at": "2026-09-13T10:30:00+08:00",
+         *           "updated_at": "2026-09-13T10:30:00+08:00",
+         *           "version": 1
+         *         }
+         *       ],
+         *       "page": 1,
+         *       "page_size": 20,
+         *       "total": 20
+         *     }
+         */
         Page_RepairRead_: {
             /** Items */
             items: components["schemas"]["RepairRead"][];
@@ -10423,7 +10501,15 @@ export interface components {
             /** Total */
             total: number;
         };
-        /** RepairAcceptRequest */
+        /**
+         * RepairAcceptRequest
+         * @example {
+         *       "maintenance_department": "检修维护部电气自动化车间",
+         *       "maintenance_workshop": "maintenance_workshop-示例",
+         *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+         *       "version": 1
+         *     }
+         */
         RepairAcceptRequest: {
             /**
              * Maintenance Department
@@ -10437,14 +10523,44 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** RepairCancelRequest */
+        /**
+         * RepairCancelRequest
+         * @example {
+         *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+         *       "version": 1
+         *     }
+         */
         RepairCancelRequest: {
             /** Cancel Reason */
             cancel_reason: string;
             /** Version */
             version: number;
         };
-        /** RepairCompleteRequest */
+        /**
+         * RepairCompleteRequest
+         * @example {
+         *       "maintenance_department": "检修维护部电气自动化车间",
+         *       "maintenance_workshop": "maintenance_workshop-示例",
+         *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+         *       "maintenance_participants": "maintenance_participants-示例",
+         *       "workshop_support": "workshop_support-示例",
+         *       "fault_phenomenon": "fault_phenomenon-示例",
+         *       "fault_cause": "fault_cause-示例",
+         *       "handling_method": "handling_method-示例",
+         *       "maintenance_result": "maintenance_result-示例",
+         *       "fault_category": "fault_category-示例",
+         *       "personnel_evacuated": true,
+         *       "materials_checked": true,
+         *       "temporary_facilities_removed": true,
+         *       "site_cleaned": true,
+         *       "trial_run": true,
+         *       "delivered": true,
+         *       "leader_signature": "leader_signature-示例",
+         *       "finished_at": "2026-09-13T10:30:00+08:00",
+         *       "completion_image_ids": [],
+         *       "version": 1
+         *     }
+         */
         RepairCompleteRequest: {
             /** Maintenance Department */
             maintenance_department?: string | null;
@@ -10517,7 +10633,22 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** RepairCreate */
+        /**
+         * RepairCreate
+         * @example {
+         *       "sub_item_no": "PLAN-20260805-001",
+         *       "sub_item_name": "sub_item_name-示例",
+         *       "equipment_no": "PLAN-20260805-001",
+         *       "equipment_name": "equipment_name-示例",
+         *       "organization_id": 1,
+         *       "reporter_phone": "reporter_phone-示例",
+         *       "report_department": "检修维护部电气自动化车间",
+         *       "reported_at": "2026-09-13T10:30:00+08:00",
+         *       "fault_description": "fault_description-示例",
+         *       "risk_control": "risk_control-示例",
+         *       "report_image_ids": []
+         *     }
+         */
         RepairCreate: {
             /** Sub Item No */
             sub_item_no?: string | null;
@@ -10557,6 +10688,75 @@ export interface components {
         /**
          * RepairRead
          * @description 检修任务单（日常检修记录台账）：字段与车间模板逐列对应。
+         * @example {
+         *       "id": 1,
+         *       "order_no": "PLAN-20260805-001",
+         *       "sub_item_no": "PLAN-20260805-001",
+         *       "sub_item_name": "sub_item_name-示例",
+         *       "equipment_no": "PLAN-20260805-001",
+         *       "equipment_name": "equipment_name-示例",
+         *       "organization_id": 1,
+         *       "organization_name": "organization_name-示例",
+         *       "reporter_id": 1,
+         *       "reporter_name": "reporter_name-示例",
+         *       "reporter_phone": "reporter_phone-示例",
+         *       "report_department": "检修维护部电气自动化车间",
+         *       "reported_at": "2026-09-13T10:30:00+08:00",
+         *       "fault_description": "fault_description-示例",
+         *       "risk_control": "risk_control-示例",
+         *       "status": "已申购",
+         *       "maintenance_department": "检修维护部电气自动化车间",
+         *       "maintenance_workshop": "maintenance_workshop-示例",
+         *       "maintenance_leader_id": 1,
+         *       "maintenance_leader_name": "maintenance_leader_name-示例",
+         *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+         *       "accepted_at": "2026-09-13T10:30:00+08:00",
+         *       "maintenance_participants": "maintenance_participants-示例",
+         *       "workshop_support": "workshop_support-示例",
+         *       "fault_phenomenon": "fault_phenomenon-示例",
+         *       "fault_cause": "fault_cause-示例",
+         *       "handling_method": "handling_method-示例",
+         *       "maintenance_result": "maintenance_result-示例",
+         *       "fault_category": "fault_category-示例",
+         *       "personnel_evacuated": true,
+         *       "materials_checked": true,
+         *       "temporary_facilities_removed": true,
+         *       "site_cleaned": true,
+         *       "trial_run": true,
+         *       "delivered": true,
+         *       "leader_signature": "leader_signature-示例",
+         *       "finished_at": "2026-09-13T10:30:00+08:00",
+         *       "acceptance_result": "acceptance_result-示例",
+         *       "service_quality": "service_quality-示例",
+         *       "acceptor_id": 1,
+         *       "acceptor_signature": "acceptor_signature-示例",
+         *       "verified_at": "2026-09-13T10:30:00+08:00",
+         *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+         *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+         *       "report_images": [
+         *         {
+         *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+         *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+         *           "mime_type": "image/jpeg",
+         *           "size_bytes": 486912,
+         *           "width": 1600,
+         *           "height": 1200
+         *         }
+         *       ],
+         *       "completion_images": [
+         *         {
+         *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+         *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+         *           "mime_type": "image/jpeg",
+         *           "size_bytes": 486912,
+         *           "width": 1600,
+         *           "height": 1200
+         *         }
+         *       ],
+         *       "created_at": "2026-09-13T10:30:00+08:00",
+         *       "updated_at": "2026-09-13T10:30:00+08:00",
+         *       "version": 1
+         *     }
          */
         RepairRead: {
             /** Id */
@@ -10676,7 +10876,16 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** RepairStatsRead */
+        /**
+         * RepairStatsRead
+         * @example {
+         *       "pending": 1,
+         *       "processing": 1,
+         *       "pending_acceptance": 1,
+         *       "month_closed": 1,
+         *       "month_reported": 1
+         *     }
+         */
         RepairStatsRead: {
             /** Pending */
             pending: number;
@@ -10689,7 +10898,41 @@ export interface components {
             /** Month Reported */
             month_reported: number;
         };
-        /** RepairUpdate */
+        /**
+         * RepairUpdate
+         * @example {
+         *       "sub_item_no": "PLAN-20260805-001",
+         *       "sub_item_name": "sub_item_name-示例",
+         *       "equipment_no": "PLAN-20260805-001",
+         *       "equipment_name": "equipment_name-示例",
+         *       "organization_id": 1,
+         *       "reporter_phone": "reporter_phone-示例",
+         *       "report_department": "检修维护部电气自动化车间",
+         *       "reported_at": "2026-09-13T10:30:00+08:00",
+         *       "fault_description": "fault_description-示例",
+         *       "risk_control": "risk_control-示例",
+         *       "report_image_ids": [],
+         *       "maintenance_department": "检修维护部电气自动化车间",
+         *       "maintenance_workshop": "maintenance_workshop-示例",
+         *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+         *       "maintenance_participants": "maintenance_participants-示例",
+         *       "workshop_support": "workshop_support-示例",
+         *       "fault_phenomenon": "fault_phenomenon-示例",
+         *       "fault_cause": "fault_cause-示例",
+         *       "handling_method": "handling_method-示例",
+         *       "maintenance_result": "maintenance_result-示例",
+         *       "fault_category": "fault_category-示例",
+         *       "personnel_evacuated": true,
+         *       "materials_checked": true,
+         *       "temporary_facilities_removed": true,
+         *       "site_cleaned": true,
+         *       "trial_run": true,
+         *       "delivered": true,
+         *       "leader_signature": "leader_signature-示例",
+         *       "completion_image_ids": [],
+         *       "version": 1
+         *     }
+         */
         RepairUpdate: {
             /** Sub Item No */
             sub_item_no?: string | null;
@@ -10752,7 +10995,16 @@ export interface components {
             /** Version */
             version: number;
         };
-        /** RepairVerifyRequest */
+        /**
+         * RepairVerifyRequest
+         * @example {
+         *       "acceptance_result": "acceptance_result-示例",
+         *       "service_quality": "service_quality-示例",
+         *       "acceptor_signature": "acceptor_signature-示例",
+         *       "verified_at": "2026-09-13T10:30:00+08:00",
+         *       "version": 1
+         *     }
+         */
         RepairVerifyRequest: {
             /** Acceptance Result */
             acceptance_result: string;
@@ -39761,6 +40013,84 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "order_no": "PLAN-20260805-001",
+                     *           "sub_item_no": "PLAN-20260805-001",
+                     *           "sub_item_name": "sub_item_name-示例",
+                     *           "equipment_no": "PLAN-20260805-001",
+                     *           "equipment_name": "equipment_name-示例",
+                     *           "organization_id": 1,
+                     *           "organization_name": "organization_name-示例",
+                     *           "reporter_id": 1,
+                     *           "reporter_name": "reporter_name-示例",
+                     *           "reporter_phone": "reporter_phone-示例",
+                     *           "report_department": "检修维护部电气自动化车间",
+                     *           "reported_at": "2026-09-13T10:30:00+08:00",
+                     *           "fault_description": "fault_description-示例",
+                     *           "risk_control": "risk_control-示例",
+                     *           "status": "已申购",
+                     *           "maintenance_department": "检修维护部电气自动化车间",
+                     *           "maintenance_workshop": "maintenance_workshop-示例",
+                     *           "maintenance_leader_id": 1,
+                     *           "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *           "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *           "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *           "maintenance_participants": "maintenance_participants-示例",
+                     *           "workshop_support": "workshop_support-示例",
+                     *           "fault_phenomenon": "fault_phenomenon-示例",
+                     *           "fault_cause": "fault_cause-示例",
+                     *           "handling_method": "handling_method-示例",
+                     *           "maintenance_result": "maintenance_result-示例",
+                     *           "fault_category": "fault_category-示例",
+                     *           "personnel_evacuated": true,
+                     *           "materials_checked": true,
+                     *           "temporary_facilities_removed": true,
+                     *           "site_cleaned": true,
+                     *           "trial_run": true,
+                     *           "delivered": true,
+                     *           "leader_signature": "leader_signature-示例",
+                     *           "finished_at": "2026-09-13T10:30:00+08:00",
+                     *           "acceptance_result": "acceptance_result-示例",
+                     *           "service_quality": "service_quality-示例",
+                     *           "acceptor_id": 1,
+                     *           "acceptor_signature": "acceptor_signature-示例",
+                     *           "verified_at": "2026-09-13T10:30:00+08:00",
+                     *           "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *           "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *           "report_images": [
+                     *             {
+                     *               "id": null,
+                     *               "original_name": null,
+                     *               "mime_type": null,
+                     *               "size_bytes": null,
+                     *               "width": null,
+                     *               "height": null
+                     *             }
+                     *           ],
+                     *           "completion_images": [
+                     *             {
+                     *               "id": null,
+                     *               "original_name": null,
+                     *               "mime_type": null,
+                     *               "size_bytes": null,
+                     *               "width": null,
+                     *               "height": null
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-09-13T10:30:00+08:00",
+                     *           "updated_at": "2026-09-13T10:30:00+08:00",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "page": 1,
+                     *       "page_size": 20,
+                     *       "total": 20
+                     *     }
+                     */
                     "application/json": components["schemas"]["Page_RepairRead_"];
                 };
             };
@@ -39770,6 +40100,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39779,6 +40117,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39788,6 +40134,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39797,6 +40151,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39821,6 +40183,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -39830,6 +40263,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39839,6 +40280,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39848,6 +40297,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39857,6 +40314,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39866,6 +40331,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39886,6 +40359,15 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "pending": 1,
+                     *       "processing": 1,
+                     *       "pending_acceptance": 1,
+                     *       "month_closed": 1,
+                     *       "month_reported": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairStatsRead"];
                 };
             };
@@ -39895,6 +40377,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39904,6 +40394,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39913,6 +40411,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39922,6 +40428,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39944,6 +40458,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -39953,6 +40538,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39962,6 +40555,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39971,6 +40572,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -39980,6 +40589,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40006,6 +40623,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -40015,6 +40703,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40024,6 +40720,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40033,6 +40737,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40042,6 +40754,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40051,6 +40771,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40077,6 +40805,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -40086,6 +40885,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40095,6 +40902,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40104,6 +40919,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40113,6 +40936,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40122,6 +40953,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40148,6 +40987,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -40157,6 +41067,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40166,6 +41084,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40175,6 +41101,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40184,6 +41118,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40193,6 +41135,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40219,6 +41169,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -40228,6 +41249,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40237,6 +41266,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40246,6 +41283,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40255,6 +41300,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40264,6 +41317,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40290,6 +41351,77 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "PLAN-20260805-001",
+                     *       "sub_item_no": "PLAN-20260805-001",
+                     *       "sub_item_name": "sub_item_name-示例",
+                     *       "equipment_no": "PLAN-20260805-001",
+                     *       "equipment_name": "equipment_name-示例",
+                     *       "organization_id": 1,
+                     *       "organization_name": "organization_name-示例",
+                     *       "reporter_id": 1,
+                     *       "reporter_name": "reporter_name-示例",
+                     *       "reporter_phone": "reporter_phone-示例",
+                     *       "report_department": "检修维护部电气自动化车间",
+                     *       "reported_at": "2026-09-13T10:30:00+08:00",
+                     *       "fault_description": "fault_description-示例",
+                     *       "risk_control": "risk_control-示例",
+                     *       "status": "已申购",
+                     *       "maintenance_department": "检修维护部电气自动化车间",
+                     *       "maintenance_workshop": "maintenance_workshop-示例",
+                     *       "maintenance_leader_id": 1,
+                     *       "maintenance_leader_name": "maintenance_leader_name-示例",
+                     *       "maintenance_leader_phone": "maintenance_leader_phone-示例",
+                     *       "accepted_at": "2026-09-13T10:30:00+08:00",
+                     *       "maintenance_participants": "maintenance_participants-示例",
+                     *       "workshop_support": "workshop_support-示例",
+                     *       "fault_phenomenon": "fault_phenomenon-示例",
+                     *       "fault_cause": "fault_cause-示例",
+                     *       "handling_method": "handling_method-示例",
+                     *       "maintenance_result": "maintenance_result-示例",
+                     *       "fault_category": "fault_category-示例",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "leader_signature-示例",
+                     *       "finished_at": "2026-09-13T10:30:00+08:00",
+                     *       "acceptance_result": "acceptance_result-示例",
+                     *       "service_quality": "service_quality-示例",
+                     *       "acceptor_id": 1,
+                     *       "acceptor_signature": "acceptor_signature-示例",
+                     *       "verified_at": "2026-09-13T10:30:00+08:00",
+                     *       "cancel_reason": "1#回转窑主电机控制柜检修更换",
+                     *       "cancelled_at": "2026-09-13T10:30:00+08:00",
+                     *       "report_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-13T10:30:00+08:00",
+                     *       "updated_at": "2026-09-13T10:30:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
                     "application/json": components["schemas"]["RepairRead"];
                 };
             };
@@ -40299,6 +41431,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40308,6 +41448,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40317,6 +41465,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40326,6 +41482,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
@@ -40335,6 +41499,14 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
