@@ -15,7 +15,7 @@
 - 项目站点：VitePress，位于 `docs/websites/`，由 CI 构建后发布到 `gh-pages` 分支（GitHub Pages）。
 - 前后端契约统一维护在 `docs/openapi.yaml`，前端类型由它生成（`src/api/generated.raw.ts`、`src/api/generated.ts`），**禁止手改生成文件**。
 - 数据库只维护 `docs/references/database/init.sql`（结构与种子数据唯一来源，**不提交迁移脚本**，见下文「数据库结构约定」），env 模板位于 `docs/env/`。
-- 部署：Docker Compose 使用 `ghcr.io/sakana-1314/electrical-manager:server` 与 `:web` 两个镜像，由 CI 在合并后推送到 GitHub Container Registry；`web/.dockerignore` 与 `server/.dockerignore` 各自对应其构建上下文。后端依赖 Redis（compose 内置 `redis` 服务，AOF 持久化），启动时连不上直接退出。
+- 部署：Docker Compose 使用 `ghcr.io/sakana-1314/electrical-manager:server` 与 `:web` 两个镜像，由 CI 在合并后推送到 GitHub Container Registry；`web/.dockerignore` 与 `server/.dockerignore` 各自对应其构建上下文。**PR 合并后前端由 CI 自动构建并部署，允许前端先于后端上线**（见「标准开发与发布工作流」第 7 步）。后端依赖 Redis（compose 内置 `redis` 服务，AOF 持久化），启动时连不上直接退出。
 - 默认工作目录：仓库根目录 `/workspace/备件管理系统`。
 
 ## 必读先做
@@ -224,6 +224,14 @@ gh pr list --state all   # 找出 CLOSED 且未合并的分支
 git push origin --delete <多余分支名>
 git branch -D <多余分支名>  # 如需删除本地对应分支
 ```
+
+### 7. 合并后的前端自动发布
+
+- `main` 上的前端改动在 PR 合并后由 CI **自动构建并部署**，不需要手工发布；合并前端 PR 等同于一次生产发布，合并前就要按可上线标准检查。
+- **允许前端先行部署**：前端发布不等待后端镜像与数据库变更上线，因此前端必须兼容当前线上旧后端。新增接口字段按可选处理，缺少字段 / 端点时使用默认值或降级，不得让页面因旧后端报错。
+- 后端可以晚于前端上线；契约仍需先更新，但前端不能假设新字段已经存在。
+- 必须前后端同时上线才能工作的改动（如不可降级的接口语义变更），要在 PR 描述中写明发布顺序并先与维护者确认，不能依赖「前端会自动等后端」。
+- 前端线上问题优先单独回滚前端，不必连带回滚后端。
 
 ## 注意事项
 
