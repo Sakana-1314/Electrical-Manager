@@ -36,8 +36,8 @@ async def test_my_api_token_is_created_once_and_authenticates(client: AsyncClien
 
 
 @pytest.mark.asyncio
-async def test_change_my_password_checks_current_and_updates_login(client: AsyncClient) -> None:
-    """用户设置只能改密码：当前密码错误被拒，修改后旧密码失效、新密码可登录。"""
+async def test_change_my_password_requires_only_login(client: AsyncClient) -> None:
+    """用户设置改密码：有登录态即可，不校验旧密码；修改后旧密码失效、新密码可登录。"""
     admin = await auth_headers(client, "admin")
     created = await client.post(
         "/api/v1/users",
@@ -52,18 +52,10 @@ async def test_change_my_password_checks_current_and_updates_login(client: Async
     assert created.status_code == 201, created.text
     headers = await auth_headers(client, "self-password")
 
-    wrong = await client.patch(
-        "/api/v1/auth/me/password",
-        headers=headers,
-        json={"current_password": "wrong-pass", "new_password": "new-pass-123"},
-    )
-    assert wrong.status_code == 400, wrong.text
-    assert wrong.json()["code"] == "INVALID_CURRENT_PASSWORD"
-
     changed = await client.patch(
         "/api/v1/auth/me/password",
         headers=headers,
-        json={"current_password": "123456", "new_password": "new-pass-123"},
+        json={"new_password": "new-pass-123"},
     )
     assert changed.status_code == 204, changed.text
 

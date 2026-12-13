@@ -298,7 +298,6 @@ var defaultFieldLabels = map[string]string{
 	"wechat_openid":                     "微信绑定",
 	"permissions":                       "权限",
 	"last_used_at":                      "最近登录",
-	"current_password":                  "当前密码",
 	"new_password":                      "新密码",
 	"api_token":                         "接口令牌",
 	"default_permissions":               "默认用户权限",

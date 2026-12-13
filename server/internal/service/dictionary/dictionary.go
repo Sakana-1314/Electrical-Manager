@@ -67,18 +67,12 @@ func EnsureSelfAPIToken(s *db.Session, userID int64) (*UserWithToken, error) {
 	return u, nil
 }
 
-// ChangeOwnPassword 修改当前用户密码：已设置密码时必须校验当前密码；
-// 仅扫码登录、从未设置过密码的账号可以直接设置第一个密码。
+// ChangeOwnPassword 修改当前用户密码：有登录态即可修改，不再校验旧密码。
 // 版本号 +1 使旧刷新令牌失效（接口令牌不受影响）。
-func ChangeOwnPassword(s *db.Session, userID int64, current *string, next string) error {
+func ChangeOwnPassword(s *db.Session, userID int64, next string) error {
 	u, err := getUser(s, userID)
 	if err != nil {
 		return err
-	}
-	if u.PasswordHash != "" {
-		if current == nil || !security.VerifyPassword(*current, u.PasswordHash) {
-			return apperr.New("INVALID_CURRENT_PASSWORD", "当前密码错误").WithStatus(400)
-		}
 	}
 	u.PasswordHash = security.HashPassword(next)
 	u.Version++
