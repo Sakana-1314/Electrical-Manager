@@ -94,24 +94,24 @@ sequenceDiagram
     participant MP as 小程序
     participant API as 小程序认证接口
     participant WX as 微信服务
-    participant DB as 小程序用户与身份表
+    participant DB as 用户与三方账号表
     MP->>API: 登录码与自身 AppID
     API->>WX: 用对应小程序的密钥换 OpenID
     WX-->>API: OpenID
-    API->>DB: 按「小程序 + OpenID」查身份与用户档案
-    alt 已建档且账号启用
-        API->>DB: 刷新最近使用时间（不自增版本号）
+    API->>DB: 按 provider + AppID + OpenID 查三方账号与用户档案
+    alt 已绑定用户
+        API->>DB: 刷新账号与用户最近使用时间（不自增版本号）
         API-->>MP: 访问令牌 + 用户档案
-    else 未建档
+    else 未绑定
         API-->>MP: 注册凭证（10 分钟有效）+ 需要补档案
         MP->>API: 提交姓名建档
-        API->>DB: 新建用户档案与身份映射，入队「小程序用户已绑定」事件
+        API->>DB: 新建用户 + 三方账号，入队「小程序用户已绑定」事件
         API-->>MP: 访问令牌（仅当新用户默认启用）
     end
-    note over API,DB: 建档与事件入队在同一请求事务内<br/>身份唯一索引撞号时报「微信用户创建冲突」<br/>待审核 / 注册关闭 / 微信不可用分别返回对应错误
+    note over API,DB: 建档、账号绑定与事件入队在同一请求事务内<br/>一个用户可绑定多个微信账号；账号唯一索引撞号时报「微信用户创建冲突」<br/>待审核 / 注册关闭 / 微信不可用分别返回对应错误
 ```
 
-每次静默登录都刷新「最近使用时间」但**刻意不递增版本号**，否则用户每次打开小程序都会让管理端的乐观锁版本失效。
+每次静默登录都刷新账号与用户的「最近使用时间」但**刻意不递增版本号**，否则用户每次打开小程序都会让管理端的乐观锁版本失效。
 
 </TabsContent>
 

@@ -123,7 +123,33 @@ CREATE TABLE IF NOT EXISTS app_user (
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_app_user_api_token_hash ON app_user (api_token_hash) WHERE api_token_hash <> '';
 
+-- 过渡期保留：旧库迁移时从这里回填 third_party_account；新用户首次绑定微信仍会同步写入，
+-- 但账号的唯一身份与多账号关系以 third_party_account 为准。
 CREATE UNIQUE INDEX IF NOT EXISTS uq_app_user_wechat_openid ON app_user (wechat_openid) WHERE wechat_openid IS NOT NULL;
+
+-- 三方账号：一个用户可绑定多个微信小程序账号（provider + app_id + openid 唯一），
+-- 登录按账号反查用户；删除用户时级联删除账号。全局表，不带 project_id。
+CREATE TABLE IF NOT EXISTS third_party_account (
+  id BIGSERIAL NOT NULL,
+  user_id BIGINT NOT NULL,
+  provider VARCHAR(32) NOT NULL,
+  app_id VARCHAR(64) NOT NULL DEFAULT '',
+  openid VARCHAR(128) NOT NULL,
+  unionid VARCHAR(128) NULL,
+  display_name VARCHAR(128) NOT NULL DEFAULT '',
+  last_used_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  version INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT pk_third_party_account PRIMARY KEY (id),
+  CONSTRAINT uq_third_party_account_provider_app_openid UNIQUE (provider, app_id, openid),
+  CONSTRAINT fk_third_party_account_user_id_user
+    FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_third_party_account_user_id ON third_party_account (user_id);
+CREATE INDEX IF NOT EXISTS ix_third_party_account_provider_app_id
+  ON third_party_account (provider, app_id);
 
 CREATE TABLE IF NOT EXISTS business_event_log (
   id BIGSERIAL NOT NULL,
@@ -1159,6 +1185,13 @@ COMMENT ON COLUMN app_user."last_used_at" IS '最近登录时间（网页密码�
 COMMENT ON COLUMN app_user."created_at" IS '创建时间';
 COMMENT ON COLUMN app_user."updated_at" IS '更新时间';
 COMMENT ON COLUMN app_user."version" IS '乐观锁版本号（每次更新 +1）';
+COMMENT ON TABLE third_party_account IS '三方账号（一个用户可绑定多个；provider + app_id + openid 唯一）';
+COMMENT ON COLUMN third_party_account."user_id" IS '所属用户，删除用户时级联删除';
+COMMENT ON COLUMN third_party_account."provider" IS '三方平台标识，当前为 wechat_miniprogram';
+COMMENT ON COLUMN third_party_account."app_id" IS '三方应用实例（微信小程序 AppID）；空串表示旧库迁移的未知来源';
+COMMENT ON COLUMN third_party_account."openid" IS '三方平台内用户标识';
+COMMENT ON COLUMN third_party_account."display_name" IS '三方昵称 / 备注，不替代用户真实姓名';
+COMMENT ON COLUMN third_party_account."last_used_at" IS '该账号最近登录时间（不递增 version）';
 COMMENT ON TABLE business_event_log IS '业务事件日志（状态流转与数据快照）';
 COMMENT ON COLUMN business_event_log."id" IS '主键';
 COMMENT ON COLUMN business_event_log."business_type" IS '业务类型标识';

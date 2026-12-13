@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **38 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **39 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -148,14 +148,15 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 `ix_<表>_project_id` + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`（新增业务表必须同时改 `init.sql`、Go 表结构体并登记），业务 SQL 显式按 `project_id` 过滤。后面的「字段明细」只列业务列与业务索引 / 外键：项目域表的 `project_id`、`ix_<表>_project_id`、`fk_<表>_project_id_project`（`ON DELETE` 不级联）按本节约定统一带，不再逐表重复。
 
-### 全局表（7 张，不隔离）
+### 全局表（8 张，不隔离）
 
-`project`、`app_user`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
 | `project` | 项目自身就是隔离维度 |
 | `app_user` | 用户与权限位属用户管理 |
+| `third_party_account` | 三方身份是全局账号体系（一个用户可绑定多个微信账号），登录发生在项目选择之前 |
 | `system_setting` | 系统配置类（高级设置：小程序注册开关、默认用户权限位） |
 | `webhook_delivery` | 集成投递队列（无查询接口；渠道配置在环境变量，投递内容里带 `project_id` / `project_name` 供接收方区分） |
 | `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件，无对外查询接口） |
@@ -202,7 +203,8 @@ flowchart TD
 
 | 表名 | Go 结构体（`model.<名称>`） | 中文含义 | 所属域 |
 | --- | --- | --- | --- |
-| `app_user` | `User` | 统一用户（网页端 + 小程序端共用，微信 openid 直存；权限位图直接落 `permissions`） | 用户 |
+| `app_user` | `User` | 统一用户（网页端 + 小程序端共用；权限位图直接落 `permissions`；`wechat_openid` 为过渡期兼容字段） | 用户 |
+| `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
 | `business_event_log` | `BusinessEventLog` | 业务事件日志（状态流转与数据快照） | 系统配置 |
 | `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（渠道来自环境变量） | Webhook |
@@ -246,13 +248,14 @@ flowchart TD
 
 ```mermaid
 erDiagram
+    app_user ||--o{ third_party_account : "绑定多个三方账号"
     app_user ||--o{ memo : "拥有备忘录"
     app_user ||--o{ share_link : "创建分享链接"
     app_user ||--o{ excel_import_job : "创建导入任务"
     app_user ||--o{ excel_export_job : "创建导出任务"
 ```
 
-`app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌和微信 openid；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。小程序只有一个小程序（单个 app_id），微信 openid 直接存 `app_user.wechat_openid`（未绑定为 NULL，绑定后唯一）；只通过小程序注册、未设置密码的账号 `username` 由 openid 派生。
+`app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。三方身份拆到 `third_party_account`：同一用户可绑定多个微信小程序账号，`(provider, app_id, openid)` 唯一，登录按账号反查用户；`app_user.wechat_openid` 仅为旧库迁移与旧客户端的过渡字段，首次绑定仍会同步写入，但不再作为唯一身份来源。
 
 ### 二级库库存
 
@@ -364,10 +367,19 @@ erDiagram
 | `app_user` | `api_token_enc` | VARCHAR(512) | 否 | `''` | 接口令牌 Fernet 密文，供读取接口解密回显 |
 | `app_user` | `display_name` | VARCHAR(128) | 否 | 无 | 显示名称 |
 | `app_user` | `department_name` | VARCHAR(128) | 否 | `''` | 部门单位 |
-| `app_user` | `wechat_openid` | VARCHAR(128) | 是 | NULL | 微信 OpenID（任意账号都可绑定；非空时唯一，一个小程序一个 openid） |
+| `app_user` | `wechat_openid` | VARCHAR(128) | 是 | NULL | 过渡期兼容字段：旧库迁移与旧客户端回显；新身份以 `third_party_account` 为准 |
 | `app_user` | `permissions` | BIGINT | 否 | `0` | 权限位图（按位判断）：bit0 系统管理、其余位为各功能读写（含二级库 Pro warehouse 与二级库 Lite lite 两套位，见 `PermissionCatalog`）；写权限自动包含同模块读权限 |
 | `app_user` | `last_used_at` | TIMESTAMP | 是 | NULL | 最近登录时间（网页密码登录与小程序登录均刷新，不自增 version） |
 | `app_user` | *索引 / 外键* | — | — | — | 索引 `pk_app_user(id)`；唯一 `uq_app_user_username(username)`；部分唯一索引 `uq_app_user_api_token_hash(api_token_hash) WHERE api_token_hash <> ''`、`uq_app_user_wechat_openid(wechat_openid) WHERE wechat_openid IS NOT NULL`；外键：无 |
+| `third_party_account` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
+| `third_party_account` | `user_id` | BIGINT UNSIGNED | 否 | 无 | 所属用户，删除用户时级联删除 |
+| `third_party_account` | `provider` | VARCHAR(32) | 否 | 无 | 三方平台，当前为 `wechat_miniprogram` |
+| `third_party_account` | `app_id` | VARCHAR(64) | 否 | `''` | 三方应用实例（微信小程序 AppID）；空串表示旧库迁移的未知来源 |
+| `third_party_account` | `openid` | VARCHAR(128) | 否 | 无 | 三方平台内用户标识 |
+| `third_party_account` | `unionid` | VARCHAR(128) | 是 | NULL | 预留的开放平台 unionid |
+| `third_party_account` | `display_name` | VARCHAR(128) | 否 | `''` | 三方昵称 / 备注，不替代用户真实姓名 |
+| `third_party_account` | `last_used_at` | TIMESTAMP | 是 | NULL | 该账号最近登录时间（不递增 version） |
+| `third_party_account` | *索引 / 外键* | — | — | — | 索引 `pk_third_party_account(id)`；唯一 `uq_third_party_account_provider_app_openid(provider, app_id, openid)`；`ix_third_party_account_user_id(user_id)`、`ix_third_party_account_provider_app_id(provider, app_id)`；外键 `user_id → app_user.id ON DELETE CASCADE` |
 | `system_setting` | `setting_key` | VARCHAR(64) | 否 | 无 | 设置键，主键 |
 | `system_setting` | `setting_value` | JSON | 否 | 无 | 设置值（JSON 文档） |
 | `system_setting` | *索引 / 外键* | — | — | — | 索引 `pk_system_setting(setting_key)`；外键：无 |
@@ -880,7 +892,7 @@ flowchart LR
 | `work` | 工作管理员 | 6144（工作管理读写） | `sha256(gen_random_uuid())` |
 | `readonly` | 只读用户 | 10922（各功能只读，含二级库 Pro 查看） | `sha256(gen_random_uuid())` |
 
-七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`hazard_type` 与 `app_user` 三表外，其余 37 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
+七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`hazard_type` 与 `app_user` 三表外，其余 38 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
 
 约束名直接写在 `init.sql` 里，按统一前缀命名，Go 代码不生成 DDL：
 

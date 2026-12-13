@@ -473,14 +473,14 @@ async def test_admin_can_merge_accounts_from_different_mini_programs(
     assert operation.status_code == 200
     assert operation.json()["mini_program_user_name"] == "同一人员"
 
-    # 单 openid 语义：合并保留目标账号的微信绑定，来源微信号解绑——再次登录按新用户走建档流程。
+    # 多账号语义：来源用户的三方账号全部转移到目标用户，再次用来源微信登录仍落到目标用户。
     secondary_login = await client.post(
         "/api/v1/mini-program/auth/wx-login",
         json={"code": "same-person-2", "app_id": "wx-test-secondary"},
     )
     assert secondary_login.status_code == 200
-    assert secondary_login.json()["user"] is None
-    assert secondary_login.json()["requires_profile"] is True
+    assert secondary_login.json()["requires_profile"] is False
+    assert secondary_login.json()["user"]["id"] == target_user["id"]
 
 
 @pytest.mark.asyncio

@@ -14,10 +14,12 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/webhook"
 )
 
-// User 是统一用户在小程序端的读取结构（openid 直存 app_user）；权限位图在 model.User.Permissions。
+// User 是统一用户在小程序端的读取结构；三方身份在 third_party_account，
+// app_user.wechat_openid 仅作为过渡期兼容字段。
 type User struct {
 	model.User
 }
@@ -68,9 +70,9 @@ func findUserByOpenid(s *db.Session, openid string) (*User, error) {
 	return &User{User: m}, nil
 }
 
-// miniProgramUsername 由 openid 派生唯一用户名（openid 本身可含特殊字符，这里哈希定长化）。
-func miniProgramUsername(openid string) string {
-	sum := md5.Sum([]byte(openid))
+// miniProgramUsername 由 provider + appID + openid 派生唯一用户名（openid 本身可含特殊字符，这里哈希定长化）。
+func miniProgramUsername(appID, openid string) string {
+	sum := md5.Sum([]byte(thirdparty.ProviderWechatMiniProgram + "|" + appID + "|" + openid))
 	return "wx_" + hex.EncodeToString(sum[:8])
 }
 
@@ -85,9 +87,33 @@ func LoginWithWechat(s *db.Session, code string, appID *string) (*User, string, 
 	if err != nil {
 		return nil, "", "", err
 	}
-	user, err := findUserByOpenid(s, openid)
+	var user *User
+	account, err := thirdparty.FindByOpenID(s, thirdparty.ProviderWechatMiniProgram, effectiveAppID, openid)
 	if err != nil {
 		return nil, "", "", err
+	}
+	if account != nil {
+		if user, err = getUser(s, account.UserID, false); err != nil {
+			return nil, "", "", err
+		}
+		if user != nil {
+			if err := thirdparty.Touch(s, account.ID, jtype.NewUTC(common.UTCNow())); err != nil {
+				return nil, "", "", err
+			}
+		}
+	}
+	// 过渡期兼容：旧库只有 app_user.wechat_openid 时，登录后补一条三方账号。
+	if user == nil {
+		if user, err = findUserByOpenid(s, openid); err != nil {
+			return nil, "", "", err
+		}
+		if user != nil {
+			if _, err := thirdparty.Create(s, schema.ThirdPartyAccountCreate{
+				UserID: user.ID, Provider: thirdparty.ProviderWechatMiniProgram, AppID: &effectiveAppID, OpenID: openid,
+			}); err != nil {
+				return nil, "", "", err
+			}
+		}
 	}
 	if user == nil {
 		enabled, err := appsettings.IsMiniProgramRegistrationEnabled(s)
@@ -110,12 +136,31 @@ func LoginWithWechat(s *db.Session, code string, appID *string) (*User, string, 
 // 默认权限位 = 高级设置里的默认用户权限（能做什么由权限位决定）。
 // 已存在时按一次登录处理且不覆盖姓名 / 部门。
 func RegisterUser(s *db.Session, appID, openid, displayName, departmentName string) (*User, error) {
+	if account, err := thirdparty.FindByOpenID(s, thirdparty.ProviderWechatMiniProgram, appID, openid); err != nil {
+		return nil, err
+	} else if account != nil {
+		u, err := getUser(s, account.UserID, false)
+		if err != nil {
+			return nil, err
+		}
+		if u != nil {
+			if err := auth.MarkLastUsed(s, &u.User); err != nil {
+				return nil, err
+			}
+			return u, nil
+		}
+	}
+	// 过渡期兼容：旧库只有 app_user.wechat_openid 时，按一次登录处理并补建账号。
 	existing, err := findUserByOpenid(s, openid)
 	if err != nil {
 		return nil, err
 	}
 	if existing != nil {
-		// 重复建档（registration_token 重放）同样按一次登录记录，但不覆盖姓名 / 部门。
+		if _, err := thirdparty.Create(s, schema.ThirdPartyAccountCreate{
+			UserID: existing.ID, Provider: thirdparty.ProviderWechatMiniProgram, AppID: &appID, OpenID: openid,
+		}); err != nil {
+			return nil, err
+		}
 		if err := auth.MarkLastUsed(s, &existing.User); err != nil {
 			return nil, err
 		}
@@ -134,7 +179,7 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 	}
 	now := common.UTCNow()
 	user := &User{User: model.User{
-		Username: miniProgramUsername(openid), PasswordHash: "", APITokenHash: "", APITokenEnc: "",
+		Username: miniProgramUsername(appID, openid), PasswordHash: "", APITokenHash: "", APITokenEnc: "",
 		DisplayName: displayName, DepartmentName: departmentName,
 		WechatOpenid: &openid, Permissions: int64(defaultPermissions),
 		LastUsedAt: &now, CreatedAt: now, UpdatedAt: now, Version: 1,
@@ -152,6 +197,11 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 		return nil, conflict(err)
 	}
 	user.ID = id
+	if _, err := thirdparty.Create(s, schema.ThirdPartyAccountCreate{
+		UserID: id, Provider: thirdparty.ProviderWechatMiniProgram, AppID: &appID, OpenID: openid,
+	}); err != nil {
+		return nil, err
+	}
 	if err := webhook.EnqueueEvent(s, domain.EventMiniProgramUserBound, map[string]any{
 		"display_name":    user.DisplayName,
 		"department_name": user.DepartmentName,

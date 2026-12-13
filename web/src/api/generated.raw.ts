@@ -2720,6 +2720,59 @@ export interface paths {
         patch: operations["update_work_task_api_v1_work_tasks__task_id__patch"];
         trace?: never;
     };
+    "/api/v1/third-party-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 三方账号列表 */
+        get: operations["list_third_party_accounts_api_v1_third_party_accounts_get"];
+        put?: never;
+        /** 绑定三方账号 */
+        post: operations["create_third_party_account_api_v1_third_party_accounts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/third-party-accounts/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 已配置的三方应用 */
+        get: operations["list_third_party_apps_api_v1_third_party_accounts_apps_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/third-party-accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 解绑三方账号 */
+        delete: operations["delete_third_party_account_api_v1_third_party_accounts__account_id__delete"];
+        options?: never;
+        head?: never;
+        /** 修改或转移三方账号 */
+        patch: operations["update_third_party_account_api_v1_third_party_accounts__account_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12094,6 +12147,11 @@ export interface components {
              */
             last_used_at?: string | null;
             /**
+             * Third Party Account Count
+             * @description 绑定的三方账号数量（管理端用户列表填充）
+             */
+            third_party_account_count?: number;
+            /**
              * Permissions
              * @description 权限位展开后的权限键（按目录顺序；写权限自动带上同模块读权限）
              */
@@ -12276,6 +12334,11 @@ export interface components {
              */
             last_used_at?: string | null;
             /**
+             * Third Party Account Count
+             * @description 绑定的三方账号数量（管理端用户列表填充）
+             */
+            third_party_account_count?: number;
+            /**
              * Permissions
              * @description 权限位展开后的权限键（按目录顺序；写权限自动带上同模块读权限）
              */
@@ -12292,6 +12355,168 @@ export interface components {
         PasswordChangeRequest: {
             /** New Password */
             new_password: string;
+        };
+        /**
+         * ThirdPartyAccountRead
+         * @example {
+         *       "id": 1,
+         *       "user_id": 7,
+         *       "username": "wx_9f3c1d2a8b7e4f5c",
+         *       "user_display_name": "张三",
+         *       "provider": "wechat_miniprogram",
+         *       "app_id": "wx-hxni-mini",
+         *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+         *       "unionid": null,
+         *       "display_name": "张三（微信）",
+         *       "last_used_at": "2026-09-13T09:12:00+08:00",
+         *       "created_at": "2026-08-14T10:20:00+08:00",
+         *       "updated_at": "2026-09-13T09:12:00+08:00",
+         *       "version": 1
+         *     }
+         */
+        ThirdPartyAccountRead: {
+            /** Id */
+            id: number;
+            /** User Id */
+            user_id: number;
+            /** Username */
+            username: string;
+            /** User Display Name */
+            user_display_name: string;
+            /** Provider */
+            provider: string;
+            /** App Id */
+            app_id: string;
+            /** Openid */
+            openid: string;
+            /** Unionid */
+            unionid?: string | null;
+            /** Display Name */
+            display_name: string;
+            /** Last Used At */
+            last_used_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ThirdPartyAccountCreate
+         * @example {
+         *       "user_id": 7,
+         *       "provider": "wechat_miniprogram",
+         *       "app_id": "wx-hxni-mini",
+         *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+         *       "unionid": null,
+         *       "display_name": "张三（微信）"
+         *     }
+         */
+        ThirdPartyAccountCreate: {
+            /** User Id */
+            user_id: number;
+            /** Provider */
+            provider: string;
+            /** App Id */
+            app_id?: string | null;
+            /** Openid */
+            openid: string;
+            /** Unionid */
+            unionid?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+        };
+        /**
+         * ThirdPartyAccountUpdate
+         * @example {
+         *       "user_id": 7,
+         *       "app_id": "wx-hxni-mini",
+         *       "unionid": null,
+         *       "display_name": "张三（微信）",
+         *       "version": 1
+         *     }
+         */
+        ThirdPartyAccountUpdate: {
+            /** User Id */
+            user_id?: number | null;
+            /** App Id */
+            app_id?: string | null;
+            /** Unionid */
+            unionid?: string | null;
+            /** Display Name */
+            display_name?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * ThirdPartyAppRead
+         * @example {
+         *       "app_id": "wx-hxni-mini",
+         *       "label": "微信小程序 wx-hxni-mini"
+         *     }
+         */
+        ThirdPartyAppRead: {
+            /** App Id */
+            app_id: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * ThirdPartyAppsRead
+         * @example {
+         *       "apps": [
+         *         {
+         *           "app_id": "wx-hxni-mini",
+         *           "label": "微信小程序 wx-hxni-mini"
+         *         }
+         *       ]
+         *     }
+         */
+        ThirdPartyAppsRead: {
+            /** Apps */
+            apps: components["schemas"]["ThirdPartyAppRead"][];
+        };
+        /**
+         * Page[ThirdPartyAccountRead]
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "user_id": 7,
+         *           "username": "wx_9f3c1d2a8b7e4f5c",
+         *           "user_display_name": "张三",
+         *           "provider": "wechat_miniprogram",
+         *           "app_id": "wx-hxni-mini",
+         *           "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+         *           "unionid": null,
+         *           "display_name": "张三（微信）",
+         *           "last_used_at": "2026-09-13T09:12:00+08:00",
+         *           "created_at": "2026-08-14T10:20:00+08:00",
+         *           "updated_at": "2026-09-13T09:12:00+08:00",
+         *           "version": 1
+         *         }
+         *       ],
+         *       "page": 1,
+         *       "page_size": 20,
+         *       "total": 1
+         *     }
+         */
+        Page_ThirdPartyAccountRead_: {
+            /** Items */
+            items: components["schemas"]["ThirdPartyAccountRead"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
         };
         /**
          * UserUpdate
@@ -40552,6 +40777,467 @@ export interface operations {
                 };
             };
             /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_third_party_accounts_api_v1_third_party_accounts_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                user_id?: number;
+                provider?: string;
+                app_id?: string;
+                keyword?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "user_id": 7,
+                     *           "username": "wx_9f3c1d2a8b7e4f5c",
+                     *           "user_display_name": "张三",
+                     *           "provider": "wechat_miniprogram",
+                     *           "app_id": "wx-hxni-mini",
+                     *           "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+                     *           "unionid": null,
+                     *           "display_name": "张三（微信）",
+                     *           "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *           "created_at": "2026-08-14T10:20:00+08:00",
+                     *           "updated_at": "2026-09-13T09:12:00+08:00",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "page": 1,
+                     *       "page_size": 20,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Page_ThirdPartyAccountRead_"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_third_party_account_api_v1_third_party_accounts_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThirdPartyAccountCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "user_id": 7,
+                     *       "username": "wx_9f3c1d2a8b7e4f5c",
+                     *       "user_display_name": "张三",
+                     *       "provider": "wechat_miniprogram",
+                     *       "app_id": "wx-hxni-mini",
+                     *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+                     *       "unionid": null,
+                     *       "display_name": "张三（微信）",
+                     *       "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *       "created_at": "2026-08-14T10:20:00+08:00",
+                     *       "updated_at": "2026-09-13T09:12:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ThirdPartyAccountRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 该三方账号已绑定其他用户 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_third_party_apps_api_v1_third_party_accounts_apps_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "apps": [
+                     *         {
+                     *           "app_id": "wx-hxni-mini",
+                     *           "label": "微信小程序 wx-hxni-mini"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ThirdPartyAppsRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_third_party_account_api_v1_third_party_accounts__account_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 三方账号不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_third_party_account_api_v1_third_party_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ThirdPartyAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "user_id": 7,
+                     *       "username": "wx_9f3c1d2a8b7e4f5c",
+                     *       "user_display_name": "张三",
+                     *       "provider": "wechat_miniprogram",
+                     *       "app_id": "wx-hxni-mini",
+                     *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
+                     *       "unionid": null,
+                     *       "display_name": "张三（微信）",
+                     *       "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *       "created_at": "2026-08-14T10:20:00+08:00",
+                     *       "updated_at": "2026-09-13T09:12:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ThirdPartyAccountRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 三方账号不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 该三方账号已绑定其他用户 */
             409: {
                 headers: {
                     [name: string]: unknown;

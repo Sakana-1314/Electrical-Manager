@@ -23272,6 +23272,376 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/third-party-accounts:
+    get:
+      tags:
+      - 基础数据
+      summary: 三方账号列表
+      operationId: list_third_party_accounts_api_v1_third_party_accounts_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+          default: 20
+          title: Page Size
+      - name: user_id
+        in: query
+        required: false
+        schema:
+          type: integer
+          title: User Id
+      - name: provider
+        in: query
+        required: false
+        schema:
+          type: string
+          title: Provider
+      - name: app_id
+        in: query
+        required: false
+        schema:
+          type: string
+          title: App Id
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          type: string
+          title: Keyword
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_ThirdPartyAccountRead_'
+              example:
+                items:
+                - id: 1
+                  user_id: 7
+                  username: wx_9f3c1d2a8b7e4f5c
+                  user_display_name: 张三
+                  provider: wechat_miniprogram
+                  app_id: wx-hxni-mini
+                  openid: oHXNI-9f3c1d2a8b7e4f5c
+                  unionid: null
+                  display_name: 张三（微信）
+                  last_used_at: '2026-09-13T09:12:00+08:00'
+                  created_at: '2026-08-14T10:20:00+08:00'
+                  updated_at: '2026-09-13T09:12:00+08:00'
+                  version: 1
+                page: 1
+                page_size: 20
+                total: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+    post:
+      tags:
+      - 基础数据
+      summary: 绑定三方账号
+      operationId: create_third_party_account_api_v1_third_party_accounts_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThirdPartyAccountCreate'
+        required: true
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThirdPartyAccountRead'
+              example:
+                id: 1
+                user_id: 7
+                username: wx_9f3c1d2a8b7e4f5c
+                user_display_name: 张三
+                provider: wechat_miniprogram
+                app_id: wx-hxni-mini
+                openid: oHXNI-9f3c1d2a8b7e4f5c
+                unionid: null
+                display_name: 张三（微信）
+                last_used_at: '2026-09-13T09:12:00+08:00'
+                created_at: '2026-08-14T10:20:00+08:00'
+                updated_at: '2026-09-13T09:12:00+08:00'
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 该三方账号已绑定其他用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/third-party-accounts/apps:
+    get:
+      tags:
+      - 基础数据
+      summary: 已配置的三方应用
+      operationId: list_third_party_apps_api_v1_third_party_accounts_apps_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThirdPartyAppsRead'
+              example:
+                apps:
+                - app_id: wx-hxni-mini
+                  label: 微信小程序 wx-hxni-mini
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+  /api/v1/third-party-accounts/{account_id}:
+    patch:
+      tags:
+      - 基础数据
+      summary: 修改或转移三方账号
+      operationId: update_third_party_account_api_v1_third_party_accounts__account_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Account Id
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ThirdPartyAccountUpdate'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ThirdPartyAccountRead'
+              example:
+                id: 1
+                user_id: 7
+                username: wx_9f3c1d2a8b7e4f5c
+                user_display_name: 张三
+                provider: wechat_miniprogram
+                app_id: wx-hxni-mini
+                openid: oHXNI-9f3c1d2a8b7e4f5c
+                unionid: null
+                display_name: 张三（微信）
+                last_used_at: '2026-09-13T09:12:00+08:00'
+                created_at: '2026-08-14T10:20:00+08:00'
+                updated_at: '2026-09-13T09:12:00+08:00'
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '404':
+          description: 三方账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details:
+                  material_id: 404
+                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
+        '409':
+          description: 该三方账号已绑定其他用户
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    delete:
+      tags:
+      - 基础数据
+      summary: 解绑三方账号
+      operationId: delete_third_party_account_api_v1_third_party_accounts__account_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: account_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Account Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '404':
+          description: 三方账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details:
+                  material_id: 404
+                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
 components:
   parameters:
     IdempotencyKey:
@@ -34969,6 +35339,10 @@ components:
           - type: 'null'
           title: Last Used At
           description: 最近登录时间（网页密码登录与小程序登录均刷新）
+        third_party_account_count:
+          type: integer
+          title: Third Party Account Count
+          description: 绑定的三方账号数量（管理端用户列表填充）
         permissions:
           items:
             type: string
@@ -35193,6 +35567,10 @@ components:
           - type: 'null'
           title: Last Used At
           description: 最近登录时间（网页密码登录与小程序登录均刷新）
+        third_party_account_count:
+          type: integer
+          title: Third Party Account Count
+          description: 绑定的三方账号数量（管理端用户列表填充）
         permissions:
           items:
             type: string
@@ -35250,6 +35628,238 @@ components:
       title: PasswordChangeRequest
       examples:
       - new_password: new-pass-123
+    ThirdPartyAccountRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        user_id:
+          type: integer
+          title: User Id
+        username:
+          type: string
+          title: Username
+        user_display_name:
+          type: string
+          title: User Display Name
+        provider:
+          type: string
+          title: Provider
+        app_id:
+          type: string
+          title: App Id
+        openid:
+          type: string
+          title: Openid
+        unionid:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Unionid
+        display_name:
+          type: string
+          title: Display Name
+        last_used_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Used At
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - id
+      - user_id
+      - username
+      - user_display_name
+      - provider
+      - app_id
+      - openid
+      - display_name
+      - created_at
+      - updated_at
+      - version
+      title: ThirdPartyAccountRead
+      examples:
+      - id: 1
+        user_id: 7
+        username: wx_9f3c1d2a8b7e4f5c
+        user_display_name: 张三
+        provider: wechat_miniprogram
+        app_id: wx-hxni-mini
+        openid: oHXNI-9f3c1d2a8b7e4f5c
+        unionid: null
+        display_name: 张三（微信）
+        last_used_at: '2026-09-13T09:12:00+08:00'
+        created_at: '2026-08-14T10:20:00+08:00'
+        updated_at: '2026-09-13T09:12:00+08:00'
+        version: 1
+    ThirdPartyAccountCreate:
+      properties:
+        user_id:
+          type: integer
+          title: User Id
+        provider:
+          type: string
+          maxLength: 32
+          minLength: 1
+          title: Provider
+        app_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: App Id
+        openid:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Openid
+        unionid:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Unionid
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Display Name
+      type: object
+      required:
+      - user_id
+      - provider
+      - openid
+      title: ThirdPartyAccountCreate
+      examples:
+      - user_id: 7
+        provider: wechat_miniprogram
+        app_id: wx-hxni-mini
+        openid: oHXNI-9f3c1d2a8b7e4f5c
+        unionid: null
+        display_name: 张三（微信）
+    ThirdPartyAccountUpdate:
+      properties:
+        user_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: User Id
+        app_id:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: App Id
+        unionid:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Unionid
+        display_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Display Name
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - version
+      title: ThirdPartyAccountUpdate
+      examples:
+      - user_id: 7
+        app_id: wx-hxni-mini
+        unionid: null
+        display_name: 张三（微信）
+        version: 1
+    ThirdPartyAppRead:
+      properties:
+        app_id:
+          type: string
+          title: App Id
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - app_id
+      - label
+      title: ThirdPartyAppRead
+      examples:
+      - app_id: wx-hxni-mini
+        label: 微信小程序 wx-hxni-mini
+    ThirdPartyAppsRead:
+      properties:
+        apps:
+          items:
+            $ref: '#/components/schemas/ThirdPartyAppRead'
+          type: array
+          title: Apps
+      type: object
+      required:
+      - apps
+      title: ThirdPartyAppsRead
+      examples:
+      - apps:
+        - app_id: wx-hxni-mini
+          label: 微信小程序 wx-hxni-mini
+    Page_ThirdPartyAccountRead_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ThirdPartyAccountRead'
+          type: array
+          title: Items
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - items
+      - page
+      - page_size
+      - total
+      title: Page[ThirdPartyAccountRead]
+      examples:
+      - items:
+        - id: 1
+          user_id: 7
+          username: wx_9f3c1d2a8b7e4f5c
+          user_display_name: 张三
+          provider: wechat_miniprogram
+          app_id: wx-hxni-mini
+          openid: oHXNI-9f3c1d2a8b7e4f5c
+          unionid: null
+          display_name: 张三（微信）
+          last_used_at: '2026-09-13T09:12:00+08:00'
+          created_at: '2026-08-14T10:20:00+08:00'
+          updated_at: '2026-09-13T09:12:00+08:00'
+          version: 1
+        page: 1
+        page_size: 20
+        total: 1
     UserUpdate:
       properties:
         username:

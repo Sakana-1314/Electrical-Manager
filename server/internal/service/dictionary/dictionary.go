@@ -12,12 +12,14 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
 )
 
 // UserWithToken 是带明文令牌回显的用户。
 type UserWithToken struct {
 	model.User
-	APIToken *string
+	APIToken               *string
+	ThirdPartyAccountCount int64
 }
 
 // FindByUsername 按用户名查用户（登录鉴权用；不存在返回 nil, nil）。
@@ -32,7 +34,9 @@ func FindByUsername(s *db.Session, username string) (*model.User, error) {
 }
 
 func (u *UserWithToken) Read() schema.UserApiTokenRead {
-	return schema.UserApiTokenRead{UserRead: schema.NewUserRead(&u.User), APIToken: u.APIToken}
+	read := schema.NewUserRead(&u.User)
+	read.ThirdPartyAccountCount = u.ThirdPartyAccountCount
+	return schema.UserApiTokenRead{UserRead: read, APIToken: u.APIToken}
 }
 
 // issueAPIToken 生成新令牌：库中存哈希 + Fernet 密文，明文回显。
@@ -114,9 +118,29 @@ func ListUsers(s *db.Session, keyword *string, page, pageSize int64) ([]UserWith
 		return nil, 0, err
 	}
 	out := make([]UserWithToken, len(users))
+	ids := make([]int64, len(users))
 	for i := range users {
+		ids[i] = users[i].ID
 		out[i] = UserWithToken{User: users[i]}
 		echoAPIToken(&out[i])
+	}
+	counts, err := thirdparty.CountByUserIDs(s, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	openids, err := thirdparty.FirstOpenIDByUserIDs(s, ids)
+	if err != nil {
+		return nil, 0, err
+	}
+	for i := range out {
+		out[i].ThirdPartyAccountCount = counts[out[i].ID]
+		// 过渡期回显：老前端仍读 wechat_openid，取最早绑定的微信账号 openid。
+		if out[i].WechatOpenid == nil {
+			if openid, ok := openids[out[i].ID]; ok && openid != "" {
+				v := openid
+				out[i].WechatOpenid = &v
+			}
+		}
 	}
 	return out, total, nil
 }
@@ -285,6 +309,10 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 	target.UpdatedAt = now
 	if _, err := s.Exec("UPDATE app_user SET last_used_at = ?, wechat_openid = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
 		target.LastUsedAt, target.WechatOpenid, target.Permissions, target.Version, target.UpdatedAt, target.ID); err != nil {
+		return nil, err
+	}
+	// 来源用户的全部三方账号转移到目标用户；user_id 不在账号唯一键里，不会产生冲突。
+	if err := thirdparty.TransferByUser(s, source.ID, target.ID); err != nil {
 		return nil, err
 	}
 	// 删除来源账号（业务数据引用以 409 提示）
