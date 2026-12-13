@@ -94,9 +94,6 @@ func ListInventory(s *db.Session, f MiniProgramInventoryFilter, page, pageSize i
 		" LEFT OUTER JOIN stock_replenishment_policy p ON p.stock_material_id = m.id" + policyScope
 	joinArgs := append(append([]any{}, bargs...), pargs...)
 	w := &common.Where{}
-	if err := w.Scope(s, "m."); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"m.name", "m.name_id", "m.alias", "m.model_spec"}, f.Keyword)
 	// 分字段搜索：名称同时匹配印尼语名称与别名（与网页端「名称、别名或型号规格」口径一致）。
 	w.ContainsAny([]string{"m.name", "m.name_id", "m.alias"}, f.Name)
