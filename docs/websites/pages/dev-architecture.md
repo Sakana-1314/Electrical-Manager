@@ -60,7 +60,7 @@ Electrical-Manager/
 | `npm run test` / `npm run test:watch` | `vitest run` / 监听模式单测 |
 | `npm run lint` / `npm run format` | `eslint . --max-warnings 0` / `prettier --write .` |
 | `npm run generate:api` | `openapi-typescript ../docs/openapi.yaml -o src/api/generated.raw.ts` |
-测试文件为 `*.spec.ts`，共 60 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
+测试文件为 `*.spec.ts`，共 84 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
 
 > **`NODE_ENV` 必须是 `test`**：Vue 的 `package.json` exports 在 `require` 条件下按 `NODE_ENV` 选构建产物，`production` 会解析到 `vue.cjs.prod.js`，而 prod 构建**移除了 devtools hook**——`@vue/test-utils` 的 `wrapper.emitted()` 正是靠这个 hook 捕获自定义事件。外部若是 `NODE_ENV=production`（CI / 生产 shell / Docker），所有断 `emit` 的用例都会静默失败、看起来像代码 bug。`vitest.config.ts` 已在加载 Vue 前强制改回 `test`，因此本地与 CI 结果一致；改动该文件时不要去掉这行。
 
@@ -73,7 +73,8 @@ web/src/
 ├── env.d.ts                ImportMetaEnv 声明 + __BUILD_TIME__
 ├── index.html              含两段入口脚本：首屏预置界面外观（读 theme.mode → html[data-theme] + color-scheme）、演示站深链回退
 ├── api/client.ts           axios 实例、拦截器、AppError
-├── layouts/AppLayout.vue   唯一布局：顶部标签栏（即导航条）+ 侧边菜单/移动端抽屉 + 左下角用户菜单
+├── layouts/AppLayout.vue   业务布局：顶部标签栏（即导航条）+ 侧边菜单/移动端抽屉 + 左下角用户菜单
+├── layouts/AdminLayout.vue 管理端布局（`/admin`）：系统管理侧栏 / 移动抽屉 + 返回业务系统，不渲染顶部标签栏
 ├── layouts/AppTabs.vue     顶部标签栏：等宽标签切换 / 关闭 / 中键关闭，非标签页补不可关闭的当前页签
 ├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 项目切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
@@ -124,12 +125,21 @@ web/src/
 | `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量（合并单位展示）/ 用途 / 备注 / 图片）、关键字与标签多选筛选（命中选中标签及其全部子孙标签）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注与图片、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
-| `/settings/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin` | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
-| `/settings/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin` | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
-| `/settings/users` | `users` | `views/settings/UsersView.vue` | `system:admin` | 用户管理：权限位勾选、启停、部门、令牌回显/重置、MCP 链接（统一用户，不区分来源） |
-| `/settings/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin` | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
-| `/settings/about` | `about` | `views/settings/AboutView.vue` | `system:admin` | 版本信息与构建时间（`versionApi.get()`） |
-| `/settings/share-links` | `share-links` | `views/settings/ShareLinksView.vue` | `system:admin` | 分享链接列表/改列/改期/撤回 |
+| `/admin` | — | `layouts/AdminLayout.vue` | `system:admin` | 管理端独立外壳：侧栏只放系统管理页面（用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于），退出入口回业务系统；移动端用抽屉；默认重定向到 `users` |
+| `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
+| `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
+| `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、启停、部门、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
+| `/admin/third-party-accounts` | `third-party-accounts` | `views/settings/ThirdPartyAccountsView.vue` | `system:admin`（父路由） | 三方账号：列表/筛选、绑定、解绑、转移；一个用户可绑定多个微信小程序账号 |
+| `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
+| `/admin/about` | `about` | `views/settings/AboutView.vue` | `system:admin`（父路由） | 版本信息与构建时间（`versionApi.get()`） |
+| `/admin/share-links` | `share-links` | `views/settings/ShareLinksView.vue` | `system:admin`（父路由） | 分享链接列表/改列/改期/撤回 |
+| `/settings/users` | — | 无组件，`redirect` 到 `users` | — | 旧用户管理链接兼容 |
+| `/settings/third-party-accounts` | — | 无组件，`redirect` 到 `third-party-accounts` | — | 旧三方账号链接兼容 |
+| `/settings/projects` | — | 无组件，`redirect` 到 `projects` | — | 旧项目管理链接兼容 |
+| `/settings/advanced` | — | 无组件，`redirect` 到 `advanced-settings` | — | 旧高级设置链接兼容 |
+| `/settings/attachments` | — | 无组件，`redirect` 到 `attachments` | — | 旧附件管理链接兼容 |
+| `/settings/share-links` | — | 无组件，`redirect` 到 `share-links` | — | 旧分享链接链接兼容 |
+| `/settings/about` | — | 无组件，`redirect` 到 `about` | — | 旧关于页链接兼容 |
 | `/share/:token` | `share` | `views/public/ShareView.vue` | 无（公开 `meta.public`） | 匿名分享预览（按配置列渲染） |
 | `/:pathMatch(.*)*` | — | `views/NotFoundView.vue` | 无（公开 `meta.public`） | 404 页面，「返回首页」按落地页推导（当前可见的第一个主 tab） |
 
@@ -139,9 +149,9 @@ web/src/
 | --- | --- |
 | 1 | 设置标题：`` document.title = `${to.meta.parent ? `${to.meta.parent} / ` : ''}${to.meta.title || '系统'} - HXNI 电气无忧` `` |
 | 2 | 非 `public` 且 `auth.isAuthenticated` 为 false → `{ name: 'login', query: { redirect: to.fullPath } }` |
-| 3 | 非 `public` 时先 `await useProjectStore().ensureLoaded()`（拉取项目列表失败不拦导航） |
+| 3 | 非 `public` 且不在 `/admin` 下时先 `await useProjectStore().ensureLoaded()`（拉取项目列表失败不拦导航；管理端页面不依赖申购项目） |
 | 4 | 目标是 `login` 但已登录 → 落地页（见下） |
-| 5 | `to.meta.permission` 存在且 `auth.can(permission)` 为 false → 落地页（见下） |
+| 5 | 按 `to.matched` 逐层取第一个 `meta.permission`，`auth.can(permission)` 为 false → 落地页（见下）；`/admin` 的父路由统一要求 `system:admin` |
 
 **落地页**：`/`、登录成功（`LoginView`，无 `?redirect=` 时）与上面第 4、5 条都落到「当前权限下可见的第一个主 tab」——
 由 `utils/navigation.ts` 的 `resolveLandingRouteName(auth.can)` 推导，默认 `dashboard`
@@ -153,7 +163,7 @@ web/src/
 | 是否已登录 | `isAuthenticated` = `token && user` 同时存在 | `stores/auth.ts` |
 | 权限点 | `can(permission)` 查登录用户 `permissions`（后端按位展开的权限键）：`system:admin`、各模块 `:read` / `:write`；`read` 通配命中任一读权限 | `types/navigation.ts`、`stores/auth.ts` |
 | 无权限时 | 静默重定向到落地页（当前权限下可见的第一个主 tab，默认工作台）；无独立 403 页、无全局拦截，页面内用 `auth.can()` 自行隐藏入口 | `router/index.ts`、`layouts/AppLayout.vue` |
-| 功能可见性 | 管理端与小程序端统一按权限位：有 `warehouse:read` 才显示二级库、`huaxing:read` 显示华星总库存等；系统管理按 `system:admin` 显示。**不再有「后台可见功能」配置**；可见性只影响侧栏与落地页推导，不拦路由，接口按同一权限位返回 403 | `utils/navigation.ts`、`layouts/mainMenu.ts` |
+| 功能可见性 | 管理端与小程序端统一按权限位：有 `warehouse:read` 才显示二级库、`huaxing:read` 显示华星总库存等；系统管理页面收口在 `/admin`，父路由统一要求 `system:admin`，用户菜单另提供「管理控制台」入口。**不再有「后台可见功能」配置**；可见性只影响侧栏与落地页推导，不拦路由，接口按同一权限位返回 403 | `utils/navigation.ts`、`layouts/mainMenu.ts`、`layouts/UserMenu.vue` |
 | keep-alive | `meta.keepAlive` 只在 6 个列表路由（`purchase-materials`、`purchase-plan-templates`、`purchase-records`、`hazard-records`、`ledger-items`、`work-tasks`）声明，由 `<keep-alive>` 使用，路由守卫不读该字段 | 同上 |
 ### 状态管理
 `web/src/stores/` 下只有 3 个 store，均为 setup 语法（`defineStore(id, () => {...})`）。
@@ -354,7 +364,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、系统管理；无读权限的主 tab 整个分组不渲染，系统管理按 `system:admin` 显示）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 由 `layouts/AdminLayout.vue` 提供独立外壳（侧栏为用户管理 / 三方账号 / 项目管理 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统，移动端为抽屉，不渲染顶部标签栏），仅 `system:admin` 可进入，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 

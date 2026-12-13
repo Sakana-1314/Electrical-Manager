@@ -36,7 +36,7 @@ const childKeys = (options: MenuOption[], key: string): string[] => {
 }
 
 describe('buildMainMenu（侧栏主 tab 可见性）', () => {
-  it('默认渲染全部主 tab（系统管理排在最后）', () => {
+  it('默认渲染全部业务主 tab（系统管理已迁到独立管理端）', () => {
     expect(topKeys(buildMainMenu(context()))).toEqual([
       'dashboard',
       'memos',
@@ -47,7 +47,6 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
       'hazard-group',
       'ledger-group',
       'work-tasks',
-      'settings-group',
     ])
   })
 
@@ -65,7 +64,6 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
       'procurement-group',
       'hazard-group',
       'ledger-group',
-      'settings-group',
     ])
     expect(topKeys(options)).not.toContain('work-tasks')
   })
@@ -75,9 +73,8 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(options)).toEqual(['dashboard', 'memos'])
   })
 
-  it('无 system:admin 权限时不渲染系统管理', () => {
-    const options = buildMainMenu(context({ can: (permission) => permission !== 'system:admin' }))
-    expect(topKeys(options)).not.toContain('settings-group')
+  it('系统管理不再出现在业务侧栏，即使拥有 system:admin 权限', () => {
+    expect(topKeys(buildMainMenu(context()))).not.toContain('settings-group')
   })
 
   it('二级库 Lite 是独立一级项：持有 lite:read 才渲染，二级库 Pro 始终是分组', () => {
@@ -105,7 +102,7 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     ])
   })
 
-  it('高级设置始终挂在系统管理分组内', () => {
-    expect(childKeys(buildMainMenu(context()), 'settings-group')).toContain('advanced-settings')
+  it('高级设置入口只保留在管理端，不再挂在业务菜单', () => {
+    expect(childKeys(buildMainMenu(context()), 'settings-group')).toEqual([])
   })
 })

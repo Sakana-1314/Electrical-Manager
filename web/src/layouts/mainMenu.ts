@@ -9,7 +9,6 @@ import {
   GridOutline,
   LayersOutline,
   LibraryOutline,
-  SettingsOutline,
   WarningOutline,
 } from '@vicons/ionicons5'
 import type { Permission } from '@/types/navigation'
@@ -125,22 +124,6 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
   const items = sections
     .filter((section) => visibleSections.has(section.key))
     .map((section) => section.build())
-
-  // 系统管理：按 system:admin 权限位显示（与各功能读权限平级，不再是独立「超级管理员角色」）。
-  if (context.can('system:admin'))
-    items.push({
-      label: '系统管理',
-      key: 'settings-group',
-      icon: renderIcon(SettingsOutline),
-      children: [
-        link('用户管理', 'users'),
-        link('项目管理', 'projects'),
-        link('附件管理', 'attachments'),
-        link('高级设置', 'advanced-settings'),
-        link('分享链接', 'share-links'),
-        link('关于', 'about'),
-      ],
-    })
 
   return items
 }
