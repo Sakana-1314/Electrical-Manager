@@ -152,10 +152,13 @@
 | `WECHAT_MINI_PROGRAM_CODE_INVALID_RESPONSE` | 502 | 小程序码生成服务返回异常 | `service/miniprogram` |
 | `WECHAT_MINI_PROGRAM_CODE_UNAVAILABLE` | 503 | 小程序码生成服务暂时不可用 | `service/miniprogram` |
 
-## Webhook 投递（上游）
+## Webhook / 自定义推送
 
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
+| `DUPLICATE_PUSH_CHANNEL` | 409 | 推送渠道名称已存在 | `service/pushchannel` |
+| `INVALID_PUSH_CREDENTIALS` | 500 | 推送渠道凭证无法解密（加密密钥不匹配） | `service/pushchannel` |
+| `PUSH_TEST_FAILED` | 502 | 管理端测试推送失败（上游返回错误或网络不可达） | `api/system` |
 
 ## 系统与框架
 

@@ -2722,6 +2722,76 @@ export interface paths {
         patch: operations["update_third_party_account_api_v1_third_party_accounts__account_id__patch"];
         trace?: never;
     };
+    "/api/v1/push-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 推送渠道列表 */
+        get: operations["list_push_channels_api_v1_push_channels_get"];
+        put?: never;
+        /** 新建推送渠道 */
+        post: operations["create_push_channel_api_v1_push_channels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push-channels/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** 删除推送渠道 */
+        delete: operations["delete_push_channel_api_v1_push_channels__channel_id__delete"];
+        options?: never;
+        head?: never;
+        /** 编辑推送渠道 */
+        patch: operations["update_push_channel_api_v1_push_channels__channel_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/push-channels/{channel_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** 测试推送 */
+        post: operations["test_push_channel_api_v1_push_channels__channel_id__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/push-events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 可订阅事件目录 */
+        get: operations["list_push_events_api_v1_push_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12311,6 +12381,164 @@ export interface components {
         ThirdPartyAppsRead: {
             /** Apps */
             apps: components["schemas"]["ThirdPartyAppRead"][];
+        };
+        /**
+         * PushChannelRead
+         * @example {
+         *       "id": 1,
+         *       "name": "电气车间钉钉群",
+         *       "platform": "DINGTALK",
+         *       "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token",
+         *       "secret": "SECdingtalksecret",
+         *       "enabled": true,
+         *       "events": [
+         *         "stock.outbound.created",
+         *         "hazard.created"
+         *       ],
+         *       "created_at": "2026-12-13T09:00:00+08:00",
+         *       "updated_at": "2026-12-13T09:00:00+08:00",
+         *       "version": 1
+         *     }
+         */
+        PushChannelRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Platform */
+            platform: string;
+            /** Webhook Url */
+            webhook_url: string;
+            /** Secret */
+            secret: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Events */
+            events: string[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PushChannelCreate
+         * @example {
+         *       "name": "电气车间钉钉群",
+         *       "platform": "DINGTALK",
+         *       "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token",
+         *       "secret": "SECdingtalksecret",
+         *       "enabled": true,
+         *       "events": [
+         *         "stock.outbound.created",
+         *         "hazard.created"
+         *       ]
+         *     }
+         */
+        PushChannelCreate: {
+            /** Name */
+            name: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "FEISHU" | "DINGTALK";
+            /** Webhook Url */
+            webhook_url: string;
+            /** Secret */
+            secret?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Events */
+            events?: string[];
+        };
+        /**
+         * PushChannelUpdate
+         * @example {
+         *       "enabled": false,
+         *       "events": [
+         *         "stock.outbound.created"
+         *       ],
+         *       "version": 2
+         *     }
+         */
+        PushChannelUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Platform */
+            platform?: ("FEISHU" | "DINGTALK") | null;
+            /** Webhook Url */
+            webhook_url?: string | null;
+            /** Secret */
+            secret?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Events */
+            events?: string[] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * PushEventRead
+         * @example {
+         *       "key": "hazard.created",
+         *       "label": "隐患登记",
+         *       "module": "隐患",
+         *       "description": "新建隐患后触发"
+         *     }
+         */
+        PushEventRead: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Module */
+            module: string;
+            /** Description */
+            description: string;
+        };
+        /**
+         * PushEventsRead
+         * @example {
+         *       "events": [
+         *         {
+         *           "key": "stock.outbound.created",
+         *           "label": "二级库出库",
+         *           "module": "二级库",
+         *           "description": "新建出库单据后触发"
+         *         },
+         *         {
+         *           "key": "hazard.created",
+         *           "label": "隐患登记",
+         *           "module": "隐患",
+         *           "description": "新建隐患后触发"
+         *         }
+         *       ]
+         *     }
+         */
+        PushEventsRead: {
+            /** Events */
+            events: components["schemas"]["PushEventRead"][];
+        };
+        /**
+         * PushChannelTestRead
+         * @example {
+         *       "status_code": 200,
+         *       "response_excerpt": "{\"errcode\":0,\"errmsg\":\"ok\"}"
+         *     }
+         */
+        PushChannelTestRead: {
+            /** Status Code */
+            status_code: number;
+            /** Response Excerpt */
+            response_excerpt: string;
         };
         /**
          * Page[ThirdPartyAccountRead]
@@ -40568,6 +40796,464 @@ export interface operations {
                      *       "message": "请求字段或筛选参数不合法",
                      *       "details": {},
                      *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_push_channels_api_v1_push_channels_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "name": "电气车间钉钉群",
+                     *         "platform": "DINGTALK",
+                     *         "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token",
+                     *         "secret": "SECdingtalksecret",
+                     *         "enabled": true,
+                     *         "events": [
+                     *           "stock.outbound.created",
+                     *           "hazard.created"
+                     *         ],
+                     *         "created_at": "2026-12-13T09:00:00+08:00",
+                     *         "updated_at": "2026-12-13T09:00:00+08:00",
+                     *         "version": 1
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["PushChannelRead"][];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_push_channel_api_v1_push_channels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushChannelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "电气车间钉钉群",
+                     *       "platform": "DINGTALK",
+                     *       "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token",
+                     *       "secret": "SECdingtalksecret",
+                     *       "enabled": true,
+                     *       "events": [
+                     *         "stock.outbound.created",
+                     *         "hazard.created"
+                     *       ],
+                     *       "created_at": "2026-12-13T09:00:00+08:00",
+                     *       "updated_at": "2026-12-13T09:00:00+08:00",
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushChannelRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 渠道名称冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "5c0b9a21-3c4d-4a45-9e0b-7c1d2e3f4a5b"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {
+                     *         "errors": [
+                     *           {
+                     *             "type": "value_error",
+                     *             "loc": [
+                     *               "body",
+                     *               "webhook_url"
+                     *             ],
+                     *             "msg": "WebHook URL 必须是 http(s) 地址",
+                     *             "input": ""
+                     *           }
+                     *         ]
+                     *       },
+                     *       "request_id": "9b1c2d3e-4f50-4a61-b72c-8d9e0f1a2b3c"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_push_channel_api_v1_push_channels__channel_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 渠道不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "推送渠道不存在",
+                     *       "details": {},
+                     *       "request_id": "2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_push_channel_api_v1_push_channels__channel_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushChannelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "电气车间钉钉群",
+                     *       "platform": "DINGTALK",
+                     *       "webhook_url": "https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token",
+                     *       "secret": "SECdingtalksecret",
+                     *       "enabled": false,
+                     *       "events": [
+                     *         "stock.outbound.created"
+                     *       ],
+                     *       "created_at": "2026-12-13T09:00:00+08:00",
+                     *       "updated_at": "2026-12-13T09:30:00+08:00",
+                     *       "version": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushChannelRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本或名称冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "6d1e2f30-4a5b-4c6d-8e7f-9012a3b4c5d6"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    test_push_channel_api_v1_push_channels__channel_id__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status_code": 200,
+                     *       "response_excerpt": "{\"errcode\":0,\"errmsg\":\"ok\"}"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushChannelTestRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 测试推送失败 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "PUSH_TEST_FAILED",
+                     *       "message": "测试推送失败：HTTPError '400 Bad Request'",
+                     *       "details": {},
+                     *       "request_id": "3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_push_events_api_v1_push_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "events": [
+                     *         {
+                     *           "key": "stock.outbound.created",
+                     *           "label": "二级库出库",
+                     *           "module": "二级库",
+                     *           "description": "新建出库单据后触发"
+                     *         },
+                     *         {
+                     *           "key": "hazard.created",
+                     *           "label": "隐患登记",
+                     *           "module": "隐患",
+                     *           "description": "新建隐患后触发"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["PushEventsRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

@@ -50,6 +50,7 @@ func Register(r *web.Router) {
 	r.POST("/users/{item_id}/merge", mergeUser, auth.SystemAdmin)
 	r.DELETE("/users/{item_id}", removeUser, auth.SystemAdmin)
 	registerThirdPartyAccounts(r)
+	registerPushChannels(r)
 
 	// 权限位目录：用户编辑界面的可勾选项（系统管理 + 各功能读写），只读。
 	r.GET("/permissions", listPermissions, auth.SystemAdmin)

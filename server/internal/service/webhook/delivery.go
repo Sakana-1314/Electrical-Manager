@@ -24,6 +24,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/lifecycle"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/pushchannel"
 )
 
 const (
@@ -246,7 +247,12 @@ func claimDelivery(ctx context.Context) (*claimedDelivery, error) {
 		return nil, err
 	}
 	webhookURL, secret := "", ""
-	if cfg := platformConfig(d.Platform); cfg != nil {
+	if d.ChannelID != nil {
+		webhookURL, secret, err = pushchannel.GetCredentials(s, *d.ChannelID)
+		if err != nil {
+			return nil, err
+		}
+	} else if cfg := platformConfig(d.Platform); cfg != nil {
 		webhookURL, secret = cfg.URL, cfg.Secret
 	}
 	payload := map[string]any{}

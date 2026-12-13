@@ -631,6 +631,23 @@ type ThirdPartyAccount struct {
 const TableThirdPartyAccount = "third_party_account"
 const ColsThirdPartyAccount = `"id", "user_id", "provider", "app_id", "openid", "unionid", "display_name", "last_used_at", "created_at", "updated_at", "version"`
 
+// PushChannel ↔ 表 `push_channel`（全局）：管理端自定义推送渠道。
+type PushChannel struct {
+	ID            int64      `db:"id" json:"id"`
+	Name          string     `db:"name" json:"name"`
+	Platform      string     `db:"platform" json:"platform"` // enum: FEISHU, DINGTALK
+	WebhookURLEnc string     `db:"webhook_url_enc" json:"webhook_url_enc"`
+	SecretEnc     string     `db:"secret_enc" json:"secret_enc"`
+	Enabled       bool       `db:"enabled" json:"enabled"`
+	Events        jtype.JSON `db:"events" json:"events"`
+	CreatedAt     time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt     time.Time  `db:"updated_at" json:"updated_at"`
+	Version       int64      `db:"version" json:"version"`
+}
+
+const TablePushChannel = "push_channel"
+const ColsPushChannel = `"id", "name", "platform", "webhook_url_enc", "secret_enc", "enabled", "events", "created_at", "updated_at", "version"`
+
 // WebhookDelivery ↔ 表 `webhook_delivery`。渠道地址 / 密钥 / 订阅事件由服务端环境变量提供，
 // 本表只记录投递队列与重试状态。
 type WebhookDelivery struct {
@@ -638,6 +655,7 @@ type WebhookDelivery struct {
 	EventID         string     `db:"event_id" json:"event_id"`
 	EventType       string     `db:"event_type" json:"event_type"` // enum: STOCK_OUTBOUND_CREATED, STOCK_INBOUND_CREATED, MINI_PROGRAM_USER_BOUND, USER_CREATED, USER_MERGED, PURCHASE_PLAN_CREATED, PURCHASE_PLAN_UPDATED, PURCHASE_RECORD_CREATED, HAZARD_CREATED, HAZARD_UPDATED, LEDGER_ITEM_CREATED, LEDGER_ITEM_UPDATED, WORK_TASK_CREATED, WORK_TASK_UPDATED
 	Platform        string     `db:"platform" json:"platform"`     // enum: FEISHU, DINGTALK
+	ChannelID       *int64     `db:"channel_id" json:"channel_id"`
 	Payload         jtype.JSON `db:"payload" json:"payload"`
 	Status          string     `db:"status" json:"status"` // enum: PENDING, SENDING, SUCCEEDED, FAILED
 	Attempts        int64      `db:"attempts" json:"attempts"`
@@ -651,7 +669,7 @@ type WebhookDelivery struct {
 }
 
 const TableWebhookDelivery = "webhook_delivery"
-const ColsWebhookDelivery = `"id", "event_id", "event_type", "platform", "payload", "status", "attempts", "next_retry_at", "response_status", "response_excerpt", "last_error", "created_at", "updated_at", "delivered_at"`
+const ColsWebhookDelivery = `"id", "event_id", "event_type", "platform", "channel_id", "payload", "status", "attempts", "next_retry_at", "response_status", "response_excerpt", "last_error", "created_at", "updated_at", "delivered_at"`
 
 // WorkTask ↔ 表 `work_task`（全局）：一行一个任务。
 type WorkTask struct {
