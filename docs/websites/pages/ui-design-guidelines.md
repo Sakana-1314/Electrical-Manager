@@ -148,7 +148,7 @@
 
 | 场景 | 要求 |
 | --- | --- |
-| 列表页 | 不使用 `page-subtitle`；页级操作（导出 / 导入 / 新建 / 批量）收进筛选卡片的 `.filter-actions`，不再占首页一行 |
+| 列表页 | 不使用 `page-subtitle`；页级操作（导入 / 新建 / 批量）收进筛选卡片的 `.filter-actions`，导出由表格工具栏承载，不再占首页一行 |
 | 详情弹窗 | 标题下可显示一行关键元数据（编号、状态、时间、型号），最多一行 |
 | 标题右侧时间 | 详情弹窗的「最后更新时间」放 `#header-extra` 槽（标题右侧、关闭按钮左侧），用 `.card-header-time`（12px，比正文小一档、比标题 16px 明显轻），**只显示时间、不带「最后更新：」前缀**；不占页脚空间、不与页脚操作按钮抢位。到关闭按钮之间要留出间距：组件库只给关闭按钮 8px 左外边距，12px 的时间会贴上去，`.card-header-time` 再补 `margin-right: 8px`（合计 16px）。窄屏放不下时标题换行即可，不要 `nowrap`（会把标题挤出可视区） |
 | 业务规则 | 放进对应卡片、表单提示或 `n-alert`，不写在页头 |
@@ -199,6 +199,11 @@
 
 | 项 | 要求 |
 | --- | --- |
+| 统一组件 | 管理列表优先使用 `web/src/components/data/DataTable.vue`：在 `PersistentDataTable` 之上统一多选、分页、表格内导出、密度 / 视图切换、工具栏 / 筛选 / 批量操作 / 空态插槽；`PersistentDataTable` 退为低层实现（列宽持久化与移动端卡片），页面不再直接手写分页、导出按钮与批量条 |
+| 多选 | 管理列表默认显示多选列，`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `.n-checkbox` / 选择列）。公共分享、导出预览等只读表用 `selectable=false` |
+| 紧凑模式 | 表格工具栏提供“舒适 / 紧凑”切换，按 `storageKey` 持久化；紧凑模式使用 `--table-compact-*` 令牌（4px / 8px 内边距、12px 字号、30px 行高） |
+| Excel 网格视图 | 表格工具栏提供“列表 / 网格”切换，按 `storageKey` 持久化；网格模式使用密集网格线、粘性表头、`--table-grid-*` 令牌与纵向滚动，牺牲装饰换显示效率；移动端仍保持卡片模式 |
+| 导出位置 | 导出按钮由 `DataTable` 渲染在表格工具栏右侧（`ExportButton`），页面只提供 `exportOptions` 与 `@export`；有选中行时导出选中，否则导出当前筛选结果；表格工具栏统一承担导出 loading |
 | 表头 | 浅灰蓝背景 + 中等字重；上下内边距 `--list-table-header-padding-y`（10px），比内容行 `--list-table-cell-padding-y`（8px）略高 |
 | 表格尺寸 | 表头 / 内容行的字号、行高、内边距、字重全部走 `--list-table-*` 令牌（表头字号 `--list-table-header-font-size`、行高 `--list-table-header-line-height`，内容行 `--list-table-font-size` / `--list-table-line-height`）；`n-data-table` 与 `n-table` 同一套，页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 行悬停 | 淡蓝背景，不改文字颜色 |
@@ -208,7 +213,7 @@
 | 列宽 | 统一引用 `web/src/constants/table.ts`，见下表 |
 | 字段选择 | 列多且用户只关心其中几列时，筛选操作行**左侧**放 `ColumnVisibilityPicker`（文案“已显示 N 个字段”；不要放进右侧 `.filter-action-buttons`，没有筛选卡片的页面放页头左侧 `.page-actions-start`，业务操作仍靠右）：列定义抽成 `availableColumns`（`key` + `label` + `column`），可见列用 `ref` 驱动 `computed` 过滤，`scroll-x` 用过滤后的列重算；默认全选、至少保留 1 列，勾选结果按 `storage-key="<模块>.<页面>.visible-columns.v<N>"` 存 localStorage，字段变动时递增 `v` 版本 |
 | 压缩控制 | 每列同时设 `width` 与相同 `minWidth`；`scroll-x` 按实际列宽计算，超宽时横向滚动，不靠等比压缩牺牲名称/型号列 |
-| 列宽调整 | 列表页统一用 `components/PersistentDataTable.vue` 包裹（`storage-key` 取 `模块/页面`）：有宽度的列自动可拖动，拖动结果按页面写入 localStorage，刷新 / 再次进入仍生效；页面不再手写 resize 逻辑 |
+| 列宽调整 | 列表页统一用 `components/data/DataTable.vue`（内部调用 `PersistentDataTable`，`storage-key` 取 `模块/页面`）：有宽度的列自动可拖动，拖动结果按页面写入 localStorage，刷新 / 再次进入仍生效；页面不再手写 resize 逻辑 |
 | 表格贴边 | **所有视口**下，含表格的数据卡片内容区 `padding: 0`，表格四边直接贴着卡片；屏幕留白（`.app-content` 左右 14px）保持不变。选择器必须带 `:has(.n-data-table)` 限定——`.data-card` 也被「关于」页、台账标签 / 隐患类型（树）复用，写宽了会误伤；分页条单独补回左右 / 下内边距（`--list-pagination-padding-*`）。内容区类名是 naive-ui 实际产出的 `.n-card-content`（单短横线），写成 BEM 的 `.n-card__content` 是空选择器。**`padding: 0` 必须配套 `overflow: hidden`**：归零后表头（灰底）与行背景直接顶到卡片四角，卡片默认 `overflow: visible` 不裁剪子元素，圆角会被方形背景「盖」成直角；不要写成 `overflow: auto`/`scroll`，那会给卡片再套一层滚动条（表格自己已有横向滚动）。由 `web/src/views/mobileTableCard.spec.ts` 守住 |
 | 表格密度 | 单元格内边距 `--list-table-cell-padding-y/x`（8px / 12px）、字号 `--list-table-font-size`（13px）、行高 `--list-table-line-height`（1.5）、表头字重 `--list-table-header-weight`；页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 单元格双行 | 物资名 / 型号等双行内容用 `--list-cell-title-line-height`（1.4）、`--list-cell-gap`（2px）；副行用 `--list-caption-size`（12px），不要页面各写 11px / 1.25 |
@@ -442,11 +447,11 @@
 
 | 项 | 要求 |
 | --- | --- |
-| 位置 | 筛选卡片底部操作行的 `.filter-action-buttons` 里，与重置 / 查询同排；页面没有筛选卡片时放页级 `.page-actions` |
+| 位置 | 默认由 `components/data/DataTable.vue` 渲染在表格工具栏右侧；表格没有工具栏时放页级 `.page-actions`。筛选卡片只承载筛选与查询/重置，不再单独放导出按钮 |
 | 命名 | 统一叫“导出”，具体内容由按钮标题、下拉选项与操作反馈说明 |
-| 交互 | 只有一种导出方式时点击直接执行；多种方式时用同一按钮的下拉菜单承载 |
+| 交互 | 只有一种导出方式时点击直接执行；多种方式时用同一按钮的下拉菜单承载；有选中行时优先导出选中 |
 | 选项 | 明确区分“查询结果”“已选数据”与业务模板等范围；依赖勾选数据的选项在未选择时禁用 |
-| 复用 | 统一用 `web/src/components/ExportButton.vue`，页面只提供选项与业务逻辑 |
+| 复用 | 统一用 `web/src/components/ExportButton.vue`，页面只提供 `exportOptions` 与 `@export` 业务逻辑 |
 
 ## 图片附件
 
@@ -511,7 +516,7 @@
 - [ ] 页面主色、按钮、菜单选中态一致
 - [ ] 列表页标题下没有可删除的重复说明
 - [ ] 卡片复用全局圆角、边框、阴影
-- [ ] 筛选区使用紧凑 `filter-card`（无「筛选条件」标题）；页面名在顶部导航条，导出 / 导入 / 新建 / 批量与重置 / 查询收在卡片底部同一操作行；表格卡片使用 `data-card`
+- [ ] 筛选区使用紧凑 `filter-card`（无「筛选条件」标题）；页面名在顶部导航条，导入 / 新建 / 批量与重置 / 查询收在卡片底部同一操作行，导出在表格工具栏；表格卡片使用 `data-card`
 - [ ] 表格卡片在所有视口下内边距归零、表格占满卡片，且没有误伤复用 `data-card` 的非表格页面
 - [ ] 表头上下内边距 10px、内容行 8px，表头略高于内容行；表格字号 / 行高 / 内边距全部走 `--list-table-*`
 - [ ] 输入框 / 下拉 / 多选 / 日期 / 文本域使用浮动标签（未输入在框内、聚焦或有值压在框线上并断开框线、占位文字始终不重复），没有只靠 placeholder 当标签的字段

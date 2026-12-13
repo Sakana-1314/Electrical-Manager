@@ -1,16 +1,8 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
-/**
- * 工作管理：一行一个任务，列与车间《任务详细计划》表一致
- * （工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注），
- * 另加标签（英文逗号分隔）与图片；筛选按关键词 / 标签 / 完成状态，整行点击进入编辑。
- */
 import { computed, h, onMounted, ref } from 'vue'
 import {
   NButton,
-  NCard,
   NInput,
-  NPagination,
   NProgress,
   NSelect,
   NTag,
@@ -20,13 +12,11 @@ import {
 import { workApi } from '@/api/work'
 import type { WorkTask } from '@/api/generated'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
+import DataTable from '@/components/data/DataTable.vue'
+import FilterPanel from '@/components/data/FilterPanel.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import WorkTaskFormModal from '@/components/WorkTaskFormModal.vue'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
@@ -43,6 +33,7 @@ import {
 const auth = useAuthStore()
 const canWrite = computed(() => auth.can('work:write'))
 const rowClickGuard = createTableRowClickGuard()
+const filterExpanded = ref(false)
 
 const showModal = ref(false)
 const editingId = ref<number | null>(null)
@@ -221,7 +212,6 @@ const columns = computed(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 
 async function refreshTags(): Promise<void> {
   try {
@@ -262,84 +252,64 @@ onMounted(refreshTags)
 
 <template>
   <div class="page">
-    <n-card class="filter-card" :bordered="false">
-      <div class="filter-panel">
-        <div class="filter-grid">
-          <label class="filter-field">
-            <span>关键词</span>
-            <n-input
-              v-model:value="filters.keyword"
-              placeholder="工作任务 / 事项或步骤 / 责任人 / 备注 / 标签，可用 | 分隔"
-              clearable
-              @keyup.enter="query"
-            />
-          </label>
-          <label class="filter-field">
-            <span>标签</span>
-            <n-select
-              v-model:value="filters.tags"
-              :options="tagOptions"
-              multiple
-              filterable
-              clearable
-              :max-tag-count="3"
-              placeholder="可多选，命中任意一个即可"
-            />
-          </label>
-          <label class="filter-field">
-            <span>完成状态</span>
-            <n-select
-              v-model:value="filters.status"
-              :options="workTaskStatusOptions"
-              placeholder="不限"
-              clearable
-            />
-          </label>
-        </div>
-        <div class="filter-actions">
-          <span v-if="activeFilterCount" class="filter-count"
-            >已启用 {{ activeFilterCount }} 项</span
-          >
-          <ColumnVisibilityPicker
-            :value="visibleColumnKeys"
-            :options="fieldOptions"
-            storage-key="work.work-tasks.visible-columns.v1"
-            @update:value="visibleColumnKeys = $event"
-          />
-          <div class="filter-action-buttons">
-            <n-button v-if="canWrite" type="primary" @click="openCreate">新增任务</n-button>
-
-            <n-button @click="resetFilters">重置</n-button>
-            <n-button type="primary" @click="query">查询</n-button>
-          </div>
-        </div>
-      </div>
-    </n-card>
-
-    <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
-        storage-key="work/work-tasks"
-        remote
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :row-props="rowProps"
-        :row-key="(row: WorkTask) => row.id"
-        :scroll-x="tableScrollX"
-      />
-      <div class="pagination-bar">
-        <n-pagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
-          :page-sizes="pageSizeOptions"
-          show-size-picker
-          @update:page="changePage"
-          @update:page-size="changePageSize"
+    <FilterPanel v-model:expanded="filterExpanded" :active-count="activeFilterCount">
+      <label class="filter-field">
+        <span>关键词</span>
+        <n-input
+          v-model:value="filters.keyword"
+          placeholder="工作任务 / 事项或步骤 / 责任人 / 备注 / 标签，可用 | 分隔"
+          clearable
+          @keyup.enter="query"
         />
-      </div>
-    </n-card>
+      </label>
+      <label class="filter-field">
+        <span>标签</span>
+        <n-select
+          v-model:value="filters.tags"
+          :options="tagOptions"
+          multiple
+          filterable
+          clearable
+          :max-tag-count="3"
+          placeholder="可多选，命中任意一个即可"
+        />
+      </label>
+      <label class="filter-field">
+        <span>完成状态</span>
+        <n-select
+          v-model:value="filters.status"
+          :options="workTaskStatusOptions"
+          placeholder="不限"
+          clearable
+        />
+      </label>
+
+      <template #actions>
+        <ColumnVisibilityPicker
+          :value="visibleColumnKeys"
+          :options="fieldOptions"
+          storage-key="work.work-tasks.visible-columns.v1"
+          @update:value="visibleColumnKeys = $event"
+        />
+      </template>
+      <template #buttons>
+        <n-button v-if="canWrite" type="primary" @click="openCreate">新增任务</n-button>
+        <n-button @click="resetFilters">重置</n-button>
+        <n-button type="primary" @click="query">查询</n-button>
+      </template>
+    </FilterPanel>
+
+    <DataTable
+      storage-key="work/work-tasks"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(row) => row.id"
+      :row-props="rowProps"
+      :pagination="{ page, pageSize, total, pageSizes: pageSizeOptions }"
+      @update:page="changePage"
+      @update:page-size="changePageSize"
+    />
 
     <WorkTaskFormModal
       v-model:show="showModal"

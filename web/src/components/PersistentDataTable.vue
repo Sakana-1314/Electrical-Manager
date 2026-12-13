@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, useAttrs, watch } from 'vue'
 import { NDataTable } from 'naive-ui'
 import type { DataTableBaseColumn, DataTableColumns, DataTableRowData } from 'naive-ui'
 import { useMediaQuery } from '@vueuse/core'
@@ -22,6 +22,8 @@ const props = defineProps<{
   /** 页面唯一标识（如 `procurement/purchase-materials`），列宽按它隔离持久化。 */
   storageKey: string
 }>()
+
+const attrs = useAttrs()
 
 const widths = ref<Record<string, number>>({})
 
@@ -89,15 +91,29 @@ const scrollX = computed(() =>
 
 /** 移动端（与布局抽屉同一断点）：宽表切成卡片，避免横向拖表。 */
 const isMobile = useMediaQuery('(max-width: 768px)')
-const rows = computed(() => (props as unknown as { data?: DataTableRowData[] }).data ?? [])
+const rows = computed(() => (attrs.data as DataTableRowData[] | undefined) ?? [])
 const rowKey = computed(
-  () => (props as unknown as { rowKey?: (row: DataTableRowData) => string | number }).rowKey,
+  () => attrs.rowKey as ((row: DataTableRowData) => string | number) | undefined,
 )
 const rowProps = computed(
-  () =>
-    (props as unknown as { rowProps?: (row: DataTableRowData) => Record<string, unknown> })
-      .rowProps,
+  () => attrs.rowProps as ((row: DataTableRowData) => Record<string, unknown>) | undefined,
 )
+/** 移动端多选：DataTable 通过 attrs 传入，桌面端由 selection 列 + checked-row-keys 处理。 */
+const selectable = computed(() => Boolean(attrs.selectable))
+const checkedKeys = computed(() => (attrs.checkedKeys as Array<string | number> | undefined) ?? [])
+const onToggleCheck = computed(
+  () => attrs.onToggleCheck as ((key: string | number, checked: boolean) => void) | undefined,
+)
+const density = computed(() => attrs.density as 'comfortable' | 'compact' | undefined)
+/** 传给 n-data-table 的 attrs：剔除只给移动端卡片用的参数。 */
+const desktopAttrs = computed(() => {
+  const result: Record<string, unknown> = { ...attrs }
+  delete result.selectable
+  delete result.checkedKeys
+  delete result.onToggleCheck
+  delete result.density
+  return result
+})
 
 /** 拖动中的宽度先攒着：每帧都重算列 / 写 localStorage 会卡，停手后再落一次。 */
 const pendingWidths = new Map<string, number>()
@@ -144,13 +160,21 @@ onBeforeUnmount(() => {
     :data="rows"
     :row-key="rowKey"
     :row-props="rowProps"
+    :density="density"
+    :selectable="selectable"
+    :checked-keys="checkedKeys"
+    :on-toggle-check="onToggleCheck"
   />
   <n-data-table
     v-else
-    v-bind="$attrs"
+    v-bind="desktopAttrs"
     table-layout="fixed"
     :columns="resolvedColumns"
     :scroll-x="scrollX"
     @unstable-column-resize="onColumnResize"
-  />
+  >
+    <template v-if="$slots.empty" #empty>
+      <slot name="empty" />
+    </template>
+  </n-data-table>
 </template>

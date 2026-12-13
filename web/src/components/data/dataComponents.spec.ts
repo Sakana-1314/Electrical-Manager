@@ -1,0 +1,160 @@
+import { mount } from '@vue/test-utils'
+import { NPagination, type DataTableRowData } from 'naive-ui'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { nextTick } from 'vue'
+import DataTable from './DataTable.vue'
+import FilterPanel from './FilterPanel.vue'
+import FormDialog from './FormDialog.vue'
+
+function lastEmitted<T>(events: T[][] | undefined): T[] | undefined {
+  return events?.[events.length - 1]
+}
+
+function mockMatchMedia(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
+const columns = [
+  { title: '名称', key: 'name' },
+  { title: '数量', key: 'quantity' },
+]
+const rows = [
+  { id: 1, name: '物资 A', quantity: 2 },
+  { id: 2, name: '物资 B', quantity: 3 },
+]
+
+function mountTable(props: Record<string, unknown> = {}) {
+  return mount(DataTable, {
+    props: {
+      columns,
+      data: rows,
+      rowKey: (row: DataTableRowData) => Number(row.id),
+      storageKey: 'test/table',
+      ...props,
+    },
+  })
+}
+
+describe('DataTable', () => {
+  beforeEach(() => {
+    mockMatchMedia(false)
+    localStorage.clear()
+  })
+  afterEach(() => {
+    document.body.innerHTML = ''
+  })
+
+  it('默认渲染多选列，选中后显示批量操作条并同步选中集合', async () => {
+    const wrapper = mountTable()
+    const checkboxes = wrapper.findAll('.n-checkbox')
+    expect(checkboxes.length).toBeGreaterThan(1)
+
+    await checkboxes[1].trigger('click')
+    await nextTick()
+
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
+    expect(wrapper.text()).toContain('已选 1 项')
+  })
+
+  it('导出带当前选中行；没有选中时为空', async () => {
+    const wrapper = mountTable({
+      exportOptions: [{ label: '导出查询结果', key: 'results' }],
+      selectedKeys: [1],
+    })
+    const exportButton = wrapper.findComponent({ name: 'ExportButton' })
+    exportButton.vm.$emit('select', 'results')
+    await nextTick()
+
+    const payload = lastEmitted(wrapper.emitted('export'))?.[0] as {
+      key: string
+      selectedKeys: number[]
+      selected: Array<{ id: number }>
+    }
+    expect(payload.key).toBe('results')
+    expect(payload.selectedKeys).toEqual([1])
+    expect(payload.selected.map((row) => row.id)).toEqual([1])
+  })
+
+  it('紧凑与 Excel 网格视图可切换并按 storageKey 持久化', async () => {
+    const wrapper = mountTable()
+    const buttons = wrapper.findAll('button')
+    const density = buttons.find((button) => button.text() === '舒适')
+    const viewMode = buttons.find((button) => button.text() === '列表')
+    expect(density).toBeTruthy()
+    expect(viewMode).toBeTruthy()
+
+    await density!.trigger('click')
+    await viewMode!.trigger('click')
+
+    expect(wrapper.text()).toContain('紧凑')
+    expect(wrapper.text()).toContain('网格')
+    expect(localStorage.getItem('table-density:v1:test/table')).toBe('compact')
+    expect(localStorage.getItem('table-view-mode:v1:test/table')).toBe('grid')
+  })
+
+  it('分页变化通过事件交给页面处理', async () => {
+    const wrapper = mountTable({
+      pagination: { page: 1, pageSize: 20, total: 45, pageSizes: [10, 20, 50] },
+    })
+    const pagination = wrapper.findComponent(NPagination)
+    expect(pagination.exists()).toBe(true)
+    pagination.vm.$emit('update:page', 2)
+    pagination.vm.$emit('update:page-size', 50)
+    await nextTick()
+    expect(lastEmitted(wrapper.emitted('update:page'))).toEqual([2])
+    expect(lastEmitted(wrapper.emitted('update:pageSize'))).toEqual([50])
+  })
+
+  it('selectable=false 时不渲染多选列', () => {
+    const wrapper = mountTable({ selectable: false })
+    expect(wrapper.findAll('.n-checkbox')).toHaveLength(0)
+    expect(wrapper.find('.n-data-table-th--selection').exists()).toBe(false)
+  })
+})
+
+describe('FilterPanel', () => {
+  it('显示生效条件数量，并发出展开/收起事件', async () => {
+    const wrapper = mount(FilterPanel, {
+      props: { expanded: true, activeCount: 3 },
+      slots: { default: '<div class="filter-field">筛选字段</div>' },
+    })
+    expect(wrapper.text()).toContain('已启用 3 项')
+    expect(wrapper.text()).toContain('筛选字段')
+
+    await wrapper.get('.filter-collapse-btn').trigger('click')
+    expect(lastEmitted(wrapper.emitted('update:expanded'))).toEqual([false])
+  })
+})
+
+describe('FormDialog', () => {
+  it('提交与取消由页面处理', async () => {
+    const wrapper = mount(FormDialog, {
+      attachTo: document.body,
+      props: { show: true, title: '编辑物资' },
+      slots: { default: '<div class="form-body">表单</div>' },
+    })
+    expect(document.body.innerHTML).toContain('编辑物资')
+    expect(document.body.innerHTML).toContain('form-body')
+
+    const buttons = Array.from(document.querySelectorAll('button'))
+    buttons.find((button) => button.textContent?.includes('保存'))?.click()
+    buttons.find((button) => button.textContent?.includes('取消'))?.click()
+    await nextTick()
+
+    expect(wrapper.emitted('submit')).toHaveLength(1)
+    expect(wrapper.emitted('cancel')).toHaveLength(1)
+    wrapper.unmount()
+  })
+})

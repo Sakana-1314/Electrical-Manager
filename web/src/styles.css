@@ -123,6 +123,17 @@
   --list-table-header-padding-y: 10px;
   --list-table-header-padding-x: 12px;
   --list-table-header-weight: 600;
+  /* 表格密度：紧凑模式与 Excel 网格视图 */
+  --table-compact-cell-padding-y: 4px;
+  --table-compact-cell-padding-x: 8px;
+  --table-compact-font-size: 12px;
+  --table-compact-line-height: 1.35;
+  --table-compact-row-height: 30px;
+  --table-grid-cell-padding-y: 2px;
+  --table-grid-cell-padding-x: 6px;
+  --table-grid-font-size: 12px;
+  --table-grid-line-height: 1.35;
+  --table-grid-row-height: 26px;
   /* 分页条 */
   --list-pagination-margin-top: 16px;
   --list-pagination-padding-top: 14px;

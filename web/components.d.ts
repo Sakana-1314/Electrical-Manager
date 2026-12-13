@@ -10,9 +10,13 @@ declare module 'vue' {
   export interface GlobalComponents {
     AccountSettingsModal: typeof import('./src/components/AccountSettingsModal.vue')['default']
     ColumnVisibilityPicker: typeof import('./src/components/ColumnVisibilityPicker.vue')['default']
+    DataTable: typeof import('./src/components/data/DataTable.vue')['default']
+    DetailDialog: typeof import('./src/components/data/DetailDialog.vue')['default']
     ExportButton: typeof import('./src/components/ExportButton.vue')['default']
     ExportLoadingOverlay: typeof import('./src/components/ExportLoadingOverlay.vue')['default']
     FilterExpandButton: typeof import('./src/components/FilterExpandButton.vue')['default']
+    FilterPanel: typeof import('./src/components/data/FilterPanel.vue')['default']
+    FormDialog: typeof import('./src/components/data/FormDialog.vue')['default']
     FormSurface: typeof import('./src/components/FormSurface.vue')['default']
     HazardFormModal: typeof import('./src/components/HazardFormModal.vue')['default']
     HazardLevelTag: typeof import('./src/components/HazardLevelTag.vue')['default']
