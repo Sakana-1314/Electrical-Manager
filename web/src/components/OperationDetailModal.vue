@@ -307,10 +307,8 @@ watch(
 <template>
   <FormSurface
     :show="showModel"
-    storage-key="form-operation"
     detail
     title="出入库流水详情"
-    drawer-width="min(860px, 100vw)"
     modal-width="min(960px, calc(100vw - 24px))"
     @update:show="showModel = $event"
     @mask-click="requestClose"
@@ -483,12 +481,7 @@ watch(
         <span v-else></span>
         <n-space justify="end">
           <n-button v-if="editing" @click="cancelEdit">取消</n-button>
-          <n-button
-            v-if="editing"
-            type="primary"
-            :loading="saving"
-            @click="confirmSave"
-          >
+          <n-button v-if="editing" type="primary" :loading="saving" @click="confirmSave">
             保存修改（{{ changedFieldCount }} 项）
           </n-button>
           <n-button v-else @click="requestClose">关闭</n-button>

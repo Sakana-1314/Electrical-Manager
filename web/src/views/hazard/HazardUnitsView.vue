@@ -240,9 +240,7 @@ function confirmDelete(): void {
 
     <FormSurface
       :show="showModal"
-      storage-key="hazard-unit"
       :title="editing ? '编辑责任单位' : '新增责任单位'"
-      drawer-width="min(560px, 100vw)"
       modal-width="min(560px, calc(100vw - 24px))"
       @update:show="showModal = $event"
       @close="requestClose"
@@ -280,12 +278,9 @@ function confirmDelete(): void {
           </div>
           <div class="modal-footer-right">
             <n-button @click="requestClose">取消</n-button>
-            <n-button
-              type="primary"
-              :loading="saving"
-              @click="handleSave"
-              >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
-            >
+            <n-button type="primary" :loading="saving" @click="handleSave">{{
+              editing ? `保存修改（${changedFieldCount} 项）` : '保存'
+            }}</n-button>
           </div>
         </div>
       </template>

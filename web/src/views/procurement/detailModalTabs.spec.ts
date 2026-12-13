@@ -213,7 +213,7 @@ function tabLabels(): string[] {
 /** 当前激活 tab 面板里各字段的表单标签（按 DOM 顺序）。 */
 function activePaneFieldLabels(): string[] {
   const panes = Array.from(
-    document.body.querySelectorAll<HTMLElement>('.form-surface-drawer .n-tab-pane'),
+    document.body.querySelectorAll<HTMLElement>('[data-detail-modal] .n-tab-pane'),
   )
   const pane = panes.find((item) => item.style.display !== 'none')
   if (!pane) return []
@@ -224,7 +224,7 @@ function activePaneFieldLabels(): string[] {
 
 /** 弹窗里被渲染成独立文本节点的尖括号（模板里写坏 `<` / `>` 会漏到界面上）。 */
 function strayAngleBrackets(): string[] {
-  const root = document.body.querySelector('.form-surface-drawer')
+  const root = document.body.querySelector('[data-detail-modal]')
   if (!root) return []
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
   const found: string[] = []

@@ -410,10 +410,8 @@ async function saveEditRecord() {
 <template>
   <FormSurface
     :show="showModel"
-    storage-key="form-purchase-record"
     detail
     title="申购记录详情"
-    drawer-width="min(820px, 100vw)"
     modal-width="min(760px, calc(100vw - 32px))"
     @update:show="showModel = $event"
     @mask-click="requestClose"

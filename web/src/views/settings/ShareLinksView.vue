@@ -275,9 +275,7 @@ const tableScrollX = getTableScrollX(columns)
 
     <FormSurface
       :show="showEditModal"
-      storage-key="share-link-edit"
       title="编辑分享链接"
-      drawer-width="min(640px, 100vw)"
       modal-width="min(640px, calc(100vw - 32px))"
       @update:show="showEditModal = $event"
       @close="requestClose"

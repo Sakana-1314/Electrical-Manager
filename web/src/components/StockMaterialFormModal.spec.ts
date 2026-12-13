@@ -14,7 +14,6 @@ import {
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { h, nextTick } from 'vue'
-import { NDrawer } from 'naive-ui'
 import type { FileObject, InventoryBalance, StockMaterial } from '@/api/generated'
 import { fileApi as fileApiUpload } from '@/api/files'
 import { inventoryApi } from '@/api/inventory'
@@ -265,9 +264,9 @@ describe('StockMaterialFormModal', () => {
   it('遮罩点击在无修改时直接关闭，有修改时先二次确认', async () => {
     wrapper = await mountModal({ show: true, materialId: 9 })
     const surface = modal(wrapper).findComponent(FormSurface)
-    const drawer = surface.findComponent(NDrawer)
-    expect(drawer.props('maskClosable')).toBe(false)
-    expect(drawer.props('closeOnEsc')).toBe(false)
+    const surfaceModal = surface.findComponent(NModal)
+    expect(surfaceModal.props('maskClosable')).toBe(false)
+    expect(surfaceModal.props('closeOnEsc')).toBe(false)
 
     // 无修改：直接请求关闭
     surface.vm.$emit('mask-click')

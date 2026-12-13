@@ -465,10 +465,8 @@ function openHistoryRecord(record: PurchaseRecord) {
 <template>
   <FormSurface
     :show="showModel"
-    storage-key="purchase-plan-detail"
     detail
     :title="editing ? '申购计划详情' : '新建申购计划'"
-    drawer-width="min(760px, 100vw)"
     modal-width="min(680px, calc(100vw - 24px))"
     @update:show="showModel = $event"
     @mask-click="requestCloseDetail"

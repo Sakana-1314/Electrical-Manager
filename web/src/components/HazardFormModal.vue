@@ -338,9 +338,7 @@ function confirmDelete(): void {
 <template>
   <FormSurface
     :show="show"
-    storage-key="hazard-form"
     :title="isEdit ? '编辑隐患' : '登记隐患'"
-    drawer-width="min(760px, 100vw)"
     modal-width="min(860px, calc(100vw - 24px))"
     @update:show="close"
     @close="requestClose"
@@ -490,9 +488,7 @@ function confirmDelete(): void {
           <n-button
             type="primary"
             :loading="saving"
-            :disabled="
-              beforeImagesUploading || afterImagesUploading
-            "
+            :disabled="beforeImagesUploading || afterImagesUploading"
             @click="handleSubmit"
             >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
           >

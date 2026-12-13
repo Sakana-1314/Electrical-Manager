@@ -262,10 +262,8 @@ function confirmDelete(): void {
 <template>
   <FormSurface
     :show="show"
-    storage-key="work-task"
     :detail="readonly"
     :title="readonly ? '任务详情' : isEdit ? '编辑任务' : '新增任务'"
-    drawer-width="min(720px, 100vw)"
     modal-width="min(760px, calc(100vw - 24px))"
     @update:show="close"
     @close="requestClose"
