@@ -40975,7 +40975,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "VALIDATION_ERROR",
-                     *       "message": "WebHook URL 必须是 http(s) 地址",
+                     *       "message": "请求字段或筛选参数不合法",
                      *       "details": {
                      *         "errors": [
                      *           {
