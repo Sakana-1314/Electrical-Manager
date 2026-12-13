@@ -141,6 +141,10 @@ async def test_push_channel_receives_matching_events(
 
     while await deliver_pending_once(client):
         pass
-    assert captured[-1].url.host == "oapi.dingtalk.com"
-    body = json.loads(captured[-1].content)
-    assert "推送" in body["markdown"]["text"]
+    hazard_requests = [
+        json.loads(request.content)
+        for request in captured
+        if request.url.host == "oapi.dingtalk.com"
+        and "推送渠道测试隐患" in request.content.decode("utf-8")
+    ]
+    assert hazard_requests
