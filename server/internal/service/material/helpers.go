@@ -118,11 +118,7 @@ func loadImages(s *db.Session, table, ownerCol string, ownerIDs []int64) (map[in
 	q := "SELECT i.`" + ownerCol + "` AS link_owner_id, i.sort_order AS link_sort_order, " + prefixCols(model.ColsFileObject, "f.") +
 		" FROM `" + table + "` i JOIN file_object f ON f.id = i.file_id WHERE i.`" + ownerCol + "` IN (?)" +
 		" ORDER BY i.`" + ownerCol + "`, i.sort_order"
-	args := make([]any, len(ownerIDs))
-	for i, id := range ownerIDs {
-		args[i] = id
-	}
-	if err := s.SelectIn(&rows, q, args...); err != nil {
+	if err := s.SelectIn(&rows, q, ownerIDs); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
