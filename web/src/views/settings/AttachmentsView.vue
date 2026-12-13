@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { h, ref, computed } from 'vue'
 import { NButton, NImage, NTag, useDialog, useMessage } from 'naive-ui'
 import type { Attachment } from '@/api/generated'
 import { fileApi } from '@/api/files'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { formatShanghaiTime } from '@/utils/time'
 import { imagePreviewUrl } from '@/utils/image'
@@ -300,7 +296,6 @@ const columns = preventTableColumnCompression<Attachment>([
     },
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 const activeFilterCount = computed(
   () =>
     [filters.keyword.trim()].filter(Boolean).length +
@@ -361,27 +356,15 @@ const activeFilterCount = computed(
       </div>
     </n-card>
 
-    <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
-        storage-key="settings/attachments"
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :scroll-x="tableScrollX"
-        :row-key="(row: Attachment) => row.id"
-      />
-      <div class="pagination-bar">
-        <n-pagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
-          :page-sizes="[20, 50, 100, 200]"
-          show-size-picker
-          @update:page="changePage"
-          @update:page-size="changePageSize"
-        />
-      </div>
-    </n-card>
+    <DataTable
+      storage-key="settings/attachments"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(row: Attachment) => row.id"
+      :pagination="{ page, pageSize, total, pageSizes: [20, 50, 100, 200] }"
+      @update:page="changePage"
+      @update:page-size="changePageSize"
+    />
   </div>
 </template>

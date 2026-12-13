@@ -245,7 +245,9 @@ async function clickTab(label: string) {
 }
 
 async function clickButton(label: string) {
-  const button = wrapper!.findAllComponents(NButton).find((item) => item.text().trim().startsWith(label))
+  const button = wrapper!
+    .findAllComponents(NButton)
+    .find((item) => item.text().trim().startsWith(label))
   if (!button) throw new Error(`按钮「${label}」不存在`)
   await button.trigger('click')
   await flushPromises()

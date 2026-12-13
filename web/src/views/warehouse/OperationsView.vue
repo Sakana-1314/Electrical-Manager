@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { h, ref, watch } from 'vue'
 import { NButton, NTag, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type { StockOperation } from '@/api/generated'
 import { inventoryApi } from '@/api/inventory'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { formatShanghaiTime } from '@/utils/time'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { routeQueryString } from '@/utils/routeQuery'
@@ -177,7 +173,6 @@ const columns = preventTableColumnCompression<StockOperation>([
       ),
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 
 function rowProps(row: StockOperation) {
   return {
@@ -248,14 +243,13 @@ function rowProps(row: StockOperation) {
     </n-card>
 
     <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
+      <DataTable
+        embedded
         storage-key="warehouse/operations"
-        :bordered="false"
         :columns="columns"
         :data="items"
         :loading="loading"
         :row-props="rowProps"
-        :scroll-x="tableScrollX"
         :row-key="(row: StockOperation) => row.id"
       />
       <div class="pagination-bar">

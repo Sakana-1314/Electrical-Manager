@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, ref } from 'vue'
 import { type DataTableBaseColumn, type DataTableColumns, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
@@ -9,11 +9,7 @@ import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
 import type { ExportOption } from '@/types/export'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { formatDate, formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import { downloadBlob } from '@/utils/download'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
@@ -103,7 +99,6 @@ const columns = computed<DataTableColumns<PurchaseMaterial>>(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as UncodedColumnKey[]
 }
@@ -183,15 +178,14 @@ function handleExport(key: string) {
       </div>
     </div>
     <n-card class="data-card">
-      <PersistentDataTable
+      <DataTable
+        embedded
         storage-key="procurement/uncoded-materials"
-        :bordered="false"
         :columns="columns"
         :data="items"
         :loading="loading"
         :row-props="rowProps"
         :row-key="(row: PurchaseMaterial) => row.id"
-        :scroll-x="tableScrollX"
       />
       <div class="pagination-bar">
         <n-pagination

@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import type { ManagedUser, PermissionRead } from '@/api/generated'
 import { dictionaryApi, permissionApi } from '@/api/dictionaries'
 import { systemSettingsApi } from '@/api/systemSettings'
-import { getTableScrollX, preventTableColumnCompression } from '@/constants/table'
+import { preventTableColumnCompression } from '@/constants/table'
 import { activeBackendUrl } from '@/api/backend'
 import { resolveMcpUrl } from '@/config/env'
 import { usePagedTable } from '@/composables/usePagedTable'
@@ -191,7 +191,6 @@ const columns = preventTableColumnCompression<ManagedUser>([
     },
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 // 表格不再有操作列：整行可点，点开即编辑弹窗（删除 / 合并也在这个弹窗里）。
 function rowProps(row: ManagedUser) {
   return {
@@ -374,18 +373,14 @@ function remove(row: ManagedUser) {
         <n-button type="primary" @click="open()">新建用户</n-button>
       </div>
     </div>
-    <n-card class="data-card"
-      ><PersistentDataTable
-        storage-key="settings/users"
-        size="small"
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :scroll-x="tableScrollX"
-        :row-key="(r: ManagedUser) => r.id"
-        :row-props="rowProps" /></n-card
-    ><FormSurface
+    <DataTable
+      storage-key="settings/users"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(r: ManagedUser) => r.id"
+      :row-props="rowProps"
+    /><FormSurface
       :show="show"
       :title="editing ? '用户详情' : '新建用户'"
       modal-width="min(660px, calc(100vw - 32px))"

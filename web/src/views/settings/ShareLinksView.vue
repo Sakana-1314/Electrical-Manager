@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, ref } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import type { ShareExpiryOption, ShareListRead, ShareType } from '@/api/generated'
@@ -9,11 +9,7 @@ import {
   shareColumnOptions,
   type ShareColumnOption,
 } from '@/constants/shareColumns'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { formatShanghaiTime } from '@/utils/time'
 import FormSurface from '@/components/FormSurface.vue'
@@ -245,33 +241,20 @@ const columns = preventTableColumnCompression<ShareListRead>([
       ]),
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 </script>
 
 <template>
   <div class="page">
-    <n-card class="data-card"
-      ><PersistentDataTable
-        storage-key="settings/share-links"
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :scroll-x="tableScrollX"
-        :row-key="(r: ShareListRead) => r.token"
-      />
-      <div class="pagination-bar">
-        <n-pagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
-          :page-sizes="[10, 20, 50, 100, 200]"
-          show-size-picker
-          @update:page="changePage"
-          @update:page-size="changePageSize"
-        />
-      </div>
-    </n-card>
+    <DataTable
+      storage-key="settings/share-links"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(r: ShareListRead) => r.token"
+      :pagination="{ page, pageSize, total, pageSizes: [10, 20, 50, 100, 200] }"
+      @update:page="changePage"
+      @update:page-size="changePageSize"
+    />
 
     <FormSurface
       :show="showEditModal"

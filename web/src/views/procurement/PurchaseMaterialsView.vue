@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,11 +23,7 @@ import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { defaultPurchaseOrderNo, mergeExportColumns } from '@/utils/purchase'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import {
@@ -519,7 +515,6 @@ function handleSortSelect(key: PlanColumnKey, order: SortOptionKey) {
   }
   void query()
 }
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 useShiftWheelHorizontalScroll(tableAreaRef)
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as PlanColumnKey[]
@@ -1071,17 +1066,16 @@ onBeforeUnmount(() => {
         @click="toggleTableFullscreen"
       />
       <n-card class="data-card">
-        <PersistentDataTable
-          v-model:checked-row-keys="checkedRowKeys"
+        <DataTable
+          v-model:selected-keys="checkedRowKeys"
+          embedded
           storage-key="procurement/purchase-materials"
-          :bordered="false"
           :columns="columns"
           :data="items"
           :loading="loading"
           :remote="true"
           :row-props="rowProps"
           :row-key="(r: PurchaseMaterial) => r.id"
-          :scroll-x="tableScrollX"
         />
         <div class="pagination-bar">
           <n-pagination

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, ref } from 'vue'
 import type { DataTableColumns } from 'naive-ui'
 import { useDialog, useMessage } from 'naive-ui'
@@ -7,11 +7,7 @@ import type { LocationQueryValue } from 'vue-router'
 import type { HuaXingInventory } from '@/api/generated'
 import { huaXingInventoryApi } from '@/api/huaXingInventory'
 import { useAuthStore } from '@/stores/auth'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { useImportConfirm } from '@/composables/useImportConfirm'
 import { useImportJob } from '@/composables/useImportJob'
 import { usePagedTable } from '@/composables/usePagedTable'
@@ -283,7 +279,6 @@ const columns = computed<DataTableColumns<HuaXingInventory>>(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as HuaXingColumnKey[]
@@ -440,14 +435,14 @@ function onFileChange(event: Event) {
 
     <n-card class="data-card">
       <LoadingMask :show="importing" text="正在导入并全量更新，请勿重复提交…" />
-      <PersistentDataTable
+      <DataTable
+        embedded
         storage-key="warehouse/hua-xing-stock"
         remote
         :columns="columns"
         :data="items"
         :loading="loading"
         :row-key="(row: HuaXingInventory) => row.id"
-        :scroll-x="tableScrollX"
       />
       <div class="pagination-bar">
         <n-pagination

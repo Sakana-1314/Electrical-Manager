@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { h, reactive, ref } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import type { Project } from '@/api/generated'
 import { projectApi } from '@/api/projects'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import FormSurface from '@/components/FormSurface.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
@@ -90,7 +86,6 @@ const columns = preventTableColumnCompression<Project>([
       ]),
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 function open(row?: Project) {
   editing.value = row || null
   Object.assign(
@@ -164,22 +159,17 @@ function remove(row: Project) {
 
 <template>
   <div class="page">
-    <div class="page-header">
-      <div class="page-actions">
-        <n-button type="primary" @click="open()">新建项目</n-button>
-      </div>
-    </div>
-    <n-card class="data-card">
-      <PersistentDataTable
-        storage-key="settings/projects"
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :scroll-x="tableScrollX"
-        :row-key="(r: Project) => r.id"
-      />
-    </n-card>
+    <DataTable
+      storage-key="settings/projects"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(r: Project) => r.id"
+    >
+      <template #toolbar-actions>
+        <n-button type="primary" size="small" @click="open()">新建项目</n-button>
+      </template>
+    </DataTable>
     <FormSurface
       :show="show"
       :title="editing ? '编辑项目' : '新建项目'"

@@ -245,7 +245,9 @@ async function clickButton(label: string) {
  *   不会渲染内容，`displayDirective` 默认为 `if`）。
  */
 function detailModal(): VueWrapper {
-  const surfaces = wrapper!.findAllComponents(FormSurface).filter((item) => item.props('show') === true)
+  const surfaces = wrapper!
+    .findAllComponents(FormSurface)
+    .filter((item) => item.props('show') === true)
   expect(surfaces.length).toBe(1)
   return surfaces[0]
 }
