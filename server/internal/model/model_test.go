@@ -357,7 +357,8 @@ func TestProjectScopedTablesMatchInitSQL(t *testing.T) {
 	var withProjectID []string
 	for table, block := range blocks {
 		for _, c := range columnDefinitions(block) {
-			if c.name == "project_id" {
+			// 项目域表的 project_id 必须非空；domain_event.project_id 是可空的历史归属，不算项目域。
+			if c.name == "project_id" && strings.Contains(c.definition, "NOT NULL") {
 				withProjectID = append(withProjectID, table)
 			}
 		}

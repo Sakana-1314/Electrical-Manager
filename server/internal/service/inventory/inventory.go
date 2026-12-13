@@ -12,12 +12,12 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/webhook"
 )
 
 var zero = jtype.Decimal{Decimal: decimal.Zero}
@@ -500,7 +500,7 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 				"after_qty":  pyDecStr(l.AfterQty),
 			}
 		}
-		if err := webhook.EnqueueEvent(s, eventType, map[string]any{
+		if err := events.Publish(s, eventType, "stock_operation", op.ID, map[string]any{
 			"occurred_at":     op.OccurredAt.Format("2006-01-02T15:04:05") + "Z",
 			"source_type":     SourceTypeOf(&op.StockOperation),
 			"business_reason": op.BusinessReason,

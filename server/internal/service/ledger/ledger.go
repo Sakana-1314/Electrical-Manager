@@ -19,6 +19,8 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
@@ -847,6 +849,11 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
+	if err := events.Publish(s, domain.EventLedgerItemCreated, "ledger", id, map[string]any{
+		"id": id, "name": it.Name, "model_spec": it.ModelSpec, "subitem_no": it.SubitemNo,
+	}); err != nil {
+		return schema.LedgerItemRead{}, err
+	}
 	return rows[0], nil
 }
 
@@ -913,6 +920,11 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...); err != nil {
 		return schema.LedgerItemRead{}, err
 	}
+	if err := events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
+		"id": it.ID, "name": it.Name, "model_spec": it.ModelSpec, "subitem_no": it.SubitemNo,
+	}); err != nil {
+		return schema.LedgerItemRead{}, err
+	}
 	return itemRead(s, it)
 }
 
@@ -940,6 +952,10 @@ func DeleteItem(s *db.Session, itemID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", it.ID)
-	_, err = s.Exec("DELETE FROM ledger"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM ledger"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	return events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
+		"id": it.ID, "name": it.Name, "deleted": true,
+	})
 }

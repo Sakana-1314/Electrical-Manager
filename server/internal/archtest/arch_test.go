@@ -21,6 +21,7 @@ var tableOwner = map[string]string{
 	"third_party_account": "platform",
 	"system_setting":      "platform",
 	"business_event_log":  "platform",
+	"domain_event":        "platform",
 	"webhook_delivery":    "platform",
 	"memo":                "platform",
 	"share_link":          "platform",

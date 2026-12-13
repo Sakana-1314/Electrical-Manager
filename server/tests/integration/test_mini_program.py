@@ -1564,6 +1564,9 @@ async def test_wechat_registration_without_project_header_falls_back_to_default_
         )
     assert stale.status_code == 200, stale.text
 
+    dispatched = await client.post("/api/v1/__test__/events/dispatch")
+    assert dispatched.status_code == 200, dispatched.text
+
     async with system_session() as session:
         deliveries = list(
             (
@@ -1578,5 +1581,6 @@ async def test_wechat_registration_without_project_header_falls_back_to_default_
         )
     assert len(deliveries) == 2
     for delivery in deliveries:
-        assert delivery.payload["data"]["project_id"] == DEFAULT_PROJECT_ID
-        assert delivery.payload["data"]["project_name"] == "华星现有项目"
+        # 用户绑定是全局事件：不再兜底默认项目。
+        assert "project_id" not in delivery.payload["data"]
+        assert "project_name" not in delivery.payload["data"]

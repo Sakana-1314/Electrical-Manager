@@ -129,6 +129,17 @@ var WebhookEventType = newEnum(
 	"STOCK_OUTBOUND_CREATED", "stock.outbound.created",
 	"STOCK_INBOUND_CREATED", "stock.inbound.created",
 	"MINI_PROGRAM_USER_BOUND", "mini_program.user.bound",
+	"USER_CREATED", "user.created",
+	"USER_MERGED", "user.merged",
+	"PURCHASE_PLAN_CREATED", "purchase.plan.created",
+	"PURCHASE_PLAN_UPDATED", "purchase.plan.updated",
+	"PURCHASE_RECORD_CREATED", "purchase.record.created",
+	"HAZARD_CREATED", "hazard.created",
+	"HAZARD_UPDATED", "hazard.updated",
+	"LEDGER_ITEM_CREATED", "ledger.item.created",
+	"LEDGER_ITEM_UPDATED", "ledger.item.updated",
+	"WORK_TASK_CREATED", "work.task.created",
+	"WORK_TASK_UPDATED", "work.task.updated",
 )
 var WebhookDeliveryStatus = newEnum("PENDING", "PENDING", "SENDING", "SENDING", "SUCCEEDED", "SUCCEEDED", "FAILED", "FAILED")
 

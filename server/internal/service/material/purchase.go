@@ -9,6 +9,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -284,6 +285,12 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 	if err := insertImages(s, "purchase_material_image", "material_id", id, files); err != nil {
 		return nil, err
 	}
+	if err := events.Publish(s, domain.EventPurchasePlanCreated, "purchase_material", id, map[string]any{
+		"id": id, "plan_no": m.PlanNo, "name": m.Name, "model_spec": m.ModelSpec,
+		"planned_qty": m.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(m.Status),
+	}); err != nil {
+		return nil, err
+	}
 	return &Purchase{PurchaseMaterial: m, Images: imagesFromFiles(files)}, nil
 }
 
@@ -350,6 +357,12 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 			return nil, err
 		}
 		item.Images = imagesFromFiles(files)
+	}
+	if err := events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
+		"id": item.ID, "plan_no": item.PlanNo, "name": item.Name, "model_spec": item.ModelSpec,
+		"planned_qty": item.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(item.Status),
+	}); err != nil {
+		return nil, err
 	}
 	return item, nil
 }
@@ -439,8 +452,12 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ? AND project_id = ?", item.ID, item.ProjectID); err != nil {
 		return err
 	}
-	_, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", item.ID, item.ProjectID)
-	return err
+	if _, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", item.ID, item.ProjectID); err != nil {
+		return err
+	}
+	return events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
+		"id": item.ID, "plan_no": item.PlanNo, "name": item.Name, "deleted": true,
+	})
 }
 
 // ---------------- 查询 ----------------

@@ -453,18 +453,18 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | 层 | 目录 | 职责 |
 | --- | --- | --- |
 | 路由层 | `server/internal/api/<模块>`、`server/internal/api/deps` | 用 `web.Router` 注册路由并列出依赖；经 `c.Params()` 解析与校验路径 / 查询 / 请求头 / 请求体（`ge=1`、`le=200`、`max=128`、`oneof=asc\|desc` 等规则写在参数调用或结构体 `v` 标签上）；把 service 结果组装成 `schema.Page[T]` 等响应；参数类业务错误用 `apperr.New` 返回 |
-| 服务层 | `server/internal/service/<模块>` | 业务规则与状态流转校验、乐观锁校验（`apperr.ValidateVersion`）、SQL（`?` 占位符，显式带 `project_id` 过滤）、行锁（`FOR UPDATE` / `FOR UPDATE SKIP LOCKED`）、审计事件（`common.LogEvent`）、read 模型组装、后台任务编排 |
+| 服务层 | `server/internal/service/<模块>` | 业务规则与状态流转校验、乐观锁校验（`apperr.ValidateVersion`）、SQL（`?` 占位符；申购表显式带 `project_id` 过滤，全局表不带）、行锁（`FOR UPDATE` / `FOR UPDATE SKIP LOCKED`）、审计事件（`common.LogEvent`）、read 模型组装、后台任务编排 |
 | 契约层 | `server/internal/schema`、`server/internal/domain` | 请求 / 响应结构体（与 `docs/openapi.yaml` 字段与格式逐一对应，`v` 标签声明校验规则）、`Page[T]`；领域枚举（`OperationType`、`SourceType`、`PurchasePlanStatus` 等）及名称 ↔ 值转换（`domain.<Enum>.ToDB` / `FromDB`） |
 | 模型层 | `server/internal/model` | 表结构体与列清单常量（`models_gen.go`，与 `docs/references/database/init.sql` 一致），项目域表清单 `ProjectScopedTables` |
-| 基础层 | `server/internal/{web,db,auth,middleware,config,logx,lifecycle,openapi,apperr,jtype,security}`、`server/internal/app` | 请求处理框架、事务会话与项目上下文、鉴权依赖、中间件、配置、日志、启动清理与后台任务登记、内嵌契约、错误体、JSON 类型（`jtype.UTCTime` / `jtype.Date` / `jtype.Decimal`）、密码哈希 / JWT / Fernet / UUIDv7；`app.New()` 组装 Gin 引擎 |
+| 基础层 | `server/internal/{web,db,auth,middleware,config,logx,lifecycle,openapi,apperr,jtype,security,events}`、`server/internal/app` | 请求处理框架、事务会话与项目上下文、鉴权依赖、中间件、配置、日志、启动清理与后台任务登记、内嵌契约、错误体、JSON 类型（`jtype.UTCTime` / `jtype.Date` / `jtype.Decimal`）、密码哈希 / JWT / Fernet / UUIDv7；`app.New()` 组装 Gin 引擎 |
 
 ## 业务模块与数据所有权
 
-后端按业务能力划成 7 个模块 + 适配层；**每张表只有一个归属模块**，跨模块只允许三种方式：同事务门面调用、事务内 outbox（Webhook）、提交后 `AfterCommit` 副作用。`internal/archtest` 守住「API 层零 SQL」与「service 只访问本模块拥有的表」，新越界会让 `go test ./...` 直接失败。
+后端按业务能力划成 7 个模块 + 适配层；**每张表只有一个归属模块**，跨模块只允许三种方式：同事务门面调用、事务内 `domain_event` outbox、提交后 `AfterCommit` 副作用。`internal/archtest` 守住「API 层零 SQL」与「service 只访问本模块拥有的表」，新越界会让 `go test ./...` 直接失败。
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
-| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share | `project`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`webhook_delivery`、`memo`、`share_link` |
+| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share；`internal/events` 事件总线 | `project`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
 | **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
@@ -479,7 +479,20 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 2. **共享表**：`file_object`（附件池）、`business_event_log`（审计）、`project` / `app_user`（身份只读）可以跨模块读，但写入仍回到归属模块。
 3. **API 层零 SQL**：路由包只做参数校验、调用 service、组装响应；`api/purchase`、`api/system`、`api/mcp` 里原有的 3 处 SQL 已下沉。
 4. **适配层可以跨模块读**：`miniprogram`（小程序读模型）、`dashboard`（工作台聚合）允许直接读多模块表，但必须在本节登记，不能写。
-5. **集成方式**：同步读 / 命令走 service 门面（同一 `*db.Session`，共享事务）；外部副作用走 `webhook_delivery` 事务内 outbox；提交后缓存失效走 `db.AfterCommit`。
+5. **集成方式**：同步读 / 命令走 service 门面（同一 `*db.Session`，共享事务）；异步副作用 / 通知走 `events.Publish` 写 `domain_event` outbox；提交后缓存失效走 `db.AfterCommit`。
+
+### 领域事件与模块通信
+
+| 项 | 实现 |
+| --- | --- |
+| 发布 | `events.Publish(s, eventType, aggregateType, aggregateID, data)` 在业务事务内写 `domain_event`；事务回滚时事件不落库 |
+| 事件目录 | `server/internal/domain/events.go` 的 `EventCatalog`：事件值、中文名、所属模块、说明；管理端自定义推送按目录勾选 |
+| 投递 | `domain-event-dispatcher` 用 `FOR UPDATE SKIP LOCKED` 认领 `PENDING` 事件，交给订阅者（环境变量 Webhook、管理端自定义推送），成功后标 `DONE`，失败按 1/5/15/60/180 分钟退避，最多 5 次 |
+| 幂等 | `domain_event.event_id` 唯一；`webhook_delivery` 以 `(event_id, platform)` 唯一，重复投递不会重复发送 |
+| 项目 | 申购事件带可空 `project_id`；仓库 / 隐患 / 台账 / 工作 / 用户事件为全局事件，项目为空 |
+| 选型 | 同事务强一致 → service 门面；异步副作用 / 通知 → 事件；对外客户端 → HTTP API；禁止模块间在进程内互发 HTTP |
+
+已接入事件：库存入库 / 出库、小程序用户绑定、用户创建 / 合并、申购计划创建 / 更新、申购记录创建、隐患登记 / 更新、台账建档 / 更新、工作任务创建 / 更新。
 
 历史债务（`internal/archtest/allowedForeign` 逐条登记，清理一条删一条）：
 
@@ -501,6 +514,7 @@ server/
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、
 │                       #   memo、miniprogram、plancleanup、plantemplate、price、project、purchaserequest、qrlogin、
 │                       #   recordsync、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
+├── internal/events/    # 领域事件 outbox：Publish、dispatcher、事件目录与失败退避
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
 ├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
@@ -1051,6 +1065,7 @@ flowchart LR
 #### 常驻任务（`lifecycle.StartWorkers`，每个一个 goroutine，panic 会被记录而不拖垮进程）
 | 任务名 | 实现 | 触发/周期 | 关键参数 |
 | --- | --- | --- | --- |
+| `domain-event-dispatcher` | `events.RunWorker` | 循环认领 `domain_event` 并投递，空闲时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`FOR UPDATE SKIP LOCKED` |
 | `webhook-delivery-worker` | `webhook.RunDeliveryWorker` | 循环投递待发送 webhook，无可投递时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`sendingLease=5m`；HTTP 读写超时 8s / 连接 3s，不跟随重定向 |
 | `purchase-plan-cleanup` | `plancleanup.RunCleanupWorker` | 睡到下一个北京时间 02:00（`cleanupHour=2`，`common.Shanghai` 时区）后循环清理直到无候选 | 仅当 `APP_PURCHASE_PLAN_CLEANUP_ENABLED` 为真时启动；批次 `BatchSize=50`；先解绑 `purchase_request_line.purchase_material_id` 再物理删除计划；`FOR UPDATE SKIP LOCKED` |
 | `attachment-cleanup` | `attachment.RunCleanupWorker` | 睡到下一个北京时间 02:00（`file.AttachmentPurgeHour`，`common.Shanghai` 时区）后循环清理（一轮什么都没清也没撤销就结束） | 仅当 `APP_ATTACHMENT_CLEANUP_ENABLED` 为真时启动；批次上限 200；对 `file_object.deleted_at` 非空的待删除附件**逐张复查被引用次数**：复查到新增引用即撤销删除（不等保留期），仍无引用且已过保留期（提交删除的完整 7 天后的第一个 2 点，`file.AttachmentRetentionDays=7`）才物理删除数据库行与磁盘文件，保留期未满的继续留着；批量标记（`file.SoftDeleteUnreferenced`）另有**新人保护期**：上传未满 `file.AttachmentUnreferencedMinAgeDays=7` 天且从未被引用过的附件不会被标记，只在回执的 `skipped_recent_count` 里回报；`FOR UPDATE SKIP LOCKED`。物理清除只能由本任务完成，**没有手动物理删除接口** |

@@ -9,13 +9,13 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/webhook"
 )
 
 // User 是统一用户在小程序端的读取结构；三方身份在 third_party_account，
@@ -202,7 +202,7 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 	}); err != nil {
 		return nil, err
 	}
-	if err := webhook.EnqueueEvent(s, domain.EventMiniProgramUserBound, map[string]any{
+	if err := events.Publish(s.System(), domain.EventMiniProgramUserBound, "app_user", user.ID, map[string]any{
 		"display_name":    user.DisplayName,
 		"department_name": user.DepartmentName,
 		"app_id":          appID,

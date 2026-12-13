@@ -13,6 +13,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -427,6 +428,12 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 			images[i] = material.Image{FileID: img.FileID, SortOrder: int64(i), File: img.File}
 		}
 		lines = append(lines, &Line{PurchaseRequestLine: l, Request: req, Images: images})
+	}
+	if err := events.Publish(s, domain.EventPurchaseRecordCreated, "purchase_request", reqID, map[string]any{
+		"id": reqID, "purchase_order_no": req.PurchaseOrderNo, "line_count": len(lines),
+		"plan_ids": ids,
+	}); err != nil {
+		return nil, err
 	}
 	return lines, nil
 }

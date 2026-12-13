@@ -132,6 +132,10 @@ async def test_selected_events_are_enqueued_once_and_delivered_to_both_platforms
     assert profile.status_code == replayed_profile.status_code == 200
     assert profile.json()["user"]["id"] == replayed_profile.json()["user"]["id"]
 
+    # 领域事件是异步的：用测试钩子把 domain_event 一次性投递成 webhook_delivery。
+    dispatched = await client.post("/api/v1/__test__/events/dispatch")
+    assert dispatched.status_code == 200, dispatched.text
+
     async with project_session() as session:
         deliveries = list(
             (await session.scalars(select(WebhookDelivery).order_by(WebhookDelivery.id))).all()
