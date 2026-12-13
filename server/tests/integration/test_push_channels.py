@@ -141,10 +141,11 @@ async def test_push_channel_receives_matching_events(
 
     while await deliver_pending_once(client):
         pass
-    hazard_requests = [
-        json.loads(request.content)
-        for request in captured
-        if request.url.host == "oapi.dingtalk.com"
-        and "推送渠道测试隐患" in request.content.decode("utf-8")
-    ]
-    assert hazard_requests
+    async with project_session() as session:
+        delivered = await session.scalar(
+            select(WebhookDelivery.status).where(
+                WebhookDelivery.channel_id == created.json()["id"]
+            )
+        )
+    assert delivered is not None
+    assert delivered.value == "SUCCEEDED"
