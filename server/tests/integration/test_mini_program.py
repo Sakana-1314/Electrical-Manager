@@ -1507,13 +1507,13 @@ async def test_last_used_at_tracks_mini_program_sign_in(
 
 
 @pytest.mark.asyncio
-async def test_wechat_registration_without_project_header_falls_back_to_default_project(
+async def test_wechat_registration_without_project_parameter_falls_back_to_default_project(
     client: AsyncClient,
 ) -> None:
-    """小程序新用户绑定不带 `X-Project-Id` 时必须落默认项目，不能 500。
+    """小程序新用户绑定不带 `?project_id=` 时必须落默认项目，不能 500。
 
     线上首次绑定就是这种请求：小程序要先拿到项目列表才会缓存项目 id，绑定发生在缓存之前，
-    因此 `/mini-program/profile` 不带项目头。事件载荷的项目兜底同样要落默认项目，
+    因此 `/mini-program/profile` 不带项目参数。事件载荷的项目兜底同样要落默认项目，
     否则新用户绑定会以 500（“服务器异常”）失败。
     """
     admin = await auth_headers(client, "admin")
@@ -1532,7 +1532,7 @@ async def test_wechat_registration_without_project_header_falls_back_to_default_
     registration_token = create_mini_program_registration_token(
         "wx-test-primary", "openid-without-project-header"
     )
-    # 独立客户端：不带 conftest 默认的 X-Project-Id，复刻小程序首次绑定的真实请求。
+    # 独立客户端：不带 conftest 默认项目，复刻小程序首次绑定的真实请求。
     async with api_client() as anonymous:
         profile = await anonymous.post(
             "/api/v1/mini-program/profile",
@@ -1546,19 +1546,17 @@ async def test_wechat_registration_without_project_header_falls_back_to_default_
     assert profile.json()["user"]["display_name"] == "不带项目头的新用户"
     assert profile.json()["access_token"]
 
-    # 头里的项目已不存在（客户端缓存了被删项目的 id）时同样落默认项目，而不是 500。
+    # 查询参数里的项目已不存在（客户端缓存了被删项目的 id）时同样落默认项目，而不是 500。
     stale_token = create_mini_program_registration_token(
         "wx-test-primary", "openid-with-stale-project-header"
     )
     async with api_client() as anonymous:
         stale = await anonymous.post(
             "/api/v1/mini-program/profile",
-            headers={
-                "Authorization": f"Bearer {stale_token}",
-                "X-Project-Id": "999999",
-            },
+            headers={"Authorization": f"Bearer {stale_token}"},
+            params={"project_id": 999999},
             json={
-                "display_name": "项目头已失效的新用户",
+                "display_name": "项目参数已失效的新用户",
                 "department_name": "华星检修维护部电气车间",
             },
         )

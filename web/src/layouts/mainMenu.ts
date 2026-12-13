@@ -22,7 +22,7 @@ import { visibleNavFeatureKeys, type NavFeatureKey } from '@/utils/navigation'
  *
  * 一级项的可见性来自用户权限位（`utils/navigation.ts` 的 `NAV_FEATURES` 定义顺序与读权限）：
  * 没有对应模块读权限的项**整个分组**不渲染。工作台 / 备忘录不设门禁，始终显示。
- * 系统管理按 `system:admin` 权限判断，保证高级设置本身能从侧栏进入。
+ * 系统管理不在业务菜单：管理端由 `adminMenu.ts` 提供，只在用户菜单里按 `system:admin` 显示入口。
  */
 export interface MainMenuContext {
   can: (permission: Permission) => boolean

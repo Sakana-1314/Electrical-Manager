@@ -267,21 +267,31 @@ func checkProject(s *db.Session, id int64) (*model.Project, error) {
 	return p, nil
 }
 
-// RequireProject 依赖（业务接口）：校验 X-Project-Id 并设为本请求的项目上下文。
-// 缺头 → 400 PROJECT_REQUIRED；头值不是整数 → 422；项目不存在 / 停用 → PROJECT_NOT_FOUND / PROJECT_DISABLED。
+// projectParam 读取申购项目：业务查询参数 ?project_id= 优先；旧客户端的 X-Project-Id 头仅作兼容兜底。
+func projectParam(c *web.Ctx) (raw string, loc []any) {
+	if value := strings.TrimSpace(c.Query("project_id")); value != "" {
+		return value, []any{"query", "project_id"}
+	}
+	if values := c.Request.Header.Values("X-Project-Id"); len(values) > 0 {
+		return strings.TrimSpace(values[0]), []any{"header", "X-Project-Id"}
+	}
+	return "", []any{"query", "project_id"}
+}
+
+// RequireProject 依赖（申购业务接口）：校验 ?project_id= 并设为本请求的项目上下文。
+// 缺项目 → 400 PROJECT_REQUIRED；不是整数 → 422；项目不存在 / 停用 → PROJECT_NOT_FOUND / PROJECT_DISABLED。
 func RequireProject(c *web.Ctx) error {
 	if _, done := c.Get(keyProjectDone); done {
 		return nil
 	}
-	vals := c.Request.Header.Values("X-Project-Id")
-	if len(vals) == 0 {
+	raw, loc := projectParam(c)
+	if raw == "" {
 		return apperr.ProjectRequired()
 	}
-	raw := vals[0]
 	id, ok := web.ParseIntString(raw)
 	if !ok {
 		return &web.ValidationError{Errors: []web.FieldError{{
-			Type: "int_parsing", Loc: []any{"header", "X-Project-Id"},
+			Type: "int_parsing", Loc: loc,
 			Msg: "Input should be a valid integer, unable to parse string as an integer", Input: raw,
 		}}}
 	}
@@ -330,9 +340,10 @@ func RequireDefaultProject(s *db.Session) (*model.Project, error) {
 	return p, nil
 }
 
-// projectFromHeader 读取并校验 X-Project-Id；缺头 / 不可解析 / 非正数返回 nil（交给调用方兜底）。
-func projectFromHeader(c *web.Ctx) (*model.Project, error) {
-	raw := strings.TrimSpace(c.GetHeader("X-Project-Id"))
+// projectFromRequest 读取并校验 ?project_id=（兼容旧 X-Project-Id 头）；
+// 缺省 / 不可解析 / 非正数返回 nil（交给调用方兜底）。
+func projectFromRequest(c *web.Ctx) (*model.Project, error) {
+	raw, _ := projectParam(c)
 	if raw == "" {
 		return nil, nil
 	}
@@ -343,9 +354,9 @@ func projectFromHeader(c *web.Ctx) (*model.Project, error) {
 	return checkProject(c.DB, id)
 }
 
-// ResolveMiniProgramProject 小程序项目上下文：带头按头校验，缺头落到默认项目。
+// ResolveMiniProgramProject 小程序项目上下文：带 ?project_id= 按项目校验，缺省落到默认项目。
 func ResolveMiniProgramProject(c *web.Ctx) (*model.Project, error) {
-	p, err := projectFromHeader(c)
+	p, err := projectFromRequest(c)
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +373,7 @@ func ResolveMiniProgramProject(c *web.Ctx) (*model.Project, error) {
 // ---------------- 小程序 ----------------
 
 // MiniProgramUser 依赖：小程序登录用户（统一 app_user 表，不区分来源），
-// 并落定项目上下文（缺头用默认项目）。JWT 里 token_type = mini_program、sub = user.id。
+// 并落定项目上下文（缺 ?project_id= 用默认项目）。JWT 里 token_type = mini_program、sub = user.id。
 func MiniProgramUser(c *web.Ctx) error {
 	if _, ok := c.User.(*model.User); ok {
 		return nil

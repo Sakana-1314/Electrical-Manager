@@ -219,7 +219,8 @@ const router = createRouter({
       // 管理端独立外壳：用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于。
       // 业务侧栏不再出现「系统管理」，旧 /settings/* 链接由下方重定向兼容。
       path: '/admin',
-      component: () => import('@/layouts/AdminLayout.vue'),
+      component: () => import('@/layouts/AppLayout.vue'),
+      props: { admin: true },
       redirect: { name: 'users' },
       meta: { permission: 'system:admin', title: '管理控制台' },
       children: [
@@ -309,7 +310,7 @@ router.beforeEach(async (to) => {
   // 「已登录就没必要看登录页」跳走，否则脚本等不到回传。
   if (to.name === 'login' && auth.isAuthenticated && !hasHandoffIntent(to.query))
     return landingRoute()
-  // 业务请求都要带 X-Project-Id：进入受保护页面前先确保当前项目已解析出来
+  // 申购请求都要带 ?project_id=：进入受保护页面前先确保当前项目已解析出来
   // （拉取失败保持未加载，不拦导航，本次由后端按 PROJECT_REQUIRED / PROJECT_NOT_FOUND 提示）。
   // 管理端不依赖申购项目，跳过项目加载。
   if (!to.meta.public && !to.path.startsWith('/admin')) await useProjectStore().ensureLoaded()

@@ -170,6 +170,24 @@ async def test_business_request_requires_project_header(client: AsyncClient) -> 
     assert unknown.json()["code"] == "PROJECT_NOT_FOUND"
 
 
+async def test_project_query_parameter_takes_precedence(client: AsyncClient) -> None:
+    """项目是业务查询字段：?project_id= 优先于旧的 X-Project-Id 头。"""
+    admin = await auth_headers(client, "admin")
+    created = await client.post(
+        "/api/v1/purchase-materials",
+        headers=_headers(admin, SECOND_PROJECT_ID),
+        json=_plan_payload("二期查询参数计划"),
+    )
+    assert created.status_code == 201, created.text
+
+    # 客户端默认头还是项目 1；显式查询参数切到项目 2，应只看到项目 2 的计划。
+    listing = await client.get(
+        "/api/v1/purchase-materials", headers=admin, params={"project_id": SECOND_PROJECT_ID}
+    )
+    assert listing.status_code == 200, listing.text
+    assert [item["name"] for item in listing.json()["items"]] == ["二期查询参数计划"]
+
+
 async def test_data_is_isolated_between_projects(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
     payload = {

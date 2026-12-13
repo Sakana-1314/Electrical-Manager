@@ -2,7 +2,7 @@ package schema
 
 import "github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 
-// WebOpenTicketCreate 小程序换取「进入网页版」的一次性票据（项目由请求头 X-Project-Id 决定）。
+// WebOpenTicketCreate 小程序换取「进入网页版」的一次性票据（项目由申购查询参数 project_id 决定）。
 type WebOpenTicketCreate struct {
 	// Path 是网页端的落地路由（如 `/warehouse/stock`），可省略；只接受站内相对路径。
 	Path string `json:"path" v:"max=255"`

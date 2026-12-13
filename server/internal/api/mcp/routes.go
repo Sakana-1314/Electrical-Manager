@@ -47,8 +47,10 @@ var (
 		"/api/v1/auth/userscript-sessions",
 	}
 	// ManagedHeaders 由 MCP 层统一设置、不接受调用方覆盖的请求头。
-	ManagedHeaders = map[string]bool{"x-api-token": true, "x-project-id": true}
-	headerNotes    = map[string]string{"if-match": "乐观锁版本号（String(version)）；不传则不校验版本"}
+	ManagedHeaders = map[string]bool{"x-api-token": true}
+	// ManagedQuery 由 MCP 连接上下文统一注入、不暴露给工具调用方覆盖的查询参数。
+	ManagedQuery = map[string]bool{"project_id": true}
+	headerNotes  = map[string]string{"if-match": "乐观锁版本号（String(version)）；不传则不校验版本"}
 )
 
 const instructions = "优先使用业务工具完成常见查询与操作（list_* / create_* / batch_update_*）：" +
@@ -57,8 +59,8 @@ const instructions = "优先使用业务工具完成常见查询与操作（list
 	"业务工具覆盖不到的能力才走高级接口：先 find_api_operations 查找接口，再 describe_api_operation " +
 	"确认参数，最后用 call_api_operation 执行；describe_api_operation 的 call_arguments 说明每个参数该放进 " +
 	"path_params / query / headers / body / file 的哪一个；带乐观锁的写操作把版本号放进 " +
-	"headers（如 {\"If-Match\": \"3\"}）。当前项目由 MCP 连接决定（请求头 X-Project-Id 优先，" +
-	"其次链接参数 ?project_id=，都缺省时用默认项目），可用 get_current_user 查看。" +
+	"headers（如 {\"If-Match\": \"3\"}）。当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，" +
+	"缺省时用默认项目），可用 get_current_user 查看。" +
 	"不得猜测 operation_id 或绕过现有业务接口。"
 
 var (
@@ -130,7 +132,7 @@ func authenticate(c *gin.Context) (*identity, bool) {
 		web.WriteError(c, err)
 		return nil, false
 	}
-	pid, source, err := resolveProject(s, c.GetHeader("X-Project-Id"), query.Get("project_id"))
+	pid, source, err := resolveProject(s, query.Get("project_id"))
 	if err != nil {
 		web.WriteError(c, err)
 		return nil, false
@@ -143,24 +145,20 @@ func authenticate(c *gin.Context) (*identity, bool) {
 		Permissions: domain.Permission(user.Permissions).Normalize().Keys(), ProjectID: pid, ProjectSource: source}, true
 }
 
-// resolveProject MCP 请求的项目：X-Project-Id 头 → 链接 ?project_id= → 默认项目。
+// resolveProject MCP 请求的项目：链接 ?project_id= → 默认项目。
 // 合法但已停用 / 不存在的 id 不回退到它，而是继续按下一档解析。
-func resolveProject(s *db.Session, header, link string) (*int64, *string, error) {
-	for _, cand := range []struct{ source, raw string }{{"header", strings.TrimSpace(header)}, {"link", strings.TrimSpace(link)}} {
-		if cand.raw == "" {
-			continue
-		}
-		id, err := strconv.ParseInt(cand.raw, 10, 64)
-		if err != nil || id <= 0 {
-			continue
-		}
-		p, err := auth.GetProject(s, id)
-		if err != nil {
-			return nil, nil, err
-		}
-		if p != nil && p.Enabled {
-			src := cand.source
-			return &p.ID, &src, nil
+func resolveProject(s *db.Session, link string) (*int64, *string, error) {
+	if raw := strings.TrimSpace(link); raw != "" {
+		id, err := strconv.ParseInt(raw, 10, 64)
+		if err == nil && id > 0 {
+			p, err := auth.GetProject(s, id)
+			if err != nil {
+				return nil, nil, err
+			}
+			if p != nil && p.Enabled {
+				src := "link"
+				return &p.ID, &src, nil
+			}
 		}
 	}
 	p, err := auth.DefaultProject(s)
@@ -543,7 +541,9 @@ func callArguments(e *CatalogEntry) map[string]any {
 		case "path":
 			pathParams = append(pathParams, name)
 		case "query":
-			queryParams = append(queryParams, name)
+			if !ManagedQuery[strings.ToLower(name)] {
+				queryParams = append(queryParams, name)
+			}
 		case "header":
 			key := strings.ToLower(name)
 			if !ManagedHeaders[key] {
@@ -805,7 +805,7 @@ func operationHeaders(e *CatalogEntry, headers map[string]any) (map[string]strin
 	for name, value := range headers {
 		key := strings.ToLower(name)
 		if ManagedHeaders[key] {
-			return nil, errf("请求头 %s 由 MCP 统一设置（令牌与项目取自 MCP 连接），不能通过 headers 传入", name)
+			return nil, errf("请求头 %s 由 MCP 统一设置（令牌取自 MCP 连接），不能通过 headers 传入", name)
 		}
 		canonical, ok := declared[key]
 		if !ok {
@@ -846,6 +846,9 @@ func callInternal(c *gin.Context, ident *identity, method, path string, query ma
 		default:
 			values.Add(k, queryValue(x))
 		}
+	}
+	if ident.ProjectID != nil {
+		values.Set("project_id", strconv.FormatInt(*ident.ProjectID, 10))
 	}
 	var reqBody []byte
 	contentType := ""
@@ -893,11 +896,8 @@ func callInternal(c *gin.Context, ident *identity, method, path string, query ma
 		if contentType != "" {
 			req.Header.Set("Content-Type", contentType)
 		}
-		// 托管头最后设置：调用方无法覆盖令牌与项目。
+		// 托管头最后设置：调用方无法覆盖令牌；项目已作为查询参数注入。
 		req.Header.Set("X-API-Token", ident.Token)
-		if ident.ProjectID != nil {
-			req.Header.Set("X-Project-Id", strconv.FormatInt(*ident.ProjectID, 10))
-		}
 		req.RemoteAddr = c.Request.RemoteAddr
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -991,7 +991,7 @@ func toolDefinitions() []any {
 	return append(tools,
 		map[string]any{
 			"name": "get_current_user", "title": "查看当前身份与项目",
-			"description": "返回当前 MCP 令牌对应的管理端用户、权限键，以及本次调用所属的项目。\n\n多项目隔离下业务数据只在「当前项目」内可见，这里显式回显项目与项目来源（请求头 / 链接参数 /\n默认项目），便于 Agent 自检。",
+			"description": "返回当前 MCP 令牌对应的管理端用户、权限键，以及本次调用所属的项目。\n\n多项目隔离下业务数据只在「当前项目」内可见，这里显式回显项目与项目来源（链接参数 /\n默认项目），便于 Agent 自检。",
 			"inputSchema": empty, "outputSchema": objectOutput("get_current_userOutput"), "annotations": readOnly(),
 		},
 		map[string]any{

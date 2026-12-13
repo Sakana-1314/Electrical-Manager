@@ -241,13 +241,6 @@ onMounted(() => {
 
 <template>
   <div class="page">
-    <n-card class="toolbar-card" :bordered="false">
-      <div class="toolbar-row">
-        <span class="toolbar-title">自定义推送</span>
-        <n-button type="primary" @click="openCreate">新建渠道</n-button>
-      </div>
-    </n-card>
-
     <DataTable
       storage-key="admin/push-channels"
       :columns="columns"
@@ -255,7 +248,11 @@ onMounted(() => {
       :loading="loading"
       :row-key="(row) => row.id"
       :pagination="false"
-    />
+    >
+      <template #toolbar-actions>
+        <n-button type="primary" size="small" @click="openCreate">新建渠道</n-button>
+      </template>
+    </DataTable>
 
     <FormDialog
       v-model:show="showForm"
@@ -314,18 +311,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.toolbar-card {
-  margin-bottom: 12px;
-}
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.toolbar-title {
-  font-weight: 600;
-}
 .event-groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

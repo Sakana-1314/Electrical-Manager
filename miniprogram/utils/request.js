@@ -49,19 +49,20 @@ function clearAuthStorage() {
 }
 
 /**
- * 给请求头带上当前项目（业务数据按项目隔离）。
+ * 给 URL 带上当前申购项目（?project_id=，业务查询字段，不再放请求头）。
  *
- * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目；缺头时后端会落到
- * 默认项目（P05）。调用方显式传了同名头时以调用方为准。
+ * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目；缺省时后端会落到
+ * 默认项目（P05）。调用方显式传了 project_id 时以调用方为准。
  * 懒加载 project.js 以打破 request.js <-> project.js 的顶层循环依赖（CommonJS 按调用时机求值）。
  */
-function withProjectHeader(headers) {
+const PROJECT_SCOPED_PATH = /^\/mini-program\/(purchase-plans|purchase-records|material-codes)(\/|$)/;
+
+function withProjectQuery(url) {
+  if (!PROJECT_SCOPED_PATH.test(url)) return url;
   const { getCurrentProjectId } = require('./project');
   const projectId = getCurrentProjectId();
-  if (projectId && !headers['X-Project-Id']) {
-    headers['X-Project-Id'] = projectId;
-  }
-  return headers;
+  if (!projectId || /[?&]project_id=/.test(url)) return url;
+  return `${url}${url.indexOf('?') >= 0 ? '&' : '?'}project_id=${encodeURIComponent(projectId)}`;
 }
 
 /**
@@ -147,11 +148,11 @@ function requestOnce(options) {
     function doRequest() {
       // 每次重试都重新读取 token，重登后自动带上新 token。
       const token = options.token || wx.getStorageSync('miniProgramAccessToken');
-      const headers = withProjectHeader({
+      const headers = {
         'content-type': 'application/json',
         'Accept-Language': getLocale(),
         ...(options.header || {}),
-      });
+      };
       if (token && options.auth !== false) {
         headers.Authorization = `Bearer ${token}`;
       }
@@ -160,7 +161,7 @@ function requestOnce(options) {
       }
 
       wx.request({
-        url: `${apiBaseUrl}${options.url}`,
+        url: `${apiBaseUrl}${withProjectQuery(options.url)}`,
         method: options.method || 'GET',
         data: options.data,
         header: headers,
@@ -258,12 +259,12 @@ function uploadImage(filePath, options = {}) {
   return new Promise((resolve, reject) => {
     function doUpload() {
       const token = wx.getStorageSync('miniProgramAccessToken');
-      const header = withProjectHeader({ 'Accept-Language': getLocale() });
+      const header = { 'Accept-Language': getLocale() };
       if (token) {
         header.Authorization = `Bearer ${token}`;
       }
       wx.uploadFile({
-        url: `${apiBaseUrl}${url}`,
+        url: `${apiBaseUrl}${withProjectQuery(url)}`,
         filePath,
         name: 'file',
         header,

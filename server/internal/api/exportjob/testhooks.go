@@ -23,7 +23,7 @@ import (
 //	POST /__test__/export-jobs/mark-stale            → {"count": n}
 //	POST /__test__/export-jobs/cleanup               {"retention_days": 30} → {"count": n}
 //	POST /__test__/export-jobs/run                   {"job_id": 1, "processor": "ok|app_error|invalid|crash", "result": {...}}
-//	POST /__test__/export-jobs/enqueue (X-Project-Id) {"export_type": "UNIT", "params": {...}, "result": {...}}
+//	POST /__test__/export-jobs/enqueue (?project_id=) {"export_type": "UNIT", "params": {...}, "result": {...}}
 func registerTestHooks(r *web.Router) {
 	if os.Getenv("APP_TEST_HOOKS") != "1" {
 		return
