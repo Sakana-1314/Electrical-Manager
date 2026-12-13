@@ -34,6 +34,7 @@ const MODULE_LABELS: Record<string, string> = {
   ledger: '台账',
   hazard: '隐患',
   work: '工作管理',
+  repair: '检修作业',
 }
 const permissionGroups = computed(() => {
   const groups = new Map<string, PermissionRead[]>()
@@ -55,6 +56,15 @@ function permissionTags(perms: string[] | undefined) {
   if (list.includes('system:admin')) tags.push({ label: '系统管理', type: 'info' })
   for (const group of permissionGroups.value) {
     if (group.module === 'system') continue
+    if (group.module === 'repair') {
+      // 检修作业按范围汇总：全部维护 / 全部只读 / 只看自己 / 只编辑自己。
+      if (list.includes('repair:write_all')) tags.push({ label: '检修全部维护', type: 'info' })
+      else if (list.includes('repair:read_all'))
+        tags.push({ label: '检修全部只读', type: 'default' })
+      else if (list.includes('repair:write')) tags.push({ label: '检修自己维护', type: 'info' })
+      else if (list.includes('repair:read')) tags.push({ label: '检修只看自己', type: 'default' })
+      continue
+    }
     const prefix = `${group.module}:`
     if (list.includes(`${prefix}write`))
       tags.push({
