@@ -25115,7 +25115,6 @@ components:
       - unit_name
       - current_qty
       - is_low_stock
-      - suggested_purchase_qty
       - updated_at
       title: InventoryBalanceRead
       examples:
