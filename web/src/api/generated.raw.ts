@@ -90,7 +90,7 @@ export interface paths {
         head?: never;
         /**
          * 修改我的密码
-         * @description 当前用户修改密码；只能改密码，不能改姓名 / 部门等资料。已设置密码的账号必须提供当前密码，仅扫码登录的账号可直接设置第一个密码。
+         * @description 当前用户修改密码；只能改密码，不能改姓名 / 部门等资料。有登录态即可修改，不再校验旧密码。
          */
         patch: operations["change_my_password_api_v1_auth_me_password_patch"];
         trace?: never;
@@ -12286,16 +12286,10 @@ export interface components {
         /**
          * PasswordChangeRequest
          * @example {
-         *       "current_password": "123456",
          *       "new_password": "new-pass-123"
          *     }
          */
         PasswordChangeRequest: {
-            /**
-             * Current Password
-             * @description 当前密码；尚未设置密码的账号（仅扫码登录）可省略
-             */
-            current_password?: string | null;
             /** New Password */
             new_password: string;
         };
@@ -13080,23 +13074,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description 当前密码错误 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
             };
             /** @description 未认证或凭证无效 */
             401: {

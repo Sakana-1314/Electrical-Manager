@@ -187,7 +187,7 @@ func changeMyPassword(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	if err := dictionary.ChangeOwnPassword(c.DB, auth.User(c).ID, data.CurrentPassword, data.NewPassword); err != nil {
+	if err := dictionary.ChangeOwnPassword(c.DB, auth.User(c).ID, data.NewPassword); err != nil {
 		return err
 	}
 	return c.NoContent()

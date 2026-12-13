@@ -23,7 +23,6 @@ const tokenInfo = ref<UserApiTokenRead | null>(null)
 const loadingToken = ref(false)
 const saving = ref(false)
 const form = reactive({
-  current_password: '',
   new_password: '',
   confirm_password: '',
 })
@@ -40,7 +39,6 @@ const tokenText = computed(() => {
 })
 
 function resetPasswordForm() {
-  form.current_password = ''
   form.new_password = ''
   form.confirm_password = ''
 }
@@ -78,7 +76,6 @@ async function savePassword() {
   saving.value = true
   try {
     await authApi.changeMyPassword({
-      ...(form.current_password ? { current_password: form.current_password } : {}),
       new_password: form.new_password,
     })
     resetPasswordForm()
@@ -143,14 +140,7 @@ watch(
       <p class="dialog-hint token-hint">MCP 地址已包含令牌，请勿公开分享；令牌仅供本人使用。</p>
       <n-divider />
       <div class="dialog-section-title">修改密码</div>
-      <n-form-item label="当前密码">
-        <n-input
-          v-model:value="form.current_password"
-          type="password"
-          show-password-on="click"
-          placeholder="未设置过密码的账号可留空"
-        />
-      </n-form-item>
+      <p class="dialog-hint">当前登录状态下可直接修改密码，无需输入旧密码。</p>
       <n-form-item label="新密码">
         <n-input
           v-model:value="form.new_password"
