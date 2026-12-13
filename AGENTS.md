@@ -118,6 +118,19 @@ npm run build             # 类型检查 + 生产构建
 - **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。
 
+## 事件驱动约定（必须遵守）
+
+跨模块沟通有三种方式，按一致性要求选择：
+
+- **同事务强一致**：调用归属模块的 service 门面（同一 `*db.Session`，共享事务），例如申购读取编码库。
+- **异步副作用 / 通知**：业务事务内 `events.Publish(s, eventType, aggregateType, aggregateID, data)` 写 `domain_event` outbox；
+  后台 dispatcher 认领后投递给订阅者（环境变量 Webhook、管理端自定义推送）。事件目录在 `server/internal/domain/events.go`，
+  新增事件必须同时登记目录并更新 `docs/websites/pages/dev-architecture.md` 的事件小节。
+- **对外客户端**：仍走 HTTP API；**禁止**模块间在进程内互发 HTTP。
+
+约束：`Publish` 与业务写同一事务，事务回滚时事件不落库；订阅者必须幂等（`webhook_delivery` 以 `(event_id, platform)` 唯一兜底）；
+事件载荷只放接收方需要的业务字段，不放令牌、密钥等敏感信息。事件失败按 1/5/15/60/180 分钟退避，最多 5 次，状态留在 `domain_event`。
+
 ## 接口复用约定（必须遵守）
 
 - **管理端接口是同一业务能力的唯一实现入口**：小程序端优先复用现有 `/api/v1/...` 接口与 `internal/service` 查询，不得为同一业务复制一套 SQL / 服务逻辑。

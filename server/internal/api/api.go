@@ -3,6 +3,7 @@ package api
 
 import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/codelib"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/eventhooks"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/exportjob"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/files"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/hazard"
@@ -31,6 +32,7 @@ func Register(r *web.Router) {
 	purchase.Register(r)    // purchase_materials / plan_templates / record_sync / requests
 	share.Register(r)       // share
 	exportjob.Register(r)   // excel_export_jobs
+	eventhooks.Register(r)  // 测试：手动投递领域事件
 	files.Register(r)       // files
 	hazard.Register(r)      // hazards
 	ledger.Register(r)      // ledger

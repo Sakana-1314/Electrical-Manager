@@ -19,6 +19,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -424,6 +425,12 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 	if err := insertImages(s, tableAfter, "hazard_id", id, afterFiles); err != nil {
 		return schema.HazardRead{}, err
 	}
+	if err := events.Publish(s, domain.EventHazardCreated, "hazard", id, map[string]any{
+		"id": item.ID, "inspection_area": item.InspectionArea, "description": item.Description,
+		"status": domain.HazardStatus.FromDB(item.Status), "level": domain.HazardLevel.FromDB(item.Level),
+	}); err != nil {
+		return schema.HazardRead{}, err
+	}
 	return readWith(&item, unit, hazardType, beforeFiles, afterFiles), nil
 }
 
@@ -538,6 +545,12 @@ func UpdateHazard(s *db.Session, id int64, data schema.HazardUpdate) (schema.Haz
 	if _, err := s.Exec("UPDATE hazard SET inspection_area = ?, inspection_date = ?, inspector = ?, description = ?, suggestion = ?, hazard_unit_id = ?, person = ?, due_date = ?, recheck_person = ?, rectify_person = ?, status = ?, hazard_type_id = ?, level = ?, remark = ?, version = ?, updated_at = ?"+w.SQL(), args...); err != nil {
 		return schema.HazardRead{}, err
 	}
+	if err := events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
+		"id": item.ID, "inspection_area": item.InspectionArea, "description": item.Description,
+		"status": domain.HazardStatus.FromDB(item.Status), "level": domain.HazardLevel.FromDB(item.Level),
+	}); err != nil {
+		return schema.HazardRead{}, err
+	}
 	return HazardRead(s, item)
 }
 
@@ -565,8 +578,12 @@ func DeleteHazard(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", item.ID)
-	_, err = s.Exec("DELETE FROM hazard"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM hazard"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	return events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
+		"id": item.ID, "description": item.Description, "deleted": true,
+	})
 }
 
 // HazardStats 工作台隐患概览：一次扫描同时得到三状态计数与逾期数（原来 GROUP BY + 逾期 COUNT 两次扫描）。

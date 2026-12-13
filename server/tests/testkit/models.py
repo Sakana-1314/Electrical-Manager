@@ -21,6 +21,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
 
 from tests.testkit.database import Base
 from tests.testkit.enums import (
+    DomainEventStatus,
     ExcelExportJobStatus,
     ExcelImportJobStatus,
     PurchasePlanStatus,
@@ -105,6 +106,27 @@ class SystemSetting(Base):
     setting_key: Mapped[str] = mapped_column(String(64), primary_key=True)
     setting_value: Mapped[dict[str, Any]] = mapped_column(JSON)
     version: Mapped[int] = mapped_column(Integer, server_default="1")
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+
+
+class DomainEvent(Base):
+    __tablename__ = "domain_event"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(36))
+    event_type: Mapped[str] = mapped_column(String(64))
+    aggregate_type: Mapped[str] = mapped_column(String(64), server_default="")
+    aggregate_id: Mapped[int | None] = mapped_column(BigInteger)
+    project_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("project.id"))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSON)
+    status: Mapped[DomainEventStatus] = mapped_column(
+        _enum(DomainEventStatus), server_default="PENDING"
+    )
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
+    next_retry_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    last_error: Mapped[str | None] = mapped_column(String(1000))
+    occurred_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 

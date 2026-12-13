@@ -7,6 +7,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
@@ -173,6 +174,12 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 		return nil, err
 	}
 	u.ID = id
+	if err := events.Publish(s, domain.EventUserCreated, "app_user", id, map[string]any{
+		"id": id, "username": u.Username, "display_name": u.DisplayName,
+		"department_name": u.DepartmentName, "permissions": domain.Permission(u.Permissions).Keys(),
+	}); err != nil {
+		return nil, err
+	}
 	return u, nil
 }
 
@@ -320,6 +327,12 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 		if db.IsIntegrity(err) {
 			return nil, apperr.New("USER_HAS_REFERENCES", "该账号存在业务数据引用（导出任务 / 分享链接 / 备忘录等），无法合并").WithStatus(409)
 		}
+		return nil, err
+	}
+	if err := events.Publish(s, domain.EventUserMerged, "app_user", target.ID, map[string]any{
+		"target_user_id": target.ID, "source_user_id": source.ID,
+		"target_username": target.Username, "source_username": source.Username,
+	}); err != nil {
 		return nil, err
 	}
 	return getUser(s, target.ID)
