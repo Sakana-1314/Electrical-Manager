@@ -22,16 +22,42 @@ PERMISSION_BITS: dict[str, int] = {
     "lite:read": 1 << 13,
     "lite:write": 1 << 14,
     "huaxing:write": 1 << 15,
+    "repair:read": 1 << 16,
+    "repair:write": 1 << 17,
+    "repair:read_all": 1 << 18,
+    "repair:write_all": 1 << 19,
+}
+
+# 权限包含关系（与后端 PermissionCatalog 的 implies 一致）：写包含读、全局包含自己。
+_PERMISSION_IMPLIES: dict[str, tuple[str, ...]] = {
+    "warehouse:write": ("warehouse:read",),
+    "lite:write": ("lite:read",),
+    "purchase:write": ("purchase:read",),
+    "huaxing:write": ("huaxing:read",),
+    "ledger:write": ("ledger:read",),
+    "hazard:write": ("hazard:read",),
+    "work:write": ("work:read",),
+    "repair:write": ("repair:read",),
+    "repair:read_all": ("repair:read",),
+    "repair:write_all": ("repair:read_all", "repair:write"),
 }
 
 
 def permission_bits(*keys: str) -> int:
-    """权限键 → 位图（写权限自动带上同模块读权限）。"""
+    """权限键 → 位图（按 _PERMISSION_IMPLIES 传递闭包）。"""
     bits = 0
     for key in keys:
         bits |= PERMISSION_BITS[key]
-        if key.endswith(":write"):
-            bits |= PERMISSION_BITS[key[: -len(":write")] + ":read"]
+    changed = True
+    while changed:
+        changed = False
+        for key in list(PERMISSION_BITS):
+            if not bits & PERMISSION_BITS[key]:
+                continue
+            for implied in _PERMISSION_IMPLIES.get(key, ()):
+                if not bits & PERMISSION_BITS[implied]:
+                    bits |= PERMISSION_BITS[implied]
+                    changed = True
     return bits
 
 
