@@ -19,7 +19,7 @@ type PushChannelRead struct {
 // PushChannelCreate 新建渠道：URL / Secret 必填 URL，Secret 可空。
 type PushChannelCreate struct {
 	Name       string   `json:"name" v:"min=1,max=128"`
-	Platform   string   `json:"platform" v:"oneof=FEISHU DINGTALK"`
+	Platform   string   `json:"platform" v:"oneof=FEISHU|DINGTALK"`
 	WebhookURL string   `json:"webhook_url" v:"min=1,max=2048"`
 	Secret     *string  `json:"secret" v:"max=512"`
 	Enabled    *bool    `json:"enabled"`
@@ -29,7 +29,7 @@ type PushChannelCreate struct {
 // PushChannelUpdate 编辑渠道：字段可选，version 走请求体乐观锁。
 type PushChannelUpdate struct {
 	Name       *string   `json:"name" v:"max=128"`
-	Platform   *string   `json:"platform" v:"oneof=FEISHU DINGTALK"`
+	Platform   *string   `json:"platform" v:"oneof=FEISHU|DINGTALK"`
 	WebhookURL *string   `json:"webhook_url" v:"max=2048"`
 	Secret     *string   `json:"secret" v:"max=512"`
 	Enabled    *bool     `json:"enabled"`

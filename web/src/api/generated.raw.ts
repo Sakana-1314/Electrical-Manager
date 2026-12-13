@@ -40957,8 +40957,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "DUPLICATE_PUSH_CHANNEL",
-                     *       "message": "渠道名称已存在",
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
                      *       "details": {},
                      *       "request_id": "5c0b9a21-3c4d-4a45-9e0b-7c1d2e3f4a5b"
                      *     }
@@ -41133,8 +41133,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "DATA_CONFLICT",
-                     *       "message": "数据已被其他人修改，请刷新后重试",
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
                      *       "details": {},
                      *       "request_id": "6d1e2f30-4a5b-4c6d-8e7f-9012a3b4c5d6"
                      *     }
