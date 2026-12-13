@@ -16,14 +16,15 @@ import (
 // tableOwner 是 init.sql 里每张表的归属模块。
 var tableOwner = map[string]string{
 	// platform：身份、项目、配置、审计、集成
-	"project":            "platform",
-	"app_user":           "platform",
-	"system_setting":     "platform",
-	"business_event_log": "platform",
-	"webhook_delivery":   "platform",
-	"memo":               "platform",
-	"share_link":         "platform",
-	"file_object":        "files",
+	"project":             "platform",
+	"app_user":            "platform",
+	"third_party_account": "platform",
+	"system_setting":      "platform",
+	"business_event_log":  "platform",
+	"webhook_delivery":    "platform",
+	"memo":                "platform",
+	"share_link":          "platform",
+	"file_object":         "files",
 	// files：附件关联表由各业务模块拥有（这里只列 file_object）
 	// warehouse：二级库 / Lite / 华星
 	"stock_material":             "warehouse",
@@ -66,7 +67,8 @@ var packageModule = map[string]string{
 	"project": "platform", "dictionary": "platform", "appsettings": "platform",
 	"memo": "platform", "qrlogin": "platform", "userscriptauth": "platform",
 	"webopen": "platform", "common": "platform", "webhook": "platform", "share": "platform",
-	"file": "files", "attachment": "files",
+	"thirdparty": "platform",
+	"file":       "files", "attachment": "files",
 	"material": "warehouse", "inventory": "warehouse", "replenishment": "warehouse",
 	"lite": "warehouse", "huaxing": "warehouse",
 	"purchaserequest": "procurement", "plantemplate": "procurement", "plancleanup": "procurement",

@@ -24,15 +24,17 @@ type PasswordChangeRequest struct {
 // UserRead 是统一用户。permissions 是权限位展开后的权限键（按目录顺序），
 // 网页端与小程序端共用同一套权限位；不再有账号来源字段。
 type UserRead struct {
-	ID             int64          `json:"id"`
-	Username       string         `json:"username"`
-	DisplayName    string         `json:"display_name"`
-	DepartmentName string         `json:"department_name"`
-	Permissions    []string       `json:"permissions"`
-	WechatOpenid   *string        `json:"wechat_openid"`
-	CreatedAt      jtype.UTCTime  `json:"created_at"`
-	LastUsedAt     *jtype.UTCTime `json:"last_used_at"`
-	Version        int64          `json:"version"`
+	ID             int64    `json:"id"`
+	Username       string   `json:"username"`
+	DisplayName    string   `json:"display_name"`
+	DepartmentName string   `json:"department_name"`
+	Permissions    []string `json:"permissions"`
+	WechatOpenid   *string  `json:"wechat_openid"`
+	// ThirdPartyAccountCount 当前用户绑定的三方账号数量（管理端用户列表填充；/auth/me 可为 0）。
+	ThirdPartyAccountCount int64          `json:"third_party_account_count"`
+	CreatedAt              jtype.UTCTime  `json:"created_at"`
+	LastUsedAt             *jtype.UTCTime `json:"last_used_at"`
+	Version                int64          `json:"version"`
 }
 
 func NewUserRead(u *model.User) UserRead {

@@ -235,6 +235,7 @@ web/src/
 | `huaXingInventory.ts` | `/huaxing-inventory*` | 华星总库存查询、筛选选项、Excel 导入任务与最近导入 |
 | `secondaryWarehouse.ts` | `/secondary-warehouse*`（`lite:read` / `lite:write`） | 二级库 Lite 列表、Excel 导入任务与最近导入 |
 | `dictionaries.ts` | `/users*`、`/permissions` | 统一用户 CRUD、权限目录、接口令牌重置与账号合并 |
+| `thirdPartyAccounts.ts` | `/third-party-accounts*` | 三方账号列表、绑定/解绑/转移、已配置小程序 AppID |
 | `projects.ts` | `/projects*` | 项目列表、新增、编辑（名称/启停）与删除 |
 | `systemSettings.ts` | `/system-settings/advanced-settings` | 高级设置（注册开关 + 默认用户权限）读写；公开的 mini-program-features 端点已随运行模式一起移除 |
 | `share.ts` | `/shares*` | 创建/读取/列取/更新/撤回匿名分享链接 |
@@ -453,7 +454,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
-| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share | `project`、`app_user`、`system_setting`、`business_event_log`、`webhook_delivery`、`memo`、`share_link` |
+| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share | `project`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
 | **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
@@ -486,10 +487,10 @@ server/
 ├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
 ├── internal/api/       # 16 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
 │                       #   miniprogram、purchase、secondary、settings、share、stock、system、work
-├── internal/service/   # 32 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
+├── internal/service/   # 33 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、
 │                       #   memo、miniprogram、plancleanup、plantemplate、price、project、purchaserequest、qrlogin、
-│                       #   recordsync、replenishment、share、userscriptauth、webhook、webopen、work
+│                       #   recordsync、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
 ├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
@@ -517,7 +518,7 @@ server/
 
 | 路由包 | 接口前缀 | 依赖（按需列出） |
 | --- | --- | --- |
-| `api/system` | `/auth`、`/users`、`/memos`、`/version`、`/projects` | `auth.CurrentUser`、`auth.SystemAdmin`；`/version`、`/auth/login`、`/auth/refresh`、`/auth/qr-sessions*`、`/auth/userscript-sessions`（创建与轮询）公开，同一前缀的 `/confirm` 需登录 |
+| `api/system` | `/auth`、`/users`、`/third-party-accounts`、`/memos`、`/version`、`/projects` | `auth.CurrentUser`、`auth.SystemAdmin`；`/version`、`/auth/login`、`/auth/refresh`、`/auth/qr-sessions*`、`/auth/userscript-sessions`（创建与轮询）公开，同一前缀的 `/confirm` 需登录 |
 | `api/settings` | `/system-settings` | `advanced-settings` 读写均需系统管理位（公开运行模式端点已移除） |
 | `api/stock` | `/stock-materials`、`/inventory*`、`/dashboard/summary` | `auth.RequireProject`、`auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仪表盘汇总只要求登录 |
 | `api/codelib` | `/material-code-library` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |

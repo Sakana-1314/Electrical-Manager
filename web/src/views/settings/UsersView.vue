@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
 import { computed, h, onMounted, reactive, ref } from 'vue'
-import { NButton, NTag, NTooltip, useDialog, useMessage } from 'naive-ui'
+import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import type { ManagedUser, PermissionRead } from '@/api/generated'
 import { dictionaryApi, permissionApi } from '@/api/dictionaries'
 import { systemSettingsApi } from '@/api/systemSettings'
@@ -83,8 +83,10 @@ const merging = ref(false)
 const mergeSource = computed(
   () => items.value.find((item) => item.id === mergeSourceId.value) ?? null,
 )
-// 概览：绑定小程序的人数（列表顶部一眼看出整体绑定情况）。
-const boundCount = computed(() => items.value.filter((item) => item.wechat_openid).length)
+// 概览：已绑定三方账号的人数（列表顶部一眼看出整体绑定情况）。
+const boundCount = computed(
+  () => items.value.filter((item) => (item.third_party_account_count ?? 0) > 0).length,
+)
 const project = useProjectStore()
 // MCP 地址带上当前项目：Agent 连上后就按这个项目读写数据（不带则用系统默认项目）
 const mcpUrl = computed(() =>
@@ -163,23 +165,15 @@ const columns = preventTableColumnCompression<ManagedUser>([
     render: (r) => formatShanghaiTime(r.created_at),
   },
   {
-    title: '小程序绑定',
-    key: 'wechat_binding',
+    title: '三方账号',
+    key: 'third_party_account_count',
     width: 116,
     render: (r) =>
-      r.wechat_openid
+      (r.third_party_account_count ?? 0) > 0
         ? h(
-            NTooltip,
-            { trigger: 'hover' },
-            {
-              trigger: () =>
-                h(
-                  NTag,
-                  { size: 'small', type: 'success', round: true },
-                  { default: () => '已绑定' },
-                ),
-              default: () => `OpenID：${r.wechat_openid}`,
-            },
+            NTag,
+            { size: 'small', type: 'success', round: true },
+            { default: () => `${r.third_party_account_count} 个` },
           )
         : h(NTag, { size: 'small', round: true, bordered: false }, { default: () => '未绑定' }),
   },
@@ -413,9 +407,13 @@ function remove(row: ManagedUser) {
         /></n-form-item>
         <div v-if="editing" class="login-strip">
           <div class="login-item login-item--openid">
-            <span class="login-label">OpenID</span>
-            <span class="login-value login-mono" :title="editing.wechat_openid || ''">
-              {{ editing.wechat_openid || '—' }}
+            <span class="login-label">三方账号</span>
+            <span class="login-value">
+              {{
+                (editing.third_party_account_count ?? 0) > 0
+                  ? `${editing.third_party_account_count} 个`
+                  : '—'
+              }}
             </span>
           </div>
           <div class="login-item">
@@ -471,11 +469,15 @@ function remove(row: ManagedUser) {
       ><template #header-extra>
         <n-tag
           v-if="editing"
-          :type="editing.wechat_openid ? 'success' : 'default'"
+          :type="(editing.third_party_account_count ?? 0) > 0 ? 'success' : 'default'"
           size="small"
           round
         >
-          {{ editing.wechat_openid ? '小程序已绑定' : '未绑定小程序' }}
+          {{
+            (editing.third_party_account_count ?? 0) > 0
+              ? `已绑定 ${editing.third_party_account_count} 个三方账号`
+              : '未绑定三方账号'
+          }}
         </n-tag> </template
       ><template #footer
         ><n-space justify="space-between" style="width: 100%"
@@ -532,7 +534,7 @@ function remove(row: ManagedUser) {
         ><n-alert v-if="mergeSource" type="warning" :show-icon="true"
           >将把「{{
             mergeSource.display_name
-          }}」的微信身份并入目标账号，权限位取两个账号的并集；来源账号随后删除。</n-alert
+          }}」的全部三方账号转移到目标账号，权限位取两个账号的并集；来源账号随后删除。</n-alert
         ></n-form
       ><template #footer
         ><n-space justify="end"

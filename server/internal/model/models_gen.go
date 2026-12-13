@@ -590,9 +590,8 @@ const TableSystemSetting = "system_setting"
 const ColsSystemSetting = `"setting_key", "setting_value", "version", "updated_at"`
 
 // User ↔ 表 `app_user`。网页端与小程序端共用统一账号（不再区分来源）：有密码可密码登录，
-// 有微信 openid 可扫码 / 小程序登录；权限位图直接落 permissions（BIGINT），
-// 每一位见 domain.PermissionCatalog，写权限会自动带上同模块读权限。
-// 小程序只有一个，wechat_openid 直接落本表（未绑定为 NULL，绑定后唯一）。
+// 三方账号（微信小程序）见 third_party_account；wechat_openid 仅为过渡期兼容字段。
+// 权限位图直接落 permissions（BIGINT），每一位见 domain.PermissionCatalog。
 type User struct {
 	ID             int64      `db:"id" json:"id"`
 	Username       string     `db:"username" json:"username"`
@@ -611,6 +610,25 @@ type User struct {
 
 const TableUser = "app_user"
 const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "department_name", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
+
+// ThirdPartyAccount ↔ 表 `third_party_account`。一个用户可绑定多个三方账号；
+// provider + app_id + openid 唯一，登录按账号反查 user_id。
+type ThirdPartyAccount struct {
+	ID          int64      `db:"id" json:"id"`
+	UserID      int64      `db:"user_id" json:"user_id"`
+	Provider    string     `db:"provider" json:"provider"`
+	AppID       string     `db:"app_id" json:"app_id"`
+	OpenID      string     `db:"openid" json:"openid"`
+	UnionID     *string    `db:"unionid" json:"unionid"`
+	DisplayName string     `db:"display_name" json:"display_name"`
+	LastUsedAt  *time.Time `db:"last_used_at" json:"last_used_at"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
+	Version     int64      `db:"version" json:"version"`
+}
+
+const TableThirdPartyAccount = "third_party_account"
+const ColsThirdPartyAccount = `"id", "user_id", "provider", "app_id", "openid", "unionid", "display_name", "last_used_at", "created_at", "updated_at", "version"`
 
 // WebhookDelivery ↔ 表 `webhook_delivery`。渠道地址 / 密钥 / 订阅事件由服务端环境变量提供，
 // 本表只记录投递队列与重试状态。
