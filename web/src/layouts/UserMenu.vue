@@ -21,15 +21,20 @@ import {
 } from '@/layouts/projectMenu'
 import { resetAppTabs } from '@/composables/useAppTabs'
 
-defineProps<{
-  /** 侧栏折叠时只保留用户图标；移动端抽屉与展开态显示用户名与权限摘要。 */
-  collapsed?: boolean
-  /**
-   * 下拉浮层的 z-index。移动端抽屉内的菜单会 teleport 到 body，默认 z-index auto
-   * 会被抽屉（Naive 从 2000 起）盖住，需要由调用方指定高于抽屉的值。
-   */
-  zIndex?: number
-}>()
+const props = withDefaults(
+  defineProps<{
+    /** 侧栏折叠时只保留用户图标；移动端抽屉与展开态显示用户名与权限摘要。 */
+    collapsed?: boolean
+    /**
+     * 下拉浮层的 z-index。移动端抽屉内的菜单会 teleport 到 body，默认 z-index auto
+     * 会被抽屉（Naive 从 2000 起）盖住，需要由调用方指定高于抽屉的值。
+     */
+    zIndex?: number
+    /** 管理端不展示「项目」切换（项目只属于申购业务）。 */
+    showProject?: boolean
+  }>(),
+  { showProject: true },
+)
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -74,12 +79,17 @@ const permissionLabel = computed(() => {
  * 菜单结构在 backendMenu.ts（有单测）。 */
 const userMenuOptions = computed<MenuOption[]>(() => [
   ...buildThemeMenuSubmenu(theme.mode, theme.isDark, renderIcon),
-  ...buildProjectMenuSubmenu(
-    project.enabledProjects,
-    project.currentProject?.id ?? null,
-    renderIcon,
-  ),
+  ...(props.showProject
+    ? buildProjectMenuSubmenu(
+        project.enabledProjects,
+        project.currentProject?.id ?? null,
+        renderIcon,
+      )
+    : []),
   ...buildBackendMenuSubmenu(backendCandidates(), activeBackendIndex(), renderIcon),
+  ...(auth.can('system:admin')
+    ? [{ label: '管理控制台', key: 'admin-console', icon: renderIcon(SettingsOutline) }]
+    : []),
   { type: 'divider', key: 'account-divider' },
   { label: '用户设置', key: 'account-settings', icon: renderIcon(SettingsOutline) },
   { label: '退出登录', key: 'logout', icon: renderIcon(LogOutOutline) },
@@ -93,6 +103,10 @@ function onUserMenuSelect(key: string) {
   }
   if (key === 'logout') {
     logout()
+    return
+  }
+  if (key === 'admin-console') {
+    void router.push({ name: 'users' })
     return
   }
   if (isThemeModeKey(key)) {

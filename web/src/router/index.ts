@@ -213,44 +213,68 @@ const router = createRouter({
           component: () => import('@/views/work/WorkTasksView.vue'),
           meta: { title: '工作管理', keepAlive: true },
         },
+      ],
+    },
+    {
+      // 管理端独立外壳：用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于。
+      // 业务侧栏不再出现「系统管理」，旧 /settings/* 链接由下方重定向兼容。
+      path: '/admin',
+      component: () => import('@/layouts/AdminLayout.vue'),
+      redirect: { name: 'users' },
+      meta: { permission: 'system:admin', title: '管理控制台' },
+      children: [
         {
-          path: 'settings/advanced',
-          name: 'advanced-settings',
-          component: () => import('@/views/settings/AdvancedSettingsView.vue'),
-          meta: { title: '高级设置', parent: '系统管理', permission: 'system:admin' },
-        },
-        {
-          path: 'settings/projects',
-          name: 'projects',
-          component: () => import('@/views/settings/ProjectsView.vue'),
-          meta: { title: '项目管理', parent: '系统管理', permission: 'system:admin' },
-        },
-        {
-          path: 'settings/users',
+          path: '/admin/users',
           name: 'users',
           component: () => import('@/views/settings/UsersView.vue'),
-          meta: { title: '用户管理', parent: '系统管理', permission: 'system:admin' },
+          meta: { title: '用户管理', parent: '管理控制台' },
         },
         {
-          path: 'settings/attachments',
+          path: '/admin/third-party-accounts',
+          name: 'third-party-accounts',
+          component: () => import('@/views/settings/ThirdPartyAccountsView.vue'),
+          meta: { title: '三方账号', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/projects',
+          name: 'projects',
+          component: () => import('@/views/settings/ProjectsView.vue'),
+          meta: { title: '项目管理', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/advanced',
+          name: 'advanced-settings',
+          component: () => import('@/views/settings/AdvancedSettingsView.vue'),
+          meta: { title: '高级设置', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/attachments',
           name: 'attachments',
           component: () => import('@/views/settings/AttachmentsView.vue'),
-          meta: { title: '附件管理', parent: '系统管理', permission: 'system:admin' },
+          meta: { title: '附件管理', parent: '管理控制台' },
         },
         {
-          path: 'settings/about',
-          name: 'about',
-          component: () => import('@/views/settings/AboutView.vue'),
-          meta: { title: '关于', parent: '系统管理', permission: 'system:admin' },
-        },
-        {
-          path: 'settings/share-links',
+          path: '/admin/share-links',
           name: 'share-links',
           component: () => import('@/views/settings/ShareLinksView.vue'),
-          meta: { title: '分享链接', parent: '系统管理', permission: 'system:admin' },
+          meta: { title: '分享链接', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/about',
+          name: 'about',
+          component: () => import('@/views/settings/AboutView.vue'),
+          meta: { title: '关于', parent: '管理控制台' },
         },
       ],
     },
+    // 旧系统管理路径兼容：书签 / 外部链接跳到管理端对应页面。
+    { path: '/settings/users', redirect: { name: 'users' } },
+    { path: '/settings/third-party-accounts', redirect: { name: 'third-party-accounts' } },
+    { path: '/settings/projects', redirect: { name: 'projects' } },
+    { path: '/settings/advanced', redirect: { name: 'advanced-settings' } },
+    { path: '/settings/attachments', redirect: { name: 'attachments' } },
+    { path: '/settings/share-links', redirect: { name: 'share-links' } },
+    { path: '/settings/about', redirect: { name: 'about' } },
     {
       path: '/share/:token',
       name: 'share',
@@ -279,9 +303,11 @@ router.beforeEach(async (to) => {
   if (to.name === 'login' && auth.isAuthenticated && !hasHandoffIntent(to.query))
     return landingRoute()
   // 业务请求都要带 X-Project-Id：进入受保护页面前先确保当前项目已解析出来
-  // （拉取失败保持未加载，不拦导航，本次由后端按 PROJECT_REQUIRED / PROJECT_NOT_FOUND 提示）
-  if (!to.meta.public) await useProjectStore().ensureLoaded()
-  if (to.meta.permission && !auth.can(to.meta.permission)) return landingRoute()
+  // （拉取失败保持未加载，不拦导航，本次由后端按 PROJECT_REQUIRED / PROJECT_NOT_FOUND 提示）。
+  // 管理端不依赖申购项目，跳过项目加载。
+  if (!to.meta.public && !to.path.startsWith('/admin')) await useProjectStore().ensureLoaded()
+  const required = to.matched.map((record) => record.meta.permission).find(Boolean)
+  if (required && !auth.can(required)) return landingRoute()
 })
 
 export default router
