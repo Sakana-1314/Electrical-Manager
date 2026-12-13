@@ -20,6 +20,20 @@ def _headers(user_headers: dict[str, str], project_id: int) -> dict[str, str]:
     return {**user_headers, "X-Project-Id": str(project_id)}
 
 
+def _plan_payload(name: str) -> dict[str, object]:
+    return {
+        "plan_date": "2026-08-05",
+        "category": "备品备件",
+        "name": name,
+        "model_spec": "P-1",
+        "unit_name": "个",
+        "planned_qty": "1",
+        "usage": "项目保护测试",
+        "actual_demand_person": "张三",
+        "purchase_responsible": "李四",
+    }
+
+
 async def test_project_list_is_readable_by_every_role(client: AsyncClient) -> None:
     readonly = await auth_headers(client, "readonly")
     response = await client.get("/api/v1/projects", headers=readonly)
@@ -65,7 +79,7 @@ async def test_project_crud_and_guards(client: AsyncClient) -> None:
 
     # 停用的项目不能再作为当前项目使用。
     disabled_use = await client.get(
-        "/api/v1/stock-materials", headers=_headers(admin, project["id"])
+        "/api/v1/purchase-materials", headers=_headers(admin, project["id"])
     )
     assert disabled_use.status_code == 400, disabled_use.text
     assert disabled_use.json()["code"] == "PROJECT_DISABLED"
@@ -96,9 +110,9 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
 
     # 第二个项目有业务数据后不能删除（避免连带丢数据）。
     created = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/purchase-materials",
         headers=_headers(admin, SECOND_PROJECT_ID),
-        json={"name": "二期物资", "model_spec": "B", "unit_name": "个", "image_ids": []},
+        json=_plan_payload("二期计划"),
     )
     assert created.status_code == 201, created.text
     in_use = await client.delete(
@@ -115,9 +129,9 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
     assert empty_project.status_code == 201, empty_project.text
     empty_id = empty_project.json()["id"]
     unit = await client.post(
-        "/api/v1/hazard-units",
+        "/api/v1/purchase-materials",
         headers=_headers(admin, empty_id),
-        json={"name": "二期责任单位", "person": "王五"},
+        json=_plan_payload("空项目计划"),
     )
     assert unit.status_code == 201, unit.text
     blocked = await client.delete(
@@ -128,7 +142,7 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
 
     # 清掉这条数据后同一个项目就能删掉（证明拦的是「有数据」，不是项目本身）。
     deleted_unit = await client.delete(
-        f"/api/v1/hazard-units/{unit.json()['id']}",
+        f"/api/v1/purchase-materials/{unit.json()['id']}",
         headers={**_headers(admin, empty_id), "If-Match": str(unit.json()["version"])},
     )
     assert deleted_unit.status_code == 204, deleted_unit.text

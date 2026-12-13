@@ -54,6 +54,7 @@ async def test_project_required_when_context_missing(client: AsyncClient) -> Non
             session.add(purchase_plan("P-REQ", "无上下文计划"))
             await session.flush()
         assert write_error.value.code == "PROJECT_REQUIRED"
+        await session.rollback()
 
         # 全局表不受影响：仓库物资、用户、项目列表都不需要项目上下文。
         session.add(StockMaterial(name="X", model_spec="Y", unit_name="个", identity_hash="h"))

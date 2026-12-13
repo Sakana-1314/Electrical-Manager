@@ -37,8 +37,20 @@ func ImageIDs(images []Image) []string {
 	return out
 }
 
-// scopeAnd 保留空实现：仓库数据是全局的，不再按项目过滤。
-func scopeAnd(_ *db.Session, _ string) (string, []any, error) {
+// scopeAnd 返回 " AND <alias>project_id = ?"：申购数据仍按项目隔离。
+func scopeAnd(s *db.Session, alias string) (string, []any, error) {
+	cond, args, err := s.ScopeFilter(alias)
+	if err != nil {
+		return "", nil, err
+	}
+	if cond == "1=1" {
+		return "", nil, nil
+	}
+	return " AND " + cond, args, nil
+}
+
+// globalScopeAnd 仓库数据是全局的，不再按项目过滤。
+func globalScopeAnd(_ *db.Session, _ string) (string, []any, error) {
 	return "", nil, nil
 }
 

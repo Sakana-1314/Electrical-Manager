@@ -33,7 +33,7 @@ func LoadStockRelations(s *db.Session, items []*Stock) error {
 	for i, it := range items {
 		ids[i] = it.ID
 	}
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return err
 	}
@@ -69,7 +69,7 @@ func LoadStockRelations(s *db.Session, items []*Stock) error {
 }
 
 func findStock(s *db.Session, where string, arg any) (*Stock, error) {
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +138,7 @@ func StockIDsWithOperations(s *db.Session, materialIDs []int64) (map[int64]bool,
 	if len(materialIDs) == 0 {
 		return out, nil
 	}
-	scope, sargs, err := scopeAnd(s, "")
+	scope, sargs, err := globalScopeAnd(s, "")
 	if err != nil {
 		return nil, err
 	}
