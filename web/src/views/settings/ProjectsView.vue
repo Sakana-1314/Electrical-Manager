@@ -182,9 +182,7 @@ function remove(row: Project) {
     </n-card>
     <FormSurface
       :show="show"
-      storage-key="project-edit"
       :title="editing ? '编辑项目' : '新建项目'"
-      drawer-width="min(560px, 100vw)"
       modal-width="min(560px, calc(100vw - 32px))"
       @update:show="show = $event"
       @close="requestClose"

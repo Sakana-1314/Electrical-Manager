@@ -319,10 +319,8 @@ watch(
 <template>
   <FormSurface
     :show="showModel"
-    storage-key="stock-material"
     detail
     :title="isEdit ? '二级库物资详情' : '新建二级库物资'"
-    drawer-width="min(720px, 100vw)"
     modal-width="min(720px, calc(100vw - 24px))"
     @update:show="showModel = $event"
     @mask-click="requestClose"

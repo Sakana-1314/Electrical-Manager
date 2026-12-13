@@ -8,7 +8,6 @@ import {
   NDescriptionsItem,
   NDialogProvider,
   NDivider,
-  NDrawer,
   NForm,
   NFormItem,
   NInput,
@@ -269,9 +268,9 @@ describe('OperationDetailModal', () => {
   it('遮罩点击：只读态直接关闭，编辑态有改动时先二次确认', async () => {
     wrapper = await mountModal({ show: true, operationId: 2 })
     const surface = modal(wrapper).findComponent(FormSurface)
-    const drawer = surface.findComponent(NDrawer)
-    expect(drawer.props('maskClosable')).toBe(false)
-    expect(drawer.props('closeOnEsc')).toBe(false)
+    const surfaceModal = surface.findComponent(NModal)
+    expect(surfaceModal.props('maskClosable')).toBe(false)
+    expect(surfaceModal.props('closeOnEsc')).toBe(false)
 
     // 只读态无未保存修改 → 直接关
     surface.vm.$emit('mask-click')

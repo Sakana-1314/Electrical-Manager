@@ -1086,9 +1086,7 @@ onMounted(() => {
     </div>
     <FormSurface
       :show="showBatchEdit"
-      storage-key="purchase-record-batch-edit"
       title="批量修改申购记录"
-      drawer-width="min(760px, 100vw)"
       modal-width="min(760px, calc(100vw - 32px))"
       @update:show="showBatchEdit = $event"
       @close="showBatchEdit = false"

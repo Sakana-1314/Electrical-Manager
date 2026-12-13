@@ -1098,9 +1098,7 @@ onBeforeUnmount(() => {
     </div>
     <FormSurface
       :show="showBatchEdit"
-      storage-key="purchase-plan-batch-edit"
       title="批量修改申购计划"
-      drawer-width="min(620px, 100vw)"
       modal-width="min(620px, calc(100vw - 24px))"
       @update:show="showBatchEdit = $event"
       @close="showBatchEdit = false"

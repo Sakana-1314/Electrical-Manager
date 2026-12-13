@@ -200,9 +200,7 @@ function confirmDelete(): void {
 <template>
   <FormSurface
     :show="show"
-    storage-key="ledger-tag"
     :title="isEdit ? '编辑标签' : '新增标签'"
-    drawer-width="min(600px, 100vw)"
     modal-width="min(600px, calc(100vw - 24px))"
     @update:show="close"
     @close="requestClose"

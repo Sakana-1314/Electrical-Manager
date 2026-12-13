@@ -260,7 +260,7 @@ web/src/
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
 | `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`） | props：`expanded: boolean`；emit：`update:expanded` |
-| `FormSurface.vue` | 一级编辑表单的统一表面：默认右侧抽屉、可切换为弹窗并记在 `localStorage`（`form.surface:<key>`）；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；`detail` 时带 `data-detail-modal` | props：`show`、`storageKey`、`title`、`drawerWidth?`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
+| `FormSurface.vue` | 一级编辑表单的统一表面：居中弹窗；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；`detail` 时带 `data-detail-modal` | props：`show`、`title`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
 | `ImageThumbnails.vue` | 图片缩略图（最多显示 3 张 + 剩余数量），用 `imagePreviewUrl`/`imageUrl` | props：`images: FileObject[]` |
 | `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览），并处理 ESC 只关一层预览的捕获逻辑 | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
 | `LoadingMask.vue` | 元素内局部加载遮罩（模糊宿主 + 居中 loading） | props：`show: boolean`、`text?: string` |

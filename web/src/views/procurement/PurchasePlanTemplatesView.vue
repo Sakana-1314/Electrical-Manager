@@ -689,9 +689,7 @@ onBeforeUnmount(() => {
     </div>
     <FormSurface
       :show="show"
-      storage-key="purchase-plan-template"
       :title="editing ? '编辑周期性计划' : '新建周期性计划'"
-      drawer-width="min(680px, 100vw)"
       modal-width="min(680px, calc(100vw - 24px))"
       @update:show="show = $event"
       @close="requestClose"
@@ -812,13 +810,9 @@ onBeforeUnmount(() => {
           </n-space>
           <n-space justify="end">
             <n-button @click="requestClose">取消</n-button>
-            <n-button
-              type="primary"
-              :loading="saving"
-              :disabled="imagesUploading"
-              @click="save"
-              >{{ editing ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
-            >
+            <n-button type="primary" :loading="saving" :disabled="imagesUploading" @click="save">{{
+              editing ? `保存修改（${changedFieldCount} 项）` : '保存'
+            }}</n-button>
           </n-space>
         </n-space>
       </template>

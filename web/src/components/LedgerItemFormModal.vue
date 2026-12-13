@@ -238,9 +238,7 @@ function confirmDelete(): void {
 <template>
   <FormSurface
     :show="show"
-    storage-key="ledger-item"
     :title="isEdit ? '编辑台账' : '新增台账'"
-    drawer-width="min(720px, 100vw)"
     modal-width="min(720px, calc(100vw - 24px))"
     @update:show="close"
     @close="requestClose"

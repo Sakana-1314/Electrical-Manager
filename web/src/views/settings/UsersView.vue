@@ -393,9 +393,7 @@ function remove(row: ManagedUser) {
         :row-props="rowProps" /></n-card
     ><FormSurface
       :show="show"
-      storage-key="user-edit"
       :title="editing ? '用户详情' : '新建用户'"
-      drawer-width="min(660px, 100vw)"
       modal-width="min(660px, calc(100vw - 32px))"
       @update:show="show = $event"
       @close="requestClose"
