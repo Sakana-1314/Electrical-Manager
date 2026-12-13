@@ -10,7 +10,11 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from tests.conftest import auth_headers, project_session
-from tests.go_upstream import StartUpstream, deliver_pending_once
+from tests.go_upstream import (  # noqa: F401  （go_upstream 是 fixture）
+    StartUpstream,
+    deliver_pending_once,
+    go_upstream,
+)
 from tests.integration.test_hazards import create_hazard, create_type, create_unit
 from tests.testkit.models import PushChannel, WebhookDelivery
 
