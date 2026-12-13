@@ -312,6 +312,22 @@ type Memo struct {
 const TableMemo = "memo"
 const ColsMemo = `"id", "title", "content", "created_by", "created_at", "updated_at", "version"`
 
+// Organization ↔ 表 `organization`（全局）：组织架构树（一级组织 + 二级单位，至多 3 层）。
+type Organization struct {
+	ID        int64     `db:"id" json:"id"`
+	ParentID  *int64    `db:"parent_id" json:"parent_id"`
+	Name      string    `db:"name" json:"name"`
+	SortOrder int64     `db:"sort_order" json:"sort_order"`
+	IsDefault bool      `db:"is_default" json:"is_default"`
+	Remark    *string   `db:"remark" json:"remark"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+	Version   int64     `db:"version" json:"version"`
+}
+
+const TableOrganization = "organization"
+const ColsOrganization = `"id", "parent_id", "name", "sort_order", "is_default", "remark", "created_at", "updated_at", "version"`
+
 // Project ↔ 表 `project`。
 type Project struct {
 	ID        int64     `db:"id" json:"id"`
@@ -601,6 +617,7 @@ type User struct {
 	APITokenEnc    string     `db:"api_token_enc" json:"api_token_enc"`
 	DisplayName    string     `db:"display_name" json:"display_name"`
 	DepartmentName string     `db:"department_name" json:"department_name"`
+	OrganizationID int64      `db:"organization_id" json:"organization_id"`
 	WechatOpenid   *string    `db:"wechat_openid" json:"wechat_openid"`
 	Permissions    int64      `db:"permissions" json:"permissions"`
 	LastUsedAt     *time.Time `db:"last_used_at" json:"last_used_at"`
@@ -610,7 +627,7 @@ type User struct {
 }
 
 const TableUser = "app_user"
-const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "department_name", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
+const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "department_name", "organization_id", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
 
 // ThirdPartyAccount ↔ 表 `third_party_account`。一个用户可绑定多个三方账号；
 // provider + app_id + openid 唯一，登录按账号反查 user_id。

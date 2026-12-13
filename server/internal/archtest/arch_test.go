@@ -25,6 +25,7 @@ var tableOwner = map[string]string{
 	"push_channel":        "platform",
 	"webhook_delivery":    "platform",
 	"memo":                "platform",
+	"organization":        "platform",
 	"share_link":          "platform",
 	"file_object":         "files",
 	// files：附件关联表由各业务模块拥有（这里只列 file_object）
@@ -69,7 +70,7 @@ var packageModule = map[string]string{
 	"project": "platform", "dictionary": "platform", "appsettings": "platform",
 	"memo": "platform", "qrlogin": "platform", "userscriptauth": "platform",
 	"webopen": "platform", "common": "platform", "webhook": "platform", "share": "platform",
-	"thirdparty": "platform", "pushchannel": "platform",
+	"thirdparty": "platform", "pushchannel": "platform", "organization": "platform",
 	"file": "files", "attachment": "files",
 	"material": "warehouse", "inventory": "warehouse", "replenishment": "warehouse",
 	"lite": "warehouse", "huaxing": "warehouse",

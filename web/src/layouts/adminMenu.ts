@@ -5,6 +5,7 @@ import {
   ArrowBackOutline,
   AttachOutline,
   FolderOpenOutline,
+  GitNetworkOutline,
   InformationCircleOutline,
   NotificationsOutline,
   PeopleOutline,
@@ -38,6 +39,7 @@ function link(
 export function buildAdminMenu(context: AdminMenuContext = {}): MenuOption[] {
   return [
     link(context, '用户管理', 'users', PeopleOutline),
+    link(context, '组织架构', 'organizations', GitNetworkOutline),
     link(context, '三方账号', 'third-party-accounts', PersonAddOutline),
     link(context, '项目管理', 'projects', FolderOpenOutline),
     link(context, '自定义推送', 'push-channels', NotificationsOutline),

@@ -17091,6 +17091,16 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
+      - name: organization_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Organization Id
+          description: 按组织归属过滤用户
       responses:
         '200':
           description: Successful Response
@@ -21398,6 +21408,357 @@ paths:
         schema:
           type: integer
           title: Item Id
+      - name: if-match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: If-Match
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/organizations:
+    get:
+      tags:
+      - 组织架构
+      summary: 组织列表
+      description: 全局组织树（平铺返回，靠 parent_id 表达层级）；登录用户即可读取，用于报修表单选择组织。
+      operationId: list_organizations_api_v1_organizations_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/OrganizationRead'
+                type: array
+                title: Response List Organizations Api V1 Organizations Get
+              example:
+              - id: 1
+                parent_id: null
+                name: 波马拉火法事业部
+                sort_order: 10
+                is_default: false
+                remark: 一级组织
+                level: 1
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+              - id: 2
+                parent_id: 1
+                name: 检修维护部
+                sort_order: 10
+                is_default: false
+                remark: 二级单位
+                level: 2
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+    post:
+      tags:
+      - 组织架构
+      summary: 新增组织
+      description: 同级名称唯一；组织最多 3 层；is_default 为 true 时把其他组织的默认标记清掉。
+      operationId: add_organization_api_v1_organizations_post
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRead'
+              example:
+                id: 2
+                parent_id: 1
+                name: 检修维护部
+                sort_order: 10
+                is_default: false
+                remark: 二级单位
+                level: 2
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+  /api/v1/organizations/{organization_id}:
+    patch:
+      tags:
+      - 组织架构
+      summary: 编辑组织
+      description: parent_id 走「字段是否出现」区分：传 null 表示移为一级，不传表示不改上级；改上级会校验整棵子树的层级。
+      operationId: edit_organization_api_v1_organizations__organization_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Organization Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationRead'
+              example:
+                id: 2
+                parent_id: 1
+                name: 检修维护部
+                sort_order: 10
+                is_default: false
+                remark: 二级单位
+                level: 2
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    delete:
+      tags:
+      - 组织架构
+      summary: 删除组织
+      description: 有下级、仍有用户归属或为默认组织时返回 409；版本号走 If-Match。
+      operationId: delete_organization_api_v1_organizations__organization_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: organization_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Organization Id
       - name: if-match
         in: header
         required: false
@@ -31761,6 +32122,154 @@ components:
         page: 1
         page_size: 20
         total: 4
+    OrganizationCreate:
+      properties:
+        parent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Id
+          description: 上级组织；不传或传 null 表示一级组织
+        name:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Name
+        sort_order:
+          type: integer
+          title: Sort Order
+          default: 0
+          description: 同级排序，小的在前
+        is_default:
+          type: boolean
+          title: Is Default
+          default: false
+          description: 设为默认组织（新用户未指定组织时的归属）；同一时刻只有一个默认组织
+        remark:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Remark
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: OrganizationCreate
+      examples:
+      - parent_id: 1
+        name: 冶炼厂
+        sort_order: 20
+        is_default: false
+        remark: 二级单位
+    OrganizationRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        parent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Id
+          description: 上级组织；null 为一级组织
+        name:
+          type: string
+          title: Name
+        sort_order:
+          type: integer
+          title: Sort Order
+        is_default:
+          type: boolean
+          title: Is Default
+          description: 是否默认组织（新用户未指定组织时归属）
+        remark:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Remark
+        level:
+          type: integer
+          title: Level
+          description: 层级，从 1 起（一级组织 = 1）
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - id
+      - name
+      - sort_order
+      - is_default
+      - level
+      - created_at
+      - updated_at
+      - version
+      title: OrganizationRead
+      description: 组织架构节点：全局树，靠 parent_id 表达层级（至多 3 层）。
+      examples:
+      - id: 2
+        parent_id: 1
+        name: 检修维护部
+        sort_order: 10
+        is_default: false
+        remark: 二级单位
+        level: 2
+        created_at: '2026-01-05T09:00:00+08:00'
+        updated_at: '2026-01-05T09:00:00+08:00'
+        version: 1
+    OrganizationUpdate:
+      properties:
+        parent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Id
+          description: 传 null 表示移为一级组织；不传表示不改上级
+        name:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Name
+        sort_order:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Sort Order
+        is_default:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Is Default
+          description: 设为默认组织；默认组织不能直接取消（先把其他组织设为默认）
+        remark:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Remark
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: OrganizationUpdate
+      examples:
+      - name: 检修维护部（改名）
+        sort_order: 10
+        version: 2
     ProjectCreate:
       properties:
         name:
@@ -34665,6 +35174,14 @@ components:
         department_name:
           type: string
           title: Department Name
+        organization_id:
+          type: integer
+          title: Organization Id
+          description: 所属组织（组织架构树节点）
+        organization_name:
+          type: string
+          title: Organization Name
+          description: 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
         wechat_openid:
           anyOf:
           - type: string
@@ -34762,6 +35279,12 @@ components:
           type: string
           maxLength: 128
           title: Department Name
+        organization_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Organization Id
+          description: 所属组织；不传时落默认组织
         permissions:
           items:
             type: string
@@ -34780,6 +35303,7 @@ components:
         password: '123456'
         display_name: 仓库管理员
         department_name: 华星检修维护部电气车间
+        organization_id: 2
         permissions:
         - warehouse:read
         - warehouse:write
@@ -34893,6 +35417,14 @@ components:
         department_name:
           type: string
           title: Department Name
+        organization_id:
+          type: integer
+          title: Organization Id
+          description: 所属组织（组织架构树节点）
+        organization_name:
+          type: string
+          title: Organization Name
+          description: 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
         wechat_openid:
           anyOf:
           - type: string
@@ -35452,6 +35984,12 @@ components:
             maxLength: 128
           - type: 'null'
           title: Department Name
+        organization_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Organization Id
+          description: 所属组织（缺省表示不修改）
         password:
           anyOf:
           - type: string

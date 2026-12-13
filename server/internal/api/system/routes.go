@@ -169,7 +169,11 @@ func refresh(c *web.Ctx) error {
 }
 
 func me(c *web.Ctx) error {
-	return c.OK(schema.NewUserRead(auth.User(c)))
+	read, err := dictionary.UserRead(c.DB, auth.User(c))
+	if err != nil {
+		return err
+	}
+	return c.OK(read)
 }
 
 // myAPIToken 当前用户读取自己的接口令牌（用于复制 MCP 地址）；从未生成过时自动创建一次。
@@ -207,10 +211,11 @@ func listUsers(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	keyword := p.QueryStr("keyword", "")
+	organizationID := p.QueryIntPtr("organization_id", "ge=1")
 	if err := p.Err(); err != nil {
 		return err
 	}
-	items, total, err := dictionary.ListUsers(c.DB, keyword, page, size)
+	items, total, err := dictionary.ListUsers(c.DB, keyword, organizationID, page, size)
 	if err != nil {
 		return err
 	}

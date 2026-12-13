@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import auth_headers, create_stock, project_session
+from tests.conftest import DEFAULT_ORGANIZATION_ID, auth_headers, create_stock, project_session
 from tests.testkit.models import User
 
 
@@ -227,6 +227,7 @@ async def test_user_read_echoes_wechat_openid(client: AsyncClient) -> None:
             api_token_hash="",
             display_name="绑定展示用户",
             department_name="华星检修维护部电气车间",
+            organization_id=DEFAULT_ORGANIZATION_ID,
             wechat_openid="openid-bound-display",
             permissions=0,
         )

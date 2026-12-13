@@ -231,6 +231,12 @@ const router = createRouter({
           meta: { title: '用户管理', parent: '管理控制台' },
         },
         {
+          path: '/admin/organizations',
+          name: 'organizations',
+          component: () => import('@/views/settings/OrganizationsView.vue'),
+          meta: { title: '组织架构', parent: '管理控制台' },
+        },
+        {
           path: '/admin/third-party-accounts',
           name: 'third-party-accounts',
           component: () => import('@/views/settings/ThirdPartyAccountsView.vue'),

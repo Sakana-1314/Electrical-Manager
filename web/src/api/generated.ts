@@ -61,6 +61,10 @@ export type AdvancedSettingsWrite = components['schemas']['AdvancedSettingsUpdat
 export type Project = components['schemas']['ProjectRead']
 export type ProjectCreate = components['schemas']['ProjectCreate']
 export type ProjectUpdate = components['schemas']['ProjectUpdate']
+/* 组织架构：全局树（一级组织 + 二级单位），管理端可编辑，用户与报修单引用。 */
+export type Organization = components['schemas']['OrganizationRead']
+export type OrganizationCreate = components['schemas']['OrganizationCreate']
+export type OrganizationUpdate = components['schemas']['OrganizationUpdate']
 export type MaterialCodeLibrary = components['schemas']['MaterialCodeLibraryRead']
 /* 物料编码库页面的导入表格类型：material=物料表，price=价格表 */
 export type MaterialCodeImportTable = components['schemas']['MaterialCodeImportTable']

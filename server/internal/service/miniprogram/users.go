@@ -15,6 +15,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
 )
 
@@ -177,10 +178,15 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 	if err != nil {
 		return nil, err
 	}
+	// 新注册用户默认落在组织架构的默认组织（一级组织「游客」）。
+	defaultOrg, err := organization.Default(s)
+	if err != nil {
+		return nil, err
+	}
 	now := common.UTCNow()
 	user := &User{User: model.User{
 		Username: miniProgramUsername(appID, openid), PasswordHash: "", APITokenHash: "", APITokenEnc: "",
-		DisplayName: displayName, DepartmentName: departmentName,
+		DisplayName: displayName, DepartmentName: departmentName, OrganizationID: defaultOrg.ID,
 		WechatOpenid: &openid, Permissions: int64(defaultPermissions),
 		LastUsedAt: &now, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}}
@@ -190,9 +196,9 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 		}
 		return err
 	}
-	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, wechat_openid, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, organization_id, wechat_openid, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		user.Username, user.PasswordHash, user.APITokenHash, user.APITokenEnc, user.DisplayName, user.DepartmentName,
-		user.WechatOpenid, user.Permissions, user.LastUsedAt, user.CreatedAt, user.UpdatedAt, user.Version)
+		user.OrganizationID, user.WechatOpenid, user.Permissions, user.LastUsedAt, user.CreatedAt, user.UpdatedAt, user.Version)
 	if err != nil {
 		return nil, conflict(err)
 	}

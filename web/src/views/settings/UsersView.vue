@@ -2,8 +2,9 @@
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, reactive, ref } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
-import type { ManagedUser, PermissionRead } from '@/api/generated'
+import type { ManagedUser, Organization, PermissionRead } from '@/api/generated'
 import { dictionaryApi, permissionApi } from '@/api/dictionaries'
+import { organizationApi } from '@/api/organizations'
 import { systemSettingsApi } from '@/api/systemSettings'
 import { preventTableColumnCompression } from '@/constants/table'
 import { activeBackendUrl } from '@/api/backend'
@@ -11,7 +12,9 @@ import { resolveMcpUrl } from '@/config/env'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useProjectStore } from '@/stores/project'
 import { formatShanghaiTime } from '@/utils/time'
+import { buildOrganizationOptions } from '@/utils/organization'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import PermissionMatrix from '@/components/PermissionMatrix.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
@@ -67,10 +70,20 @@ function permissionTags(perms: string[] | undefined) {
 
 const message = useMessage()
 const dialog = useDialog()
-const { items, loading, load } = usePagedTable<ManagedUser, Record<string, never>>({
+// 组织架构：用户编辑里选组织、列表按组织筛选；旧后端没有该接口时保持空列表（不影响其他功能）。
+const organizations = ref<Organization[]>([])
+const organizationOptions = computed(() => buildOrganizationOptions(organizations.value))
+const { items, loading, load, filters, query } = usePagedTable<
+  ManagedUser,
+  { organization_id: number | null }
+>({
   // 管理端用户无分页，全量拉取
-  fetch: (_f, pager) => dictionaryApi.users({ page_size: pager.page_size }),
-  initialFilters: () => ({}),
+  fetch: (f, pager) =>
+    dictionaryApi.users({
+      page_size: pager.page_size,
+      ...(f.organization_id ? { organization_id: f.organization_id } : {}),
+    }),
+  initialFilters: () => ({ organization_id: null }),
   paginated: false,
   defaultPageSize: 200,
 })
@@ -98,6 +111,7 @@ const form = reactive({
   username: '',
   display_name: '',
   department_name: '',
+  organization_id: null as number | null,
   permissions: [] as string[],
   password: '',
   version: 0,
@@ -111,6 +125,7 @@ const {
   username: form.username,
   display_name: form.display_name,
   department_name: form.department_name,
+  organization_id: form.organization_id,
   permissions: [...form.permissions],
   password: form.password,
 }))
@@ -130,6 +145,11 @@ onMounted(() => {
     .advancedSettings()
     .then((settings) => (defaultPermissions.value = [...settings.default_permissions]))
     .catch(() => undefined)
+  // 组织架构读取失败时保持空列表：旧后端没有该接口，不影响用户管理其他功能。
+  organizationApi
+    .list()
+    .then((rows) => (organizations.value = rows))
+    .catch(() => undefined)
 })
 
 const columns = preventTableColumnCompression<ManagedUser>([
@@ -144,6 +164,13 @@ const columns = preventTableColumnCompression<ManagedUser>([
         ]),
         h('div', { class: 'user-username' }, `@${r.username}`),
       ]),
+  },
+  {
+    title: '组织',
+    key: 'organization_name',
+    width: 170,
+    ellipsis: { tooltip: true },
+    render: (r) => r.organization_name || '—',
   },
   {
     title: '部门',
@@ -200,6 +227,8 @@ function rowProps(row: ManagedUser) {
 }
 function open(row?: ManagedUser): void {
   editing.value = row || null
+  // 新建时预填默认组织（组织架构里 is_default 的节点）；读不到组织时留空，由后端兜底。
+  const defaultOrganizationId = organizations.value.find((item) => item.is_default)?.id ?? null
   Object.assign(
     form,
     row
@@ -207,6 +236,7 @@ function open(row?: ManagedUser): void {
           username: row.username,
           display_name: row.display_name,
           department_name: row.department_name,
+          organization_id: row.organization_id ?? null,
           permissions: [...(row.permissions ?? [])],
           password: '',
           version: row.version,
@@ -215,6 +245,7 @@ function open(row?: ManagedUser): void {
           username: '',
           display_name: '',
           department_name: '',
+          organization_id: defaultOrganizationId,
           permissions: [...defaultPermissions.value],
           password: '',
           version: 0,
@@ -233,6 +264,7 @@ async function save() {
       username: form.username,
       display_name: form.display_name,
       department_name: form.department_name,
+      ...(form.organization_id !== null ? { organization_id: form.organization_id } : {}),
       permissions: form.permissions,
       ...(form.password ? { password: form.password } : {}),
     }
@@ -380,7 +412,23 @@ function remove(row: ManagedUser) {
       :loading="loading"
       :row-key="(r: ManagedUser) => r.id"
       :row-props="rowProps"
-    /><FormSurface
+    >
+      <template #filters>
+        <label class="filter-field">
+          <span>组织</span>
+          <pinyin-tree-select
+            v-model:value="filters.organization_id"
+            filterable
+            clearable
+            placeholder="全部组织"
+            :options="organizationOptions"
+            style="width: 220px"
+            @update:value="query"
+          />
+        </label>
+      </template>
+    </DataTable>
+    <FormSurface
       :show="show"
       :title="editing ? '用户详情' : '新建用户'"
       modal-width="min(660px, calc(100vw - 32px))"
@@ -396,7 +444,16 @@ function remove(row: ManagedUser) {
             ><n-input v-model:value="form.display_name"
           /></n-form-item>
         </div>
-        <n-form-item label="部门单位"><n-input v-model:value="form.department_name" /></n-form-item>
+        <n-form-item label="所属组织"
+          ><pinyin-tree-select
+            v-model:value="form.organization_id"
+            filterable
+            clearable
+            placeholder="留空时落默认组织"
+            :options="organizationOptions" /></n-form-item
+        ><n-form-item label="部门单位（自由文本）"
+          ><n-input v-model:value="form.department_name" placeholder="可留空"
+        /></n-form-item>
         <n-form-item v-if="!editing" label="初始密码" required
           ><n-input v-model:value="form.password" type="password" show-password-on="click"
         /></n-form-item>

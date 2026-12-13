@@ -19,13 +19,17 @@ from tests.testkit import settings
 from tests.testkit.database import project_session as _project_session
 from tests.testkit.database import sync_sequence, system_session, truncate_all_tables
 from tests.testkit.enums import SEED_USER_PERMISSIONS
-from tests.testkit.models import Project, User
+from tests.testkit.models import Organization, Project, User
 from tests.testkit.security import hash_password
 
 # 测试库固定两个项目：默认项目（等同于线上现有项目）与第二个项目（用于隔离用例）。
 # `client` fixture 默认带上 X-Project-Id=1，因此接口用例无需逐个加请求头。
 DEFAULT_PROJECT_ID = 1
 SECOND_PROJECT_ID = 2
+
+# 测试库组织架构：现有账号统一归「检修维护部」；「游客」是默认组织（与 init.sql 种子一致）。
+DEFAULT_ORGANIZATION_ID = 1
+GUEST_ORGANIZATION_ID = 2
 
 # 种子账号（口令均为 123456）：用户名 → 权限位（与 init.sql 种子一致）
 SEED_USERS = (
@@ -58,6 +62,15 @@ async def _seed() -> None:
     async with system_session() as session:
         session.add_all(
             [
+                Organization(
+                    id=DEFAULT_ORGANIZATION_ID,
+                    name="检修维护部",
+                    sort_order=10,
+                    is_default=False,
+                ),
+                Organization(
+                    id=GUEST_ORGANIZATION_ID, name="游客", sort_order=0, is_default=True
+                ),
                 Project(id=DEFAULT_PROJECT_ID, name="华星现有项目", enabled=True, is_default=True),
                 Project(id=SECOND_PROJECT_ID, name="二期项目", enabled=True, is_default=False),
             ]
@@ -69,11 +82,13 @@ async def _seed() -> None:
                     password_hash=_password_hash,
                     display_name=display_name,
                     department_name="华星检修维护部电气车间",
+                    organization_id=DEFAULT_ORGANIZATION_ID,
                     permissions=SEED_USER_PERMISSIONS[username],
                 )
             )
         await session.commit()
     # 显式插入的 id 不会推进自增序列，推到 MAX(id)，否则后续创建项目会撞主键。
+    await sync_sequence("organization")
     await sync_sequence("project")
 
 

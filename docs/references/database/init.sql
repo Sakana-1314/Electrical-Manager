@@ -105,11 +105,36 @@ CREATE TABLE IF NOT EXISTS project (
   CONSTRAINT uq_project_name UNIQUE (name)
 );
 
+-- 组织架构（自引用邻接表，至多 3 层）：一级组织（如「波马拉火法事业部」「游客」）下设二级单位。
+-- 同级名称唯一用 COALESCE 表达式唯一索引兜底（PostgreSQL 唯一索引对 NULL 父节点不去重）。
+-- is_default 标记唯一的默认组织：新建用户 / 小程序新注册用户未指定组织时落在这里。
+CREATE TABLE IF NOT EXISTS organization (
+  id BIGSERIAL NOT NULL,
+  parent_id BIGINT NULL,
+  name VARCHAR(128) NOT NULL,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_default BOOLEAN NOT NULL DEFAULT FALSE,
+  remark VARCHAR(500) NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  version INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT pk_organization PRIMARY KEY (id),
+  CONSTRAINT fk_organization_parent_id_organization
+    FOREIGN KEY (parent_id) REFERENCES organization (id)
+);
+
+CREATE INDEX IF NOT EXISTS ix_organization_parent_id ON organization (parent_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_organization_parent_name
+  ON organization ((COALESCE(parent_id, 0)), name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_organization_default
+  ON organization (is_default) WHERE is_default;
+
 -- 统一用户：不再区分管理端 / 小程序端来源。任何账号都可以用用户名密码 / 接口令牌 / 微信扫码登录网页，
 -- 绑定微信 openid 后也可以用小程序；小程序只有一个（一个 app_id），openid 直接落在本表且非空时唯一。
 -- 未设置密码 / 接口令牌的账号对应列为空串，唯一性只约束非空值（部分唯一索引）。
 -- 权限不再走角色表：permissions 是 BIGINT 位图，每一位对应一个权限点（见 server/internal/domain/permissions.go），
 -- 两端共用；功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。
+-- organization_id 是用户的组织归属（全局组织树），department_name 保留为自由文本补充说明（小程序绑定仍在写）。
 CREATE TABLE IF NOT EXISTS app_user (
   id BIGSERIAL NOT NULL,
   username VARCHAR(64) NOT NULL,
@@ -118,6 +143,7 @@ CREATE TABLE IF NOT EXISTS app_user (
   api_token_enc VARCHAR(512) NOT NULL DEFAULT '',
   display_name VARCHAR(128) NOT NULL,
   department_name VARCHAR(128) NOT NULL DEFAULT '',
+  organization_id BIGINT NOT NULL,
   wechat_openid VARCHAR(128) NULL,
   permissions BIGINT NOT NULL DEFAULT 0,
   last_used_at TIMESTAMP WITHOUT TIME ZONE NULL,
@@ -125,8 +151,12 @@ CREATE TABLE IF NOT EXISTS app_user (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_app_user PRIMARY KEY (id),
-  CONSTRAINT uq_app_user_username UNIQUE (username)
+  CONSTRAINT uq_app_user_username UNIQUE (username),
+  CONSTRAINT fk_app_user_organization_id_organization
+    FOREIGN KEY (organization_id) REFERENCES organization (id)
 );
+
+CREATE INDEX IF NOT EXISTS ix_app_user_organization_id ON app_user (organization_id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_app_user_api_token_hash ON app_user (api_token_hash) WHERE api_token_hash <> '';
 
@@ -1110,20 +1140,54 @@ FROM (VALUES
 ) AS v(major, minor)
 ON CONFLICT (major, minor) DO NOTHING;
 
+-- 组织架构种子：一级「波马拉火法事业部」+ 8 个二级单位；一级「游客」是新用户默认组织。
+-- 重复导入只跳过已存在的节点，不覆盖管理员改名 / 排序 / 默认组织设置。
+INSERT INTO organization (name, parent_id, sort_order, is_default, remark)
+SELECT '波马拉火法事业部', NULL::BIGINT, 10, FALSE, '一级组织'
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization WHERE parent_id IS NULL AND name = '波马拉火法事业部'
+);
+
+INSERT INTO organization (name, parent_id, sort_order, is_default, remark)
+SELECT v.name, p.id, v.sort_order, FALSE, '二级单位'
+FROM (VALUES
+  ('检修维护部', 10),
+  ('冶炼厂', 20),
+  ('动力厂', 30),
+  ('生产调度中心', 40),
+  ('储运物流部', 50),
+  ('质量保证部', 60),
+  ('应急管理部', 70),
+  ('综合管理部', 80)
+) AS v(name, sort_order)
+CROSS JOIN (
+  SELECT id FROM organization WHERE parent_id IS NULL AND name = '波马拉火法事业部'
+) AS p
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization o WHERE o.parent_id = p.id AND o.name = v.name
+);
+
+INSERT INTO organization (name, parent_id, sort_order, is_default, remark)
+SELECT '游客', NULL::BIGINT, 0, TRUE, '新用户默认组织'
+WHERE NOT EXISTS (
+  SELECT 1 FROM organization WHERE parent_id IS NULL AND name = '游客'
+);
+
 -- 首次登录账号，默认密码均为 123456。重复导入不会重置已有账号密码与权限位。
 -- 权限位（BIGINT）：bit0 系统管理、bit1-2 二级库读写、bit3-4 申购读写、bit5 华星只读、
 -- bit6 退役（原编码库只读，已并入申购）、bit7-8 台账读写、bit9-10 隐患读写、bit11-12 工作管理读写、
 -- bit13-14 精简二级库读写、bit15 华星导入；全开 = 65471。
 -- API 令牌用 gen_random_uuid() 生成（32 位十六进制 + 连字符），只保存 SHA-256 哈希。
-INSERT INTO app_user (username, password_hash, api_token_hash, display_name, department_name, permissions)
+-- organization_id：首次导入的种子账号统一落在「检修维护部」；重复导入不覆盖管理员调整后的组织归属。
+INSERT INTO app_user (username, password_hash, api_token_hash, display_name, department_name, organization_id, permissions)
 VALUES
-  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '系统管理员', '华星检修维护部电气车间', 65471),
-  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '仓库管理员', '华星检修维护部电气车间', 57382),
-  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '申购管理员', '华星检修维护部电气车间', 24),
-  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '隐患管理员', '华星检修维护部电气车间', 1536),
-  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '台账管理员', '华星检修维护部电气车间', 384),
-  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '工作管理员', '华星检修维护部电气车间', 6144),
-  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '只读用户', '华星检修维护部电气车间', 10922)
+  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '系统管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 65471),
+  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '仓库管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
+  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '申购管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
+  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '隐患管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),
+  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '台账管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 384),
+  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '工作管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 6144),
+  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '只读用户', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 10922)
 ON CONFLICT (username) DO UPDATE
 SET display_name = EXCLUDED.display_name,
     department_name = EXCLUDED.department_name;
@@ -1142,6 +1206,17 @@ COMMENT ON COLUMN project."remark" IS '备注';
 COMMENT ON COLUMN project."created_at" IS '创建时间';
 COMMENT ON COLUMN project."updated_at" IS '更新时间';
 COMMENT ON COLUMN project."version" IS '乐观锁版本号（每次更新 +1）';
+COMMENT ON TABLE organization IS '组织架构（全局树：一级组织 + 二级单位，至多 3 层）';
+COMMENT ON COLUMN organization."id" IS '主键，自增';
+COMMENT ON COLUMN organization."parent_id" IS '上级组织；NULL 为一级组织';
+COMMENT ON COLUMN organization."name" IS '组织名称（同级唯一）';
+COMMENT ON COLUMN organization."sort_order" IS '同级排序，小的在前';
+COMMENT ON COLUMN organization."is_default" IS '是否默认组织（唯一，新用户未指定组织时落在这里）';
+COMMENT ON COLUMN organization."remark" IS '备注';
+COMMENT ON COLUMN organization."created_at" IS '创建时间';
+COMMENT ON COLUMN organization."updated_at" IS '更新时间';
+COMMENT ON COLUMN organization."version" IS '乐观锁版本号（每次更新 +1）';
+COMMENT ON COLUMN app_user."organization_id" IS '所属组织（组织架构树节点）';
 COMMENT ON TABLE app_user IS '统一用户（网页端 + 小程序端共用，微信 openid 直存；权限位图直接落 permissions）';
 COMMENT ON COLUMN app_user."id" IS '主键';
 COMMENT ON COLUMN app_user."username" IS '登录名，唯一（小程序来源用户由 openid 派生 `wx_<hash>`）';

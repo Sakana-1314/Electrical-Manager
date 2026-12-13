@@ -35,6 +35,13 @@
 | `PROJECT_IS_DEFAULT` | 409 | 默认项目不能停用、删除或取消默认（请改设其他项目为默认） | `service/project` |
 | `PROJECT_IN_USE` | 409 | 项目下已有业务数据，不能删除（请改为停用） | `service/project` |
 | `DUPLICATE_PROJECT_NAME` | 409 | 项目名称已存在 | `service/project` |
+| `DUPLICATE_ORGANIZATION_NAME` | 409 | 同一上级下已有同名组织 | `service/organization` |
+| `ORGANIZATION_HAS_CHILDREN` | 409 | 组织下还有下级，不能删除 | `service/organization` |
+| `ORGANIZATION_IN_USE` | 409 | 组织下还有用户，不能删除（请先把用户移到其他组织） | `service/organization` |
+| `ORGANIZATION_IS_DEFAULT` | 409 | 默认组织不能删除，也不能直接取消（请先把其他组织设为默认） | `service/organization` |
+| `ORGANIZATION_DEFAULT_MISSING` | 409 | 未配置默认组织（组织架构里没有 `is_default` 节点） | `service/organization` |
+| `ORGANIZATION_MAX_LEVEL` | 400 | 组织最多 3 层，新增下级或改上级后会超过层级上限 | `service/organization` |
+| `INVALID_ORGANIZATION_PARENT` | 400 | 上级组织非法（不能把组织挂到它自己下面） | `service/organization` |
 
 ## 并发与状态流转
 
