@@ -13,6 +13,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/miniprogram"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/purchase"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/repair"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/secondary"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/settings"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/share"
@@ -39,6 +40,7 @@ func Register(r *web.Router) {
 	ledger.Register(r)      // ledger
 	system.RegisterProjects(r)
 	organization.Register(r) // organizations
+	repair.Register(r)       // repairs
 	work.Register(r)         // work
 	mcp.Register(r)          // /api/v1/mcp
 }

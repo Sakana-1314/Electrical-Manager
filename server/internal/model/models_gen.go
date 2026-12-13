@@ -717,6 +717,81 @@ type WorkTaskImage struct {
 const TableWorkTaskImage = "work_task_image"
 const ColsWorkTaskImage = `"task_id", "file_id", "sort_order"`
 
+// RepairOrder ↔ 表 `repair_order`（全局）：日常检修记录台账，字段与车间模板逐列对应。
+// 状态 / 时间与人员姓名均为快照；用户外键可空（删除用户后历史台账保留）。
+type RepairOrder struct {
+	ID                         int64      `db:"id" json:"id"`
+	OrderNo                    string     `db:"order_no" json:"order_no"`
+	SubItemNo                  *string    `db:"sub_item_no" json:"sub_item_no"`
+	SubItemName                *string    `db:"sub_item_name" json:"sub_item_name"`
+	EquipmentNo                *string    `db:"equipment_no" json:"equipment_no"`
+	EquipmentName              string     `db:"equipment_name" json:"equipment_name"`
+	OrganizationID             int64      `db:"organization_id" json:"organization_id"`
+	OrganizationName           string     `db:"organization_name" json:"organization_name"`
+	ReporterID                 *int64     `db:"reporter_id" json:"reporter_id"`
+	ReporterName               string     `db:"reporter_name" json:"reporter_name"`
+	ReporterPhone              *string    `db:"reporter_phone" json:"reporter_phone"`
+	ReportDepartment           *string    `db:"report_department" json:"report_department"`
+	ReportedAt                 time.Time  `db:"reported_at" json:"reported_at"`
+	FaultDescription           string     `db:"fault_description" json:"fault_description"`
+	RiskControl                *string    `db:"risk_control" json:"risk_control"`
+	Status                     string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, PENDING_ACCEPTANCE, CLOSED, CANCELLED
+	MaintenanceDepartment      *string    `db:"maintenance_department" json:"maintenance_department"`
+	MaintenanceWorkshop        *string    `db:"maintenance_workshop" json:"maintenance_workshop"`
+	MaintenanceLeaderID        *int64     `db:"maintenance_leader_id" json:"maintenance_leader_id"`
+	MaintenanceLeaderName      *string    `db:"maintenance_leader_name" json:"maintenance_leader_name"`
+	MaintenanceLeaderPhone     *string    `db:"maintenance_leader_phone" json:"maintenance_leader_phone"`
+	AcceptedAt                 *time.Time `db:"accepted_at" json:"accepted_at"`
+	MaintenanceParticipants    *string    `db:"maintenance_participants" json:"maintenance_participants"`
+	WorkshopSupport            *string    `db:"workshop_support" json:"workshop_support"`
+	FaultPhenomenon            *string    `db:"fault_phenomenon" json:"fault_phenomenon"`
+	FaultCause                 *string    `db:"fault_cause" json:"fault_cause"`
+	HandlingMethod             *string    `db:"handling_method" json:"handling_method"`
+	MaintenanceResult          *string    `db:"maintenance_result" json:"maintenance_result"`
+	FaultCategory              *string    `db:"fault_category" json:"fault_category"`
+	PersonnelEvacuated         bool       `db:"personnel_evacuated" json:"personnel_evacuated"`
+	MaterialsChecked           bool       `db:"materials_checked" json:"materials_checked"`
+	TemporaryFacilitiesRemoved bool       `db:"temporary_facilities_removed" json:"temporary_facilities_removed"`
+	SiteCleaned                bool       `db:"site_cleaned" json:"site_cleaned"`
+	TrialRun                   bool       `db:"trial_run" json:"trial_run"`
+	Delivered                  bool       `db:"delivered" json:"delivered"`
+	LeaderSignature            *string    `db:"leader_signature" json:"leader_signature"`
+	FinishedAt                 *time.Time `db:"finished_at" json:"finished_at"`
+	AcceptanceResult           *string    `db:"acceptance_result" json:"acceptance_result"`
+	ServiceQuality             *string    `db:"service_quality" json:"service_quality"`
+	AcceptorID                 *int64     `db:"acceptor_id" json:"acceptor_id"`
+	AcceptorSignature          *string    `db:"acceptor_signature" json:"acceptor_signature"`
+	VerifiedAt                 *time.Time `db:"verified_at" json:"verified_at"`
+	CancelReason               *string    `db:"cancel_reason" json:"cancel_reason"`
+	CancelledAt                *time.Time `db:"cancelled_at" json:"cancelled_at"`
+	CreatedAt                  time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt                  time.Time  `db:"updated_at" json:"updated_at"`
+	Version                    int64      `db:"version" json:"version"`
+}
+
+const TableRepairOrder = "repair_order"
+const ColsRepairOrder = `"id", "order_no", "sub_item_no", "sub_item_name", "equipment_no", "equipment_name", "organization_id", "organization_name", "reporter_id", "reporter_name", "reporter_phone", "report_department", "reported_at", "fault_description", "risk_control", "status", "maintenance_department", "maintenance_workshop", "maintenance_leader_id", "maintenance_leader_name", "maintenance_leader_phone", "accepted_at", "maintenance_participants", "workshop_support", "fault_phenomenon", "fault_cause", "handling_method", "maintenance_result", "fault_category", "personnel_evacuated", "materials_checked", "temporary_facilities_removed", "site_cleaned", "trial_run", "delivered", "leader_signature", "finished_at", "acceptance_result", "service_quality", "acceptor_id", "acceptor_signature", "verified_at", "cancel_reason", "cancelled_at", "created_at", "updated_at", "version"`
+
+// RepairReportImage ↔ 表 `repair_report_image`（全局）：报修图片。
+type RepairReportImage struct {
+	RepairID  int64  `db:"repair_id" json:"repair_id"`
+	FileID    string `db:"file_id" json:"file_id"`
+	SortOrder int64  `db:"sort_order" json:"sort_order"`
+}
+
+const TableRepairReportImage = "repair_report_image"
+const ColsRepairReportImage = `"repair_id", "file_id", "sort_order"`
+
+// RepairCompletionImage ↔ 表 `repair_completion_image`（全局）：完工图片。
+type RepairCompletionImage struct {
+	RepairID  int64  `db:"repair_id" json:"repair_id"`
+	FileID    string `db:"file_id" json:"file_id"`
+	SortOrder int64  `db:"sort_order" json:"sort_order"`
+}
+
+const TableRepairCompletionImage = "repair_completion_image"
+const ColsRepairCompletionImage = `"repair_id", "file_id", "sort_order"`
+
 // ProjectScopedTables 是带 project_id 的项目域业务表（对应 PROJECT_SCOPED_MODELS）。
 var ProjectScopedTables = []string{
 	"excel_export_job",

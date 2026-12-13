@@ -2,6 +2,7 @@ import { h, type Component as VueComponent } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NIcon, type MenuOption } from 'naive-ui'
 import {
+  BuildOutline,
   CalendarOutline,
   CartOutline,
   DocumentTextOutline,
@@ -118,6 +119,20 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
       // 工作管理：一行一个任务（标签筛选 + 图片），读取开放、写操作在页面内按 work:write 隐藏。
       key: 'work',
       build: () => link('工作管理', 'work-tasks', CalendarOutline),
+    },
+    {
+      // 检修作业：报修 / 接单 / 统计三个页面；子项都在页面内按 repair 权限再过滤。
+      key: 'repair',
+      build: () => ({
+        label: '检修作业',
+        key: 'repair-group',
+        icon: renderIcon(BuildOutline),
+        children: [
+          link('报修', 'repair-report'),
+          link('接单', 'repair-accept'),
+          link('统计', 'repair-stats'),
+        ],
+      }),
     },
   ]
 

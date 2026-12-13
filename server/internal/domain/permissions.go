@@ -27,16 +27,23 @@ const (
 	PermLiteRead       Permission = 1 << 13 // 二级库 Lite 查看
 	PermLiteWrite      Permission = 1 << 14 // 二级库 Lite 导入
 	PermHuaxingWrite   Permission = 1 << 15 // 华星总库存导入
+	// 检修作业：范围（自己 / 全局）× 动作（只读 / 可编辑）拆成 4 位。
+	PermRepairRead     Permission = 1 << 16 // 检修作业：查看自己提交的报修
+	PermRepairWrite    Permission = 1 << 17 // 检修作业：报修登记、编辑 / 撤销自己提交的报修
+	PermRepairReadAll  Permission = 1 << 18 // 检修作业：查看全部报修与统计
+	PermRepairWriteAll Permission = 1 << 19 // 检修作业：接单、处理、验收与编辑全部报修
 )
 
 // AllPermissions 全部权限位（系统管理 + 各功能读写；不包含退役的位 6）。
 const AllPermissions = PermSystemAdmin | PermWarehouseRead | PermWarehouseWrite |
 	PermPurchaseRead | PermPurchaseWrite | PermHuaxingRead | PermHuaxingWrite |
 	PermLedgerRead | PermLedgerWrite | PermHazardRead | PermHazardWrite |
-	PermWorkRead | PermWorkWrite | PermLiteRead | PermLiteWrite
+	PermWorkRead | PermWorkWrite | PermLiteRead | PermLiteWrite |
+	PermRepairRead | PermRepairWrite | PermRepairReadAll | PermRepairWriteAll
 
 // DefaultRegistrationPermissions 默认用户权限（可在高级设置里改）：
 // 二级库 Lite 只读 + 申购只读（含物料编码库）+ 华星总库存只读。
+// 检修作业权限不默认授予：报修 / 接单按人分配，避免新注册用户直接看到车间工单。
 const DefaultRegistrationPermissions = PermLiteRead | PermPurchaseRead | PermHuaxingRead
 
 // PermissionDef 权限目录项（用户管理界面的可勾选项，bit 为位图里的数值）。
@@ -46,25 +53,32 @@ type PermissionDef struct {
 	Action string     `json:"action"`
 	Label  string     `json:"label"`
 	Bit    Permission `json:"bit"`
+	// Implies 是勾选本位时自动附带的其他权限键（可传递展开）。
+	// 普通模块的「写包含读」、检修作业的「全局包含自己」都由它声明。
+	Implies []string `json:"implies"`
 }
 
 // PermissionCatalog 全部权限位（顺序即用户管理界面的展示顺序）。
 var PermissionCatalog = []PermissionDef{
-	{"system:admin", "system", "admin", "系统管理（用户 / 项目 / 高级设置 / 附件 / 分享链接）", PermSystemAdmin},
-	{"warehouse:read", "warehouse", "read", "二级库 Pro 与出入库查看", PermWarehouseRead},
-	{"warehouse:write", "warehouse", "write", "二级库 Pro 出入库与库存调整", PermWarehouseWrite},
-	{"lite:read", "lite", "read", "二级库 Lite 查看", PermLiteRead},
-	{"lite:write", "lite", "write", "二级库 Lite 导入", PermLiteWrite},
-	{"purchase:read", "purchase", "read", "申购计划 / 申购记录 / 物料编码库查看", PermPurchaseRead},
-	{"purchase:write", "purchase", "write", "申购计划 / 申购记录 / 物料编码库编辑", PermPurchaseWrite},
-	{"huaxing:read", "huaxing", "read", "华星总库存查看", PermHuaxingRead},
-	{"huaxing:write", "huaxing", "write", "华星总库存导入", PermHuaxingWrite},
-	{"ledger:read", "ledger", "read", "台账查看", PermLedgerRead},
-	{"ledger:write", "ledger", "write", "台账编辑", PermLedgerWrite},
-	{"hazard:read", "hazard", "read", "隐患查看", PermHazardRead},
-	{"hazard:write", "hazard", "write", "隐患上报与整改", PermHazardWrite},
-	{"work:read", "work", "read", "工作管理查看", PermWorkRead},
-	{"work:write", "work", "write", "工作管理编辑", PermWorkWrite},
+	{"system:admin", "system", "admin", "系统管理（用户 / 项目 / 高级设置 / 附件 / 分享链接）", PermSystemAdmin, nil},
+	{"warehouse:read", "warehouse", "read", "二级库 Pro 与出入库查看", PermWarehouseRead, nil},
+	{"warehouse:write", "warehouse", "write", "二级库 Pro 出入库与库存调整", PermWarehouseWrite, []string{"warehouse:read"}},
+	{"lite:read", "lite", "read", "二级库 Lite 查看", PermLiteRead, nil},
+	{"lite:write", "lite", "write", "二级库 Lite 导入", PermLiteWrite, []string{"lite:read"}},
+	{"purchase:read", "purchase", "read", "申购计划 / 申购记录 / 物料编码库查看", PermPurchaseRead, nil},
+	{"purchase:write", "purchase", "write", "申购计划 / 申购记录 / 物料编码库编辑", PermPurchaseWrite, []string{"purchase:read"}},
+	{"huaxing:read", "huaxing", "read", "华星总库存查看", PermHuaxingRead, nil},
+	{"huaxing:write", "huaxing", "write", "华星总库存导入", PermHuaxingWrite, []string{"huaxing:read"}},
+	{"ledger:read", "ledger", "read", "台账查看", PermLedgerRead, nil},
+	{"ledger:write", "ledger", "write", "台账编辑", PermLedgerWrite, []string{"ledger:read"}},
+	{"hazard:read", "hazard", "read", "隐患查看", PermHazardRead, nil},
+	{"hazard:write", "hazard", "write", "隐患上报与整改", PermHazardWrite, []string{"hazard:read"}},
+	{"work:read", "work", "read", "工作管理查看", PermWorkRead, nil},
+	{"work:write", "work", "write", "工作管理编辑", PermWorkWrite, []string{"work:read"}},
+	{"repair:read", "repair", "read", "检修作业：查看自己提交的报修", PermRepairRead, nil},
+	{"repair:write", "repair", "write", "检修作业：报修登记、编辑 / 撤销自己的报修", PermRepairWrite, []string{"repair:read"}},
+	{"repair:read_all", "repair", "read_all", "检修作业：查看全部报修与统计", PermRepairReadAll, []string{"repair:read"}},
+	{"repair:write_all", "repair", "write_all", "检修作业：接单、处理、验收与编辑全部报修", PermRepairWriteAll, []string{"repair:read_all", "repair:write"}},
 }
 
 // PermissionForKey 权限键 → 权限位。
@@ -80,15 +94,22 @@ func PermissionForKey(key string) (Permission, bool) {
 // Has 位图是否包含某个权限位。
 func (p Permission) Has(perm Permission) bool { return p&perm == perm }
 
-// Normalize 归一化位图：丢掉未知位；写权限自动带上同模块的读权限（有写必然能看）。
+// Normalize 归一化位图：丢掉未知位；按目录的 Implies 做传递闭包（写包含读、全局包含自己）。
 func (p Permission) Normalize() Permission {
 	p &= AllPermissions
-	for _, def := range PermissionCatalog {
-		if def.Action != "write" || !p.Has(def.Bit) {
-			continue
-		}
-		if read, ok := PermissionForKey(def.Module + ":read"); ok {
-			p |= read
+	for changed := true; changed; {
+		changed = false
+		for _, def := range PermissionCatalog {
+			if !p.Has(def.Bit) {
+				continue
+			}
+			for _, key := range def.Implies {
+				implied, ok := PermissionForKey(key)
+				if ok && !p.Has(implied) {
+					p |= implied
+					changed = true
+				}
+			}
 		}
 	}
 	return p

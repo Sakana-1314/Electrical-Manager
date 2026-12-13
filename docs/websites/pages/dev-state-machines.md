@@ -14,7 +14,8 @@ flowchart LR
   { id: 't1', title: '库存流水与冲销' },
   { id: 't2', title: '异步任务与推送' },
   { id: 't3', title: '小程序与分享' },
-  { id: 't4', title: '隐患整改闭环' }
+  { id: 't4', title: '隐患整改闭环' },
+  { id: 't5', title: '检修作业闭环' }
 ]">
 
 <TabsContent id="t0">
@@ -23,7 +24,7 @@ flowchart LR
 
 | 枚举 | 取值（代码/API 层） | 数据库存储 | 说明 |
 | --- | --- | --- | --- |
-| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read`、`ledger:read|write`、`hazard:read|write`、`work:read|write` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限 |
+| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read|write`、`ledger:read|write`、`hazard:read|write`、`work:read|write`、`repair:read|write|read_all|write_all` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断；权限目录的 `implies` 声明包含关系（写包含读、`repair:read_all` 包含 `repair:read`、`repair:write_all` 包含 `repair:read_all + repair:write`）；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限 |
 | `OperationType` | `INBOUND` / `OUTBOUND` | ENUM 同名 | 流水类型 |
 | `SourceType` | `MANUAL` / `MINI_PROGRAM` / `REVERSAL` / `INITIALIZATION` | ENUM 同名 | 来源类型；**无** `PURCHASE_RECEIPT` |
 | `PurchasePlanStatus` | `正常` / `暂不申购` / `已归档` | ENUM `NORMAL` / `DEFERRED` / `ARCHIVED` | DB 存枚举名，API 返回中文值 |
@@ -420,6 +421,31 @@ stateDiagram-v2
         展示列包含该类型不支持的列会被拒绝；非创建者且无系统管理权限的修改或撤回被拒绝
     end note
 ```
+
+### 检修任务单状态
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> 待接单 : 报修登记（生成任务单号）
+    待接单 --> 维修中 : 接单（repair:write_all，写入检修负责人与接修时间）
+    待接单 --> 已取消 : 撤销（报修人本人或 repair:write_all，原因必填）
+    维修中 --> 待验收 : 完成检修（处理办法必填，完成时间默认当前）
+    待验收 --> 已关闭 : 报修人验收（验收结果必填，写入验收人与验收时间）
+```
+
+与隐患不同，检修任务单的服务端**强制状态流转**：接单只接受「待接单」、完成只接受「维修中」、验收只接受「待验收」、撤销只接受「待接单」，非法流转返回 409 `INVALID_STATUS_TRANSITION`。所有动作都带 `version` 乐观锁（`VERSION_CONFLICT`）。
+
+| 动作 | 接口 | 权限 | 写入 |
+| --- | --- | --- | --- |
+| 报修登记 | `POST /repairs` | `repair:write` | 任务单号（报修时间 `yyyymmddHHMMSS`，撞号顺延一秒）、报修人姓名 / 部门快照、状态「待接单」 |
+| 编辑报修 | `PATCH /repairs/{id}` | 本人 + `repair:write`（仅待接单）或 `repair:write_all` | 报修字段 / 报修图片；检修字段只有 `write_all` 能改 |
+| 接单 | `POST /repairs/{id}/accept` | `repair:write_all` | 状态「维修中」、检修负责人 = 当前用户、接修时间 = 当前时间、检修部门默认当前用户所属组织 |
+| 完成检修 | `POST /repairs/{id}/complete` | `repair:write_all` | 状态「待验收」、处理办法（必填）、完成时间（默认当前）、六项安全确认、完工图片 |
+| 验收 | `POST /repairs/{id}/verify` | 本人 + `repair:write` 或 `repair:write_all` | 状态「已关闭」、验收结果（必填）、验收人、验收时间 |
+| 撤销 | `POST /repairs/{id}/cancel` | 本人 + `repair:write` 或 `repair:write_all` | 状态「已取消」、撤销原因（必填）、撤销时间 |
+
+查看范围同样由权限决定：无 `repair:read_all` 时列表强制只返回 `reporter_id = 当前用户` 的单据，详情按「本人或全局」判定；任务单不做物理删除。统计页的「本月报修 / 本月关闭」按上海时区自然月统计。
 
 </TabsContent>
 

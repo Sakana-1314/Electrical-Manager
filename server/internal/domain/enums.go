@@ -74,6 +74,24 @@ const (
 var HazardStatus = newEnum("PENDING", "待整改", "BLOCKED", "整改受阻", "DONE", "已整改")
 var HazardLevel = newEnum("GENERAL", "一般隐患", "MAJOR", "重大隐患")
 
+// ---- 检修作业 ----
+// 任务单状态：报修 →（接单）维修中 →（完成）待验收 →（报修人验收）已关闭；待接单可直接撤销。
+const (
+	RepairStatusPending           = "待接单"
+	RepairStatusProcessing        = "维修中"
+	RepairStatusPendingAcceptance = "待验收"
+	RepairStatusClosed            = "已关闭"
+	RepairStatusCancelled         = "已取消"
+)
+
+var RepairStatus = newEnum(
+	"PENDING", "待接单",
+	"PROCESSING", "维修中",
+	"PENDING_ACCEPTANCE", "待验收",
+	"CLOSED", "已关闭",
+	"CANCELLED", "已取消",
+)
+
 // ---- 出入库 ----
 const (
 	OperationInbound  = "INBOUND"

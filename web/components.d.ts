@@ -87,6 +87,8 @@ declare module 'vue' {
     PurchaseRecordDetailModal: typeof import('./src/components/PurchaseRecordDetailModal.vue')['default']
     PurchaseRecordHistoryDialog: typeof import('./src/components/PurchaseRecordHistoryDialog.vue')['default']
     QuantityInput: typeof import('./src/components/QuantityInput.vue')['default']
+    RepairFormModal: typeof import('./src/components/RepairFormModal.vue')['default']
+    RepairHandleModal: typeof import('./src/components/RepairHandleModal.vue')['default']
     ReverseOperationDialog: typeof import('./src/components/ReverseOperationDialog.vue')['default']
     RouteProgress: typeof import('./src/components/RouteProgress.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']

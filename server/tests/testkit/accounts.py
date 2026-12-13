@@ -7,7 +7,9 @@ from uuid import uuid4
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from tests.testkit.enums import DEFAULT_PERMISSION_KEYS, permission_bits
-from tests.testkit.models import User
+from sqlalchemy import select
+
+from tests.testkit.models import Organization, User
 
 
 async def grant_permissions(
@@ -37,12 +39,19 @@ async def create_mini_program_user(
     permissions: tuple[str, ...] = DEFAULT_PERMISSION_KEYS,
 ) -> int:
     """直接造一个小程序来源的统一用户（跳过微信登录链路）并写权限位，返回用户 id。"""
+    organization_id = await session.scalar(select(Organization.id).order_by(Organization.id))
+    if organization_id is None:
+        organization = Organization(name="游客", sort_order=0, is_default=True)
+        session.add(organization)
+        await session.flush()
+        organization_id = organization.id
     user = User(
         username=f"wx_test_{uuid4().hex[:12]}",
         password_hash="",
         api_token_hash="",
         display_name=display_name,
         department_name="华星检修维护部电气车间",
+        organization_id=organization_id,
         wechat_openid=f"openid-test-{uuid4().hex[:12]}",
         permissions=permission_bits(*permissions),
     )

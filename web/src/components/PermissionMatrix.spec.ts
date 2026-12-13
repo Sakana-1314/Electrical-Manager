@@ -8,19 +8,80 @@ function lastEmit(wrapper: ReturnType<typeof mountMatrix>): string[] {
 }
 import PermissionMatrix from './PermissionMatrix.vue'
 
-/** 权限位目录的测试替身：与后端 PermissionCatalog 同结构（key / module / action / label / bit）。 */
+/** 权限位目录的测试替身：与后端 PermissionCatalog 同结构（key / module / action / label / bit / implies）。 */
 const OPTIONS = [
-  { key: 'system:admin', module: 'system', action: 'admin', label: '系统管理', bit: 1 },
-  { key: 'warehouse:read', module: 'warehouse', action: 'read', label: '二级库 Pro 查看', bit: 2 },
+  {
+    key: 'system:admin',
+    module: 'system',
+    action: 'admin',
+    label: '系统管理',
+    bit: 1,
+    implies: [],
+  },
+  {
+    key: 'warehouse:read',
+    module: 'warehouse',
+    action: 'read',
+    label: '二级库 Pro 查看',
+    bit: 2,
+    implies: [],
+  },
   {
     key: 'warehouse:write',
     module: 'warehouse',
     action: 'write',
     label: '二级库 Pro 读写',
     bit: 4,
+    implies: ['warehouse:read'],
   },
-  { key: 'lite:read', module: 'lite', action: 'read', label: '二级库 Lite 查看', bit: 8192 },
-  { key: 'lite:write', module: 'lite', action: 'write', label: '二级库 Lite 导入', bit: 16384 },
+  {
+    key: 'lite:read',
+    module: 'lite',
+    action: 'read',
+    label: '二级库 Lite 查看',
+    bit: 8192,
+    implies: [],
+  },
+  {
+    key: 'lite:write',
+    module: 'lite',
+    action: 'write',
+    label: '二级库 Lite 导入',
+    bit: 16384,
+    implies: ['lite:read'],
+  },
+  {
+    key: 'repair:read',
+    module: 'repair',
+    action: 'read',
+    label: '检修只看自己',
+    bit: 65536,
+    implies: [],
+  },
+  {
+    key: 'repair:write',
+    module: 'repair',
+    action: 'write',
+    label: '检修编辑自己',
+    bit: 131072,
+    implies: ['repair:read'],
+  },
+  {
+    key: 'repair:read_all',
+    module: 'repair',
+    action: 'read_all',
+    label: '检修查看全部',
+    bit: 262144,
+    implies: ['repair:read'],
+  },
+  {
+    key: 'repair:write_all',
+    module: 'repair',
+    action: 'write_all',
+    label: '检修维护全部',
+    bit: 524288,
+    implies: ['repair:read_all', 'repair:write'],
+  },
 ]
 
 function mountMatrix(modelValue: string[] = []) {
@@ -31,15 +92,48 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
   it('按模块分组渲染，系统管理排在最前，模块名用 Pro / Lite', () => {
     const wrapper = mountMatrix()
     const names = wrapper.findAll('.matrix-card-name').map((node) => node.text())
-    expect(names).toEqual(['系统管理', '二级库 Pro', '二级库 Lite'])
+    expect(names).toEqual(['系统管理', '二级库 Pro', '二级库 Lite', '检修作业'])
   })
 
-  it('导入型写权限显示「导入」，普通写权限显示「读写」', () => {
+  it('导入型写权限显示「导入」，普通写权限显示「读写」，检修作业按范围显示', () => {
     const wrapper = mountMatrix()
     const pills = wrapper
       .findAll('.matrix-pill')
       .map((node) => node.text().replace(/[+✓]/g, '').trim())
-    expect(pills).toEqual(['可管理', '查看', '读写', '查看', '导入'])
+    expect(pills).toEqual([
+      '可管理',
+      '查看',
+      '读写',
+      '查看',
+      '导入',
+      '只看自己',
+      '编辑自己',
+      '查看全部',
+      '维护全部',
+    ])
+  })
+
+  it('检修作业：维护全部传递带上查看全部 / 编辑自己 / 只看自己', async () => {
+    const wrapper = mountMatrix()
+    const writeAll = wrapper.findAll('.matrix-pill')[8]!
+    await writeAll.trigger('click')
+    expect(lastEmit(wrapper)).toEqual([
+      'repair:write_all',
+      'repair:read_all',
+      'repair:write',
+      'repair:read',
+    ])
+  })
+
+  it('检修作业：取消「只看自己」会一并取消依赖它的范围权限', async () => {
+    const wrapper = mountMatrix([
+      'repair:read',
+      'repair:write',
+      'repair:read_all',
+      'repair:write_all',
+    ])
+    await wrapper.findAll('.matrix-pill')[5]!.trigger('click')
+    expect(lastEmit(wrapper)).toEqual([])
   })
 
   it('勾选写权限自动补上同模块查看，取消查看同时取消写', async () => {
@@ -75,7 +169,7 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
 
   it('顶部统计已选项数，选中模块显示命中数量', () => {
     const wrapper = mountMatrix(['lite:read', 'lite:write'])
-    expect(wrapper.find('.matrix-summary').text()).toContain('已选 2 / 5 项')
+    expect(wrapper.find('.matrix-summary').text()).toContain('已选 2 / 9 项')
     expect(wrapper.findAll('.matrix-card')[2]!.text()).toContain('2/2')
   })
 })

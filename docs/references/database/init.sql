@@ -88,6 +88,14 @@ EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
 
+-- 检修任务单状态：待接单 → 维修中 → 待验收 → 已关闭；待接单可直接撤销。
+DO $$
+BEGIN
+  CREATE TYPE repairstatus AS ENUM ('PENDING', 'PROCESSING', 'PENDING_ACCEPTANCE', 'CLOSED', 'CANCELLED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$$;
+
 -- 项目（申购业务的隔离维度）：只有申购相关表带 project_id，同一时刻只处理当前项目下的申购数据。
 -- 项目只对外显示名称，标识用自增 id（申购接口的 ?project_id= 只用于申购数据，不外显编码）；仓库、隐患、台账、工作管理为全局数据。
 -- is_default 标记唯一的默认项目：小程序 / MCP 未指定项目时用它兜底。
@@ -970,6 +978,101 @@ CREATE INDEX IF NOT EXISTS ix_work_task_image_file_id ON work_task_image (file_i
 -- 工作任务默认按开始时间排序，分页按创建时间倒序兜底。
 CREATE INDEX IF NOT EXISTS ix_work_task_created ON work_task (created_at DESC, id DESC);
 
+-- 检修作业：日常检修记录台账（全局表，字段与车间《日常检修记录台账》模板逐列对应）。
+-- 任务单号 = 报修时间 yyyymmddHHMMSS（服务端生成、唯一）；报修单位是组织架构节点 + 名称快照。
+-- 报修人 / 检修负责人 / 验收人保存姓名快照，并保留可空的用户外键（删除用户时置空，历史台账不丢）。
+CREATE TABLE IF NOT EXISTS repair_order (
+  id BIGSERIAL NOT NULL,
+  order_no VARCHAR(32) NOT NULL,
+  sub_item_no VARCHAR(64) NULL,
+  sub_item_name VARCHAR(128) NULL,
+  equipment_no VARCHAR(64) NULL,
+  equipment_name VARCHAR(128) NOT NULL,
+  organization_id BIGINT NOT NULL,
+  organization_name VARCHAR(128) NOT NULL,
+  reporter_id BIGINT NULL,
+  reporter_name VARCHAR(128) NOT NULL,
+  reporter_phone VARCHAR(32) NULL,
+  report_department VARCHAR(128) NULL,
+  reported_at TIMESTAMP WITHOUT TIME ZONE NOT NULL,
+  fault_description TEXT NOT NULL,
+  risk_control TEXT NULL,
+  status repairstatus NOT NULL,
+  maintenance_department VARCHAR(128) NULL,
+  maintenance_workshop VARCHAR(128) NULL,
+  maintenance_leader_id BIGINT NULL,
+  maintenance_leader_name VARCHAR(128) NULL,
+  maintenance_leader_phone VARCHAR(32) NULL,
+  accepted_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  maintenance_participants VARCHAR(500) NULL,
+  workshop_support VARCHAR(500) NULL,
+  fault_phenomenon TEXT NULL,
+  fault_cause TEXT NULL,
+  handling_method TEXT NULL,
+  maintenance_result VARCHAR(500) NULL,
+  fault_category VARCHAR(64) NULL,
+  personnel_evacuated BOOLEAN NOT NULL DEFAULT FALSE,
+  materials_checked BOOLEAN NOT NULL DEFAULT FALSE,
+  temporary_facilities_removed BOOLEAN NOT NULL DEFAULT FALSE,
+  site_cleaned BOOLEAN NOT NULL DEFAULT FALSE,
+  trial_run BOOLEAN NOT NULL DEFAULT FALSE,
+  delivered BOOLEAN NOT NULL DEFAULT FALSE,
+  leader_signature VARCHAR(128) NULL,
+  finished_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  acceptance_result VARCHAR(128) NULL,
+  service_quality VARCHAR(64) NULL,
+  acceptor_id BIGINT NULL,
+  acceptor_signature VARCHAR(128) NULL,
+  verified_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  cancel_reason VARCHAR(255) NULL,
+  cancelled_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  version INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT pk_repair_order PRIMARY KEY (id),
+  CONSTRAINT uq_repair_order_order_no UNIQUE (order_no),
+  CONSTRAINT fk_repair_order_organization_id_organization
+    FOREIGN KEY (organization_id) REFERENCES organization (id),
+  CONSTRAINT fk_repair_order_reporter_id_user
+    FOREIGN KEY (reporter_id) REFERENCES app_user (id) ON DELETE SET NULL,
+  CONSTRAINT fk_repair_order_maintenance_leader_id_user
+    FOREIGN KEY (maintenance_leader_id) REFERENCES app_user (id) ON DELETE SET NULL,
+  CONSTRAINT fk_repair_order_acceptor_id_user
+    FOREIGN KEY (acceptor_id) REFERENCES app_user (id) ON DELETE SET NULL
+);
+
+-- 待接单队列按报修时间正序取（最早报修优先）；统计页按报修时间倒序分页。
+CREATE INDEX IF NOT EXISTS ix_repair_order_status_reported ON repair_order (status, reported_at);
+CREATE INDEX IF NOT EXISTS ix_repair_order_reported_at ON repair_order (reported_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_repair_order_organization_id ON repair_order (organization_id);
+CREATE INDEX IF NOT EXISTS ix_repair_order_reporter_id ON repair_order (reporter_id);
+
+CREATE TABLE IF NOT EXISTS repair_report_image (
+  repair_id BIGINT NOT NULL,
+  file_id VARCHAR(36) NOT NULL,
+  sort_order SMALLINT NOT NULL DEFAULT 0,
+  CONSTRAINT pk_repair_report_image PRIMARY KEY (repair_id, file_id),
+  CONSTRAINT fk_repair_report_image_repair_id_repair_order
+    FOREIGN KEY (repair_id) REFERENCES repair_order (id) ON DELETE CASCADE,
+  CONSTRAINT fk_repair_report_image_file_id_file_object
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
+);
+
+CREATE TABLE IF NOT EXISTS repair_completion_image (
+  repair_id BIGINT NOT NULL,
+  file_id VARCHAR(36) NOT NULL,
+  sort_order SMALLINT NOT NULL DEFAULT 0,
+  CONSTRAINT pk_repair_completion_image PRIMARY KEY (repair_id, file_id),
+  CONSTRAINT fk_repair_completion_image_repair_id_repair_order
+    FOREIGN KEY (repair_id) REFERENCES repair_order (id) ON DELETE CASCADE,
+  CONSTRAINT fk_repair_completion_image_file_id_file_object
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
+);
+
+-- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 repair_id 开头用不上）。
+CREATE INDEX IF NOT EXISTS ix_repair_report_image_file_id ON repair_report_image (file_id);
+CREATE INDEX IF NOT EXISTS ix_repair_completion_image_file_id ON repair_completion_image (file_id);
+
 -- 默认项目（未指定项目的申购数据与后台任务归它）。重复导入不改变已有项目的启用状态。
 INSERT INTO project (name, enabled, is_default, remark)
 VALUES ('华星现有项目', TRUE, TRUE, '系统初始项目')
@@ -1633,3 +1736,60 @@ COMMENT ON TABLE work_task_image IS '任务图片关联';
 COMMENT ON COLUMN work_task_image."task_id" IS '任务（与 `file_id` 组合主键）';
 COMMENT ON COLUMN work_task_image."file_id" IS '图片对象';
 COMMENT ON COLUMN work_task_image."sort_order" IS '展示顺序（按上传顺序，每个任务最多 9 张）';
+
+COMMENT ON TABLE repair_order IS '检修作业：日常检修记录台账（全局表，字段与车间模板逐列对应）';
+COMMENT ON COLUMN repair_order."id" IS '主键';
+COMMENT ON COLUMN repair_order."order_no" IS '任务单号：报修时间 yyyymmddHHMMSS，唯一';
+COMMENT ON COLUMN repair_order."sub_item_no" IS '子项号';
+COMMENT ON COLUMN repair_order."sub_item_name" IS '子项名称';
+COMMENT ON COLUMN repair_order."equipment_no" IS '设备位号';
+COMMENT ON COLUMN repair_order."equipment_name" IS '设备名称';
+COMMENT ON COLUMN repair_order."organization_id" IS '报修车间（组织架构节点）';
+COMMENT ON COLUMN repair_order."organization_name" IS '报修车间名称快照（组织改名后历史单据不变）';
+COMMENT ON COLUMN repair_order."reporter_id" IS '报修人用户（删除用户时置空，姓名快照保留）';
+COMMENT ON COLUMN repair_order."reporter_name" IS '报修人姓名快照（登录用户提交时自动带出）';
+COMMENT ON COLUMN repair_order."reporter_phone" IS '报修人电话';
+COMMENT ON COLUMN repair_order."report_department" IS '报送部门（自由文本，默认同报修车间）';
+COMMENT ON COLUMN repair_order."reported_at" IS '报修日期 + 报修时间（默认当前，可回填）';
+COMMENT ON COLUMN repair_order."fault_description" IS '故障描述（报修人填写）';
+COMMENT ON COLUMN repair_order."risk_control" IS '风险源及控制措施';
+COMMENT ON COLUMN repair_order."status" IS '任务单状态（DB 存枚举名：PENDING / PROCESSING / PENDING_ACCEPTANCE / CLOSED / CANCELLED）';
+COMMENT ON COLUMN repair_order."maintenance_department" IS '检修部门（接单时默认接单人所属组织名称，可改）';
+COMMENT ON COLUMN repair_order."maintenance_workshop" IS '检修车间';
+COMMENT ON COLUMN repair_order."maintenance_leader_id" IS '检修负责人用户（接单人；删除用户时置空）';
+COMMENT ON COLUMN repair_order."maintenance_leader_name" IS '检修负责人姓名快照（接单时自动写入）';
+COMMENT ON COLUMN repair_order."maintenance_leader_phone" IS '检修负责人电话';
+COMMENT ON COLUMN repair_order."accepted_at" IS '接修时间（接单动作写入）';
+COMMENT ON COLUMN repair_order."maintenance_participants" IS '参与维修人员（文本，可多人）';
+COMMENT ON COLUMN repair_order."workshop_support" IS '车间配合人员（文本）';
+COMMENT ON COLUMN repair_order."fault_phenomenon" IS '故障现象（检修人员现场确认）';
+COMMENT ON COLUMN repair_order."fault_cause" IS '故障原因';
+COMMENT ON COLUMN repair_order."handling_method" IS '处理办法（完成检修时必填）';
+COMMENT ON COLUMN repair_order."maintenance_result" IS '检修结果';
+COMMENT ON COLUMN repair_order."fault_category" IS '故障分类（自由文本）';
+COMMENT ON COLUMN repair_order."personnel_evacuated" IS '确认项：人员撤离';
+COMMENT ON COLUMN repair_order."materials_checked" IS '确认项：材料清点';
+COMMENT ON COLUMN repair_order."temporary_facilities_removed" IS '确认项：临时设施拆除';
+COMMENT ON COLUMN repair_order."site_cleaned" IS '确认项：清理现场';
+COMMENT ON COLUMN repair_order."trial_run" IS '确认项：试车';
+COMMENT ON COLUMN repair_order."delivered" IS '确认项：交付使用';
+COMMENT ON COLUMN repair_order."leader_signature" IS '检修负责人签字（文本）';
+COMMENT ON COLUMN repair_order."finished_at" IS '检修完成时间（完成检修时必填，默认当前）';
+COMMENT ON COLUMN repair_order."acceptance_result" IS '验收结果（报修人验收时必填）';
+COMMENT ON COLUMN repair_order."service_quality" IS '服务质量';
+COMMENT ON COLUMN repair_order."acceptor_id" IS '验收人用户（删除用户时置空）';
+COMMENT ON COLUMN repair_order."acceptor_signature" IS '验收人签字（文本，默认验收人姓名）';
+COMMENT ON COLUMN repair_order."verified_at" IS '验收时间（默认当前）';
+COMMENT ON COLUMN repair_order."cancel_reason" IS '撤销原因（撤销时必填）';
+COMMENT ON COLUMN repair_order."cancelled_at" IS '撤销时间';
+COMMENT ON COLUMN repair_order."created_at" IS '创建时间';
+COMMENT ON COLUMN repair_order."updated_at" IS '更新时间';
+COMMENT ON COLUMN repair_order."version" IS '乐观锁版本';
+COMMENT ON TABLE repair_report_image IS '检修报修图片关联';
+COMMENT ON COLUMN repair_report_image."repair_id" IS '任务单（与 `file_id` 组合主键）';
+COMMENT ON COLUMN repair_report_image."file_id" IS '图片对象';
+COMMENT ON COLUMN repair_report_image."sort_order" IS '展示顺序（每个任务最多 9 张）';
+COMMENT ON TABLE repair_completion_image IS '检修完工图片关联';
+COMMENT ON COLUMN repair_completion_image."repair_id" IS '任务单（与 `file_id` 组合主键）';
+COMMENT ON COLUMN repair_completion_image."file_id" IS '图片对象';
+COMMENT ON COLUMN repair_completion_image."sort_order" IS '展示顺序（每个任务最多 9 张）';

@@ -68,6 +68,17 @@ class Project(AuditColumns, Base):
     remark: Mapped[str | None] = mapped_column(String(500))
 
 
+class Organization(AuditColumns, Base):
+    __tablename__ = "organization"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    parent_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("organization.id"))
+    name: Mapped[str] = mapped_column(String(128))
+    sort_order: Mapped[int] = mapped_column(Integer, server_default="0")
+    is_default: Mapped[bool] = mapped_column(server_default="false")
+    remark: Mapped[str | None] = mapped_column(String(500))
+
+
 class User(AuditColumns, Base):
     __tablename__ = "app_user"
 
@@ -80,6 +91,7 @@ class User(AuditColumns, Base):
     api_token_enc: Mapped[str] = mapped_column(String(512), server_default="")
     display_name: Mapped[str] = mapped_column(String(128))
     department_name: Mapped[str] = mapped_column(String(128), server_default="")
+    organization_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("organization.id"))
     wechat_openid: Mapped[str | None] = mapped_column(String(128))
     permissions: Mapped[int] = mapped_column(BigInteger, server_default="0")
     last_used_at: Mapped[datetime | None]

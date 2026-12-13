@@ -18,6 +18,10 @@ const ALL_PERMISSIONS: Permission[] = [
   'hazard:write',
   'work:read',
   'work:write',
+  'repair:read',
+  'repair:write',
+  'repair:read_all',
+  'repair:write_all',
 ]
 
 const context = (overrides: Partial<MainMenuContext> = {}): MainMenuContext => ({
@@ -47,6 +51,7 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
       'hazard-group',
       'ledger-group',
       'work-tasks',
+      'repair-group',
     ])
   })
 
@@ -64,6 +69,7 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
       'procurement-group',
       'hazard-group',
       'ledger-group',
+      'repair-group',
     ])
     expect(topKeys(options)).not.toContain('work-tasks')
   })
