@@ -39981,6 +39981,7 @@ export interface operations {
                 keyword?: string | null;
                 date_from?: string | null;
                 date_to?: string | null;
+                mine?: boolean;
                 sort_asc?: boolean;
             };
             header?: never;

@@ -20,6 +20,8 @@ export interface RepairListQuery extends PagedQueryParams {
   keyword?: string
   date_from?: string
   date_to?: string
+  /** true：只看自己提交的报修（报修页固定传 true） */
+  mine?: boolean
   /** true：按报修时间正序（接单队列：最早报修优先） */
   sort_asc?: boolean
 }

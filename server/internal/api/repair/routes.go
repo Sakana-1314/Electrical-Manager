@@ -52,6 +52,7 @@ func listRepairs(c *web.Ctx) error {
 		Keyword:        p.QueryStr("keyword", "max=255"),
 		DateFrom:       p.QueryDate("date_from"),
 		DateTo:         p.QueryDate("date_to"),
+		Mine:           p.QueryBool("mine", false),
 		Ascending:      p.QueryBool("sort_asc", false),
 	}
 	if err := p.Err(); err != nil {

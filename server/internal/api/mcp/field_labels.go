@@ -26,6 +26,7 @@ var defaultParamLabels = map[string]string{
 	"project_id":      "申购项目 ID",
 	"organization_id": "组织 ID",
 	"repair_id":       "报修单 ID",
+	"mine":            "只看自己提交的",
 	"sort_asc":        "按报修时间正序",
 	"sort_by":         "排序字段",
 	"sort_order":      "排序方向",

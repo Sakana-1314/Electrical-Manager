@@ -126,7 +126,7 @@ web/src/
 | `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量（合并单位展示）/ 用途 / 备注 / 图片）、关键字与标签多选筛选（命中选中标签及其全部子孙标签）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注与图片、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
-| `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单（筛选 / 分页 / 列显隐与 URL 同步）；新建报修需要 `repair:write`，整行点击打开详情弹窗（接单 / 完成 / 验收 / 撤销按权限出现） |
+| `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗，整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
 | `/repairs/accept` | `repair-accept` | `views/repair/RepairAcceptView.vue` | `repair:read_all` | 检修作业 · 接单：全部待接单 / 维修中 / 待验收队列（默认待接单、报修时间正序）；`repair:write_all` 可行内接单并在详情里完成检修 |
 | `/repairs/stats` | `repair-stats` | `views/repair/RepairStatsView.vue` | `repair:read_all` | 检修作业 · 统计：待接单 / 维修中 / 待验收 / 本月报修 / 本月关闭概览 + 《日常检修记录台账》全量明细（模板列逐列对应 + 报修 / 完工图片，列显隐、日期 / 单位 / 状态 / 关键字筛选、行点击只读详情） |
 | `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
@@ -272,7 +272,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 36 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 37 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -320,13 +320,14 @@ web/src/
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注、图片；新增子标签时预填上级） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
 | `RepairFormModal.vue` | 报修登记 / 编辑弹窗（报修时间、报修车间、报送部门、子项 / 设备、故障描述、风险源、报修图片；报修单位默认当前用户所属组织，可改） | props：`show: boolean`、`repair?: Repair \| null`（默认 null，null 为新建）；emits：`update:show`、`saved` |
+| `RepairQuestionnaire.vue` | 移动端报修表单（问卷式）：必填问题按序号排列（设备 / 故障 / 车间 / 时间），选填信息折叠、现场照片上传，提交后自动刷新「我的报修记录」；与桌面弹窗共用 `useRepairReportForm` | props：`repair?: Repair \| null`（传入为编辑）；emits：`saved`、`cancel-edit` |
 | `RepairHandleModal.vue` | 检修任务单详情 / 处理弹窗（报修 / 检修 / 验收 / 撤销分段，按 `repair` 权限与当前状态出现接单、完成检修、确认验收、撤销、编辑报修入口；接单 / 完成 / 验收都带乐观锁） | props：`show: boolean`、`repairId?: number \| null`；emits：`update:show`、`saved`、`edit`（带当前单据回给报修页打开编辑弹窗） |
 ### Composable 清单
-`web/src/composables/` 下 10 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 11 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
-| `usePagedTable.ts` | 统一列表分页/加载/筛选/URL 同步：`load/query/changePage/changePageSize/resetFilters`，可选 `rollbackEmptyPage` 防空页回退、`paginated: false` 全量拉取、`urlSync` 把 page/page_size/筛选写回 URL（`preservedQueryKeys` 声明要原样保留的非筛选参数，如详情弹窗的 `detail`，从当前 `route.query` 实时读）；只采纳最后一次发起的请求（旧响应丢弃）；不传 `onError` 时在组件内默认弹出错误消息，并暴露 `error` 供页面区分「加载失败」与「确实为空」；keepAlive 重新激活时若 URL 带了与本地不同的筛选条件（工作台指标卡等直达）则按 URL 恢复并重查，`create` 视为一次性动作参数不算筛选 | `items`、`total`、`page`、`pageSize`、`loading`、`error`、`filters`、`pageSizeOptions`、`load`、`query`、`changePage`、`changePageSize`、`resetFilters`、`syncRoute` | 19 个列表页（仓库 5、申购 5、设置 5、隐患 3、台账 1） |
+| `usePagedTable.ts` | 统一列表分页/加载/筛选/URL 同步（仓库 / 申购 / 设置 / 隐患 / 台账 / 工作 / 检修各列表共用）：`load/query/changePage/changePageSize/resetFilters`，可选 `rollbackEmptyPage` 防空页回退、`paginated: false` 全量拉取、`urlSync` 把 page/page_size/筛选写回 URL（`preservedQueryKeys` 声明要原样保留的非筛选参数，如详情弹窗的 `detail`，从当前 `route.query` 实时读）；只采纳最后一次发起的请求（旧响应丢弃）；不传 `onError` 时在组件内默认弹出错误消息，并暴露 `error` 供页面区分「加载失败」与「确实为空」；keepAlive 重新激活时若 URL 带了与本地不同的筛选条件（工作台指标卡等直达）则按 URL 恢复并重查，`create` 视为一次性动作参数不算筛选 | `items`、`total`、`page`、`pageSize`、`loading`、`error`、`filters`、`pageSizeOptions`、`load`、`query`、`changePage`、`changePageSize`、`resetFilters`、`syncRoute` | 19 个列表页（仓库 5、申购 5、设置 5、隐患 3、台账 1） |
 | `useExportJob.ts` | 异步导出任务轮询：提交 → 轮询到 `SUCCEEDED`/`FAILED`（默认 1500ms 间隔），失败抛 `AppError` | `running`、`run(payload)` | `PurchaseRequestsView`、`PurchaseMaterialsView` |
 | `useImportJob.ts` | 异步导入任务轮询：同样的提交+轮询流程，带同步重入保护（重复提交抛 `IMPORT_IN_PROGRESS`），成功返回 `result` | `running`、`run(file)` | `HuaXingStockView`、`SecondaryWarehouseLiteView`、`MaterialCodeLibraryView` |
 | `useImportConfirm.ts` | 全量更新导入的确认弹窗：确认后立刻禁用按钮并切换进行中文案，防重复提交（`maskClosable/closeOnEsc` 均为 false），错误交给 `onError` | 返回 `confirmImport(options)` 函数 | 同上三个导入页面 |
@@ -335,6 +336,7 @@ web/src/
 | `useSubmitKey.ts` | 写表单的幂等键：一次「打开 → 保存成功」周期内复用同一个 `Idempotency-Key`，成功后 `reset()`；响应丢失后用户手动重试仍命中同一次提交，不会重复建档 | `key`、`current()`、`reset()` | 物资 / 隐患 / 台账 / 台账标签 / 工作任务 / 流水 / 申购计划 / 申购记录表单 |
 | `useShiftWheelHorizontalScroll.ts` | 在表格滚动容器上支持 Shift+滚轮横向滚动 | 无返回值（内部挂/卸 `wheel` 监听，`passive: false`） | 申购 3 个列表页 |
 | `useTableMode.ts` | 全局表格模式（表格模式 / 紧凑列表 / 舒适列表）：模块级 `ref`，所有 `DataTable` 共用；`setMode` 写 `localStorage` 的 `table.mode.v1`，不产生请求 | `mode`、`setMode` | 用户菜单「表格」子菜单、`components/data/DataTable.vue` |
+| `useRepairReportForm.ts` | 报修登记 / 编辑的表单状态与提交逻辑（桌面弹窗与移动端问卷共用）：组织树选项、必填校验、报修默认值（时间当前、单位本人组织）、幂等键、`apply(repair)` / `reset()` / `submit(repair, formRef)` | `form`、`rules`、`saving`、`organizationOptions`、`images`、`imagesUploading`、`submit`、`apply`、`reset` | `RepairFormModal`、`RepairQuestionnaire` |
 | `useAppTabs.ts` | 顶部标签页状态：标签按路由名去重、记录每页最后一次的完整地址（切回连筛选一起还原）；关闭 / 淘汰标签时切换实例代号强制重新挂载；标签列表存 sessionStorage（刷新与发版自愈后保留）；`isTabRoute` 排除登录 / 分享 / 404 与 `meta.noTab` 单据页 | `tabs`、`activeKey`、`useAppTabs()`、`trackRoute`、`activateTab`、`closeAppTab`、`isTabRoute` | `layouts/AppTabs.vue`、`layouts/AppLayout.vue` |
 
 
