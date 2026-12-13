@@ -143,4 +143,4 @@ async def test_push_channel_receives_matching_events(
         pass
     assert captured[-1].url.host == "oapi.dingtalk.com"
     body = json.loads(captured[-1].content)
-    assert "推送" in body["text"]["content"]
+    assert "推送" in body["markdown"]["text"]
