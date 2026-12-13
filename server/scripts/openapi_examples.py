@@ -1622,6 +1622,76 @@ def _build_schema_examples() -> dict[str, Any]:
             "version": 2,
         },
         "Page_WorkTaskRead_": _page(_WORK_TASK_ROWS),
+        # —— 检修作业（日常检修记录台账）——
+        "RepairRead": _REPAIR_ROWS[0],
+        "RepairCreate": {
+            "sub_item_no": "201",
+            "sub_item_name": "冶炼厂",
+            "equipment_no": "EQ-201-01",
+            "equipment_name": "还原炉电极加热系统",
+            "organization_id": 3,
+            "reporter_phone": "13800000000",
+            "report_department": "冶炼厂",
+            "reported_at": "2026-09-20T05:54:04+00:00",
+            "fault_description": "电极不受控制自动下落",
+            "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+            "report_image_ids": [_file_id(501)],
+        },
+        "RepairUpdate": {
+            "sub_item_no": "201",
+            "equipment_name": "还原炉电极加热系统",
+            "organization_id": 3,
+            "fault_description": "电极不受控制自动下落，已通知操作人员停机",
+            "report_image_ids": [_file_id(501)],
+            "version": 1,
+        },
+        "RepairAcceptRequest": {
+            "maintenance_department": "检修维护部",
+            "maintenance_workshop": "电气车间",
+            "maintenance_leader_phone": "13900000000",
+            "version": 1,
+        },
+        "RepairCompleteRequest": {
+            "maintenance_department": "检修维护部",
+            "maintenance_workshop": "电气车间",
+            "maintenance_leader_phone": "13900000000",
+            "maintenance_participants": "王强、赵磊",
+            "workshop_support": "张伟",
+            "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+            "fault_cause": "未按操作规程操作。",
+            "handling_method": "已告知操作人员，按规程操作。",
+            "maintenance_result": "检修完成，设备恢复正常",
+            "fault_category": "操作",
+            "personnel_evacuated": True,
+            "materials_checked": True,
+            "temporary_facilities_removed": True,
+            "site_cleaned": True,
+            "trial_run": True,
+            "delivered": True,
+            "leader_signature": "李成",
+            "finished_at": "2026-09-20T06:05:00+00:00",
+            "completion_image_ids": [_file_id(502)],
+            "version": 2,
+        },
+        "RepairVerifyRequest": {
+            "acceptance_result": "检修完成，验收合格",
+            "service_quality": "非常满意",
+            "acceptor_signature": "李成",
+            "verified_at": "2026-09-20T06:10:00+00:00",
+            "version": 3,
+        },
+        "RepairCancelRequest": {
+            "cancel_reason": "重复报修，已合并到其他任务单",
+            "version": 1,
+        },
+        "RepairStatsRead": {
+            "pending": 3,
+            "processing": 2,
+            "pending_acceptance": 1,
+            "month_closed": 12,
+            "month_reported": 18,
+        },
+        "Page_RepairRead_": _page(_REPAIR_ROWS),
         "AdvancedSettingsRead": {
             "mini_program_registration_enabled": True,
             "updated_at": _LATEST_STAMP,
@@ -2999,6 +3069,67 @@ def _work_task_rows() -> list[dict[str, Any]]:
 
 
 _WORK_TASK_ROWS = _work_task_rows()
+
+def _repair_rows() -> list[dict[str, Any]]:
+    """检修任务单示例：一单完整走过「待接单 → 维修中 → 待验收 → 已关闭」。"""
+    return [
+        {
+            "id": 1,
+            "order_no": "20260920135404",
+            "sub_item_no": "201",
+            "sub_item_name": "冶炼厂",
+            "equipment_no": "EQ-201-01",
+            "equipment_name": "还原炉电极加热系统",
+            "organization_id": 3,
+            "organization_name": "冶炼厂",
+            "reporter_id": 2,
+            "reporter_name": "李成",
+            "reporter_phone": "13800000000",
+            "report_department": "冶炼厂",
+            "reported_at": "2026-09-20T05:54:04+00:00",
+            "fault_description": "电极不受控制自动下落",
+            "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+            "status": "已关闭",
+            "maintenance_department": "检修维护部",
+            "maintenance_workshop": "电气车间",
+            "maintenance_leader_id": 4,
+            "maintenance_leader_name": "李成",
+            "maintenance_leader_phone": "13900000000",
+            "accepted_at": "2026-09-20T06:02:11+00:00",
+            "maintenance_participants": "王强、赵磊",
+            "workshop_support": "张伟",
+            "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+            "fault_cause": "未按操作规程操作。",
+            "handling_method": "已告知操作人员，按规程操作。",
+            "maintenance_result": "检修完成，设备恢复正常",
+            "fault_category": "操作",
+            "personnel_evacuated": True,
+            "materials_checked": True,
+            "temporary_facilities_removed": True,
+            "site_cleaned": True,
+            "trial_run": True,
+            "delivered": True,
+            "leader_signature": "李成",
+            "finished_at": "2026-09-20T06:05:00+00:00",
+            "acceptance_result": "检修完成，验收合格",
+            "service_quality": "非常满意",
+            "acceptor_id": 2,
+            "acceptor_signature": "李成",
+            "verified_at": "2026-09-20T06:10:00+00:00",
+            "cancel_reason": None,
+            "cancelled_at": None,
+            "report_images": [_file_row(501, "报修现场-电极.jpg", 512000)],
+            "completion_images": [_file_row(502, "检修完成-电极.jpg", 498000)],
+            "created_at": "2026-09-20T05:54:04+00:00",
+            "updated_at": "2026-09-20T06:10:00+00:00",
+            "version": 4,
+        }
+    ]
+
+
+_REPAIR_ROWS = _repair_rows()
+
+
 
 
 _SCHEMA_EXAMPLES: dict[str, Any] = _build_schema_examples()

@@ -32,6 +32,7 @@ const MODULE_LABELS: Record<string, string> = {
   ledger: '台账',
   hazard: '隐患',
   work: '工作管理',
+  repair: '检修作业',
 }
 /** 模块的一句话说明：告诉使用者这组权限能打开哪些页面。 */
 const MODULE_HINTS: Record<string, string> = {
@@ -44,9 +45,16 @@ const MODULE_HINTS: Record<string, string> = {
   ledger: '台账条目与标签',
   hazard: '隐患登记、整改与复查',
   work: '工作任务与图片',
+  repair: '报修、接单与统计（自己 / 全部两种范围）',
 }
-/** 权限胶囊文案：导入型写权限与普通读写区分开。 */
+/** 权限胶囊文案：导入型写权限、检修作业的范围权限单独区分。 */
 function actionLabel(item: PermissionRead): string {
+  if (item.module === 'repair') {
+    if (item.action === 'read') return '只看自己'
+    if (item.action === 'write') return '编辑自己'
+    if (item.action === 'read_all') return '查看全部'
+    if (item.action === 'write_all') return '维护全部'
+  }
   if ((item.module === 'lite' || item.module === 'huaxing') && item.action === 'write')
     return '导入'
   if (item.action === 'write') return '读写'
@@ -76,25 +84,70 @@ const allChecked = computed(
   () => allKeys.value.length > 0 && allKeys.value.every((key) => selected.value.has(key)),
 )
 
-/** 写权限自动带查看；取消查看同时取消写（后端按位判断，缺查看位的写权限没有意义）。 */
+/** 权限键 → 自动包含的权限键（来自后端权限目录的 implies，可传递）。 */
+const impliesMap = computed(() => {
+  const map = new Map<string, string[]>()
+  for (const item of props.options) map.set(item.key, item.implies ?? [])
+  return map
+})
+
+/** 勾选 key 时需要一并勾上的全部键（传递闭包）。 */
+function impliedClosure(keys: string[]): string[] {
+  const out = new Set<string>(keys)
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const key of [...out]) {
+      for (const implied of impliesMap.value.get(key) ?? []) {
+        if (!out.has(implied)) {
+          out.add(implied)
+          changed = true
+        }
+      }
+    }
+  }
+  return [...out]
+}
+
+/** 取消 key 时需要一并取消的全部键：直接或间接包含 key 的权限。 */
+function dependantsOf(key: string): string[] {
+  const removed = new Set<string>([key])
+  let changed = true
+  while (changed) {
+    changed = false
+    for (const item of props.options) {
+      if (removed.has(item.key)) continue
+      if ((item.implies ?? []).some((implied) => removed.has(implied))) {
+        removed.add(item.key)
+        changed = true
+      }
+    }
+  }
+  return [...removed]
+}
+
+/** 勾选 / 取消一项：按权限目录的 implies 做传递联动（写包含读、全局包含自己）。 */
 function toggle(key: string, checked: boolean): void {
   const next = new Set(props.modelValue)
   if (checked) {
-    next.add(key)
-    if (key.endsWith(':write')) next.add(`${key.slice(0, -':write'.length)}:read`)
+    for (const implied of impliedClosure([key])) next.add(implied)
   } else {
-    next.delete(key)
-    if (key.endsWith(':read')) next.delete(`${key.slice(0, -':read'.length)}:write`)
+    for (const removed of dependantsOf(key)) next.delete(removed)
   }
   emit('update:modelValue', [...next])
 }
 
-/** 整组切换：全选该模块的全部键，或整组清空。 */
+/** 整组切换：全选该模块的全部键（含 implies），或整组清空（含依赖这些键的权限）。 */
 function toggleGroup(items: PermissionRead[], checked: boolean): void {
   const next = new Set(props.modelValue)
-  for (const item of items) {
-    if (checked) next.add(item.key)
-    else next.delete(item.key)
+  if (checked) {
+    for (const implied of impliedClosure(items.map((item) => item.key))) next.add(implied)
+  } else {
+    const removed = new Set<string>()
+    for (const item of items) {
+      for (const key of dependantsOf(item.key)) removed.add(key)
+    }
+    for (const key of removed) next.delete(key)
   }
   emit('update:modelValue', [...next])
 }
@@ -111,7 +164,7 @@ function toggleAll(): void {
         <n-tag size="small" round :type="selected.size ? 'info' : 'default'" :bordered="false">
           已选 {{ selected.size }} / {{ allKeys.length }} 项
         </n-tag>
-        <span class="matrix-hint">写权限自动包含查看</span>
+        <span class="matrix-hint">勾选自动带上依赖的查看权限</span>
       </div>
       <div class="matrix-actions">
         <n-button size="tiny" quaternary @click="toggleAll">

@@ -51,9 +51,28 @@ func TestPermissionCatalogBitsAreUniqueAndCoverAllPermissions(t *testing.T) {
 		t.Fatalf("AllPermissions = %d，目录并集 = %d", AllPermissions, all)
 	}
 	// 位值已经写进生产库（app_user.permissions），改位序会导致存量用户权限错位。
-	// 位 6 已退役（原 codes:read），保留空位；二级库 Lite 使用位 13/14，华星导入使用位 15，全开值为 65471。
-	if AllPermissions != 65471 {
+	// 位 6 已退役（原 codes:read），保留空位；二级库 Lite 使用位 13/14，华星导入使用位 15，
+	// 检修作业使用位 16-19，全开值为 1048511。
+	if AllPermissions != 1048511 {
 		t.Fatalf("权限位总数变化会破坏已有库的位图语义：AllPermissions = %d", AllPermissions)
+	}
+}
+
+func TestRepairScopedPermissionsImplyReadScope(t *testing.T) {
+	// 全局（read_all / write_all）必然包含「自己」；写必然包含读。
+	readAllOnly := PermRepairReadAll.Normalize()
+	if !readAllOnly.Has(PermRepairRead) || readAllOnly.Has(PermRepairWrite) {
+		t.Fatalf("read_all 应带 read，且不带 write：%b", readAllOnly)
+	}
+	writeOnly := PermRepairWrite.Normalize()
+	if !writeOnly.Has(PermRepairRead) || writeOnly.Has(PermRepairReadAll) {
+		t.Fatalf("write 应带 read，且不带 read_all：%b", writeOnly)
+	}
+	all := PermRepairWriteAll.Normalize()
+	for _, want := range []Permission{PermRepairRead, PermRepairWrite, PermRepairReadAll, PermRepairWriteAll} {
+		if !all.Has(want) {
+			t.Fatalf("write_all 应传递带上 %d，实际 %b", want, all)
+		}
 	}
 }
 

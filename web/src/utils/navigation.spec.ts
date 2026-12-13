@@ -12,10 +12,11 @@ const ALL_READ = [
   'ledger:read',
   'hazard:read',
   'work:read',
+  'repair:read',
 ]
 
 describe('主 tab 可见性（utils/navigation）', () => {
-  it('有全部读权限时包含 9 个主 tab 且不含系统管理', () => {
+  it('有全部读权限时包含 10 个主 tab 且不含系统管理', () => {
     expect(visibleNavFeatureKeys(can(ALL_READ))).toEqual([
       'dashboard',
       'memos',
@@ -26,6 +27,7 @@ describe('主 tab 可见性（utils/navigation）', () => {
       'hazards',
       'ledger',
       'work',
+      'repair',
     ])
   })
 
@@ -55,8 +57,8 @@ describe('主 tab 可见性（utils/navigation）', () => {
     expect(visibleNavFeatureKeys(can(['warehouse:write']))).toEqual(['dashboard', 'memos'])
   })
 
-  it('NAV_FEATURES 数量保持 9 个主 tab', () => {
-    expect(NAV_FEATURES).toHaveLength(9)
+  it('NAV_FEATURES 数量保持 10 个主 tab', () => {
+    expect(NAV_FEATURES).toHaveLength(10)
   })
 })
 

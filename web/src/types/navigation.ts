@@ -22,6 +22,10 @@ export type Permission =
   | 'hazard:write'
   | 'work:read'
   | 'work:write'
+  | 'repair:read'
+  | 'repair:write'
+  | 'repair:read_all'
+  | 'repair:write_all'
   | 'read'
 
 /**

@@ -101,20 +101,26 @@ type UserApiTokenRegenerate struct {
 	Version int64 `json:"version" v:"required"`
 }
 
-// PermissionRead 权限目录项：key 是接口里的权限键，bit 是位图里的数值（int 按位判断）。
+// PermissionRead 权限目录项：key 是接口里的权限键，bit 是位图里的数值（int 按位判断），
+// implies 是勾选本位时自动带上的权限键（写包含读、检修作业的全局包含自己）。
 type PermissionRead struct {
-	Key    string `json:"key"`
-	Module string `json:"module"`
-	Action string `json:"action"`
-	Label  string `json:"label"`
-	Bit    int64  `json:"bit"`
+	Key     string   `json:"key"`
+	Module  string   `json:"module"`
+	Action  string   `json:"action"`
+	Label   string   `json:"label"`
+	Bit     int64    `json:"bit"`
+	Implies []string `json:"implies"`
 }
 
 // PermissionCatalogRead 全部权限位（顺序即用户管理界面的展示顺序）。
 func PermissionCatalogRead() []PermissionRead {
 	out := make([]PermissionRead, len(domain.PermissionCatalog))
 	for i, def := range domain.PermissionCatalog {
-		out[i] = PermissionRead{Key: def.Key, Module: def.Module, Action: def.Action, Label: def.Label, Bit: int64(def.Bit)}
+		implies := def.Implies
+		if implies == nil {
+			implies = []string{}
+		}
+		out[i] = PermissionRead{Key: def.Key, Module: def.Module, Action: def.Action, Label: def.Label, Bit: int64(def.Bit), Implies: implies}
 	}
 	return out
 }

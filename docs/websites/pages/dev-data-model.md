@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **42 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **45 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -145,9 +145,9 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（30 张，不隔离）
+### 全局表（33 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -162,7 +162,7 @@ erDiagram
 | `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件） |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
-| 仓库 / 隐患 / 台账 / 工作表 | 全车间共用一份数据，不再按项目拆分 |
+| 仓库 / 隐患 / 台账 / 工作 / 检修表 | 全车间共用一份数据，不再按项目拆分 |
 
 ### 项目域唯一键
 
@@ -239,6 +239,9 @@ flowchart TD
 | `ledger_image` | `LedgerImage` | 台账记录图片关联 | 台账管理 |
 | `work_task` | `WorkTask` | 工作任务（一行一个）：工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 | 工作管理 |
 | `work_task_image` | `WorkTaskImage` | 任务图片关联 | 工作管理 |
+| `repair_order` | `RepairOrder` | 检修任务单（日常检修记录台账；状态机 + 报修 / 检修 / 验收信息与姓名快照） | 检修作业 |
+| `repair_report_image` | `RepairReportImage` | 报修图片关联（每条任务单最多 9 张） | 检修作业 |
+| `repair_completion_image` | `RepairCompletionImage` | 完工图片关联（每条任务单最多 9 张） | 检修作业 |
 
 每个结构体旁有表名常量 `Table<名称>` 与列清单常量 `Cols<名称>`（SELECT 时直接拼接）；`file_uuid` 由 `schema.ExportFileUUID(file_path)` 在响应里派生，无独立列。
 
@@ -350,6 +353,20 @@ erDiagram
 ```
 
 工作管理**一行一个任务**，列与车间《任务详细计划》表一致：工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注。责任人只是任务上的文本（可多人），没有人员表；标签是 `work_task.tags` 里的英文逗号分隔字符串，没有标签表；任务图片关联表沿用其它图片表的写法，附件管理的「被引用次数」同样把它计入。
+
+### 检修作业
+
+```mermaid
+erDiagram
+    organization ||--o{ repair_order : "报修车间"
+    app_user ||--o{ repair_order : "报修人 / 检修负责人 / 验收人（可空）"
+    repair_order ||--o{ repair_report_image : "报修图片"
+    repair_order ||--o{ repair_completion_image : "完工图片"
+    file_object ||--o{ repair_report_image : "图片对象"
+    file_object ||--o{ repair_completion_image : "图片对象"
+```
+
+检修作业**一单一条记录**，字段与车间《日常检修记录台账》模板逐列对应：报修段（子项 / 设备 / 报修车间 / 报修人 / 故障描述 / 风险源 / 报修图片）、检修段（检修部门 / 负责人 / 接修时间 / 故障现象 / 原因 / 处理办法 / 结果 / 六项安全确认 / 完工图片）、验收段（验收结果 / 服务质量 / 验收人签字 / 验收时间）。报修人、检修负责人、验收人都存姓名快照并保留可空的用户外键（删除用户只置空外键，历史台账不丢）；任务单号按报修时间生成、唯一；状态机见[状态机](/dev-state-machines)。
 
 
 </TabsContent>
@@ -750,6 +767,44 @@ erDiagram
 
 列表按开始时间倒序（没有开始时间的排在最后）；标签筛选把 `tags` 用英文逗号包起来做精确匹配，选中多个标签时命中任意一个即可。工作管理没有人员表、工作记录表或物化表：责任人只是任务上的文本，标签只是任务上的字符串。
 
+### 字段明细：检修作业表
+
+| 表 | 字段 | 类型 | NULL | 默认值 | 说明 |
+| --- | --- | --- | --- | --- | --- |
+| `repair_order` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
+| `repair_order` | `order_no` | VARCHAR(32) | 否 | 无 | 任务单号：报修时间 `yyyymmddHHMMSS`（上海时区），唯一 `uq_repair_order_order_no` |
+| `repair_order` | `sub_item_no` / `sub_item_name` | VARCHAR(64) / VARCHAR(128) | 是 | NULL | 子项号 / 子项名称（报修人填写，可留空） |
+| `repair_order` | `equipment_no` / `equipment_name` | VARCHAR(64) / VARCHAR(128) | 是 / 否 | NULL / 无 | 设备位号（可空）与设备名称（必填） |
+| `repair_order` | `organization_id` | BIGINT UNSIGNED | 否 | 无 | 报修车间（组织架构节点，外键 RESTRICT） |
+| `repair_order` | `organization_name` | VARCHAR(128) | 否 | 无 | 报修车间名称快照（组织改名后历史单据不变） |
+| `repair_order` | `reporter_id` | BIGINT UNSIGNED | 是 | NULL | 报修人用户（删除用户时置空） |
+| `repair_order` | `reporter_name` | VARCHAR(128) | 否 | 无 | 报修人姓名快照（登录用户提交时自动写入） |
+| `repair_order` | `reporter_phone` / `report_department` | VARCHAR(32) / VARCHAR(128) | 是 | NULL | 报修人电话 / 报送部门（报送部门默认同报修车间） |
+| `repair_order` | `reported_at` | TIMESTAMP | 否 | 无 | 报修日期 + 报修时间（默认当前，可回填） |
+| `repair_order` | `fault_description` / `risk_control` | TEXT | 否 / 是 | 无 / NULL | 故障描述（必填）/ 风险源及控制措施 |
+| `repair_order` | `status` | ENUM('PENDING','PROCESSING','PENDING_ACCEPTANCE','CLOSED','CANCELLED') | 否 | 无 | 待接单 / 维修中 / 待验收 / 已关闭 / 已取消；接口输出中文值 |
+| `repair_order` | `maintenance_department` / `maintenance_workshop` | VARCHAR(128) | 是 | NULL | 检修部门（接单时默认接单人所属组织名称）/ 检修车间 |
+| `repair_order` | `maintenance_leader_id` / `maintenance_leader_name` | BIGINT UNSIGNED / VARCHAR(128) | 是 | NULL | 检修负责人用户（删除用户时置空）/ 姓名快照 |
+| `repair_order` | `maintenance_leader_phone` / `accepted_at` | VARCHAR(32) / TIMESTAMP | 是 | NULL | 检修负责人电话 / 接修时间（接单动作写入） |
+| `repair_order` | `maintenance_participants` / `workshop_support` | VARCHAR(500) | 是 | NULL | 参与维修人员 / 车间配合人员（文本） |
+| `repair_order` | `fault_phenomenon` / `fault_cause` / `handling_method` | TEXT | 是 | NULL | 故障现象 / 故障原因 / 处理办法（完成检修时必填） |
+| `repair_order` | `maintenance_result` / `fault_category` | VARCHAR(500) / VARCHAR(64) | 是 | NULL | 检修结果 / 故障分类 |
+| `repair_order` | `personnel_evacuated` / `materials_checked` / `temporary_facilities_removed` / `site_cleaned` / `trial_run` / `delivered` | BOOLEAN | 否 | `FALSE` | 六项安全确认（人员撤离 / 材料清点 / 临时设施拆除 / 清理现场 / 试车 / 交付使用） |
+| `repair_order` | `leader_signature` / `finished_at` | VARCHAR(128) / TIMESTAMP | 是 | NULL | 检修负责人签字 / 检修完成时间（完成时默认当前） |
+| `repair_order` | `acceptance_result` / `service_quality` | VARCHAR(128) / VARCHAR(64) | 是 | NULL | 验收结果（验收时必填）/ 服务质量 |
+| `repair_order` | `acceptor_id` / `acceptor_signature` / `verified_at` | BIGINT UNSIGNED / VARCHAR(128) / TIMESTAMP | 是 | NULL | 验收人用户（删除用户时置空）/ 验收人签字 / 验收时间 |
+| `repair_order` | `cancel_reason` / `cancelled_at` | VARCHAR(255) / TIMESTAMP | 是 | NULL | 撤销原因（撤销时必填）/ 撤销时间 |
+| `repair_order` | `created_at` / `updated_at` / `version` | TIMESTAMP / INT | 否 | `now()` / `1` | 审计列与乐观锁版本 |
+| `repair_order` | *索引 / 外键* | — | — | — | 主键 `pk_repair_order(id)`；唯一 `uq_repair_order_order_no(order_no)`；索引 `ix_repair_order_status_reported(status, reported_at)`、`ix_repair_order_reported_at(reported_at DESC, id DESC)`、`ix_repair_order_organization_id(organization_id)`、`ix_repair_order_reporter_id(reporter_id)`；外键 `organization_id → organization.id`（RESTRICT）、`reporter_id / maintenance_leader_id / acceptor_id → app_user.id ON DELETE SET NULL` |
+| `repair_report_image` | `repair_id` / `file_id` | BIGINT UNSIGNED / VARCHAR(36) | 否 | 无 | 任务单（组合主键）/ 图片对象 |
+| `repair_report_image` | `sort_order` | SMALLINT | 否 | `0` | 展示顺序（每条任务单最多 9 张） |
+| `repair_report_image` | *索引 / 外键* | — | — | — | 主键 `pk_repair_report_image(repair_id, file_id)`；`ix_repair_report_image_file_id(file_id)`（附件引用反查）；外键 `repair_id → repair_order.id ON DELETE CASCADE`、`file_id → file_object.id`（RESTRICT） |
+| `repair_completion_image` | `repair_id` / `file_id` | BIGINT UNSIGNED / VARCHAR(36) | 否 | 无 | 任务单（组合主键）/ 完工图片对象 |
+| `repair_completion_image` | `sort_order` | SMALLINT | 否 | `0` | 展示顺序（每条任务单最多 9 张） |
+| `repair_completion_image` | *索引 / 外键* | — | — | — | 主键 `pk_repair_completion_image(repair_id, file_id)`；`ix_repair_completion_image_file_id(file_id)`（附件引用反查）；外键 `repair_id → repair_order.id ON DELETE CASCADE`、`file_id → file_object.id`（RESTRICT） |
+
+检修作业与《日常检修记录台账》模板逐列对应：报修人填写报修段（子项 / 设备 / 报修车间 / 故障描述 / 风险源 / 报修图片），检修人员填写检修段（检修部门 / 负责人 / 故障现象 / 原因 / 处理办法 / 结果 / 六项安全确认 / 完工图片），报修人验收并填写验收结果与签字。任务单不做物理删除，撤销只发生在「待接单」。
+
 ### 字段明细：备忘表
 
 | 表 | 字段 | 类型 | NULL | 默认值 | 说明 |
@@ -902,7 +957,7 @@ flowchart LR
 | `work` | 工作管理员 | 6144（工作管理读写） | `sha256(gen_random_uuid())` |
 | `readonly` | 只读用户 | 10922（各功能只读，含二级库 Pro 查看） | `sha256(gen_random_uuid())` |
 
-七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`organization`、`hazard_type` 与 `app_user` 四表外，其余 38 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
+七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`organization`、`hazard_type` 与 `app_user` 四表外，其余 41 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
 
 约束名直接写在 `init.sql` 里，按统一前缀命名，Go 代码不生成 DDL：
 

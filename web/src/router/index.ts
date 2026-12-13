@@ -213,6 +213,25 @@ const router = createRouter({
           component: () => import('@/views/work/WorkTasksView.vue'),
           meta: { title: '工作管理', keepAlive: true },
         },
+        {
+          // 检修作业：报修 / 接单 / 统计三个页面（侧栏一组三个顶部标签，与隐患管理一致）。
+          path: 'repairs',
+          name: 'repair-report',
+          component: () => import('@/views/repair/RepairReportView.vue'),
+          meta: { title: '报修', parent: '检修作业', permission: 'repair:read', keepAlive: true },
+        },
+        {
+          path: 'repairs/accept',
+          name: 'repair-accept',
+          component: () => import('@/views/repair/RepairAcceptView.vue'),
+          meta: { title: '接单', parent: '检修作业', permission: 'repair:read_all' },
+        },
+        {
+          path: 'repairs/stats',
+          name: 'repair-stats',
+          component: () => import('@/views/repair/RepairStatsView.vue'),
+          meta: { title: '统计', parent: '检修作业', permission: 'repair:read_all' },
+        },
       ],
     },
     {

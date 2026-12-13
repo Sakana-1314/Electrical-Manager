@@ -21474,6 +21474,1278 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs:
+    get:
+      tags:
+      - 检修作业
+      summary: 报修单列表
+      description: 无 repair:read_all / repair:write_all 时强制只返回自己提交的报修单；接单队列用 sort_asc=true
+        取最早报修优先。
+      operationId: list_repairs_api_v1_repairs_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Status
+          description: 待接单 / 维修中 / 待验收 / 已关闭 / 已取消
+      - name: organization_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Organization Id
+          description: 报修单位（组织架构节点）
+      - name: keyword
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Keyword
+          description: 匹配任务单号 / 设备 / 故障描述 / 人员 / 部门
+      - name: date_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date From
+          description: 报修日期起（含）
+      - name: date_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+          title: Date To
+          description: 报修日期止（含）
+      - name: sort_asc
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Sort Asc
+          description: true = 按报修时间正序（接单队列）
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Page_RepairRead_'
+              example:
+                items:
+                - id: 1
+                  order_no: '20260920135404'
+                  sub_item_no: '201'
+                  sub_item_name: 冶炼厂
+                  equipment_no: EQ-201-01
+                  equipment_name: 还原炉电极加热系统
+                  organization_id: 3
+                  organization_name: 冶炼厂
+                  reporter_id: 2
+                  reporter_name: 李成
+                  reporter_phone: '13800000000'
+                  report_department: 冶炼厂
+                  reported_at: '2026-09-20T05:54:04+00:00'
+                  fault_description: 电极不受控制自动下落
+                  risk_control: 停电挂牌上锁，验电确认无电压后作业
+                  status: 已关闭
+                  maintenance_department: 检修维护部
+                  maintenance_workshop: 电气车间
+                  maintenance_leader_id: 4
+                  maintenance_leader_name: 李成
+                  maintenance_leader_phone: '13900000000'
+                  accepted_at: '2026-09-20T06:02:11+00:00'
+                  maintenance_participants: 王强、赵磊
+                  workshop_support: 张伟
+                  fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                  fault_cause: 未按操作规程操作。
+                  handling_method: 已告知操作人员，按规程操作。
+                  maintenance_result: 检修完成，设备恢复正常
+                  fault_category: 操作
+                  personnel_evacuated: true
+                  materials_checked: true
+                  temporary_facilities_removed: true
+                  site_cleaned: true
+                  trial_run: true
+                  delivered: true
+                  leader_signature: 李成
+                  finished_at: '2026-09-20T06:05:00+00:00'
+                  acceptance_result: 检修完成，验收合格
+                  service_quality: 非常满意
+                  acceptor_id: 2
+                  acceptor_signature: 李成
+                  verified_at: '2026-09-20T06:10:00+00:00'
+                  cancel_reason: null
+                  cancelled_at: null
+                  report_images:
+                  - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                    original_name: 报修现场-电极.jpg
+                    mime_type: image/jpeg
+                    size_bytes: 512000
+                    width: 1600
+                    height: 1200
+                  completion_images:
+                  - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                    original_name: 检修完成-电极.jpg
+                    mime_type: image/jpeg
+                    size_bytes: 498000
+                    width: 1600
+                    height: 1200
+                  created_at: '2026-09-20T05:54:04+00:00'
+                  updated_at: '2026-09-20T06:10:00+00:00'
+                  version: 4
+                page: 1
+                page_size: 20
+                total: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    post:
+      tags:
+      - 检修作业
+      summary: 报修登记
+      description: 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:write。
+      operationId: create_repair_api_v1_repairs_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/stats:
+    get:
+      tags:
+      - 检修作业
+      summary: 检修作业概览
+      description: 待接单 / 维修中 / 待验收计数与本月报修 / 本月关闭（上海时区自然月）；需要 repair:read_all。
+      operationId: repair_stats_api_v1_repairs_stats_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairStatsRead'
+              example:
+                pending: 3
+                processing: 2
+                pending_acceptance: 1
+                month_closed: 12
+                month_reported: 18
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/{repair_id}:
+    get:
+      tags:
+      - 检修作业
+      summary: 报修单详情
+      description: 报修人本人或 repair:read_all / write_all 可读。
+      operationId: get_repair_api_v1_repairs__repair_id__get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    patch:
+      tags:
+      - 检修作业
+      summary: 编辑报修单
+      description: 报修人只能改自己「待接单」单据的报修字段；repair:write_all 可改检修字段与确认项。
+      operationId: update_repair_api_v1_repairs__repair_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/{repair_id}/accept:
+    post:
+      tags:
+      - 检修作业
+      summary: 接单
+      description: 待接单 → 维修中；检修负责人取当前用户，接修时间取当前时间。需要 repair:write_all。
+      operationId: accept_repair_api_v1_repairs__repair_id__accept_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairAcceptRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/{repair_id}/complete:
+    post:
+      tags:
+      - 检修作业
+      summary: 完成检修
+      description: 维修中 → 待验收；处理办法必填，完成时间默认当前。需要 repair:write_all。
+      operationId: complete_repair_api_v1_repairs__repair_id__complete_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairCompleteRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/{repair_id}/verify:
+    post:
+      tags:
+      - 检修作业
+      summary: 报修人验收
+      description: 待验收 → 已关闭；验收结果必填，验收时间默认当前。报修人本人或 repair:write_all。
+      operationId: verify_repair_api_v1_repairs__repair_id__verify_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairVerifyRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/repairs/{repair_id}/cancel:
+    post:
+      tags:
+      - 检修作业
+      summary: 撤销报修
+      description: 仅待接单可撤销，原因必填；报修人本人或 repair:write_all。
+      operationId: cancel_repair_api_v1_repairs__repair_id__cancel_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: repair_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Repair Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RepairCancelRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RepairRead'
+              example:
+                id: 1
+                order_no: '20260920135404'
+                sub_item_no: '201'
+                sub_item_name: 冶炼厂
+                equipment_no: EQ-201-01
+                equipment_name: 还原炉电极加热系统
+                organization_id: 3
+                organization_name: 冶炼厂
+                reporter_id: 2
+                reporter_name: 李成
+                reporter_phone: '13800000000'
+                report_department: 冶炼厂
+                reported_at: '2026-09-20T05:54:04+00:00'
+                fault_description: 电极不受控制自动下落
+                risk_control: 停电挂牌上锁，验电确认无电压后作业
+                status: 已关闭
+                maintenance_department: 检修维护部
+                maintenance_workshop: 电气车间
+                maintenance_leader_id: 4
+                maintenance_leader_name: 李成
+                maintenance_leader_phone: '13900000000'
+                accepted_at: '2026-09-20T06:02:11+00:00'
+                maintenance_participants: 王强、赵磊
+                workshop_support: 张伟
+                fault_phenomenon: 电极不动作时正常，动作时不受控制。
+                fault_cause: 未按操作规程操作。
+                handling_method: 已告知操作人员，按规程操作。
+                maintenance_result: 检修完成，设备恢复正常
+                fault_category: 操作
+                personnel_evacuated: true
+                materials_checked: true
+                temporary_facilities_removed: true
+                site_cleaned: true
+                trial_run: true
+                delivered: true
+                leader_signature: 李成
+                finished_at: '2026-09-20T06:05:00+00:00'
+                acceptance_result: 检修完成，验收合格
+                service_quality: 非常满意
+                acceptor_id: 2
+                acceptor_signature: 李成
+                verified_at: '2026-09-20T06:10:00+00:00'
+                cancel_reason: null
+                cancelled_at: null
+                report_images:
+                - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+                  original_name: 报修现场-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 512000
+                  width: 1600
+                  height: 1200
+                completion_images:
+                - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+                  original_name: 检修完成-电极.jpg
+                  mime_type: image/jpeg
+                  size_bytes: 498000
+                  width: 1600
+                  height: 1200
+                created_at: '2026-09-20T05:54:04+00:00'
+                updated_at: '2026-09-20T06:10:00+00:00'
+                version: 4
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/organizations:
     get:
       tags:
@@ -27782,6 +29054,12 @@ components:
         bit:
           type: integer
           title: Bit
+        implies:
+          items:
+            type: string
+          type: array
+          title: Implies
+          description: 勾选本位时自动带上的权限键（写包含读、检修作业的全局包含自己）
       type: object
       required:
       - key
@@ -28490,6 +29768,95 @@ components:
         page: 1
         page_size: 20
         total: 2
+    Page_RepairRead_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RepairRead'
+          type: array
+          title: Items
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - items
+      - page
+      - page_size
+      - total
+      title: Page[RepairRead]
+      examples:
+      - items:
+        - id: 1
+          order_no: '20260920135404'
+          sub_item_no: '201'
+          sub_item_name: 冶炼厂
+          equipment_no: EQ-201-01
+          equipment_name: 还原炉电极加热系统
+          organization_id: 3
+          organization_name: 冶炼厂
+          reporter_id: 2
+          reporter_name: 李成
+          reporter_phone: '13800000000'
+          report_department: 冶炼厂
+          reported_at: '2026-09-20T05:54:04+00:00'
+          fault_description: 电极不受控制自动下落
+          risk_control: 停电挂牌上锁，验电确认无电压后作业
+          status: 已关闭
+          maintenance_department: 检修维护部
+          maintenance_workshop: 电气车间
+          maintenance_leader_id: 4
+          maintenance_leader_name: 李成
+          maintenance_leader_phone: '13900000000'
+          accepted_at: '2026-09-20T06:02:11+00:00'
+          maintenance_participants: 王强、赵磊
+          workshop_support: 张伟
+          fault_phenomenon: 电极不动作时正常，动作时不受控制。
+          fault_cause: 未按操作规程操作。
+          handling_method: 已告知操作人员，按规程操作。
+          maintenance_result: 检修完成，设备恢复正常
+          fault_category: 操作
+          personnel_evacuated: true
+          materials_checked: true
+          temporary_facilities_removed: true
+          site_cleaned: true
+          trial_run: true
+          delivered: true
+          leader_signature: 李成
+          finished_at: '2026-09-20T06:05:00+00:00'
+          acceptance_result: 检修完成，验收合格
+          service_quality: 非常满意
+          acceptor_id: 2
+          acceptor_signature: 李成
+          verified_at: '2026-09-20T06:10:00+00:00'
+          cancel_reason: null
+          cancelled_at: null
+          report_images:
+          - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+            original_name: 报修现场-电极.jpg
+            mime_type: image/jpeg
+            size_bytes: 512000
+            width: 1600
+            height: 1200
+          completion_images:
+          - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+            original_name: 检修完成-电极.jpg
+            mime_type: image/jpeg
+            size_bytes: 498000
+            width: 1600
+            height: 1200
+          created_at: '2026-09-20T05:54:04+00:00'
+          updated_at: '2026-09-20T06:10:00+00:00'
+          version: 4
+        page: 1
+        page_size: 20
+        total: 1
     Page_HazardRead_:
       properties:
         items:
@@ -32122,6 +33489,852 @@ components:
         page: 1
         page_size: 20
         total: 4
+    RepairAcceptRequest:
+      properties:
+        maintenance_department:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Department
+          description: 检修部门；不传时默认接单人所属组织名称
+        maintenance_workshop:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Workshop
+        maintenance_leader_phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Maintenance Leader Phone
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: RepairAcceptRequest
+      examples:
+      - maintenance_department: 检修维护部
+        maintenance_workshop: 电气车间
+        maintenance_leader_phone: '13900000000'
+        version: 1
+    RepairCancelRequest:
+      properties:
+        cancel_reason:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Cancel Reason
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - cancel_reason
+      - version
+      title: RepairCancelRequest
+      examples:
+      - cancel_reason: 重复报修，已合并到其他任务单
+        version: 1
+    RepairCompleteRequest:
+      properties:
+        maintenance_department:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Department
+        maintenance_workshop:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Workshop
+        maintenance_leader_phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Maintenance Leader Phone
+        maintenance_participants:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Maintenance Participants
+          description: 参与维修人员
+        workshop_support:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Workshop Support
+          description: 车间配合人员
+        fault_phenomenon:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Fault Phenomenon
+        fault_cause:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Fault Cause
+        handling_method:
+          type: string
+          maxLength: 2000
+          minLength: 1
+          title: Handling Method
+          description: 处理办法（必填）
+        maintenance_result:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Maintenance Result
+        fault_category:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Fault Category
+        personnel_evacuated:
+          type: boolean
+          title: Personnel Evacuated
+          default: false
+        materials_checked:
+          type: boolean
+          title: Materials Checked
+          default: false
+        temporary_facilities_removed:
+          type: boolean
+          title: Temporary Facilities Removed
+          default: false
+        site_cleaned:
+          type: boolean
+          title: Site Cleaned
+          default: false
+        trial_run:
+          type: boolean
+          title: Trial Run
+          default: false
+        delivered:
+          type: boolean
+          title: Delivered
+          default: false
+        leader_signature:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Leader Signature
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+          description: 检修完成时间；不传时取当前时间
+        completion_image_ids:
+          items:
+            type: string
+          type: array
+          maxItems: 9
+          title: Completion Image Ids
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - handling_method
+      - version
+      title: RepairCompleteRequest
+      examples:
+      - maintenance_department: 检修维护部
+        maintenance_workshop: 电气车间
+        maintenance_leader_phone: '13900000000'
+        maintenance_participants: 王强、赵磊
+        workshop_support: 张伟
+        fault_phenomenon: 电极不动作时正常，动作时不受控制。
+        fault_cause: 未按操作规程操作。
+        handling_method: 已告知操作人员，按规程操作。
+        maintenance_result: 检修完成，设备恢复正常
+        fault_category: 操作
+        personnel_evacuated: true
+        materials_checked: true
+        temporary_facilities_removed: true
+        site_cleaned: true
+        trial_run: true
+        delivered: true
+        leader_signature: 李成
+        finished_at: '2026-09-20T06:05:00+00:00'
+        completion_image_ids:
+        - 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+        version: 2
+    RepairCreate:
+      properties:
+        sub_item_no:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Sub Item No
+        sub_item_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Sub Item Name
+        equipment_no:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Equipment No
+        equipment_name:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Equipment Name
+        organization_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Organization Id
+          description: 报修单位（组织架构节点）；不传时默认报修人所属组织
+        reporter_phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Reporter Phone
+        report_department:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Report Department
+          description: 报送部门；不传时同报修单位名称
+        reported_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reported At
+          description: 报修时间；不传时取当前时间
+        fault_description:
+          type: string
+          minLength: 1
+          title: Fault Description
+        risk_control:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Risk Control
+          description: 风险源及控制措施
+        report_image_ids:
+          items:
+            type: string
+          type: array
+          maxItems: 9
+          title: Report Image Ids
+      additionalProperties: false
+      type: object
+      required:
+      - equipment_name
+      - fault_description
+      title: RepairCreate
+      examples:
+      - sub_item_no: '201'
+        sub_item_name: 冶炼厂
+        equipment_no: EQ-201-01
+        equipment_name: 还原炉电极加热系统
+        organization_id: 3
+        reporter_phone: '13800000000'
+        report_department: 冶炼厂
+        reported_at: '2026-09-20T05:54:04+00:00'
+        fault_description: 电极不受控制自动下落
+        risk_control: 停电挂牌上锁，验电确认无电压后作业
+        report_image_ids:
+        - 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+    RepairRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        order_no:
+          type: string
+          title: Order No
+          description: 任务单号（报修时间 yyyymmddHHMMSS）
+        sub_item_no:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sub Item No
+        sub_item_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Sub Item Name
+        equipment_no:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Equipment No
+        equipment_name:
+          type: string
+          title: Equipment Name
+        organization_id:
+          type: integer
+          title: Organization Id
+        organization_name:
+          type: string
+          title: Organization Name
+          description: 报修车间（组织名称快照）
+        reporter_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Reporter Id
+        reporter_name:
+          type: string
+          title: Reporter Name
+        reporter_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reporter Phone
+        report_department:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Report Department
+        reported_at:
+          type: string
+          format: date-time
+          title: Reported At
+        fault_description:
+          type: string
+          title: Fault Description
+        risk_control:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Risk Control
+        status:
+          type: string
+          title: Status
+          description: 待接单 / 维修中 / 待验收 / 已关闭 / 已取消
+        maintenance_department:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Department
+        maintenance_workshop:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Workshop
+        maintenance_leader_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Maintenance Leader Id
+        maintenance_leader_name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Leader Name
+        maintenance_leader_phone:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Leader Phone
+        accepted_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Accepted At
+        maintenance_participants:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Participants
+        workshop_support:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Workshop Support
+        fault_phenomenon:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fault Phenomenon
+        fault_cause:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fault Cause
+        handling_method:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Handling Method
+        maintenance_result:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maintenance Result
+        fault_category:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Fault Category
+        personnel_evacuated:
+          type: boolean
+          title: Personnel Evacuated
+        materials_checked:
+          type: boolean
+          title: Materials Checked
+        temporary_facilities_removed:
+          type: boolean
+          title: Temporary Facilities Removed
+        site_cleaned:
+          type: boolean
+          title: Site Cleaned
+        trial_run:
+          type: boolean
+          title: Trial Run
+        delivered:
+          type: boolean
+          title: Delivered
+        leader_signature:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Leader Signature
+        finished_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Finished At
+        acceptance_result:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Acceptance Result
+        service_quality:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Service Quality
+        acceptor_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Acceptor Id
+        acceptor_signature:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Acceptor Signature
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        cancel_reason:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Cancel Reason
+        cancelled_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Cancelled At
+        report_images:
+          items:
+            $ref: '#/components/schemas/FileObjectRead'
+          type: array
+          title: Report Images
+        completion_images:
+          items:
+            $ref: '#/components/schemas/FileObjectRead'
+          type: array
+          title: Completion Images
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - id
+      - order_no
+      - equipment_name
+      - organization_id
+      - organization_name
+      - reporter_name
+      - reported_at
+      - fault_description
+      - status
+      - personnel_evacuated
+      - materials_checked
+      - temporary_facilities_removed
+      - site_cleaned
+      - trial_run
+      - delivered
+      - report_images
+      - completion_images
+      - created_at
+      - updated_at
+      - version
+      title: RepairRead
+      description: 检修任务单（日常检修记录台账）：字段与车间模板逐列对应。
+      examples:
+      - id: 1
+        order_no: '20260920135404'
+        sub_item_no: '201'
+        sub_item_name: 冶炼厂
+        equipment_no: EQ-201-01
+        equipment_name: 还原炉电极加热系统
+        organization_id: 3
+        organization_name: 冶炼厂
+        reporter_id: 2
+        reporter_name: 李成
+        reporter_phone: '13800000000'
+        report_department: 冶炼厂
+        reported_at: '2026-09-20T05:54:04+00:00'
+        fault_description: 电极不受控制自动下落
+        risk_control: 停电挂牌上锁，验电确认无电压后作业
+        status: 已关闭
+        maintenance_department: 检修维护部
+        maintenance_workshop: 电气车间
+        maintenance_leader_id: 4
+        maintenance_leader_name: 李成
+        maintenance_leader_phone: '13900000000'
+        accepted_at: '2026-09-20T06:02:11+00:00'
+        maintenance_participants: 王强、赵磊
+        workshop_support: 张伟
+        fault_phenomenon: 电极不动作时正常，动作时不受控制。
+        fault_cause: 未按操作规程操作。
+        handling_method: 已告知操作人员，按规程操作。
+        maintenance_result: 检修完成，设备恢复正常
+        fault_category: 操作
+        personnel_evacuated: true
+        materials_checked: true
+        temporary_facilities_removed: true
+        site_cleaned: true
+        trial_run: true
+        delivered: true
+        leader_signature: 李成
+        finished_at: '2026-09-20T06:05:00+00:00'
+        acceptance_result: 检修完成，验收合格
+        service_quality: 非常满意
+        acceptor_id: 2
+        acceptor_signature: 李成
+        verified_at: '2026-09-20T06:10:00+00:00'
+        cancel_reason: null
+        cancelled_at: null
+        report_images:
+        - id: 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+          original_name: 报修现场-电极.jpg
+          mime_type: image/jpeg
+          size_bytes: 512000
+          width: 1600
+          height: 1200
+        completion_images:
+        - id: 88be61fd-6ac5-7ae2-8b7e-5d446e5f81be
+          original_name: 检修完成-电极.jpg
+          mime_type: image/jpeg
+          size_bytes: 498000
+          width: 1600
+          height: 1200
+        created_at: '2026-09-20T05:54:04+00:00'
+        updated_at: '2026-09-20T06:10:00+00:00'
+        version: 4
+    RepairStatsRead:
+      properties:
+        pending:
+          type: integer
+          title: Pending
+        processing:
+          type: integer
+          title: Processing
+        pending_acceptance:
+          type: integer
+          title: Pending Acceptance
+        month_closed:
+          type: integer
+          title: Month Closed
+        month_reported:
+          type: integer
+          title: Month Reported
+      type: object
+      required:
+      - pending
+      - processing
+      - pending_acceptance
+      - month_closed
+      - month_reported
+      title: RepairStatsRead
+      examples:
+      - pending: 3
+        processing: 2
+        pending_acceptance: 1
+        month_closed: 12
+        month_reported: 18
+    RepairUpdate:
+      properties:
+        sub_item_no:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Sub Item No
+        sub_item_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Sub Item Name
+        equipment_no:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Equipment No
+        equipment_name:
+          anyOf:
+          - type: string
+            maxLength: 128
+            minLength: 1
+          - type: 'null'
+          title: Equipment Name
+        organization_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Organization Id
+        reporter_phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Reporter Phone
+        report_department:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Report Department
+        reported_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Reported At
+        fault_description:
+          anyOf:
+          - type: string
+            minLength: 1
+          - type: 'null'
+          title: Fault Description
+        risk_control:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Risk Control
+        report_image_ids:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 9
+          - type: 'null'
+          title: Report Image Ids
+        maintenance_department:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Department
+        maintenance_workshop:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Maintenance Workshop
+        maintenance_leader_phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+          title: Maintenance Leader Phone
+        maintenance_participants:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Maintenance Participants
+        workshop_support:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Workshop Support
+        fault_phenomenon:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Fault Phenomenon
+        fault_cause:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Fault Cause
+        handling_method:
+          anyOf:
+          - type: string
+            maxLength: 2000
+          - type: 'null'
+          title: Handling Method
+        maintenance_result:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+          title: Maintenance Result
+        fault_category:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Fault Category
+        personnel_evacuated:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Personnel Evacuated
+        materials_checked:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Materials Checked
+        temporary_facilities_removed:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Temporary Facilities Removed
+        site_cleaned:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Site Cleaned
+        trial_run:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Trial Run
+        delivered:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Delivered
+        leader_signature:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Leader Signature
+        completion_image_ids:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            maxItems: 9
+          - type: 'null'
+          title: Completion Image Ids
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: RepairUpdate
+      examples:
+      - sub_item_no: '201'
+        equipment_name: 还原炉电极加热系统
+        organization_id: 3
+        fault_description: 电极不受控制自动下落，已通知操作人员停机
+        report_image_ids:
+        - 2fd0025c-8b84-74e8-8df2-610d7017bfd4
+        version: 1
+    RepairVerifyRequest:
+      properties:
+        acceptance_result:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Acceptance Result
+        service_quality:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Service Quality
+        acceptor_signature:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Acceptor Signature
+        verified_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Verified At
+        version:
+          type: integer
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - acceptance_result
+      - version
+      title: RepairVerifyRequest
+      examples:
+      - acceptance_result: 检修完成，验收合格
+        service_quality: 非常满意
+        acceptor_signature: 李成
+        verified_at: '2026-09-20T06:10:00+00:00'
+        version: 3
     OrganizationCreate:
       properties:
         parent_id:

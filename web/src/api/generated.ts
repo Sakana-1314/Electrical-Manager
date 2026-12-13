@@ -144,6 +144,16 @@ export type WorkTask = components['schemas']['WorkTaskRead']
 export type WorkTaskWrite = components['schemas']['WorkTaskCreate']
 export type WorkTaskUpdate = components['schemas']['WorkTaskUpdate']
 
+/* 检修作业：日常检修记录台账（报修 → 接单 → 完成 → 验收），全局数据。 */
+export type Repair = components['schemas']['RepairRead']
+export type RepairWrite = components['schemas']['RepairCreate']
+export type RepairUpdate = components['schemas']['RepairUpdate']
+export type RepairAcceptRequest = components['schemas']['RepairAcceptRequest']
+export type RepairCompleteRequest = components['schemas']['RepairCompleteRequest']
+export type RepairVerifyRequest = components['schemas']['RepairVerifyRequest']
+export type RepairCancelRequest = components['schemas']['RepairCancelRequest']
+export type RepairStats = components['schemas']['RepairStatsRead']
+
 /* ===== 前端自建视图模型 / 泛型 / Literal（openapi 无对应 schema，手写保留） ===== */
 
 /** 分页查询基础参数（每个列表接口都含，各 api 模块的 XxxListQuery 继承它） */

@@ -66,6 +66,8 @@ var ReferenceTables = []string{
 	"ledger_image",
 	"ledger_tag_image",
 	"work_task_image",
+	"repair_report_image",
+	"repair_completion_image",
 }
 
 // FilePath 对应 file_path(file_id)：上传目录下的 `<file_id>.png`。

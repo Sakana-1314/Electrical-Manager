@@ -2570,6 +2570,154 @@ export interface paths {
         patch: operations["update_ledger_item_api_v1_ledger_items__item_id__patch"];
         trace?: never;
     };
+    "/api/v1/repairs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 报修单列表
+         * @description 无 repair:read_all / repair:write_all 时强制只返回自己提交的报修单；接单队列用 sort_asc=true 取最早报修优先。
+         */
+        get: operations["list_repairs_api_v1_repairs_get"];
+        put?: never;
+        /**
+         * 报修登记
+         * @description 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:write。
+         */
+        post: operations["create_repair_api_v1_repairs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairs/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 检修作业概览
+         * @description 待接单 / 维修中 / 待验收计数与本月报修 / 本月关闭（上海时区自然月）；需要 repair:read_all。
+         */
+        get: operations["repair_stats_api_v1_repairs_stats_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairs/{repair_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 报修单详情
+         * @description 报修人本人或 repair:read_all / write_all 可读。
+         */
+        get: operations["get_repair_api_v1_repairs__repair_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 编辑报修单
+         * @description 报修人只能改自己「待接单」单据的报修字段；repair:write_all 可改检修字段与确认项。
+         */
+        patch: operations["update_repair_api_v1_repairs__repair_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/repairs/{repair_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 接单
+         * @description 待接单 → 维修中；检修负责人取当前用户，接修时间取当前时间。需要 repair:write_all。
+         */
+        post: operations["accept_repair_api_v1_repairs__repair_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairs/{repair_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 完成检修
+         * @description 维修中 → 待验收；处理办法必填，完成时间默认当前。需要 repair:write_all。
+         */
+        post: operations["complete_repair_api_v1_repairs__repair_id__complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairs/{repair_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 报修人验收
+         * @description 待验收 → 已关闭；验收结果必填，验收时间默认当前。报修人本人或 repair:write_all。
+         */
+        post: operations["verify_repair_api_v1_repairs__repair_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/repairs/{repair_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 撤销报修
+         * @description 仅待接单可撤销，原因必填；报修人本人或 repair:write_all。
+         */
+        post: operations["cancel_repair_api_v1_repairs__repair_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/organizations": {
         parameters: {
             query?: never;
@@ -5736,6 +5884,11 @@ export interface components {
             label: string;
             /** Bit */
             bit: number;
+            /**
+             * Implies
+             * @description 勾选本位时自动带上的权限键（写包含读、检修作业的全局包含自己）
+             */
+            implies?: string[];
         };
         /**
          * UserScriptAuthSessionCreate
@@ -6245,6 +6398,95 @@ export interface components {
         Page_AttachmentRead_: {
             /** Items */
             items: components["schemas"]["AttachmentRead"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * Page[RepairRead]
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "order_no": "20260920135404",
+         *           "sub_item_no": "201",
+         *           "sub_item_name": "冶炼厂",
+         *           "equipment_no": "EQ-201-01",
+         *           "equipment_name": "还原炉电极加热系统",
+         *           "organization_id": 3,
+         *           "organization_name": "冶炼厂",
+         *           "reporter_id": 2,
+         *           "reporter_name": "李成",
+         *           "reporter_phone": "13800000000",
+         *           "report_department": "冶炼厂",
+         *           "reported_at": "2026-09-20T05:54:04+00:00",
+         *           "fault_description": "电极不受控制自动下落",
+         *           "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+         *           "status": "已关闭",
+         *           "maintenance_department": "检修维护部",
+         *           "maintenance_workshop": "电气车间",
+         *           "maintenance_leader_id": 4,
+         *           "maintenance_leader_name": "李成",
+         *           "maintenance_leader_phone": "13900000000",
+         *           "accepted_at": "2026-09-20T06:02:11+00:00",
+         *           "maintenance_participants": "王强、赵磊",
+         *           "workshop_support": "张伟",
+         *           "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+         *           "fault_cause": "未按操作规程操作。",
+         *           "handling_method": "已告知操作人员，按规程操作。",
+         *           "maintenance_result": "检修完成，设备恢复正常",
+         *           "fault_category": "操作",
+         *           "personnel_evacuated": true,
+         *           "materials_checked": true,
+         *           "temporary_facilities_removed": true,
+         *           "site_cleaned": true,
+         *           "trial_run": true,
+         *           "delivered": true,
+         *           "leader_signature": "李成",
+         *           "finished_at": "2026-09-20T06:05:00+00:00",
+         *           "acceptance_result": "检修完成，验收合格",
+         *           "service_quality": "非常满意",
+         *           "acceptor_id": 2,
+         *           "acceptor_signature": "李成",
+         *           "verified_at": "2026-09-20T06:10:00+00:00",
+         *           "cancel_reason": null,
+         *           "cancelled_at": null,
+         *           "report_images": [
+         *             {
+         *               "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+         *               "original_name": "报修现场-电极.jpg",
+         *               "mime_type": "image/jpeg",
+         *               "size_bytes": 512000,
+         *               "width": 1600,
+         *               "height": 1200
+         *             }
+         *           ],
+         *           "completion_images": [
+         *             {
+         *               "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+         *               "original_name": "检修完成-电极.jpg",
+         *               "mime_type": "image/jpeg",
+         *               "size_bytes": 498000,
+         *               "width": 1600,
+         *               "height": 1200
+         *             }
+         *           ],
+         *           "created_at": "2026-09-20T05:54:04+00:00",
+         *           "updated_at": "2026-09-20T06:10:00+00:00",
+         *           "version": 4
+         *         }
+         *       ],
+         *       "page": 1,
+         *       "page_size": 20,
+         *       "total": 1
+         *     }
+         */
+        Page_RepairRead_: {
+            /** Items */
+            items: components["schemas"]["RepairRead"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -10258,6 +10500,504 @@ export interface components {
             page_size: number;
             /** Total */
             total: number;
+        };
+        /**
+         * RepairAcceptRequest
+         * @example {
+         *       "maintenance_department": "检修维护部",
+         *       "maintenance_workshop": "电气车间",
+         *       "maintenance_leader_phone": "13900000000",
+         *       "version": 1
+         *     }
+         */
+        RepairAcceptRequest: {
+            /**
+             * Maintenance Department
+             * @description 检修部门；不传时默认接单人所属组织名称
+             */
+            maintenance_department?: string | null;
+            /** Maintenance Workshop */
+            maintenance_workshop?: string | null;
+            /** Maintenance Leader Phone */
+            maintenance_leader_phone?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RepairCancelRequest
+         * @example {
+         *       "cancel_reason": "重复报修，已合并到其他任务单",
+         *       "version": 1
+         *     }
+         */
+        RepairCancelRequest: {
+            /** Cancel Reason */
+            cancel_reason: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RepairCompleteRequest
+         * @example {
+         *       "maintenance_department": "检修维护部",
+         *       "maintenance_workshop": "电气车间",
+         *       "maintenance_leader_phone": "13900000000",
+         *       "maintenance_participants": "王强、赵磊",
+         *       "workshop_support": "张伟",
+         *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+         *       "fault_cause": "未按操作规程操作。",
+         *       "handling_method": "已告知操作人员，按规程操作。",
+         *       "maintenance_result": "检修完成，设备恢复正常",
+         *       "fault_category": "操作",
+         *       "personnel_evacuated": true,
+         *       "materials_checked": true,
+         *       "temporary_facilities_removed": true,
+         *       "site_cleaned": true,
+         *       "trial_run": true,
+         *       "delivered": true,
+         *       "leader_signature": "李成",
+         *       "finished_at": "2026-09-20T06:05:00+00:00",
+         *       "completion_image_ids": [
+         *         "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be"
+         *       ],
+         *       "version": 2
+         *     }
+         */
+        RepairCompleteRequest: {
+            /** Maintenance Department */
+            maintenance_department?: string | null;
+            /** Maintenance Workshop */
+            maintenance_workshop?: string | null;
+            /** Maintenance Leader Phone */
+            maintenance_leader_phone?: string | null;
+            /**
+             * Maintenance Participants
+             * @description 参与维修人员
+             */
+            maintenance_participants?: string | null;
+            /**
+             * Workshop Support
+             * @description 车间配合人员
+             */
+            workshop_support?: string | null;
+            /** Fault Phenomenon */
+            fault_phenomenon?: string | null;
+            /** Fault Cause */
+            fault_cause?: string | null;
+            /**
+             * Handling Method
+             * @description 处理办法（必填）
+             */
+            handling_method: string;
+            /** Maintenance Result */
+            maintenance_result?: string | null;
+            /** Fault Category */
+            fault_category?: string | null;
+            /**
+             * Personnel Evacuated
+             * @default false
+             */
+            personnel_evacuated: boolean;
+            /**
+             * Materials Checked
+             * @default false
+             */
+            materials_checked: boolean;
+            /**
+             * Temporary Facilities Removed
+             * @default false
+             */
+            temporary_facilities_removed: boolean;
+            /**
+             * Site Cleaned
+             * @default false
+             */
+            site_cleaned: boolean;
+            /**
+             * Trial Run
+             * @default false
+             */
+            trial_run: boolean;
+            /**
+             * Delivered
+             * @default false
+             */
+            delivered: boolean;
+            /** Leader Signature */
+            leader_signature?: string | null;
+            /**
+             * Finished At
+             * @description 检修完成时间；不传时取当前时间
+             */
+            finished_at?: string | null;
+            /** Completion Image Ids */
+            completion_image_ids?: string[];
+            /** Version */
+            version: number;
+        };
+        /**
+         * RepairCreate
+         * @example {
+         *       "sub_item_no": "201",
+         *       "sub_item_name": "冶炼厂",
+         *       "equipment_no": "EQ-201-01",
+         *       "equipment_name": "还原炉电极加热系统",
+         *       "organization_id": 3,
+         *       "reporter_phone": "13800000000",
+         *       "report_department": "冶炼厂",
+         *       "reported_at": "2026-09-20T05:54:04+00:00",
+         *       "fault_description": "电极不受控制自动下落",
+         *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+         *       "report_image_ids": [
+         *         "2fd0025c-8b84-74e8-8df2-610d7017bfd4"
+         *       ]
+         *     }
+         */
+        RepairCreate: {
+            /** Sub Item No */
+            sub_item_no?: string | null;
+            /** Sub Item Name */
+            sub_item_name?: string | null;
+            /** Equipment No */
+            equipment_no?: string | null;
+            /** Equipment Name */
+            equipment_name: string;
+            /**
+             * Organization Id
+             * @description 报修单位（组织架构节点）；不传时默认报修人所属组织
+             */
+            organization_id?: number | null;
+            /** Reporter Phone */
+            reporter_phone?: string | null;
+            /**
+             * Report Department
+             * @description 报送部门；不传时同报修单位名称
+             */
+            report_department?: string | null;
+            /**
+             * Reported At
+             * @description 报修时间；不传时取当前时间
+             */
+            reported_at?: string | null;
+            /** Fault Description */
+            fault_description: string;
+            /**
+             * Risk Control
+             * @description 风险源及控制措施
+             */
+            risk_control?: string | null;
+            /** Report Image Ids */
+            report_image_ids?: string[];
+        };
+        /**
+         * RepairRead
+         * @description 检修任务单（日常检修记录台账）：字段与车间模板逐列对应。
+         * @example {
+         *       "id": 1,
+         *       "order_no": "20260920135404",
+         *       "sub_item_no": "201",
+         *       "sub_item_name": "冶炼厂",
+         *       "equipment_no": "EQ-201-01",
+         *       "equipment_name": "还原炉电极加热系统",
+         *       "organization_id": 3,
+         *       "organization_name": "冶炼厂",
+         *       "reporter_id": 2,
+         *       "reporter_name": "李成",
+         *       "reporter_phone": "13800000000",
+         *       "report_department": "冶炼厂",
+         *       "reported_at": "2026-09-20T05:54:04+00:00",
+         *       "fault_description": "电极不受控制自动下落",
+         *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+         *       "status": "已关闭",
+         *       "maintenance_department": "检修维护部",
+         *       "maintenance_workshop": "电气车间",
+         *       "maintenance_leader_id": 4,
+         *       "maintenance_leader_name": "李成",
+         *       "maintenance_leader_phone": "13900000000",
+         *       "accepted_at": "2026-09-20T06:02:11+00:00",
+         *       "maintenance_participants": "王强、赵磊",
+         *       "workshop_support": "张伟",
+         *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+         *       "fault_cause": "未按操作规程操作。",
+         *       "handling_method": "已告知操作人员，按规程操作。",
+         *       "maintenance_result": "检修完成，设备恢复正常",
+         *       "fault_category": "操作",
+         *       "personnel_evacuated": true,
+         *       "materials_checked": true,
+         *       "temporary_facilities_removed": true,
+         *       "site_cleaned": true,
+         *       "trial_run": true,
+         *       "delivered": true,
+         *       "leader_signature": "李成",
+         *       "finished_at": "2026-09-20T06:05:00+00:00",
+         *       "acceptance_result": "检修完成，验收合格",
+         *       "service_quality": "非常满意",
+         *       "acceptor_id": 2,
+         *       "acceptor_signature": "李成",
+         *       "verified_at": "2026-09-20T06:10:00+00:00",
+         *       "cancel_reason": null,
+         *       "cancelled_at": null,
+         *       "report_images": [
+         *         {
+         *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+         *           "original_name": "报修现场-电极.jpg",
+         *           "mime_type": "image/jpeg",
+         *           "size_bytes": 512000,
+         *           "width": 1600,
+         *           "height": 1200
+         *         }
+         *       ],
+         *       "completion_images": [
+         *         {
+         *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+         *           "original_name": "检修完成-电极.jpg",
+         *           "mime_type": "image/jpeg",
+         *           "size_bytes": 498000,
+         *           "width": 1600,
+         *           "height": 1200
+         *         }
+         *       ],
+         *       "created_at": "2026-09-20T05:54:04+00:00",
+         *       "updated_at": "2026-09-20T06:10:00+00:00",
+         *       "version": 4
+         *     }
+         */
+        RepairRead: {
+            /** Id */
+            id: number;
+            /**
+             * Order No
+             * @description 任务单号（报修时间 yyyymmddHHMMSS）
+             */
+            order_no: string;
+            /** Sub Item No */
+            sub_item_no?: string | null;
+            /** Sub Item Name */
+            sub_item_name?: string | null;
+            /** Equipment No */
+            equipment_no?: string | null;
+            /** Equipment Name */
+            equipment_name: string;
+            /** Organization Id */
+            organization_id: number;
+            /**
+             * Organization Name
+             * @description 报修车间（组织名称快照）
+             */
+            organization_name: string;
+            /** Reporter Id */
+            reporter_id?: number | null;
+            /** Reporter Name */
+            reporter_name: string;
+            /** Reporter Phone */
+            reporter_phone?: string | null;
+            /** Report Department */
+            report_department?: string | null;
+            /**
+             * Reported At
+             * Format: date-time
+             */
+            reported_at: string;
+            /** Fault Description */
+            fault_description: string;
+            /** Risk Control */
+            risk_control?: string | null;
+            /**
+             * Status
+             * @description 待接单 / 维修中 / 待验收 / 已关闭 / 已取消
+             */
+            status: string;
+            /** Maintenance Department */
+            maintenance_department?: string | null;
+            /** Maintenance Workshop */
+            maintenance_workshop?: string | null;
+            /** Maintenance Leader Id */
+            maintenance_leader_id?: number | null;
+            /** Maintenance Leader Name */
+            maintenance_leader_name?: string | null;
+            /** Maintenance Leader Phone */
+            maintenance_leader_phone?: string | null;
+            /** Accepted At */
+            accepted_at?: string | null;
+            /** Maintenance Participants */
+            maintenance_participants?: string | null;
+            /** Workshop Support */
+            workshop_support?: string | null;
+            /** Fault Phenomenon */
+            fault_phenomenon?: string | null;
+            /** Fault Cause */
+            fault_cause?: string | null;
+            /** Handling Method */
+            handling_method?: string | null;
+            /** Maintenance Result */
+            maintenance_result?: string | null;
+            /** Fault Category */
+            fault_category?: string | null;
+            /** Personnel Evacuated */
+            personnel_evacuated: boolean;
+            /** Materials Checked */
+            materials_checked: boolean;
+            /** Temporary Facilities Removed */
+            temporary_facilities_removed: boolean;
+            /** Site Cleaned */
+            site_cleaned: boolean;
+            /** Trial Run */
+            trial_run: boolean;
+            /** Delivered */
+            delivered: boolean;
+            /** Leader Signature */
+            leader_signature?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Acceptance Result */
+            acceptance_result?: string | null;
+            /** Service Quality */
+            service_quality?: string | null;
+            /** Acceptor Id */
+            acceptor_id?: number | null;
+            /** Acceptor Signature */
+            acceptor_signature?: string | null;
+            /** Verified At */
+            verified_at?: string | null;
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /** Cancelled At */
+            cancelled_at?: string | null;
+            /** Report Images */
+            report_images: components["schemas"]["FileObjectRead"][];
+            /** Completion Images */
+            completion_images: components["schemas"]["FileObjectRead"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RepairStatsRead
+         * @example {
+         *       "pending": 3,
+         *       "processing": 2,
+         *       "pending_acceptance": 1,
+         *       "month_closed": 12,
+         *       "month_reported": 18
+         *     }
+         */
+        RepairStatsRead: {
+            /** Pending */
+            pending: number;
+            /** Processing */
+            processing: number;
+            /** Pending Acceptance */
+            pending_acceptance: number;
+            /** Month Closed */
+            month_closed: number;
+            /** Month Reported */
+            month_reported: number;
+        };
+        /**
+         * RepairUpdate
+         * @example {
+         *       "sub_item_no": "201",
+         *       "equipment_name": "还原炉电极加热系统",
+         *       "organization_id": 3,
+         *       "fault_description": "电极不受控制自动下落，已通知操作人员停机",
+         *       "report_image_ids": [
+         *         "2fd0025c-8b84-74e8-8df2-610d7017bfd4"
+         *       ],
+         *       "version": 1
+         *     }
+         */
+        RepairUpdate: {
+            /** Sub Item No */
+            sub_item_no?: string | null;
+            /** Sub Item Name */
+            sub_item_name?: string | null;
+            /** Equipment No */
+            equipment_no?: string | null;
+            /** Equipment Name */
+            equipment_name?: string | null;
+            /** Organization Id */
+            organization_id?: number | null;
+            /** Reporter Phone */
+            reporter_phone?: string | null;
+            /** Report Department */
+            report_department?: string | null;
+            /** Reported At */
+            reported_at?: string | null;
+            /** Fault Description */
+            fault_description?: string | null;
+            /** Risk Control */
+            risk_control?: string | null;
+            /** Report Image Ids */
+            report_image_ids?: string[] | null;
+            /** Maintenance Department */
+            maintenance_department?: string | null;
+            /** Maintenance Workshop */
+            maintenance_workshop?: string | null;
+            /** Maintenance Leader Phone */
+            maintenance_leader_phone?: string | null;
+            /** Maintenance Participants */
+            maintenance_participants?: string | null;
+            /** Workshop Support */
+            workshop_support?: string | null;
+            /** Fault Phenomenon */
+            fault_phenomenon?: string | null;
+            /** Fault Cause */
+            fault_cause?: string | null;
+            /** Handling Method */
+            handling_method?: string | null;
+            /** Maintenance Result */
+            maintenance_result?: string | null;
+            /** Fault Category */
+            fault_category?: string | null;
+            /** Personnel Evacuated */
+            personnel_evacuated?: boolean | null;
+            /** Materials Checked */
+            materials_checked?: boolean | null;
+            /** Temporary Facilities Removed */
+            temporary_facilities_removed?: boolean | null;
+            /** Site Cleaned */
+            site_cleaned?: boolean | null;
+            /** Trial Run */
+            trial_run?: boolean | null;
+            /** Delivered */
+            delivered?: boolean | null;
+            /** Leader Signature */
+            leader_signature?: string | null;
+            /** Completion Image Ids */
+            completion_image_ids?: string[] | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RepairVerifyRequest
+         * @example {
+         *       "acceptance_result": "检修完成，验收合格",
+         *       "service_quality": "非常满意",
+         *       "acceptor_signature": "李成",
+         *       "verified_at": "2026-09-20T06:10:00+00:00",
+         *       "version": 3
+         *     }
+         */
+        RepairVerifyRequest: {
+            /** Acceptance Result */
+            acceptance_result: string;
+            /** Service Quality */
+            service_quality?: string | null;
+            /** Acceptor Signature */
+            acceptor_signature?: string | null;
+            /** Verified At */
+            verified_at?: string | null;
+            /** Version */
+            version: number;
         };
         /**
          * OrganizationCreate
@@ -39142,6 +39882,1529 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["LedgerItemRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_repairs_api_v1_repairs_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                status?: string | null;
+                organization_id?: number | null;
+                keyword?: string | null;
+                date_from?: string | null;
+                date_to?: string | null;
+                sort_asc?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "order_no": "20260920135404",
+                     *           "sub_item_no": "201",
+                     *           "sub_item_name": "冶炼厂",
+                     *           "equipment_no": "EQ-201-01",
+                     *           "equipment_name": "还原炉电极加热系统",
+                     *           "organization_id": 3,
+                     *           "organization_name": "冶炼厂",
+                     *           "reporter_id": 2,
+                     *           "reporter_name": "李成",
+                     *           "reporter_phone": "13800000000",
+                     *           "report_department": "冶炼厂",
+                     *           "reported_at": "2026-09-20T05:54:04+00:00",
+                     *           "fault_description": "电极不受控制自动下落",
+                     *           "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *           "status": "已关闭",
+                     *           "maintenance_department": "检修维护部",
+                     *           "maintenance_workshop": "电气车间",
+                     *           "maintenance_leader_id": 4,
+                     *           "maintenance_leader_name": "李成",
+                     *           "maintenance_leader_phone": "13900000000",
+                     *           "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *           "maintenance_participants": "王强、赵磊",
+                     *           "workshop_support": "张伟",
+                     *           "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *           "fault_cause": "未按操作规程操作。",
+                     *           "handling_method": "已告知操作人员，按规程操作。",
+                     *           "maintenance_result": "检修完成，设备恢复正常",
+                     *           "fault_category": "操作",
+                     *           "personnel_evacuated": true,
+                     *           "materials_checked": true,
+                     *           "temporary_facilities_removed": true,
+                     *           "site_cleaned": true,
+                     *           "trial_run": true,
+                     *           "delivered": true,
+                     *           "leader_signature": "李成",
+                     *           "finished_at": "2026-09-20T06:05:00+00:00",
+                     *           "acceptance_result": "检修完成，验收合格",
+                     *           "service_quality": "非常满意",
+                     *           "acceptor_id": 2,
+                     *           "acceptor_signature": "李成",
+                     *           "verified_at": "2026-09-20T06:10:00+00:00",
+                     *           "cancel_reason": null,
+                     *           "cancelled_at": null,
+                     *           "report_images": [
+                     *             {
+                     *               "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *               "original_name": "报修现场-电极.jpg",
+                     *               "mime_type": "image/jpeg",
+                     *               "size_bytes": 512000,
+                     *               "width": 1600,
+                     *               "height": 1200
+                     *             }
+                     *           ],
+                     *           "completion_images": [
+                     *             {
+                     *               "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *               "original_name": "检修完成-电极.jpg",
+                     *               "mime_type": "image/jpeg",
+                     *               "size_bytes": 498000,
+                     *               "width": 1600,
+                     *               "height": 1200
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-09-20T05:54:04+00:00",
+                     *           "updated_at": "2026-09-20T06:10:00+00:00",
+                     *           "version": 4
+                     *         }
+                     *       ],
+                     *       "page": 1,
+                     *       "page_size": 20,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["Page_RepairRead_"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_repair_api_v1_repairs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    repair_stats_api_v1_repairs_stats_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "pending": 3,
+                     *       "processing": 2,
+                     *       "pending_acceptance": 1,
+                     *       "month_closed": 12,
+                     *       "month_reported": 18
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairStatsRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_repair_api_v1_repairs__repair_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_repair_api_v1_repairs__repair_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    accept_repair_api_v1_repairs__repair_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairAcceptRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    complete_repair_api_v1_repairs__repair_id__complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    verify_repair_api_v1_repairs__repair_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairVerifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    cancel_repair_api_v1_repairs__repair_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                repair_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepairCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "order_no": "20260920135404",
+                     *       "sub_item_no": "201",
+                     *       "sub_item_name": "冶炼厂",
+                     *       "equipment_no": "EQ-201-01",
+                     *       "equipment_name": "还原炉电极加热系统",
+                     *       "organization_id": 3,
+                     *       "organization_name": "冶炼厂",
+                     *       "reporter_id": 2,
+                     *       "reporter_name": "李成",
+                     *       "reporter_phone": "13800000000",
+                     *       "report_department": "冶炼厂",
+                     *       "reported_at": "2026-09-20T05:54:04+00:00",
+                     *       "fault_description": "电极不受控制自动下落",
+                     *       "risk_control": "停电挂牌上锁，验电确认无电压后作业",
+                     *       "status": "已关闭",
+                     *       "maintenance_department": "检修维护部",
+                     *       "maintenance_workshop": "电气车间",
+                     *       "maintenance_leader_id": 4,
+                     *       "maintenance_leader_name": "李成",
+                     *       "maintenance_leader_phone": "13900000000",
+                     *       "accepted_at": "2026-09-20T06:02:11+00:00",
+                     *       "maintenance_participants": "王强、赵磊",
+                     *       "workshop_support": "张伟",
+                     *       "fault_phenomenon": "电极不动作时正常，动作时不受控制。",
+                     *       "fault_cause": "未按操作规程操作。",
+                     *       "handling_method": "已告知操作人员，按规程操作。",
+                     *       "maintenance_result": "检修完成，设备恢复正常",
+                     *       "fault_category": "操作",
+                     *       "personnel_evacuated": true,
+                     *       "materials_checked": true,
+                     *       "temporary_facilities_removed": true,
+                     *       "site_cleaned": true,
+                     *       "trial_run": true,
+                     *       "delivered": true,
+                     *       "leader_signature": "李成",
+                     *       "finished_at": "2026-09-20T06:05:00+00:00",
+                     *       "acceptance_result": "检修完成，验收合格",
+                     *       "service_quality": "非常满意",
+                     *       "acceptor_id": 2,
+                     *       "acceptor_signature": "李成",
+                     *       "verified_at": "2026-09-20T06:10:00+00:00",
+                     *       "cancel_reason": null,
+                     *       "cancelled_at": null,
+                     *       "report_images": [
+                     *         {
+                     *           "id": "2fd0025c-8b84-74e8-8df2-610d7017bfd4",
+                     *           "original_name": "报修现场-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 512000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "completion_images": [
+                     *         {
+                     *           "id": "88be61fd-6ac5-7ae2-8b7e-5d446e5f81be",
+                     *           "original_name": "检修完成-电极.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 498000,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "created_at": "2026-09-20T05:54:04+00:00",
+                     *       "updated_at": "2026-09-20T06:10:00+00:00",
+                     *       "version": 4
+                     *     }
+                     */
+                    "application/json": components["schemas"]["RepairRead"];
                 };
             };
             /** @description 业务校验失败 */
