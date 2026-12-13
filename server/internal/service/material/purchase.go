@@ -237,6 +237,7 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 	if status == "" {
 		status = domain.PlanStatusNormal
 	}
+	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
 		if _, err := s.Exec("SAVEPOINT purchase_plan_no"); err != nil {
 			return nil, err
@@ -244,6 +245,7 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 		item, err := insertPurchase(s, pid, planDate, responsible, status, data, files)
 		if err != nil {
 			if db.IsIntegrity(err) {
+				lastErr = err
 				if _, rerr := s.Exec("ROLLBACK TO SAVEPOINT purchase_plan_no"); rerr != nil {
 					return nil, rerr
 				}
@@ -256,7 +258,11 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 		}
 		return item, nil
 	}
-	return nil, apperr.New("PLAN_NO_CONFLICT", "计划号生成冲突，请稍后重试").WithStatus(409)
+	details := apperr.D{}
+	if lastErr != nil {
+		details["last_error"] = lastErr.Error()
+	}
+	return nil, apperr.New("PLAN_NO_CONFLICT", "计划号生成冲突，请稍后重试").WithStatus(409).WithDetails(details)
 }
 
 func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, status string, data schema.PurchaseMaterialCreate, files []model.FileObject) (*Purchase, error) {

@@ -265,9 +265,6 @@ func UpdateStock(s *db.Session, item *Stock, data schema.StockMaterialUpdate) (*
 // SearchStock 对应 search_stock_materials：名称 / 名称编号 / 别名 / 型号 OR 关键词，按 id 倒序分页。
 func SearchStock(s *db.Session, keyword *string, page, pageSize int64) ([]*Stock, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"name", "name_id", "alias", "model_spec"}, keyword)
 	var total int64
 	if err := s.Get(&total, "SELECT COUNT(*) FROM stock_material"+w.SQL(), w.Args...); err != nil {

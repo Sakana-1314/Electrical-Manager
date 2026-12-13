@@ -666,9 +666,6 @@ type OperationSearch struct {
 // SearchOperations 对应 search_operations：按发生时间、id 倒序分页（含行）。
 func SearchOperations(s *db.Session, q OperationSearch) ([]*Operation, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, "o."); err != nil {
-		return nil, 0, err
-	}
 	from := " FROM stock_operation o"
 	if q.OperationNo != nil && *q.OperationNo != "" {
 		w.Add("o.operation_no LIKE ?", "%"+*q.OperationNo+"%")
@@ -681,9 +678,6 @@ func SearchOperations(s *db.Session, q OperationSearch) ([]*Operation, int64, er
 	if q.MaterialName != nil && *q.MaterialName != "" {
 		lw := common.Where{}
 		lw.Add("l.operation_id = o.id")
-		if err := lw.Scope(s, "l."); err != nil {
-			return nil, 0, err
-		}
 		lw.ContainsAny([]string{"l.material_name_snapshot", "l.model_spec_snapshot"}, q.MaterialName)
 		w.Add("EXISTS (SELECT 1 FROM stock_operation_line l"+lw.SQL()+")", lw.Args...)
 	}
@@ -747,9 +741,6 @@ type BalanceSearch struct {
 // InventoryBalances 对应 inventory_balances（search_inventory_materials + 余额读模型组装）。
 func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanceRead, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, "m."); err != nil {
-		return nil, 0, err
-	}
 	bscope, bargs, err := scopeAnd(s, "b.")
 	if err != nil {
 		return nil, 0, err
