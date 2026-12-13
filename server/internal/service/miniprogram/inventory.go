@@ -267,9 +267,6 @@ func RecentOutboundReasons(s *db.Session, user *model.User) ([]schema.MiniProgra
 		if userName != nil {
 			w.Add("mini_program_user_name_snapshot = ?", *userName)
 		}
-		if err := w.Scope(s, ""); err != nil {
-			return nil, err
-		}
 		var rows []struct {
 			SubitemNo      *string `db:"subitem_no"`
 			BusinessReason string  `db:"business_reason"`
@@ -411,9 +408,6 @@ func OperationReadRows(op *inventory.Operation) []schema.MiniProgramOperationRea
 func ListOperationsByUser(s *db.Session, user *model.User, page, pageSize int64) ([]schema.MiniProgramOperationRead, int64, error) {
 	w := &common.Where{}
 	w.Add("(receiver_name = ? OR mini_program_user_name_snapshot = ?)", user.DisplayName, user.DisplayName)
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	var total int64
 	if err := s.Get(&total, "SELECT COUNT(*) FROM stock_operation"+w.SQL(), w.Args...); err != nil {
 		return nil, 0, err
