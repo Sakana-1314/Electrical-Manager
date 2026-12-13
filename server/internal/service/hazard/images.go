@@ -52,10 +52,7 @@ func loadImages(s *db.Session, table, fk string, ownerIDs []int64) (map[int64][]
 	if len(ownerIDs) == 0 {
 		return out, nil
 	}
-	cond, args, err := s.ScopeFilter("l.")
-	if err != nil {
-		return nil, err
-	}
+	cond, args := "1=1", []any{}
 	var rows []imageRow
 	q := "SELECT l." + fk + " AS owner_id, f.id, f.original_name, f.mime_type, f.size_bytes, f.width, f.height FROM " +
 		table + " l JOIN file_object f ON f.id = l.file_id WHERE " + cond + " AND l." + fk + " IN (?) ORDER BY l." + fk + ", l.sort_order"
@@ -70,11 +67,7 @@ func loadImages(s *db.Session, table, fk string, ownerIDs []int64) (map[int64][]
 
 // replaceImages 整表替换一侧图片：按传入顺序重建关联行（sort_order = 下标）。
 func replaceImages(s *db.Session, table, fk string, ownerID int64, items []model.FileObject) error {
-	cond, args, err := s.ScopeFilter("")
-	if err != nil {
-		return err
-	}
-	if _, err := s.Exec("DELETE FROM "+table+" WHERE "+cond+" AND "+fk+" = ?", append(args, ownerID)...); err != nil {
+	if _, err := s.Exec("DELETE FROM "+table+" WHERE "+fk+" = ?", ownerID); err != nil {
 		return err
 	}
 	return insertImages(s, table, fk, ownerID, items)
@@ -84,22 +77,18 @@ func insertImages(s *db.Session, table, fk string, ownerID int64, items []model.
 	if len(items) == 0 {
 		return nil
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return err
-	}
-	args := make([]any, 0, len(items)*4)
+	args := make([]any, 0, len(items)*3)
 	for i, f := range items {
-		args = append(args, ownerID, f.ID, i, pid)
+		args = append(args, ownerID, f.ID, i)
 	}
 	values := ""
 	for i := range items {
 		if i > 0 {
 			values += ", "
 		}
-		values += "(?, ?, ?, ?)"
+		values += "(?, ?, ?)"
 	}
-	_, err = s.Exec("INSERT INTO "+table+" ("+fk+", file_id, sort_order, project_id) VALUES "+values, args...)
+	_, err := s.Exec("INSERT INTO "+table+" ("+fk+", file_id, sort_order) VALUES "+values, args...)
 	return err
 }
 

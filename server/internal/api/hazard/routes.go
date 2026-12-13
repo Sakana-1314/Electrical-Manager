@@ -5,7 +5,6 @@ package hazard
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
@@ -16,12 +15,12 @@ import (
 )
 
 // hazardOptionsScope 是隐患筛选项（类型 / 单位 / 整改人）的缓存作用域；写操作后递增版本。
-func hazardOptionsScope(c *web.Ctx) string {
-	return cache.Scope("hazard", "options", strconv.FormatInt(c.ProjectID, 10))
+func hazardOptionsScope(*web.Ctx) string {
+	return cache.Scope("hazard", "options", "global")
 }
 
 func Register(r *web.Router) {
-	g := r.Group("", auth.RequireProject)
+	g := r.Group("")
 
 	g.GET("/hazards", listHazards, auth.HazardReader)
 	g.GET("/hazards/filter-options", filterOptions, auth.HazardReader)

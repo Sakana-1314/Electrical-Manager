@@ -5,7 +5,6 @@ package ledger
 
 import (
 	"context"
-	"strconv"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
@@ -16,8 +15,8 @@ import (
 )
 
 // ledgerTagsVersion 是标签树（含使用数量）的缓存版本作用域；台账 / 标签写操作后递增。
-func ledgerTagsVersion(c *web.Ctx) string {
-	return cache.Scope("ledger", "tags", strconv.FormatInt(c.ProjectID, 10))
+func ledgerTagsVersion(*web.Ctx) string {
+	return cache.Scope("ledger", "tags", "global")
 }
 
 func bumpLedgerTags(c *web.Ctx) {
@@ -25,7 +24,7 @@ func bumpLedgerTags(c *web.Ctx) {
 }
 
 func Register(r *web.Router) {
-	g := r.Group("", auth.RequireProject)
+	g := r.Group("")
 
 	g.GET("/ledger-tags", listTags, auth.LedgerReader)
 	g.POST("/ledger-tags", createTag, auth.LedgerWriter)
@@ -56,7 +55,7 @@ func listTags(c *web.Ctx) error {
 		scopeKey = *scope
 	}
 	out, err := cache.GetOrLoadVersioned(c.Std(),
-		cache.Scope("ledger", "tags", strconv.FormatInt(c.ProjectID, 10), keywordKey, scopeKey),
+		cache.Scope("ledger", "tags", "global", keywordKey, scopeKey),
 		ledgerTagsVersion(c), 5*time.Minute,
 		func(context.Context) ([]schema.LedgerTagRead, error) {
 			return svc.ListTags(c.DB, keyword, scope)

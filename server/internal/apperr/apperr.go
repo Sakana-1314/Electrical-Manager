@@ -92,7 +92,7 @@ func InvalidTransition(current, action string) *Error {
 }
 
 func ProjectRequired() *Error {
-	return New("PROJECT_REQUIRED", "请先在右上角选择项目（若页面已过期，请刷新后重试）").WithStatus(400)
+	return New("PROJECT_REQUIRED", "请先在申购页面选择项目（若页面已过期，请刷新后重试）").WithStatus(400)
 }
 
 // ValidateVersion 对应 services.common.validate_version：expected 为 nil 时不校验。

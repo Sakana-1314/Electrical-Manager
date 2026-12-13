@@ -142,19 +142,6 @@ func RequestContext() gin.HandlerFunc {
 	}
 }
 
-// ProjectHeader 把可解析的正整数 X-Project-Id 落到请求上下文（只设定，不查库校验）。
-func ProjectHeader() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		raw := strings.TrimSpace(c.GetHeader("X-Project-Id"))
-		if raw != "" {
-			if id, err := strconv.ParseInt(raw, 10, 64); err == nil && id > 0 {
-				c.Set(web.HeaderProjectKey, id)
-			}
-		}
-		c.Next()
-	}
-}
-
 // ---------------- CORS ----------------
 
 const (

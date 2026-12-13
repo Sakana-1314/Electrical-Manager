@@ -19,7 +19,10 @@ import (
 
 var zero = jtype.Decimal{Decimal: decimal.Zero}
 
-// scopeAnd 返回 " AND <alias>project_id = ?"（系统上下文返回空串）。
+// globalScopeAnd 仓库数据是全局的，不再按项目过滤。
+func globalScopeAnd() (string, []any) { return "", nil }
+
+// scopeAnd 返回 " AND <alias>project_id = ?"（申购数据仍按项目隔离）。
 func scopeAnd(s *db.Session, alias string) (string, []any, error) {
 	cond, args, err := s.ScopeFilter(alias)
 	if err != nil {
@@ -34,10 +37,7 @@ func scopeAnd(s *db.Session, alias string) (string, []any, error) {
 // ---------------- 物资 ----------------
 
 func findMaterial(s *db.Session, where string, forUpdate bool, args ...any) (*model.StockMaterial, error) {
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return nil, err
-	}
+	scope, sargs := globalScopeAnd()
 	q := "SELECT " + model.ColsStockMaterial + " FROM stock_material WHERE " + where + scope
 	if forUpdate {
 		q += " FOR UPDATE"
@@ -87,14 +87,8 @@ type MiniProgramInventoryFilter struct {
 // ListInventory 对应 list_inventory：关键字匹配名称 / 印尼语名称 / 别名 / 型号，可按库存状态筛选，id 倒序分页。
 // stockStatus 为 out_of_stock / low_stock 时筛选，其它值（normal）不过滤。
 func ListInventory(s *db.Session, f MiniProgramInventoryFilter, page, pageSize int64) ([]*material.Stock, int64, error) {
-	balanceScope, bargs, err := scopeAnd(s, "b.")
-	if err != nil {
-		return nil, 0, err
-	}
-	policyScope, pargs, err := scopeAnd(s, "p.")
-	if err != nil {
-		return nil, 0, err
-	}
+	balanceScope, bargs := globalScopeAnd()
+	policyScope, pargs := globalScopeAnd()
 	from := " FROM stock_material m" +
 		" LEFT OUTER JOIN stock_balance b ON b.stock_material_id = m.id" + balanceScope +
 		" LEFT OUTER JOIN stock_replenishment_policy p ON p.stock_material_id = m.id" + policyScope
@@ -160,14 +154,8 @@ func FirstInboundMap(s *db.Session, materialIDs []int64) (map[int64]time.Time, e
 	if len(ids) == 0 {
 		return out, nil
 	}
-	lscope, largs, err := scopeAnd(s, "l.")
-	if err != nil {
-		return nil, err
-	}
-	oscope, oargs, err := scopeAnd(s, "o.")
-	if err != nil {
-		return nil, err
-	}
+	lscope, largs := globalScopeAnd()
+	oscope, oargs := globalScopeAnd()
 	type row struct {
 		MaterialID int64     `db:"stock_material_id"`
 		FirstAt    time.Time `db:"first_at"`
@@ -353,10 +341,7 @@ func loadOperationLines(s *db.Session, ops []*inventory.Operation) error {
 	for i, op := range ops {
 		ids[i] = op.ID
 	}
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return err
-	}
+	scope, sargs := globalScopeAnd()
 	var lines []model.StockOperationLine
 	if err := s.SelectIn(&lines, "SELECT "+model.ColsStockOperationLine+" FROM stock_operation_line WHERE operation_id IN (?)"+scope+" ORDER BY id",
 		append([]any{ids}, sargs...)...); err != nil {
@@ -377,10 +362,7 @@ func loadOperationLines(s *db.Session, ops []*inventory.Operation) error {
 
 // GetOutboundByNo 对应 get_outbound_by_no：只接受小程序扫码产生的出库流水（快照姓名非空），供分享结果页恢复数据。
 func GetOutboundByNo(s *db.Session, operationNo string, user *model.User) (schema.MiniProgramOutboundRead, error) {
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return schema.MiniProgramOutboundRead{}, err
-	}
+	scope, sargs := globalScopeAnd()
 	var row model.StockOperation
 	ok, err := s.Find(&row, "SELECT "+model.ColsStockOperation+" FROM stock_operation WHERE operation_no = ? AND operation_type = ? "+
 		"AND mini_program_user_name_snapshot IS NOT NULL"+scope+" LIMIT 1",

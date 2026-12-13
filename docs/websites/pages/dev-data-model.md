@@ -114,69 +114,62 @@ flowchart TD
 
 <TabsContent id="project">
 
-### 项目：业务数据的隔离维度
+### 项目：只属于申购模块的隔离维度
 
-所有业务数据都挂在「项目」下：同一用户可访问全部项目，但同一时刻只处理一个项目的数据（网页端在右上角用户菜单里切换，小程序在「个人信息」页里切换）。项目表本身是全局表，项目域表都带 `project_id`。
+只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；二级库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。同一用户可访问全部项目，但同一时刻只处理一个项目下的申购数据（网页端在左下角用户菜单里切换，且只在申购页面显示；小程序在「个人信息」页里切换）。
 
 ```mermaid
 erDiagram
-    project ||--o{ hazard : "隔离"
-    project ||--o{ ledger : "隔离"
-    project ||--o{ stock_material : "隔离"
-    project ||--o{ purchase_material : "隔离"
-    project ||--o{ huaxing_inventory : "隔离"
+    project ||--o{ purchase_material : "归属项目"
+    project ||--o{ purchase_request : "归属项目"
+    project ||--o{ material_code_library : "归属项目"
     project ||--o{ share_link : "归属项目"
 ```
 
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
-| `id` | `BIGINT UNSIGNED` | 自增主键，项目的唯一标识（内部使用，界面不外显） |
+| `id` | `BIGSERIAL` | 自增主键，项目的唯一标识（内部使用，界面不外显） |
 | `name` | `VARCHAR(128)` | 项目名称（唯一），界面与接口对外只用名称 |
-| `enabled` | `TINYINT(1)` | 停用后不能再被选为当前项目，数据仍保留 |
-| `is_default` | `TINYINT(1)` | 唯一默认项目：小程序 / MCP 未指定项目时兜底 |
+| `enabled` | `BOOLEAN` | 停用后不能再被选为当前项目，数据仍保留 |
+| `is_default` | `BOOLEAN` | 唯一默认项目：小程序 / MCP 未指定项目时兜底 |
 | `remark` | `VARCHAR(500)` | 备注 |
 
 项目没有编码字段：标识一律用自增 `id`（`X-Project-Id` 请求头、小程序 / MCP 链接的 `project_id` 参数都是它），
 人读的部分只有名称，因此名称不能重复（`uq_project_name`）。
 
-默认项目不能停用、不能删除，也不能直接取消默认（把别的项目设为默认即可）；项目下已有业务数据时不能删除，只能停用。
+默认项目不能停用、不能删除，也不能直接取消默认（把别的项目设为默认即可）；项目下已有申购数据时不能删除，只能停用。
 
-### 项目域表（31 张）
+### 项目域表（12 张）
 
-`excel_import_job`、`excel_export_job`、`hazard`、`hazard_after_image`、`hazard_before_image`、`hazard_type`、`hazard_unit`、`huaxing_inventory`、`ledger`、`ledger_image`、`ledger_tag`、`ledger_tag_image`、`lite_inventory`、`material_code_library`、`material_price`、`purchase_material`、`purchase_material_image`、`purchase_plan_template`、`purchase_plan_template_image`、`purchase_request`、`purchase_request_line`、`purchase_request_line_image`、`share_link`、`stock_balance`、`stock_material`、`stock_material_image`、`stock_operation`、`stock_operation_line`、`stock_replenishment_policy`、`work_task`、`work_task_image`。
+`excel_import_job`、`excel_export_job`、`material_code_library`、`material_price`、`purchase_material`、`purchase_material_image`、`purchase_plan_template`、`purchase_plan_template_image`、`purchase_request`、`purchase_request_line`、`purchase_request_line_image`、`share_link`。
 
-每张表都有 `project_id BIGINT NOT NULL` + 索引 `ix_<表>_project_id` + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`（新增业务表必须同时改 `init.sql`、Go 表结构体并登记），业务 SQL 显式按 `project_id` 过滤。后面的「字段明细」只列业务列与业务索引 / 外键：项目域表的 `project_id`、`ix_<表>_project_id`、`fk_<表>_project_id_project`（`ON DELETE` 不级联）按本节约定统一带，不再逐表重复。
+每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（8 张，不隔离）
+### 全局表（27 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
-| `project` | 项目自身就是隔离维度 |
+| `project` | 项目自身就是申购模块的隔离维度 |
 | `app_user` | 用户与权限位属用户管理 |
-| `third_party_account` | 三方身份是全局账号体系（一个用户可绑定多个微信账号），登录发生在项目选择之前 |
+| `third_party_account` | 三方身份是全局账号体系（一个用户可绑定多个微信账号） |
 | `system_setting` | 系统配置类（高级设置：小程序注册开关、默认用户权限位） |
-| `webhook_delivery` | 集成投递队列（无查询接口；渠道配置在环境变量，投递内容里带 `project_id` / `project_name` 供接收方区分） |
-| `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件，无对外查询接口） |
-| `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨项目统计 |
+| `webhook_delivery` | 集成投递队列（投递内容里可带申购项目 `project_id` / `project_name` 供接收方区分） |
+| `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件） |
+| `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
+| 仓库 / 隐患 / 台账 / 工作表 | 全车间共用一份数据，不再按项目拆分 |
 
 ### 项目域唯一键
 
-跨项目允许出现相同的业务键，因此这些唯一约束都带上 `project_id`：
+申购模块的编号 / 编码按项目生成，跨项目允许出现相同的业务键：
 
 | 表 | 唯一键 |
 | --- | --- |
-| `stock_material` | `uq_stock_material_project_identity_hash` (`project_id`, `identity_hash`) |
 | `material_code_library` | `uq_material_code_library_project_material_code` (`project_id`, `material_code`) |
 | `material_price` | `uq_material_price_project_material_code` (`project_id`, `material_code`) |
 | `purchase_material` | `uq_purchase_material_project_plan_no` (`project_id`, `plan_no`) |
-| `stock_operation` | `uq_stock_operation_project_operation_no` (`project_id`, `operation_no`) |
-| `stock_operation` | `uq_stock_operation_project_client_request_id` (`project_id`, `client_request_id`) |
-| `hazard` | `uq_hazard_project_client_request_id` (`project_id`, `client_request_id`) |
-| `hazard_unit` | `uq_hazard_unit_project_name` (`project_id`, `name`) |
-| `hazard_type` | `uq_hazard_type_project_major` (`project_id`, `major`, `minor`) |
 
 `plan_no` 必须按项目唯一：计划号规则是「本项目当天最大号 + 1」，跨项目共用唯一键会撞号。
 
@@ -184,12 +177,12 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    H["请求头 X-Project-Id"] --> W["网页端业务接口：缺失即 400 PROJECT_REQUIRED"]
-    M["小程序：缺失时落默认项目"] --> D["默认项目 is_default"]
-    MCP["MCP：请求头优先，缺省用默认项目"] --> D
+    H["请求头 X-Project-Id"] --> P["申购接口：缺失即 400 PROJECT_REQUIRED"]
+    M["小程序：申购接口缺失时落默认项目"] --> D["默认项目 is_default"]
+    MCP["MCP：申购操作请求头优先，缺省用默认项目"] --> D
     ANON["匿名分享页：按 share_link.project_id"] --> R["读取时切到该分享所属项目"]
     JOB["导入 / 导出后台任务：按任务行的 project_id"] --> R
-    SYS["清理任务 / 附件引用统计 / 匿名导出下载"] --> ALL["显式声明全项目上下文"]
+    G["仓库 / 隐患 / 台账 / 工作接口"] --> ALL["不读取项目头，直接读写全局数据"]
 ```
 
 </TabsContent>
@@ -514,7 +507,7 @@ erDiagram
 | `stock_material` | `unit_name` | VARCHAR(32) | 否 | 无 | 单位 |
 | `stock_material` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `stock_material` | `identity_hash` | VARCHAR(64) | 否 | 无 | 名称+型号+单位归一化哈希，唯一，用于去重 |
-| `stock_material` | *索引 / 外键* | — | — | — | 索引 `pk_stock_material(id)`；唯一 `uq_stock_material_uuid(uuid)`、`uq_stock_material_project_identity_hash(project_id, identity_hash)`；外键：无 |
+| `stock_material` | *索引 / 外键* | — | — | — | 索引 `pk_stock_material(id)`；唯一 `uq_stock_material_uuid(uuid)`、`uq_stock_material_identity_hash(identity_hash)`；外键：无 |
 | `stock_operation` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `stock_operation` | `operation_no` | VARCHAR(32) | 否 | 无 | 单据编号，项目内唯一 |
 | `stock_operation` | `operation_type` | ENUM('INBOUND','OUTBOUND') | 否 | 无 | 出入库方向 |
@@ -527,7 +520,7 @@ erDiagram
 | `stock_operation` | `reversal_of_id` | BIGINT UNSIGNED | 是 | NULL | 被冲销单据（自引用） |
 | `stock_operation` | `client_request_id` | VARCHAR(64) | 否 | 无 | 客户端请求 id，唯一，幂等键 |
 | `stock_operation` | `mini_program_user_name_snapshot` | VARCHAR(128) | 是 | NULL | 小程序提交人姓名快照 |
-| `stock_operation` | *索引 / 外键* | — | — | — | 索引 `pk_stock_operation(id)`；唯一 `uq_stock_operation_project_operation_no(project_id, operation_no)`、`uq_stock_operation_project_client_request_id(project_id, client_request_id)`；`ix_stock_operation_occurred_at(occurred_at)`、`ix_stock_operation_project_occurred(project_id, occurred_at DESC, id DESC)`、`ix_stock_operation_source_occurred(source_type, occurred_at)`、`ix_stock_operation_type_occurred(operation_type, occurred_at)`、`ix_stock_operation_reversal_of_id(reversal_of_id)`；外键 `reversal_of_id → stock_operation.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `stock_operation` | *索引 / 外键* | — | — | — | 索引 `pk_stock_operation(id)`；唯一 `uq_stock_operation_operation_no(operation_no)`、`uq_stock_operation_client_request_id(client_request_id)`；`ix_stock_operation_occurred_at(occurred_at)`、`ix_stock_operation_occurred_id(occurred_at DESC, id DESC)`、`ix_stock_operation_source_occurred(source_type, occurred_at)`、`ix_stock_operation_type_occurred(operation_type, occurred_at)`、`ix_stock_operation_reversal_of_id(reversal_of_id)`；外键 `reversal_of_id → stock_operation.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `purchase_material` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_material` | `plan_no` | VARCHAR(32) | 否 | 无 | 计划编号，项目内唯一 |
 | `purchase_material` | `plan_date` | DATE | 否 | 无 | 计划日期 |
@@ -649,13 +642,13 @@ erDiagram
 | `hazard_unit` | `enabled` | TINYINT(1) | 否 | `1` | 0=停用（登记下拉不可选）1=启用 |
 | `hazard_unit` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `hazard_unit` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `hazard_unit` | *索引 / 外键* | — | — | — | 主键 `pk_hazard_unit(id)`；唯一 `uq_hazard_unit_project_name(project_id, name)`（按项目唯一） |
+| `hazard_unit` | *索引 / 外键* | — | — | — | 主键 `pk_hazard_unit(id)`；唯一 `uq_hazard_unit_name(name)`（全局唯一） |
 | `hazard_type` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `hazard_type` | `major` | VARCHAR(128) | 否 | 无 | 大类 |
 | `hazard_type` | `minor` | VARCHAR(128) | 否 | 无 | 小类 |
 | `hazard_type` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `hazard_type` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `hazard_type` | *索引 / 外键* | — | — | — | 主键 `pk_hazard_type(id)`；唯一 `uq_hazard_type_project_major(project_id, major, minor)`（按项目唯一） |
+| `hazard_type` | *索引 / 外键* | — | — | — | 主键 `pk_hazard_type(id)`；唯一 `uq_hazard_type_major(major, minor)`（全局唯一） |
 | `hazard` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `hazard` | `inspection_area` | VARCHAR(128) | 否 | `'华星现场'` | 检查区域 |
 | `hazard` | `inspection_date` | DATE | 否 | 无 | 检查日期 |
@@ -674,7 +667,7 @@ erDiagram
 | `hazard` | `client_request_id` | VARCHAR(64) | 是 | 无 | 小程序登记的幂等键（形如 `mp-<时间戳>-<随机串>`）；网页端登记为空，非空即表示小程序登记 |
 | `hazard` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `hazard` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `hazard` | *索引 / 外键* | — | — | — | 主键 `pk_hazard(id)`；唯一 `uq_hazard_project_client_request_id(project_id, client_request_id)`；`ix_hazard_unit_id`、`ix_hazard_type_id`、`ix_hazard_project_status(project_id, status)`、`ix_hazard_project_created(project_id, created_at DESC, id DESC)`、`ix_hazard_due_date`；外键 `hazard_unit_id → hazard_unit.id`、`hazard_type_id → hazard_type.id` |
+| `hazard` | *索引 / 外键* | — | — | — | 主键 `pk_hazard(id)`；唯一 `uq_hazard_client_request_id(client_request_id)`；`ix_hazard_unit_id`、`ix_hazard_type_id`、`ix_hazard_status(status)`、`ix_hazard_created(created_at DESC, id DESC)`、`ix_hazard_due_date`；外键 `hazard_unit_id → hazard_unit.id`、`hazard_type_id → hazard_type.id` |
 | `hazard_before_image` | `hazard_id` | BIGINT UNSIGNED | 否 | 无 | 隐患（与 `file_id` 组合主键） |
 | `hazard_before_image` | `file_id` | VARCHAR(36) | 否 | 无 | 图片对象 |
 | `hazard_before_image` | `sort_order` | TINYINT UNSIGNED | 否 | `0` | 展示顺序（按上传顺序） |
@@ -710,7 +703,7 @@ erDiagram
 | `ledger` | `tag_ids` | VARCHAR(500) | 否 | `''` | 标签 id，英文逗号分隔（如 `'3,12,15'`），空串 = 未挂标签；写入时由服务端校验 id 存在并去重、升序规范化，单条记录最多 20 个标签 |
 | `ledger` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `ledger` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `ledger` | *索引 / 外键* | — | — | — | 主键 `pk_ledger(id)`；索引 `ix_ledger_project_created(project_id, created_at DESC, id DESC)`；标签只在 `tag_ids` 里以字符串表达，没有关联表与外键，读接口按 id 回填标签名称与完整路径 |
+| `ledger` | *索引 / 外键* | — | — | — | 主键 `pk_ledger(id)`；索引 `ix_ledger_created(created_at DESC, id DESC)`；标签只在 `tag_ids` 里以字符串表达，没有关联表与外键，读接口按 id 回填标签名称与完整路径 |
 | `ledger_image` | `ledger_id` | BIGINT UNSIGNED | 否 | 无 | 台账记录（与 `file_id` 组合主键） |
 | `ledger_image` | `file_id` | VARCHAR(36) | 否 | 无 | 图片对象 |
 | `ledger_image` | `sort_order` | TINYINT UNSIGNED | 否 | `0` | 展示顺序（按上传顺序，每条记录最多 9 张） |
@@ -730,7 +723,7 @@ erDiagram
 | `work_task` | `tags` | VARCHAR(500) | 否 | `''` | 标签，英文逗号分隔（如 `'安全,检修'`），空串 = 无标签；写入时去空、去重、按英文逗号规范化，最多 20 个 |
 | `work_task` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `work_task` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `work_task` | *索引 / 外键* | — | — | — | 主键 `pk_work_task(id)`；索引 `ix_work_task_project_created(project_id, created_at DESC, id DESC)`、`ix_work_task_project_id(project_id)` |
+| `work_task` | *索引 / 外键* | — | — | — | 主键 `pk_work_task(id)`；索引 `ix_work_task_created(created_at DESC, id DESC)` |
 | `work_task_image` | `task_id` | BIGINT UNSIGNED | 否 | 无 | 任务（与 `file_id` 组合主键） |
 | `work_task_image` | `file_id` | VARCHAR(36) | 否 | 无 | 图片对象 |
 | `work_task_image` | `sort_order` | TINYINT UNSIGNED | 否 | `0` | 展示顺序（按上传顺序，每个任务最多 9 张） |
@@ -855,11 +848,11 @@ flowchart LR
 
 
 ### 种子数据
-`init.sql` 有三段 `INSERT`：先插入项目表里的默认项目，再插入 `hazard_type` 隐患类型字典（带上 `project_id`），最后插入 `app_user` 表 7 个初始账号。
+`init.sql` 有三段 `INSERT`：先插入项目表里的默认项目，再插入 `hazard_type` 隐患类型字典（全局字典），最后插入 `app_user` 表 7 个初始账号。
 
 #### 隐患类型字典
 
-`hazard_type` 预置 **157 条「大类 + 小类」组合、共 16 个大类**（源自车间原有隐患系统的类型清单），使新库导入后隐患登记页的「隐患类型」下拉即可用，无需先人工录入。语句按 `(project_id, major, minor)` 唯一键幂等，重复导入不会产生重复行；种子行挂在默认项目（`@default_project_id`）下。
+`hazard_type` 预置 **157 条「大类 + 小类」组合、共 16 个大类**（源自车间原有隐患系统的类型清单），使新库导入后隐患登记页的「隐患类型」下拉即可用，无需先人工录入。语句按 `(major, minor)` 唯一键幂等，重复导入不会产生重复行。
 
 | 大类 | 条数 | 大类 | 条数 |
 | --- | --- | --- | --- |

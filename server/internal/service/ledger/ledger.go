@@ -50,12 +50,8 @@ func trim(v *string) *string {
 	return &t
 }
 
-func scoped(s *db.Session, alias string) (*common.Where, error) {
-	w := &common.Where{}
-	if err := w.Scope(s, alias); err != nil {
-		return nil, err
-	}
-	return w, nil
+func scoped(_ *db.Session, _ string) (*common.Where, error) {
+	return &common.Where{}, nil
 }
 
 func nonNil(items []schema.FileObjectRead) []schema.FileObjectRead {
@@ -544,13 +540,9 @@ func CreateTag(s *db.Session, data schema.LedgerTagCreate) (schema.LedgerTagRead
 	if err != nil {
 		return schema.LedgerTagRead{}, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.LedgerTagRead{}, err
-	}
 	now := common.UTCNow()
-	id, err := s.Insert("INSERT INTO ledger_tag (parent_id, name, remark, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		data.ParentID, data.Name, trim(data.Remark), pid, now, now, 1)
+	id, err := s.Insert("INSERT INTO ledger_tag (parent_id, name, remark, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?)",
+		data.ParentID, data.Name, trim(data.Remark), now, now, 1)
 	if err != nil {
 		return schema.LedgerTagRead{}, err
 	}
@@ -836,18 +828,14 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.LedgerItemRead{}, err
-	}
 	now := common.UTCNow()
 	it := model.Ledger{
 		Name: data.Name, ModelSpec: data.ModelSpec, SubitemNo: trim(data.SubitemNo), Quantity: data.Quantity,
 		UnitName: data.UnitName, Usage: data.Usage, Remark: trim(data.Remark), TagIds: FormatTagIDs(tagIDs),
-		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO ledger (name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, tag_ids, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.ProjectID, it.CreatedAt, it.UpdatedAt, it.Version)
+	id, err := s.Insert("INSERT INTO ledger (name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, tag_ids, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.CreatedAt, it.UpdatedAt, it.Version)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}

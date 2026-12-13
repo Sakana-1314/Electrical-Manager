@@ -63,12 +63,8 @@ func containsOne(col, term string) (string, any) {
 	return col + " LIKE ? ESCAPE '/'", "%" + common.LikeEscape(term) + "%"
 }
 
-func scoped(s *db.Session, alias string) (*common.Where, error) {
-	w := &common.Where{}
-	if err := w.Scope(s, alias); err != nil {
-		return nil, err
-	}
-	return w, nil
+func scoped(_ *db.Session, _ string) (*common.Where, error) {
+	return &common.Where{}, nil
 }
 
 // ===== 读模型 =====
@@ -357,10 +353,6 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 	if t := trim(data.RecheckPerson); t != nil {
 		recheck = *t
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.HazardRead{}, err
-	}
 	now := common.UTCNow()
 	item := model.Hazard{
 		InspectionArea:  orDefault(data.InspectionArea, DefaultArea),
@@ -378,20 +370,19 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 		Level:           domain.HazardLevel.ToDB(data.Level),
 		Remark:          data.Remark,
 		ClientRequestID: clientRequestID,
-		ProjectID:       pid,
 		CreatedAt:       now,
 		UpdatedAt:       now,
 		Version:         1,
 	}
 	// 小程序弱网并发：两个请求可能都没查到既有记录，最终由唯一约束兜底。
 	// 用保存点包住 INSERT，撞键后回滚到保存点再回查，避免把 409 DATA_CONFLICT 抛给客户端。
-	const insertHazard = "INSERT INTO hazard (inspection_area, inspection_date, inspector, description, suggestion, hazard_unit_id, person, due_date, recheck_person, rectify_person, status, hazard_type_id, level, remark, client_request_id, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+	const insertHazard = "INSERT INTO hazard (inspection_area, inspection_date, inspector, description, suggestion, hazard_unit_id, person, due_date, recheck_person, rectify_person, status, hazard_type_id, level, remark, client_request_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
 	insertID, existingID, err := func() (int64, int64, error) {
 		if clientRequestID == nil {
 			id, err := s.Insert(insertHazard,
 				item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion, item.HazardUnitID, item.Person,
 				item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID, item.Level, item.Remark,
-				item.ClientRequestID, item.ProjectID, item.CreatedAt, item.UpdatedAt, item.Version)
+				item.ClientRequestID, item.CreatedAt, item.UpdatedAt, item.Version)
 			return id, 0, err
 		}
 		if _, err := s.Exec("SAVEPOINT hazard_client_request_id"); err != nil {
@@ -400,7 +391,7 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 		id, err := s.Insert(insertHazard,
 			item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion, item.HazardUnitID, item.Person,
 			item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID, item.Level, item.Remark,
-			item.ClientRequestID, item.ProjectID, item.CreatedAt, item.UpdatedAt, item.Version)
+			item.ClientRequestID, item.CreatedAt, item.UpdatedAt, item.Version)
 		if err != nil {
 			if db.IsDuplicate(err) {
 				if _, rollbackErr := s.Exec("ROLLBACK TO SAVEPOINT hazard_client_request_id"); rollbackErr != nil {
@@ -698,15 +689,11 @@ func CreateUnit(s *db.Session, data schema.HazardUnitCreate) (*model.HazardUnit,
 	if existing != nil {
 		return nil, duplicateUnit(name)
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	now := common.UTCNow()
 	u := &model.HazardUnit{Name: name, Person: pyStrip(data.Person), Remark: trim(data.Remark), Enabled: data.Enabled,
-		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1}
-	id, err := s.Insert("INSERT INTO hazard_unit (name, person, remark, enabled, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		u.Name, u.Person, u.Remark, u.Enabled, u.ProjectID, u.CreatedAt, u.UpdatedAt, u.Version)
+		CreatedAt: now, UpdatedAt: now, Version: 1}
+	id, err := s.Insert("INSERT INTO hazard_unit (name, person, remark, enabled, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		u.Name, u.Person, u.Remark, u.Enabled, u.CreatedAt, u.UpdatedAt, u.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -843,14 +830,10 @@ func CreateType(s *db.Session, data schema.HazardTypeCreate) (*model.HazardType,
 	if existing != nil {
 		return nil, apperr.New("DUPLICATE_HAZARD_TYPE", fmt.Sprintf("隐患类型「%s / %s」已存在，无需重复新增", major, minor))
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	now := common.UTCNow()
-	t := &model.HazardType{Major: major, Minor: minor, ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1}
-	id, err := s.Insert("INSERT INTO hazard_type (major, minor, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?)",
-		t.Major, t.Minor, t.ProjectID, t.CreatedAt, t.UpdatedAt, t.Version)
+	t := &model.HazardType{Major: major, Minor: minor, CreatedAt: now, UpdatedAt: now, Version: 1}
+	id, err := s.Insert("INSERT INTO hazard_type (major, minor, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?)",
+		t.Major, t.Minor, t.CreatedAt, t.UpdatedAt, t.Version)
 	if err != nil {
 		return nil, err
 	}

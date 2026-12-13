@@ -91,7 +91,7 @@ type FileObject struct {
 const TableFileObject = "file_object"
 const ColsFileObject = `"id", "original_name", "mime_type", "size_bytes", "width", "height", "sha256", "source_sha256", "source_probes", "deleted_at", "created_at", "updated_at", "version"`
 
-// Hazard ↔ 表 `hazard`（项目域）。
+// Hazard ↔ 表 `hazard`（全局）。
 type Hazard struct {
 	ID              int64      `db:"id" json:"id"`
 	InspectionArea  string     `db:"inspection_area" json:"inspection_area"`
@@ -109,68 +109,63 @@ type Hazard struct {
 	Level           string     `db:"level" json:"level"` // enum: GENERAL, MAJOR
 	Remark          *string    `db:"remark" json:"remark"`
 	ClientRequestID *string    `db:"client_request_id" json:"client_request_id"`
-	ProjectID       int64      `db:"project_id" json:"project_id"`
 	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
 	Version         int64      `db:"version" json:"version"`
 }
 
 const TableHazard = "hazard"
-const ColsHazard = `"id", "inspection_area", "inspection_date", "inspector", "description", "suggestion", "hazard_unit_id", "person", "due_date", "recheck_person", "rectify_person", "status", "hazard_type_id", "level", "remark", "client_request_id", "project_id", "created_at", "updated_at", "version"`
+const ColsHazard = `"id", "inspection_area", "inspection_date", "inspector", "description", "suggestion", "hazard_unit_id", "person", "due_date", "recheck_person", "rectify_person", "status", "hazard_type_id", "level", "remark", "client_request_id", "created_at", "updated_at", "version"`
 
-// HazardAfterImage ↔ 表 `hazard_after_image`（项目域）。
+// HazardAfterImage ↔ 表 `hazard_after_image`（全局）。
 type HazardAfterImage struct {
 	HazardID  int64  `db:"hazard_id" json:"hazard_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TableHazardAfterImage = "hazard_after_image"
-const ColsHazardAfterImage = `"hazard_id", "file_id", "sort_order", "project_id"`
+const ColsHazardAfterImage = `"hazard_id", "file_id", "sort_order"`
 
-// HazardBeforeImage ↔ 表 `hazard_before_image`（项目域）。
+// HazardBeforeImage ↔ 表 `hazard_before_image`（全局）。
 type HazardBeforeImage struct {
 	HazardID  int64  `db:"hazard_id" json:"hazard_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TableHazardBeforeImage = "hazard_before_image"
-const ColsHazardBeforeImage = `"hazard_id", "file_id", "sort_order", "project_id"`
+const ColsHazardBeforeImage = `"hazard_id", "file_id", "sort_order"`
 
-// HazardType ↔ 表 `hazard_type`（项目域）。
+// HazardType ↔ 表 `hazard_type`（全局）。
 type HazardType struct {
 	ID        int64     `db:"id" json:"id"`
 	Major     string    `db:"major" json:"major"`
 	Minor     string    `db:"minor" json:"minor"`
-	ProjectID int64     `db:"project_id" json:"project_id"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 	Version   int64     `db:"version" json:"version"`
 }
 
 const TableHazardType = "hazard_type"
-const ColsHazardType = `"id", "major", "minor", "project_id", "created_at", "updated_at", "version"`
+const ColsHazardType = `"id", "major", "minor", "created_at", "updated_at", "version"`
 
-// HazardUnit ↔ 表 `hazard_unit`（项目域）。
+// HazardUnit ↔ 表 `hazard_unit`（全局）。
 type HazardUnit struct {
 	ID        int64     `db:"id" json:"id"`
 	Name      string    `db:"name" json:"name"`
 	Person    string    `db:"person" json:"person"`
 	Remark    *string   `db:"remark" json:"remark"`
 	Enabled   bool      `db:"enabled" json:"enabled"`
-	ProjectID int64     `db:"project_id" json:"project_id"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 	Version   int64     `db:"version" json:"version"`
 }
 
 const TableHazardUnit = "hazard_unit"
-const ColsHazardUnit = `"id", "name", "person", "remark", "enabled", "project_id", "created_at", "updated_at", "version"`
+const ColsHazardUnit = `"id", "name", "person", "remark", "enabled", "created_at", "updated_at", "version"`
 
-// HuaxingInventory ↔ 表 `huaxing_inventory`（项目域）。
+// HuaxingInventory ↔ 表 `huaxing_inventory`（全局）。
 type HuaxingInventory struct {
 	ID                 int64          `db:"id" json:"id"`
 	FirstInboundDate   *jtype.Date    `db:"first_inbound_date" json:"first_inbound_date"`
@@ -184,13 +179,12 @@ type HuaxingInventory struct {
 	PurchaseDepartment *string        `db:"purchase_department" json:"purchase_department"`
 	SubitemNoName      *string        `db:"subitem_no_name" json:"subitem_no_name"`
 	CreatedAt          time.Time      `db:"created_at" json:"created_at"`
-	ProjectID          int64          `db:"project_id" json:"project_id"`
 }
 
 const TableHuaxingInventory = "huaxing_inventory"
-const ColsHuaxingInventory = `"id", "first_inbound_date", "warehouse", "material_code", "name", "model_spec", "quantity", "unit_name", "purchaser", "purchase_department", "subitem_no_name", "created_at", "project_id"`
+const ColsHuaxingInventory = `"id", "first_inbound_date", "warehouse", "material_code", "name", "model_spec", "quantity", "unit_name", "purchaser", "purchase_department", "subitem_no_name", "created_at"`
 
-// Ledger ↔ 表 `ledger`（项目域）。
+// Ledger ↔ 表 `ledger`（全局）。
 type Ledger struct {
 	ID        int64     `db:"id" json:"id"`
 	Name      string    `db:"name" json:"name"`
@@ -201,53 +195,49 @@ type Ledger struct {
 	Usage     string    `db:"usage" json:"usage"`
 	Remark    *string   `db:"remark" json:"remark"`
 	TagIds    string    `db:"tag_ids" json:"tag_ids"`
-	ProjectID int64     `db:"project_id" json:"project_id"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 	Version   int64     `db:"version" json:"version"`
 }
 
 const TableLedger = "ledger"
-const ColsLedger = `"id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "tag_ids", "project_id", "created_at", "updated_at", "version"`
+const ColsLedger = `"id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "tag_ids", "created_at", "updated_at", "version"`
 
-// LedgerImage ↔ 表 `ledger_image`（项目域）。
+// LedgerImage ↔ 表 `ledger_image`（全局）。
 type LedgerImage struct {
 	LedgerID  int64  `db:"ledger_id" json:"ledger_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TableLedgerImage = "ledger_image"
-const ColsLedgerImage = `"ledger_id", "file_id", "sort_order", "project_id"`
+const ColsLedgerImage = `"ledger_id", "file_id", "sort_order"`
 
-// LedgerTag ↔ 表 `ledger_tag`（项目域）。
+// LedgerTag ↔ 表 `ledger_tag`（全局）。
 type LedgerTag struct {
 	ID        int64     `db:"id" json:"id"`
 	ParentID  *int64    `db:"parent_id" json:"parent_id"`
 	Name      string    `db:"name" json:"name"`
 	Remark    *string   `db:"remark" json:"remark"`
-	ProjectID int64     `db:"project_id" json:"project_id"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
 	Version   int64     `db:"version" json:"version"`
 }
 
 const TableLedgerTag = "ledger_tag"
-const ColsLedgerTag = `"id", "parent_id", "name", "remark", "project_id", "created_at", "updated_at", "version"`
+const ColsLedgerTag = `"id", "parent_id", "name", "remark", "created_at", "updated_at", "version"`
 
-// LedgerTagImage ↔ 表 `ledger_tag_image`（项目域）。
+// LedgerTagImage ↔ 表 `ledger_tag_image`（全局）。
 type LedgerTagImage struct {
 	TagID     int64  `db:"tag_id" json:"tag_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TableLedgerTagImage = "ledger_tag_image"
-const ColsLedgerTagImage = `"tag_id", "file_id", "sort_order", "project_id"`
+const ColsLedgerTagImage = `"tag_id", "file_id", "sort_order"`
 
-// LiteInventory ↔ 表 `lite_inventory`（项目域）。
+// LiteInventory ↔ 表 `lite_inventory`（全局）。
 type LiteInventory struct {
 	ID        int64          `db:"id" json:"id"`
 	Name      string         `db:"name" json:"name"`
@@ -256,11 +246,10 @@ type LiteInventory struct {
 	Quantity  *jtype.Decimal `db:"quantity" json:"quantity"`
 	Remark    *string        `db:"remark" json:"remark"`
 	CreatedAt time.Time      `db:"created_at" json:"created_at"`
-	ProjectID int64          `db:"project_id" json:"project_id"`
 }
 
 const TableLiteInventory = "lite_inventory"
-const ColsLiteInventory = `"id", "name", "model_spec", "unit_name", "quantity", "remark", "created_at", "project_id"`
+const ColsLiteInventory = `"id", "name", "model_spec", "unit_name", "quantity", "remark", "created_at"`
 
 // MaterialCodeLibrary ↔ 表 `material_code_library`（项目域）。
 type MaterialCodeLibrary struct {
@@ -474,19 +463,18 @@ type ShareLink struct {
 const TableShareLink = "share_link"
 const ColsShareLink = `"id", "token", "share_type", "item_ids", "columns", "expires_at", "created_by", "created_at", "updated_at", "project_id"`
 
-// StockBalance ↔ 表 `stock_balance`（项目域）。
+// StockBalance ↔ 表 `stock_balance`（全局）。
 type StockBalance struct {
 	StockMaterialID int64         `db:"stock_material_id" json:"stock_material_id"`
 	Quantity        jtype.Decimal `db:"quantity" json:"quantity"`
 	Version         int64         `db:"version" json:"version"`
 	UpdatedAt       time.Time     `db:"updated_at" json:"updated_at"`
-	ProjectID       int64         `db:"project_id" json:"project_id"`
 }
 
 const TableStockBalance = "stock_balance"
-const ColsStockBalance = `"stock_material_id", "quantity", "version", "updated_at", "project_id"`
+const ColsStockBalance = `"stock_material_id", "quantity", "version", "updated_at"`
 
-// StockMaterial ↔ 表 `stock_material`（项目域）。
+// StockMaterial ↔ 表 `stock_material`（全局）。
 type StockMaterial struct {
 	ID           int64     `db:"id" json:"id"`
 	UUID         string    `db:"uuid" json:"uuid"`
@@ -497,27 +485,25 @@ type StockMaterial struct {
 	UnitName     string    `db:"unit_name" json:"unit_name"`
 	Remark       *string   `db:"remark" json:"remark"`
 	IdentityHash string    `db:"identity_hash" json:"identity_hash"`
-	ProjectID    int64     `db:"project_id" json:"project_id"`
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt    time.Time `db:"updated_at" json:"updated_at"`
 	Version      int64     `db:"version" json:"version"`
 }
 
 const TableStockMaterial = "stock_material"
-const ColsStockMaterial = `"id", "uuid", "name", "name_id", "alias", "model_spec", "unit_name", "remark", "identity_hash", "project_id", "created_at", "updated_at", "version"`
+const ColsStockMaterial = `"id", "uuid", "name", "name_id", "alias", "model_spec", "unit_name", "remark", "identity_hash", "created_at", "updated_at", "version"`
 
-// StockMaterialImage ↔ 表 `stock_material_image`（项目域）。
+// StockMaterialImage ↔ 表 `stock_material_image`（全局）。
 type StockMaterialImage struct {
 	MaterialID int64  `db:"material_id" json:"material_id"`
 	FileID     string `db:"file_id" json:"file_id"`
 	SortOrder  int64  `db:"sort_order" json:"sort_order"`
-	ProjectID  int64  `db:"project_id" json:"project_id"`
 }
 
 const TableStockMaterialImage = "stock_material_image"
-const ColsStockMaterialImage = `"material_id", "file_id", "sort_order", "project_id"`
+const ColsStockMaterialImage = `"material_id", "file_id", "sort_order"`
 
-// StockOperation ↔ 表 `stock_operation`（项目域）。
+// StockOperation ↔ 表 `stock_operation`（全局）。
 type StockOperation struct {
 	ID                          int64     `db:"id" json:"id"`
 	OperationNo                 string    `db:"operation_no" json:"operation_no"`
@@ -531,16 +517,15 @@ type StockOperation struct {
 	ReversalOfID                *int64    `db:"reversal_of_id" json:"reversal_of_id"`
 	ClientRequestID             string    `db:"client_request_id" json:"client_request_id"`
 	MiniProgramUserNameSnapshot *string   `db:"mini_program_user_name_snapshot" json:"mini_program_user_name_snapshot"`
-	ProjectID                   int64     `db:"project_id" json:"project_id"`
 	CreatedAt                   time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt                   time.Time `db:"updated_at" json:"updated_at"`
 	Version                     int64     `db:"version" json:"version"`
 }
 
 const TableStockOperation = "stock_operation"
-const ColsStockOperation = `"id", "operation_no", "operation_type", "occurred_at", "business_reason", "receiver_unit", "receiver_name", "subitem_no", "source_type", "reversal_of_id", "client_request_id", "mini_program_user_name_snapshot", "project_id", "created_at", "updated_at", "version"`
+const ColsStockOperation = `"id", "operation_no", "operation_type", "occurred_at", "business_reason", "receiver_unit", "receiver_name", "subitem_no", "source_type", "reversal_of_id", "client_request_id", "mini_program_user_name_snapshot", "created_at", "updated_at", "version"`
 
-// StockOperationLine ↔ 表 `stock_operation_line`（项目域）。
+// StockOperationLine ↔ 表 `stock_operation_line`（全局）。
 type StockOperationLine struct {
 	ID                   int64         `db:"id" json:"id"`
 	OperationID          int64         `db:"operation_id" json:"operation_id"`
@@ -552,16 +537,15 @@ type StockOperationLine struct {
 	MaterialNameSnapshot string        `db:"material_name_snapshot" json:"material_name_snapshot"`
 	ModelSpecSnapshot    string        `db:"model_spec_snapshot" json:"model_spec_snapshot"`
 	UnitNameSnapshot     string        `db:"unit_name_snapshot" json:"unit_name_snapshot"`
-	ProjectID            int64         `db:"project_id" json:"project_id"`
 	CreatedAt            time.Time     `db:"created_at" json:"created_at"`
 	UpdatedAt            time.Time     `db:"updated_at" json:"updated_at"`
 	Version              int64         `db:"version" json:"version"`
 }
 
 const TableStockOperationLine = "stock_operation_line"
-const ColsStockOperationLine = `"id", "operation_id", "stock_material_id", "quantity", "remaining_qty", "before_qty", "after_qty", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "project_id", "created_at", "updated_at", "version"`
+const ColsStockOperationLine = `"id", "operation_id", "stock_material_id", "quantity", "remaining_qty", "before_qty", "after_qty", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "created_at", "updated_at", "version"`
 
-// StockReplenishmentPolicy ↔ 表 `stock_replenishment_policy`（项目域）。
+// StockReplenishmentPolicy ↔ 表 `stock_replenishment_policy`（全局）。
 type StockReplenishmentPolicy struct {
 	StockMaterialID int64         `db:"stock_material_id" json:"stock_material_id"`
 	MinimumQty      jtype.Decimal `db:"minimum_qty" json:"minimum_qty"`
@@ -569,11 +553,10 @@ type StockReplenishmentPolicy struct {
 	CreatedAt       time.Time     `db:"created_at" json:"created_at"`
 	UpdatedAt       time.Time     `db:"updated_at" json:"updated_at"`
 	Version         int64         `db:"version" json:"version"`
-	ProjectID       int64         `db:"project_id" json:"project_id"`
 }
 
 const TableStockReplenishmentPolicy = "stock_replenishment_policy"
-const ColsStockReplenishmentPolicy = `"stock_material_id", "minimum_qty", "enabled", "created_at", "updated_at", "version", "project_id"`
+const ColsStockReplenishmentPolicy = `"stock_material_id", "minimum_qty", "enabled", "created_at", "updated_at", "version"`
 
 // SystemSetting ↔ 表 `system_setting`。
 type SystemSetting struct {
@@ -649,7 +632,7 @@ type WebhookDelivery struct {
 const TableWebhookDelivery = "webhook_delivery"
 const ColsWebhookDelivery = `"id", "event_id", "event_type", "platform", "payload", "status", "attempts", "next_retry_at", "response_status", "response_excerpt", "last_error", "created_at", "updated_at", "delivered_at"`
 
-// WorkTask ↔ 表 `work_task`（项目域）：一行一个任务。
+// WorkTask ↔ 表 `work_task`（全局）：一行一个任务。
 type WorkTask struct {
 	ID        int64       `db:"id" json:"id"`
 	Name      string      `db:"name" json:"name"`
@@ -660,41 +643,28 @@ type WorkTask struct {
 	Progress  int64       `db:"progress" json:"progress"`
 	Remark    *string     `db:"remark" json:"remark"`
 	Tags      string      `db:"tags" json:"tags"`
-	ProjectID int64       `db:"project_id" json:"project_id"`
 	CreatedAt time.Time   `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time   `db:"updated_at" json:"updated_at"`
 	Version   int64       `db:"version" json:"version"`
 }
 
 const TableWorkTask = "work_task"
-const ColsWorkTask = `"id", "name", "steps", "start_date", "end_date", "owner", "progress", "remark", "tags", "project_id", "created_at", "updated_at", "version"`
+const ColsWorkTask = `"id", "name", "steps", "start_date", "end_date", "owner", "progress", "remark", "tags", "created_at", "updated_at", "version"`
 
-// WorkTaskImage ↔ 表 `work_task_image`（项目域）。
+// WorkTaskImage ↔ 表 `work_task_image`（全局）。
 type WorkTaskImage struct {
 	TaskID    int64  `db:"task_id" json:"task_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TableWorkTaskImage = "work_task_image"
-const ColsWorkTaskImage = `"task_id", "file_id", "sort_order", "project_id"`
+const ColsWorkTaskImage = `"task_id", "file_id", "sort_order"`
 
 // ProjectScopedTables 是带 project_id 的项目域业务表（对应 PROJECT_SCOPED_MODELS）。
 var ProjectScopedTables = []string{
 	"excel_export_job",
 	"excel_import_job",
-	"hazard",
-	"hazard_after_image",
-	"hazard_before_image",
-	"hazard_type",
-	"hazard_unit",
-	"huaxing_inventory",
-	"ledger",
-	"ledger_image",
-	"ledger_tag",
-	"ledger_tag_image",
-	"lite_inventory",
 	"material_code_library",
 	"material_price",
 	"purchase_material",
@@ -705,12 +675,4 @@ var ProjectScopedTables = []string{
 	"purchase_request_line",
 	"purchase_request_line_image",
 	"share_link",
-	"stock_balance",
-	"stock_material",
-	"stock_material_image",
-	"stock_operation",
-	"stock_operation_line",
-	"stock_replenishment_policy",
-	"work_task",
-	"work_task_image",
 }

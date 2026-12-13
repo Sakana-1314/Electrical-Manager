@@ -84,18 +84,10 @@ func FileExists(fileID string) bool { return isFile(FilePath(fileID)) }
 
 // ---------------- 引用计数 SQL ----------------
 
-// refSubquery 生成某张关联表指向 alias.id 的计数 / 存在性子查询条件（非系统上下文时附带项目过滤，
-// 与 Python 隔离层对子查询注入的 project_id 条件一致）。
+// refWhere 生成某张关联表指向 alias.id 的计数 / 存在性子查询条件。
+// 附件池是全局数据：所有关联表（含仍带 project_id 的申购图片表）都跨项目统计引用。
 func refWhere(s *db.Session, table, alias string) (string, []any, error) {
-	cond, args, err := s.ScopeFilter(table + ".")
-	if err != nil {
-		return "", nil, err
-	}
-	where := table + ".file_id = " + alias + ".id"
-	if cond != "1=1" {
-		where += " AND " + cond
-	}
-	return where, args, nil
+	return table + ".file_id = " + alias + ".id", nil, nil
 }
 
 // referenceCountExpr 被引用次数表达式：全部图片关联表中指向 alias.id 的记录数之和。

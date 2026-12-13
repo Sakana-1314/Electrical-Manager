@@ -105,7 +105,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		args = append(args, []any{r.Name, r.ModelSpec, r.UnitName, importfile.DecimalArg(r.Quantity), r.Remark})
 	}
 	cols := []string{"name", "model_spec", "unit_name", "quantity", "remark"}
-	if err := importjob.ReplaceProjectRows(s, model.TableLiteInventory, cols, args); err != nil {
+	if err := importjob.ReplaceAllRows(s, model.TableLiteInventory, cols, args); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -127,9 +127,6 @@ type SearchParams struct {
 // keyword 兼容旧调用（小程序端按名称 / 型号 / 备注跨列 OR 匹配）。
 func Search(s *db.Session, p SearchParams) ([]schema.LiteInventoryRead, int64, error) {
 	w := &common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"name"}, p.Name)
 	w.ContainsAny([]string{"model_spec"}, p.ModelSpec)
 	w.ContainsAny([]string{"name", "model_spec", "remark"}, p.Keyword)

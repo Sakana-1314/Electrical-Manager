@@ -214,11 +214,6 @@ func writeFile(c *gin.Context, p *pendingResponse) error {
 func H(fn HandlerFunc, deps ...Dep) gin.HandlerFunc {
 	return func(g *gin.Context) {
 		c := &Ctx{Context: g, DB: db.NewSession(g.Request.Context())}
-		if pid, ok := g.Get(HeaderProjectKey); ok {
-			if id, ok := pid.(int64); ok && id > 0 {
-				c.DB.SetProject(id)
-			}
-		}
 		defer c.DB.Close()
 		err := run(c, fn, deps)
 		if err != nil {

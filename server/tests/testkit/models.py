@@ -199,7 +199,7 @@ class ShareLink(ProjectScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
-class HuaXingInventory(ProjectScoped, Base):
+class HuaXingInventory(Base):
     __tablename__ = "huaxing_inventory"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -216,7 +216,7 @@ class HuaXingInventory(ProjectScoped, Base):
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
-class StockMaterial(ProjectScoped, AuditColumns, Base):
+class StockMaterial(AuditColumns, Base):
     __tablename__ = "stock_material"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -348,7 +348,7 @@ class PurchaseRequestLineImage(ProjectScoped, Base):
     sort_order: Mapped[int] = mapped_column(SmallInteger, server_default="0")
 
 
-class Ledger(ProjectScoped, AuditColumns, Base):
+class Ledger(AuditColumns, Base):
     __tablename__ = "ledger"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -365,8 +365,6 @@ class Ledger(ProjectScoped, AuditColumns, Base):
 PROJECT_SCOPED_MODELS: tuple[type[Any], ...] = (
     ExcelExportJob,
     ExcelImportJob,
-    HuaXingInventory,
-    Ledger,
     PurchaseMaterial,
     PurchaseMaterialImage,
     PurchasePlanTemplate,
@@ -374,5 +372,4 @@ PROJECT_SCOPED_MODELS: tuple[type[Any], ...] = (
     PurchaseRequestLine,
     PurchaseRequestLineImage,
     ShareLink,
-    StockMaterial,
 )

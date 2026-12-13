@@ -103,17 +103,18 @@ npm run build             # 类型检查 + 生产构建
 - **用户接口令牌（已按约定改造）**：`user` 表双列存储——`api_token_hash`（SHA-256，认证快速查找）+ `api_token_enc`（Fernet 密文，可逆回显）；`/users` 读取与 PATCH 每次解密回显（见 `server/internal/service/dictionary` 的 `echoAPIToken`）。仅存哈希的历史数据在令牌下次成功用于接口调用时由认证路径自动加密回写（见 `server/internal/auth` 的 `FindUserByAPIToken`），此后持续回显，无需用户重新生成。
 - **涉及此类存储 / 回显改动时**：同步更新 `docs/openapi.yaml` 契约并重新生成前端类型（在 `web/` 目录执行 `npm run generate:api`），在 PR 描述中说明加解密与回显方案。
 
-## 项目隔离约定（必须遵守）
+## 申购项目隔离约定（必须遵守）
 
-业务数据按「项目」隔离（现有项目 + 后续可继续新增项目），实现集中在 `server/internal/db`（会话上的项目上下文）
-与 `server/internal/auth`（`RequireProject` 依赖）：请求头 `X-Project-Id` → 请求会话的项目上下文 → 业务 SQL 显式按 `project_id` 过滤。改代码时遵守以下约定：
+只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；
+仓库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。实现集中在 `server/internal/db`（会话上的项目上下文）
+与 `server/internal/auth`（`RequireProject` 依赖）：请求头 `X-Project-Id` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。改代码时遵守以下约定：
 
-- **新增业务表必须带 `project_id` 并登记到 `server/internal/model` 的 `ProjectScopedTables`**（同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。
-- **业务路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目头时返回 400 `PROJECT_REQUIRED`。
-- **项目域表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
+- **新增申购表才带 `project_id` 并登记到 `server/internal/model` 的 `ProjectScopedTables`**（同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。新增仓库 / 隐患 / 台账 / 工作表**不要**带 `project_id`，也不要登记。
+- **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目头时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
+- **申购表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
 - **后台任务与匿名入口必须显式声明上下文**：按行记录恢复用 `db.ProjectSession(ctx, job.ProjectID)` / `s.WithProject(pid)`；系统级（清理、附件引用统计、匿名导出下载）用 `db.SystemSession(ctx)` / `s.System()`。
-- **项目域唯一键要带 `project_id`**（如 `(project_id, plan_no)`）：编号/编码按项目生成，跨项目必须允许同号。
-- **不隔离的全局表**（`project`、`app_user`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`）不加 `project_id` 过滤。
+- **申购唯一键要带 `project_id`**（如 `(project_id, plan_no)`）：编号/编码按项目生成，跨项目必须允许同号；仓库 / 隐患的编号是全局唯一。
+- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `X-Project-Id`。
 - **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。
 

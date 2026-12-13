@@ -13,7 +13,7 @@ import (
 
 // Register 注册本模块路由。
 func Register(r *web.Router) {
-	g := r.Group("/secondary-warehouse", auth.RequireProject)
+	g := r.Group("/secondary-warehouse")
 	g.GET("", list, auth.LiteReader)
 	g.GET("/last-import", lastImport, auth.LiteReader)
 	g.POST("/import", importInventory, auth.LiteWriter)

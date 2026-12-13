@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from httpx import AsyncClient
-from sqlalchemy import select
-
 from tests.conftest import (
     DEFAULT_PROJECT_ID,
     SECOND_PROJECT_ID,
@@ -14,7 +12,6 @@ from tests.conftest import (
 from tests.go_upstream import StartWechat
 from tests.go_upstream import go_wechat as _go_wechat_fixture
 from tests.testkit.accounts import grant_permissions
-from tests.testkit.models import StockMaterial
 
 go_wechat = _go_wechat_fixture  # 微信接口桩（pytest fixture）
 
@@ -143,49 +140,59 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
 
 async def test_business_request_requires_project_header(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    # fixture 给测试客户端设了默认 X-Project-Id，这里临时摘掉以模拟「没带项目」的旧客户端。
+    # 申购接口必须带项目头；仓库等全局接口不再要求项目。
     client.headers.pop("X-Project-Id", None)
     try:
-        response = await client.get("/api/v1/stock-materials", headers=admin)
+        response = await client.get("/api/v1/purchase-materials", headers=admin)
+        global_ok = await client.get("/api/v1/stock-materials", headers=admin)
     finally:
         client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "PROJECT_REQUIRED"
+    assert global_ok.status_code == 200, global_ok.text
 
-    unknown = await client.get("/api/v1/stock-materials", headers=_headers(admin, 999))
+    unknown = await client.get("/api/v1/purchase-materials", headers=_headers(admin, 999))
     assert unknown.status_code == 400, unknown.text
     assert unknown.json()["code"] == "PROJECT_NOT_FOUND"
 
 
 async def test_data_is_isolated_between_projects(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    payload = {"name": "交流接触器", "model_spec": "CJX2-2510", "unit_name": "个", "image_ids": []}
+    payload = {
+        "plan_date": "2026-08-05",
+        "category": "备品备件",
+        "name": "交流接触器",
+        "model_spec": "CJX2-2510",
+        "unit_name": "个",
+        "planned_qty": "1",
+        "usage": "项目隔离测试",
+        "actual_demand_person": "张三",
+        "purchase_responsible": "李四",
+    }
 
     created = await client.post(
-        "/api/v1/stock-materials", headers=_headers(admin, DEFAULT_PROJECT_ID), json=payload
+        "/api/v1/purchase-materials", headers=_headers(admin, DEFAULT_PROJECT_ID), json=payload
     )
     assert created.status_code == 201, created.text
 
-    # 同名的物资在另一个项目可以再建一份（项目域唯一键只在项目内生效）。
+    # 同名计划在另一个项目可以再建一份（申购域唯一键只在项目内生效）。
     same_name = await client.post(
-        "/api/v1/stock-materials", headers=_headers(admin, SECOND_PROJECT_ID), json=payload
+        "/api/v1/purchase-materials", headers=_headers(admin, SECOND_PROJECT_ID), json=payload
     )
     assert same_name.status_code == 201, same_name.text
 
-    async with project_session(DEFAULT_PROJECT_ID) as session:
-        rows = list((await session.scalars(select(StockMaterial))).all())
-        assert [row.name for row in rows] == ["交流接触器"]
-
-    # 清单接口各自只看到自己项目的物资。
-    for project_id, expected_total in ((DEFAULT_PROJECT_ID, 1), (SECOND_PROJECT_ID, 1)):
-        listing = await client.get("/api/v1/stock-materials", headers=_headers(admin, project_id))
+    # 清单接口各自只看到自己项目的计划。
+    for project_id in (DEFAULT_PROJECT_ID, SECOND_PROJECT_ID):
+        listing = await client.get(
+            "/api/v1/purchase-materials", headers=_headers(admin, project_id)
+        )
         assert listing.status_code == 200, listing.text
-        assert listing.json()["total"] == expected_total
+        assert listing.json()["total"] == 1
 
-    # 危害面：另一个项目里看不到默认项目的物资详情（id 归属不跨项目）。
-    material_id = created.json()["id"]
+    # 另一个项目里看不到默认项目的计划详情（id 归属不跨项目）。
+    plan_id = created.json()["id"]
     other_detail = await client.get(
-        f"/api/v1/stock-materials/{material_id}", headers=_headers(admin, SECOND_PROJECT_ID)
+        f"/api/v1/purchase-materials/{plan_id}", headers=_headers(admin, SECOND_PROJECT_ID)
     )
     assert other_detail.status_code == 400, other_detail.text
     assert other_detail.json()["code"] == "NOT_FOUND"
@@ -264,10 +271,10 @@ async def test_mini_program_follows_project_header(
         json={"display_name": "项目切换测试", "department_name": "华星检修维护部电气车间"},
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
-    # 标准库存接口按 warehouse:read 门禁；默认注册用户只有精简位，这里补上标准库读权限。
+    # 小程序申购列表按 purchase:read 门禁；默认注册用户只有精简位，这里补上申购读权限。
     async with project_session() as session:
         await grant_permissions(
-            session, profile.json()["user"]["id"], ("warehouse:read",)
+            session, profile.json()["user"]["id"], ("purchase:read",)
         )
 
     # 项目列表对小程序可读，只给名称（排序：默认项目在前）。
@@ -276,29 +283,40 @@ async def test_mini_program_follows_project_header(
     assert [item["name"] for item in projects.json()] == ["华星现有项目", "二期项目"]
 
     admin = await auth_headers(client, "admin")
-    for project_id, name in ((DEFAULT_PROJECT_ID, "默认物资"), (SECOND_PROJECT_ID, "二期物资")):
+    plan_payload = {
+        "plan_date": "2026-08-05",
+        "category": "备品备件",
+        "name": "默认项目计划",
+        "model_spec": "P-M",
+        "unit_name": "个",
+        "planned_qty": "1",
+        "usage": "小程序项目隔离",
+        "actual_demand_person": "张三",
+        "purchase_responsible": "李四",
+    }
+    for project_id, name in ((DEFAULT_PROJECT_ID, "默认项目计划"), (SECOND_PROJECT_ID, "二期项目计划")):
         created = await client.post(
-            "/api/v1/stock-materials",
+            "/api/v1/purchase-materials",
             headers=_headers(admin, project_id),
-            json={"name": name, "model_spec": "M", "unit_name": "个", "image_ids": []},
+            json={**plan_payload, "name": name},
         )
         assert created.status_code == 201, created.text
 
-    # 不带项目头（旧客户端）：落默认项目，只看到默认项目的物资。
+    # 不带项目头（旧客户端）：落默认项目，只看到默认项目的计划。
     client.headers.pop("X-Project-Id", None)
     try:
-        default_view = await client.get("/api/v1/mini-program/inventory", headers=mini_headers)
+        default_view = await client.get("/api/v1/mini-program/purchase-plans", headers=mini_headers)
     finally:
         client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
     assert default_view.status_code == 200, default_view.text
-    assert [item["name"] for item in default_view.json()["items"]] == ["默认物资"]
+    assert [item["name"] for item in default_view.json()["items"]] == ["默认项目计划"]
 
-    # 带第二个项目头：切换后只看得到该项目的物资。
+    # 带第二个项目头：切换后只看得到该项目的计划。
     switched = await client.get(
-        "/api/v1/mini-program/inventory", headers=_headers(mini_headers, SECOND_PROJECT_ID)
+        "/api/v1/mini-program/purchase-plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
     )
     assert switched.status_code == 200, switched.text
-    assert [item["name"] for item in switched.json()["items"]] == ["二期物资"]
+    assert [item["name"] for item in switched.json()["items"]] == ["二期项目计划"]
 
     # 项目已停用时明确报错，小程序据此清掉本地项目并回落默认项目。
     admin_headers = {**admin}
@@ -309,7 +327,7 @@ async def test_mini_program_follows_project_header(
     )
     assert disabled.status_code == 200, disabled.text
     rejected = await client.get(
-        "/api/v1/mini-program/inventory", headers=_headers(mini_headers, SECOND_PROJECT_ID)
+        "/api/v1/mini-program/purchase-plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
     )
     assert rejected.status_code == 400, rejected.text
     assert rejected.json()["code"] == "PROJECT_DISABLED"

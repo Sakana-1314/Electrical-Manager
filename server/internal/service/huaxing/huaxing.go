@@ -150,7 +150,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	}
 	cols := []string{"first_inbound_date", "warehouse", "material_code", "name", "model_spec", "quantity",
 		"unit_name", "purchaser", "purchase_department", "subitem_no_name"}
-	if err := importjob.ReplaceProjectRows(s, model.TableHuaxingInventory, cols, args); err != nil {
+	if err := importjob.ReplaceAllRows(s, model.TableHuaxingInventory, cols, args); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -161,20 +161,14 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 
 // ListFilterOptions 华星库存筛选下拉选项：申购部门 / 申购人去空后的 distinct 值。
 func ListFilterOptions(s *db.Session) ([]string, []string, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, nil, err
-	}
 	departments := []string{}
 	if err := s.Select(&departments,
-		"SELECT DISTINCT purchase_department FROM huaxing_inventory WHERE project_id = ? AND purchase_department IS NOT NULL AND TRIM(purchase_department) != '' ORDER BY purchase_department",
-		pid); err != nil {
+		"SELECT DISTINCT purchase_department FROM huaxing_inventory WHERE purchase_department IS NOT NULL AND TRIM(purchase_department) != '' ORDER BY purchase_department"); err != nil {
 		return nil, nil, err
 	}
 	purchasers := []string{}
 	if err := s.Select(&purchasers,
-		"SELECT DISTINCT purchaser FROM huaxing_inventory WHERE project_id = ? AND purchaser IS NOT NULL AND TRIM(purchaser) != '' ORDER BY purchaser",
-		pid); err != nil {
+		"SELECT DISTINCT purchaser FROM huaxing_inventory WHERE purchaser IS NOT NULL AND TRIM(purchaser) != '' ORDER BY purchaser"); err != nil {
 		return nil, nil, err
 	}
 	return departments, purchasers, nil
@@ -198,9 +192,6 @@ type SearchParams struct {
 // 首次入库日期闭区间；keyword 兼容旧调用（编码 / 名称 / 型号 / 申购人跨列 OR）。
 func Search(s *db.Session, p SearchParams) ([]schema.HuaXingInventoryRead, int64, error) {
 	w := &common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"material_code"}, p.MaterialCode)
 	w.ContainsAny([]string{"name"}, p.Name)
 	w.ContainsAny([]string{"model_spec"}, p.ModelSpec)
@@ -239,12 +230,9 @@ func Search(s *db.Session, p SearchParams) ([]schema.HuaXingInventoryRead, int64
 	return items, total, nil
 }
 
-// GetByID 按 id 读取单行库存；项目域过滤由会话 Scope 负责，无结果返回 (nil, nil)。
+// GetByID 按 id 读取单行库存；无结果返回 (nil, nil)。
 func GetByID(s *db.Session, id int64) (*model.HuaxingInventory, error) {
 	w := &common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, err
-	}
 	w.Add("id = ?", id)
 	var row model.HuaxingInventory
 	found, err := s.Find(&row, "SELECT "+model.ColsHuaxingInventory+" FROM huaxing_inventory"+w.SQL(), w.Args...)

@@ -14,7 +14,7 @@ import (
 
 // Register 注册本模块路由。
 func Register(r *web.Router) {
-	g := r.Group("/huaxing-inventory", auth.RequireProject)
+	g := r.Group("/huaxing-inventory")
 	g.GET("", list, auth.HuaxingReader)
 	g.GET("/filter-options", filterOptions, auth.HuaxingReader)
 	// 导入由 huaxing:write 发起；导入任务状态对导入者与查看者都可见。
