@@ -128,6 +128,7 @@ web/src/
 | `/admin` | — | `layouts/AdminLayout.vue` | `system:admin` | 管理端独立外壳：侧栏只放系统管理页面（用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于），退出入口回业务系统；移动端用抽屉；默认重定向到 `users` |
 | `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
+| `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
 | `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、启停、部门、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
 | `/admin/third-party-accounts` | `third-party-accounts` | `views/settings/ThirdPartyAccountsView.vue` | `system:admin`（父路由） | 三方账号：列表/筛选、绑定、解绑、转移；一个用户可绑定多个微信小程序账号 |
 | `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
@@ -136,6 +137,7 @@ web/src/
 | `/settings/users` | — | 无组件，`redirect` 到 `users` | — | 旧用户管理链接兼容 |
 | `/settings/third-party-accounts` | — | 无组件，`redirect` 到 `third-party-accounts` | — | 旧三方账号链接兼容 |
 | `/settings/projects` | — | 无组件，`redirect` 到 `projects` | — | 旧项目管理链接兼容 |
+| `/settings/push-channels` | — | 无组件，`redirect` 到 `push-channels` | — | 旧推送链接兼容 |
 | `/settings/advanced` | — | 无组件，`redirect` 到 `advanced-settings` | — | 旧高级设置链接兼容 |
 | `/settings/attachments` | — | 无组件，`redirect` 到 `attachments` | — | 旧附件管理链接兼容 |
 | `/settings/share-links` | — | 无组件，`redirect` 到 `share-links` | — | 旧分享链接链接兼容 |
@@ -246,6 +248,7 @@ web/src/
 | `secondaryWarehouse.ts` | `/secondary-warehouse*`（`lite:read` / `lite:write`） | 二级库 Lite 列表、Excel 导入任务与最近导入 |
 | `dictionaries.ts` | `/users*`、`/permissions` | 统一用户 CRUD、权限目录、接口令牌重置与账号合并 |
 | `thirdPartyAccounts.ts` | `/third-party-accounts*` | 三方账号列表、绑定/解绑/转移、已配置小程序 AppID |
+| `pushChannels.ts` | `/push-channels*`、`/push-events` | 自定义推送渠道 CRUD、事件目录、测试发送 |
 | `projects.ts` | `/projects*` | 项目列表、新增、编辑（名称/启停）与删除 |
 | `systemSettings.ts` | `/system-settings/advanced-settings` | 高级设置（注册开关 + 默认用户权限）读写；公开的 mini-program-features 端点已随运行模式一起移除 |
 | `share.ts` | `/shares*` | 创建/读取/列取/更新/撤回匿名分享链接 |

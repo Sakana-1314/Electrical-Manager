@@ -130,6 +130,21 @@ class DomainEvent(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
+class PushChannel(Base):
+    __tablename__ = "push_channel"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(128))
+    platform: Mapped[WebhookPlatform] = mapped_column(_enum(WebhookPlatform))
+    webhook_url_enc: Mapped[str] = mapped_column(String(2048))
+    secret_enc: Mapped[str] = mapped_column(String(2048), server_default="")
+    enabled: Mapped[bool] = mapped_column(server_default="true")
+    events: Mapped[list[str]] = mapped_column(JSON)
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    version: Mapped[int] = mapped_column(Integer, server_default="1")
+
+
 class WebhookDelivery(Base):
     __tablename__ = "webhook_delivery"
 
@@ -137,6 +152,7 @@ class WebhookDelivery(Base):
     event_id: Mapped[str] = mapped_column(String(36))
     event_type: Mapped[WebhookEventType] = mapped_column(_enum(WebhookEventType))
     platform: Mapped[WebhookPlatform] = mapped_column(_enum(WebhookPlatform))
+    channel_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("push_channel.id"))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
     status: Mapped[WebhookDeliveryStatus] = mapped_column(
         _enum(WebhookDeliveryStatus), server_default="PENDING"

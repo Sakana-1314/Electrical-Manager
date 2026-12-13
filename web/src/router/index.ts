@@ -236,6 +236,12 @@ const router = createRouter({
           meta: { title: '三方账号', parent: '管理控制台' },
         },
         {
+          path: '/admin/push-channels',
+          name: 'push-channels',
+          component: () => import('@/views/settings/PushChannelsView.vue'),
+          meta: { title: '自定义推送', parent: '管理控制台' },
+        },
+        {
           path: '/admin/projects',
           name: 'projects',
           component: () => import('@/views/settings/ProjectsView.vue'),
@@ -271,6 +277,7 @@ const router = createRouter({
     { path: '/settings/users', redirect: { name: 'users' } },
     { path: '/settings/third-party-accounts', redirect: { name: 'third-party-accounts' } },
     { path: '/settings/projects', redirect: { name: 'projects' } },
+    { path: '/settings/push-channels', redirect: { name: 'push-channels' } },
     { path: '/settings/advanced', redirect: { name: 'advanced-settings' } },
     { path: '/settings/attachments', redirect: { name: 'attachments' } },
     { path: '/settings/share-links', redirect: { name: 'share-links' } },

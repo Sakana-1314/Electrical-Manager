@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **40 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **41 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -145,9 +145,9 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（28 张，不隔离）
+### 全局表（29 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -155,7 +155,8 @@ erDiagram
 | `app_user` | 用户与权限位属用户管理 |
 | `third_party_account` | 三方身份是全局账号体系（一个用户可绑定多个微信账号） |
 | `system_setting` | 系统配置类（高级设置：小程序注册开关、默认用户权限位） |
-| `webhook_delivery` | 集成投递队列（投递内容里可带申购项目 `project_id` / `project_name` 供接收方区分） |
+| `webhook_delivery` | 集成投递队列（环境变量渠道与管理端自定义渠道共用，`channel_id` 为空表示环境变量渠道） |
+| `push_channel` | 管理端自定义推送渠道（WebHook URL / Secret 加密入库、读取回显；事件按渠道勾选） |
 | `domain_event` | 领域事件 outbox：申购事件带可空 `project_id`，全局业务事件为空，由 dispatcher 异步投递 |
 | `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件） |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
@@ -201,7 +202,8 @@ flowchart TD
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
 | `business_event_log` | `BusinessEventLog` | 业务事件日志（状态流转与数据快照） | 系统配置 |
 | `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、聚合、可空项目、载荷、投递状态） | 平台 |
-| `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（渠道来自环境变量） | Webhook |
+| `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（环境变量渠道或 `push_channel`） | Webhook |
+| `push_channel` | `PushChannel` | 管理端自定义推送渠道（加密凭证、启用状态、订阅事件） | Webhook |
 | `file_object` | `FileObject` | 文件对象元数据（图片等） | 文件 |
 | `excel_import_job` | `ExcelImportJob` | Excel 导入任务 | 导入导出 |
 | `excel_export_job` | `ExcelExportJob` | Excel 导出任务（`file_uuid` 为派生属性，无独立列） | 导入导出 |
@@ -387,9 +389,10 @@ erDiagram
 | `business_event_log` | `after_data` | JSON | 是 | NULL | 变更后数据快照 |
 | `business_event_log` | *索引 / 外键* | — | — | — | 索引 `pk_business_event_log(id)`、`ix_business_event_entity(business_type, business_id, id)`；外键：无 |
 | `webhook_delivery` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
-| `webhook_delivery` | `event_id` | VARCHAR(36) | 否 | 无 | 事件 id（与 `platform` 组合唯一，幂等） |
-| `webhook_delivery` | `event_type` | ENUM('STOCK_OUTBOUND_CREATED','STOCK_INBOUND_CREATED','MINI_PROGRAM_USER_BOUND') | 否 | 无 | 事件类型，接口值为 `stock.outbound.created` / `stock.inbound.created` / `mini_program.user.bound` |
-| `webhook_delivery` | `platform` | ENUM('FEISHU','DINGTALK') | 否 | 无 | 目标平台（地址 / 密钥来自环境变量） |
+| `webhook_delivery` | `event_id` | VARCHAR(36) | 否 | 无 | 事件 id（与 `platform` / `channel_id` 组合幂等） |
+| `webhook_delivery` | `event_type` | ENUM（库存 / 用户 / 申购 / 隐患 / 台账 / 工作事件） | 否 | 无 | 事件类型，接口值为 `stock.outbound.created` 等（见领域事件目录） |
+| `webhook_delivery` | `platform` | ENUM('FEISHU','DINGTALK') | 否 | 无 | 目标平台
+| `webhook_delivery` | `channel_id` | BIGINT UNSIGNED | 是 | NULL | 管理端自定义渠道 id；环境变量渠道为空 |
 | `webhook_delivery` | `payload` | JSON | 否 | 无 | 投递报文 |
 | `webhook_delivery` | `status` | ENUM('PENDING','SENDING','SUCCEEDED','FAILED') | 否 | `'PENDING'` | 投递状态 |
 | `webhook_delivery` | `attempts` | TINYINT UNSIGNED | 否 | 0 | 已尝试次数 |
@@ -398,7 +401,7 @@ erDiagram
 | `webhook_delivery` | `response_excerpt` | VARCHAR(1000) | 是 | NULL | 响应摘录 |
 | `webhook_delivery` | `last_error` | VARCHAR(1000) | 是 | NULL | 最近错误信息 |
 | `webhook_delivery` | `delivered_at` | DATETIME(6) | 是 | NULL | 投递成功时间 |
-| `webhook_delivery` | *索引 / 外键* | — | — | — | 索引 `pk_webhook_delivery(id)`；唯一 `uq_webhook_delivery_event_id_platform(event_id, platform)`；`ix_webhook_delivery_pending(status, next_retry_at, id)`；外键：无 |
+| `webhook_delivery` | *索引 / 外键* | — | — | — | 索引 `pk_webhook_delivery(id)`；唯一索引 `uq_webhook_delivery_env_event_platform(event_id, platform) WHERE channel_id IS NULL`、`uq_webhook_delivery_channel_event_platform(event_id, platform, channel_id) WHERE channel_id IS NOT NULL`；`ix_webhook_delivery_pending(status, next_retry_at, id)`、`ix_webhook_delivery_channel_id(channel_id)`；外键 `channel_id → push_channel.id`（`ON DELETE CASCADE`） |
 | `file_object` | `id` | VARCHAR(36) | 否 | 无 | 主键，UUID 字符串（`uuid7_string`） |
 | `file_object` | `original_name` | VARCHAR(255) | 否 | 无 | 原始文件名 |
 | `file_object` | `mime_type` | VARCHAR(32) | 否 | 无 | MIME 类型 |
@@ -844,7 +847,7 @@ flowchart LR
 
 | 约定 | 说明 |
 | --- | --- |
-| JSON 列 | `system_setting.setting_value`、`webhook_delivery.payload`、`excel_import_job.result`、`excel_export_job.params` / `result`、`share_link.item_ids` / `columns`、`business_event_log.before_data` / `after_data` 为 PostgreSQL `JSON` 类型，不建额外索引 |
+| JSON 列 | `system_setting.setting_value`、`webhook_delivery.payload`、`excel_import_job.result`、`excel_export_job.params` / `result`、`share_link.item_ids` / `columns`、`business_event_log.before_data` / `after_data`、`push_channel.events` 为 PostgreSQL `JSON` 类型，不建额外索引 |
 | 默认值差异 | `memo.content` 在 `init.sql` 无 `DEFAULT`，由 `service/memo` 插入时显式写入；`file_object.mime_type` 同样由 `service/file` 上传时显式写 `image/png`（Go 测试不校验默认值） |
 | DDL 导入与变更 | `init.sql` 不创建数据库与账号、不由业务容器自动执行，需部署方手工导入（`psql -f`）；脚本按依赖顺序建表，无需关闭外键检查；当前不存在增量迁移脚本、`updated_by` 列与数据库分区/视图，业务表也没有软删除列（唯一例外是 `file_object.deleted_at`：附件的软删标记，保留 7 个完整自然日、到期后的第一个凌晨 2 点复查引用后才物理清除），表结构变更必须同时改 `init.sql` 与 Go 表结构体（`server/internal/model`） |
 

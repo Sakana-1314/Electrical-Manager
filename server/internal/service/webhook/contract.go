@@ -6,12 +6,15 @@
 package webhook
 
 import (
+	"encoding/json"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"time"
 )
 
 // Platforms 按枚举定义顺序列出平台。
@@ -63,10 +66,58 @@ func EnqueueEventWithID(s *db.Session, eventID, eventType string, data map[strin
 			"INSERT INTO webhook_delivery (event_id, event_type, platform, payload, status, attempts, next_retry_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			eventID, domain.WebhookEventType.ToDB(eventType), domain.WebhookPlatform.ToDB(platform), payload, domain.DeliveryPending, 0, now, now, now,
 		); err != nil {
+			if db.IsDuplicate(err) {
+				continue
+			}
+			return err
+		}
+	}
+	return enqueuePushChannels(s, eventID, eventType, merged, now)
+}
+
+// enqueuePushChannels 为管理端自定义渠道写待投递记录；渠道按 events 过滤。
+// 同一领域事件重复投递时靠 (event_id, platform, channel_id) 唯一索引幂等。
+func enqueuePushChannels(s *db.Session, eventID, eventType string, data map[string]any, now time.Time) error {
+	var channels []model.PushChannel
+	if err := s.Select(&channels, "SELECT "+model.ColsPushChannel+" FROM push_channel WHERE enabled = TRUE ORDER BY id"); err != nil {
+		return err
+	}
+	occurredAt := now.Format("2006-01-02T15:04:05") + "Z"
+	for _, ch := range channels {
+		var events []string
+		if err := json.Unmarshal(ch.Events, &events); err != nil {
+			continue
+		}
+		if !containsString(events, eventType) {
+			continue
+		}
+		payload, err := jtype.ToJSON(eventPayload{EventID: eventID, EventType: eventType, OccurredAt: occurredAt, Data: data})
+		if err != nil {
+			return err
+		}
+		channelID := ch.ID
+		if _, err := s.Exec(
+			"INSERT INTO webhook_delivery (event_id, event_type, platform, channel_id, payload, status, attempts, next_retry_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			eventID, domain.WebhookEventType.ToDB(eventType), ch.Platform, channelID, payload, domain.DeliveryPending, 0, now, now, now,
+		); err != nil {
+			if db.IsDuplicate(err) {
+				continue
+			}
 			return err
 		}
 	}
 	return nil
+}
+
+// SendTest 用渠道凭证发送一条测试消息（管理端「测试发送」）。
+func SendTest(platform, webhookURL, secret string) (int, string, error) {
+	payload := map[string]any{
+		"event_id":    security.UUID4(),
+		"event_type":  "webhook.test",
+		"occurred_at": common.UTCNow().Format("2006-01-02T15:04:05") + "Z",
+		"data":        map[string]any{"message": "这是一条来自 HXNI 电气无忧的测试推送"},
+	}
+	return send(platform, webhookURL, secret, payload)
 }
 
 type eventPayload struct {

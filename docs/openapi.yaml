@@ -22825,6 +22825,343 @@ paths:
                 details:
                   material_id: 404
                 request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
+  /api/v1/push-channels:
+    get:
+      tags:
+      - 系统管理
+      summary: 推送渠道列表
+      operationId: list_push_channels_api_v1_push_channels_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PushChannelRead'
+              example:
+              - id: 1
+                name: 电气车间钉钉群
+                platform: DINGTALK
+                webhook_url: https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token
+                secret: SECdingtalksecret
+                enabled: true
+                events:
+                - stock.outbound.created
+                - hazard.created
+                created_at: '2026-12-13T09:00:00+08:00'
+                updated_at: '2026-12-13T09:00:00+08:00'
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+    post:
+      tags:
+      - 系统管理
+      summary: 新建推送渠道
+      operationId: create_push_channel_api_v1_push_channels_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushChannelCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushChannelRead'
+              example:
+                id: 1
+                name: 电气车间钉钉群
+                platform: DINGTALK
+                webhook_url: https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token
+                secret: SECdingtalksecret
+                enabled: true
+                events:
+                - stock.outbound.created
+                - hazard.created
+                created_at: '2026-12-13T09:00:00+08:00'
+                updated_at: '2026-12-13T09:00:00+08:00'
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 渠道名称冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: DUPLICATE_PUSH_CHANNEL
+                message: 渠道名称已存在
+                details: {}
+                request_id: 5c0b9a21-3c4d-4a45-9e0b-7c1d2e3f4a5b
+        '422':
+          description: 参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: WebHook URL 必须是 http(s) 地址
+                details:
+                  errors:
+                  - type: value_error
+                    loc:
+                    - body
+                    - webhook_url
+                    msg: WebHook URL 必须是 http(s) 地址
+                    input: ''
+                request_id: 9b1c2d3e-4f50-4a61-b72c-8d9e0f1a2b3c
+  /api/v1/push-channels/{channel_id}:
+    patch:
+      tags:
+      - 系统管理
+      summary: 编辑推送渠道
+      operationId: update_push_channel_api_v1_push_channels__channel_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Channel Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushChannelUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushChannelRead'
+              example:
+                id: 1
+                name: 电气车间钉钉群
+                platform: DINGTALK
+                webhook_url: https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token
+                secret: SECdingtalksecret
+                enabled: false
+                events:
+                - stock.outbound.created
+                created_at: '2026-12-13T09:00:00+08:00'
+                updated_at: '2026-12-13T09:30:00+08:00'
+                version: 2
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本或名称冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: DATA_CONFLICT
+                message: 数据已被其他人修改，请刷新后重试
+                details: {}
+                request_id: 6d1e2f30-4a5b-4c6d-8e7f-9012a3b4c5d6
+    delete:
+      tags:
+      - 系统管理
+      summary: 删除推送渠道
+      operationId: delete_push_channel_api_v1_push_channels__channel_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Channel Id
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '404':
+          description: 渠道不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 推送渠道不存在
+                details: {}
+                request_id: 2a3b4c5d-6e7f-4a8b-9c0d-1e2f3a4b5c6d
+  /api/v1/push-channels/{channel_id}/test:
+    post:
+      tags:
+      - 系统管理
+      summary: 测试推送
+      operationId: test_push_channel_api_v1_push_channels__channel_id__test_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: channel_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Channel Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushChannelTestRead'
+              example:
+                status_code: 200
+                response_excerpt: '{"errcode":0,"errmsg":"ok"}'
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '502':
+          description: 测试推送失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: PUSH_TEST_FAILED
+                message: 测试推送失败：HTTPError '400 Bad Request'
+                details: {}
+                request_id: 3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f
+  /api/v1/push-events:
+    get:
+      tags:
+      - 系统管理
+      summary: 可订阅事件目录
+      operationId: list_push_events_api_v1_push_events_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PushEventsRead'
+              example:
+                events:
+                - key: stock.outbound.created
+                  label: 二级库出库
+                  module: 二级库
+                  description: 新建出库单据后触发
+                - key: hazard.created
+                  label: 隐患登记
+                  module: 隐患
+                  description: 新建隐患后触发
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
 components:
   parameters:
     IdempotencyKey:
@@ -34826,6 +35163,232 @@ components:
       - apps:
         - app_id: wx-hxni-mini
           label: 微信小程序 wx-hxni-mini
+    PushChannelRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        platform:
+          type: string
+          title: Platform
+        webhook_url:
+          type: string
+          title: Webhook Url
+        secret:
+          type: string
+          title: Secret
+        enabled:
+          type: boolean
+          title: Enabled
+        events:
+          items:
+            type: string
+          type: array
+          title: Events
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - id
+      - name
+      - platform
+      - webhook_url
+      - secret
+      - enabled
+      - events
+      - created_at
+      - updated_at
+      - version
+      title: PushChannelRead
+      examples:
+      - id: 1
+        name: 电气车间钉钉群
+        platform: DINGTALK
+        webhook_url: https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token
+        secret: SECdingtalksecret
+        enabled: true
+        events:
+        - stock.outbound.created
+        - hazard.created
+        created_at: '2026-12-13T09:00:00+08:00'
+        updated_at: '2026-12-13T09:00:00+08:00'
+        version: 1
+    PushChannelCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 128
+          minLength: 1
+          title: Name
+        platform:
+          type: string
+          enum:
+          - FEISHU
+          - DINGTALK
+          title: Platform
+        webhook_url:
+          type: string
+          maxLength: 2048
+          minLength: 1
+          title: Webhook Url
+        secret:
+          anyOf:
+          - type: string
+            maxLength: 512
+          - type: 'null'
+          title: Secret
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+        events:
+          items:
+            type: string
+          type: array
+          title: Events
+      type: object
+      required:
+      - name
+      - platform
+      - webhook_url
+      title: PushChannelCreate
+      examples:
+      - name: 电气车间钉钉群
+        platform: DINGTALK
+        webhook_url: https://oapi.dingtalk.com/robot/send?access_token=dingtalk-token
+        secret: SECdingtalksecret
+        enabled: true
+        events:
+        - stock.outbound.created
+        - hazard.created
+    PushChannelUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Name
+        platform:
+          anyOf:
+          - type: string
+            enum:
+            - FEISHU
+            - DINGTALK
+          - type: 'null'
+          title: Platform
+        webhook_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+          - type: 'null'
+          title: Webhook Url
+        secret:
+          anyOf:
+          - type: string
+            maxLength: 512
+          - type: 'null'
+          title: Secret
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+        events:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Events
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - version
+      title: PushChannelUpdate
+      examples:
+      - enabled: false
+        events:
+        - stock.outbound.created
+        version: 2
+    PushEventRead:
+      properties:
+        key:
+          type: string
+          title: Key
+        label:
+          type: string
+          title: Label
+        module:
+          type: string
+          title: Module
+        description:
+          type: string
+          title: Description
+      type: object
+      required:
+      - key
+      - label
+      - module
+      - description
+      title: PushEventRead
+      examples:
+      - key: hazard.created
+        label: 隐患登记
+        module: 隐患
+        description: 新建隐患后触发
+    PushEventsRead:
+      properties:
+        events:
+          items:
+            $ref: '#/components/schemas/PushEventRead'
+          type: array
+          title: Events
+      type: object
+      required:
+      - events
+      title: PushEventsRead
+      examples:
+      - events:
+        - key: stock.outbound.created
+          label: 二级库出库
+          module: 二级库
+          description: 新建出库单据后触发
+        - key: hazard.created
+          label: 隐患登记
+          module: 隐患
+          description: 新建隐患后触发
+    PushChannelTestRead:
+      properties:
+        status_code:
+          type: integer
+          title: Status Code
+        response_excerpt:
+          type: string
+          title: Response Excerpt
+      type: object
+      required:
+      - status_code
+      - response_excerpt
+      title: PushChannelTestRead
+      examples:
+      - status_code: 200
+        response_excerpt: '{"errcode":0,"errmsg":"ok"}'
     Page_ThirdPartyAccountRead_:
       properties:
         items:

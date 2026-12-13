@@ -183,11 +183,28 @@ CREATE TABLE IF NOT EXISTS system_setting (
   CONSTRAINT pk_system_setting PRIMARY KEY (setting_key)
 );
 
+-- 管理端自定义推送渠道：WebHook URL / Secret 加密入库，读取时解密回显。
+CREATE TABLE IF NOT EXISTS push_channel (
+  id BIGSERIAL NOT NULL,
+  name VARCHAR(128) NOT NULL,
+  platform webhookplatform NOT NULL,
+  webhook_url_enc VARCHAR(2048) NOT NULL,
+  secret_enc VARCHAR(2048) NOT NULL DEFAULT '',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  events JSON NOT NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  version INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT pk_push_channel PRIMARY KEY (id),
+  CONSTRAINT uq_push_channel_name UNIQUE (name)
+);
+
 CREATE TABLE IF NOT EXISTS webhook_delivery (
   id BIGSERIAL NOT NULL,
   event_id VARCHAR(36) NOT NULL,
   event_type webhookeventtype NOT NULL,
   platform webhookplatform NOT NULL,
+  channel_id BIGINT NULL,
   payload JSON NOT NULL,
   status webhookdeliverystatus NOT NULL DEFAULT 'PENDING',
   attempts SMALLINT NOT NULL DEFAULT 0,
@@ -199,11 +216,19 @@ CREATE TABLE IF NOT EXISTS webhook_delivery (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   delivered_at TIMESTAMP WITHOUT TIME ZONE NULL,
   CONSTRAINT pk_webhook_delivery PRIMARY KEY (id),
-  CONSTRAINT uq_webhook_delivery_event_id_platform UNIQUE (event_id, platform)
+  CONSTRAINT fk_webhook_delivery_channel_id_push_channel
+    FOREIGN KEY (channel_id) REFERENCES push_channel (id) ON DELETE CASCADE
 );
+
+-- 环境变量渠道（channel_id 为空）与数据库渠道各自按事件 + 平台幂等。
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webhook_delivery_env_event_platform
+  ON webhook_delivery (event_id, platform) WHERE channel_id IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_webhook_delivery_channel_event_platform
+  ON webhook_delivery (event_id, platform, channel_id) WHERE channel_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS ix_webhook_delivery_pending
   ON webhook_delivery (status, next_retry_at, id);
+CREATE INDEX IF NOT EXISTS ix_webhook_delivery_channel_id ON webhook_delivery (channel_id);
 
 -- 领域事件 outbox：业务事务内写入，后台 dispatcher 认领后投递给订阅者（Webhook / 自定义推送）。
 CREATE TABLE IF NOT EXISTS domain_event (
@@ -1154,11 +1179,16 @@ COMMENT ON COLUMN system_setting."setting_key" IS '设置键，主键';
 COMMENT ON COLUMN system_setting."setting_value" IS '设置值（JSON 文档）';
 COMMENT ON COLUMN system_setting."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON COLUMN system_setting."updated_at" IS '更新时间';
+COMMENT ON TABLE push_channel IS '管理端自定义推送渠道（钉钉 / 飞书 WebHook，凭证加密入库并回显）';
+COMMENT ON COLUMN push_channel."webhook_url_enc" IS 'WebHook URL（Fernet 密文）';
+COMMENT ON COLUMN push_channel."secret_enc" IS '加签密钥（Fernet 密文，可空）';
+COMMENT ON COLUMN push_channel."events" IS '订阅事件值数组（JSON）';
 COMMENT ON TABLE webhook_delivery IS 'Webhook 投递记录与重试状态（渠道地址 / 订阅事件来自服务端环境变量）';
 COMMENT ON COLUMN webhook_delivery."id" IS '主键';
 COMMENT ON COLUMN webhook_delivery."event_id" IS '事件 id（与 `platform` 组合唯一，幂等）';
 COMMENT ON COLUMN webhook_delivery."event_type" IS '事件类型，接口值为 `stock.outbound.created` / `stock.inbound.created` / `mini_program.user.bound`';
-COMMENT ON COLUMN webhook_delivery."platform" IS '目标平台（FEISHU / DINGTALK），地址与密钥来自环境变量';
+COMMENT ON COLUMN webhook_delivery."platform" IS '目标平台（FEISHU / DINGTALK）';
+COMMENT ON COLUMN webhook_delivery."channel_id" IS '管理端自定义渠道 id；环境变量渠道为空';
 COMMENT ON COLUMN webhook_delivery."payload" IS '投递报文';
 COMMENT ON COLUMN webhook_delivery."status" IS '投递状态';
 COMMENT ON COLUMN webhook_delivery."attempts" IS '已尝试次数';

@@ -131,6 +131,8 @@ npm run build             # 类型检查 + 生产构建
 约束：`Publish` 与业务写同一事务，事务回滚时事件不落库；订阅者必须幂等（`webhook_delivery` 以 `(event_id, platform)` 唯一兜底）；
 事件载荷只放接收方需要的业务字段，不放令牌、密钥等敏感信息。事件失败按 1/5/15/60/180 分钟退避，最多 5 次，状态留在 `domain_event`。
 
+管理端自定义推送渠道存 `push_channel`：WebHook URL / 加签密钥用 `security.EncryptSecret` 加密入库，读取接口每次解密回显明文（列表 / 编辑 / 测试都可见）；`webhook_delivery.channel_id` 区分数据库渠道与环境变量渠道，删除渠道级联删除其未完成投递。
+
 ## 接口复用约定（必须遵守）
 
 - **管理端接口是同一业务能力的唯一实现入口**：小程序端优先复用现有 `/api/v1/...` 接口与 `internal/service` 查询，不得为同一业务复制一套 SQL / 服务逻辑。
