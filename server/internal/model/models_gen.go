@@ -28,6 +28,27 @@ type BusinessEventLog struct {
 const TableBusinessEventLog = "business_event_log"
 const ColsBusinessEventLog = `"id", "business_type", "business_id", "action", "old_status", "new_status", "occurred_at", "remark", "before_data", "after_data"`
 
+// DomainEvent ↔ 表 `domain_event`（全局）：领域事件 outbox。
+type DomainEvent struct {
+	ID            int64      `db:"id" json:"id"`
+	EventID       string     `db:"event_id" json:"event_id"`
+	EventType     string     `db:"event_type" json:"event_type"`
+	AggregateType string     `db:"aggregate_type" json:"aggregate_type"`
+	AggregateID   *int64     `db:"aggregate_id" json:"aggregate_id"`
+	ProjectID     *int64     `db:"project_id" json:"project_id"`
+	Payload       jtype.JSON `db:"payload" json:"payload"`
+	Status        string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, DONE, FAILED
+	Attempts      int64      `db:"attempts" json:"attempts"`
+	NextRetryAt   time.Time  `db:"next_retry_at" json:"next_retry_at"`
+	LastError     *string    `db:"last_error" json:"last_error"`
+	OccurredAt    time.Time  `db:"occurred_at" json:"occurred_at"`
+	CreatedAt     time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt     time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+const TableDomainEvent = "domain_event"
+const ColsDomainEvent = `"id", "event_id", "event_type", "aggregate_type", "aggregate_id", "project_id", "payload", "status", "attempts", "next_retry_at", "last_error", "occurred_at", "created_at", "updated_at"`
+
 // ExcelExportJob ↔ 表 `excel_export_job`（项目域）。
 type ExcelExportJob struct {
 	ID               int64      `db:"id" json:"id"`
@@ -615,7 +636,7 @@ const ColsThirdPartyAccount = `"id", "user_id", "provider", "app_id", "openid", 
 type WebhookDelivery struct {
 	ID              int64      `db:"id" json:"id"`
 	EventID         string     `db:"event_id" json:"event_id"`
-	EventType       string     `db:"event_type" json:"event_type"` // enum: STOCK_OUTBOUND_CREATED, STOCK_INBOUND_CREATED, MINI_PROGRAM_USER_BOUND
+	EventType       string     `db:"event_type" json:"event_type"` // enum: STOCK_OUTBOUND_CREATED, STOCK_INBOUND_CREATED, MINI_PROGRAM_USER_BOUND, USER_CREATED, USER_MERGED, PURCHASE_PLAN_CREATED, PURCHASE_PLAN_UPDATED, PURCHASE_RECORD_CREATED, HAZARD_CREATED, HAZARD_UPDATED, LEDGER_ITEM_CREATED, LEDGER_ITEM_UPDATED, WORK_TASK_CREATED, WORK_TASK_UPDATED
 	Platform        string     `db:"platform" json:"platform"`     // enum: FEISHU, DINGTALK
 	Payload         jtype.JSON `db:"payload" json:"payload"`
 	Status          string     `db:"status" json:"status"` // enum: PENDING, SENDING, SUCCEEDED, FAILED

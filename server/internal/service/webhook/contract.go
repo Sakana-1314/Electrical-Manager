@@ -10,7 +10,6 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
@@ -32,6 +31,12 @@ func platformConfig(platform string) *config.WebhookConfig {
 // EnqueueEvent 对应 enqueue_event(session, event_type, data)：eventType 为事件值（如 "stock.outbound.created"）。
 // 为每个已启用且订阅了该事件的环境变量渠道写一条待投递记录；载荷 data 会补上事件所属项目。
 func EnqueueEvent(s *db.Session, eventType string, data map[string]any) error {
+	return EnqueueEventWithID(s, security.UUID4(), eventType, data)
+}
+
+// EnqueueEventWithID 与 EnqueueEvent 相同，但事件 id 由调用方指定（领域事件 dispatcher 用
+// domain_event.event_id 保证重复投递时 (event_id, platform) 唯一约束能兜住）。
+func EnqueueEventWithID(s *db.Session, eventID, eventType string, data map[string]any) error {
 	merged := make(map[string]any, len(data)+2)
 	for k, v := range data {
 		merged[k] = v
@@ -43,7 +48,6 @@ func EnqueueEvent(s *db.Session, eventType string, data map[string]any) error {
 	for k, v := range extra {
 		merged[k] = v
 	}
-	eventID := security.UUID4()
 	now := common.UTCNow()
 	occurredAt := now.Format("2006-01-02T15:04:05") + "Z"
 	for _, platform := range Platforms {
@@ -72,40 +76,22 @@ type eventPayload struct {
 	Data       map[string]any `json:"data"`
 }
 
-// projectPayloadFields 事件载荷里的项目标识：请求上下文里的项目优先；无项目上下文的入口退回默认项目。
+// projectPayloadFields 事件载荷里的项目标识：只有申购上下文才带项目；
+// 仓库 / 隐患 / 台账 / 工作等全局事件不带项目，也不退回默认项目。
 func projectPayloadFields(s *db.Session) (map[string]any, error) {
-	if pid := s.ProjectIDOrZero(); pid > 0 {
-		var name string
-		ok, err := s.Find(&name, "SELECT name FROM project WHERE id = ?", pid)
-		if err != nil {
-			return nil, err
-		}
-		if ok && name != "" {
-			return map[string]any{"project_id": pid, "project_name": name}, nil
-		}
+	pid := s.ProjectIDOrZero()
+	if pid <= 0 {
+		return map[string]any{}, nil
 	}
-	project, err := defaultProject(s)
-	if err != nil || project == nil {
-		return map[string]any{}, err
-	}
-	return map[string]any{"project_id": project.ID, "project_name": project.Name}, nil
-}
-
-// defaultProject 对应 project_service.default_project：is_default 且启用；否则第一个启用项目。
-func defaultProject(s *db.Session) (*model.Project, error) {
-	var p model.Project
-	ok, err := s.Find(&p, "SELECT "+model.ColsProject+" FROM project WHERE is_default IS TRUE AND enabled IS TRUE ORDER BY id LIMIT 1")
+	var name string
+	ok, err := s.Find(&name, "SELECT name FROM project WHERE id = ?", pid)
 	if err != nil {
 		return nil, err
 	}
-	if ok {
-		return &p, nil
+	if ok && name != "" {
+		return map[string]any{"project_id": pid, "project_name": name}, nil
 	}
-	ok, err = s.Find(&p, "SELECT "+model.ColsProject+" FROM project WHERE enabled IS TRUE ORDER BY id LIMIT 1")
-	if err != nil || !ok {
-		return nil, err
-	}
-	return &p, nil
+	return map[string]any{}, nil
 }
 
 func containsString(items []string, s string) bool {

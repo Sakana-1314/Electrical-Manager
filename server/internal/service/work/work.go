@@ -16,6 +16,8 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -236,6 +238,11 @@ func CreateTask(s *db.Session, data schema.WorkTaskCreate) (schema.WorkTaskRead,
 	if err := insertImages(s, tableTaskImage, "task_id", id, fs); err != nil {
 		return schema.WorkTaskRead{}, err
 	}
+	if err := events.Publish(s, domain.EventWorkTaskCreated, "work_task", id, map[string]any{
+		"id": id, "name": t.Name, "owner": t.Owner, "progress": t.Progress,
+	}); err != nil {
+		return schema.WorkTaskRead{}, err
+	}
 	return taskRead(&t, fileReads(fs)), nil
 }
 
@@ -302,6 +309,11 @@ func UpdateTask(s *db.Session, taskID int64, data schema.WorkTaskUpdate) (schema
 		append([]any{t.Name, t.Steps, t.StartDate, t.EndDate, t.Owner, t.Progress, t.Remark, t.Tags, t.Version, t.UpdatedAt}, w.Args...)...); err != nil {
 		return schema.WorkTaskRead{}, err
 	}
+	if err := events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
+		"id": t.ID, "name": t.Name, "owner": t.Owner, "progress": t.Progress,
+	}); err != nil {
+		return schema.WorkTaskRead{}, err
+	}
 	return taskReadFresh(s, taskID)
 }
 
@@ -329,8 +341,12 @@ func DeleteTask(s *db.Session, taskID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", t.ID)
-	_, err = s.Exec("DELETE FROM work_task"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM work_task"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	return events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
+		"id": t.ID, "name": t.Name, "deleted": true,
+	})
 }
 
 // ListTags 项目内出现过的标签（去重升序），供筛选下拉与输入辅助使用。

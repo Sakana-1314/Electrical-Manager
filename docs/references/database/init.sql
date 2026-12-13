@@ -55,7 +55,7 @@ $$;
 
 DO $$
 BEGIN
-  CREATE TYPE webhookeventtype AS ENUM ('STOCK_OUTBOUND_CREATED', 'STOCK_INBOUND_CREATED', 'MINI_PROGRAM_USER_BOUND');
+  CREATE TYPE webhookeventtype AS ENUM ('STOCK_OUTBOUND_CREATED', 'STOCK_INBOUND_CREATED', 'MINI_PROGRAM_USER_BOUND', 'USER_CREATED', 'USER_MERGED', 'PURCHASE_PLAN_CREATED', 'PURCHASE_PLAN_UPDATED', 'PURCHASE_RECORD_CREATED', 'HAZARD_CREATED', 'HAZARD_UPDATED', 'LEDGER_ITEM_CREATED', 'LEDGER_ITEM_UPDATED', 'WORK_TASK_CREATED', 'WORK_TASK_UPDATED');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
@@ -63,6 +63,13 @@ $$;
 DO $$
 BEGIN
   CREATE TYPE webhookdeliverystatus AS ENUM ('PENDING', 'SENDING', 'SUCCEEDED', 'FAILED');
+EXCEPTION WHEN duplicate_object THEN NULL;
+END
+$$;
+
+DO $$
+BEGIN
+  CREATE TYPE domaineventstatus AS ENUM ('PENDING', 'PROCESSING', 'DONE', 'FAILED');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
@@ -197,6 +204,36 @@ CREATE TABLE IF NOT EXISTS webhook_delivery (
 
 CREATE INDEX IF NOT EXISTS ix_webhook_delivery_pending
   ON webhook_delivery (status, next_retry_at, id);
+
+-- 领域事件 outbox：业务事务内写入，后台 dispatcher 认领后投递给订阅者（Webhook / 自定义推送）。
+CREATE TABLE IF NOT EXISTS domain_event (
+  id BIGSERIAL NOT NULL,
+  event_id VARCHAR(36) NOT NULL,
+  event_type VARCHAR(64) NOT NULL,
+  aggregate_type VARCHAR(64) NOT NULL DEFAULT '',
+  aggregate_id BIGINT NULL,
+  project_id BIGINT NULL,
+  payload JSON NOT NULL,
+  status domaineventstatus NOT NULL DEFAULT 'PENDING',
+  attempts SMALLINT NOT NULL DEFAULT 0,
+  next_retry_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  last_error VARCHAR(1000) NULL,
+  occurred_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_domain_event PRIMARY KEY (id),
+  CONSTRAINT uq_domain_event_event_id UNIQUE (event_id),
+  CONSTRAINT fk_domain_event_project_id_project
+    FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE SET NULL,
+  CONSTRAINT ck_domain_event_attempts_nonnegative CHECK (attempts >= 0)
+);
+
+CREATE INDEX IF NOT EXISTS ix_domain_event_pending
+  ON domain_event (status, next_retry_at, id);
+CREATE INDEX IF NOT EXISTS ix_domain_event_type_occurred
+  ON domain_event (event_type, occurred_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS ix_domain_event_project
+  ON domain_event (project_id);
 
 CREATE TABLE IF NOT EXISTS file_object (
   id VARCHAR(36) NOT NULL,
@@ -1132,6 +1169,19 @@ COMMENT ON COLUMN webhook_delivery."last_error" IS '最近错误信息';
 COMMENT ON COLUMN webhook_delivery."created_at" IS '创建时间';
 COMMENT ON COLUMN webhook_delivery."updated_at" IS '更新时间';
 COMMENT ON COLUMN webhook_delivery."delivered_at" IS '投递成功时间';
+COMMENT ON TABLE domain_event IS '领域事件 outbox（业务事务内写入，后台 dispatcher 投递）';
+COMMENT ON COLUMN domain_event."event_id" IS '事件唯一 id（UUID），订阅方按它幂等';
+COMMENT ON COLUMN domain_event."event_type" IS '事件类型（如 purchase.plan.created）';
+COMMENT ON COLUMN domain_event."aggregate_type" IS '聚合类型（如 purchase_material）';
+COMMENT ON COLUMN domain_event."aggregate_id" IS '聚合 id（如 123）';
+COMMENT ON COLUMN domain_event."project_id" IS '申购项目 id；全局业务事件为 NULL';
+COMMENT ON COLUMN domain_event."payload" IS '事件载荷（JSON）';
+COMMENT ON COLUMN domain_event."status" IS '投递状态（PENDING / PROCESSING / DONE / FAILED）';
+COMMENT ON COLUMN domain_event."attempts" IS '已尝试投递次数';
+COMMENT ON COLUMN domain_event."next_retry_at" IS '下次重试时间';
+COMMENT ON COLUMN domain_event."last_error" IS '最近一次投递错误';
+COMMENT ON COLUMN domain_event."occurred_at" IS '业务发生时间';
+
 COMMENT ON TABLE file_object IS '文件对象元数据（图片等）';
 COMMENT ON COLUMN file_object."id" IS '主键，UUID 字符串（`uuid7_string`）';
 COMMENT ON COLUMN file_object."original_name" IS '原始文件名';
