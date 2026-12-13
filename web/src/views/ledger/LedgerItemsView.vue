@@ -1,19 +1,8 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
-/**
- * 台账总览：台账记录列表（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量 / 用途 / 备注 / 图片）。
- *
- * 单位跟随数量展示（如「12 台」），不单独占一列（与出入库明细、小程序列表同一口径）。
- *
- * 标签以多选筛选，命中「选中标签及其全部子孙标签」的记录（由服务端展开子孙）；
- * 整行点击进入编辑弹窗，写操作按 `ledger:write` 权限隐藏。
- */
 import { computed, h, onMounted, ref } from 'vue'
 import {
   NButton,
-  NCard,
   NInput,
-  NPagination,
   NTag,
   NTooltip,
   type DataTableColumns,
@@ -22,13 +11,11 @@ import {
 import { ledgerApi } from '@/api/ledger'
 import type { LedgerItem, LedgerTag } from '@/api/generated'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
+import DataTable from '@/components/data/DataTable.vue'
+import FilterPanel from '@/components/data/FilterPanel.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import LedgerItemFormModal from '@/components/LedgerItemFormModal.vue'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -49,6 +36,7 @@ const tags = ref<LedgerTag[]>([])
 const showModal = ref(false)
 const editingId = ref<number | null>(null)
 const rowClickGuard = createTableRowClickGuard()
+const filterExpanded = ref(false)
 
 const {
   items,
@@ -213,7 +201,6 @@ const columns = computed(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 
 function openCreate(): void {
   editingId.value = null
@@ -249,74 +236,54 @@ onMounted(loadTags)
 
 <template>
   <div class="page">
-    <n-card class="filter-card" :bordered="false">
-      <div class="filter-panel">
-        <div class="filter-grid">
-          <label class="filter-field">
-            <span>名称 / 型号 / 备注</span>
-            <n-input
-              v-model:value="filters.keyword"
-              placeholder="模糊搜索，可用 | 分隔多个关键词"
-              clearable
-              @keyup.enter="query"
-            />
-          </label>
-          <label class="filter-field">
-            <span>标签</span>
-            <pinyin-tree-select
-              v-model:value="filters.tag_ids"
-              :options="tagOptions"
-              multiple
-              clearable
-              filterable
-              placeholder="选父标签会一并包含子标签"
-            />
-          </label>
-        </div>
-        <div class="filter-actions">
-          <span v-if="activeFilterCount" class="filter-count">
-            已启用 {{ activeFilterCount }} 项
-          </span>
-          <ColumnVisibilityPicker
-            :value="visibleColumnKeys"
-            :options="fieldOptions"
-            storage-key="ledger.items.visible-columns.v3"
-            @update:value="visibleColumnKeys = $event"
-          />
-          <div class="filter-action-buttons">
-            <n-button v-if="canWrite" type="primary" @click="openCreate">新增台账</n-button>
-
-            <n-button @click="resetFilters">重置</n-button>
-            <n-button type="primary" @click="query">查询</n-button>
-          </div>
-        </div>
-      </div>
-    </n-card>
-
-    <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
-        storage-key="ledger/ledger-items"
-        remote
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :row-props="rowProps"
-        :row-key="(row: LedgerItem) => row.id"
-        :scroll-x="tableScrollX"
-      />
-      <div class="pagination-bar">
-        <n-pagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
-          :page-sizes="pageSizeOptions"
-          show-size-picker
-          @update:page="changePage"
-          @update:page-size="changePageSize"
+    <FilterPanel v-model:expanded="filterExpanded" :active-count="activeFilterCount">
+      <label class="filter-field">
+        <span>名称 / 型号 / 备注</span>
+        <n-input
+          v-model:value="filters.keyword"
+          placeholder="模糊搜索，可用 | 分隔多个关键词"
+          clearable
+          @keyup.enter="query"
         />
-      </div>
-    </n-card>
+      </label>
+      <label class="filter-field">
+        <span>标签</span>
+        <pinyin-tree-select
+          v-model:value="filters.tag_ids"
+          :options="tagOptions"
+          multiple
+          clearable
+          filterable
+          placeholder="选父标签会一并包含子标签"
+        />
+      </label>
+
+      <template #actions>
+        <ColumnVisibilityPicker
+          :value="visibleColumnKeys"
+          :options="fieldOptions"
+          storage-key="ledger.items.visible-columns.v3"
+          @update:value="visibleColumnKeys = $event"
+        />
+      </template>
+      <template #buttons>
+        <n-button v-if="canWrite" type="primary" @click="openCreate">新增台账</n-button>
+        <n-button @click="resetFilters">重置</n-button>
+        <n-button type="primary" @click="query">查询</n-button>
+      </template>
+    </FilterPanel>
+
+    <DataTable
+      storage-key="ledger/ledger-items"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(row) => row.id"
+      :row-props="rowProps"
+      :pagination="{ page, pageSize, total, pageSizes: pageSizeOptions }"
+      @update:page="changePage"
+      @update:page-size="changePageSize"
+    />
 
     <LedgerItemFormModal v-model:show="showModal" :item-id="editingId" @saved="query" />
   </div>

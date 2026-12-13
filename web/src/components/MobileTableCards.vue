@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
+import { NCheckbox } from 'naive-ui'
 import type { DataTableColumns, DataTableRowData } from 'naive-ui'
 import { buildMobileCards } from '@/utils/mobileCards'
 
@@ -15,9 +16,24 @@ const props = defineProps<{
   data: DataTableRowData[]
   rowKey?: (row: DataTableRowData) => string | number
   rowProps?: (row: DataTableRowData) => Record<string, unknown>
+  /** 紧凑模式：减小卡片内边距与字段间距。 */
+  density?: 'comfortable' | 'compact'
+  /** 是否显示多选复选框；与桌面表格的选择列保持同一份选中集合。 */
+  selectable?: boolean
+  checkedKeys?: Array<string | number>
+  onToggleCheck?: (key: string | number, checked: boolean) => void
 }>()
 
 const cards = computed(() => buildMobileCards(props.columns, props.data, props.rowKey))
+const checkedSet = computed(() => new Set(props.checkedKeys ?? []))
+
+function isChecked(key: string | number): boolean {
+  return checkedSet.value.has(key)
+}
+
+function toggleCheck(key: string | number, checked: boolean) {
+  props.onToggleCheck?.(key, checked)
+}
 
 /** 单元格 / 操作按钮内容 → 可直接挂载的组件。 */
 function cellComponent(value: unknown) {
@@ -43,7 +59,7 @@ function cardStyle(index: number) {
 </script>
 
 <template>
-  <div class="mobile-table-cards">
+  <div class="mobile-table-cards" :class="{ 'is-compact': density === 'compact' }">
     <div
       v-for="(card, index) in cards"
       :key="card.key"
@@ -52,6 +68,13 @@ function cardStyle(index: number) {
       @click="onCardClick(index, $event)"
     >
       <div class="mobile-card-title">
+        <n-checkbox
+          v-if="selectable"
+          class="mobile-card-checkbox"
+          :checked="isChecked(card.key)"
+          @click.stop
+          @update:checked="toggleCheck(card.key, $event)"
+        />
         <component :is="cellComponent(card.title)" />
       </div>
       <div v-if="card.fields.length" class="mobile-card-fields">
@@ -73,3 +96,18 @@ function cardStyle(index: number) {
     <div v-if="!cards.length" class="mobile-card-empty">暂无数据</div>
   </div>
 </template>
+
+<style scoped>
+.mobile-card-checkbox {
+  margin-right: 8px;
+  flex: none;
+}
+
+.mobile-table-cards.is-compact :deep(.mobile-card) {
+  padding: var(--table-compact-cell-padding-y) var(--table-compact-cell-padding-x);
+}
+
+.mobile-table-cards.is-compact :deep(.mobile-card-fields) {
+  gap: 2px;
+}
+</style>

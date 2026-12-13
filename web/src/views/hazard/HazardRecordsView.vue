@@ -1,14 +1,10 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
-/** 隐患台账：筛选 + 分页 + 列显隐，整行点击进入编辑弹窗，删除在弹窗内。 */
 import { computed, h, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton,
-  NCard,
   NDatePicker,
   NInput,
-  NPagination,
   NSelect,
   NTag,
   type DataTableColumns,
@@ -16,17 +12,14 @@ import {
 } from 'naive-ui'
 import { hazardApi } from '@/api/hazards'
 import type { Hazard, HazardLevel, HazardStatus, HazardType, HazardUnit } from '@/api/generated'
-import FilterExpandButton from '@/components/FilterExpandButton.vue'
+import DataTable from '@/components/data/DataTable.vue'
+import FilterPanel from '@/components/data/FilterPanel.vue'
 import HazardFormModal from '@/components/HazardFormModal.vue'
 import HazardLevelTag from '@/components/HazardLevelTag.vue'
 import HazardStatusTag from '@/components/HazardStatusTag.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
@@ -270,7 +263,6 @@ const columns = computed(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 
 function openCreate(): void {
   editingId.value = null
@@ -323,139 +315,118 @@ onMounted(async () => {
 
 <template>
   <div class="page">
-    <n-card class="filter-card" :bordered="false">
-      <div class="filter-panel">
-        <div class="filter-grid" :class="{ 'is-collapsed': !filterExpanded }">
-          <label class="filter-field">
-            <span>整改状态</span>
-            <n-select
-              v-model:value="filters.status"
-              :options="statusOptions"
-              placeholder="不限"
-              clearable
-            />
-          </label>
-          <label class="filter-field">
-            <span>逾期</span>
-            <n-select
-              v-model:value="overdueSelect"
-              :options="overdueOptions"
-              placeholder="不限"
-              clearable
-            />
-          </label>
-          <label class="filter-field">
-            <span>隐患类型</span>
-            <pinyin-select
-              v-model:value="filters.hazard_type_id"
-              :options="typeOptions"
-              placeholder="按大类选择"
-              clearable
-              filterable
-            />
-          </label>
-          <label class="filter-field">
-            <span>隐患等级</span>
-            <n-select
-              v-model:value="filters.level"
-              :options="levelOptions"
-              placeholder="不限"
-              clearable
-            />
-          </label>
-          <label class="filter-field">
-            <span>责任单位</span>
-            <pinyin-select
-              v-model:value="filters.hazard_unit_id"
-              :options="unitOptions"
-              placeholder="不限"
-              clearable
-              filterable
-            />
-          </label>
-          <label class="filter-field">
-            <span>整改员工</span>
-            <pinyin-select
-              v-model:value="filters.rectify_person"
-              :options="rectifyPersonOptions"
-              placeholder="不限"
-              clearable
-              filterable
-            />
-          </label>
-          <label class="filter-field">
-            <span>检查区域</span>
-            <n-input
-              v-model:value="filters.area"
-              placeholder="如：201-冶炼主厂房"
-              clearable
-              @keyup.enter="query"
-            />
-          </label>
-          <label class="filter-field">
-            <span>描述 / 人员 / 单位关键字</span>
-            <n-input
-              v-model:value="filters.keyword"
-              placeholder="模糊搜索"
-              clearable
-              @keyup.enter="query"
-            />
-          </label>
-          <label class="filter-field filter-field-wide">
-            <span>检查日期范围</span>
-            <n-date-picker
-              v-model:value="filters.dateRange"
-              type="daterange"
-              clearable
-              class="full-width"
-            />
-          </label>
-        </div>
-        <div class="filter-actions">
-          <span v-if="activeFilterCount" class="filter-count">
-            已启用 {{ activeFilterCount }} 项
-          </span>
-          <FilterExpandButton v-model:expanded="filterExpanded" />
-          <ColumnVisibilityPicker
-            :value="visibleColumnKeys"
-            :options="fieldOptions"
-            storage-key="hazard.records.visible-columns.v1"
-            @update:value="visibleColumnKeys = $event"
-          />
-          <div class="filter-action-buttons">
-            <n-button v-if="canWrite" type="primary" @click="openCreate">登记隐患</n-button>
-
-            <n-button @click="resetFilters">重置</n-button>
-            <n-button type="primary" @click="query">查询</n-button>
-          </div>
-        </div>
-      </div>
-    </n-card>
-
-    <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
-        storage-key="hazard/hazard-records"
-        remote
-        :bordered="false"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :row-props="rowProps"
-        :row-key="(row: Hazard) => row.id"
-        :scroll-x="tableScrollX"
-      />
-      <div class="pagination-bar">
-        <n-pagination
-          v-model:page="page"
-          v-model:page-size="pageSize"
-          :item-count="total"
-          :page-sizes="pageSizeOptions"
-          show-size-picker
-          @update:page="changePage"
-          @update:page-size="changePageSize"
+    <FilterPanel v-model:expanded="filterExpanded" :active-count="activeFilterCount">
+      <label class="filter-field">
+        <span>整改状态</span>
+        <n-select
+          v-model:value="filters.status"
+          :options="statusOptions"
+          placeholder="不限"
+          clearable
         />
-      </div>
-    </n-card>
+      </label>
+      <label class="filter-field">
+        <span>逾期</span>
+        <n-select
+          v-model:value="overdueSelect"
+          :options="overdueOptions"
+          placeholder="不限"
+          clearable
+        />
+      </label>
+      <label class="filter-field">
+        <span>隐患类型</span>
+        <pinyin-select
+          v-model:value="filters.hazard_type_id"
+          :options="typeOptions"
+          placeholder="按大类选择"
+          clearable
+          filterable
+        />
+      </label>
+      <label class="filter-field">
+        <span>隐患等级</span>
+        <n-select
+          v-model:value="filters.level"
+          :options="levelOptions"
+          placeholder="不限"
+          clearable
+        />
+      </label>
+      <label class="filter-field">
+        <span>责任单位</span>
+        <pinyin-select
+          v-model:value="filters.hazard_unit_id"
+          :options="unitOptions"
+          placeholder="不限"
+          clearable
+          filterable
+        />
+      </label>
+      <label class="filter-field">
+        <span>整改员工</span>
+        <pinyin-select
+          v-model:value="filters.rectify_person"
+          :options="rectifyPersonOptions"
+          placeholder="不限"
+          clearable
+          filterable
+        />
+      </label>
+      <label class="filter-field">
+        <span>检查区域</span>
+        <n-input
+          v-model:value="filters.area"
+          placeholder="如：201-冶炼主厂房"
+          clearable
+          @keyup.enter="query"
+        />
+      </label>
+      <label class="filter-field">
+        <span>描述 / 人员 / 单位关键字</span>
+        <n-input
+          v-model:value="filters.keyword"
+          placeholder="模糊搜索"
+          clearable
+          @keyup.enter="query"
+        />
+      </label>
+      <label class="filter-field filter-field-wide">
+        <span>检查日期范围</span>
+        <n-date-picker
+          v-model:value="filters.dateRange"
+          type="daterange"
+          clearable
+          class="full-width"
+        />
+      </label>
+
+      <template #actions>
+        <ColumnVisibilityPicker
+          :value="visibleColumnKeys"
+          :options="fieldOptions"
+          storage-key="hazard.records.visible-columns.v1"
+          @update:value="visibleColumnKeys = $event"
+        />
+      </template>
+      <template #buttons>
+        <n-button v-if="canWrite" type="primary" @click="openCreate">登记隐患</n-button>
+        <n-button @click="resetFilters">重置</n-button>
+        <n-button type="primary" @click="query">查询</n-button>
+      </template>
+    </FilterPanel>
+
+    <DataTable
+      storage-key="hazard/hazard-records"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(row) => row.id"
+      :row-props="rowProps"
+      :pagination="{ page, pageSize, total, pageSizes: pageSizeOptions }"
+      @update:page="changePage"
+      @update:page-size="changePageSize"
+    />
 
     <HazardFormModal v-model:show="showModal" :hazard-id="editingId" @saved="query" />
   </div>

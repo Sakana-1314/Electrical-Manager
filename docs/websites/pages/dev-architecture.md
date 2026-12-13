@@ -253,6 +253,15 @@ web/src/
 ### 公共组件清单
 `web/src/components/` 下 34 个 `.vue`（不含 `.spec.ts`）：
 
+列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
+
+| 组件 | 职责 |
+| --- | --- |
+| `data/DataTable.vue` | 管理列表统一表格：多选（`v-model:selected-keys`）、分页、表格内导出、紧凑 / Excel 网格视图、工具栏 / 筛选 / 批量操作 / 空态插槽；内部调用 `PersistentDataTable`，并按 `storageKey` 持久化密度与视图模式 |
+| `data/FilterPanel.vue` | 统一筛选卡片：折叠 / 展开、生效条件计数、`#actions` 与 `#buttons` 插槽；页面只放筛选项，不重复写 `.filter-panel` / `.filter-actions` 布局 |
+| `data/FormDialog.vue` | 一级编辑弹窗包装：在 `FormSurface` 之上统一取消 / 保存按钮、提交 loading 与页脚插槽 |
+| `data/DetailDialog.vue` | 只读详情弹窗包装：沿用 `FormSurface` 的 `data-detail-modal` 标记与关闭语义 |
+
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读，展示自己的 MCP 地址 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
@@ -270,9 +279,9 @@ web/src/
 | `NetworkRetryAlert.vue` | 弱网重试进度条（挂在 `App.vue` 布局层）：订阅 `retry.ts` 的事件，显示「正在重试 n/5」，点「取消」中止当前逻辑请求；全部结束自动隐藏 | 无 props / emits |
 | `OperationLinesEditor.vue` | 出入库行编辑器（选物资 + 数量，出库多一列领用信息） | props：`lines: OperationLineModel[]`、`type: 'INBOUND' \| 'OUTBOUND'`、`disabled?`；emit：`update:lines` |
 | `StockMaterialFormModal.vue` | 二级库物资详情 / 新建 / 编辑弹窗（当前库存与建议申购数量只读、补库策略、出库小程序码预览与下载、删除；无写权限时只读） | props：`show: boolean`、`materialId?: number \| null`（默认 null，null 为新建）；emits：`update:show`、`saved` |
-| `MobileTableCards.vue` | 移动端「表格 → 卡片」渲染（≤768px 时由 `PersistentDataTable` 挂载）：第一列做标题、其余列「标签 + 值」、操作列放卡片底部，与桌面表格共用 columns / data / row-key / row-props | props：`columns`、`data`、`rowKey?`、`rowProps?` |
+| `MobileTableCards.vue` | 移动端「表格 → 卡片」渲染（≤768px 时由 `PersistentDataTable` 挂载）：第一列做标题、其余列「标签 + 值」、操作列放卡片底部，与桌面表格共用 columns / data / row-key / row-props；支持多选复选框与紧凑密度 | props：`columns`、`data`、`rowKey?`、`rowProps?`、`density?`、`selectable?`、`checkedKeys?`、`onToggleCheck?` |
 | `PermissionMatrix.vue` | 权限位勾选矩阵（用户编辑弹窗与高级设置「默认用户权限」共用）：按模块分卡，权限做成「查看 / 读写 / 导入 / 可管理」胶囊；勾写自动带查看、取消查看同时取消写，支持模块级与全局全选 | props：`options: PermissionRead[]`、`modelValue: string[]`；emit：`update:modelValue` |
-| `PersistentDataTable.vue` | 可拖动列宽的数据表格包装：按页面 `storage-key` 把列宽写入 localStorage（`table-column-widths:v1:*`），刷新后恢复；`scroll-x` 按当前列宽实时求和 | props：`columns`（原样透传）、`storageKey: string`；其它 DataTable props / events 走 `$attrs` |
+| `PersistentDataTable.vue` | 低层可拖动列宽数据表格包装：按页面 `storage-key` 把列宽写入 localStorage（`table-column-widths:v1:*`），刷新后恢复；`scroll-x` 按当前列宽实时求和；≤768px 切换 `MobileTableCards` | props：`columns`、`storageKey`；`data` / `rowKey` / `rowProps` / `selectable` / `density` 等走 `$attrs`，其它 DataTable props / events 原样透传 |
 | `PinyinSelect.vue` | 带拼音筛选的 `n-select` 包装：`filterable` 时除原有文本匹配外，输入全拼（`luoshuan`）或首字母（`ls`）也能命中；其余 props / events / 插槽原样透传（远程搜索的下拉不套用） | props：`filter?: SelectFilter \| null`（调用方过滤先执行）；其它走 `$attrs` |
 | `PinyinTreeSelect.vue` | 带拼音筛选的 `n-tree-select` 包装，规则与 `PinyinSelect` 相同 | props：`filter?: (pattern, option) => boolean \| null`；其它走 `$attrs` |
 | `OperationDetailModal.vue` | 出入库流水详情 / 编辑 / 冲销弹窗（Hero 摘要、单据信息、物资明细、修改影响提示与变化摘要确认、反向冲销） | props：`show: boolean`、`operationId?: number \| null`；emits：`update:show`、`saved`、`reversed: [id: number]` |
