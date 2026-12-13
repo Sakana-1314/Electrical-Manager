@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { h, ref, watch } from 'vue'
 import { NButton, NTag, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -12,11 +12,7 @@ import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import StockMaterialFormModal from '@/components/StockMaterialFormModal.vue'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { routeQueryString } from '@/utils/routeQuery'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 
 const router = useRouter()
 const route = useRoute()
@@ -182,7 +178,6 @@ const columns = preventTableColumnCompression<InventoryBalance>([
       ]),
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 function rowProps(row: InventoryBalance) {
   return {
     style: 'cursor: pointer',
@@ -241,14 +236,13 @@ function rowProps(row: InventoryBalance) {
       </div>
     </n-card>
     <n-card class="data-card" :bordered="false"
-      ><PersistentDataTable
+      ><DataTable
+        embedded
         storage-key="warehouse/stock"
-        :bordered="false"
         :columns="columns"
         :data="items"
         :loading="loading"
         :row-props="rowProps"
-        :scroll-x="tableScrollX"
         :row-key="(r: InventoryBalance) => r.stock_material_id" />
       <div class="pagination-bar">
         <n-pagination

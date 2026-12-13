@@ -268,7 +268,7 @@ web/src/
 
 | 组件 | 职责 |
 | --- | --- |
-| `data/DataTable.vue` | 管理列表统一表格：多选（`v-model:selected-keys`）、分页、表格内导出、紧凑 / Excel 网格视图、工具栏 / 筛选 / 批量操作 / 空态插槽；内部调用 `PersistentDataTable`，并按 `storageKey` 持久化密度与视图模式 |
+| `data/DataTable.vue` | 管理列表统一表格：多选（`v-model:selected-keys`）、分页、表格内导出、紧凑 / Excel 网格视图、工具栏 / 筛选 / 批量操作 / 空态插槽；`embedded` 嵌在页面已有卡片内；内部调用 `PersistentDataTable`，并按 `storageKey` 持久化密度与视图模式 |
 | `data/FilterPanel.vue` | 统一筛选卡片：折叠 / 展开、生效条件计数、`#actions` 与 `#buttons` 插槽；页面只放筛选项，不重复写 `.filter-panel` / `.filter-actions` 布局 |
 | `data/FormDialog.vue` | 一级编辑弹窗包装：在 `FormSurface` 之上统一取消 / 保存按钮、提交 loading 与页脚插槽 |
 | `data/DetailDialog.vue` | 只读详情弹窗包装：沿用 `FormSurface` 的 `data-detail-modal` 标记与关闭语义 |

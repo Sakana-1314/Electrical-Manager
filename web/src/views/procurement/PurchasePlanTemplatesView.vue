@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import {
   type DataTableBaseColumn,
@@ -25,11 +25,7 @@ import {
   purchaseCategoryOptions,
   purchaseUrgencyOptions,
 } from '@/constants/purchase'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { useFormDiff } from '@/composables/useFormDiff'
@@ -391,7 +387,6 @@ const columns = computed<DataTableColumns<PurchasePlanTemplate>>(() =>
       .map((item) => item.column),
   ),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as TemplateColumnKey[]
 }
@@ -659,16 +654,15 @@ onBeforeUnmount(() => {
         @click="toggleTableFullscreen"
       />
       <n-card class="data-card">
-        <PersistentDataTable
+        <DataTable
+          embedded
           storage-key="procurement/purchase-plan-templates"
-          :bordered="false"
           :columns="columns"
           :data="items"
           :loading="loading"
           :remote="true"
           :row-props="rowProps"
           :row-key="(row: PurchasePlanTemplate) => row.id"
-          :scroll-x="tableScrollX"
         />
         <div class="pagination-bar">
           <n-pagination

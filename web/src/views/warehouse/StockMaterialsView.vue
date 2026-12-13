@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { h, ref, watch } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -10,11 +10,7 @@ import StockMaterialFormModal from '@/components/StockMaterialFormModal.vue'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { routeQueryString } from '@/utils/routeQuery'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 
 const router = useRouter()
 const route = useRoute()
@@ -192,7 +188,6 @@ const columns = preventTableColumnCompression<StockMaterial>([
     },
   },
 ])
-const tableScrollX = getTableScrollX(columns)
 
 function rowProps(row: StockMaterial) {
   return {
@@ -233,14 +228,13 @@ function rowProps(row: StockMaterial) {
     </n-card>
 
     <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
+      <DataTable
+        embedded
         storage-key="warehouse/stock-materials"
-        :bordered="false"
         :columns="columns"
         :data="items"
         :loading="loading"
         :row-props="rowProps"
-        :scroll-x="tableScrollX"
         :row-key="(row: StockMaterial) => row.id"
       />
       <div class="pagination-bar">

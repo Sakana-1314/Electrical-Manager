@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 /** 责任单位：单位与责任人一一对应，行内开关启停，整行点击编辑。 */
 import { computed, h, ref } from 'vue'
 import {
   NButton,
-  NCard,
   NForm,
   NFormItem,
   NInput,
@@ -19,11 +18,7 @@ import type { HazardUnit } from '@/api/generated'
 import FormSurface from '@/components/FormSurface.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
@@ -111,7 +106,6 @@ const columns = computed(() =>
     },
   ]),
 )
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 
 function openCreate(): void {
   editing.value = null
@@ -219,24 +213,20 @@ function confirmDelete(): void {
 
 <template>
   <div class="page">
-    <div class="page-header">
-      <div class="page-actions">
-        <n-button v-if="canWrite" type="primary" @click="openCreate">新增单位</n-button>
-      </div>
-    </div>
-
-    <n-card class="data-card" :bordered="false">
-      <PersistentDataTable
-        storage-key="hazard/hazard-units"
-        :columns="columns"
-        :data="items"
-        :loading="loading"
-        :bordered="false"
-        :row-key="(row: HazardUnit) => row.id"
-        :row-props="rowProps"
-        :scroll-x="tableScrollX"
-      />
-    </n-card>
+    <DataTable
+      storage-key="hazard/hazard-units"
+      :columns="columns"
+      :data="items"
+      :loading="loading"
+      :row-key="(row: HazardUnit) => row.id"
+      :row-props="rowProps"
+    >
+      <template #toolbar-actions>
+        <n-button v-if="canWrite" type="primary" size="small" @click="openCreate"
+          >新增单位</n-button
+        >
+      </template>
+    </DataTable>
 
     <FormSurface
       :show="showModal"

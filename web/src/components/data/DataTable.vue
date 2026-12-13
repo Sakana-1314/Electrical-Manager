@@ -69,6 +69,8 @@ const props = withDefaults(
     maxHeight?: string | number
     /** 数据（翻页/刷新/筛选）变化时清空选中；跨页选择可设为 false。 */
     clearSelectionOnDataChange?: boolean
+    /** 嵌在页面已有卡片里时不再套一层 n-card。 */
+    embedded?: boolean
   }>(),
   {
     loading: false,
@@ -83,6 +85,7 @@ const props = withDefaults(
     viewMode: undefined,
     maxHeight: undefined,
     clearSelectionOnDataChange: true,
+    embedded: false,
   },
 )
 
@@ -232,7 +235,7 @@ function onExport(key: string) {
 </script>
 
 <template>
-  <n-card class="data-card data-table-card" :bordered="false">
+  <component :is="embedded ? 'div' : NCard" class="data-card data-table-card" :bordered="false">
     <div class="data-table-toolbar">
       <div class="data-table-toolbar-main">
         <slot name="toolbar" />
@@ -316,7 +319,7 @@ function onExport(key: string) {
         @update:page-size="emit('update:pageSize', $event)"
       />
     </div>
-  </n-card>
+  </component>
 </template>
 
 <style scoped>

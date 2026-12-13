@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PersistentDataTable from '@/components/PersistentDataTable.vue'
+import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { NTag, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
@@ -21,11 +21,7 @@ import PurchaseRecordDetailModal from '@/components/PurchaseRecordDetailModal.vu
 import FormSurface from '@/components/FormSurface.vue'
 import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
-import {
-  getTableScrollX,
-  preventTableColumnCompression,
-  tableColumnWidths,
-} from '@/constants/table'
+import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { formatDate, toShanghaiDate } from '@/utils/time'
 import { downloadFromUrl, exportDownloadUrl } from '@/utils/download'
@@ -601,7 +597,6 @@ function handleSortSelect(key: RecordColumnKey, order: SortOptionKey) {
   }
   void query()
 }
-const tableScrollX = computed(() => getTableScrollX(columns.value))
 useShiftWheelHorizontalScroll(tableAreaRef)
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as RecordColumnKey[]
@@ -1059,17 +1054,16 @@ onMounted(() => {
     </n-card>
     <div ref="tableAreaRef">
       <n-card class="records-card data-card" :bordered="false">
-        <PersistentDataTable
-          v-model:checked-row-keys="checkedRowKeys"
+        <DataTable
+          v-model:selected-keys="checkedRowKeys"
+          embedded
           storage-key="procurement/purchase-requests"
-          :bordered="false"
           :columns="columns"
           :data="items"
           :loading="loading"
           :remote="true"
           :row-props="rowProps"
           :row-key="(row: PurchaseRecord) => row.line_id"
-          :scroll-x="tableScrollX"
         />
         <div class="pagination-bar">
           <n-pagination
