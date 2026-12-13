@@ -215,6 +215,8 @@ type RepairFilter struct {
 	ReporterID     *int64
 	DateFrom       *jtype.Date
 	DateTo         *jtype.Date
+	// Mine 只看自己提交的单（报修页固定传 true；无 read_all 时强制生效）。
+	Mine bool
 	// Ascending 为 true 时按报修时间正序（接单队列：最早报修优先）。
 	Ascending bool
 }
@@ -238,9 +240,9 @@ func applyFilter(w *common.Where, f RepairFilter) {
 	}
 }
 
-// ListRepairs 任务单列表：无 read_all 权限时强制只返回自己提交的单。
+// ListRepairs 任务单列表：只看自己（mine）或无 read_all 权限时，强制只返回本人提交的单。
 func ListRepairs(s *db.Session, f RepairFilter, actor Actor, page, pageSize int64) ([]schema.RepairRead, int64, error) {
-	if !actor.All {
+	if f.Mine || !actor.All {
 		f.ReporterID = &actor.ID
 	}
 	f.Keyword = trim(f.Keyword)

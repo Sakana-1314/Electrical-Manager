@@ -1,33 +1,14 @@
 <script setup lang="ts">
 /**
- * 报修登记 / 编辑弹窗（报修页使用）。
- *
- * 报修人取当前登录用户；报修时间默认当前、可回填；报修单位默认当前用户所属组织（可改）。
- * 编辑仅限本人「待接单」的单据（父页面控制入口），提交带 version 乐观锁。
+ * 报修登记 / 编辑弹窗（桌面报修页使用；移动端使用表单页 RepairQuestionnaire）。
  */
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import {
-  NForm,
-  NFormItem,
-  NGrid,
-  NGridItem,
-  NInput,
-  NDatePicker,
-  useMessage,
-  type FormInst,
-  type FormRules,
-} from 'naive-ui'
-import { repairApi } from '@/api/repairs'
-import type { FileObject, Organization, Repair, RepairWrite } from '@/api/generated'
-import { organizationApi } from '@/api/organizations'
-import { submitConfig } from '@/api/idempotency'
+import { computed, ref, watch } from 'vue'
+import { NDatePicker, NForm, NFormItem, NGrid, NGridItem, NInput, type FormInst } from 'naive-ui'
+import type { Repair } from '@/api/generated'
 import FormSurface from '@/components/FormSurface.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
-import { useSubmitKey } from '@/composables/useSubmitKey'
-import { useAuthStore } from '@/stores/auth'
-import { toIsoWithTimezone } from '@/utils/time'
-import { buildOrganizationOptions } from '@/utils/organization'
+import { useRepairReportForm } from '@/composables/useRepairReportForm'
 
 const props = withDefaults(
   defineProps<{
@@ -39,155 +20,30 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:show': [value: boolean]; saved: [] }>()
 
-const message = useMessage()
-const auth = useAuthStore()
-const submitKey = useSubmitKey()
 const formRef = ref<FormInst | null>(null)
-const saving = ref(false)
-const organizations = ref<Organization[]>([])
-const organizationOptions = computed(() => buildOrganizationOptions(organizations.value))
-const images = ref<FileObject[]>([])
-const imagesUploading = ref(false)
-
-const form = reactive({
-  reportedAt: Date.now() as number | null,
-  organizationId: null as number | null,
-  reportDepartment: '',
-  subItemNo: '',
-  subItemName: '',
-  equipmentNo: '',
-  equipmentName: '',
-  reporterPhone: '',
-  faultDescription: '',
-  riskControl: '',
-})
-
-const rules: FormRules = {
-  organizationId: {
-    required: true,
-    type: 'number',
-    message: '请选择报修车间',
-    trigger: ['change', 'blur'],
-  },
-  equipmentName: {
-    required: true,
-    message: '请填写设备名称',
-    trigger: ['input', 'blur'],
-  },
-  faultDescription: {
-    required: true,
-    message: '请填写故障描述',
-    trigger: ['input', 'blur'],
-  },
-}
+const { form, rules, saving, organizationOptions, images, imagesUploading, submit, apply, reset } =
+  useRepairReportForm()
 
 const isEdit = computed(() => Boolean(props.repair))
-
-function applyRepair(repair: Repair): void {
-  form.reportedAt = repair.reported_at ? new Date(repair.reported_at).getTime() : Date.now()
-  form.organizationId = repair.organization_id
-  form.reportDepartment = repair.report_department ?? ''
-  form.subItemNo = repair.sub_item_no ?? ''
-  form.subItemName = repair.sub_item_name ?? ''
-  form.equipmentNo = repair.equipment_no ?? ''
-  form.equipmentName = repair.equipment_name
-  form.reporterPhone = repair.reporter_phone ?? ''
-  form.faultDescription = repair.fault_description
-  form.riskControl = repair.risk_control ?? ''
-  images.value = [...repair.report_images]
-}
-
-function resetForm(): void {
-  const defaultOrganizationID = organizations.value.find((item) => item.is_default)?.id ?? null
-  const ownOrganizationID = auth.user?.organization_id ?? null
-  Object.assign(form, {
-    reportedAt: Date.now(),
-    organizationId: ownOrganizationID || defaultOrganizationID,
-    reportDepartment: auth.user?.organization_name ?? '',
-    subItemNo: '',
-    subItemName: '',
-    equipmentNo: '',
-    equipmentName: '',
-    reporterPhone: '',
-    faultDescription: '',
-    riskControl: '',
-  })
-  images.value = []
-  submitKey.reset()
-}
 
 watch(
   () => props.show,
   (show) => {
     if (!show) return
-    if (props.repair) applyRepair(props.repair)
-    else resetForm()
+    if (props.repair) apply(props.repair)
+    else reset()
   },
   { immediate: true },
 )
-
-onMounted(async () => {
-  try {
-    organizations.value = await organizationApi.list()
-    if (!props.repair && form.organizationId === null) {
-      form.organizationId =
-        auth.user?.organization_id ??
-        organizations.value.find((item) => item.is_default)?.id ??
-        null
-    }
-  } catch {
-    // 组织读取失败时保留输入，由后端兜底默认组织
-  }
-})
 
 function close(): void {
   emit('update:show', false)
 }
 
-async function submit(): Promise<void> {
-  try {
-    await formRef.value?.validate()
-  } catch {
-    return
-  }
-  if (!form.organizationId) {
-    message.warning('请选择报修车间')
-    return
-  }
-  saving.value = true
-  try {
-    const payload: RepairWrite = {
-      reported_at: form.reportedAt ? toIsoWithTimezone(form.reportedAt) : undefined,
-      organization_id: form.organizationId,
-      report_department: form.reportDepartment.trim() || null,
-      sub_item_no: form.subItemNo.trim() || null,
-      sub_item_name: form.subItemName.trim() || null,
-      equipment_no: form.equipmentNo.trim() || null,
-      equipment_name: form.equipmentName.trim(),
-      reporter_phone: form.reporterPhone.trim() || null,
-      fault_description: form.faultDescription.trim(),
-      risk_control: form.riskControl.trim() || null,
-      report_image_ids: images.value.map((file) => file.id),
-    }
-    if (props.repair) {
-      await repairApi.update(
-        props.repair.id,
-        { ...payload, version: props.repair.version },
-        submitConfig(submitKey.current()),
-      )
-      message.success('报修信息已保存')
-    } else {
-      await repairApi.create(payload, submitConfig(submitKey.current()))
-      message.success('报修已提交，等待接单')
-    }
-    submitKey.reset()
-    emit('saved')
-    close()
-  } catch (error) {
-    message.error(error instanceof Error ? error.message : '保存失败')
-  } finally {
-    saving.value = false
-  }
+async function handleSubmit(): Promise<void> {
+  if (!(await submit(props.repair, formRef.value))) return
+  emit('saved')
+  close()
 }
 </script>
 
@@ -290,9 +146,13 @@ async function submit(): Promise<void> {
         <div class="modal-footer-left" />
         <div class="modal-footer-right">
           <n-button @click="close">取消</n-button>
-          <n-button type="primary" :loading="saving" :disabled="imagesUploading" @click="submit">{{
-            isEdit ? '保存修改' : '提交报修'
-          }}</n-button>
+          <n-button
+            type="primary"
+            :loading="saving"
+            :disabled="imagesUploading"
+            @click="handleSubmit"
+            >{{ isEdit ? '保存修改' : '提交报修' }}</n-button
+          >
         </div>
       </div>
     </template>

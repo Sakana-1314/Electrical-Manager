@@ -21551,6 +21551,14 @@ paths:
           - type: 'null'
           title: Date To
           description: 报修日期止（含）
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Mine
+          description: true = 只看自己提交的报修（报修页固定传 true）
       - name: sort_asc
         in: query
         required: false
