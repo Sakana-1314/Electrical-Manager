@@ -12953,12 +12953,12 @@ export interface components {
              * Organization Id
              * @description 所属组织（组织架构树节点）
              */
-            organization_id: number;
+            organization_id?: number;
             /**
              * Organization Name
              * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
              */
-            organization_name: string;
+            organization_name?: string;
             /**
              * Wechat Openid
              * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）
@@ -13156,12 +13156,12 @@ export interface components {
              * Organization Id
              * @description 所属组织（组织架构树节点）
              */
-            organization_id: number;
+            organization_id?: number;
             /**
              * Organization Name
              * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
              */
-            organization_name: string;
+            organization_name?: string;
             /**
              * Wechat Openid
              * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）

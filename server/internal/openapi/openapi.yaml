@@ -37461,8 +37461,6 @@ components:
       - username
       - display_name
       - department_name
-      - organization_id
-      - organization_name
       - created_at
       - permissions
       - version
@@ -37699,8 +37697,6 @@ components:
       - username
       - display_name
       - department_name
-      - organization_id
-      - organization_name
       - created_at
       - permissions
       - version
