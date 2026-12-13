@@ -15,13 +15,12 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
 
-// Purchase 是带 selectin 关系（关联二级库物资、图片）的申购计划。
+// Purchase 是带图片关系的申购计划。
 // 注意：嵌入的 model.PurchaseMaterial.Status 是数据库存储的枚举**名称**（NORMAL / DEFERRED / ARCHIVED），
 // 对外的值用 StatusValue()。
 type Purchase struct {
 	model.PurchaseMaterial
-	StockMaterial *model.StockMaterial
-	Images        []Image
+	Images []Image
 }
 
 // StatusValue 状态值（正常 / 暂不申购 / 已归档）。
@@ -30,42 +29,20 @@ func (p *Purchase) StatusValue() string { return domain.PurchasePlanStatus.FromD
 // emptyPersonValues 视为「空」的需求人 / 负责人占位值。
 var emptyPersonValues = []any{"", "\\", "/", "—", "-"}
 
-// LoadPurchaseRelations 批量加载关联物资与图片。
+// LoadPurchaseRelations 批量加载图片。
 func LoadPurchaseRelations(s *db.Session, items []*Purchase) error {
 	if len(items) == 0 {
 		return nil
 	}
 	ids := make([]int64, len(items))
-	stockIDs := []int64{}
 	for i, it := range items {
 		ids[i] = it.ID
-		if it.StockMaterialID != nil {
-			stockIDs = append(stockIDs, *it.StockMaterialID)
-		}
-	}
-	stockBy := map[int64]*model.StockMaterial{}
-	if len(stockIDs) > 0 {
-		scope, sargs, err := scopeAnd(s, "")
-		if err != nil {
-			return err
-		}
-		var stocks []model.StockMaterial
-		if err := s.SelectIn(&stocks, "SELECT "+model.ColsStockMaterial+" FROM stock_material WHERE id IN (?)"+scope, append([]any{stockIDs}, sargs...)...); err != nil {
-			return err
-		}
-		for i := range stocks {
-			stockBy[stocks[i].ID] = &stocks[i]
-		}
 	}
 	images, err := loadImages(s, "purchase_material_image", "material_id", ids)
 	if err != nil {
 		return err
 	}
 	for _, it := range items {
-		it.StockMaterial = nil
-		if it.StockMaterialID != nil {
-			it.StockMaterial = stockBy[*it.StockMaterialID]
-		}
 		it.Images = images[it.ID]
 		if it.Images == nil {
 			it.Images = []Image{}
@@ -155,17 +132,12 @@ func PurchaseRead(s *db.Session, item *Purchase, movedIDs map[int64]bool) (schem
 	} else {
 		moved = movedIDs[item.ID]
 	}
-	var stockName *string
-	if item.StockMaterial != nil {
-		name := item.StockMaterial.Name
-		stockName = &name
-	}
 	return schema.PurchaseMaterialRead{
 		ID: item.ID, PlanNo: item.PlanNo, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
 		Urgency: item.Urgency, DemandDepartment: item.DemandDepartment, Name: item.Name, ModelSpec: item.ModelSpec,
 		UnitName: item.UnitName, ActualDemandPerson: item.ActualDemandPerson, PurchaseResponsible: item.PurchaseResponsible,
 		PlannedQty: item.PlannedQty, Usage: item.Usage, SubitemNo: item.SubitemNo, Remark: item.Remark,
-		StockMaterialID: item.StockMaterialID, StockMaterialName: stockName, Status: item.StatusValue(),
+		Status:        item.StatusValue(),
 		MovedToRecord: moved, Images: FileReads(item.Images),
 		CreatedAt: schema.NewAwareTime(item.CreatedAt), UpdatedAt: schema.NewAwareTime(item.UpdatedAt), Version: item.Version,
 	}, nil
@@ -249,10 +221,6 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
 		return nil, err
 	}
-	stock, err := ValidateStockLink(s, data.StockMaterialID)
-	if err != nil {
-		return nil, err
-	}
 	files, err := Files(s, data.ImageIDs)
 	if err != nil {
 		return nil, err
@@ -286,7 +254,6 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 		if _, err := s.Exec("RELEASE SAVEPOINT purchase_plan_no"); err != nil {
 			return nil, err
 		}
-		item.StockMaterial = stock
 		return item, nil
 	}
 	return nil, apperr.New("PLAN_NO_CONFLICT", "计划号生成冲突，请稍后重试").WithStatus(409)
@@ -303,12 +270,12 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 		Urgency: data.Urgency, DemandDepartment: data.DemandDepartment, Name: data.Name, ModelSpec: data.ModelSpec,
 		UnitName: data.UnitName, ActualDemandPerson: firstNonEmpty(data.ActualDemandPerson, responsible),
 		PurchaseResponsible: responsible, PlannedQty: data.PlannedQty, Usage: data.Usage, SubitemNo: data.SubitemNo,
-		Remark: data.Remark, StockMaterialID: data.StockMaterialID, Status: domain.PurchasePlanStatus.ToDB(status),
+		Remark: data.Remark, Status: domain.PurchasePlanStatus.ToDB(status),
 		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, stock_material_id, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		m.PlanNo, m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
-		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark, m.StockMaterialID,
+		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark,
 		m.Status, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
 	if err != nil {
 		return nil, err
@@ -323,32 +290,11 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 func savePurchase(s *db.Session, item *Purchase) error {
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_material SET plan_no = ?, plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, stock_material_id = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	_, err := s.Exec("UPDATE purchase_material SET plan_no = ?, plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
 		item.PlanNo, item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
 		item.ModelSpec, item.UnitName, item.ActualDemandPerson, item.PurchaseResponsible, item.PlannedQty, item.Usage,
-		item.SubitemNo, item.Remark, item.StockMaterialID, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID)
+		item.SubitemNo, item.Remark, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID)
 	return err
-}
-
-// LinkStockMaterial 把计划绑定到二级库物资（乐观锁版本由 expected 校验）。
-// 从 API 层下沉：处理函数不再直接写 purchase_material 的 SQL。
-func LinkStockMaterial(s *db.Session, item *Purchase, stockMaterialID int64, expected *int64) (*Purchase, error) {
-	if err := apperr.ValidateVersion(expected, item.Version); err != nil {
-		return nil, err
-	}
-	stock, err := ValidateStockLink(s, &stockMaterialID)
-	if err != nil {
-		return nil, err
-	}
-	item.StockMaterialID = &stockMaterialID
-	item.StockMaterial = stock
-	item.Version++
-	item.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE purchase_material SET stock_material_id = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		item.StockMaterialID, item.Version, item.UpdatedAt, item.ID, item.ProjectID); err != nil {
-		return nil, err
-	}
-	return item, nil
 }
 
 // UpdatePurchase 对应 update_purchase_material：image_ids 为 nil 时不动图片；status 只有显式传入才修改。
@@ -360,11 +306,8 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
 		return nil, err
 	}
-	stock, err := ValidateStockLink(s, data.StockMaterialID)
-	if err != nil {
-		return nil, err
-	}
 	var files []model.FileObject
+	var err error
 	if data.ImageIDs != nil {
 		if files, err = Files(s, *data.ImageIDs); err != nil {
 			return nil, err
@@ -381,7 +324,6 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	item.Usage = data.Usage
 	item.SubitemNo = data.SubitemNo
 	item.Remark = data.Remark
-	item.StockMaterialID = data.StockMaterialID
 	if data.PlanDate != nil && !data.PlanDate.Equal(item.PlanDate.Time) {
 		if item.PlanNo, err = nextPlanNo(s, *data.PlanDate); err != nil {
 			return nil, err
@@ -395,7 +337,6 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		item.Status = domain.PurchasePlanStatus.ToDB(status)
 	}
 	item.PurchaseResponsible = responsible
-	item.StockMaterial = stock
 	if data.ImageIDs != nil {
 		if err := common.LogImageChange(s, "PURCHASE_PLAN", item.ID, ImageIDs(item.Images), *data.ImageIDs, "申购计划 "+item.PlanNo); err != nil {
 			return nil, err
@@ -849,9 +790,6 @@ func ValidatePurchaseApprovalExport(materials []*Purchase) error {
 	}, "PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED", "导出申购审批表前请补全：")
 }
 
-// InTransitWindowMonths 申购审批表「在途量」统计窗口（往前 3 个自然月）。
-const InTransitWindowMonths = 3
-
 // monthsBefore anchor 往前退 n 个自然月的同一天；目标月没有该日时取该月最后一天。
 func monthsBefore(anchor jtype.Date, months int) jtype.Date {
 	idx := int(anchor.Month()) - 1 - months
@@ -870,73 +808,3 @@ func floorDiv(a, b int) int {
 }
 
 func floorMod(a, b int) int { return a - floorDiv(a, b)*b }
-
-// ApprovalQuantity 是申购审批表的（库存量, 在途量）。
-type ApprovalQuantity struct {
-	Stock     jtype.Decimal
-	InTransit jtype.Decimal
-}
-
-// PurchaseApprovalExportQuantities 对应 purchase_approval_export_quantities：按物料编码精确匹配
-// 华星总库存数量之和与最近 3 个自然月申购记录数量之和；today 为 nil 时取上海时区今天。
-func PurchaseApprovalExportQuantities(s *db.Session, materials []*Purchase, today *jtype.Date) (map[string]ApprovalQuantity, error) {
-	codes := []string{}
-	seen := map[string]bool{}
-	for _, m := range materials {
-		if m.MaterialCode != nil && *m.MaterialCode != "" && !seen[*m.MaterialCode] {
-			seen[*m.MaterialCode] = true
-			codes = append(codes, *m.MaterialCode)
-		}
-	}
-	out := map[string]ApprovalQuantity{}
-	if len(codes) == 0 {
-		return out, nil
-	}
-	zeroQty := jtype.MustDecimal("0")
-	for _, c := range codes {
-		out[c] = ApprovalQuantity{Stock: zeroQty, InTransit: zeroQty}
-	}
-	type row struct {
-		Code  string        `db:"code"`
-		Total jtype.Decimal `db:"total"`
-	}
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return nil, err
-	}
-	var stockRows []row
-	if err := s.SelectIn(&stockRows, "SELECT material_code AS code, COALESCE(SUM(quantity), 0) AS total FROM huaxing_inventory WHERE material_code IN (?)"+scope+" GROUP BY material_code",
-		append([]any{codes}, sargs...)...); err != nil {
-		return nil, err
-	}
-	for _, r := range stockRows {
-		q := out[r.Code]
-		q.Stock = r.Total
-		out[r.Code] = q
-	}
-	anchor := todayShanghai()
-	if today != nil {
-		anchor = *today
-	}
-	lscope, largs, err := scopeAnd(s, "l.")
-	if err != nil {
-		return nil, err
-	}
-	rscope, rargs, err := scopeAnd(s, "r.")
-	if err != nil {
-		return nil, err
-	}
-	var transitRows []row
-	args := append([]any{codes, monthsBefore(anchor, InTransitWindowMonths), anchor}, largs...)
-	args = append(args, rargs...)
-	if err := s.SelectIn(&transitRows, "SELECT l.material_code_snapshot AS code, COALESCE(SUM(l.purchase_qty), 0) AS total FROM purchase_request_line l JOIN purchase_request r ON l.purchase_request_id = r.id WHERE l.material_code_snapshot IN (?) AND r.purchase_date IS NOT NULL AND r.purchase_date >= ? AND r.purchase_date <= ?"+lscope+rscope+" GROUP BY l.material_code_snapshot",
-		args...); err != nil {
-		return nil, err
-	}
-	for _, r := range transitRows {
-		q := out[r.Code]
-		q.InTransit = r.Total
-		out[r.Code] = q
-	}
-	return out, nil
-}

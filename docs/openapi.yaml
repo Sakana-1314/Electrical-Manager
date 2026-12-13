@@ -2164,89 +2164,6 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
-  /api/v1/inventory/replenishment-defaults:
-    get:
-      tags:
-      - 库存
-      summary: 补库默认值
-      operationId: replenishment_defaults_api_v1_inventory_replenishment_defaults_get
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReplenishmentDefaultsRead'
-              example:
-                purchase_responsible: 吴德海
-                demand_date: '2026-09-13'
-        '400':
-          description: 业务校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details: {}
-                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 版本、状态或业务数据冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/inventory/balances:
     get:
       tags:
@@ -2332,7 +2249,6 @@ paths:
                   current_qty: '6'
                   minimum_qty: '8'
                   is_low_stock: true
-                  suggested_purchase_qty: '10'
                   updated_at: '2026-08-27T10:05:00+08:00'
                 - stock_material_id: 2
                   name: 交流接触器辅助触头
@@ -2342,7 +2258,6 @@ paths:
                   current_qty: '12'
                   minimum_qty: '6'
                   is_low_stock: false
-                  suggested_purchase_qty: '6'
                   updated_at: '2026-07-06T14:20:00+08:00'
                 - stock_material_id: 3
                   name: 小型断路器
@@ -2352,7 +2267,6 @@ paths:
                   current_qty: '18'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '12'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 4
                   name: 漏电保护断路器
@@ -2362,7 +2276,6 @@ paths:
                   current_qty: '10'
                   minimum_qty: '6'
                   is_low_stock: false
-                  suggested_purchase_qty: '3'
                   updated_at: '2026-09-06T10:15:00+08:00'
                 - stock_material_id: 5
                   name: 热继电器
@@ -2372,7 +2285,6 @@ paths:
                   current_qty: '14'
                   minimum_qty: '8'
                   is_low_stock: false
-                  suggested_purchase_qty: '2'
                   updated_at: '2026-06-18T09:15:00+08:00'
                 - stock_material_id: 6
                   name: 中间继电器
@@ -2382,7 +2294,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '8'
                   is_low_stock: true
-                  suggested_purchase_qty: '7'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 7
                   name: 时间继电器
@@ -2392,7 +2303,6 @@ paths:
                   current_qty: '11'
                   minimum_qty: '5'
                   is_low_stock: false
-                  suggested_purchase_qty: '4'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 - stock_material_id: 8
                   name: 熔断器芯
@@ -2402,7 +2312,6 @@ paths:
                   current_qty: '2'
                   minimum_qty: '20'
                   is_low_stock: true
-                  suggested_purchase_qty: '28'
                   updated_at: '2026-08-22T16:45:00+08:00'
                 - stock_material_id: 9
                   name: 熔断器底座
@@ -2412,7 +2321,6 @@ paths:
                   current_qty: '28'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '0'
                   updated_at: '2026-06-05T09:10:00+08:00'
                 - stock_material_id: 10
                   name: 智能电机保护器
@@ -2422,7 +2330,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '4'
                   is_low_stock: false
-                  suggested_purchase_qty: '8'
                   updated_at: '2026-06-18T09:15:00+08:00'
                 - stock_material_id: 11
                   name: 万能转换开关
@@ -2432,7 +2339,6 @@ paths:
                   current_qty: '16'
                   minimum_qty: '8'
                   is_low_stock: false
-                  suggested_purchase_qty: '4'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 12
                   name: 指示灯
@@ -2442,7 +2348,6 @@ paths:
                   current_qty: '8'
                   minimum_qty: '20'
                   is_low_stock: true
-                  suggested_purchase_qty: '22'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 13
                   name: 接近开关
@@ -2452,7 +2357,6 @@ paths:
                   current_qty: '6'
                   minimum_qty: '10'
                   is_low_stock: true
-                  suggested_purchase_qty: '10'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 14
                   name: 接线端子
@@ -2462,7 +2366,6 @@ paths:
                   current_qty: '750'
                   minimum_qty: '200'
                   is_low_stock: false
-                  suggested_purchase_qty: '50'
                   updated_at: '2026-09-12T15:40:00+08:00'
                 - stock_material_id: 15
                   name: 防爆挠性连接管
@@ -2472,7 +2375,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '10'
                   is_low_stock: true
-                  suggested_purchase_qty: '5'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 16
                   name: 万用表保险管
@@ -2482,7 +2384,6 @@ paths:
                   current_qty: '18'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '7'
                   updated_at: '2026-08-22T16:45:00+08:00'
                 - stock_material_id: 17
                   name: 铜芯控制电缆
@@ -2492,7 +2393,6 @@ paths:
                   current_qty: '320'
                   minimum_qty: '100'
                   is_low_stock: false
-                  suggested_purchase_qty: '80'
                   updated_at: '2026-07-06T14:20:00+08:00'
                 - stock_material_id: 18
                   name: 铜芯电力电缆
@@ -2502,7 +2402,6 @@ paths:
                   current_qty: '45'
                   minimum_qty: '60'
                   is_low_stock: true
-                  suggested_purchase_qty: '75'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 19
                   name: 铜芯塑料线
@@ -2512,7 +2411,6 @@ paths:
                   current_qty: '800'
                   minimum_qty: '200'
                   is_low_stock: false
-                  suggested_purchase_qty: '200'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 20
                   name: 变频器
@@ -2522,7 +2420,6 @@ paths:
                   current_qty: '2'
                   minimum_qty: '1'
                   is_low_stock: false
-                  suggested_purchase_qty: '1'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 21
                   name: 软启动器
@@ -2532,7 +2429,6 @@ paths:
                   current_qty: '1'
                   minimum_qty: '1'
                   is_low_stock: true
-                  suggested_purchase_qty: '1'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 - stock_material_id: 22
                   name: 绝缘胶带
@@ -2542,7 +2438,6 @@ paths:
                   current_qty: '55'
                   minimum_qty: '20'
                   is_low_stock: false
-                  suggested_purchase_qty: '25'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 23
                   name: 温湿度控制器
@@ -2552,7 +2447,6 @@ paths:
                   current_qty: '0'
                   minimum_qty: '4'
                   is_low_stock: true
-                  suggested_purchase_qty: '8'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 page: 1
                 page_size: 50
@@ -2672,7 +2566,6 @@ paths:
                   current_qty: '6'
                   minimum_qty: '8'
                   is_low_stock: true
-                  suggested_purchase_qty: '10'
                   updated_at: '2026-08-27T10:05:00+08:00'
                 - stock_material_id: 2
                   name: 交流接触器辅助触头
@@ -2682,7 +2575,6 @@ paths:
                   current_qty: '12'
                   minimum_qty: '6'
                   is_low_stock: false
-                  suggested_purchase_qty: '6'
                   updated_at: '2026-07-06T14:20:00+08:00'
                 - stock_material_id: 3
                   name: 小型断路器
@@ -2692,7 +2584,6 @@ paths:
                   current_qty: '18'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '12'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 4
                   name: 漏电保护断路器
@@ -2702,7 +2593,6 @@ paths:
                   current_qty: '10'
                   minimum_qty: '6'
                   is_low_stock: false
-                  suggested_purchase_qty: '3'
                   updated_at: '2026-09-06T10:15:00+08:00'
                 - stock_material_id: 5
                   name: 热继电器
@@ -2712,7 +2602,6 @@ paths:
                   current_qty: '14'
                   minimum_qty: '8'
                   is_low_stock: false
-                  suggested_purchase_qty: '2'
                   updated_at: '2026-06-18T09:15:00+08:00'
                 - stock_material_id: 6
                   name: 中间继电器
@@ -2722,7 +2611,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '8'
                   is_low_stock: true
-                  suggested_purchase_qty: '7'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 7
                   name: 时间继电器
@@ -2732,7 +2620,6 @@ paths:
                   current_qty: '11'
                   minimum_qty: '5'
                   is_low_stock: false
-                  suggested_purchase_qty: '4'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 - stock_material_id: 8
                   name: 熔断器芯
@@ -2742,7 +2629,6 @@ paths:
                   current_qty: '2'
                   minimum_qty: '20'
                   is_low_stock: true
-                  suggested_purchase_qty: '28'
                   updated_at: '2026-08-22T16:45:00+08:00'
                 - stock_material_id: 9
                   name: 熔断器底座
@@ -2752,7 +2638,6 @@ paths:
                   current_qty: '28'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '0'
                   updated_at: '2026-06-05T09:10:00+08:00'
                 - stock_material_id: 10
                   name: 智能电机保护器
@@ -2762,7 +2647,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '4'
                   is_low_stock: false
-                  suggested_purchase_qty: '8'
                   updated_at: '2026-06-18T09:15:00+08:00'
                 - stock_material_id: 11
                   name: 万能转换开关
@@ -2772,7 +2656,6 @@ paths:
                   current_qty: '16'
                   minimum_qty: '8'
                   is_low_stock: false
-                  suggested_purchase_qty: '4'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 12
                   name: 指示灯
@@ -2782,7 +2665,6 @@ paths:
                   current_qty: '8'
                   minimum_qty: '20'
                   is_low_stock: true
-                  suggested_purchase_qty: '22'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 13
                   name: 接近开关
@@ -2792,7 +2674,6 @@ paths:
                   current_qty: '6'
                   minimum_qty: '10'
                   is_low_stock: true
-                  suggested_purchase_qty: '10'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 14
                   name: 接线端子
@@ -2802,7 +2683,6 @@ paths:
                   current_qty: '750'
                   minimum_qty: '200'
                   is_low_stock: false
-                  suggested_purchase_qty: '50'
                   updated_at: '2026-09-12T15:40:00+08:00'
                 - stock_material_id: 15
                   name: 防爆挠性连接管
@@ -2812,7 +2692,6 @@ paths:
                   current_qty: '7'
                   minimum_qty: '10'
                   is_low_stock: true
-                  suggested_purchase_qty: '5'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 16
                   name: 万用表保险管
@@ -2822,7 +2701,6 @@ paths:
                   current_qty: '18'
                   minimum_qty: '10'
                   is_low_stock: false
-                  suggested_purchase_qty: '7'
                   updated_at: '2026-08-22T16:45:00+08:00'
                 - stock_material_id: 17
                   name: 铜芯控制电缆
@@ -2832,7 +2710,6 @@ paths:
                   current_qty: '320'
                   minimum_qty: '100'
                   is_low_stock: false
-                  suggested_purchase_qty: '80'
                   updated_at: '2026-07-06T14:20:00+08:00'
                 - stock_material_id: 18
                   name: 铜芯电力电缆
@@ -2842,7 +2719,6 @@ paths:
                   current_qty: '45'
                   minimum_qty: '60'
                   is_low_stock: true
-                  suggested_purchase_qty: '75'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 19
                   name: 铜芯塑料线
@@ -2852,7 +2728,6 @@ paths:
                   current_qty: '800'
                   minimum_qty: '200'
                   is_low_stock: false
-                  suggested_purchase_qty: '200'
                   updated_at: '2026-07-14T08:40:00+08:00'
                 - stock_material_id: 20
                   name: 变频器
@@ -2862,7 +2737,6 @@ paths:
                   current_qty: '2'
                   minimum_qty: '1'
                   is_low_stock: false
-                  suggested_purchase_qty: '1'
                   updated_at: '2026-08-15T09:50:00+08:00'
                 - stock_material_id: 21
                   name: 软启动器
@@ -2872,7 +2746,6 @@ paths:
                   current_qty: '1'
                   minimum_qty: '1'
                   is_low_stock: true
-                  suggested_purchase_qty: '1'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 - stock_material_id: 22
                   name: 绝缘胶带
@@ -2882,7 +2755,6 @@ paths:
                   current_qty: '55'
                   minimum_qty: '20'
                   is_low_stock: false
-                  suggested_purchase_qty: '25'
                   updated_at: '2026-09-11T10:20:00+08:00'
                 - stock_material_id: 23
                   name: 温湿度控制器
@@ -2892,7 +2764,6 @@ paths:
                   current_qty: '0'
                   minimum_qty: '4'
                   is_low_stock: true
-                  suggested_purchase_qty: '8'
                   updated_at: '2026-09-08T11:10:00+08:00'
                 page: 1
                 page_size: 50
@@ -2992,7 +2863,6 @@ paths:
                 current_qty: '6'
                 minimum_qty: '8'
                 is_low_stock: true
-                suggested_purchase_qty: '10'
                 updated_at: '2026-08-27T10:05:00+08:00'
         '400':
           description: 业务校验失败
@@ -4310,101 +4180,6 @@ paths:
                   after_qty: '7'
                 created_at: '2026-06-18T09:15:00+08:00'
                 version: 1
-        '400':
-          description: 业务校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details: {}
-                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 版本、状态或业务数据冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-  /api/v1/inventory/low-stock/{material_id}/create-replenishment-draft:
-    post:
-      tags:
-      - 库存
-      summary: 生成补库草稿
-      operationId: replenish_api_v1_inventory_low_stock__material_id__create_replenishment_draft_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: material_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReplenishmentDraftCreate'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReplenishmentDraftRead'
-              example:
-                next: purchase_material
-                resource_id: 17
         '400':
           description: 业务校验失败
           content:
@@ -14290,123 +14065,6 @@ paths:
       responses:
         '204':
           description: Successful Response
-        '400':
-          description: 业务校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details: {}
-                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 版本、状态或业务数据冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-  /api/v1/purchase-materials/{material_id}/link-stock-material:
-    post:
-      tags:
-      - 申购计划
-      summary: 关联二级库物资
-      operationId: link_stock_material_api_v1_purchase_materials__material_id__link_stock_material_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: material_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Material Id
-      - name: X-Project-Id
-        in: header
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: X-Project-Id
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/LinkStockMaterialRequest'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PurchaseMaterialRead'
-              example:
-                id: 1
-                plan_no: PLAN-20260805-001
-                plan_date: '2026-08-05'
-                material_code: E011-00237
-                category: 备品备件
-                urgency: 正常
-                demand_department: 检修维护部电气自动化车间
-                name: 交流接触器
-                model_spec: CJX2-2510 AC220V
-                unit_name: 个
-                actual_demand_person: 李建军
-                purchase_responsible: 吴德海
-                planned_qty: '20'
-                usage: 1#回转窑控制柜检修备件补充
-                subitem_no: '201'
-                remark: null
-                stock_material_id: 1
-                stock_material_name: 交流接触器
-                status: 正常
-                moved_to_record: true
-                images: []
-                created_at: '2026-08-05T08:30:00+08:00'
-                updated_at: '2026-08-05T08:30:00+08:00'
-                version: 3
         '400':
           description: 业务校验失败
           content:
@@ -25445,9 +25103,6 @@ components:
         is_low_stock:
           type: boolean
           title: Is Low Stock
-        suggested_purchase_qty:
-          type: string
-          title: Suggested Purchase Qty
         updated_at:
           type: string
           format: date-time
@@ -25472,7 +25127,6 @@ components:
         current_qty: '6'
         minimum_qty: '8'
         is_low_stock: true
-        suggested_purchase_qty: '10'
         updated_at: '2026-08-27T10:05:00+08:00'
     LastImportRead:
       properties:
@@ -25938,24 +25592,6 @@ components:
         image_ids:
         - 3abf840e-14ec-7623-8b1c-713899902cc4
         version: 1
-    LinkStockMaterialRequest:
-      properties:
-        stock_material_id:
-          type: integer
-          title: Stock Material Id
-        version:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-      - stock_material_id
-      title: LinkStockMaterialRequest
-      examples:
-      - stock_material_id: 1
-        version: 3
     LiteInventoryRead:
       properties:
         id:
@@ -29027,7 +28663,6 @@ components:
           current_qty: '6'
           minimum_qty: '8'
           is_low_stock: true
-          suggested_purchase_qty: '10'
           updated_at: '2026-08-27T10:05:00+08:00'
         - stock_material_id: 2
           name: 交流接触器辅助触头
@@ -29037,7 +28672,6 @@ components:
           current_qty: '12'
           minimum_qty: '6'
           is_low_stock: false
-          suggested_purchase_qty: '6'
           updated_at: '2026-07-06T14:20:00+08:00'
         - stock_material_id: 3
           name: 小型断路器
@@ -29047,7 +28681,6 @@ components:
           current_qty: '18'
           minimum_qty: '10'
           is_low_stock: false
-          suggested_purchase_qty: '12'
           updated_at: '2026-07-14T08:40:00+08:00'
         - stock_material_id: 4
           name: 漏电保护断路器
@@ -29057,7 +28690,6 @@ components:
           current_qty: '10'
           minimum_qty: '6'
           is_low_stock: false
-          suggested_purchase_qty: '3'
           updated_at: '2026-09-06T10:15:00+08:00'
         - stock_material_id: 5
           name: 热继电器
@@ -29067,7 +28699,6 @@ components:
           current_qty: '14'
           minimum_qty: '8'
           is_low_stock: false
-          suggested_purchase_qty: '2'
           updated_at: '2026-06-18T09:15:00+08:00'
         - stock_material_id: 6
           name: 中间继电器
@@ -29077,7 +28708,6 @@ components:
           current_qty: '7'
           minimum_qty: '8'
           is_low_stock: true
-          suggested_purchase_qty: '7'
           updated_at: '2026-07-14T08:40:00+08:00'
         - stock_material_id: 7
           name: 时间继电器
@@ -29087,7 +28717,6 @@ components:
           current_qty: '11'
           minimum_qty: '5'
           is_low_stock: false
-          suggested_purchase_qty: '4'
           updated_at: '2026-09-08T11:10:00+08:00'
         - stock_material_id: 8
           name: 熔断器芯
@@ -29097,7 +28726,6 @@ components:
           current_qty: '2'
           minimum_qty: '20'
           is_low_stock: true
-          suggested_purchase_qty: '28'
           updated_at: '2026-08-22T16:45:00+08:00'
         - stock_material_id: 9
           name: 熔断器底座
@@ -29107,7 +28735,6 @@ components:
           current_qty: '28'
           minimum_qty: '10'
           is_low_stock: false
-          suggested_purchase_qty: '0'
           updated_at: '2026-06-05T09:10:00+08:00'
         - stock_material_id: 10
           name: 智能电机保护器
@@ -29117,7 +28744,6 @@ components:
           current_qty: '7'
           minimum_qty: '4'
           is_low_stock: false
-          suggested_purchase_qty: '8'
           updated_at: '2026-06-18T09:15:00+08:00'
         - stock_material_id: 11
           name: 万能转换开关
@@ -29127,7 +28753,6 @@ components:
           current_qty: '16'
           minimum_qty: '8'
           is_low_stock: false
-          suggested_purchase_qty: '4'
           updated_at: '2026-09-11T10:20:00+08:00'
         - stock_material_id: 12
           name: 指示灯
@@ -29137,7 +28762,6 @@ components:
           current_qty: '8'
           minimum_qty: '20'
           is_low_stock: true
-          suggested_purchase_qty: '22'
           updated_at: '2026-09-11T10:20:00+08:00'
         - stock_material_id: 13
           name: 接近开关
@@ -29147,7 +28771,6 @@ components:
           current_qty: '6'
           minimum_qty: '10'
           is_low_stock: true
-          suggested_purchase_qty: '10'
           updated_at: '2026-07-14T08:40:00+08:00'
         - stock_material_id: 14
           name: 接线端子
@@ -29157,7 +28780,6 @@ components:
           current_qty: '750'
           minimum_qty: '200'
           is_low_stock: false
-          suggested_purchase_qty: '50'
           updated_at: '2026-09-12T15:40:00+08:00'
         - stock_material_id: 15
           name: 防爆挠性连接管
@@ -29167,7 +28789,6 @@ components:
           current_qty: '7'
           minimum_qty: '10'
           is_low_stock: true
-          suggested_purchase_qty: '5'
           updated_at: '2026-08-15T09:50:00+08:00'
         - stock_material_id: 16
           name: 万用表保险管
@@ -29177,7 +28798,6 @@ components:
           current_qty: '18'
           minimum_qty: '10'
           is_low_stock: false
-          suggested_purchase_qty: '7'
           updated_at: '2026-08-22T16:45:00+08:00'
         - stock_material_id: 17
           name: 铜芯控制电缆
@@ -29187,7 +28807,6 @@ components:
           current_qty: '320'
           minimum_qty: '100'
           is_low_stock: false
-          suggested_purchase_qty: '80'
           updated_at: '2026-07-06T14:20:00+08:00'
         - stock_material_id: 18
           name: 铜芯电力电缆
@@ -29197,7 +28816,6 @@ components:
           current_qty: '45'
           minimum_qty: '60'
           is_low_stock: true
-          suggested_purchase_qty: '75'
           updated_at: '2026-08-15T09:50:00+08:00'
         - stock_material_id: 19
           name: 铜芯塑料线
@@ -29207,7 +28825,6 @@ components:
           current_qty: '800'
           minimum_qty: '200'
           is_low_stock: false
-          suggested_purchase_qty: '200'
           updated_at: '2026-07-14T08:40:00+08:00'
         - stock_material_id: 20
           name: 变频器
@@ -29217,7 +28834,6 @@ components:
           current_qty: '2'
           minimum_qty: '1'
           is_low_stock: false
-          suggested_purchase_qty: '1'
           updated_at: '2026-08-15T09:50:00+08:00'
         - stock_material_id: 21
           name: 软启动器
@@ -29227,7 +28843,6 @@ components:
           current_qty: '1'
           minimum_qty: '1'
           is_low_stock: true
-          suggested_purchase_qty: '1'
           updated_at: '2026-09-08T11:10:00+08:00'
         - stock_material_id: 22
           name: 绝缘胶带
@@ -29237,7 +28852,6 @@ components:
           current_qty: '55'
           minimum_qty: '20'
           is_low_stock: false
-          suggested_purchase_qty: '25'
           updated_at: '2026-09-11T10:20:00+08:00'
         - stock_material_id: 23
           name: 温湿度控制器
@@ -29247,7 +28861,6 @@ components:
           current_qty: '0'
           minimum_qty: '4'
           is_low_stock: true
-          suggested_purchase_qty: '8'
           updated_at: '2026-09-08T11:10:00+08:00'
         page: 1
         page_size: 50
@@ -32545,11 +32158,6 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         image_ids:
           items:
             type: string
@@ -32584,7 +32192,6 @@ components:
         usage: 就地操作箱按钮更换
         subitem_no: '305'
         remark: ''
-        stock_material_id: null
         image_ids: []
         status: 正常
     PurchaseMaterialRead:
@@ -32646,16 +32253,6 @@ components:
           - type: string
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
-        stock_material_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Stock Material Name
         status:
           $ref: '#/components/schemas/PurchasePlanStatus'
         moved_to_record:
@@ -32715,8 +32312,6 @@ components:
         usage: 1#回转窑控制柜检修备件补充
         subitem_no: '201'
         remark: null
-        stock_material_id: 1
-        stock_material_name: 交流接触器
         status: 正常
         moved_to_record: true
         images: []
@@ -32810,11 +32405,6 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         image_ids:
           anyOf:
           - items:
@@ -32861,7 +32451,6 @@ components:
         usage: 1#回转窑控制柜检修备件补充
         subitem_no: '201'
         remark: ''
-        stock_material_id: 1
         image_ids: []
         status: 正常
         version: 3
@@ -33085,11 +32674,6 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         image_ids:
           items:
             type: string
@@ -33120,7 +32704,6 @@ components:
         usage: 日常检修耗材补充
         subitem_no: '305'
         remark: 每月按实际消耗补充
-        stock_material_id: 22
         image_ids: []
     PurchasePlanTemplateFilterOptions:
       properties:
@@ -33209,16 +32792,6 @@ components:
           - type: string
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
-        stock_material_name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Stock Material Name
         images:
           items:
             $ref: '#/components/schemas/FileObjectRead'
@@ -33267,8 +32840,6 @@ components:
         usage: 日常检修耗材补充
         subitem_no: '305'
         remark: 每月按实际消耗补充
-        stock_material_id: 22
-        stock_material_name: 绝缘胶带
         images: []
         created_at: '2026-06-20T09:00:00+08:00'
         updated_at: '2026-09-01T09:00:00+08:00'
@@ -33354,11 +32925,6 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         image_ids:
           anyOf:
           - items:
@@ -33396,7 +32962,6 @@ components:
         usage: 日常检修耗材补充
         subitem_no: '305'
         remark: 每月按实际消耗补充
-        stock_material_id: 22
         image_ids: []
         version: 1
     PurchasePlanVersion:
@@ -33611,11 +33176,6 @@ components:
             $ref: '#/components/schemas/FileObjectRead'
           type: array
           title: Images
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         purchase_date:
           anyOf:
           - type: string
@@ -33685,7 +33245,6 @@ components:
         usage: 1#回转窑控制柜检修备件补充
         subitem_no: '201'
         images: []
-        stock_material_id: 1
         purchase_date: '2026-08-20'
         created_at: '2026-08-20T09:00:00+08:00'
         updated_at: '2026-08-20T09:00:00+08:00'
@@ -34239,11 +33798,6 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Plan Remark
-        stock_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Stock Material Id
         image_ids:
           anyOf:
           - items:
@@ -34363,7 +33917,6 @@ components:
         usage: 1#回转窑控制柜检修备件补充
         subitem_no: '201'
         plan_remark: ''
-        stock_material_id: 1
         image_ids: []
         vessel_no: MV HXNI 03
         consolidation_date: '2026-08-28'
@@ -34410,76 +33963,6 @@ components:
       title: RefreshTokenRequest
       examples:
       - refresh_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
-    ReplenishmentDefaultsRead:
-      properties:
-        purchase_responsible:
-          type: string
-          title: Purchase Responsible
-        demand_date:
-          type: string
-          format: date
-          title: Demand Date
-      type: object
-      required:
-      - purchase_responsible
-      - demand_date
-      title: ReplenishmentDefaultsRead
-      examples:
-      - purchase_responsible: 吴德海
-        demand_date: '2026-09-13'
-    ReplenishmentDraftCreate:
-      properties:
-        planned_qty:
-          anyOf:
-          - type: number
-            exclusiveMinimum: 0.0
-          - type: string
-          title: Planned Qty
-        demand_date:
-          anyOf:
-          - type: string
-            format: date
-          - type: 'null'
-          title: Demand Date
-        actual_demand_person:
-          type: string
-          maxLength: 128
-          minLength: 1
-          title: Actual Demand Person
-        purchase_responsible:
-          type: string
-          maxLength: 128
-          minLength: 1
-          title: Purchase Responsible
-      additionalProperties: false
-      type: object
-      required:
-      - planned_qty
-      - actual_demand_person
-      - purchase_responsible
-      title: ReplenishmentDraftCreate
-      examples:
-      - planned_qty: '12'
-        demand_date: '2026-09-13'
-        actual_demand_person: 周立新
-        purchase_responsible: 吴德海
-    ReplenishmentDraftRead:
-      properties:
-        next:
-          type: string
-          const: purchase_material
-          title: Next
-        resource_id:
-          type: integer
-          title: Resource Id
-      type: object
-      required:
-      - next
-      - resource_id
-      title: ReplenishmentDraftRead
-      examples:
-      - next: purchase_material
-        resource_id: 17
     ReplenishmentPolicyRead:
       properties:
         minimum_qty:

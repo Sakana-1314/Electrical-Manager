@@ -152,7 +152,7 @@ func StockIDsWithOperations(s *db.Session, materialIDs []int64) (map[int64]bool,
 	return out, nil
 }
 
-// DeleteStock 对应 delete_stock_material：有流水的物资不能删；先解除申购计划关联再删除（级联余额 / 策略 / 图片）。
+// DeleteStock 对应 delete_stock_material：有流水的物资不能删；删除时级联余额 / 策略 / 图片。
 func DeleteStock(s *db.Session, item *Stock, version *int64) error {
 	if err := apperr.ValidateVersion(version, item.Version); err != nil {
 		return err
@@ -166,9 +166,6 @@ func DeleteStock(s *db.Session, item *Stock, version *int64) error {
 	}
 	pid, err := s.ProjectID()
 	if err != nil {
-		return err
-	}
-	if _, err := s.Exec("UPDATE purchase_material SET stock_material_id = NULL, updated_at = ? WHERE stock_material_id = ? AND project_id = ?", common.UTCNow(), item.ID, pid); err != nil {
 		return err
 	}
 	for _, q := range []string{
@@ -297,26 +294,6 @@ func SearchStock(s *db.Session, keyword *string, page, pageSize int64) ([]*Stock
 		return nil, 0, err
 	}
 	return items, total, nil
-}
-
-// ValidateStockLink 对应 _validate_stock_link：nil 返回 nil；不存在报 NOT_FOUND「二级库物资不存在」。
-func ValidateStockLink(s *db.Session, stockMaterialID *int64) (*model.StockMaterial, error) {
-	if stockMaterialID == nil {
-		return nil, nil
-	}
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return nil, err
-	}
-	var m model.StockMaterial
-	ok, err := s.Find(&m, "SELECT "+model.ColsStockMaterial+" FROM stock_material WHERE id = ?"+scope, append([]any{*stockMaterialID}, sargs...)...)
-	if err != nil {
-		return nil, err
-	}
-	if !ok {
-		return nil, apperr.NotFound("二级库物资")
-	}
-	return &m, nil
 }
 
 // CurrentQty 当前库存（无余额记录时为 0）。

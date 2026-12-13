@@ -465,23 +465,18 @@ CREATE TABLE IF NOT EXISTS purchase_material (
   usage VARCHAR(500) NOT NULL,
   subitem_no VARCHAR(64) NULL,
   remark VARCHAR(1000) NULL,
-  stock_material_id BIGINT NULL,
   status purchaseplanstatus NOT NULL DEFAULT 'NORMAL',
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_purchase_material PRIMARY KEY (id),
   CONSTRAINT uq_purchase_material_project_plan_no UNIQUE (project_id, plan_no),
-  CONSTRAINT fk_purchase_material_stock_material_id_stock_material
-    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id),
   CONSTRAINT fk_purchase_material_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
 
 -- 列表与工作台都先按项目再按状态过滤，单列 status 索引在多项目下选择性差。
 CREATE INDEX IF NOT EXISTS ix_purchase_material_project_status ON purchase_material (project_id, status);
-CREATE INDEX IF NOT EXISTS ix_purchase_material_stock_material_id
-  ON purchase_material (stock_material_id);
 CREATE INDEX IF NOT EXISTS ix_purchase_material_project_id ON purchase_material (project_id);
 
 CREATE TABLE IF NOT EXISTS stock_balance (
@@ -572,19 +567,14 @@ CREATE TABLE IF NOT EXISTS purchase_plan_template (
   usage VARCHAR(500) NOT NULL,
   subitem_no VARCHAR(64) NULL,
   remark VARCHAR(1000) NULL,
-  stock_material_id BIGINT NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_purchase_plan_template PRIMARY KEY (id),
-  CONSTRAINT fk_purchase_plan_template_stock_material_id_stock_material
-    FOREIGN KEY (stock_material_id) REFERENCES stock_material (id),
   CONSTRAINT fk_purchase_plan_template_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_purchase_plan_template_stock_material_id
-  ON purchase_plan_template (stock_material_id);
 CREATE INDEX IF NOT EXISTS ix_purchase_plan_template_project_id
   ON purchase_plan_template (project_id);
 
@@ -623,7 +613,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   actual_demand_person_snapshot VARCHAR(128) NOT NULL,
   purchase_responsible_snapshot VARCHAR(128) NOT NULL,
   plan_remark_snapshot VARCHAR(1000) NULL,
-  stock_material_id_snapshot BIGINT NULL,
   purchase_qty NUMERIC(18, 1) NOT NULL,
   status VARCHAR(128) NOT NULL DEFAULT '已申购',
   usage VARCHAR(500) NOT NULL,
@@ -1379,7 +1368,6 @@ COMMENT ON COLUMN purchase_material."planned_qty" IS '计划数量';
 COMMENT ON COLUMN purchase_material."usage" IS '用途';
 COMMENT ON COLUMN purchase_material."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_material."remark" IS '备注';
-COMMENT ON COLUMN purchase_material."stock_material_id" IS '关联二级库物资';
 COMMENT ON COLUMN purchase_material."status" IS '计划状态，接口序列化为 正常 / 暂不申购 / 已归档';
 COMMENT ON COLUMN purchase_material."created_at" IS '创建时间';
 COMMENT ON COLUMN purchase_material."updated_at" IS '更新时间';
@@ -1424,7 +1412,6 @@ COMMENT ON COLUMN purchase_plan_template."planned_qty" IS '计划数量';
 COMMENT ON COLUMN purchase_plan_template."usage" IS '用途';
 COMMENT ON COLUMN purchase_plan_template."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_plan_template."remark" IS '备注';
-COMMENT ON COLUMN purchase_plan_template."stock_material_id" IS '关联二级库物资';
 COMMENT ON COLUMN purchase_plan_template."created_at" IS '创建时间';
 COMMENT ON COLUMN purchase_plan_template."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_plan_template."version" IS '乐观锁版本号（每次更新 +1）';
@@ -1449,7 +1436,6 @@ COMMENT ON COLUMN purchase_request_line."unit_name_snapshot" IS '单位快照';
 COMMENT ON COLUMN purchase_request_line."actual_demand_person_snapshot" IS '实际需求人快照';
 COMMENT ON COLUMN purchase_request_line."purchase_responsible_snapshot" IS '采购负责人快照';
 COMMENT ON COLUMN purchase_request_line."plan_remark_snapshot" IS '计划备注快照';
-COMMENT ON COLUMN purchase_request_line."stock_material_id_snapshot" IS '关联二级库物资 id 快照（无外键）';
 COMMENT ON COLUMN purchase_request_line."purchase_qty" IS '申购数量，`CHECK (purchase_qty > 0)`';
 COMMENT ON COLUMN purchase_request_line."status" IS '申购状态文本（普通字符串列，非 ENUM）';
 COMMENT ON COLUMN purchase_request_line."usage" IS '用途';

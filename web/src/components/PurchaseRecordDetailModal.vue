@@ -7,7 +7,6 @@ import { procurementApi } from '@/api/procurement'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
-import MaterialSelector from '@/components/MaterialSelector.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import { purchaseCategoryOptions } from '@/constants/purchase'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
@@ -69,7 +68,6 @@ const editForm = reactive<PurchaseRecordWrite>({
   usage: '',
   subitem_no: '',
   plan_remark: '',
-  stock_material_id: undefined,
   image_ids: [],
   purchase_order_no: '',
   trace_no: '',
@@ -125,7 +123,6 @@ function syncEditForm(value: PurchaseRecord) {
     usage: value.usage,
     subitem_no: value.subitem_no || '',
     plan_remark: value.plan_remark || '',
-    stock_material_id: value.stock_material_id,
     image_ids: value.images.map((image) => image.id),
     purchase_order_no: value.purchase_order_no || '',
     trace_no: value.trace_no || '',
@@ -481,13 +478,6 @@ async function saveEditRecord() {
               </n-form-item>
               <n-form-item label="子项号">
                 <n-input v-model:value="editForm.subitem_no" maxlength="64" placeholder="选填" />
-              </n-form-item>
-              <n-form-item label="关联二级库物资">
-                <MaterialSelector
-                  :value="editForm.stock_material_id ?? null"
-                  :disabled="!canWrite"
-                  @update:value="editForm.stock_material_id = $event ?? undefined"
-                />
               </n-form-item>
             </div>
           </n-tab-pane>

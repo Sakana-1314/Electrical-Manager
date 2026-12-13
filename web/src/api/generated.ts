@@ -78,7 +78,6 @@ export type UnreferencedDeletionPreview =
 export type ReplenishmentPolicy = components['schemas']['ReplenishmentPolicyRead']
 export type StockMaterial = components['schemas']['StockMaterialRead']
 export type InventoryBalance = components['schemas']['InventoryBalanceRead']
-export type ReplenishmentDefaults = components['schemas']['ReplenishmentDefaultsRead']
 export type StockOperationLine = components['schemas']['StockOperationLineRead']
 export type StockOperation = components['schemas']['StockOperationRead']
 export type MiniProgramMaterial = components['schemas']['MiniProgramMaterialRead']
@@ -172,14 +171,6 @@ export interface StockMaterialWrite {
   remark?: string
   image_ids: string[]
   version?: number
-}
-
-/** 补库草稿写入 */
-export interface ReplenishmentDraftWrite {
-  planned_qty: string
-  demand_date?: string
-  actual_demand_person: string
-  purchase_responsible: string
 }
 
 /** 小程序出库写入 */

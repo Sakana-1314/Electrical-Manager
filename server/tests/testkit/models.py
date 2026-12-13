@@ -249,9 +249,6 @@ class PurchaseMaterial(ProjectScoped, AuditColumns, Base):
     usage: Mapped[str] = mapped_column(String(500))
     subitem_no: Mapped[str | None] = mapped_column(String(64))
     remark: Mapped[str | None] = mapped_column(String(1000))
-    stock_material_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("stock_material.id")
-    )
     status: Mapped[PurchasePlanStatus] = mapped_column(
         _enum(PurchasePlanStatus), server_default="NORMAL"
     )
@@ -287,9 +284,6 @@ class PurchasePlanTemplate(ProjectScoped, AuditColumns, Base):
     usage: Mapped[str] = mapped_column(String(500))
     subitem_no: Mapped[str | None] = mapped_column(String(64))
     remark: Mapped[str | None] = mapped_column(String(1000))
-    stock_material_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("stock_material.id")
-    )
 
 
 class PurchaseRequest(ProjectScoped, AuditColumns, Base):
@@ -327,7 +321,6 @@ class PurchaseRequestLine(ProjectScoped, AuditColumns, Base):
     actual_demand_person_snapshot: Mapped[str] = mapped_column(String(128))
     purchase_responsible_snapshot: Mapped[str] = mapped_column(String(128))
     plan_remark_snapshot: Mapped[str | None] = mapped_column(String(1000))
-    stock_material_id_snapshot: Mapped[int | None] = mapped_column(BigInteger)
     purchase_qty: Mapped[Decimal] = mapped_column(Numeric(18, 1))
     status: Mapped[str] = mapped_column(String(128), server_default="已申购")
     usage: Mapped[str] = mapped_column(String(500))

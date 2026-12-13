@@ -12,12 +12,10 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/dashboard"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/inventory"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/replenishment"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
 func registerInventory(g *web.Router) {
-	g.GET("/inventory/replenishment-defaults", replenishmentDefaults, auth.WarehouseReader)
 	g.GET("/inventory/balances", balances, auth.WarehouseReader)
 	g.GET("/inventory/low-stock", lowStock, auth.WarehouseReader)
 	g.GET("/inventory/balances/{material_id}", balanceDetail, auth.WarehouseReader)
@@ -27,7 +25,6 @@ func registerInventory(g *web.Router) {
 	g.GET("/inventory/operations/{operation_id}", operationDetail, auth.WarehouseReader)
 	g.PATCH("/inventory/operations/{operation_id}", editOperation, auth.WarehouseWriter)
 	g.POST("/inventory/operations/{operation_id}/reverse", reverseOperation, auth.WarehouseWriter)
-	g.POST("/inventory/low-stock/{material_id}/create-replenishment-draft", replenish, auth.WarehouseWriter)
 	g.GET("/dashboard/summary", summary, auth.CurrentUser)
 }
 
@@ -143,14 +140,6 @@ func parsePyISO(s string) (time.Time, bool, bool) {
 	}
 	t := time.Date(d.Year(), d.Month(), d.Day(), clock.Hour(), clock.Minute(), clock.Second(), clock.Nanosecond()/1000*1000, loc)
 	return t, aware, true
-}
-
-func replenishmentDefaults(c *web.Ctx) error {
-	out, err := replenishment.Defaults(c.DB)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
 }
 
 func balancePage(c *web.Ctx, q inventory.BalanceSearch, page, size int64) error {
@@ -302,21 +291,6 @@ func reverseOperation(c *web.Ctx) error {
 		return err
 	}
 	return c.OK(inventory.OperationRead(op))
-}
-
-func replenish(c *web.Ctx) error {
-	p := c.Params()
-	id := p.PathInt("material_id")
-	var data schema.ReplenishmentDraftCreate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	out, err := replenishment.CreateDraft(c.DB, id, data)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
 }
 
 func summary(c *web.Ctx) error {

@@ -56,15 +56,6 @@
     </view>
 
     <view class="detail-actions">
-      <t-button
-        wx:if="{{detail.material_code}}"
-        class="detail-action"
-        theme="primary"
-        variant="outline"
-        size="small"
-        block
-        bind:tap="openPurchaseRecords"
-      >{{i18n.viewPurchaseRecords}}</t-button>
       <t-button class="detail-action" theme="primary" size="small" block bind:tap="copyNameAndCode">{{i18n.copyNameAndCode}}</t-button>
     </view>
   </block>

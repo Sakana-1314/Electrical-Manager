@@ -234,8 +234,6 @@ var (
 	LedgerWriter  = RequirePermission(domain.PermLedgerWrite)
 	WorkReader    = RequirePermission(domain.PermWorkRead)
 	WorkWriter    = RequirePermission(domain.PermWorkWrite)
-	// LinkAnyWriter 跨模块写操作（如申购物资关联二级库物资）：命中任一模块写权限即可。
-	LinkAnyWriter = RequireAnyPermission(domain.PermPurchaseWrite, domain.PermWarehouseWrite)
 	// FileWriter 各业务模块的写权限都能上传图片：图片是上传后拿 file_id 随整表提交的通用能力。
 	FileWriter = RequireAnyPermission(
 		domain.PermWarehouseWrite, domain.PermPurchaseWrite, domain.PermHazardWrite,

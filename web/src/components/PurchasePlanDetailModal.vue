@@ -14,7 +14,6 @@ import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
-import MaterialSelector from '@/components/MaterialSelector.vue'
 import PurchaseRecordHistoryDialog from '@/components/PurchaseRecordHistoryDialog.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import {
@@ -103,7 +102,6 @@ const form = reactive<PurchaseMaterialWrite>({
   planned_qty: '',
   usage: '',
   subitem_no: '',
-  stock_material_id: undefined,
   remark: '',
   image_ids: [],
 })
@@ -189,7 +187,6 @@ function syncEditForm(row: PurchaseMaterial) {
     planned_qty: row.planned_qty,
     usage: row.usage,
     subitem_no: row.subitem_no || '',
-    stock_material_id: row.stock_material_id,
     remark: row.remark || '',
     image_ids: row.images.map((image) => image.id),
     version: row.version,
@@ -218,7 +215,6 @@ function resetCreateForm() {
     planned_qty: '',
     usage: '',
     subitem_no: '',
-    stock_material_id: undefined,
     remark: '',
     image_ids: [],
     version: undefined,
@@ -597,13 +593,6 @@ function openHistoryRecord(record: PurchaseRecord) {
             </n-form-item>
             <n-form-item label="需求部门">
               <n-input v-model:value="form.demand_department" maxlength="128" />
-            </n-form-item>
-            <n-form-item label="关联二级库物资">
-              <MaterialSelector
-                :value="form.stock_material_id ?? null"
-                :disabled="!canWrite"
-                @update:value="form.stock_material_id = $event ?? undefined"
-              />
             </n-form-item>
           </div>
         </n-tab-pane>

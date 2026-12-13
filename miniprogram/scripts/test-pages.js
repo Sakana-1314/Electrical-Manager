@@ -700,28 +700,6 @@ async function run() {
     'huaxing inventory row must open its detail page',
   );
 
-  // 「该物料的申购记录」独立页：按物料编码查记录，行点击进入申购记录详情页
-  requests.length = 0;
-  const huaxingRecords = await mountPage(
-    'packages/procurement/pages/material-purchase-records/material-purchase-records.js',
-    { material_code: 'L012-05048', name: '内丝三通' },
-  );
-  const huaxingRecordRequest = requests.find(
-    (item) => item.url === '/mini-program/purchase-records',
-  );
-  assert(huaxingRecordRequest, 'purchase records request missing');
-  assert(huaxingRecordRequest.data.material_code === 'L012-05048', 'material code must be sent');
-  assert(huaxingRecordRequest.data.page === 1, 'first page must be requested');
-  huaxingRecords.data.items = [{ line_id: 99 }];
-  let detailUrl = '';
-  originalNavigateTo = global.wx.navigateTo;
-  global.wx.navigateTo = (options) => {
-    detailUrl = options.url;
-  };
-  huaxingRecords.goDetail({ currentTarget: { dataset: { index: 0 } } });
-  global.wx.navigateTo = originalNavigateTo;
-  assert(detailUrl.includes('line_id=99'), 'record detail navigation must carry line id');
-
   // 物料编码行 → 打开独立编码详情页
   page = await mountPage('packages/procurement/pages/material-codes/material-codes.js');
   page.data.items = [{ id: 7, name: '交流接触器', material_code: 'E011' }];

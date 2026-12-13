@@ -67,7 +67,6 @@ func TestDescribeUsesUIWordingForPurchaseFields(t *testing.T) {
 		"purchase_responsible": "实际需求人",
 		"planned_qty":          "计划数量",
 		"unit_name":            "计量单位",
-		"stock_material_id":    "关联二级库物资",
 		"image_ids":            "图片",
 	} {
 		if got := propertyTitle(t, createPlan, "PurchaseMaterialCreate", field); got != want {

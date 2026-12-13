@@ -372,22 +372,12 @@ func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus
 		if err := material.ValidatePurchaseApprovalExport(materials); err != nil {
 			return nil, err
 		}
-		quantities, err := material.PurchaseApprovalExportQuantities(s, materials, nil)
-		if err != nil {
-			return nil, err
-		}
 		rows := make([]map[string]any, 0, len(materials))
 		for i, it := range materials {
-			var stockQty, inTransitQty any = 0, 0
-			if it.MaterialCode != nil && *it.MaterialCode != "" {
-				if q, ok := quantities[*it.MaterialCode]; ok {
-					stockQty, inTransitQty = q.Stock, q.InTransit
-				}
-			}
 			rows = append(rows, map[string]any{
 				"serial": i + 1, "material_code": it.MaterialCode, "name": it.Name, "model_spec": it.ModelSpec,
 				"planned_qty": it.PlannedQty, "unit_name": it.UnitName, "purchase_responsible": it.PurchaseResponsible,
-				"department": "HXNI 检修维护部", "usage": it.Usage, "stock_qty": stockQty, "in_transit_qty": inTransitQty,
+				"department": "HXNI 检修维护部", "usage": it.Usage,
 				"required_arrival_date": localDatePlus(80), "urgency": it.Urgency, "remark": it.Remark,
 				"subitem_no": it.SubitemNo, "images": imagePaths(it.Images),
 			})
@@ -497,30 +487,6 @@ func deleteMaterial(c *web.Ctx) error {
 	}
 	bumpPurchaseOptions(c)
 	return c.NoContent()
-}
-
-func linkStockMaterial(c *web.Ctx) error {
-	p := c.Params()
-	id := p.PathInt("material_id")
-	var data schema.LinkStockMaterialRequest
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	item, err := material.GetPurchase(c.DB, id)
-	if err != nil {
-		return err
-	}
-	item, err = material.LinkStockMaterial(c.DB, item, data.StockMaterialID, data.Version)
-	if err != nil {
-		return err
-	}
-	bumpPurchaseOptions(c)
-	out, err := material.PurchaseRead(c.DB, item, nil)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
 }
 
 func moveToRecord(c *web.Ctx) error {

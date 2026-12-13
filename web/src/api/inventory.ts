@@ -8,8 +8,6 @@ import type {
   OperationWrite,
   Page,
   PagedQueryParams,
-  ReplenishmentDraftWrite,
-  ReplenishmentDefaults,
   ReplenishmentPolicy,
   StockMaterial,
   StockMaterialWrite,
@@ -69,8 +67,6 @@ export const inventoryApi = {
     apiClient.get<InventoryBalance>(`/inventory/balances/${materialId}`).then((r) => r.data),
   lowStock: (params?: InventoryBalanceListQuery) =>
     apiClient.get<Page<InventoryBalance>>('/inventory/low-stock', { params }).then((r) => r.data),
-  replenishmentDefaults: () =>
-    apiClient.get<ReplenishmentDefaults>('/inventory/replenishment-defaults').then((r) => r.data),
   // 出入库/冲销都携带 client_request_id（服务端按键去重），业务上幂等：允许弱网自动重试。
   inbound: (payload: OperationWrite, config?: AxiosRequestConfig) =>
     apiClient
@@ -102,13 +98,5 @@ export const inventoryApi = {
         retry: true,
         ...config,
       })
-      .then((r) => r.data),
-  replenish: (id: number, payload: ReplenishmentDraftWrite, config?: AxiosRequestConfig) =>
-    apiClient
-      .post<{ next: 'purchase_material'; resource_id: number }>(
-        `/inventory/low-stock/${id}/create-replenishment-draft`,
-        payload,
-        config,
-      )
       .then((r) => r.data),
 }

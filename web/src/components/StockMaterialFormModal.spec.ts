@@ -76,7 +76,6 @@ const balance: InventoryBalance = {
   current_qty: '12',
   minimum_qty: '5',
   is_low_stock: false,
-  suggested_purchase_qty: '0',
   updated_at: '2026-02-01T02:00:00Z',
 }
 
@@ -187,7 +186,8 @@ describe('StockMaterialFormModal', () => {
     const text = document.body.textContent ?? ''
     expect(text).toContain('二级库物资详情')
     expect(text).toContain('当前库存')
-    expect(text).toContain('建议申购数量')
+    expect(text).toContain('安全库存')
+    expect(text).not.toContain('建议申购数量')
     expect(text).toContain('出库小程序码')
     expect(text).toContain('已有操作记录')
   })

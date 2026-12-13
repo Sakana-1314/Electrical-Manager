@@ -140,7 +140,7 @@ const columns = preventTableColumnCompression<StockMaterial>([
   { title: '计量单位', key: 'unit_name', width: tableColumnWidths.unit },
   { title: '当前库存', key: 'current_qty', width: tableColumnWidths.quantity },
   {
-    title: '最低库存',
+    title: '安全库存',
     key: 'minimum_qty',
     width: tableColumnWidths.quantity,
     render: (row) => row.replenishment_policy?.minimum_qty ?? '未配置',

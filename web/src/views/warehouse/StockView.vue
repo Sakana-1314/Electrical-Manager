@@ -1,15 +1,13 @@
 <script setup lang="ts">
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
-import { h, reactive, ref, watch } from 'vue'
+import { h, ref, watch } from 'vue'
 import { NButton, NTag, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { inventoryApi } from '@/api/inventory'
-import type { InventoryBalance, ReplenishmentDraftWrite } from '@/api/generated'
+import type { InventoryBalance } from '@/api/generated'
 import { useAuthStore } from '@/stores/auth'
-import { formatShanghaiTime, toShanghaiDate } from '@/utils/time'
-import { isDecimalString } from '@/utils/decimal'
+import { formatShanghaiTime } from '@/utils/time'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
-import QuantityInput from '@/components/QuantityInput.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import StockMaterialFormModal from '@/components/StockMaterialFormModal.vue'
 import { usePagedTable } from '@/composables/usePagedTable'
@@ -25,11 +23,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const message = useMessage()
 const rowClickGuard = createTableRowClickGuard()
-const showReplenishment = ref(false)
-const replenishing = ref(false)
-const loadingDefaults = ref(false)
 const filterExpanded = ref(false)
-const replenishmentRow = ref<InventoryBalance | null>(null)
 
 // 物资详情弹窗（原 /warehouse/materials/:id 详情页）
 const showMaterial = ref(false)
@@ -56,7 +50,7 @@ function onMaterialShow(value: boolean) {
   if (!value) void closeMaterial()
 }
 
-// URL → 弹窗的唯一入口：用 watch 而不是 onMounted，同页导航（如补库跳转）也能生效
+// URL → 弹窗的唯一入口：用 watch 而不是 onMounted，同页导航也能生效
 watch(
   () => routeQueryString(route.query.detail),
   (raw) => {
@@ -67,12 +61,6 @@ watch(
   },
   { immediate: true },
 )
-const replenishmentForm = reactive<ReplenishmentDraftWrite>({
-  planned_qty: '',
-  demand_date: toShanghaiDate(Date.now()),
-  actual_demand_person: '',
-  purchase_responsible: '',
-})
 type StockFilters = {
   keyword: string
   low_stock: boolean | null
@@ -171,15 +159,6 @@ const columns = preventTableColumnCompression<InventoryBalance>([
                 NButton,
                 {
                   size: 'small',
-                  disabled: !r.is_low_stock,
-                  onClick: () => openReplenishment(r),
-                },
-                { default: () => '发起补库' },
-              ),
-              h(
-                NButton,
-                {
-                  size: 'small',
                   onClick: () =>
                     router.push({
                       name: 'inbound',
@@ -211,61 +190,6 @@ function rowProps(row: InventoryBalance) {
     onClick: (event: MouseEvent) => {
       if (!rowClickGuard.shouldIgnore(event)) void openMaterial(row.stock_material_id)
     },
-  }
-}
-async function openReplenishment(row: InventoryBalance) {
-  replenishmentRow.value = row
-  Object.assign(replenishmentForm, {
-    planned_qty: row.suggested_purchase_qty === '0' ? '' : row.suggested_purchase_qty,
-    demand_date: toShanghaiDate(Date.now()),
-    actual_demand_person: '',
-    purchase_responsible: '',
-  })
-  showReplenishment.value = true
-  loadingDefaults.value = true
-  try {
-    const defaults = await inventoryApi.replenishmentDefaults()
-    if (replenishmentRow.value?.stock_material_id === row.stock_material_id) {
-      replenishmentForm.demand_date = defaults.demand_date
-      replenishmentForm.purchase_responsible = defaults.purchase_responsible
-    }
-  } catch {
-    message.warning('默认实际需求人加载失败，请手动填写')
-  } finally {
-    loadingDefaults.value = false
-  }
-}
-async function confirmReplenishment() {
-  const row = replenishmentRow.value
-  if (!row) return
-  if (
-    !isDecimalString(replenishmentForm.planned_qty, 1) ||
-    !replenishmentForm.demand_date ||
-    !replenishmentForm.actual_demand_person.trim() ||
-    !replenishmentForm.purchase_responsible.trim()
-  ) {
-    message.error('请确认需求日期、计划数量、提报员工和实际需求人')
-    return
-  }
-  replenishing.value = true
-  try {
-    const result = await inventoryApi.replenish(row.stock_material_id, {
-      planned_qty: replenishmentForm.planned_qty,
-      demand_date: replenishmentForm.demand_date,
-      actual_demand_person: replenishmentForm.actual_demand_person.trim(),
-      purchase_responsible: replenishmentForm.purchase_responsible.trim(),
-    })
-    message.success('已添加一条申购计划')
-    showReplenishment.value = false
-    // 补库会新增一条申购计划：跳到申购计划列表并由 ?detail= 打开它的详情弹窗
-    await router.push({
-      name: 'purchase-materials',
-      query: { detail: String(result.resource_id) },
-    })
-  } catch (e) {
-    message.error(e instanceof Error ? e.message : '发起失败')
-  } finally {
-    replenishing.value = false
   }
 }
 </script>
@@ -337,71 +261,6 @@ async function confirmReplenishment() {
           @update:page-size="changePageSize"
         /></div
     ></n-card>
-    <n-modal
-      v-model:show="showReplenishment"
-      preset="card"
-      draggable
-      title="确认发起补库"
-      style="width: min(560px, calc(100vw - 24px))"
-      :mask-closable="false"
-    >
-      <n-alert type="warning"> 确认以下信息后才会新增申购计划，取消不会产生任何数据。 </n-alert>
-      <n-descriptions v-if="replenishmentRow" :column="2" label-placement="left">
-        <n-descriptions-item label="物资">{{ replenishmentRow.name }}</n-descriptions-item>
-        <n-descriptions-item label="型号规格">{{
-          replenishmentRow.model_spec
-        }}</n-descriptions-item>
-        <n-descriptions-item label="当前库存"
-          >{{ replenishmentRow.current_qty }} {{ replenishmentRow.unit_name }}</n-descriptions-item
-        >
-        <n-descriptions-item label="建议申购"
-          >{{ replenishmentRow.suggested_purchase_qty }}
-          {{ replenishmentRow.unit_name }}</n-descriptions-item
-        >
-      </n-descriptions>
-      <n-divider />
-      <n-form label-placement="top" size="small" :show-feedback="false">
-        <div class="form-grid">
-          <n-form-item label="需求日期" required>
-            <n-date-picker
-              v-model:formatted-value="replenishmentForm.demand_date"
-              type="date"
-              value-format="yyyy-MM-dd"
-              :disabled="loadingDefaults"
-              class="full-width"
-            />
-          </n-form-item>
-          <n-form-item label="计划数量" required>
-            <QuantityInput v-model:value="replenishmentForm.planned_qty" :decimal-places="1" />
-          </n-form-item>
-        </div>
-        <div class="form-grid">
-          <n-form-item label="提报员工" required>
-            <n-input
-              v-model:value="replenishmentForm.actual_demand_person"
-              maxlength="128"
-              placeholder="填写提出需求的员工"
-            />
-          </n-form-item>
-          <n-form-item label="实际需求人" required>
-            <n-input
-              v-model:value="replenishmentForm.purchase_responsible"
-              maxlength="128"
-              placeholder="填写作为实际需求人的车间负责人"
-            />
-          </n-form-item>
-        </div>
-      </n-form>
-      <template #footer>
-        <n-space justify="end">
-          <n-button @click="showReplenishment = false">取消</n-button>
-          <n-button type="primary" :loading="replenishing" @click="confirmReplenishment"
-            >确认并新增计划</n-button
-          >
-        </n-space>
-      </template>
-    </n-modal>
-
     <StockMaterialFormModal
       :show="showMaterial"
       :material-id="detailMaterialId"

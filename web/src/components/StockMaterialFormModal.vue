@@ -4,7 +4,7 @@
  *
  * 取代原来的 `StockMaterialDetailView` 页面：列表点行、列表「编辑」、库存查询点行与「详情」
  * 都打开本弹窗，新建物资也复用同一个组件（`materialId` 为 null 即新建）。因此在弹窗里就能
- * 完成原来详情页的全部事情：看当前库存与建议申购数量、改档案与补库策略、拿到出库小程序码、
+ * 完成原来详情页的全部事情：看当前库存、改档案与安全库存策略、拿到出库小程序码、
  * 直接跳出/出库入口、删除没有操作记录的档案。
  *
  * 关闭语义见 `useMaskCloseGuard`：点遮罩 / ESC / 右上角 × 都先做未保存修改的确认。
@@ -64,7 +64,7 @@ const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
-// 新建成功后先记住物资：最低库存保存失败时，用户再次点保存走 PATCH，不会重复建档案。
+// 新建成功后先记住物资：安全库存保存失败时，用户再次点保存走 PATCH，不会重复建档案。
 const createdMaterial = ref<StockMaterial | null>(null)
 const submitKey = useSubmitKey()
 const miniProgramCodeFilename = computed(
@@ -205,7 +205,7 @@ async function save() {
   if (isEdit.value && !material.value) return
   await formRef.value?.validate()
   if (!isDecimalString(policy.minimum_qty, 1, true)) {
-    message.error('最低库存必须为非负数，且最多 1 位小数')
+    message.error('安全库存必须为非负数，且最多 1 位小数')
     return
   }
 
@@ -222,7 +222,7 @@ async function save() {
       remark: form.remark?.trim() || undefined,
     }
     const targetId = props.materialId ?? null
-    // 同一次「打开 → 保存成功」复用同一个幂等键：最低库存保存失败后用户再点保存，
+    // 同一次「打开 → 保存成功」复用同一个幂等键：安全库存保存失败后用户再点保存，
     // 服务端会重放已创建的物资，而不是再建一条。
     const config = submitConfig(submitKey.current())
     let saved: StockMaterial
@@ -365,22 +365,17 @@ watch(
             <template #suffix>{{ material?.unit_name }}</template>
           </n-input>
         </n-form-item>
-        <n-form-item label="最低库存">
+        <n-form-item label="安全库存">
           <QuantityInput v-model:value="policy.minimum_qty" :disabled="!canWrite">
             <template #suffix>{{ material?.unit_name || form.unit_name }}</template>
           </QuantityInput>
-        </n-form-item>
-        <n-form-item v-if="isEdit" label="建议申购数量">
-          <n-input :value="balance?.suggested_purchase_qty ?? '0'" disabled>
-            <template #suffix>{{ material?.unit_name }}</template>
-          </n-input>
         </n-form-item>
       </div>
       <n-form-item label="低库存预警" class="wide-form-item">
         <div class="switch-field">
           <n-switch v-model:value="policy.enabled" :disabled="!canWrite" />
           <span>{{ policy.enabled ? '已启用' : '已停用' }}</span>
-          <span class="muted">库存低于最低库存时进入低库存清单</span>
+          <span class="muted">库存低于安全库存时进入低库存清单</span>
         </div>
       </n-form-item>
       <n-form-item label="备注" class="wide-form-item">

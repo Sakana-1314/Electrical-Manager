@@ -95,16 +95,15 @@ type StockMaterialRead struct {
 }
 
 type InventoryBalanceRead struct {
-	StockMaterialID      int64          `json:"stock_material_id"`
-	Name                 string         `json:"name"`
-	Alias                *string        `json:"alias"`
-	ModelSpec            string         `json:"model_spec"`
-	UnitName             string         `json:"unit_name"`
-	CurrentQty           jtype.Decimal  `json:"current_qty"`
-	MinimumQty           *jtype.Decimal `json:"minimum_qty"`
-	IsLowStock           bool           `json:"is_low_stock"`
-	SuggestedPurchaseQty jtype.Decimal  `json:"suggested_purchase_qty"`
-	UpdatedAt            AwareTime      `json:"updated_at"`
+	StockMaterialID int64          `json:"stock_material_id"`
+	Name            string         `json:"name"`
+	Alias           *string        `json:"alias"`
+	ModelSpec       string         `json:"model_spec"`
+	UnitName        string         `json:"unit_name"`
+	CurrentQty      jtype.Decimal  `json:"current_qty"`
+	MinimumQty      *jtype.Decimal `json:"minimum_qty"`
+	IsLowStock      bool           `json:"is_low_stock"`
+	UpdatedAt       AwareTime      `json:"updated_at"`
 }
 
 // ---------------- 出入库 ----------------
@@ -214,24 +213,7 @@ type StockOperationRead struct {
 	Version             int64                    `json:"version"`
 }
 
-// ---------------- 补库 / 工作台 ----------------
-
-type ReplenishmentDraftCreate struct {
-	PlannedQty          jtype.Decimal `json:"planned_qty" v:"required,gt=0,digits=18,places=1"`
-	DemandDate          *jtype.Date   `json:"demand_date"`
-	ActualDemandPerson  string        `json:"actual_demand_person" v:"required,min=1,max=128"`
-	PurchaseResponsible string        `json:"purchase_responsible" v:"required,min=1,max=128"`
-}
-
-type ReplenishmentDefaultsRead struct {
-	PurchaseResponsible string     `json:"purchase_responsible"`
-	DemandDate          jtype.Date `json:"demand_date"`
-}
-
-type ReplenishmentDraftRead struct {
-	Next       string `json:"next"`
-	ResourceID int64  `json:"resource_id"`
-}
+// ---------------- 工作台 ----------------
 
 type DashboardSummaryRead struct {
 	StockMaterialCount int64 `json:"stock_material_count"`

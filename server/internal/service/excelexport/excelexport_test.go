@@ -133,12 +133,12 @@ func TestInvalidTemplateRaisesReadableBusinessError(t *testing.T) {
 	}
 }
 
-func TestPurchaseApprovalTemplateRendersEighteenColumns(t *testing.T) {
+func TestPurchaseApprovalTemplateRendersSixteenColumns(t *testing.T) {
 	withTemplateDir(t, sourceTemplateDir(t))
 	content, filename, err := RenderExcel("purchase-approval.json", []map[string]any{{
 		"serial": 1, "material_code": "DQ-001", "name": "接触器", "model_spec": "CJX2-2510",
 		"planned_qty": 5, "unit_name": "个", "purchase_responsible": "张三", "department": "HXNI 检修维护部",
-		"usage": "检修备用", "stock_qty": 12, "in_transit_qty": 3,
+		"usage":                 "检修备用",
 		"required_arrival_date": jtype.NewDate(2026, 11, 15), "urgency": "正常", "remark": "备注", "subitem_no": "GX-001",
 	}})
 	if err != nil {
@@ -149,27 +149,27 @@ func TestPurchaseApprovalTemplateRendersEighteenColumns(t *testing.T) {
 	}
 	f, sheet := openBook(t, content)
 	headers := []string{"序号", "物料编码", "物料名称", "型号", "申请数量", "单位", "实际需求人", "使用部门", "用途",
-		"库存量", "在途量", "单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片"}
+		"单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片"}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		if got := readCell(t, f, sheet, cell); got != h {
 			t.Errorf("%s = %q, want %q", cell, got, h)
 		}
 	}
-	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "12", "K2": "3", "L2": "", "M2": ""} {
+	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "", "K2": ""} {
 		if got := readCell(t, f, sheet, cell); got != want {
 			t.Errorf("%s = %q, want %q", cell, got, want)
 		}
 	}
 	// 到现场日期写成日期序列值 + 日期格式（openpyxl 读回为 datetime）。
-	if got := readCell(t, f, sheet, "N2"); got != "46341" {
-		t.Errorf("N2 serial = %q", got)
+	if got := readCell(t, f, sheet, "L2"); got != "46341" {
+		t.Errorf("L2 serial = %q", got)
 	}
-	if got, _ := f.GetCellValue(sheet, "N2"); got != "2026/11/15" {
-		t.Errorf("N2 formatted = %q", got)
+	if got, _ := f.GetCellValue(sheet, "L2"); got != "2026/11/15" {
+		t.Errorf("L2 formatted = %q", got)
 	}
-	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:R2"`) {
-		t.Error("auto filter ref should be A1:R2")
+	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:P2"`) {
+		t.Error("auto filter ref should be A1:P2")
 	}
 }
 
@@ -189,11 +189,11 @@ func TestPurchaseApprovalTemplateEmbedsRowImages(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, sheet := openBook(t, content)
-	if n := countPictures(t, f, sheet, "R2", "R3"); n != 1 {
+	if n := countPictures(t, f, sheet, "P2", "P3"); n != 1 {
 		t.Fatalf("pictures = %d, want 1", n)
 	}
-	if got := readCell(t, f, sheet, "R1"); got != "图片" {
-		t.Errorf("R1 = %q", got)
+	if got := readCell(t, f, sheet, "P1"); got != "图片" {
+		t.Errorf("P1 = %q", got)
 	}
 	if h, _ := f.GetRowHeight(sheet, 2); h != 74 {
 		t.Errorf("row 2 height = %v", h)
@@ -201,8 +201,8 @@ func TestPurchaseApprovalTemplateEmbedsRowImages(t *testing.T) {
 	if h, _ := f.GetRowHeight(sheet, 3); h != 24 {
 		t.Errorf("row 3 height = %v", h)
 	}
-	if w, _ := f.GetColWidth(sheet, "R"); w < 16 {
-		t.Errorf("column R width = %v", w)
+	if w, _ := f.GetColWidth(sheet, "P"); w < 16 {
+		t.Errorf("column P width = %v", w)
 	}
 	// 40×24 原图不放大：oneCellAnchor 显示尺寸 40×24 像素。
 	if x := drawingXML(t, content); !strings.Contains(x, `<xdr:ext cx="381000" cy="228600"`) || !strings.Contains(x, "oneCellAnchor") {

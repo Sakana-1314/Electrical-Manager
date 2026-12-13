@@ -413,7 +413,7 @@ onMounted(() => void load())
           </router-link>
         </template>
         <n-skeleton v-if="loading" text :repeat="4" />
-        <n-empty v-else-if="!lowStock.length" description="库存充足，没有低于最低库存的物资" />
+        <n-empty v-else-if="!lowStock.length" description="库存充足，没有低于安全库存的物资" />
         <ul v-else class="row-list">
           <li v-for="item in lowStock" :key="item.stock_material_id">
             <router-link

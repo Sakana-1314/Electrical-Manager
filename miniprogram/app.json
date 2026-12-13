@@ -30,8 +30,7 @@
         "pages/purchase-records/purchase-records",
         "pages/purchase-record-detail/purchase-record-detail",
         "pages/material-codes/material-codes",
-        "pages/material-code-detail/material-code-detail",
-        "pages/material-purchase-records/material-purchase-records"
+        "pages/material-code-detail/material-code-detail"
       ]
     },
     {

@@ -128,16 +128,6 @@ export const procurementApi = {
       .then((r) => r.data),
   deleteMaterial: (id: number, version: number) =>
     apiClient.delete(`/purchase-materials/${id}`, { headers: { 'If-Match': String(version) } }),
-  linkStock: (id: number, stock_material_id: number, config?: AxiosRequestConfig) =>
-    apiClient
-      .post<PurchaseMaterial>(
-        `/purchase-materials/${id}/link-stock-material`,
-        {
-          stock_material_id,
-        },
-        config,
-      )
-      .then((r) => r.data),
   movePlanToRecord: (id: number, payload: MovePurchasePlansWrite, config?: AxiosRequestConfig) =>
     apiClient
       .post<PurchaseRecord>(`/purchase-materials/${id}/move-to-record`, payload, config)
