@@ -35,10 +35,9 @@ flowchart LR
 | 入库 / 出库 | `OperationType.INBOUND` / `OUTBOUND` | 两种流水类型；单号形如 `IN20260717000001` / `OUT...` |
 | 冲销 | `SourceType.REVERSAL` + `reversal_of_id` | 以反向类型的新流水抵消原流水，按行记录 `remaining_qty`（剩余可冲数量），累计冲销不得超过原数量 |
 | 初始化 / 小程序出库 | `SourceType.INITIALIZATION` / `SourceType.MINI_PROGRAM` | 初始化库存是首次建账入库（仍是正常入库流水，且只能是入库）；小程序出库落库时 `source_type` 记为 `MANUAL`，以 `mini_program_user_name_snapshot` 非空作为来源判据 |
-| 安全库存 / 最低库存 | `stock_replenishment_policy.minimum_qty` | 每物资一条策略，可单独启用；`enabled=false` 时不计入低库存，`CHECK (minimum_qty >= 0)` |
-| 低库存与建议申购数量 | `is_low_stock` / `suggested_purchase_qty` | 均查询时实时计算、不落库：低库存 = `policy.enabled && current_qty <= minimum_qty`；建议数量 = 近 6 个自然月内 `OUTBOUND` 且非冲销、未被冲销的流水数量之和 |
-| 补库 | `ReplenishmentDraft` | 低库存物资一键生成一条申购计划（不创建申购记录），复制名称/规格/单位/备注/图片/二级库关联，并尝试复用最近一次编码 |
-| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；`plan_no` 形如 `PLAN-20260717-001`，同日序号递增，上限 999 |
+| 安全库存 | `stock_replenishment_policy.minimum_qty` | 每物资一条策略，可单独启用；`enabled=false` 时不计入低库存，`CHECK (minimum_qty >= 0)` |
+| 低库存 | `is_low_stock` | 查询时实时计算、不落库：`policy.enabled && current_qty <= minimum_qty`；只做仓库自身预警，不读取申购数据 |
+| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；`plan_no` 形如 `PLAN-20260717-001`，同日序号递增，上限 999；不再关联二级库物资 |
 | 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出采购申请表 |
 | 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上 |
 | 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」，可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
@@ -95,7 +94,7 @@ flowchart TD
     M --> B["id 为 UUID 字符串 + 三个审计列<br/>文件对象"]
     M --> C["id + 创建与更新时间，无乐观锁版本<br/>导入任务、导出任务、分享链接、Webhook 投递"]
     M --> D["id + 创建时间，无更新时间与乐观锁版本<br/>物料编码库、物料价格、华星总库存、Lite 库存"]
-    M --> E["无独立 id，主键即业务键<br/>补库策略：主键为物资，含完整审计列<br/>库存余额、系统设置：主键为物资 / 设置键，有更新时间与乐观锁版本"]
+    M --> E["无独立 id，主键即业务键<br/>安全库存策略：主键为物资，含完整审计列<br/>库存余额、系统设置：主键为物资 / 设置键，有更新时间与乐观锁版本"]
     M --> F["无 id、无审计列，主键 = 父级 + 文件<br/>九张图片关联表"]
     M --> G["只有 id 与业务时间<br/>业务事件日志"]
 ```
@@ -108,7 +107,7 @@ flowchart TD
     R --> C["created_by 指向 app_user.id<br/>导入任务、导出任务、分享链接（可空）、备忘录（必填，随用户删除级联）"]
     R --> U["没有 updated_by 列"]
     R --> S["业务表没有软删除列：删除一律物理删除（唯一例外是 file_object.deleted_at，附件的软删标记：保留 7 天后第一个凌晨 2 点复查清除）"]
-    R --> D["ON DELETE CASCADE：库存余额、补库策略、九张图片关联表随主表一并删除"]
+    R --> D["ON DELETE CASCADE：库存余额、安全库存策略、九张图片关联表随主表一并删除"]
 ```
 
 </TabsContent>
@@ -216,7 +215,7 @@ flowchart TD
 | `share_link` | `ShareLink` | 匿名分享链接 | 分享 |
 | `stock_material` | `StockMaterial` | 二级库物资 | 二级库（完整模式） |
 | `stock_balance` | `StockBalance` | 物资库存余额 | 二级库（完整模式） |
-| `stock_replenishment_policy` | `StockReplenishmentPolicy` | 补库策略（最低库存阈值） | 二级库（完整模式） |
+| `stock_replenishment_policy` | `StockReplenishmentPolicy` | 安全库存策略（最低库存阈值，仅仓库预警） | 二级库（完整模式） |
 | `stock_operation` | `StockOperation` | 出入库单据头 | 二级库（完整模式） |
 | `stock_operation_line` | `StockOperationLine` | 出入库单据明细行 | 二级库（完整模式） |
 | `stock_material_image` | `StockMaterialImage` | 二级库物资图片关联 | 二级库（完整模式） |
@@ -262,7 +261,7 @@ erDiagram
 ```mermaid
 erDiagram
     stock_material ||--|| stock_balance : "当前余额（逐行重放维护）"
-    stock_material ||--|| stock_replenishment_policy : "补库策略（最低库存）"
+    stock_material ||--|| stock_replenishment_policy : "安全库存（最低库存）"
     stock_material ||--o{ stock_material_image : "物资图片"
     stock_material ||--o{ stock_operation_line : "出入库明细"
     stock_operation ||--o{ stock_operation_line : "单据明细行"
@@ -276,8 +275,6 @@ Lite 库存是独立表，与完整模式的物资、余额、流水没有外键
 
 ```mermaid
 erDiagram
-    stock_material ||--o{ purchase_material : "补库计划来源"
-    stock_material ||--o{ purchase_plan_template : "模板关联物资"
     purchase_material ||--o{ purchase_material_image : "计划图片"
     purchase_material ||--o{ purchase_request_line : "转入申购记录（计划清理后置空）"
     purchase_plan_template ||--o{ purchase_plan_template_image : "模板图片"
@@ -547,9 +544,8 @@ erDiagram
 | `purchase_material` | `usage` | VARCHAR(500) | 否 | 无 | 用途 |
 | `purchase_material` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_material` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
-| `purchase_material` | `stock_material_id` | BIGINT UNSIGNED | 是 | NULL | 关联二级库物资 |
 | `purchase_material` | `status` | ENUM('NORMAL','DEFERRED','ARCHIVED') | 否 | `'NORMAL'` | 计划状态，接口序列化为 正常 / 暂不申购 / 已归档 |
-| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；唯一 `uq_purchase_material_project_plan_no(project_id, plan_no)`；`ix_purchase_material_project_status(project_id, status)`、`ix_purchase_material_stock_material_id(stock_material_id)`；外键 `stock_material_id → stock_material.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；唯一 `uq_purchase_material_project_plan_no(project_id, plan_no)`；`ix_purchase_material_project_status(project_id, status)` |
 
 </TabsContent>
 
@@ -568,7 +564,7 @@ erDiagram
 | `stock_material_image` | *索引 / 外键* | — | — | — | 索引 `pk_stock_material_image(material_id, file_id)`；`ix_stock_material_image_file_id(file_id)`（附件引用反查）；外键 `material_id → stock_material.id`（`ON DELETE CASCADE`）、`file_id → file_object.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `stock_replenishment_policy` | `stock_material_id` | BIGINT UNSIGNED | 否 | 无 | 主键，1:1 关联物资 |
 | `stock_replenishment_policy` | `minimum_qty` | DECIMAL(18, 1) | 否 | 无 | 最低库存阈值，`CHECK (minimum_qty >= 0)` |
-| `stock_replenishment_policy` | `enabled` | TINYINT(1) | 否 | 1 | 是否启用补库策略 |
+| `stock_replenishment_policy` | `enabled` | TINYINT(1) | 否 | 1 | 是否启用安全库存策略 |
 | `stock_replenishment_policy` | *索引 / 外键* | — | — | — | 索引 `pk_stock_replenishment_policy(stock_material_id)`；检查约束 `ck_stock_replenishment_policy_minimum_nonnegative`；外键 `stock_material_id → stock_material.id`，`ON DELETE CASCADE` |
 | `purchase_material_image` | `material_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联申购计划 |
 | `purchase_material_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |
@@ -588,8 +584,7 @@ erDiagram
 | `purchase_plan_template` | `usage` | VARCHAR(500) | 否 | 无 | 用途 |
 | `purchase_plan_template` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_plan_template` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
-| `purchase_plan_template` | `stock_material_id` | BIGINT UNSIGNED | 是 | NULL | 关联二级库物资 |
-| `purchase_plan_template` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_plan_template(id)`、`ix_purchase_plan_template_stock_material_id(stock_material_id)`；外键 `stock_material_id → stock_material.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `purchase_plan_template` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_plan_template(id)` |
 | `purchase_plan_template_image` | `plan_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联计划模板 |
 | `purchase_plan_template_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |
 | `purchase_plan_template_image` | `sort_order` | TINYINT UNSIGNED | 否 | 0 | 展示排序 |
@@ -617,7 +612,6 @@ erDiagram
 | `purchase_request_line` | `actual_demand_person_snapshot` | VARCHAR(128) | 否 | 无 | 实际需求人快照 |
 | `purchase_request_line` | `purchase_responsible_snapshot` | VARCHAR(128) | 否 | 无 | 采购负责人快照 |
 | `purchase_request_line` | `plan_remark_snapshot` | VARCHAR(1000) | 是 | NULL | 计划备注快照 |
-| `purchase_request_line` | `stock_material_id_snapshot` | BIGINT UNSIGNED | 是 | NULL | 关联二级库物资 id 快照（无外键） |
 | `purchase_request_line` | `purchase_qty` | DECIMAL(18, 1) | 否 | 无 | 申购数量，`CHECK (purchase_qty > 0)` |
 | `purchase_request_line` | `status` | VARCHAR(128) | 否 | `'已申购'` | 申购状态文本（普通字符串列，非 ENUM） |
 | `purchase_request_line` | `usage` | VARCHAR(500) | 否 | 无 | 用途 |
@@ -822,7 +816,7 @@ flowchart TD
 flowchart LR
     U["用户启用开关"] --> U1["决定能否登录"]
     W["Webhook 环境变量开关"] --> W1["默认关闭；启用时必须配置地址，事件为空则不推送"]
-    P["补库策略开关"] --> P1["默认开启；关闭后不计入低库存判定"]
+    P["安全库存策略开关"] --> P1["默认开启；关闭后不计入低库存判定"]
     M["小程序注册开关"] --> M1["决定能否新绑定；新注册用户直接启用，权限取默认权限位"]
     L["标准 / 二级库 Lite 权限位"] --> L1["各自独立控制入口与写接口，两种库存可并存"]
 ```

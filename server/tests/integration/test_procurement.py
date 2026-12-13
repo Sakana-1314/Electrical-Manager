@@ -43,7 +43,6 @@ async def create_purchase_plan(
     *,
     code: str | None = None,
     category: str = "备品备件",
-    stock_material_id: int | None = None,
     planned_qty: str = "5",
     model_spec: str = "M60-2P 5A",
     actual_demand_person: str = "车间员工张三",
@@ -69,7 +68,6 @@ async def create_purchase_plan(
             "usage": usage,
             "subitem_no": subitem_no,
             "remark": "新计划",
-            "stock_material_id": stock_material_id,
             "image_ids": image_ids or [],
         },
     )
@@ -1027,7 +1025,6 @@ async def test_patch_without_image_ids_keeps_plan_attachments(client: AsyncClien
             "usage": plan["usage"],
             "subitem_no": plan["subitem_no"],
             "remark": "只改负责人，不动图片",
-            "stock_material_id": None,
         },
     )
     assert patched.status_code == 200, patched.text
@@ -1052,7 +1049,6 @@ async def test_patch_without_image_ids_keeps_plan_attachments(client: AsyncClien
             "usage": plan["usage"],
             "subitem_no": plan["subitem_no"],
             "remark": "清空图片",
-            "stock_material_id": None,
             "image_ids": [],
         },
     )
@@ -1093,7 +1089,6 @@ async def test_patch_without_image_ids_keeps_record_attachments(client: AsyncCli
             "actual_demand_person": body["actual_demand_person"],
             "purchase_responsible": body["purchase_responsible"],
             "plan_remark": body["plan_remark"],
-            "stock_material_id": None,
             "purchase_qty": body["purchase_qty"],
             "status": body["status"],
             "usage": body["usage"],
@@ -1158,7 +1153,6 @@ async def test_uncoded_plan_must_be_coded_before_moving_to_record(client: AsyncC
             "usage": plan["usage"],
             "subitem_no": plan["subitem_no"],
             "remark": plan["remark"],
-            "stock_material_id": None,
             "image_ids": [],
         },
     )
@@ -1170,23 +1164,18 @@ async def test_uncoded_plan_must_be_coded_before_moving_to_record(client: AsyncC
 
 
 @pytest.mark.asyncio
-async def test_plan_allows_optional_subitem_and_manual_stock_link(client: AsyncClient) -> None:
+async def test_plan_allows_optional_subitem(client: AsyncClient) -> None:
     purchase = await auth_headers(client, "purchase")
-    warehouse = await auth_headers(client, "warehouse")
-    stock_id = await create_stock(client, warehouse, "手动关联物资")
 
     plan = await create_purchase_plan(
         client,
         purchase,
-        "手动关联物资",
+        "无子项物资",
         code="DQ-LINK-001",
-        stock_material_id=stock_id,
         subitem_no=None,
     )
 
     assert plan["subitem_no"] is None
-    assert plan["stock_material_id"] == stock_id
-    assert plan["stock_material_name"] == "手动关联物资"
     record = await move_to_record(client, purchase, int(plan["id"]), "无子项申购")
     assert record["subitem_no"] is None
 
@@ -1775,7 +1764,6 @@ async def test_purchase_record_supports_full_edit_and_free_text_status(
             "usage": "统计修订用途",
             "subitem_no": "02-02",
             "plan_remark": "计划备注修订",
-            "stock_material_id": None,
             "image_ids": [],
             "purchase_order_no": "SG-A-修订",
             "trace_no": "ZS-A-修订",
@@ -1844,7 +1832,6 @@ async def test_inventory_inbound_does_not_change_purchase_record(client: AsyncCl
         purchase,
         "智能电机保护器",
         code="DQ-000501",
-        stock_material_id=stock_id,
         planned_qty="5",
     )
     record = await move_to_record(client, purchase, int(plan["id"]))
@@ -1870,16 +1857,10 @@ async def test_inventory_inbound_does_not_change_purchase_record(client: AsyncCl
 
 
 @pytest.mark.asyncio
-async def test_purchase_plans_can_repeat_code_and_stock_material(client: AsyncClient) -> None:
+async def test_purchase_plans_can_repeat_code(client: AsyncClient) -> None:
     purchase = await auth_headers(client, "purchase")
-    warehouse = await auth_headers(client, "warehouse")
-    stock_id = await create_stock(client, warehouse, "重复补库物资")
-    first = await create_purchase_plan(
-        client, purchase, "重复补库物资", code="DQ-REPEAT", stock_material_id=stock_id
-    )
-    second = await create_purchase_plan(
-        client, purchase, "重复补库物资", code="DQ-REPEAT", stock_material_id=stock_id
-    )
+    first = await create_purchase_plan(client, purchase, "重复编码物资", code="DQ-REPEAT")
+    second = await create_purchase_plan(client, purchase, "重复编码物资", code="DQ-REPEAT")
     assert first["id"] != second["id"]
 
 
@@ -2058,7 +2039,7 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert job["download_filename"] == f"采购申请（审批）_{date.today():%Y%m%d}.xlsx"
     assert job["result"]["rows"] == 1
     assert job["result"]["image_count"] == 0
-    assert [sheet.cell(1, column).value for column in range(1, 19)] == [
+    assert [sheet.cell(1, column).value for column in range(1, 17)] == [
         "序号",
         "物料编码",
         "物料名称",
@@ -2068,8 +2049,6 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         "实际需求人",
         "使用部门",
         "用途",
-        "库存量",
-        "在途量",
         "单价",
         "总价",
         "到现场日期",
@@ -2087,99 +2066,13 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert sheet["G2"].value == "王工"
     assert sheet["H2"].value == "HXNI 检修维护部"
     assert sheet["I2"].value == "控制柜检修"
-    # 华星总库存与近 3 个月申购记录都没有该编码：两个数量都记 0
-    assert float(sheet["J2"].value) == 0
-    assert float(sheet["K2"].value) == 0
     # 单价 / 总价暂时留空
-    assert sheet["L2"].value in (None, "")
-    assert sheet["M2"].value in (None, "")
-    assert sheet["N2"].value.date() == date.today() + timedelta(days=80)
-    assert sheet["O2"].value == "正常"
-    assert sheet["P2"].value == "新计划"
-    assert sheet["Q2"].value == "GX-99"
-
-
-@pytest.mark.asyncio
-async def test_purchase_approval_export_writes_zero_quantities_without_material_code(
-    client: AsyncClient,
-) -> None:
-    """没有物料编码的计划不参与库存 / 在途匹配，两格都导出 0，不留空。"""
-    headers = await auth_headers(client, "purchase")
-    plan = await create_purchase_plan(client, headers, "无编码审批物资", code=None)
-    _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert sheet["B2"].value in (None, "")
-    assert sheet["J2"].value is not None
-    assert sheet["K2"].value is not None
-    assert float(sheet["J2"].value) == 0
-    assert float(sheet["K2"].value) == 0
-
-
-@pytest.mark.asyncio
-async def test_purchase_approval_export_fills_stock_and_in_transit_by_material_code(
-    client: AsyncClient,
-) -> None:
-    """库存量取华星总库存、在途量取最近 3 个月申购记录，且都只按物料编码精准匹配。"""
-    headers = await auth_headers(client, "purchase")
-    code = "DQ-APP-Q1"
-    near_miss = "DQ-APP-Q10"  # 前缀相同的另一个编码：不得混入
-    today = datetime.now(SHANGHAI).date()
-
-    async with project_session() as session:
-        for material_code, quantity in ((code, "6"), (code, "3"), (near_miss, "100")):
-            session.add(
-                HuaXingInventory(
-                    material_code=material_code,
-                    name="接触器",
-                    quantity=Decimal(quantity),
-                    warehouse="P05综合仓",
-                )
-            )
-        await session.commit()
-
-    # 窗口内两笔（今天、60 天前）计入；窗口外一笔（120 天前）不计
-    for purchase_date, quantity in (
-        (today, "5"),
-        (today - timedelta(days=60), "2"),
-        (today - timedelta(days=120), "400"),
-    ):
-        record_plan = await create_purchase_plan(
-            client, headers, "在途记录物资", code=code, planned_qty=quantity
-        )
-        moved = await client.post(
-            f"/api/v1/purchase-materials/{record_plan['id']}/move-to-record",
-            headers=headers,
-            json={"purchase_date": purchase_date.isoformat(), "status": "已申购"},
-        )
-        assert moved.status_code == 200, moved.text
-
-    export_plan = await create_purchase_plan(
-        client, headers, "审批表数量物资", code=code, planned_qty="8"
-    )
-
-    # 另一个项目里的同编码库存与申购记录不得混入（项目隔离）
-    other_headers = {**headers, "X-Project-Id": str(SECOND_PROJECT_ID)}
-    async with project_session(SECOND_PROJECT_ID) as session:
-        session.add(
-            HuaXingInventory(material_code=code, name="接触器", quantity=Decimal("1000"))
-        )
-        await session.commit()
-    other_plan = await create_purchase_plan(
-        client, other_headers, "二期在途物资", code=code, planned_qty="1000"
-    )
-    other_moved = await client.post(
-        f"/api/v1/purchase-materials/{other_plan['id']}/move-to-record",
-        headers=other_headers,
-        json={"purchase_date": today.isoformat(), "status": "已申购"},
-    )
-    assert other_moved.status_code == 200, other_moved.text
-
-    _, sheet = await run_purchase_approval_export(client, headers, [export_plan["id"]])
-    # 华星总库存 6 + 3：不含相近编码的 100，也不含别的项目的 1000
-    assert float(sheet["J2"].value) == 9
-    # 近 3 个月申购记录 5 + 2：不含 120 天前的 400，也不含别的项目的 1000
-    assert float(sheet["K2"].value) == 7
-    assert sheet["L2"].value in (None, "")
-    assert sheet["M2"].value in (None, "")
+    assert sheet["J2"].value in (None, "")
+    assert sheet["K2"].value in (None, "")
+    assert sheet["L2"].value.date() == date.today() + timedelta(days=80)
+    assert sheet["M2"].value == "正常"
+    assert sheet["N2"].value == "新计划"
+    assert sheet["O2"].value == "GX-99"
 
 
 @pytest.mark.asyncio
@@ -2248,8 +2141,8 @@ async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) 
 
     job, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
     assert job["result"]["image_count"] == 1
-    assert sheet["Q1"].value == "子项号"
-    assert sheet["R1"].value == "图片"
+    assert sheet["O1"].value == "子项号"
+    assert sheet["P1"].value == "图片"
     assert len(sheet._images) == 1
 
 
@@ -2262,8 +2155,8 @@ async def test_purchase_approval_export_without_images_keeps_empty_column(
     plan = await create_purchase_plan(client, headers, "审批表无图物资", code="DQ-APP-NOIMG")
 
     _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert sheet["R1"].value == "图片"
-    assert sheet["R2"].value in (None, "")
+    assert sheet["P1"].value == "图片"
+    assert sheet["P2"].value in (None, "")
     assert len(sheet._images) == 0
 
 
@@ -2499,7 +2392,6 @@ async def test_image_change_is_logged_when_plan_images_change(client: AsyncClien
             "usage": plan["usage"],
             "subitem_no": plan["subitem_no"],
             "remark": plan["remark"],
-            "stock_material_id": None,
             **extra,
         }
 

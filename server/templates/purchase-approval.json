@@ -22,10 +22,8 @@
       "L": 13.33,
       "M": 13.33,
       "N": 13.33,
-      "O": 11.5,
-      "P": 24.16,
-      "Q": 7.33,
-      "R": 14.0
+      "O": 7.33,
+      "P": 14.0
     }
   },
   "styles": {
@@ -66,19 +64,17 @@
     { "column": "G", "header": "实际需求人", "field": "purchase_responsible" },
     { "column": "H", "header": "使用部门", "field": "department" },
     { "column": "I", "header": "用途", "field": "usage" },
-    { "column": "J", "header": "库存量", "field": "stock_qty" },
-    { "column": "K", "header": "在途量", "field": "in_transit_qty" },
-    { "column": "L", "header": "单价" },
-    { "column": "M", "header": "总价" },
+    { "column": "J", "header": "单价" },
+    { "column": "K", "header": "总价" },
     {
-      "column": "N",
+      "column": "L",
       "header": "到现场日期",
       "field": "required_arrival_date",
       "style": "date"
     },
-    { "column": "O", "header": "紧急程度", "field": "urgency" },
-    { "column": "P", "header": "备注", "field": "remark" },
-    { "column": "Q", "header": "子项号", "field": "subitem_no" },
-    { "column": "R", "header": "图片", "field": "images" }
+    { "column": "M", "header": "紧急程度", "field": "urgency" },
+    { "column": "N", "header": "备注", "field": "remark" },
+    { "column": "O", "header": "子项号", "field": "subitem_no" },
+    { "column": "P", "header": "图片", "field": "images" }
   ]
 }

@@ -352,23 +352,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/replenishment-defaults": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 补库默认值 */
-        get: operations["replenishment_defaults_api_v1_inventory_replenishment_defaults_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/inventory/balances": {
         parameters: {
             query?: never;
@@ -500,23 +483,6 @@ export interface paths {
         put?: never;
         /** 冲销流水 */
         post: operations["reverse_operation_api_v1_inventory_operations__operation_id__reverse_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/inventory/low-stock/{material_id}/create-replenishment-draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 生成补库草稿 */
-        post: operations["replenish_api_v1_inventory_low_stock__material_id__create_replenishment_draft_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1773,23 +1739,6 @@ export interface paths {
         head?: never;
         /** 编辑申购计划 */
         patch: operations["update_material_api_v1_purchase_materials__material_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/purchase-materials/{material_id}/link-stock-material": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 关联二级库物资 */
-        post: operations["link_stock_material_api_v1_purchase_materials__material_id__link_stock_material_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/v1/purchase-materials/{material_id}/move-to-record": {
@@ -3995,7 +3944,6 @@ export interface components {
          *       "current_qty": "6",
          *       "minimum_qty": "8",
          *       "is_low_stock": true,
-         *       "suggested_purchase_qty": "10",
          *       "updated_at": "2026-08-27T10:05:00+08:00"
          *     }
          */
@@ -4016,8 +3964,6 @@ export interface components {
             minimum_qty?: string | null;
             /** Is Low Stock */
             is_low_stock: boolean;
-            /** Suggested Purchase Qty */
-            suggested_purchase_qty: string;
             /**
              * Updated At
              * Format: date-time
@@ -4317,19 +4263,6 @@ export interface components {
             image_ids?: string[] | null;
             /** Version */
             version: number;
-        };
-        /**
-         * LinkStockMaterialRequest
-         * @example {
-         *       "stock_material_id": 1,
-         *       "version": 3
-         *     }
-         */
-        LinkStockMaterialRequest: {
-            /** Stock Material Id */
-            stock_material_id: number;
-            /** Version */
-            version?: number | null;
         };
         /**
          * LiteInventoryRead
@@ -6614,7 +6547,6 @@ export interface components {
          *           "current_qty": "6",
          *           "minimum_qty": "8",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "10",
          *           "updated_at": "2026-08-27T10:05:00+08:00"
          *         },
          *         {
@@ -6626,7 +6558,6 @@ export interface components {
          *           "current_qty": "12",
          *           "minimum_qty": "6",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "6",
          *           "updated_at": "2026-07-06T14:20:00+08:00"
          *         },
          *         {
@@ -6638,7 +6569,6 @@ export interface components {
          *           "current_qty": "18",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "12",
          *           "updated_at": "2026-07-14T08:40:00+08:00"
          *         },
          *         {
@@ -6650,7 +6580,6 @@ export interface components {
          *           "current_qty": "10",
          *           "minimum_qty": "6",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "3",
          *           "updated_at": "2026-09-06T10:15:00+08:00"
          *         },
          *         {
@@ -6662,7 +6591,6 @@ export interface components {
          *           "current_qty": "14",
          *           "minimum_qty": "8",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "2",
          *           "updated_at": "2026-06-18T09:15:00+08:00"
          *         },
          *         {
@@ -6674,7 +6602,6 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "8",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "7",
          *           "updated_at": "2026-07-14T08:40:00+08:00"
          *         },
          *         {
@@ -6686,7 +6613,6 @@ export interface components {
          *           "current_qty": "11",
          *           "minimum_qty": "5",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "4",
          *           "updated_at": "2026-09-08T11:10:00+08:00"
          *         },
          *         {
@@ -6698,7 +6624,6 @@ export interface components {
          *           "current_qty": "2",
          *           "minimum_qty": "20",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "28",
          *           "updated_at": "2026-08-22T16:45:00+08:00"
          *         },
          *         {
@@ -6710,7 +6635,6 @@ export interface components {
          *           "current_qty": "28",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "0",
          *           "updated_at": "2026-06-05T09:10:00+08:00"
          *         },
          *         {
@@ -6722,7 +6646,6 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "4",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "8",
          *           "updated_at": "2026-06-18T09:15:00+08:00"
          *         },
          *         {
@@ -6734,7 +6657,6 @@ export interface components {
          *           "current_qty": "16",
          *           "minimum_qty": "8",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "4",
          *           "updated_at": "2026-09-11T10:20:00+08:00"
          *         },
          *         {
@@ -6746,7 +6668,6 @@ export interface components {
          *           "current_qty": "8",
          *           "minimum_qty": "20",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "22",
          *           "updated_at": "2026-09-11T10:20:00+08:00"
          *         },
          *         {
@@ -6758,7 +6679,6 @@ export interface components {
          *           "current_qty": "6",
          *           "minimum_qty": "10",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "10",
          *           "updated_at": "2026-07-14T08:40:00+08:00"
          *         },
          *         {
@@ -6770,7 +6690,6 @@ export interface components {
          *           "current_qty": "750",
          *           "minimum_qty": "200",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "50",
          *           "updated_at": "2026-09-12T15:40:00+08:00"
          *         },
          *         {
@@ -6782,7 +6701,6 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "10",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "5",
          *           "updated_at": "2026-08-15T09:50:00+08:00"
          *         },
          *         {
@@ -6794,7 +6712,6 @@ export interface components {
          *           "current_qty": "18",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "7",
          *           "updated_at": "2026-08-22T16:45:00+08:00"
          *         },
          *         {
@@ -6806,7 +6723,6 @@ export interface components {
          *           "current_qty": "320",
          *           "minimum_qty": "100",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "80",
          *           "updated_at": "2026-07-06T14:20:00+08:00"
          *         },
          *         {
@@ -6818,7 +6734,6 @@ export interface components {
          *           "current_qty": "45",
          *           "minimum_qty": "60",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "75",
          *           "updated_at": "2026-08-15T09:50:00+08:00"
          *         },
          *         {
@@ -6830,7 +6745,6 @@ export interface components {
          *           "current_qty": "800",
          *           "minimum_qty": "200",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "200",
          *           "updated_at": "2026-07-14T08:40:00+08:00"
          *         },
          *         {
@@ -6842,7 +6756,6 @@ export interface components {
          *           "current_qty": "2",
          *           "minimum_qty": "1",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "1",
          *           "updated_at": "2026-08-15T09:50:00+08:00"
          *         },
          *         {
@@ -6854,7 +6767,6 @@ export interface components {
          *           "current_qty": "1",
          *           "minimum_qty": "1",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "1",
          *           "updated_at": "2026-09-08T11:10:00+08:00"
          *         },
          *         {
@@ -6866,7 +6778,6 @@ export interface components {
          *           "current_qty": "55",
          *           "minimum_qty": "20",
          *           "is_low_stock": false,
-         *           "suggested_purchase_qty": "25",
          *           "updated_at": "2026-09-11T10:20:00+08:00"
          *         },
          *         {
@@ -6878,7 +6789,6 @@ export interface components {
          *           "current_qty": "0",
          *           "minimum_qty": "4",
          *           "is_low_stock": true,
-         *           "suggested_purchase_qty": "8",
          *           "updated_at": "2026-09-08T11:10:00+08:00"
          *         }
          *       ],
@@ -10373,7 +10283,6 @@ export interface components {
          *       "usage": "就地操作箱按钮更换",
          *       "subitem_no": "305",
          *       "remark": "",
-         *       "stock_material_id": null,
          *       "image_ids": [],
          *       "status": "正常"
          *     }
@@ -10413,8 +10322,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Image Ids */
             image_ids?: string[];
             /** @default 正常 */
@@ -10439,8 +10346,6 @@ export interface components {
          *       "usage": "1#回转窑控制柜检修备件补充",
          *       "subitem_no": "201",
          *       "remark": null,
-         *       "stock_material_id": 1,
-         *       "stock_material_name": "交流接触器",
          *       "status": "正常",
          *       "moved_to_record": true,
          *       "images": [],
@@ -10485,10 +10390,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
-            /** Stock Material Name */
-            stock_material_name?: string | null;
             status: components["schemas"]["PurchasePlanStatus"];
             /** Moved To Record */
             moved_to_record: boolean;
@@ -10528,7 +10429,6 @@ export interface components {
          *       "usage": "1#回转窑控制柜检修备件补充",
          *       "subitem_no": "201",
          *       "remark": "",
-         *       "stock_material_id": 1,
          *       "image_ids": [],
          *       "status": "正常",
          *       "version": 3
@@ -10569,8 +10469,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Image Ids */
             image_ids?: string[] | null;
             /** @default 正常 */
@@ -10661,7 +10559,6 @@ export interface components {
          *       "usage": "日常检修耗材补充",
          *       "subitem_no": "305",
          *       "remark": "每月按实际消耗补充",
-         *       "stock_material_id": 22,
          *       "image_ids": []
          *     }
          */
@@ -10698,8 +10595,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Image Ids */
             image_ids?: string[];
         };
@@ -10747,8 +10642,6 @@ export interface components {
          *       "usage": "日常检修耗材补充",
          *       "subitem_no": "305",
          *       "remark": "每月按实际消耗补充",
-         *       "stock_material_id": 22,
-         *       "stock_material_name": "绝缘胶带",
          *       "images": [],
          *       "created_at": "2026-06-20T09:00:00+08:00",
          *       "updated_at": "2026-09-01T09:00:00+08:00",
@@ -10784,10 +10677,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
-            /** Stock Material Name */
-            stock_material_name?: string | null;
             /** Images */
             images: components["schemas"]["FileObjectRead"][];
             /**
@@ -10820,7 +10709,6 @@ export interface components {
          *       "usage": "日常检修耗材补充",
          *       "subitem_no": "305",
          *       "remark": "每月按实际消耗补充",
-         *       "stock_material_id": 22,
          *       "image_ids": [],
          *       "version": 1
          *     }
@@ -10858,8 +10746,6 @@ export interface components {
             subitem_no?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Image Ids */
             image_ids?: string[] | null;
             /** Version */
@@ -10959,7 +10845,6 @@ export interface components {
          *       "usage": "1#回转窑控制柜检修备件补充",
          *       "subitem_no": "201",
          *       "images": [],
-         *       "stock_material_id": 1,
          *       "purchase_date": "2026-08-20",
          *       "created_at": "2026-08-20T09:00:00+08:00",
          *       "updated_at": "2026-08-20T09:00:00+08:00",
@@ -11030,8 +10915,6 @@ export interface components {
             subitem_no?: string | null;
             /** Images */
             images: components["schemas"]["FileObjectRead"][];
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Purchase Date */
             purchase_date?: string | null;
             /**
@@ -11334,7 +11217,6 @@ export interface components {
          *       "usage": "1#回转窑控制柜检修备件补充",
          *       "subitem_no": "201",
          *       "plan_remark": "",
-         *       "stock_material_id": 1,
          *       "image_ids": [],
          *       "vessel_no": "MV HXNI 03",
          *       "consolidation_date": "2026-08-28",
@@ -11385,8 +11267,6 @@ export interface components {
             subitem_no?: string | null;
             /** Plan Remark */
             plan_remark?: string | null;
-            /** Stock Material Id */
-            stock_material_id?: number | null;
             /** Image Ids */
             image_ids?: string[] | null;
             /** Purchase Order No */
@@ -11440,57 +11320,6 @@ export interface components {
         RefreshTokenRequest: {
             /** Refresh Token */
             refresh_token: string;
-        };
-        /**
-         * ReplenishmentDefaultsRead
-         * @example {
-         *       "purchase_responsible": "吴德海",
-         *       "demand_date": "2026-09-13"
-         *     }
-         */
-        ReplenishmentDefaultsRead: {
-            /** Purchase Responsible */
-            purchase_responsible: string;
-            /**
-             * Demand Date
-             * Format: date
-             */
-            demand_date: string;
-        };
-        /**
-         * ReplenishmentDraftCreate
-         * @example {
-         *       "planned_qty": "12",
-         *       "demand_date": "2026-09-13",
-         *       "actual_demand_person": "周立新",
-         *       "purchase_responsible": "吴德海"
-         *     }
-         */
-        ReplenishmentDraftCreate: {
-            /** Planned Qty */
-            planned_qty: number | string;
-            /** Demand Date */
-            demand_date?: string | null;
-            /** Actual Demand Person */
-            actual_demand_person: string;
-            /** Purchase Responsible */
-            purchase_responsible: string;
-        };
-        /**
-         * ReplenishmentDraftRead
-         * @example {
-         *       "next": "purchase_material",
-         *       "resource_id": 17
-         *     }
-         */
-        ReplenishmentDraftRead: {
-            /**
-             * Next
-             * @constant
-             */
-            next: "purchase_material";
-            /** Resource Id */
-            resource_id: number;
         };
         /**
          * ReplenishmentPolicyRead
@@ -15538,119 +15367,6 @@ export interface operations {
             };
         };
     };
-    replenishment_defaults_api_v1_inventory_replenishment_defaults_get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "purchase_responsible": "吴德海",
-                     *       "demand_date": "2026-09-13"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ReplenishmentDefaultsRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
     balances_api_v1_inventory_balances_get: {
         parameters: {
             query?: {
@@ -15687,7 +15403,6 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "10",
                      *           "updated_at": "2026-08-27T10:05:00+08:00"
                      *         },
                      *         {
@@ -15699,7 +15414,6 @@ export interface operations {
                      *           "current_qty": "12",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "6",
                      *           "updated_at": "2026-07-06T14:20:00+08:00"
                      *         },
                      *         {
@@ -15711,7 +15425,6 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "12",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -15723,7 +15436,6 @@ export interface operations {
                      *           "current_qty": "10",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "3",
                      *           "updated_at": "2026-09-06T10:15:00+08:00"
                      *         },
                      *         {
@@ -15735,7 +15447,6 @@ export interface operations {
                      *           "current_qty": "14",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "2",
                      *           "updated_at": "2026-06-18T09:15:00+08:00"
                      *         },
                      *         {
@@ -15747,7 +15458,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "7",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -15759,7 +15469,6 @@ export interface operations {
                      *           "current_qty": "11",
                      *           "minimum_qty": "5",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "4",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         },
                      *         {
@@ -15771,7 +15480,6 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "28",
                      *           "updated_at": "2026-08-22T16:45:00+08:00"
                      *         },
                      *         {
@@ -15783,7 +15491,6 @@ export interface operations {
                      *           "current_qty": "28",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "0",
                      *           "updated_at": "2026-06-05T09:10:00+08:00"
                      *         },
                      *         {
@@ -15795,7 +15502,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "8",
                      *           "updated_at": "2026-06-18T09:15:00+08:00"
                      *         },
                      *         {
@@ -15807,7 +15513,6 @@ export interface operations {
                      *           "current_qty": "16",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "4",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -15819,7 +15524,6 @@ export interface operations {
                      *           "current_qty": "8",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "22",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -15831,7 +15535,6 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "10",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -15843,7 +15546,6 @@ export interface operations {
                      *           "current_qty": "750",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "50",
                      *           "updated_at": "2026-09-12T15:40:00+08:00"
                      *         },
                      *         {
@@ -15855,7 +15557,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "5",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -15867,7 +15568,6 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "7",
                      *           "updated_at": "2026-08-22T16:45:00+08:00"
                      *         },
                      *         {
@@ -15879,7 +15579,6 @@ export interface operations {
                      *           "current_qty": "320",
                      *           "minimum_qty": "100",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "80",
                      *           "updated_at": "2026-07-06T14:20:00+08:00"
                      *         },
                      *         {
@@ -15891,7 +15590,6 @@ export interface operations {
                      *           "current_qty": "45",
                      *           "minimum_qty": "60",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "75",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -15903,7 +15601,6 @@ export interface operations {
                      *           "current_qty": "800",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "200",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -15915,7 +15612,6 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "1",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -15927,7 +15623,6 @@ export interface operations {
                      *           "current_qty": "1",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "1",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         },
                      *         {
@@ -15939,7 +15634,6 @@ export interface operations {
                      *           "current_qty": "55",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "25",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -15951,7 +15645,6 @@ export interface operations {
                      *           "current_qty": "0",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "8",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         }
                      *       ],
@@ -16083,7 +15776,6 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "10",
                      *           "updated_at": "2026-08-27T10:05:00+08:00"
                      *         },
                      *         {
@@ -16095,7 +15787,6 @@ export interface operations {
                      *           "current_qty": "12",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "6",
                      *           "updated_at": "2026-07-06T14:20:00+08:00"
                      *         },
                      *         {
@@ -16107,7 +15798,6 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "12",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -16119,7 +15809,6 @@ export interface operations {
                      *           "current_qty": "10",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "3",
                      *           "updated_at": "2026-09-06T10:15:00+08:00"
                      *         },
                      *         {
@@ -16131,7 +15820,6 @@ export interface operations {
                      *           "current_qty": "14",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "2",
                      *           "updated_at": "2026-06-18T09:15:00+08:00"
                      *         },
                      *         {
@@ -16143,7 +15831,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "7",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -16155,7 +15842,6 @@ export interface operations {
                      *           "current_qty": "11",
                      *           "minimum_qty": "5",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "4",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         },
                      *         {
@@ -16167,7 +15853,6 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "28",
                      *           "updated_at": "2026-08-22T16:45:00+08:00"
                      *         },
                      *         {
@@ -16179,7 +15864,6 @@ export interface operations {
                      *           "current_qty": "28",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "0",
                      *           "updated_at": "2026-06-05T09:10:00+08:00"
                      *         },
                      *         {
@@ -16191,7 +15875,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "8",
                      *           "updated_at": "2026-06-18T09:15:00+08:00"
                      *         },
                      *         {
@@ -16203,7 +15886,6 @@ export interface operations {
                      *           "current_qty": "16",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "4",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -16215,7 +15897,6 @@ export interface operations {
                      *           "current_qty": "8",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "22",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -16227,7 +15908,6 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "10",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -16239,7 +15919,6 @@ export interface operations {
                      *           "current_qty": "750",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "50",
                      *           "updated_at": "2026-09-12T15:40:00+08:00"
                      *         },
                      *         {
@@ -16251,7 +15930,6 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "5",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -16263,7 +15941,6 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "7",
                      *           "updated_at": "2026-08-22T16:45:00+08:00"
                      *         },
                      *         {
@@ -16275,7 +15952,6 @@ export interface operations {
                      *           "current_qty": "320",
                      *           "minimum_qty": "100",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "80",
                      *           "updated_at": "2026-07-06T14:20:00+08:00"
                      *         },
                      *         {
@@ -16287,7 +15963,6 @@ export interface operations {
                      *           "current_qty": "45",
                      *           "minimum_qty": "60",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "75",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -16299,7 +15974,6 @@ export interface operations {
                      *           "current_qty": "800",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "200",
                      *           "updated_at": "2026-07-14T08:40:00+08:00"
                      *         },
                      *         {
@@ -16311,7 +15985,6 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "1",
                      *           "updated_at": "2026-08-15T09:50:00+08:00"
                      *         },
                      *         {
@@ -16323,7 +15996,6 @@ export interface operations {
                      *           "current_qty": "1",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "1",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         },
                      *         {
@@ -16335,7 +16007,6 @@ export interface operations {
                      *           "current_qty": "55",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": false,
-                     *           "suggested_purchase_qty": "25",
                      *           "updated_at": "2026-09-11T10:20:00+08:00"
                      *         },
                      *         {
@@ -16347,7 +16018,6 @@ export interface operations {
                      *           "current_qty": "0",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": true,
-                     *           "suggested_purchase_qty": "8",
                      *           "updated_at": "2026-09-08T11:10:00+08:00"
                      *         }
                      *       ],
@@ -16475,7 +16145,6 @@ export interface operations {
                      *       "current_qty": "6",
                      *       "minimum_qty": "8",
                      *       "is_low_stock": true,
-                     *       "suggested_purchase_qty": "10",
                      *       "updated_at": "2026-08-27T10:05:00+08:00"
                      *     }
                      */
@@ -18042,125 +17711,6 @@ export interface operations {
                      *     }
                      */
                     "application/json": components["schemas"]["StockOperationRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    replenish_api_v1_inventory_low_stock__material_id__create_replenishment_draft_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReplenishmentDraftCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "next": "purchase_material",
-                     *       "resource_id": 17
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ReplenishmentDraftRead"];
                 };
             };
             /** @description 业务校验失败 */
@@ -30000,147 +29550,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["PurchaseMaterialUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
-                     *       "plan_date": "2026-08-05",
-                     *       "material_code": "E011-00237",
-                     *       "category": "备品备件",
-                     *       "urgency": "正常",
-                     *       "demand_department": "检修维护部电气自动化车间",
-                     *       "name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "unit_name": "个",
-                     *       "actual_demand_person": "李建军",
-                     *       "purchase_responsible": "吴德海",
-                     *       "planned_qty": "20",
-                     *       "usage": "1#回转窑控制柜检修备件补充",
-                     *       "subitem_no": "201",
-                     *       "remark": null,
-                     *       "stock_material_id": 1,
-                     *       "stock_material_name": "交流接触器",
-                     *       "status": "正常",
-                     *       "moved_to_record": true,
-                     *       "images": [],
-                     *       "created_at": "2026-08-05T08:30:00+08:00",
-                     *       "updated_at": "2026-08-05T08:30:00+08:00",
-                     *       "version": 3
-                     *     }
-                     */
-                    "application/json": components["schemas"]["PurchaseMaterialRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    link_stock_material_api_v1_purchase_materials__material_id__link_stock_material_post: {
-        parameters: {
-            query?: never;
-            header?: {
-                "X-Project-Id"?: number | null;
-            };
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LinkStockMaterialRequest"];
             };
         };
         responses: {

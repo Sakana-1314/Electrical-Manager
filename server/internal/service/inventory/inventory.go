@@ -751,59 +751,6 @@ func monthsBeforeTime(v time.Time, months int) time.Time {
 	return time.Date(year, month, day, v.Hour(), v.Minute(), v.Second(), v.Nanosecond(), v.Location())
 }
 
-// RecentOutboundConsumption 对应 recent_outbound_consumption：近 6 个月未被冲销的非冲销出库数量合计。
-// now 为 nil 时取当前 UTC（naive）。
-func RecentOutboundConsumption(s *db.Session, materialIDs []int64, now *time.Time) (map[int64]jtype.Decimal, error) {
-	out := map[int64]jtype.Decimal{}
-	seen := map[int64]bool{}
-	ids := []int64{}
-	for _, id := range materialIDs {
-		if !seen[id] {
-			seen[id] = true
-			ids = append(ids, id)
-		}
-	}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	end := common.UTCNow()
-	if now != nil {
-		end = *now
-	}
-	start := monthsBeforeTime(end, 6)
-	lscope, largs, err := scopeAnd(s, "l.")
-	if err != nil {
-		return nil, err
-	}
-	oscope, oargs, err := scopeAnd(s, "o.")
-	if err != nil {
-		return nil, err
-	}
-	rscope, rargs, err := scopeAnd(s, "r.")
-	if err != nil {
-		return nil, err
-	}
-	type row struct {
-		MaterialID int64         `db:"stock_material_id"`
-		Total      jtype.Decimal `db:"total"`
-	}
-	args := append([]any{}, oargs...)
-	args = append(args, rargs...)
-	args = append(args, ids, domain.OperationOutbound, domain.SourceReversal, start, end)
-	args = append(args, largs...)
-	var rows []row
-	if err := s.SelectIn(&rows, "SELECT l.stock_material_id, SUM(l.quantity) AS total FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id"+oscope+
-		" LEFT OUTER JOIN stock_operation r ON r.reversal_of_id = o.id"+rscope+
-		" WHERE l.stock_material_id IN (?) AND o.operation_type = ? AND o.source_type != ? AND o.occurred_at >= ? AND o.occurred_at <= ? AND r.id IS NULL"+lscope+
-		" GROUP BY l.stock_material_id", args...); err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		out[r.MaterialID] = r.Total
-	}
-	return out, nil
-}
-
 // BalanceSearch 是 inventory_balances 的参数。
 type BalanceSearch struct {
 	Keyword      *string
@@ -884,10 +831,6 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 			policies[ps[i].StockMaterialID] = &ps[i]
 		}
 	}
-	recent, err := RecentOutboundConsumption(s, ids, nil)
-	if err != nil {
-		return nil, 0, err
-	}
 	out := make([]schema.InventoryBalanceRead, len(materials))
 	for i := range materials {
 		m := &materials[i]
@@ -906,13 +849,9 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 			minimum = &mq
 			low = policy.Enabled && current.LessThanOrEqual(policy.MinimumQty.Decimal)
 		}
-		suggested, ok := recent[m.ID]
-		if !ok {
-			suggested = zero
-		}
 		out[i] = schema.InventoryBalanceRead{
 			StockMaterialID: m.ID, Name: m.Name, Alias: m.Alias, ModelSpec: m.ModelSpec, UnitName: m.UnitName,
-			CurrentQty: current, MinimumQty: minimum, IsLowStock: low, SuggestedPurchaseQty: suggested,
+			CurrentQty: current, MinimumQty: minimum, IsLowStock: low,
 			UpdatedAt: schema.NewAwareTime(updatedAt),
 		}
 	}

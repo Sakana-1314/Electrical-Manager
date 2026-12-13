@@ -39,7 +39,6 @@ type PurchaseMaterialCreate struct {
 	Usage               string        `json:"usage" v:"required,min=1,max=500"`
 	SubitemNo           *string       `json:"subitem_no" v:"min=1,max=64"`
 	Remark              *string       `json:"remark" v:"max=1000"`
-	StockMaterialID     *int64        `json:"stock_material_id"`
 	ImageIDs            []string      `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	Status              string        `json:"status" v:"oneof=正常|暂不申购|已归档"`
 }
@@ -71,7 +70,6 @@ type PurchaseMaterialUpdate struct {
 	Usage               string          `json:"usage" v:"required,min=1,max=500"`
 	SubitemNo           *string         `json:"subitem_no" v:"min=1,max=64"`
 	Remark              *string         `json:"remark" v:"max=1000"`
-	StockMaterialID     *int64          `json:"stock_material_id"`
 	ImageIDs            *[]string       `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	Status              web.Opt[string] `json:"status" v:"oneof=正常|暂不申购|已归档"`
 	Version             int64           `json:"version" v:"required"`
@@ -180,8 +178,6 @@ type PurchaseMaterialRead struct {
 	Usage               string           `json:"usage"`
 	SubitemNo           *string          `json:"subitem_no"`
 	Remark              *string          `json:"remark"`
-	StockMaterialID     *int64           `json:"stock_material_id"`
-	StockMaterialName   *string          `json:"stock_material_name"`
 	Status              string           `json:"status"`
 	MovedToRecord       bool             `json:"moved_to_record"`
 	Images              []FileObjectRead `json:"images"`

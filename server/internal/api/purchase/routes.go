@@ -8,9 +8,6 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// linkWriter 关联二级库物资：申购或二级库任一模块的写角色（权限并集命中即可）。
-var linkWriter = auth.LinkAnyWriter
-
 // Register 注册申购模块全部路由（顺序与原 api/v1/__init__.py 一致）。
 func Register(r *web.Router) {
 	m := r.Group("/purchase-materials", auth.RequireProject)
@@ -26,7 +23,6 @@ func Register(r *web.Router) {
 	m.GET("/{material_id}", materialDetail, auth.PurchaseReader)
 	m.PATCH("/{material_id}", updateMaterial, auth.PurchaseWriter)
 	m.DELETE("/{material_id}", deleteMaterial, auth.PurchaseWriter)
-	m.POST("/{material_id}/link-stock-material", linkStockMaterial, linkWriter)
 	m.POST("/{material_id}/move-to-record", moveToRecord, auth.PurchaseWriter)
 
 	t := r.Group("/purchase-plan-templates", auth.RequireProject)

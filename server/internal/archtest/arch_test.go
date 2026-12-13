@@ -90,16 +90,13 @@ var sharedTables = map[string]bool{
 // allowedForeign 是已知的历史越界（按 service 子包 + 表名登记）：新增一条就要在
 // PR 描述里说明，并在后续清理时删除对应条目。
 var allowedForeign = map[string][]string{
-	// material 是历史遗留的双聚合：同时拥有二级库物资与申购计划。
+	// material 仍是历史遗留的双聚合包（stock.go + purchase.go）；申购与二级库的数据字段已解耦，
+	// 等物理拆包后删除这条债务。
 	"material": {
 		"purchase_material", "purchase_material_image", "purchase_request_line", "purchase_request",
 	},
-	// 补库策略需要读申购计划的人员 / 编码默认值，等采购门面落地后收敛。
-	"replenishment": {"purchase_material"},
 	// 分享快照需要读计划快照，等采购门面落地后收敛。
 	"share": {"purchase_material"},
-	// 模板列表回填关联物资，等仓储门面落地后收敛。
-	"plantemplate": {"stock_material"},
 	// 适配层：小程序读模型、工作台只读聚合。
 	"miniprogram": {
 		"stock_material", "stock_balance", "stock_operation", "stock_operation_line",

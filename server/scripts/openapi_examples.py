@@ -795,16 +795,6 @@ def _balance_rows() -> list[dict[str, Any]]:
     for material in _material_rows():
         minimum = _decimal(material["replenishment_policy"]["minimum_qty"])
         current = _decimal(material["current_qty"])
-        consumed = sum(
-            (
-                _decimal(line["quantity"])
-                for row in _LEDGER["rows"]
-                if row["operation_type"] == "OUTBOUND" and row["source_type"] != "REVERSAL"
-                for line in row["lines"]
-                if line["stock_material_id"] == material["id"]
-            ),
-            Decimal(0),
-        )
         rows.append(
             {
                 "stock_material_id": material["id"],
@@ -815,7 +805,6 @@ def _balance_rows() -> list[dict[str, Any]]:
                 "current_qty": material["current_qty"],
                 "minimum_qty": material["replenishment_policy"]["minimum_qty"],
                 "is_low_stock": current <= minimum,
-                "suggested_purchase_qty": _qty(consumed),
                 "updated_at": material["updated_at"],
             }
         )
@@ -857,8 +846,6 @@ def _plan_rows() -> list[dict[str, Any]]:
                 "usage": item["usage"],
                 "subitem_no": item["subitem_no"],
                 "remark": item.get("remark") or None,
-                "stock_material_id": _MATERIAL_IDS.get(code),
-                "stock_material_name": name if code in _MATERIAL_IDS else None,
                 "status": item.get("status", "正常"),
                 "moved_to_record": bool(item.get("moved_to_record")),
                 "images": [],
@@ -911,7 +898,6 @@ def _record_rows() -> list[dict[str, Any]]:
                     "usage": plan["usage"],
                     "subitem_no": plan["subitem_no"],
                     "images": plan["images"],
-                    "stock_material_id": plan["stock_material_id"],
                     "purchase_date": request["date"],
                     "created_at": f"{request['date']}T09:00:00+08:00",
                     "updated_at": f"{request['date']}T09:00:00+08:00",
@@ -976,8 +962,6 @@ def _plan_templates() -> list[dict[str, Any]]:
                 "usage": item["usage"],
                 "subitem_no": item["subitem_no"],
                 "remark": item["remark"] or None,
-                "stock_material_id": _MATERIAL_IDS.get(item["code"]),
-                "stock_material_name": name if item["code"] in _MATERIAL_IDS else None,
                 "images": [],
                 "created_at": "2026-06-20T09:00:00+08:00",
                 "updated_at": "2026-09-01T09:00:00+08:00",
@@ -1227,23 +1211,8 @@ def _build_schema_examples() -> dict[str, Any]:
             "enabled": True,
             "version": 1,
         },
-        "ReplenishmentDefaultsRead": {
-            "purchase_responsible": "吴德海",
-            "demand_date": _LATEST_DATE,
-        },
-        "ReplenishmentDraftCreate": {
-            "planned_qty": "12",
-            "demand_date": _LATEST_DATE,
-            "actual_demand_person": "周立新",
-            "purchase_responsible": "吴德海",
-        },
-        "ReplenishmentDraftRead": {
-            "next": "purchase_material",
-            "resource_id": len(_PLAN_ROWS) + 1,
-        },
         "InventoryBalanceRead": _BALANCE_ROWS[0],
         "Page_InventoryBalanceRead_": _page(_BALANCE_ROWS),
-        "LinkStockMaterialRequest": {"stock_material_id": material["id"], "version": plan["version"]},
         # —— 出入库流水 ——
         "StockOperationLineRead": outbound["lines"][0],
         "StockOperationRead": outbound,
@@ -1338,7 +1307,6 @@ def _build_schema_examples() -> dict[str, Any]:
             "usage": "就地操作箱按钮更换",
             "subitem_no": "305",
             "remark": "",
-            "stock_material_id": None,
             "image_ids": [],
             "status": "正常",
         },
@@ -1357,7 +1325,6 @@ def _build_schema_examples() -> dict[str, Any]:
             "usage": plan["usage"],
             "subitem_no": plan["subitem_no"],
             "remark": plan["remark"] or "",
-            "stock_material_id": plan["stock_material_id"],
             "image_ids": [],
             "status": plan["status"],
             "version": plan["version"],
@@ -2193,7 +2160,6 @@ def _record_update_fields(record: dict[str, Any]) -> dict[str, Any]:
         "usage": record["usage"],
         "subitem_no": record["subitem_no"],
         "plan_remark": record["plan_remark"] or "",
-        "stock_material_id": record["stock_material_id"],
         "image_ids": [],
         "vessel_no": record["vessel_no"],
         "consolidation_date": record["consolidation_date"],
@@ -2223,7 +2189,6 @@ def _template_write(template: dict[str, Any]) -> dict[str, Any]:
         "usage": template["usage"],
         "subitem_no": template["subitem_no"],
         "remark": template["remark"] or "",
-        "stock_material_id": template["stock_material_id"],
         "image_ids": [],
     }
 
@@ -2267,7 +2232,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "stock_status": "low_stock",
     "has_operation_records": True,
     "is_low_stock": True,
-    "suggested_purchase_qty": "4",
     "image_ids": [],
     "images": [],
     "remark": "",
@@ -2309,8 +2273,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "vessel_no": "MV HXNI 03",
     "consolidation_port": "Morowali",
     "salesperson": "马晓东",
-    "stock_material_id": 1,
-    "stock_material_name": "交流接触器",
     "line_id": 1,
     "purchase_request_id": 1,
     "purchase_material_id": 1,

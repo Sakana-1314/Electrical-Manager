@@ -18,7 +18,6 @@ import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
-import MaterialSelector from '@/components/MaterialSelector.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import {
   defaultDemandDepartment,
@@ -166,7 +165,6 @@ const form = reactive({
   planned_qty: '',
   usage: '',
   subitem_no: '',
-  stock_material_id: undefined as number | undefined,
   remark: '',
 })
 const rules: FormRules = {
@@ -442,7 +440,6 @@ function openCreate() {
     planned_qty: '',
     usage: '',
     subitem_no: '',
-    stock_material_id: undefined,
     remark: '',
   })
   images.value = []
@@ -465,7 +462,6 @@ function openEdit(row: PurchasePlanTemplate) {
     planned_qty: row.planned_qty,
     usage: row.usage,
     subitem_no: row.subitem_no || '',
-    stock_material_id: row.stock_material_id ?? undefined,
     remark: row.remark || '',
   })
   images.value = [...row.images]
@@ -769,12 +765,6 @@ onBeforeUnmount(() => {
               </n-form-item>
               <n-form-item label="需求部门">
                 <n-input v-model:value="form.demand_department" maxlength="128" />
-              </n-form-item>
-              <n-form-item label="关联二级库物资">
-                <MaterialSelector
-                  :value="form.stock_material_id ?? null"
-                  @update:value="form.stock_material_id = $event ?? undefined"
-                />
               </n-form-item>
             </div>
           </n-collapse-item>

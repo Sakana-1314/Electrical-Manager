@@ -34,7 +34,6 @@ async def create_template(
     *,
     code: str | None = None,
     category: str = "备品备件",
-    stock_material_id: int | None = None,
     planned_qty: str = "5",
     image_ids: list[str] | None = None,
     purchase_responsible: str = "李工",
@@ -54,7 +53,6 @@ async def create_template(
             "usage": "控制柜检修",
             "subitem_no": "01-01",
             "remark": "周期性模板",
-            "stock_material_id": stock_material_id,
             "image_ids": image_ids or [],
         },
     )
@@ -164,7 +162,6 @@ async def test_template_version_conflict(client: AsyncClient) -> None:
 async def test_generate_copies_full_plan_and_keeps_template(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     admin_headers = await auth_headers(client, "admin")
-    stock_id = await create_stock(client, admin_headers)
     file_id = await upload_image(client, admin_headers)
     template = await create_template(
         client,
@@ -172,7 +169,6 @@ async def test_generate_copies_full_plan_and_keeps_template(client: AsyncClient)
         "自动生成模板",
         code="TPL-GEN-1",
         category="消耗物资",
-        stock_material_id=stock_id,
         planned_qty="12",
         image_ids=[file_id],
     )
@@ -196,7 +192,6 @@ async def test_generate_copies_full_plan_and_keeps_template(client: AsyncClient)
     assert material["subitem_no"] == "01-01"
     assert material["remark"] == "周期性模板"
     assert material["material_code"] == "TPL-GEN-1"
-    assert material["stock_material_id"] == stock_id
     assert [image["id"] for image in material["images"]] == [file_id]
 
     # 模板仍存在且内容未变

@@ -58,8 +58,7 @@
 | `PURCHASE_PLAN_IN_USE` | 409 | 已转入申购记录的计划不能删除 | `service/material` |
 | `STOCK_MATERIAL_IN_USE` | 409 | 该物资已有出入库操作记录，仅支持编辑，不能删除 | `service/material` |
 | `MATERIAL_CODE_REQUIRED` | 409 | 未编码物资不能转入申购记录 | `service/purchaserequest` |
-| `NOT_LOW_STOCK` | 409 | 该物资当前不在低库存范围 | `service/replenishment` |
-| `BALANCE_MISSING` | 409 | 库存余额记录不存在 | `service/inventory`、`service/replenishment` |
+| `BALANCE_MISSING` | 409 | 库存余额记录不存在 | `service/inventory` |
 | `INSUFFICIENT_QUANTITY` | 409 | 冲销数量超过剩余可冲数量 | `service/inventory` |
 | `INVALID_REVERSAL_LINE` | 400 | 冲销行不在原流水内 | `service/inventory` |
 | `REVERSAL_NOT_ALLOWED` | 409 | 冲销记录不能再被冲销 | `service/inventory` |

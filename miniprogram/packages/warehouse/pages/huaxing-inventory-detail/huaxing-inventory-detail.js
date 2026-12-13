@@ -75,19 +75,6 @@ Page({
     void this.loadDetail(this.detailId);
   },
 
-  /** 该物料的申购记录改成独立列表页：带上物料编码，列表按编码查申购记录。 */
-  openPurchaseRecords() {
-    const detail = this.data.detail;
-    const code = String((detail && detail.material_code) || '').trim();
-    if (!code) {
-      this.showError(new Error(t('huaxingInventoryNoMaterialCode')));
-      return;
-    }
-    wx.navigateTo({
-      url: `/packages/procurement/pages/material-purchase-records/material-purchase-records?material_code=${encodeURIComponent(code)}&name=${encodeURIComponent(detail.name || '')}`,
-    });
-  },
-
   copyNameAndCode() {
     const detail = this.data.detail;
     if (!detail) return;

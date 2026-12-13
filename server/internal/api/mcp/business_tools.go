@@ -347,7 +347,6 @@ func businessTools() []*businessTool {
 			pStr("purchase_responsible", "实际需求人", "body", ""),
 			pStr("subitem_no", "子项号", "body", ""),
 			pStr("remark", "备注", "body", ""),
-			pInt("stock_material_id", "关联二级库物资 id", "body", "可填 list_stock_materials 返回的 id"),
 			businessParam{Name: "image_ids", Title: "图片附件 id", In: "body", Schema: sArray(sString())},
 			businessParam{
 				Name: "status", Title: "状态", In: "body", Desc: "缺省「正常」",

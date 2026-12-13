@@ -157,7 +157,6 @@ type PurchaseRecordRead struct {
 	Usage               string           `json:"usage"`
 	SubitemNo           *string          `json:"subitem_no"`
 	Images              []FileObjectRead `json:"images"`
-	StockMaterialID     *int64           `json:"stock_material_id"`
 	PurchaseDate        *jtype.Date      `json:"purchase_date"`
 	CreatedAt           AwareTime        `json:"created_at"`
 	UpdatedAt           AwareTime        `json:"updated_at"`
@@ -179,7 +178,6 @@ type PurchaseRecordUpdate struct {
 	Usage               string         `json:"usage" v:"required,min=1,max=500"`
 	SubitemNo           *string        `json:"subitem_no" v:"min=1,max=64"`
 	PlanRemark          *string        `json:"plan_remark" v:"max=1000"`
-	StockMaterialID     *int64         `json:"stock_material_id"`
 	ImageIDs            *[]string      `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	PurchaseOrderNo     *string        `json:"purchase_order_no" v:"max=128"`
 	TraceNo             *string        `json:"trace_no" v:"max=128"`
@@ -267,11 +265,6 @@ func (b *BatchUpdatePurchaseRecordsRequest) Validate(loc []any) []web.FieldError
 }
 
 // ---------------- 申购计划其它请求 ----------------
-
-type LinkStockMaterialRequest struct {
-	StockMaterialID int64  `json:"stock_material_id" v:"required"`
-	Version         *int64 `json:"version"`
-}
 
 // PurchasePlanExportRequest 对应 PurchasePlanExportRequest。
 type PurchasePlanExportRequest struct {
@@ -411,7 +404,6 @@ type PurchasePlanTemplateCreate struct {
 	Usage               string        `json:"usage" v:"required,min=1,max=500"`
 	SubitemNo           *string       `json:"subitem_no" v:"min=1,max=64"`
 	Remark              *string       `json:"remark" v:"max=1000"`
-	StockMaterialID     *int64        `json:"stock_material_id"`
 	ImageIDs            []string      `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 }
 
@@ -435,7 +427,6 @@ type PurchasePlanTemplateUpdate struct {
 	Usage               string        `json:"usage" v:"required,min=1,max=500"`
 	SubitemNo           *string       `json:"subitem_no" v:"min=1,max=64"`
 	Remark              *string       `json:"remark" v:"max=1000"`
-	StockMaterialID     *int64        `json:"stock_material_id"`
 	ImageIDs            *[]string     `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	Version             int64         `json:"version" v:"required"`
 }
@@ -460,8 +451,6 @@ type PurchasePlanTemplateRead struct {
 	Usage               string           `json:"usage"`
 	SubitemNo           *string          `json:"subitem_no"`
 	Remark              *string          `json:"remark"`
-	StockMaterialID     *int64           `json:"stock_material_id"`
-	StockMaterialName   *string          `json:"stock_material_name"`
 	Images              []FileObjectRead `json:"images"`
 	CreatedAt           AwareTime        `json:"created_at"`
 	UpdatedAt           AwareTime        `json:"updated_at"`

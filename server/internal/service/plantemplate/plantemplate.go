@@ -19,11 +19,10 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
 )
 
-// Template 是带 selectin 关系（关联二级库物资、图片）的周期性计划。
+// Template 是带图片关系的周期性计划。
 type Template struct {
 	model.PurchasePlanTemplate
-	StockMaterial *model.StockMaterial
-	Images        []material.Image
+	Images []material.Image
 }
 
 func scopeAnd(s *db.Session, alias string) (string, []any, error) {
@@ -65,42 +64,20 @@ func loadImages(s *db.Session, ids []int64) (map[int64][]material.Image, error) 
 	return out, nil
 }
 
-// LoadRelations 批量加载关联物资与图片。
+// LoadRelations 批量加载图片。
 func LoadRelations(s *db.Session, items []*Template) error {
 	if len(items) == 0 {
 		return nil
 	}
 	ids := make([]int64, len(items))
-	stockIDs := []int64{}
 	for i, it := range items {
 		ids[i] = it.ID
-		if it.StockMaterialID != nil {
-			stockIDs = append(stockIDs, *it.StockMaterialID)
-		}
-	}
-	stockBy := map[int64]*model.StockMaterial{}
-	if len(stockIDs) > 0 {
-		scope, sargs, err := scopeAnd(s, "")
-		if err != nil {
-			return err
-		}
-		var stocks []model.StockMaterial
-		if err := s.SelectIn(&stocks, "SELECT "+model.ColsStockMaterial+" FROM stock_material WHERE id IN (?)"+scope, append([]any{stockIDs}, sargs...)...); err != nil {
-			return err
-		}
-		for i := range stocks {
-			stockBy[stocks[i].ID] = &stocks[i]
-		}
 	}
 	images, err := loadImages(s, ids)
 	if err != nil {
 		return err
 	}
 	for _, it := range items {
-		it.StockMaterial = nil
-		if it.StockMaterialID != nil {
-			it.StockMaterial = stockBy[*it.StockMaterialID]
-		}
 		it.Images = images[it.ID]
 		if it.Images == nil {
 			it.Images = []material.Image{}
@@ -111,17 +88,11 @@ func LoadRelations(s *db.Session, items []*Template) error {
 
 // TemplateRead 对应 template_read。
 func TemplateRead(t *Template) schema.PurchasePlanTemplateRead {
-	var stockName *string
-	if t.StockMaterial != nil {
-		name := t.StockMaterial.Name
-		stockName = &name
-	}
 	return schema.PurchasePlanTemplateRead{
 		ID: t.ID, MaterialCode: t.MaterialCode, Category: t.Category, Urgency: t.Urgency,
 		DemandDepartment: t.DemandDepartment, Name: t.Name, ModelSpec: t.ModelSpec, UnitName: t.UnitName,
 		ActualDemandPerson: t.ActualDemandPerson, PurchaseResponsible: t.PurchaseResponsible, PlannedQty: t.PlannedQty,
-		Usage: t.Usage, SubitemNo: t.SubitemNo, Remark: t.Remark, StockMaterialID: t.StockMaterialID,
-		StockMaterialName: stockName, Images: material.FileReads(t.Images),
+		Usage: t.Usage, SubitemNo: t.SubitemNo, Remark: t.Remark, Images: material.FileReads(t.Images),
 		CreatedAt: schema.NewAwareTime(t.CreatedAt), UpdatedAt: schema.NewAwareTime(t.UpdatedAt), Version: t.Version,
 	}
 }
@@ -182,10 +153,6 @@ func CreateTemplate(s *db.Session, data schema.PurchasePlanTemplateCreate) (*Tem
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
 		return nil, err
 	}
-	stock, err := material.ValidateStockLink(s, data.StockMaterialID)
-	if err != nil {
-		return nil, err
-	}
 	files, err := material.Files(s, data.ImageIDs)
 	if err != nil {
 		return nil, err
@@ -200,11 +167,11 @@ func CreateTemplate(s *db.Session, data schema.PurchasePlanTemplateCreate) (*Tem
 		DemandDepartment: data.DemandDepartment, Name: data.Name, ModelSpec: data.ModelSpec, UnitName: data.UnitName,
 		ActualDemandPerson: firstNonEmpty(data.ActualDemandPerson, responsible), PurchaseResponsible: responsible,
 		PlannedQty: data.PlannedQty, Usage: data.Usage, SubitemNo: data.SubitemNo, Remark: data.Remark,
-		StockMaterialID: data.StockMaterialID, ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_plan_template (material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, stock_material_id, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO purchase_plan_template (material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		t.MaterialCode, t.Category, t.Urgency, t.DemandDepartment, t.Name, t.ModelSpec, t.UnitName, t.ActualDemandPerson,
-		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.StockMaterialID, t.ProjectID,
+		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.ProjectID,
 		t.CreatedAt, t.UpdatedAt, t.Version)
 	if err != nil {
 		return nil, err
@@ -214,7 +181,7 @@ func CreateTemplate(s *db.Session, data schema.PurchasePlanTemplateCreate) (*Tem
 	if err := insertImages(s, "purchase_plan_template_image", "plan_id", pid, id, images); err != nil {
 		return nil, err
 	}
-	return &Template{PurchasePlanTemplate: t, StockMaterial: stock, Images: images}, nil
+	return &Template{PurchasePlanTemplate: t, Images: images}, nil
 }
 
 // UpdateTemplate 对应 update_template：image_ids 为 nil 时不动图片。
@@ -227,11 +194,8 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
 		return nil, err
 	}
-	stock, err := material.ValidateStockLink(s, data.StockMaterialID)
-	if err != nil {
-		return nil, err
-	}
 	var files []model.FileObject
+	var err error
 	if data.ImageIDs != nil {
 		if files, err = material.Files(s, *data.ImageIDs); err != nil {
 			return nil, err
@@ -248,12 +212,10 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 	t.Usage = data.Usage
 	t.SubitemNo = data.SubitemNo
 	t.Remark = data.Remark
-	t.StockMaterialID = data.StockMaterialID
 	if data.ActualDemandPerson != nil {
 		t.ActualDemandPerson = *data.ActualDemandPerson
 	}
 	t.PurchaseResponsible = responsible
-	t.StockMaterial = stock
 	if data.ImageIDs != nil {
 		if err := common.LogImageChange(s, "PURCHASE_PLAN_TEMPLATE", t.ID, material.ImageIDs(t.Images), *data.ImageIDs, "申购计划模板"); err != nil {
 			return nil, err
@@ -261,9 +223,9 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 	}
 	t.Version++
 	t.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, stock_material_id = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	if _, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
 		t.MaterialCode, t.Category, t.Urgency, t.DemandDepartment, t.Name, t.ModelSpec, t.UnitName, t.ActualDemandPerson,
-		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.StockMaterialID, t.Version, t.UpdatedAt,
+		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.Version, t.UpdatedAt,
 		t.ID, t.ProjectID); err != nil {
 		return nil, err
 	}
@@ -308,12 +270,12 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 		PlanNo: planNo, PlanDate: today, MaterialCode: t.MaterialCode, Category: t.Category, Urgency: t.Urgency,
 		DemandDepartment: t.DemandDepartment, Name: t.Name, ModelSpec: t.ModelSpec, UnitName: t.UnitName,
 		ActualDemandPerson: t.ActualDemandPerson, PurchaseResponsible: t.PurchaseResponsible, PlannedQty: t.PlannedQty,
-		Usage: t.Usage, SubitemNo: t.SubitemNo, Remark: t.Remark, StockMaterialID: t.StockMaterialID,
+		Usage: t.Usage, SubitemNo: t.SubitemNo, Remark: t.Remark,
 		Status: domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal), ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, stock_material_id, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		m.PlanNo, m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
-		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark, m.StockMaterialID,
+		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark,
 		m.Status, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
 	if err != nil {
 		return nil, err
@@ -325,7 +287,7 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 	if err := insertImages(s, "purchase_material_image", "material_id", pid, id, images); err != nil {
 		return nil, err
 	}
-	return &material.Purchase{PurchaseMaterial: m, StockMaterial: t.StockMaterial, Images: images}, nil
+	return &material.Purchase{PurchaseMaterial: m, Images: images}, nil
 }
 
 // ---------------- 查询 ----------------

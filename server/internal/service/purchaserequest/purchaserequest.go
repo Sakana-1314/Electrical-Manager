@@ -70,8 +70,8 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 		ActualDemandPerson: line.ActualDemandPersonSnapshot, PurchaseResponsible: line.PurchaseResponsibleSnapshot,
 		Salesperson: line.Salesperson, PlanRemark: line.PlanRemarkSnapshot, RecordRemark: req.Remark,
 		Usage: line.Usage, SubitemNo: line.SubitemNo, Images: material.FileReads(line.Images),
-		StockMaterialID: line.StockMaterialIDSnapshot, PurchaseDate: req.PurchaseDate,
-		CreatedAt: schema.NewAwareTime(req.CreatedAt), UpdatedAt: schema.NewAwareTime(updated), Version: req.Version,
+		PurchaseDate: req.PurchaseDate,
+		CreatedAt:    schema.NewAwareTime(req.CreatedAt), UpdatedAt: schema.NewAwareTime(updated), Version: req.Version,
 	}
 }
 
@@ -265,10 +265,10 @@ func SaveRequest(s *db.Session, r *model.PurchaseRequest) error { return saveReq
 func saveLine(s *db.Session, l *model.PurchaseRequestLine) error {
 	l.UpdatedAt = common.UTCNow()
 	l.UsageHash = UsageHash(l.Usage)
-	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_no_snapshot = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, stock_material_id_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, usage_hash = ?, subitem_no = ?, trace_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_no_snapshot = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, usage_hash = ?, subitem_no = ?, trace_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
 		l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
 		l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
-		l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot, l.StockMaterialIDSnapshot,
+		l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
 		l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.Salesperson, l.ContractSignDate,
 		l.UnitPrice, l.Version, l.UpdatedAt, l.ID, l.ProjectID)
 	return err
@@ -403,15 +403,15 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 			MaterialCodeSnapshot: m.MaterialCode, CategorySnapshot: m.Category, DemandDepartmentSnapshot: m.DemandDepartment,
 			MaterialNameSnapshot: m.Name, ModelSpecSnapshot: m.ModelSpec, UnitNameSnapshot: m.UnitName,
 			ActualDemandPersonSnapshot: m.ActualDemandPerson, PurchaseResponsibleSnapshot: m.PurchaseResponsible,
-			PlanRemarkSnapshot: m.Remark, StockMaterialIDSnapshot: m.StockMaterialID, PurchaseQty: m.PlannedQty,
+			PlanRemarkSnapshot: m.Remark, PurchaseQty: m.PlannedQty,
 			Status: data.Status, Usage: m.Usage, UsageHash: UsageHash(m.Usage), SubitemNo: m.SubitemNo,
 			TraceNo: emptyToNil(data.TraceNo), Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
 			ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 		}
-		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_no_snapshot, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, stock_material_id_snapshot, purchase_qty, status, `usage`, usage_hash, subitem_no, trace_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_no_snapshot, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, usage_hash, subitem_no, trace_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			l.PurchaseRequestID, l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
 			l.CategorySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
-			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot, l.StockMaterialIDSnapshot,
+			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
 			l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.Salesperson, l.ContractSignDate,
 			l.UnitPrice, l.ProjectID, l.CreatedAt, l.UpdatedAt, l.Version)
 		if err != nil {
@@ -470,7 +470,6 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 	line.ActualDemandPersonSnapshot = data.ActualDemandPerson
 	line.PurchaseResponsibleSnapshot = data.PurchaseResponsible
 	line.PlanRemarkSnapshot = data.PlanRemark
-	line.StockMaterialIDSnapshot = data.StockMaterialID
 	line.PurchaseQty = data.PurchaseQty
 	line.Status = data.Status
 	line.Usage = data.Usage
@@ -657,11 +656,11 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 // insertPlanFromLine 从记录快照重建申购计划（原计划已被定时清理时使用，保留原计划号）。
 func insertPlanFromLine(s *db.Session, line *Line) (int64, error) {
 	now := common.UTCNow()
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, stock_material_id, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		line.PlanNoSnapshot, line.PlanDateSnapshot, line.MaterialCodeSnapshot, line.CategorySnapshot, "正常",
 		line.DemandDepartmentSnapshot, line.MaterialNameSnapshot, line.ModelSpecSnapshot, line.UnitNameSnapshot,
 		line.ActualDemandPersonSnapshot, line.PurchaseResponsibleSnapshot, line.PurchaseQty, line.Usage, line.SubitemNo,
-		line.PlanRemarkSnapshot, line.StockMaterialIDSnapshot, domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal),
+		line.PlanRemarkSnapshot, domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal),
 		line.ProjectID, now, now, 1)
 	if err != nil {
 		return 0, err
