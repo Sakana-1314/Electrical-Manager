@@ -2141,8 +2141,8 @@ async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) 
 
     job, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
     assert job["result"]["image_count"] == 1
-    assert sheet["Q1"].value == "子项号"
-    assert sheet["R1"].value == "图片"
+    assert sheet["O1"].value == "子项号"
+    assert sheet["P1"].value == "图片"
     assert len(sheet._images) == 1
 
 
@@ -2155,8 +2155,8 @@ async def test_purchase_approval_export_without_images_keeps_empty_column(
     plan = await create_purchase_plan(client, headers, "审批表无图物资", code="DQ-APP-NOIMG")
 
     _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert sheet["R1"].value == "图片"
-    assert sheet["R2"].value in (None, "")
+    assert sheet["P1"].value == "图片"
+    assert sheet["P2"].value in (None, "")
     assert len(sheet._images) == 0
 
 
