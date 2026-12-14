@@ -234,15 +234,20 @@ var (
 	LedgerWriter  = RequirePermission(domain.PermLedgerWrite)
 	WorkReader    = RequirePermission(domain.PermWorkRead)
 	WorkWriter    = RequirePermission(domain.PermWorkWrite)
-	// 检修作业：read / write 只管「自己提交的」；read_all / write_all 覆盖全部工单。
+	// 检修作业：read / write 只管「自己提交的」；read_all / write_all 覆盖全部工单；
+	// create 是独立的「报修登记」权限（带 read，但不自动带 write）。
 	RepairReader    = RequirePermission(domain.PermRepairRead)
+	RepairCreator   = RequirePermission(domain.PermRepairCreate)
 	RepairWriter    = RequirePermission(domain.PermRepairWrite)
 	RepairReaderAll = RequirePermission(domain.PermRepairReadAll)
 	RepairWriterAll = RequirePermission(domain.PermRepairWriteAll)
+	// RepairEditor 编辑 / 撤销 / 验收：自己的（repair:write）或全部（repair:write_all）。
+	RepairEditor = RequireAnyPermission(domain.PermRepairWrite, domain.PermRepairWriteAll)
 	// FileWriter 各业务模块的写权限都能上传图片：图片是上传后拿 file_id 随整表提交的通用能力。
 	FileWriter = RequireAnyPermission(
 		domain.PermWarehouseWrite, domain.PermPurchaseWrite, domain.PermHazardWrite,
-		domain.PermLedgerWrite, domain.PermWorkWrite, domain.PermRepairWrite,
+		domain.PermLedgerWrite, domain.PermWorkWrite,
+		domain.PermRepairCreate, domain.PermRepairWrite, domain.PermRepairWriteAll,
 	)
 )
 

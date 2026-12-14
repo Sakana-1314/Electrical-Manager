@@ -21688,7 +21688,7 @@ paths:
       tags:
       - 检修作业
       summary: 报修登记
-      description: 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:write。
+      description: 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:create。
       operationId: create_repair_api_v1_repairs_post
       security:
       - HTTPBearer: []

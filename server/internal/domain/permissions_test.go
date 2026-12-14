@@ -52,8 +52,8 @@ func TestPermissionCatalogBitsAreUniqueAndCoverAllPermissions(t *testing.T) {
 	}
 	// 位值已经写进生产库（app_user.permissions），改位序会导致存量用户权限错位。
 	// 位 6 已退役（原 codes:read），保留空位；二级库 Lite 使用位 13/14，华星导入使用位 15，
-	// 检修作业使用位 16-19，全开值为 1048511。
-	if AllPermissions != 1048511 {
+	// 检修作业使用位 16-20（只看自己 / 编辑自己 / 查看全部 / 维护全部 / 报修登记），全开值为 2097087。
+	if AllPermissions != 2097087 {
 		t.Fatalf("权限位总数变化会破坏已有库的位图语义：AllPermissions = %d", AllPermissions)
 	}
 }
@@ -68,11 +68,19 @@ func TestRepairScopedPermissionsImplyReadScope(t *testing.T) {
 	if !writeOnly.Has(PermRepairRead) || writeOnly.Has(PermRepairReadAll) {
 		t.Fatalf("write 应带 read，且不带 read_all：%b", writeOnly)
 	}
+	createOnly := PermRepairCreate.Normalize()
+	if !createOnly.Has(PermRepairRead) || createOnly.Has(PermRepairWrite) || createOnly.Has(PermRepairWriteAll) {
+		t.Fatalf("create 应只带 read：%b", createOnly)
+	}
 	all := PermRepairWriteAll.Normalize()
 	for _, want := range []Permission{PermRepairRead, PermRepairWrite, PermRepairReadAll, PermRepairWriteAll} {
 		if !all.Has(want) {
 			t.Fatalf("write_all 应传递带上 %d，实际 %b", want, all)
 		}
+	}
+	// 维护全部不再自动包含「报修登记」：创建与编辑 / 处理是相互独立的权限。
+	if all.Has(PermRepairCreate) {
+		t.Fatalf("write_all 不应自动带上 create：%b", all)
 	}
 }
 

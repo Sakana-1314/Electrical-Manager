@@ -2,7 +2,7 @@
 /**
  * 检修作业 · 报修页（桌面端）：只列「我提交的」报修单（全部工单在接单 / 统计页）。
  *
- * - 新建报修需要 repair:write；行点击打开详情，可在弹窗里接单 / 完成 / 验收 / 撤销（按权限）；
+ * - 新建报修需要 repair:create；编辑自己的单据需要 repair:write；行点击打开详情，可在弹窗里接单 / 完成 / 验收 / 撤销（按权限）；
  * - 报修人本人待接单时可在详情里进入「编辑报修」；
  * - 筛选 / 分页 / 列显隐与 URL 同步。
  */
@@ -30,7 +30,7 @@ import {
 } from '@/utils/repair'
 
 const auth = useAuthStore()
-const canWrite = computed(() => auth.can('repair:write'))
+const canCreate = computed(() => auth.can('repair:create'))
 
 const {
   items,
@@ -226,7 +226,7 @@ function rowProps(row: Repair) {
         />
       </template>
       <template #buttons>
-        <n-button v-if="canWrite" type="primary" @click="openCreate">报修登记</n-button>
+        <n-button v-if="canCreate" type="primary" @click="openCreate">报修登记</n-button>
         <n-button @click="resetFilters">重置</n-button>
         <n-button type="primary" @click="query">查询</n-button>
       </template>

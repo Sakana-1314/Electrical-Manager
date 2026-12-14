@@ -59,6 +59,14 @@ const OPTIONS = [
     implies: [],
   },
   {
+    key: 'repair:create',
+    module: 'repair',
+    action: 'create',
+    label: '检修报修登记',
+    bit: 1048576,
+    implies: ['repair:read'],
+  },
+  {
     key: 'repair:write',
     module: 'repair',
     action: 'write',
@@ -107,6 +115,7 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
       '查看',
       '导入',
       '只看自己',
+      '报修登记',
       '编辑自己',
       '查看全部',
       '维护全部',
@@ -115,7 +124,7 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
 
   it('检修作业：维护全部传递带上查看全部 / 编辑自己 / 只看自己', async () => {
     const wrapper = mountMatrix()
-    const writeAll = wrapper.findAll('.matrix-pill')[8]!
+    const writeAll = wrapper.findAll('.matrix-pill')[9]!
     await writeAll.trigger('click')
     expect(lastEmit(wrapper)).toEqual([
       'repair:write_all',
@@ -123,6 +132,13 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
       'repair:write',
       'repair:read',
     ])
+  })
+
+  it('检修作业：报修登记是独立权限，只自动带只看自己', async () => {
+    const wrapper = mountMatrix()
+    const create = wrapper.findAll('.matrix-pill')[6]!
+    await create.trigger('click')
+    expect(lastEmit(wrapper)).toEqual(['repair:create', 'repair:read'])
   })
 
   it('检修作业：取消「只看自己」会一并取消依赖它的范围权限', async () => {
@@ -169,7 +185,7 @@ describe('PermissionMatrix（权限勾选矩阵）', () => {
 
   it('顶部统计已选项数，选中模块显示命中数量', () => {
     const wrapper = mountMatrix(['lite:read', 'lite:write'])
-    expect(wrapper.find('.matrix-summary').text()).toContain('已选 2 / 9 项')
+    expect(wrapper.find('.matrix-summary').text()).toContain('已选 2 / 10 项')
     expect(wrapper.findAll('.matrix-card')[2]!.text()).toContain('2/2')
   })
 })

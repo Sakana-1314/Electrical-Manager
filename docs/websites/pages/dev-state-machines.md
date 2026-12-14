@@ -24,7 +24,7 @@ flowchart LR
 
 | 枚举 | 取值（代码/API 层） | 数据库存储 | 说明 |
 | --- | --- | --- | --- |
-| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read|write`、`ledger:read|write`、`hazard:read|write`、`work:read|write`、`repair:read|write|read_all|write_all` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断；权限目录的 `implies` 声明包含关系（写包含读、`repair:read_all` 包含 `repair:read`、`repair:write_all` 包含 `repair:read_all + repair:write`）；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限 |
+| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read|write`、`ledger:read|write`、`hazard:read|write`、`work:read|write`、`repair:read|create|write|read_all|write_all` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断；权限目录的 `implies` 声明包含关系（写包含读、`repair:read_all` 包含 `repair:read`、`repair:write_all` 包含 `repair:read_all + repair:write`，`repair:create` 只包含 `repair:read`（创建与编辑互不包含））；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限 |
 | `OperationType` | `INBOUND` / `OUTBOUND` | ENUM 同名 | 流水类型 |
 | `SourceType` | `MANUAL` / `MINI_PROGRAM` / `REVERSAL` / `INITIALIZATION` | ENUM 同名 | 来源类型；**无** `PURCHASE_RECEIPT` |
 | `PurchasePlanStatus` | `正常` / `暂不申购` / `已归档` | ENUM `NORMAL` / `DEFERRED` / `ARCHIVED` | DB 存枚举名，API 返回中文值 |
@@ -438,7 +438,7 @@ stateDiagram-v2
 
 | 动作 | 接口 | 权限 | 写入 |
 | --- | --- | --- | --- |
-| 报修登记 | `POST /repairs` | `repair:write` | 任务单号（报修时间 `yyyymmddHHMMSS`，撞号顺延一秒）、报修人姓名 / 部门快照、状态「待接单」 |
+| 报修登记 | `POST /repairs` | `repair:create` | 任务单号（报修时间 `yyyymmddHHMMSS`，撞号顺延一秒）、报修人姓名 / 部门快照、状态「待接单」 |
 | 编辑报修 | `PATCH /repairs/{id}` | 本人 + `repair:write`（仅待接单）或 `repair:write_all` | 报修字段 / 报修图片；检修字段只有 `write_all` 能改 |
 | 接单 | `POST /repairs/{id}/accept` | `repair:write_all` | 状态「维修中」、检修负责人 = 当前用户、接修时间 = 当前时间、检修部门默认当前用户所属组织 |
 | 完成检修 | `POST /repairs/{id}/complete` | `repair:write_all` | 状态「待验收」、处理办法（必填）、完成时间（默认当前）、六项安全确认、完工图片 |

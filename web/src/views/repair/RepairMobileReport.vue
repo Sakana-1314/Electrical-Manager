@@ -2,7 +2,7 @@
 /**
  * 检修作业 · 报修页（移动端）：问卷式报修表单 + 我的报修记录。
  *
- * - 有 repair:write 时直接展示报修问卷（不再需要先点「新建」弹出弹窗）；
+ * - 有 repair:create 时直接展示报修问卷（不再需要先点「新建」弹出弹窗）；编辑本人待接单的记录需要 repair:write；
  * - 下方是「我提交的」报修记录（卡片列表，分页），点击打开详情，可在详情里验收 / 撤销；
  * - 本人待接单的记录可从卡片直接进入编辑（回填到上方问卷）。
  */
@@ -18,7 +18,8 @@ import { formatShanghaiTime } from '@/utils/time'
 import { canEditOwnRepair, repairStatusType } from '@/utils/repair'
 
 const auth = useAuthStore()
-const canWrite = computed(() => auth.can('repair:write'))
+const canCreate = computed(() => auth.can('repair:create'))
+const canEditOwn = computed(() => auth.can('repair:write'))
 
 const questionnaireEl = ref<HTMLElement | null>(null)
 const editing = ref<Repair | null>(null)
@@ -37,7 +38,7 @@ const { items, total, page, pageSize, loading, query, changePage } = usePagedTab
 })
 
 function canEdit(row: Repair): boolean {
-  return canEditOwnRepair(row, auth.user?.id, canWrite.value)
+  return canEditOwnRepair(row, auth.user?.id, canEditOwn.value)
 }
 
 function startEdit(row: Repair): void {
@@ -68,14 +69,15 @@ function onHandleEdit(row: Repair): void {
   <div class="page repair-mobile">
     <div ref="questionnaireEl">
       <RepairQuestionnaire
-        v-if="canWrite"
+        v-if="canCreate || editing"
         :repair="editing"
         @saved="onSaved"
         @cancel-edit="cancelEdit"
       />
       <n-card v-else class="data-card" :bordered="false">
         <div class="repair-mobile-empty">
-          当前账号没有报修登记权限；如需报修，请联系管理员开通「编辑自己」或「维护全部」权限。
+          当前账号没有报修登记权限；如需报修，请联系管理员开通「报修登记」权限。
+          <template v-if="canEditOwn">已有报修可在下方记录里编辑。</template>
         </div>
       </n-card>
     </div>

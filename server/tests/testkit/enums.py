@@ -26,6 +26,7 @@ PERMISSION_BITS: dict[str, int] = {
     "repair:write": 1 << 17,
     "repair:read_all": 1 << 18,
     "repair:write_all": 1 << 19,
+    "repair:create": 1 << 20,
 }
 
 # 权限包含关系（与后端 PermissionCatalog 的 implies 一致）：写包含读、全局包含自己。
@@ -37,6 +38,7 @@ _PERMISSION_IMPLIES: dict[str, tuple[str, ...]] = {
     "ledger:write": ("ledger:read",),
     "hazard:write": ("hazard:read",),
     "work:write": ("work:read",),
+    "repair:create": ("repair:read",),
     "repair:write": ("repair:read",),
     "repair:read_all": ("repair:read",),
     "repair:write_all": ("repair:read_all", "repair:write"),

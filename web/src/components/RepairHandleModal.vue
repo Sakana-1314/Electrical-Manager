@@ -2,7 +2,7 @@
 /**
  * 检修任务单详情 / 处理弹窗：报修页、接单页、统计页共用。
  *
- * - 待接单：write_all 可接单；报修人本人可编辑 / 撤销自己的报修；
+ * - 待接单：write_all 可接单；报修人本人（repair:write）可编辑 / 撤销自己的报修；
  * - 维修中：write_all 填写检修信息并完成（处理办法必填）；
  * - 待验收：报修人本人（或有 write_all）填写验收结果并关闭；其余角色只读；
  * - 已关闭 / 已取消：全量只读，便于统计页看历史单据。
@@ -53,19 +53,19 @@ const completionImages = ref<FileObject[]>([])
 const completionImagesUploading = ref(false)
 
 const canWriteAll = computed(() => auth.can('repair:write_all'))
-const canWrite = computed(() => auth.can('repair:write'))
+const canEdit = computed(() => auth.can('repair:write'))
 const isOwner = computed(() => Boolean(repair.value && repair.value.reporter_id === auth.user?.id))
 const status = computed(() => repair.value?.status ?? '')
 
 const canAccept = computed(() => canWriteAll.value && status.value === '待接单')
 const canComplete = computed(() => canWriteAll.value && status.value === '维修中')
 const canVerify = computed(
-  () => (isOwner.value || canWriteAll.value) && canWrite.value && status.value === '待验收',
+  () => (isOwner.value || canWriteAll.value) && canEdit.value && status.value === '待验收',
 )
 const canCancel = computed(
-  () => ((isOwner.value && canWrite.value) || canWriteAll.value) && status.value === '待接单',
+  () => ((isOwner.value && canEdit.value) || canWriteAll.value) && status.value === '待接单',
 )
-const canEditReport = computed(() => isOwner.value && canWrite.value && status.value === '待接单')
+const canEditReport = computed(() => isOwner.value && canEdit.value && status.value === '待接单')
 
 const acceptForm = reactive({
   maintenanceDepartment: '',

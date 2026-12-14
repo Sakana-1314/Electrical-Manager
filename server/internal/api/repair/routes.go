@@ -1,8 +1,9 @@
 // Package repair 是检修作业接口：报修登记、接单 / 完成 / 验收、全部工单列表与统计。
 //
-// 权限（4 个权限位）：
-//   - repair:read：查看自己提交的报修；repair:write：报修登记、编辑 / 撤销自己的报修；
-//   - repair:read_all：查看全部报修与统计；repair:write_all：接单、处理、验收与编辑全部报修。
+// 权限（5 个权限位）：
+//   - repair:read：查看自己提交的报修；repair:create：报修登记；
+//   - repair:write：编辑 / 撤销 / 验收自己的报修；repair:read_all：查看全部报修与统计；
+//   - repair:write_all：接单、处理、验收与编辑全部报修。
 //
 // 「自己 / 全局」的判定在 service 层统一做（Actor.All），接口层只挂最小依赖。
 package repair
@@ -22,12 +23,12 @@ func Register(r *web.Router) {
 	g.GET("/repairs", listRepairs, auth.RepairReader)
 	g.GET("/repairs/stats", repairStats, auth.RepairReaderAll)
 	g.GET("/repairs/{repair_id}", getRepair, auth.RepairReader)
-	g.POST("/repairs", createRepair, auth.RepairWriter)
-	g.PATCH("/repairs/{repair_id}", updateRepair, auth.RepairWriter)
+	g.POST("/repairs", createRepair, auth.RepairCreator)
+	g.PATCH("/repairs/{repair_id}", updateRepair, auth.RepairEditor)
 	g.POST("/repairs/{repair_id}/accept", acceptRepair, auth.RepairWriterAll)
 	g.POST("/repairs/{repair_id}/complete", completeRepair, auth.RepairWriterAll)
-	g.POST("/repairs/{repair_id}/verify", verifyRepair, auth.RepairWriter)
-	g.POST("/repairs/{repair_id}/cancel", cancelRepair, auth.RepairWriter)
+	g.POST("/repairs/{repair_id}/verify", verifyRepair, auth.RepairEditor)
+	g.POST("/repairs/{repair_id}/cancel", cancelRepair, auth.RepairEditor)
 }
 
 // actorOf 组装当前操作者：用户 id / 姓名 / 所属组织 + 是否覆盖全部工单。
@@ -35,7 +36,10 @@ func actorOf(c *web.Ctx) svc.Actor {
 	u := auth.User(c)
 	actor := svc.Actor{
 		ID: u.ID, Name: u.DisplayName, OrgID: u.OrganizationID,
-		All: auth.HasPermissionIn(c, domain.PermRepairReadAll, domain.PermRepairWriteAll),
+		All:       auth.HasPermissionIn(c, domain.PermRepairReadAll, domain.PermRepairWriteAll),
+		CanCreate: auth.HasPermission(c, domain.PermRepairCreate),
+		CanEdit:   auth.HasPermission(c, domain.PermRepairWrite),
+		CanHandle: auth.HasPermission(c, domain.PermRepairWriteAll),
 	}
 	if org, err := organization.Get(c.DB, u.OrganizationID); err == nil && org != nil {
 		actor.OrgName = org.Name

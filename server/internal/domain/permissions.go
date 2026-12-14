@@ -27,11 +27,13 @@ const (
 	PermLiteRead       Permission = 1 << 13 // 二级库 Lite 查看
 	PermLiteWrite      Permission = 1 << 14 // 二级库 Lite 导入
 	PermHuaxingWrite   Permission = 1 << 15 // 华星总库存导入
-	// 检修作业：范围（自己 / 全局）× 动作（只读 / 可编辑）拆成 4 位。
+	// 检修作业：范围（自己 / 全局）× 动作（创建 / 编辑 / 只读）拆成 5 位；
+	// 「报修登记」与「编辑自己的报修」是两个独立权限位。
 	PermRepairRead     Permission = 1 << 16 // 检修作业：查看自己提交的报修
-	PermRepairWrite    Permission = 1 << 17 // 检修作业：报修登记、编辑 / 撤销自己提交的报修
+	PermRepairWrite    Permission = 1 << 17 // 检修作业：编辑 / 撤销 / 验收自己提交的报修
 	PermRepairReadAll  Permission = 1 << 18 // 检修作业：查看全部报修与统计
 	PermRepairWriteAll Permission = 1 << 19 // 检修作业：接单、处理、验收与编辑全部报修
+	PermRepairCreate   Permission = 1 << 20 // 检修作业：报修登记（创建自己的报修单）
 )
 
 // AllPermissions 全部权限位（系统管理 + 各功能读写；不包含退役的位 6）。
@@ -39,7 +41,7 @@ const AllPermissions = PermSystemAdmin | PermWarehouseRead | PermWarehouseWrite 
 	PermPurchaseRead | PermPurchaseWrite | PermHuaxingRead | PermHuaxingWrite |
 	PermLedgerRead | PermLedgerWrite | PermHazardRead | PermHazardWrite |
 	PermWorkRead | PermWorkWrite | PermLiteRead | PermLiteWrite |
-	PermRepairRead | PermRepairWrite | PermRepairReadAll | PermRepairWriteAll
+	PermRepairRead | PermRepairWrite | PermRepairReadAll | PermRepairWriteAll | PermRepairCreate
 
 // DefaultRegistrationPermissions 默认用户权限（可在高级设置里改）：
 // 二级库 Lite 只读 + 申购只读（含物料编码库）+ 华星总库存只读。
@@ -76,7 +78,8 @@ var PermissionCatalog = []PermissionDef{
 	{"work:read", "work", "read", "工作管理查看", PermWorkRead, nil},
 	{"work:write", "work", "write", "工作管理编辑", PermWorkWrite, []string{"work:read"}},
 	{"repair:read", "repair", "read", "检修作业：查看自己提交的报修", PermRepairRead, nil},
-	{"repair:write", "repair", "write", "检修作业：报修登记、编辑 / 撤销自己的报修", PermRepairWrite, []string{"repair:read"}},
+	{"repair:create", "repair", "create", "检修作业：报修登记（创建自己的报修单）", PermRepairCreate, []string{"repair:read"}},
+	{"repair:write", "repair", "write", "检修作业：编辑 / 撤销 / 验收自己的报修", PermRepairWrite, []string{"repair:read"}},
 	{"repair:read_all", "repair", "read_all", "检修作业：查看全部报修与统计", PermRepairReadAll, []string{"repair:read"}},
 	{"repair:write_all", "repair", "write_all", "检修作业：接单、处理、验收与编辑全部报修", PermRepairWriteAll, []string{"repair:read_all", "repair:write"}},
 }
