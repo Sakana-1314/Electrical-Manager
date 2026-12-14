@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import io
 import random
+import re
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
@@ -167,11 +168,18 @@ async def test_uploaded_image_is_reencoded_as_png(client: AsyncClient) -> None:
     assert downloaded.content.startswith(b"\x89PNG\r\n\x1a\n")
     expected_cache = "public, max-age=31536000, s-maxage=31536000, immutable"
     assert downloaded.headers["cache-control"] == expected_cache
+    # 内联返回并按服务端北京时间生成文件名：electrical_<yyyymmddhhmm>.<原文件名后缀>。
+    disposition = downloaded.headers["content-disposition"]
+    match = re.fullmatch(r'inline; filename="electrical_(\d{12})\.jpg"', disposition)
+    assert match, disposition
+    generated_at = datetime.strptime(match.group(1), "%Y%m%d%H%M").replace(tzinfo=SHANGHAI)
+    assert abs(datetime.now(SHANGHAI) - generated_at) < timedelta(minutes=5)
     revalidated = await client.get(
         image_url, headers={"If-None-Match": downloaded.headers["etag"]}
     )
     assert revalidated.status_code == 304
     assert revalidated.content == b""
+    assert revalidated.headers["content-disposition"].startswith('inline; filename="electrical_')
 
     preview = await client.get(image_url, params={"size": 16})
     assert preview.status_code == 200

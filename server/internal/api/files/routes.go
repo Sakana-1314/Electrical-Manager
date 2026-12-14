@@ -10,12 +10,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"path"
+	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/attachment"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
@@ -214,6 +218,23 @@ func restoreAttachment(c *web.Ctx) error {
 	return c.OK(file.AttachmentRead(item, refs, file.FileExists(fileID)))
 }
 
+// imageDownloadPrefix 图片内联响应的文件名前缀：另存为时得到可按时间排序、互不覆盖的名字。
+const imageDownloadPrefix = "electrical_"
+
+// downloadExtPattern 下载名只接受原文件名的简单后缀（字母数字），防止引号、路径分隔符等
+// 特殊字符进入 Content-Disposition。
+var downloadExtPattern = regexp.MustCompile(`^[a-z0-9]{1,10}$`)
+
+// imageDownloadName 生成图片读取接口的下载文件名：electrical_<北京时间 yyyymmddhhmm>.<后缀>。
+// 后缀取原文件名并统一小写；原文件名没有后缀或后缀含特殊字符时回落到 PNG（磁盘上统一存 PNG）。
+func imageDownloadName(item *model.FileObject, now time.Time) string {
+	ext := strings.ToLower(strings.TrimPrefix(path.Ext(item.OriginalName), "."))
+	if !downloadExtPattern.MatchString(ext) {
+		ext = "png"
+	}
+	return imageDownloadPrefix + now.In(common.Shanghai).Format("200601021504") + "." + ext
+}
+
 // readImage 图片匿名读取是刻意设计：前端 <img>/小程序 image 直接加载，无法携带 Authorization 头。
 // 安全性依赖 file_id 为 UUIDv7（不可猜解）+ 仅返回系统上传的图片。待删除（保留期内）的图片同样可读。
 func readImage(c *web.Ctx) error {
@@ -249,8 +270,8 @@ func readImage(c *web.Ctx) error {
 		}
 		return c.Bytes(200, file.PreviewMimeType, data, headers)
 	}
-	// FileResponse(path, media_type, filename=f"{id}.png", content_disposition_type="inline")
-	headers["Content-Disposition"] = web.ContentDisposition("inline", item.ID+".png")
+	// 原图内联返回（不让浏览器直接下载），文件名按服务端北京时间生成，另存为时便于排序与区分。
+	headers["Content-Disposition"] = web.ContentDisposition("inline", imageDownloadName(item, time.Now()))
 	if st, err := os.Stat(path); err == nil {
 		etag := starletteETag(st)
 		headers["ETag"] = etag
