@@ -57,7 +57,7 @@
           <view class="meta-value">{{item.leader_label || i18n.repairWaitingAccept}}</view>
         </view>
         <view
-          wx:if="{{canWrite && item.status === '待接单'}}"
+          wx:if="{{canEdit && item.status === '待接单'}}"
           class="edit-action"
           data-id="{{item.id}}"
           catch:tap="goEdit"
@@ -73,7 +73,7 @@
   <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
 
   <t-fab
-    wx:if="{{canWrite}}"
+    wx:if="{{canCreate}}"
     icon="add"
     text="{{i18n.repairCreateAction}}"
     bind:click="goCreate"

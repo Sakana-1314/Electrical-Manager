@@ -60,7 +60,12 @@ function canWriteWorkTasks() {
   return hasPermission('work:write');
 }
 
-/** 检修作业：报修登记 / 编辑 / 撤销自己的报修。 */
+/** 检修作业：报修登记（创建自己的报修单）。 */
+function canCreateRepairs() {
+  return hasPermission('repair:create');
+}
+
+/** 检修作业：编辑 / 撤销 / 验收自己的报修。 */
 function canWriteRepairs() {
   return hasPermission('repair:write');
 }
@@ -106,6 +111,7 @@ module.exports = {
   canManageStock,
   canWriteHazards,
   canWriteWorkTasks,
+  canCreateRepairs,
   canWriteRepairs,
   canReadAllRepairs,
   canWriteAllRepairs,

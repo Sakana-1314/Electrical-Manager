@@ -2585,7 +2585,7 @@ export interface paths {
         put?: never;
         /**
          * 报修登记
-         * @description 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:write。
+         * @description 报修人取当前登录用户；任务单号按报修时间生成；需要 repair:create。
          */
         post: operations["create_repair_api_v1_repairs_post"];
         delete?: never;

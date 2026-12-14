@@ -4,7 +4,7 @@
 
 ## 权限位与功能可见性
 
-功能入口与写操作只看账号的权限位（`utils/features.js`，登录会话返回的 `permissions`）：入口按对应模块的 `:read` 位显示，写操作（出库、隐患登记 / 整改）按 `:write` 位显示；二级库 Pro（`warehouse:*`）与二级库 Lite（`lite:*`）是两套独立权限。检修作业按「自己 / 全部 × 只读 / 可编辑」四档权限：`repair:read` 显示「报修」入口、`repair:write` 可登记 / 编辑 / 撤销自己的报修、`repair:read_all` 显示「接单」与「统计」入口、`repair:write_all` 可接单 / 完成检修；小程序**直接复用网页端同款接口**（`/repairs*`、`/organizations`、`/files/images`），小程序与网页端共用同一枚登录令牌（`access_token`），按用户权限位鉴权，不维护第二套接口。**同时持有两套权限时，首页「二级库 Pro」与「二级库 Lite」两个入口都展示**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`resolveInventorySource`），页面标题分别是「二级库 Pro」/「二级库 Lite」；没带 `source` 的旧分享链接按权限兜底（有 Pro 用 Pro）。**出入库记录**（`packages/warehouse` 的 records 页）是 Pro 能力，入口在 Pro 库存页顶部操作条（个人信息页不再提供）；**扫码入库**入口在二级库管理（`packages/warehouse` 的 stock-materials 页，持 `warehouse:write` 可见），不在库存页重复放；Pro 列表卡左上角显示该物资的**首次入库时间**（`first_inbound_at`，最早一笔入库流水、排除冲销来源，无入库流水时不显示）。首页「扫一扫」例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。权限位只做前端入口拦截，后端数据接口按同一权限位鉴权。
+功能入口与写操作只看账号的权限位（`utils/features.js`，登录会话返回的 `permissions`）：入口按对应模块的 `:read` 位显示，写操作（出库、隐患登记 / 整改）按 `:write` 位显示；二级库 Pro（`warehouse:*`）与二级库 Lite（`lite:*`）是两套独立权限。检修作业按「自己 / 全部 × 只读 / 可编辑」四档权限：`repair:read` 显示「报修」入口、`repair:create` 可登记报修、`repair:write` 可编辑 / 撤销 / 验收自己的报修、`repair:read_all` 显示「接单」与「统计」入口、`repair:write_all` 可接单 / 完成检修；小程序**直接复用网页端同款接口**（`/repairs*`、`/organizations`、`/files/images`），小程序与网页端共用同一枚登录令牌（`access_token`），按用户权限位鉴权，不维护第二套接口。**同时持有两套权限时，首页「二级库 Pro」与「二级库 Lite」两个入口都展示**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`resolveInventorySource`），页面标题分别是「二级库 Pro」/「二级库 Lite」；没带 `source` 的旧分享链接按权限兜底（有 Pro 用 Pro）。**出入库记录**（`packages/warehouse` 的 records 页）是 Pro 能力，入口在 Pro 库存页顶部操作条（个人信息页不再提供）；**扫码入库**入口在二级库管理（`packages/warehouse` 的 stock-materials 页，持 `warehouse:write` 可见），不在库存页重复放；Pro 列表卡左上角显示该物资的**首次入库时间**（`first_inbound_at`，最早一笔入库流水、排除冲销来源，无入库流水时不显示）。首页「扫一扫」例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。权限位只做前端入口拦截，后端数据接口按同一权限位鉴权。
 
 ## 本地运行
 
@@ -122,7 +122,7 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 首页「报修 / 接单 / 统计」三个入口对应网页端同一组页面，权限位与网页端一致：
 
-- **报修**（`repair:read`，登记需 `repair:write`）：列表固定传 `mine=true`，只看自己提交的单（read_all 账号也一样），按报修时间倒序，可按状态 / 报修车间 / 报修日期筛选；报修登记与编辑复用 `/repairs`，报修单位默认当前用户所属组织（组织列表来自 `/organizations`），报修图片最多 9 张。
+- **报修**（`repair:read`，登记需 `repair:create`，编辑需 `repair:write`）：列表固定传 `mine=true`，只看自己提交的单（read_all 账号也一样），按报修时间倒序，可按状态 / 报修车间 / 报修日期筛选；报修登记与编辑复用 `/repairs`，报修单位默认当前用户所属组织（组织列表来自 `/organizations`），报修图片最多 9 张。
 - **接单**（`repair:read_all`，接单 / 完成需 `repair:write_all`）：默认只看「待接单」、按报修时间正序（最早报修优先）；持 `repair:write_all` 可在卡片上直接接单，或在详情里填检修部门 / 车间 / 电话后接单；「维修中」的单据从详情进入「完成检修」页（处理办法必填、6 项安全确认、完工图片）。
 - **统计**（`repair:read_all`）：顶部 5 个概览（待接单 / 维修中 / 待验收 / 本月报修 / 本月关闭），下方是全部任务单明细；点击前三个状态卡片会把列表筛到对应状态。
 - **详情 / 验收 / 撤销**：报修人本人可在「待接单」时编辑或撤销自己的报修（撤销原因必填）；报修人（或 `repair:write_all`）在「待验收」填写验收结果后关闭工单；已关闭 / 已取消的历史单据保持只读。

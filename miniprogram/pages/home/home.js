@@ -194,7 +194,7 @@ Page({
     wx.navigateTo({ url: '/packages/work/pages/work-tasks/work-tasks' });
   },
 
-  /** 检修作业 · 报修：登记报修与查看我的报修（repair:read / repair:write）。 */
+  /** 检修作业 · 报修：查看我的报修；登记看 repair:create、编辑看 repair:write。 */
   openRepairReport() {
     wx.navigateTo({ url: '/packages/repair/pages/repair-report/repair-report' });
   },

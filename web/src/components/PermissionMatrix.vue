@@ -51,6 +51,7 @@ const MODULE_HINTS: Record<string, string> = {
 function actionLabel(item: PermissionRead): string {
   if (item.module === 'repair') {
     if (item.action === 'read') return '只看自己'
+    if (item.action === 'create') return '报修登记'
     if (item.action === 'write') return '编辑自己'
     if (item.action === 'read_all') return '查看全部'
     if (item.action === 'write_all') return '维护全部'

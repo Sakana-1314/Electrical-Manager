@@ -104,6 +104,7 @@ const appGlobalData = {
         'hazard:write',
         'work:read',
         'repair:read',
+        'repair:create',
         'repair:write',
         'repair:read_all',
         'repair:write_all',
@@ -128,6 +129,7 @@ const appGlobalData = {
       'hazard:write',
       'work:read',
       'repair:read',
+      'repair:create',
       'repair:write',
       'repair:read_all',
       'repair:write_all',
@@ -604,7 +606,8 @@ async function run() {
   assert(page.data.filters.reportedDate.from === '2026-09-01', 'shared repair date from applied');
   assert(page.data.filters.reportedDate.to === '2026-09-30', 'shared repair date to applied');
   assert(page.data.keyword === '电极', 'shared repair keyword applied');
-  assert(page.data.canWrite === true, 'repair:write must show the create action');
+  assert(page.data.canCreate === true, 'repair:create must show the create action');
+  assert(page.data.canEdit === true, 'repair:write must show the edit action');
   const repairRequest = requests.find((item) => item.url === '/repairs');
   assert(repairRequest, 'repairs request missing');
   assert(repairRequest.data.mine === true, 'report list must only show my repairs');

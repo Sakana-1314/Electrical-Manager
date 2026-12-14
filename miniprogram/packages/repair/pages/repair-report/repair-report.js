@@ -3,7 +3,7 @@ const { request, requestCached } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
-const { canWriteRepairs } = require('../../../../utils/features');
+const { canCreateRepairs, canWriteRepairs } = require('../../../../utils/features');
 const { STATUSES, decorateRepair, statusLabel } = require('../../../../utils/repair');
 const {
   buildFilterQuery,
@@ -47,7 +47,8 @@ Page({
     loadingMore: false,
     backTopVisible: false,
     resultCount: '',
-    canWrite: false,
+    canCreate: false,
+    canEdit: false,
     i18n: getMessages(),
   },
 
@@ -71,7 +72,7 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
-      this.setData({ canWrite: canWriteRepairs() });
+      this.setData({ canCreate: canCreateRepairs(), canEdit: canWriteRepairs() });
       await this.loadOrganizations(shared);
       this.applyShared(shared);
       await this.loadRepairs(true);

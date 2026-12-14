@@ -28,7 +28,7 @@ export interface RepairListQuery extends PagedQueryParams {
 
 /**
  * 检修作业接口：列表 / 详情对「自己」开放（read），全局范围由 repair:read_all 控制；
- * 报修登记与编辑需要 repair:write，接单 / 完成需要 repair:write_all。
+ * 报修登记需要 repair:create，编辑 / 撤销 / 验收自己的报修需要 repair:write，接单 / 完成需要 repair:write_all。
  */
 export const repairApi = {
   list: (params?: RepairListQuery) =>

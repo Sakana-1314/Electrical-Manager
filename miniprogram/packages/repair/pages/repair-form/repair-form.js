@@ -2,7 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request, uploadImage, requestCached } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
-const { canWriteRepairs } = require('../../../../utils/features');
+const { canCreateRepairs, canWriteRepairs } = require('../../../../utils/features');
 const {
   decorateImage,
   nowParts,
@@ -62,10 +62,11 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
-      const canWrite = canWriteRepairs();
+      // 新建报修看 repair:create，编辑已有报修看 repair:write（两者是独立权限）。
+      const canWrite = repairId ? canWriteRepairs() : canCreateRepairs();
       this.setData({ canWrite });
       if (!canWrite) {
-        // 无写权限直接退回详情（入口本身也按写权限展示，这里兜底深链）。
+        // 无对应权限直接退回详情（入口本身也按权限展示，这里兜底深链）。
         this.setData({ loading: false });
         if (repairId) {
           wx.redirectTo({ url: `/packages/repair/pages/repair-detail/repair-detail?id=${repairId}` });

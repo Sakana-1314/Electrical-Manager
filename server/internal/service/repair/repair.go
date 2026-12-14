@@ -1,8 +1,8 @@
 // Package repair 是检修作业：日常检修记录台账（报修 → 接单 → 完成 → 验收）。
 //
 // 规则要点：
-//   - 报修登记对所有持 repair:write 的用户开放；报修人只能看 / 改 / 撤销自己提交的单（repair:read / write），
-//     repair:read_all / write_all 才覆盖全部工单与统计；
+//   - 报修登记需要 repair:create；报修人只能看 / 改 / 撤销 / 验收自己提交的单（repair:read / write），
+//     repair:read_all / write_all 才覆盖全部工单与统计；创建与编辑是相互独立的权限位；
 //   - 任务单号 = 报修时间 yyyymmddHHMMSS（上海时区），唯一，撞号时顺延一秒重试；
 //   - 报修单位是组织架构节点 + 名称快照，报修 / 检修 / 验收人员都存姓名快照（用户删除后历史台账不变）；
 //   - 状态机：待接单 →（接单）维修中 →（完成）待验收 →（报修人验收）已关闭；待接单可直接撤销；
@@ -28,14 +28,20 @@ const (
 	tableCompletionImage = "repair_completion_image"
 )
 
-// Actor 是当前操作者：报修 / 接单 / 验收都按它判断归属；
-// All=true 表示持有 repair:read_all / write_all（可覆盖全部工单）。
+// Actor 是当前操作者：报修 / 接单 / 验收都按它判断归属。
+//   - All：持有 repair:read_all / write_all，可看全部工单；
+//   - CanCreate：持有 repair:create，可报修登记；
+//   - CanEdit：持有 repair:write，可编辑 / 撤销 / 验收自己提交的单；
+//   - CanHandle：持有 repair:write_all，可接单 / 完成 / 编辑 / 验收全部工单。
 type Actor struct {
-	ID      int64
-	Name    string
-	OrgID   int64
-	OrgName string
-	All     bool
+	ID        int64
+	Name      string
+	OrgID     int64
+	OrgName   string
+	All       bool
+	CanCreate bool
+	CanEdit   bool
+	CanHandle bool
 }
 
 // 关键字搜索覆盖任务单号、子项、设备、故障描述、报修 / 检修人员与部门。
@@ -357,6 +363,9 @@ func createOnce(s *db.Session, item *model.RepairOrder, reportFiles []model.File
 
 // Create 报修登记：报修人取当前登录用户，状态从「待接单」开始。
 func Create(s *db.Session, data schema.RepairCreate, actor Actor) (schema.RepairRead, error) {
+	if !actor.CanCreate {
+		return schema.RepairRead{}, forbidden()
+	}
 	org, err := resolveOrganization(s, data.OrganizationID, actor)
 	if err != nil {
 		return schema.RepairRead{}, err
@@ -434,13 +443,14 @@ func Update(s *db.Session, id int64, data schema.RepairUpdate, actor Actor) (sch
 		return schema.RepairRead{}, err
 	}
 	isOwner := item.ReporterID != nil && *item.ReporterID == actor.ID
-	if !actor.All && !isOwner {
+	// repair:write_all 可编辑任意单据；否则必须是本人 + repair:write。
+	if !actor.CanHandle && !(isOwner && actor.CanEdit) {
 		return schema.RepairRead{}, forbidden()
 	}
 	if !activeStatus(item.Status) {
 		return schema.RepairRead{}, apperr.InvalidTransition(domain.RepairStatus.FromDB(item.Status), "edit")
 	}
-	if !actor.All {
+	if !actor.CanHandle {
 		// 报修人只能在待接单时改报修字段。
 		if item.Status != domain.RepairStatus.ToDB(domain.RepairStatusPending) {
 			return schema.RepairRead{}, apperr.InvalidTransition(domain.RepairStatus.FromDB(item.Status), "edit")
@@ -582,6 +592,9 @@ func updateOrder(s *db.Session, item *model.RepairOrder) error {
 
 // Accept 接单：待接单 → 维修中，检修负责人 = 当前用户，接修时间 = 当前时间。
 func Accept(s *db.Session, id int64, data schema.RepairAcceptRequest, actor Actor) (schema.RepairRead, error) {
+	if !actor.CanHandle {
+		return schema.RepairRead{}, forbidden()
+	}
 	item, err := Get(s, id)
 	if err != nil {
 		return schema.RepairRead{}, err
@@ -624,6 +637,9 @@ func Accept(s *db.Session, id int64, data schema.RepairAcceptRequest, actor Acto
 
 // Complete 完成检修：维修中 → 待验收，处理办法必填，完成时间默认当前。
 func Complete(s *db.Session, id int64, data schema.RepairCompleteRequest, actor Actor) (schema.RepairRead, error) {
+	if !actor.CanHandle {
+		return schema.RepairRead{}, forbidden()
+	}
 	item, err := Get(s, id)
 	if err != nil {
 		return schema.RepairRead{}, err
@@ -710,7 +726,8 @@ func Verify(s *db.Session, id int64, data schema.RepairVerifyRequest, actor Acto
 	if item == nil {
 		return schema.RepairRead{}, apperr.NotFound("报修单")
 	}
-	if !canView(item, actor) {
+	isOwner := item.ReporterID != nil && *item.ReporterID == actor.ID
+	if !actor.CanHandle && !(isOwner && actor.CanEdit) {
 		return schema.RepairRead{}, forbidden()
 	}
 	if err := apperr.ValidateVersion(&data.Version, item.Version); err != nil {
@@ -752,7 +769,8 @@ func Cancel(s *db.Session, id int64, data schema.RepairCancelRequest, actor Acto
 	if item == nil {
 		return schema.RepairRead{}, apperr.NotFound("报修单")
 	}
-	if !canView(item, actor) {
+	isOwner := item.ReporterID != nil && *item.ReporterID == actor.ID
+	if !actor.CanHandle && !(isOwner && actor.CanEdit) {
 		return schema.RepairRead{}, forbidden()
 	}
 	if err := apperr.ValidateVersion(&data.Version, item.Version); err != nil {

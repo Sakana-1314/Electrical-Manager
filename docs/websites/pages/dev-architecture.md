@@ -126,7 +126,7 @@ web/src/
 | `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 标签 / 数量（合并单位展示）/ 用途 / 备注 / 图片）、关键字与标签多选筛选（命中选中标签及其全部子孙标签）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注与图片、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
-| `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗，整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
+| `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗（登记需 `repair:create`），整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
 | `/repairs/accept` | `repair-accept` | `views/repair/RepairAcceptView.vue` | `repair:read_all` | 检修作业 · 接单：全部待接单 / 维修中 / 待验收队列（默认待接单、报修时间正序）；`repair:write_all` 可行内接单并在详情里完成检修 |
 | `/repairs/stats` | `repair-stats` | `views/repair/RepairStatsView.vue` | `repair:read_all` | 检修作业 · 统计：待接单 / 维修中 / 待验收 / 本月报修 / 本月关闭概览 + 《日常检修记录台账》全量明细（模板列逐列对应 + 报修 / 完工图片，列显隐、日期 / 单位 / 状态 / 关键字筛选、行点击只读详情） |
 | `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
@@ -1348,6 +1348,9 @@ flowchart TD
     B -- "有" --> C["报修：我的报修列表 + 报修登记 / 编辑"]
     B -- "同时有 repair:read_all" --> D["接单：默认待接单、报修时间正序"]
     B -- "同时有 repair:read_all" --> E["统计：5 个概览 + 全量明细"]
+    C --> C1{"repair:create"}
+    C1 -- "有" --> C2["报修登记（新建）"]
+    C1 -- "无" --> C3["只看列表"]
     C --> F["详情：报修信息 / 报修图片"]
     D --> G{"repair:write_all"}
     G -- "有" --> H["行内接单 / 详情接单 / 完成检修"]
@@ -1355,11 +1358,11 @@ flowchart TD
     F --> J["报修人（或 write_all）在待验收时填写验收结果"]
 ```
 
-- 分包 `packages/repair` 六个页面：报修（`repair-report`）、接单（`repair-accept`）、统计（`repair-stats`）、详情（`repair-detail`）、报修登记 / 编辑（`repair-form`）、完成检修（`repair-complete`）。首页三个入口按权限位显示：`repair:read` 显示报修，`repair:read_all` 额外显示接单与统计。报修列表固定传 `mine=true`（只看自己提交的单，read_all 账号也一样），全部工单在接单 / 统计页。
+- 分包 `packages/repair` 六个页面：报修（`repair-report`）、接单（`repair-accept`）、统计（`repair-stats`）、详情（`repair-detail`）、报修登记 / 编辑（`repair-form`）、完成检修（`repair-complete`）。报修登记（新建）按 `repair:create` 展示入口，编辑已有报修按 `repair:write`。首页三个入口按权限位显示：`repair:read` 显示报修，`repair:read_all` 额外显示接单与统计。报修列表固定传 `mine=true`（只看自己提交的单，read_all 账号也一样），全部工单在接单 / 统计页。
 - **直接复用网页端同款接口**，不新增小程序专用端点：列表 / 登记 / 编辑 / 接单 / 完成 / 验收 / 撤销 / 统计走 `/repairs*`，报修单位候选走 `/organizations`，报修 / 完工图片上传走 `/files/images`（`uploadImage` 的 `file` 字段）。小程序与网页端共用登录响应里的同一枚 `management_access` 访问令牌（同一用户、同一权限位、静默重登时一起刷新），权限只看用户权限位；后端仍只有一套检修作业接口与 SQL。
 - 状态流转与并发：待接单 →（接单）维修中 →（完成）待验收 →（报修人验收）已关闭，待接单可撤销；所有流转带 `version` 乐观锁，冲突提示刷新后重试。报修时间 / 完成时间 / 验收时间默认当前，提交时转成带时区 ISO（后端按 UTC 落库、按上海时区统计自然月）。
 - 接单队列默认 `status=待接单`、`sort_asc=true`（最早报修优先）；持 `repair:write_all` 可在列表卡上直接接单（检修部门由后端落到当前用户所属组织），也可在详情弹层填写检修部门 / 车间 / 电话后接单。完成检修页处理办法必填，安全确认 6 项与完工图片随 `completion_image_ids` 提交。
-- 权限位：`repair:read` / `repair:write` 管自己的报修，`repair:read_all` / `repair:write_all` 覆盖全部工单；小程序端 `utils/features.js` 的入口表用 `repairReport: 'repair:read'`、`repairAccept/repairStats: 'repair:read_all'`，深链进入无 `read_all` 的接单 / 统计页时给出无权限提示。
+- 权限位：`repair:read` 看自己的报修、`repair:create` 报修登记、`repair:write` 编辑 / 撤销 / 验收自己的报修；`repair:read_all` / `repair:write_all` 覆盖全部工单（创建与编辑互相独立）；小程序端 `utils/features.js` 的入口表用 `repairReport: 'repair:read'`、`repairAccept/repairStats: 'repair:read_all'`，深链进入无 `read_all` 的接单 / 统计页时给出无权限提示。
 - 列表与详情都支持分享（分享链接带搜索词与状态 / 车间 / 日期筛选）；未注册用户经 `redirect` 绑定后回到同一份结果。
 
 ### 弱网自动重试与鉴权失效的静默重登（`utils/request.js`）

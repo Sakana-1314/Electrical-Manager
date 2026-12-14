@@ -949,7 +949,7 @@ flowchart LR
 
 | `username` | `display_name` | 权限位（十进制） | `api_token_hash` |
 | --- | --- | --- | --- |
-| `admin` | 系统管理员 | 1048511（系统管理 + 全部功能读写，含检修作业四个权限位） | `sha256(gen_random_uuid())` |
+| `admin` | 系统管理员 | 2097087（系统管理 + 全部功能读写，含检修作业五个权限位） | `sha256(gen_random_uuid())` |
 | `warehouse` | 仓库管理员 | 57382（标准 / 二级库 Lite 读写 + 华星总库存查看与导入） | `sha256(gen_random_uuid())` |
 | `purchase` | 申购管理员 | 24（申购读写） | `sha256(gen_random_uuid())` |
 | `hazard` | 隐患管理员 | 1536（隐患读写） | `sha256(gen_random_uuid())` |
