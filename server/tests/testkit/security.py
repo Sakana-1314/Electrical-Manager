@@ -51,7 +51,8 @@ def create_access_token(user_id: int) -> str:
 
 
 def create_mini_program_access_token(user_id: int) -> str:
-    return _token(user_id, "mini_program", settings.ACCESS_TOKEN_MINUTES)
+    """小程序访问令牌：与网页端统一为 management_access，权限只看用户权限位。"""
+    return create_access_token(user_id)
 
 
 def create_mini_program_registration_token(app_id: str, openid: str) -> str:

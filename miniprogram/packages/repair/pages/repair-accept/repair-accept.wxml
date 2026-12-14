@@ -1,0 +1,94 @@
+<app-navbar title="{{i18n.repairAcceptTitle}}" />
+<view class="page-shell list-page">
+  <view wx:if="{{noPermission}}" class="state-panel empty-panel">
+    <t-empty icon="lock-on" description="{{i18n.repairNoPermission}}" />
+  </view>
+
+  <block wx:else>
+    <view class="list-tools">
+      <filter-panel
+        keyword="{{keyword}}"
+        placeholder="{{i18n.repairSearchPlaceholder}}"
+        sections="{{filterSections}}"
+        active="{{filters}}"
+        options-failed="{{optionsFailed}}"
+        bind:retryoptions="onRetryOptions"
+        bind:search="onSearchChange"
+        bind:change="onFilterChange"
+      />
+    </view>
+
+    <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+
+    <view wx:if="{{loading && !items.length}}" class="state-panel">
+      <t-loading theme="circular" size="48rpx" text="{{i18n.loadingRepairs}}" />
+    </view>
+
+    <view wx:elif="{{!items.length}}" class="state-panel empty-panel">
+      <t-empty
+        icon="file"
+        description="{{keyword || filtered ? i18n.repairsEmptyFiltered : i18n.repairsEmpty}}"
+      />
+    </view>
+
+    <view wx:else class="repair-list">
+      <view
+        wx:for="{{items}}"
+        wx:key="id"
+        class="list-card"
+        hover-class="list-card-active"
+        data-id="{{item.id}}"
+        bind:tap="goDetail"
+      >
+        <view class="card-topline">
+          <view class="card-date">{{item.reported_label}}</view>
+          <view class="topline-right">
+            <t-tag theme="{{item.status_theme}}" variant="light" size="small">{{item.status_label}}</t-tag>
+          </view>
+        </view>
+        <view class="card-heading">
+          <view class="material-name">{{item.equipment_name}}</view>
+        </view>
+        <view wx:if="{{item.organization_name}}" class="material-spec">{{item.organization_name}}</view>
+        <view wx:if="{{item.fault_description}}" class="trace-line fault-line">{{item.fault_description}}</view>
+        <view class="card-divider"></view>
+        <view class="card-meta">
+          <view class="meta-item">
+            <view class="meta-label">{{i18n.repairOrderNo}}</view>
+            <view class="meta-value">{{item.order_no}}</view>
+          </view>
+          <view wx:if="{{item.leader_label}}" class="meta-item">
+            <view class="meta-label">{{i18n.repairMaintenanceLeader}}</view>
+            <view class="meta-value">{{item.leader_label}}</view>
+          </view>
+          <view
+            wx:if="{{canWriteAll && item.status === '待接单'}}"
+            class="accept-action {{acceptingId === item.id ? 'accept-action-busy' : ''}}"
+            data-id="{{item.id}}"
+            data-version="{{item.version}}"
+            catch:tap="confirmAccept"
+          >
+            <t-icon name="check" size="28rpx" />
+            <text>{{i18n.repairAcceptAction}}</text>
+          </view>
+          <t-icon wx:else class="card-arrow" name="chevron-right" size="36rpx" />
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{loadingMore}}" class="load-more">
+      <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
+    </view>
+    <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+
+    <t-toast id="repair-accept-toast" />
+    <button
+      wx:if="{{backTopVisible}}"
+      class="back-top-fab"
+      aria-label="{{i18n.backToTop}}"
+      bind:tap="scrollToTop"
+    >
+      <t-icon name="backtop" size="52rpx" />
+    </button>
+  </block>
+</view>

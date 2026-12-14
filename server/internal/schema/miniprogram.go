@@ -15,31 +15,34 @@ import (
 // MiniProgramUserRead 是统一用户在小程序端的读取结构（不再区分账号来源）。
 // 小程序只有一个，微信 openid 直接落用户表（wechat_openid）。
 // last_used_at 为最近登录时间（网页密码登录与小程序登录均刷新）；permissions 是权限位展开后的权限键，供小程序端门禁入口与写操作。
+// organization_id / organization_name 是用户归属的组织节点与名称（报修单默认报修单位、个人信息展示）。
 type MiniProgramUserRead struct {
-	ID             int64          `json:"id"`
-	DisplayName    string         `json:"display_name"`
-	DepartmentName string         `json:"department_name"`
-	WechatOpenid   *string        `json:"wechat_openid"`
-	Permissions    []string       `json:"permissions"`
-	LastUsedAt     *jtype.UTCTime `json:"last_used_at"`
-	CreatedAt      jtype.UTCTime  `json:"created_at"`
-	UpdatedAt      jtype.UTCTime  `json:"updated_at"`
-	Version        int64          `json:"version"`
+	ID               int64          `json:"id"`
+	DisplayName      string         `json:"display_name"`
+	DepartmentName   string         `json:"department_name"`
+	OrganizationID   int64          `json:"organization_id"`
+	OrganizationName string         `json:"organization_name"`
+	WechatOpenid     *string        `json:"wechat_openid"`
+	Permissions      []string       `json:"permissions"`
+	LastUsedAt       *jtype.UTCTime `json:"last_used_at"`
+	CreatedAt        jtype.UTCTime  `json:"created_at"`
+	UpdatedAt        jtype.UTCTime  `json:"updated_at"`
+	Version          int64          `json:"version"`
 }
 
 // ---------------- 登录 / 建档 ----------------
 
 // MiniProgramLoginResponse 是微信登录 / 补充个人信息的响应。
+//
+// 小程序与网页端共用同一枚 `management_access` 访问令牌（access_token），
+// 接口权限只看用户权限位，不再区分客户端类型。
 type MiniProgramLoginResponse struct {
 	AccessToken       *string              `json:"access_token"`
 	RegistrationToken *string              `json:"registration_token"`
 	TokenType         string               `json:"token_type"`
 	User              *MiniProgramUserRead `json:"user"`
 	RequiresProfile   bool                 `json:"requires_profile"`
-	// WebAccessToken 是给网页端用的管理 JWT（token_type=management_access，与网页登录同款）：
-	// 小程序「进入网页版」把它直接带到 /web-open，不再额外换票；小程序自身仍用 mini_program 令牌。
-	WebAccessToken *string `json:"web_access_token"`
-	// WebBaseURL 是网页端站点地址（APP_WEB_BASE_URL）：小程序拼 `/web-open?token=<WebAccessToken>` 用。
+	// WebBaseURL 是网页端站点地址（APP_WEB_BASE_URL）：小程序拼 `/web-open?token=<AccessToken>` 用。
 	// 为空时小程序回退到一次性票据。
 	WebBaseURL string `json:"web_base_url"`
 }
