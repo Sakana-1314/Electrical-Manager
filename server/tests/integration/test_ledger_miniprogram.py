@@ -1,6 +1,6 @@
 """小程序台账查看接口集成测试：列表搜索分页、详情字段、项目隔离与权限。
 
-台账数据完全由管理端接口写入（小程序只读），所以这里用管理端令牌建数据、用小程序令牌读。
+台账数据完全由管理端接口写入（小程序只读）；网页端与小程序端共用同一枚访问令牌。
 """
 
 from __future__ import annotations
@@ -9,7 +9,10 @@ from httpx import AsyncClient
 
 from tests.conftest import SECOND_PROJECT_ID, auth_headers, project_session
 from tests.testkit.accounts import create_mini_program_user, grant_permissions
-from tests.testkit.security import create_mini_program_access_token
+from tests.testkit.security import (
+    create_access_token,
+    create_mini_program_access_token,
+)
 
 
 async def mini_headers(display_name: str = "台账查看员") -> dict[str, str]:
@@ -161,11 +164,15 @@ async def test_ledger_list_is_global(client: AsyncClient) -> None:
         f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers_other
     )
     assert other_detail.status_code == 200, other_detail.text
-async def test_ledger_endpoints_require_mini_program_token(client: AsyncClient) -> None:
-    """管理端令牌不能读小程序台账端点（项目上下文与鉴权都按小程序口径）。"""
-    admin = await auth_headers(client, "admin")
-    response = await client.get("/api/v1/mini-program/ledger-items", headers=admin)
-    assert response.status_code == 401, response.text
+async def test_ledger_endpoints_accept_unified_token(client: AsyncClient) -> None:
+    """网页端登录令牌可以直接读小程序台账端点；能读与否只看权限位。"""
+    async with project_session() as session:
+        user_id = await create_mini_program_user(
+            session, "统一令牌台账", permissions=("ledger:read",)
+        )
+    headers = {"Authorization": f"Bearer {create_access_token(user_id)}"}
+    response = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
+    assert response.status_code == 200, response.text
 
     anonymous = await client.get("/api/v1/mini-program/ledger-items")
     assert anonymous.status_code == 401, anonymous.text

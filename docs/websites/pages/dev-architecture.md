@@ -100,7 +100,7 @@ web/src/
 | 路径 | name | 组件文件 | 鉴权 | 职责 |
 | --- | --- | --- | --- | --- |
 | `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：默认「小程序扫码」页签（小程序码 + 轮询），另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
-| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：优先直接读取 `?token=`（小程序登录响应下发的 `web_access_token`，即 management_access 网页令牌），写入本地会话并调 `/auth/me` 补齐用户后跳落地路由；兼容旧链路的 `?ticket=`（`/auth/web-open/redeem`，2 分钟、只能兑换一次）。令牌读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
+| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：优先直接读取 `?token=`（小程序登录响应下发的统一访问令牌，即 management_access），写入本地会话并调 `/auth/me` 补齐用户后跳落地路由；兼容旧链路的 `?ticket=`（`/auth/web-open/redeem`，2 分钟、只能兑换一次）。令牌读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
@@ -671,11 +671,10 @@ sequenceDiagram
 
 | `token_type` | 生成函数 | 有效期 | 校验点 |
 | --- | --- | --- | --- |
-| `management_access` | `security.CreateAccessToken` | `APP_ACCESS_TOKEN_MINUTES`（默认 30 分钟） | `auth.AuthenticateManagementUser`，同时兼容历史值 `management` 与缺失 |
+| `management_access` | `security.CreateAccessToken`（网页端与小程序共用） | `APP_ACCESS_TOKEN_MINUTES`（默认 30 分钟） | `auth.AuthenticateManagementUser` 与 `auth.MiniProgramUser`，同时兼容历史值 `management` 与缺失 |
 | `management_refresh` | `security.CreateRefreshToken` | `APP_REFRESH_TOKEN_DAYS`（默认 7 天），带 `version` 与 `jti` 声明 | `api/system` 续期接口 |
-| `mini_program` | `security.CreateMiniProgramAccessToken` | `APP_ACCESS_TOKEN_MINUTES` | `auth.MiniProgramUser` |
 | `mini_program_registration` | `security.CreateMiniProgramRegistrationToken` | 固定 10 分钟，带 `app_id` 声明 | `auth.MiniProgramRegistration` |
-三类凭据互不通用；注册令牌只能用于绑定/注册接口（`token_type` 不匹配即 `INVALID_TOKEN`）。密码哈希为 argon2id（PHC 字符串，`t=3, m=65536, p=4`），同时能校验 argon2i 格式。
+访问令牌、续期令牌与注册令牌互不通用；注册令牌只能用于绑定/注册接口（`token_type` 不匹配即 `INVALID_TOKEN`）。小程序接口与管理端接口共用同一枚访问令牌，权限只看用户权限位。密码哈希为 argon2id（PHC 字符串，`t=3, m=65536, p=4`），同时能校验 argon2i 格式。
 
 #### 小程序扫码登录（Redis 会话）
 
@@ -696,7 +695,7 @@ sequenceDiagram
     API->>R: SET qr:code:<id>（TTL 5 分钟）
     API-->>W: 小程序码 PNG
     W->>M: 用户用微信扫码
-    M->>API: POST /mini-program/qr-login/confirm（小程序令牌 + session_id）
+    M->>API: POST /mini-program/qr-login/confirm（统一访问令牌 + session_id）
     API->>R: Lua 校验状态并写 user_id
     API-->>M: 会话标记 confirmed（记录 user_id）
     W->>API: GET /auth/qr-sessions/{id}（轮询）
@@ -992,7 +991,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `RedisKeyPrefix` | `APP_REDIS_KEY_PREFIX` | `string` | `em:` | 所有键的统一前缀（自动补末尾 `:`）；多环境共用一个 Redis 时用不同前缀隔离 |
 | `JWTSecret` | `APP_JWT_SECRET` | `string` | `change-me-in-production` | 至少 16 个字符，生产必须替换 |
 | `JWTAlgorithm` | `APP_JWT_ALGORITHM` | `string` | `HS256` | JWT 签名算法 |
-| `AccessTokenMinutes` | `APP_ACCESS_TOKEN_MINUTES` | `int` | `30` | `≥1`；管理端与小程序访问令牌有效期 |
+| `AccessTokenMinutes` | `APP_ACCESS_TOKEN_MINUTES` | `int` | `30` | `≥1`；统一访问令牌有效期（网页端与小程序共用） |
 | `RefreshTokenDays` | `APP_REFRESH_TOKEN_DAYS` | `int` | `7` | `≥1` |
 | `LoginMaxAttempts` | `APP_LOGIN_MAX_ATTEMPTS` | `int` | `20` | `≥1`；同一客户端 IP 连续登录失败达到该次数后锁定（第 N 次失败仍返回 401，之后返回 429）；不按用户名，避免替别人封号 |
 | `LoginLockMinutes` | `APP_LOGIN_LOCK_MINUTES` | `int` | `15` | `≥1`；锁定分钟数，同时作为失败计数的固定窗口长度 |
@@ -1111,7 +1110,7 @@ flowchart LR
 | 工具（业务） | 业务工具一跳完成常见查询与写入，参数默认值与网页端一致，按业务模块分组：`get_dashboard_summary`（工作台概览）、`list_inventory_balances`（库存余额）、`list_low_stock_materials`（低库存）、`list_inventory_operations`（出入库流水）、`list_stock_materials`（物资档案）、`create_inventory_inbound` / `create_inventory_outbound`（入库 / 出库）、`list_purchase_plans`（申购计划，默认「正常 + 未转入」）、`list_purchase_records`（申购记录）、`list_purchase_templates`（周期性计划）、`list_uncoded_materials`（未编码物资，固定 `coded=false`）、`create_purchase_plan`（新增申购计划）、`move_purchase_plans_to_record`（转入申购记录）、`batch_update_purchase_plans` / `batch_update_purchase_records`（批量编辑，`materials` / `records` 每项带 id 与 version）、`list_material_codes`（物料编码库）、`list_huaxing_inventory`（华星总库存）、`list_lite_inventory`（二级库 Lite）、`list_hazards` / `create_hazard` / `update_hazard`（隐患查询 / 登记 / 整改闭环）、`list_ledger_items`（台账）、`list_work_tasks` / `create_work_task` / `update_work_task`（工作任务查询 / 新增 / 更新）、`list_memos` / `create_memo`（备忘录） |
 | 工具（基础 / 高级） | `get_current_user`（返回令牌对应用户、权限键、当前项目与项目来源）、`list_projects`（列出全部项目）、`find_api_operations`（业务工具不覆盖时按标签/关键字查管理端接口）、`describe_api_operation`（返回某接口的参数、请求体、响应契约与参数落位提示 `call_arguments`）、`call_api_operation`（以 `X-API-Token` 调用任意管理端接口；`path_params` / `query` / `headers` / `body` / `file` 分别对应路径参数、查询参数、请求头、JSON 请求体与附件，附件用 `file.content_base64` 上传，二进制响应超过 25 MB 报错） |
 | 默认值对齐 | 业务工具按网页端默认值补齐条件：`list_purchase_plans` 缺省 `status=["正常"]`、`moved=false`（网页端申购计划页只看正常且未转入的计划）；`list_work_tasks` 按开始时间倒序、`tags` 命中任意一个即可；`create_inventory_inbound` / `create_inventory_outbound` 自动补 `client_request_id`、`occurred_at`（当前时间）与 `source_type=MANUAL`；`create_purchase_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`；`move_purchase_plans_to_record` 缺省 `purchase_date=今天`、`status=已申购`；`create_hazard` 缺省 `inspection_date=今天`、`level=一般隐患`、`status=待整改`；`create_work_task` 缺省 `progress=0`。列表工具缺省 `page=1`、`page_size=20`（与网页端 `usePagedTable` 同一默认值，上限 200），所有分页型工具都要求接口确实声明了 `page` / `page_size`（由 Go 测试 `TestBusinessToolPagingMatchesContract` 守住）。查询条件与网页端一一对应：`list_inventory_balances` 带 `low_stock` 开关、`list_inventory_operations` 可按 `source_type` 过滤、申购计划 / 记录支持 `search_field` + `search_value` 按字段搜索、`empty_*` 空值过滤与 `sort_by` / `sort_order` 排序、`list_work_tasks` 支持 `tags` / `status`。高级接口 `call_api_operation` 不注入任何默认值，参数原样转发 |
-| 操作目录 | 由内嵌契约（`server/internal/openapi` 的 `openapi.Operations()`，按契约文件顺序）生成，按 `operationId` 索引；`ExcludedPaths` 排除 `/api/v1/auth/login`、`/api/v1/auth/refresh`，`ExcludedPrefixes` 排除小程序专用前缀 `/api/v1/mini-program/`、扫码登录会话前缀 `/api/v1/auth/qr-sessions` 与油猴脚本弹窗授权会话前缀 `/api/v1/auth/userscript-sessions`，其余管理端接口全部可调用。小程序专用接口的能力都由管理端接口覆盖（库存与流水 → `/inventory/*`、隐患 → `/hazards*`、Lite 库存 → `/secondary-warehouse`、物料编码库 → `/material-code-library`、项目 → `/projects`），所以「完整操作所有功能」不依赖小程序端点 |
+| 操作目录 | 由内嵌契约（`server/internal/openapi` 的 `openapi.Operations()`，按契约文件顺序）生成，按 `operationId` 索引；`ExcludedPaths` 排除 `/api/v1/auth/login`、`/api/v1/auth/refresh`，`ExcludedPrefixes` 排除小程序专用前缀 `/api/v1/mini-program/`、扫码登录会话前缀 `/api/v1/auth/qr-sessions` 与油猴脚本弹窗授权会话前缀 `/api/v1/auth/userscript-sessions`，其余管理端接口全部可调用。小程序专用接口的能力都由管理端接口覆盖（库存与流水 → `/inventory/*`、隐患 → `/hazards*`、检修 → `/repairs*`、Lite 库存 → `/secondary-warehouse`、物料编码库 → `/material-code-library`、项目 → `/projects`），所以「完整操作所有功能」不依赖小程序端点 |
 | 参数映射 | `describe_api_operation` 的 `call_arguments` 由契约派生：`path_params` / `query` 是名字列表，`headers` 是 `{name, note}` 列表（如 `if-match` 说明「乐观锁版本号（String(version)）；不传则不校验版本」），`body` 是请求体 content-type 列表（multipart 时为 `null`，改用 `file`），`file` 是上传表单字段名（固定 `file`）。`headers` 只接受契约里该操作声明的请求头；令牌头由 `ManagedHeaders` 统一设置，`project_id` 由 MCP 连接上下文作为查询参数注入，均不接受调用方覆盖 |
 | 字段中文名 | `describe_api_operation` 的 `parameters[].schema.title` 与 `schemas[].properties[].title` 按网页端 / 小程序端界面文案显示（`field_labels.go`），字段键名与 `operationId` 不变：默认按字段名取中文名，同名字段按接口标签与 schema 名消歧（`actual_demand_person` = 提报员工、`purchase_responsible` = 实际需求人；`name` 在二级库是物资名称、华星总库存是货品名称、工作管理是工作任务）。中文名只写入 MCP 的深拷贝目录，契约与 `/api/v1/openapi.json` / Swagger 的英文 title 保持原样；新增参数与请求体字段必须补中文名（Go 测试校验） |
 | 上限 | 请求体上限 16 MB（附件 base64 编码后约 12MB 原文）；单次返回二进制不超过 25 MB，超出报错 |
@@ -1227,11 +1226,11 @@ flowchart LR
 
 ### 当前项目（多项目数据隔离）
 
-只有申购数据按项目隔离，小程序一次只处理一个申购项目：默认使用默认项目，可在「个人信息」页里切换（`utils/project.js` + `pages/profile/profile.*`，切换后 `wx.reLaunch` 回首页，避免其它页面残留上一个项目的数据）。仓库 / 隐患 / 台账 / 工作为全局数据，不随项目切换。切换交互是 `t-picker` 滚轮选择器（选项用组件约定的 `label` / `value`，`value` 即项目 id，`value` 属性传 `[当前项目 id]` 以定位当前项），入口是弹窗里的单行触发器。
+只有申购数据按项目隔离，小程序一次只处理一个申购项目：默认使用默认项目，可在「个人信息」页里切换（`utils/project.js` + `pages/profile/profile.*`，切换后 `wx.reLaunch` 回首页，避免其它页面残留上一个项目的数据）。仓库 / 隐患 / 台账 / 工作 / 检修作业 / 组织架构为全局数据，不随项目切换。切换交互是 `t-picker` 滚轮选择器（选项用组件约定的 `label` / `value`，`value` 即项目 id，`value` 属性传 `[当前项目 id]` 以定位当前项），入口是弹窗里的单行触发器。
 
 | 项 | 实现 |
 | --- | --- |
-| 列表来源 | `GET /mini-program/projects`（小程序令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
+| 列表来源 | `GET /mini-program/projects`（统一访问令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
 | 存储 | storage 键 `currentProjectId`，不落库；本机切换不影响网页端 |
 | 查询参数 | `utils/request.js` 在请求与图片上传时都带上 `?project_id=`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
 | 默认兜底 | 不带项目参数时服务端用默认项目，因此未升级的旧客户端照常可用 |
@@ -1341,6 +1340,31 @@ flowchart TD
 - 权限位：读走 `work:read`，写（新增 / 编辑 / 删除 / 上传图片）走 `work:write`；小程序端 `utils/features.js` 的入口表用 `workTasks: 'work:read'`，写按钮与编辑页按 `work:write` 显示，深链进入无写权限时退回详情页。
 - 列表页不提供分享（分享入口收口在详情页），但旧分享链接的 `keyword` / `tags` / `status` 仍按白名单解析并回填；未注册用户经 `redirect` 绑定后回到同一份筛选结果。
 
+### 检修作业（报修 / 接单 / 统计）
+
+```mermaid
+flowchart TD
+    A["首页「报修 / 接单 / 统计」入口"] --> B{"repair:read"}
+    B -- "有" --> C["报修：我的报修列表 + 报修登记 / 编辑"]
+    B -- "同时有 repair:read_all" --> D["接单：默认待接单、报修时间正序"]
+    B -- "同时有 repair:read_all" --> E["统计：5 个概览 + 全量明细"]
+    C --> C1{"repair:create"}
+    C1 -- "有" --> C2["报修登记（新建）"]
+    C1 -- "无" --> C3["只看列表"]
+    C --> F["详情：报修信息 / 报修图片"]
+    D --> G{"repair:write_all"}
+    G -- "有" --> H["行内接单 / 详情接单 / 完成检修"]
+    F --> I["报修人 + repair:write：待接单可编辑 / 撤销"]
+    F --> J["报修人（或 write_all）在待验收时填写验收结果"]
+```
+
+- 分包 `packages/repair` 六个页面：报修（`repair-report`）、接单（`repair-accept`）、统计（`repair-stats`）、详情（`repair-detail`）、报修登记 / 编辑（`repair-form`）、完成检修（`repair-complete`）。报修登记（新建）按 `repair:create` 展示入口，编辑已有报修按 `repair:write`。首页三个入口按权限位显示：`repair:read` 显示报修，`repair:read_all` 额外显示接单与统计。报修列表固定传 `mine=true`（只看自己提交的单，read_all 账号也一样），全部工单在接单 / 统计页。
+- **直接复用网页端同款接口**，不新增小程序专用端点：列表 / 登记 / 编辑 / 接单 / 完成 / 验收 / 撤销 / 统计走 `/repairs*`，报修单位候选走 `/organizations`，报修 / 完工图片上传走 `/files/images`（`uploadImage` 的 `file` 字段）。小程序与网页端共用登录响应里的同一枚 `management_access` 访问令牌（同一用户、同一权限位、静默重登时一起刷新），权限只看用户权限位；后端仍只有一套检修作业接口与 SQL。
+- 状态流转与并发：待接单 →（接单）维修中 →（完成）待验收 →（报修人验收）已关闭，待接单可撤销；所有流转带 `version` 乐观锁，冲突提示刷新后重试。报修时间 / 完成时间 / 验收时间默认当前，提交时转成带时区 ISO（后端按 UTC 落库、按上海时区统计自然月）。
+- 接单队列默认 `status=待接单`、`sort_asc=true`（最早报修优先）；持 `repair:write_all` 可在列表卡上直接接单（检修部门由后端落到当前用户所属组织），也可在详情弹层填写检修部门 / 车间 / 电话后接单。完成检修页处理办法必填，安全确认 6 项与完工图片随 `completion_image_ids` 提交。
+- 权限位：`repair:read` 看自己的报修、`repair:create` 报修登记、`repair:write` 编辑 / 撤销 / 验收自己的报修；`repair:read_all` / `repair:write_all` 覆盖全部工单（创建与编辑互相独立）；小程序端 `utils/features.js` 的入口表用 `repairReport: 'repair:read'`、`repairAccept/repairStats: 'repair:read_all'`，深链进入无 `read_all` 的接单 / 统计页时给出无权限提示。
+- 列表与详情都支持分享（分享链接带搜索词与状态 / 车间 / 日期筛选）；未注册用户经 `redirect` 绑定后回到同一份结果。
+
 ### 弱网自动重试与鉴权失效的静默重登（`utils/request.js`）
 
 请求统一走 `utils/request.js`：单次 `timeout` 30s，瞬时失败自动重放，策略与网页端 `web/src/api/retry.ts` 同一套参数。
@@ -1379,10 +1403,12 @@ flowchart LR
     U["登录会话：app_user.permissions"] --> R1["warehouse:read → 二级库 Pro 入口（库存 / 出入库记录）"]
     U --> R1b["lite:read → 二级库 Lite 入口（Excel 只读台账）"]
     U --> R2["purchase:read → 申购计划 / 记录"]
-    U --> R3["huaxing:read / ledger:read / hazard:read / work:read → 对应入口"]
+    U --> R3["huaxing:read / ledger:read / hazard:read / work:read / repair:read → 对应入口"]
+    U --> R4["repair:read_all → 接单 / 统计入口"]
     U --> W1["warehouse:write → 扫到物资码进入出库确认"]
     U --> W2["hazard:write → 登记隐患、更新整改状态"]
     U --> W3["work:write → 新增 / 编辑 / 删除工作任务"]
+    U --> W4["repair:write / repair:write_all → 报修登记、接单、完成、验收、撤销"]
 ```
 
 功能是否展示与可写**只看权限位**：入口按对应模块的 `:read` 权限显示，写操作（出库、隐患登记 / 整改、工作任务维护）按 `:write` 权限显示；首页「扫一扫」是例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。管理端与小程序端共用同一套权限，不再有 `*_mode` 功能开关，也没有公开运行模式端点。二级库 Pro 与二级库 Lite 是两套独立权限，**同时持有时首页两个入口都展示、两套数据都能进**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`utils/features.js` 的 `resolveInventorySource`；没带 `source` 的旧链接按权限兜底优先 Pro），页面标题随数据源切换。出入库记录是 Pro 能力，入口挂在 Pro 库存页顶部操作条；扫码入库不放在库存页，入口在二级库管理页（`pages/stock-materials`，`warehouse:write` 可见）；Pro 列表卡左上角展示该物资的首次入库时间（`/mini-program/inventory` 的 `first_inbound_at`，取最早一笔入库流水、排除冲销来源）。权限来自登录会话返回的 `permissions`（后端按位展开），后端数据接口按同一权限位鉴权。

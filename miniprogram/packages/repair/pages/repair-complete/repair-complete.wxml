@@ -1,0 +1,262 @@
+<app-navbar title="{{i18n.repairCompleteTitle}}" />
+<view class="page-shell repair-complete-page">
+  <view wx:if="{{loading}}" class="detail-state">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingRepairDetail}}" />
+  </view>
+
+  <block wx:elif="{{canWriteAll && repair}}">
+    <view class="detail-hero">
+      <view class="detail-hero-topline">
+        <view class="detail-hero-date">{{repair.order_no}}</view>
+        <view class="detail-hero-tags">
+          <t-tag theme="primary" variant="light" size="small">{{i18n.repairStatusProcessing}}</t-tag>
+        </view>
+      </view>
+      <view class="detail-hero-title detail-hero-title-spaced">{{repair.equipment_name}}</view>
+      <view class="detail-hero-note">{{repair.organization_name}}</view>
+    </view>
+
+    <!-- 报修信息：完成检修时保留故障描述 / 风险措施，避免检修人员只看到自己填的表单。 -->
+    <view class="section-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.repairReportTitle}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairOrganization}}</view>
+          <view class="detail-value">{{repair.organization_name}}</view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairReporter}}</view>
+          <view class="detail-value">{{repair.reporter_name}}</view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairFaultDescription}}</view>
+          <view class="detail-value">{{repair.fault_description}}</view>
+        </view>
+        <view wx:if="{{repair.risk_control}}" class="detail-row">
+          <view class="detail-label">{{i18n.repairRiskControl}}</view>
+          <view class="detail-value">{{repair.risk_control}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-card form-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.repairMaintenanceInfo}}</view>
+      </view>
+      <view class="section-divider"></view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairMaintenanceDepartment}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.maintenanceDepartment}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="128"
+            data-field="maintenanceDepartment"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairMaintenanceWorkshop}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.maintenanceWorkshop}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="128"
+            data-field="maintenanceWorkshop"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairLeaderPhone}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.maintenanceLeaderPhone}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="32"
+            type="number"
+            data-field="maintenanceLeaderPhone"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairParticipants}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.maintenanceParticipants}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="500"
+            data-field="maintenanceParticipants"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairWorkshopSupport}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.workshopSupport}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="500"
+            data-field="workshopSupport"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairFaultCategory}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.faultCategory}}"
+            placeholder="{{i18n.repairOptionalPlaceholder}}"
+            maxlength="64"
+            data-field="faultCategory"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairFaultPhenomenon}}</view>
+        <t-textarea
+          value="{{form.faultPhenomenon}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="2000"
+          autosize
+          data-field="faultPhenomenon"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairFaultCause}}</view>
+        <t-textarea
+          value="{{form.faultCause}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="2000"
+          autosize
+          data-field="faultCause"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairHandlingMethod}}</view>
+        <t-textarea
+          value="{{form.handlingMethod}}"
+          placeholder="{{i18n.repairHandlingRequired}}"
+          maxlength="2000"
+          autosize
+          data-field="handlingMethod"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairMaintenanceResult}}</view>
+        <t-textarea
+          value="{{form.maintenanceResult}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="500"
+          autosize
+          data-field="maintenanceResult"
+          bind:change="onFieldChange"
+        />
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairLeaderSignature}}</view>
+        <view class="field-picker">
+          <t-input
+            value="{{form.leaderSignature}}"
+            placeholder="{{i18n.repairSignaturePlaceholder}}"
+            maxlength="128"
+            data-field="leaderSignature"
+            bind:change="onFieldChange"
+          />
+        </view>
+      </view>
+
+      <view class="field-row">
+        <view class="field-label">{{i18n.repairFinishedAt}}</view>
+        <picker class="field-picker" mode="date" value="{{form.finishedDate}}" bind:change="onFinishedDateChange">
+          <view class="field-value">
+            <view class="field-text {{form.finishedDate ? '' : 'field-placeholder'}}">
+              {{form.finishedDate || i18n.repairDatePlaceholder}}
+            </view>
+            <t-icon name="chevron-right" size="32rpx" />
+          </view>
+        </picker>
+        <picker class="field-picker field-picker-time" mode="time" value="{{form.finishedTime}}" bind:change="onFinishedTimeChange">
+          <view class="field-value">
+            <view class="field-text {{form.finishedTime ? '' : 'field-placeholder'}}">
+              {{form.finishedTime || i18n.repairTimePlaceholder}}
+            </view>
+            <t-icon name="chevron-right" size="32rpx" />
+          </view>
+        </picker>
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairSafetyChecks}}</view>
+        <view class="check-grid">
+          <view
+            wx:for="{{checkOptions}}"
+            wx:key="key"
+            class="check-chip {{checks[item.key] ? 'check-chip-done' : ''}}"
+            data-key="{{item.key}}"
+            bind:tap="toggleCheck"
+          >
+            <t-icon name="{{checks[item.key] ? 'check-circle-filled' : 'circle'}}" size="28rpx" />
+            <text>{{item.label}}</text>
+          </view>
+        </view>
+      </view>
+
+      <view class="field-block">
+        <view class="field-label">{{i18n.repairCompletionImages}}</view>
+        <view class="image-grid">
+          <view
+            wx:for="{{images}}"
+            wx:key="id"
+            class="image-item"
+            data-index="{{index}}"
+            bind:tap="previewImage"
+          >
+            <image class="repair-image" src="{{item.preview_url}}" mode="aspectFill" lazy-load webp />
+            <view class="image-remove" data-index="{{index}}" catch:tap="removeImage">
+              <t-icon name="close" size="26rpx" />
+            </view>
+          </view>
+          <view wx:if="{{images.length < 9}}" class="image-item add-image" bind:tap="addImages">
+            <t-icon name="add" size="44rpx" />
+            <view class="add-image-text">{{i18n.repairAddImage}}</view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <t-button
+      class="submit-action"
+      theme="primary"
+      size="small"
+      block
+      loading="{{submitting}}"
+      disabled="{{submitting}}"
+      bind:tap="submit"
+    >{{submitting ? i18n.repairSaving : i18n.repairCompleteSubmit}}</t-button>
+  </block>
+
+  <t-toast id="repair-complete-toast" />
+</view>

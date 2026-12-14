@@ -1,0 +1,373 @@
+<app-navbar title="{{i18n.repairDetailTitle}}" />
+<view class="page-shell repair-detail-page">
+  <view wx:if="{{loading}}" class="detail-state">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingRepairDetail}}" />
+  </view>
+  <view wx:elif="{{failed}}" class="detail-state failed-state">
+    <t-empty icon="error-circle" description="{{i18n.repairDetailFailed}}" />
+    <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
+  </view>
+
+  <block wx:elif="{{repair}}">
+    <view class="detail-hero">
+      <view class="detail-hero-topline">
+        <view class="detail-hero-date">{{repair.order_no}}</view>
+        <view class="detail-hero-tags">
+          <t-tag theme="{{repair.status_theme}}" variant="light" size="small">{{repair.status_label}}</t-tag>
+        </view>
+      </view>
+      <view class="detail-hero-title detail-hero-title-spaced">{{repair.equipment_name}}</view>
+      <view class="detail-hero-note">{{repair.organization_name}}{{repair.reported_label ? ' · ' : ''}}{{repair.reported_label}}</view>
+    </view>
+
+    <!-- 报修信息：与网页端详情弹窗同一组字段。 -->
+    <view class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.repairReportTitle}}</view></view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairOrderNo}}</view>
+          <view class="detail-value"><copy-text value="{{repair.order_no}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairReportedAt}}</view>
+          <view class="detail-value"><copy-text value="{{repair.reported_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairOrganization}}</view>
+          <view class="detail-value"><copy-text value="{{repair.organization_name}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairReportDepartment}}</view>
+          <view class="detail-value"><copy-text value="{{repair.report_department_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairReporter}}</view>
+          <view class="detail-value"><copy-text value="{{repair.reporter_name}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairReporterPhone}}</view>
+          <view class="detail-value"><copy-text value="{{repair.reporter_phone_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairSubItemNo}}</view>
+          <view class="detail-value"><copy-text value="{{repair.sub_item_no}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairSubItemName}}</view>
+          <view class="detail-value"><copy-text value="{{repair.sub_item_name}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairEquipmentNo}}</view>
+          <view class="detail-value"><copy-text value="{{repair.equipment_no}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairEquipmentName}}</view>
+          <view class="detail-value"><copy-text value="{{repair.equipment_name}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairFaultDescription}}</view>
+          <view class="detail-value"><copy-text value="{{repair.fault_description}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairRiskControl}}</view>
+          <view class="detail-value"><copy-text value="{{repair.risk_control_label}}" /></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{repair.report_images.length}}" class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.repairReportImages}}</view></view>
+      <view class="section-divider"></view>
+      <view class="image-grid">
+        <view
+          wx:for="{{repair.report_images}}"
+          wx:key="id"
+          class="image-item"
+          data-group="report"
+          data-index="{{index}}"
+          bind:tap="previewImage"
+        >
+          <image class="repair-image" src="{{item.preview_url}}" mode="aspectFill" lazy-load webp />
+        </view>
+      </view>
+    </view>
+
+    <!-- 检修信息：接单后才出现。 -->
+    <block wx:if="{{repair.status !== '待接单' && repair.status !== '已取消'}}">
+      <view class="section-card">
+        <view class="section-heading"><view class="section-title">{{i18n.repairMaintenanceInfo}}</view></view>
+        <view class="section-divider"></view>
+        <view class="detail-list">
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairMaintenanceDepartment}}</view>
+            <view class="detail-value"><copy-text value="{{repair.maintenance_department_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairMaintenanceWorkshop}}</view>
+            <view class="detail-value"><copy-text value="{{repair.maintenance_workshop_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairMaintenanceLeader}}</view>
+            <view class="detail-value"><copy-text value="{{repair.leader_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairLeaderPhone}}</view>
+            <view class="detail-value"><copy-text value="{{repair.leader_phone_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairAcceptedAt}}</view>
+            <view class="detail-value"><copy-text value="{{repair.accepted_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairParticipants}}</view>
+            <view class="detail-value"><copy-text value="{{repair.maintenance_participants_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairWorkshopSupport}}</view>
+            <view class="detail-value"><copy-text value="{{repair.workshop_support_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairFaultPhenomenon}}</view>
+            <view class="detail-value"><copy-text value="{{repair.fault_phenomenon_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairFaultCause}}</view>
+            <view class="detail-value"><copy-text value="{{repair.fault_cause_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairHandlingMethod}}</view>
+            <view class="detail-value"><copy-text value="{{repair.handling_method_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairMaintenanceResult}}</view>
+            <view class="detail-value"><copy-text value="{{repair.maintenance_result_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairFaultCategory}}</view>
+            <view class="detail-value"><copy-text value="{{repair.fault_category_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairLeaderSignature}}</view>
+            <view class="detail-value"><copy-text value="{{repair.leader_signature_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairFinishedAt}}</view>
+            <view class="detail-value"><copy-text value="{{repair.finished_label}}" /></view>
+          </view>
+          <view class="detail-row">
+            <view class="detail-label">{{i18n.repairSafetyChecks}}</view>
+            <view class="check-list">
+              <view
+                wx:for="{{repair.checks}}"
+                wx:key="key"
+                class="check-item {{item.done ? 'check-item-done' : ''}}"
+              >
+                <t-icon name="{{item.done ? 'check-circle-filled' : 'circle'}}" size="26rpx" />
+                <text>{{item.label}}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view wx:if="{{repair.completion_images.length}}" class="section-card">
+        <view class="section-heading"><view class="section-title">{{i18n.repairCompletionImages}}</view></view>
+        <view class="section-divider"></view>
+        <view class="image-grid">
+          <view
+            wx:for="{{repair.completion_images}}"
+            wx:key="id"
+            class="image-item"
+            data-group="completion"
+            data-index="{{index}}"
+            bind:tap="previewImage"
+          >
+            <image class="repair-image" src="{{item.preview_url}}" mode="aspectFill" lazy-load webp />
+          </view>
+        </view>
+      </view>
+    </block>
+
+    <!-- 验收信息：待验收 / 已关闭。 -->
+    <view wx:if="{{repair.status === '待验收' || repair.status === '已关闭'}}" class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.repairAcceptanceInfo}}</view></view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairAcceptanceResult}}</view>
+          <view class="detail-value"><copy-text value="{{repair.acceptance_result_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairServiceQuality}}</view>
+          <view class="detail-value"><copy-text value="{{repair.service_quality_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairAcceptorSignature}}</view>
+          <view class="detail-value"><copy-text value="{{repair.acceptor_signature_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairVerifiedAt}}</view>
+          <view class="detail-value"><copy-text value="{{repair.verified_label}}" /></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 撤销信息：已取消。 -->
+    <view wx:if="{{repair.status === '已取消'}}" class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.repairCancelInfo}}</view></view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairCancelReason}}</view>
+          <view class="detail-value"><copy-text value="{{repair.cancel_reason_label}}" /></view>
+        </view>
+        <view class="detail-row">
+          <view class="detail-label">{{i18n.repairCancelledAt}}</view>
+          <view class="detail-value"><copy-text value="{{repair.cancelled_label}}" /></view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{canEditReport || canCancel || canAccept || canComplete || canVerify}}" class="action-stack">
+      <t-button
+        wx:if="{{canEditReport}}"
+        theme="primary"
+        variant="outline"
+        size="small"
+        block
+        bind:tap="goEdit"
+      >{{i18n.repairEditAction}}</t-button>
+      <t-button
+        wx:if="{{canCancel}}"
+        theme="danger"
+        variant="outline"
+        size="small"
+        block
+        disabled="{{acting}}"
+        bind:tap="confirmCancel"
+      >{{i18n.repairCancelAction}}</t-button>
+      <t-button
+        wx:if="{{canAccept}}"
+        theme="primary"
+        size="small"
+        block
+        disabled="{{acting}}"
+        bind:tap="openAccept"
+      >{{i18n.repairAcceptAction}}</t-button>
+      <t-button
+        wx:if="{{canComplete}}"
+        theme="primary"
+        size="small"
+        block
+        disabled="{{acting}}"
+        bind:tap="goComplete"
+      >{{i18n.repairCompleteAction}}</t-button>
+      <t-button
+        wx:if="{{canVerify}}"
+        theme="primary"
+        size="small"
+        block
+        disabled="{{acting}}"
+        bind:tap="openVerify"
+      >{{i18n.repairVerifyAction}}</t-button>
+    </view>
+  </block>
+
+  <!-- 接单：检修部门默认当前用户所属组织。 -->
+  <t-popup visible="{{acceptVisible}}" placement="bottom" bind:visible-change="closeAccept">
+    <view class="sheet-panel">
+      <view class="sheet-title">{{i18n.repairAcceptAction}}</view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairMaintenanceDepartment}}</view>
+        <t-input
+          value="{{acceptForm.maintenanceDepartment}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="128"
+          data-field="maintenanceDepartment"
+          bind:change="onAcceptFieldChange"
+        />
+      </view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairMaintenanceWorkshop}}</view>
+        <t-input
+          value="{{acceptForm.maintenanceWorkshop}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="128"
+          data-field="maintenanceWorkshop"
+          bind:change="onAcceptFieldChange"
+        />
+      </view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairLeaderPhone}}</view>
+        <t-input
+          value="{{acceptForm.maintenanceLeaderPhone}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="32"
+          type="number"
+          data-field="maintenanceLeaderPhone"
+          bind:change="onAcceptFieldChange"
+        />
+      </view>
+      <view class="sheet-actions">
+        <t-button theme="default" variant="outline" size="small" block bind:tap="closeAccept">{{i18n.cancel}}</t-button>
+        <t-button theme="primary" size="small" block loading="{{acting}}" disabled="{{acting}}" bind:tap="acceptRepair">{{i18n.repairAcceptAction}}</t-button>
+      </view>
+    </view>
+  </t-popup>
+
+  <!-- 验收：报修人本人或 write_all。 -->
+  <t-popup visible="{{verifyVisible}}" placement="bottom" bind:visible-change="closeVerify">
+    <view class="sheet-panel">
+      <view class="sheet-title">{{i18n.repairVerifyTitle}}</view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairAcceptanceResult}}</view>
+        <t-textarea
+          value="{{verifyForm.acceptanceResult}}"
+          placeholder="{{i18n.repairAcceptanceRequired}}"
+          maxlength="128"
+          autosize
+          data-field="acceptanceResult"
+          bind:change="onVerifyFieldChange"
+        />
+      </view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairServiceQuality}}</view>
+        <t-input
+          value="{{verifyForm.serviceQuality}}"
+          placeholder="{{i18n.repairOptionalPlaceholder}}"
+          maxlength="64"
+          data-field="serviceQuality"
+          bind:change="onVerifyFieldChange"
+        />
+      </view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairAcceptorSignature}}</view>
+        <t-input
+          value="{{verifyForm.acceptorSignature}}"
+          placeholder="{{i18n.repairSignaturePlaceholder}}"
+          maxlength="128"
+          data-field="acceptorSignature"
+          bind:change="onVerifyFieldChange"
+        />
+      </view>
+      <view class="sheet-field">
+        <view class="sheet-label">{{i18n.repairVerifiedAt}}</view>
+        <view class="sheet-time-row">
+          <picker class="sheet-picker" mode="date" value="{{verifyForm.verifiedDate}}" bind:change="onVerifiedDateChange">
+            <view class="sheet-picker-value">{{verifyForm.verifiedDate || i18n.repairDatePlaceholder}}</view>
+          </picker>
+          <picker class="sheet-picker" mode="time" value="{{verifyForm.verifiedTime}}" bind:change="onVerifiedTimeChange">
+            <view class="sheet-picker-value">{{verifyForm.verifiedTime || i18n.repairTimePlaceholder}}</view>
+          </picker>
+        </view>
+      </view>
+      <view class="sheet-actions">
+        <t-button theme="default" variant="outline" size="small" block bind:tap="closeVerify">{{i18n.cancel}}</t-button>
+        <t-button theme="primary" size="small" block loading="{{acting}}" disabled="{{acting}}" bind:tap="verifyRepair">{{i18n.repairVerifySubmit}}</t-button>
+      </view>
+    </view>
+  </t-popup>
+
+  <t-toast id="repair-detail-toast" />
+</view>

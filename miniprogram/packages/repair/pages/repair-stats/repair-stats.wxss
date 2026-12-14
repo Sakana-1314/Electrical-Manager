@@ -1,0 +1,76 @@
+/* 顶部概览卡：5 个计数（3 个状态 + 本月报修 / 本月关闭），3 列网格自动换行。
+ * 列表卡片骨架由 app.wxss 的 .list-card 通用件承担。 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14rpx;
+  margin-bottom: 20rpx;
+}
+
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8rpx;
+  padding: 22rpx 20rpx;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 20rpx;
+  background: var(--app-surface);
+}
+
+.stat-card-active {
+  border-color: var(--app-brand-border);
+  background: var(--app-brand-soft);
+}
+
+.stat-value {
+  color: var(--app-text-strong);
+  font-size: 40rpx;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.stat-label {
+  color: var(--app-text-subtle);
+  font-size: 22rpx;
+}
+
+.stat-card-warning .stat-value {
+  color: var(--app-status-warning);
+}
+
+.stat-card-primary .stat-value {
+  color: var(--app-brand);
+}
+
+.stat-card-success .stat-value {
+  color: var(--app-status-success);
+}
+
+.stats-failed {
+  margin-bottom: 20rpx;
+  padding: 16rpx 20rpx;
+  border-radius: 16rpx;
+  background: var(--app-status-warning-soft);
+  color: var(--app-status-warning);
+  font-size: 24rpx;
+  text-align: center;
+}
+
+.repair-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.meta-item {
+  flex: 1;
+  min-width: 0;
+}
+/* 故障描述最多两行，避免长文本把列表卡撑高。 */
+.fault-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

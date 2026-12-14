@@ -60,6 +60,26 @@ function canWriteWorkTasks() {
   return hasPermission('work:write');
 }
 
+/** 检修作业：报修登记（创建自己的报修单）。 */
+function canCreateRepairs() {
+  return hasPermission('repair:create');
+}
+
+/** 检修作业：编辑 / 撤销 / 验收自己的报修。 */
+function canWriteRepairs() {
+  return hasPermission('repair:write');
+}
+
+/** 检修作业：查看全部报修与统计（接单队列 / 统计页入口）。 */
+function canReadAllRepairs() {
+  return hasPermission('repair:read_all');
+}
+
+/** 检修作业：接单 / 完成检修 / 编辑全部报修。 */
+function canWriteAllRepairs() {
+  return hasPermission('repair:write_all');
+}
+
 /** 各功能入口对应的读权限键：入口是否展示只看权限位。 */
 const ENTRY_PERMISSION = {
   inventoryPro: 'warehouse:read',
@@ -70,6 +90,9 @@ const ENTRY_PERMISSION = {
   ledger: 'ledger:read',
   hazards: 'hazard:read',
   workTasks: 'work:read',
+  repairReport: 'repair:read',
+  repairAccept: 'repair:read_all',
+  repairStats: 'repair:read_all',
   materialCodes: 'purchase:read',
 };
 
@@ -88,4 +111,8 @@ module.exports = {
   canManageStock,
   canWriteHazards,
   canWriteWorkTasks,
+  canCreateRepairs,
+  canWriteRepairs,
+  canReadAllRepairs,
+  canWriteAllRepairs,
 };

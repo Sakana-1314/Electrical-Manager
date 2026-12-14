@@ -66,6 +66,9 @@ require.cache[requestPath] = {
   exports: {
     request: async (options) => {
       requests.push(options);
+      if (global.__responses && Object.prototype.hasOwnProperty.call(global.__responses, options.url)) {
+        return global.__responses[options.url];
+      }
       return { items: [], total: 0 };
     },
     requestCached: async (options) => {
@@ -88,6 +91,8 @@ const appGlobalData = {
   authPromise: Promise.resolve({
     user: {
       display_name: '张三',
+      organization_id: 2,
+      organization_name: '检修维护部',
       created_at: '2026-01-01T00:00:00Z',
       permissions: [
         'warehouse:read',
@@ -98,6 +103,11 @@ const appGlobalData = {
         'hazard:read',
         'hazard:write',
         'work:read',
+        'repair:read',
+        'repair:create',
+        'repair:write',
+        'repair:read_all',
+        'repair:write_all',
       ],
     },
     registration_disabled: false,
@@ -105,6 +115,8 @@ const appGlobalData = {
   }),
   user: {
     display_name: '张三',
+    organization_id: 2,
+    organization_name: '检修维护部',
     created_at: '2026-01-01T00:00:00Z',
     permissions: [
       'warehouse:read',
@@ -116,6 +128,11 @@ const appGlobalData = {
       'hazard:read',
       'hazard:write',
       'work:read',
+      'repair:read',
+      'repair:create',
+      'repair:write',
+      'repair:read_all',
+      'repair:write_all',
     ],
   },
   pendingMaterialUuid: '',
@@ -568,6 +585,117 @@ async function run() {
   page = await mountPage('packages/work/pages/work-tasks/work-tasks.js', { status: '不存在的状态' });
   assert(page.data.filters.status === '', 'invalid shared work status must be dropped');
 
+  // ===== 检修作业：报修 / 接单 / 统计 / 详情 / 报修登记 =====
+  const repairOrganizations = [
+    { id: 2, parent_id: 1, name: '检修维护部', level: 2, is_default: false },
+    { id: 3, parent_id: 1, name: '冶炼厂', level: 2, is_default: false },
+  ];
+  global.__cachedResponse = repairOrganizations;
+  global.__responses = {};
+  requests.length = 0;
+  page = await mountPage('packages/repair/pages/repair-report/repair-report.js', {
+    status: '待接单',
+    organization: '3',
+    reportedFrom: '2026-09-01',
+    reportedTo: '2026-09-30',
+    keyword: '电极',
+  });
+  assertSections(page, 'repair-report');
+  assert(page.data.filters.status === '待接单', 'shared repair status applied');
+  assert(page.data.filters.organization === '3', 'shared repair organization applied');
+  assert(page.data.filters.reportedDate.from === '2026-09-01', 'shared repair date from applied');
+  assert(page.data.filters.reportedDate.to === '2026-09-30', 'shared repair date to applied');
+  assert(page.data.keyword === '电极', 'shared repair keyword applied');
+  assert(page.data.canCreate === true, 'repair:create must show the create action');
+  assert(page.data.canEdit === true, 'repair:write must show the edit action');
+  const repairRequest = requests.find((item) => item.url === '/repairs');
+  assert(repairRequest, 'repairs request missing');
+  assert(repairRequest.data.mine === true, 'report list must only show my repairs');
+  assert(repairRequest.tokenType === undefined, 'requests must use the single unified access token');
+  assert(repairRequest.data.status === '待接单', 'repair status must be sent');
+  assert(repairRequest.data.organization_id === '3', 'repair organization_id must be sent');
+  assert(repairRequest.data.date_from === '2026-09-01', 'repair date_from must be sent');
+  assert(repairRequest.data.date_to === '2026-09-30', 'repair date_to must be sent');
+  assert(repairRequest.data.keyword === '电极', 'repair keyword must be sent');
+  assert(repairRequest.data.sort_asc === undefined, 'report list must keep default desc order');
+  const repairOrgSection = page.data.filterSections.find((section) => section.key === 'organization');
+  assert(repairOrgSection && repairOrgSection.options.some((option) => option.value === '3'), 'repair organizations must be candidates');
+  // 非法分享状态被忽略
+  page = await mountPage('packages/repair/pages/repair-report/repair-report.js', { status: '不存在的状态' });
+  assert(page.data.filters.status === '', 'invalid shared repair status must be dropped');
+
+  // 接单队列：默认只看待接单、按报修时间正序；持 write_all 才有行内接单。
+  requests.length = 0;
+  page = await mountPage('packages/repair/pages/repair-accept/repair-accept.js');
+  assert(page.data.canWriteAll === true, 'repair:write_all must enable inline accept');
+  const acceptQueue = requests.find((item) => item.url === '/repairs');
+  assert(acceptQueue, 'repair accept queue request missing');
+  assert(acceptQueue.data.status === '待接单', 'accept queue must default to pending');
+  assert(acceptQueue.data.sort_asc === true, 'accept queue must sort by report time ascending');
+
+  // 统计：概览接口与卡片；列表仍按筛选取数。
+  global.__responses = {
+    '/repairs/stats': {
+      pending: 3,
+      processing: 2,
+      pending_acceptance: 1,
+      month_reported: 18,
+      month_closed: 12,
+    },
+  };
+  requests.length = 0;
+  page = await mountPage('packages/repair/pages/repair-stats/repair-stats.js');
+  assert(page.data.stats.pending === 3, 'repair stats pending must load');
+  assert(
+    page.data.statsView.find((item) => item.key === 'month_closed').value === 12,
+    'repair stats must render month_closed',
+  );
+  assert(
+    requests.some((item) => item.url === '/repairs/stats'),
+    'repair stats request missing',
+  );
+
+  // 详情：write_all 可在待接单时接单；非报修人不能编辑自己的报修。
+  global.__responses = {
+    '/repairs/1': {
+      id: 1,
+      order_no: '20260920135404',
+      equipment_name: '还原炉电极加热系统',
+      organization_name: '冶炼厂',
+      reporter_id: 999,
+      reporter_name: '其他人',
+      reported_at: '2026-09-20T05:54:04+00:00',
+      status: '待接单',
+      version: 3,
+      report_images: [],
+      completion_images: [],
+      personnel_evacuated: false,
+      materials_checked: false,
+      temporary_facilities_removed: false,
+      site_cleaned: false,
+      trial_run: false,
+      delivered: false,
+    },
+  };
+  requests.length = 0;
+  page = await mountPage('packages/repair/pages/repair-detail/repair-detail.js', { id: '1' });
+  assert(page.data.canAccept === true, 'write_all must accept a pending repair');
+  assert(page.data.canComplete === false, 'pending repair cannot be completed');
+  assert(page.data.canEditReport === false, 'non-owner cannot edit the report');
+  await page.acceptRepair();
+  const acceptAction = requests.find((item) => item.url === '/repairs/1/accept');
+  assert(acceptAction, 'accept action request missing');
+  assert(acceptAction.data.version === 3, 'accept action must carry the version');
+
+  // 报修登记：默认报修单位取当前用户组织，报修时间默认今天与当前时间。
+  global.__cachedResponse = repairOrganizations;
+  page = await mountPage('packages/repair/pages/repair-form/repair-form.js');
+  assert(page.data.form.organizationId === 2, 'report form must default to the user organization');
+  assert(page.data.form.organizationLabel === '检修维护部', 'report form must show the organization name');
+  assert(page.data.form.reportedDate && page.data.form.reportedTime, 'report form must default to now');
+  global.__cachedResponse = {};
+  global.__responses = {};
+
   // ===== 库存页：固定三档 + 精简模式无分区 =====
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/inventory/inventory.js', { stockStatus: 'out_of_stock' });
@@ -805,6 +933,13 @@ async function run() {
   );
   // 工作管理入口：持有 work:read 时展示，点击进入分包列表页。
   assert(home.data.entryVisible.workTasks === true, 'work:read must show the work tasks entry');
+  // 检修作业：read 显示报修，read_all 额外显示接单 / 统计；点击进入对应分包页。
+  assert(
+    home.data.entryVisible.repairReport === true &&
+      home.data.entryVisible.repairAccept === true &&
+      home.data.entryVisible.repairStats === true,
+    'repair permissions must show the report / accept / stats entries',
+  );
 
   const originalScanCode = global.wx.scanCode;
   const originalHomeNavigate = global.wx.navigateTo;
@@ -815,6 +950,21 @@ async function run() {
   assert(
     navigatedTo.pop() === '/packages/work/pages/work-tasks/work-tasks',
     'the work entry must open the work tasks subpackage page',
+  );
+  home.openRepairReport();
+  assert(
+    navigatedTo.pop() === '/packages/repair/pages/repair-report/repair-report',
+    'the repair report entry must open its subpackage page',
+  );
+  home.openRepairAccept();
+  assert(
+    navigatedTo.pop() === '/packages/repair/pages/repair-accept/repair-accept',
+    'the repair accept entry must open its subpackage page',
+  );
+  home.openRepairStats();
+  assert(
+    navigatedTo.pop() === '/packages/repair/pages/repair-stats/repair-stats',
+    'the repair stats entry must open its subpackage page',
   );
 
   // 物资码：有出库写权限时进入出库确认页
@@ -864,6 +1014,12 @@ async function run() {
   assert(
     liteHome.data.entryVisible.workTasks === false,
     'users without work:read must not see the work tasks entry',
+  );
+  assert(
+    liteHome.data.entryVisible.repairReport === false &&
+      liteHome.data.entryVisible.repairAccept === false &&
+      liteHome.data.entryVisible.repairStats === false,
+    'users without repair permissions must not see the repair entries',
   );
   assert(
     liteHome.data.scanDescription === i18n.t('scanDescriptionGeneric'),
