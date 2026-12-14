@@ -480,6 +480,7 @@ const dictionaries = {
     watermarkFieldsReset: '全部恢复默认',
     watermarkSaveFailed: '设置保存失败，请重试',
     ...require('./i18n.work').ZH_CN,
+    ...require('./i18n.repair').ZH_CN,
   },
   [LOCALE_ID_ID]: {
     appTitle: '电气无忧',
@@ -959,6 +960,7 @@ const dictionaries = {
     watermarkFieldsReset: 'Kembalikan semua bawaan',
     watermarkSaveFailed: 'Gagal menyimpan pengaturan, silakan coba lagi',
     ...require('./i18n.work').ID_ID,
+    ...require('./i18n.repair').ID_ID,
   },
 };
 

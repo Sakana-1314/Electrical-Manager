@@ -484,6 +484,8 @@ paths:
                   created_at: '2026-01-02T03:04:05+00:00'
                   last_used_at: '2026-09-12T02:30:00+00:00'
                   version: 1
+                  organization_id: 2
+                  organization_name: 检修维护部
                 project_id: 1
                 path: /
         '401':
@@ -6333,7 +6335,6 @@ paths:
                 $ref: '#/components/schemas/MiniProgramLoginResponse'
               example:
                 access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
-                web_access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
                 registration_token: null
                 token_type: bearer
                 user:
@@ -6352,6 +6353,8 @@ paths:
                   - ledger:read
                   - hazard:read
                   - work:read
+                  organization_id: 2
+                  organization_name: 检修维护部
                 requires_profile: false
                 web_base_url: https://electrical.example.com
         '400':
@@ -6438,6 +6441,8 @@ paths:
                 - ledger:read
                 - hazard:read
                 - work:read
+                organization_id: 2
+                organization_name: 检修维护部
         '400':
           description: 业务校验失败
           content:
@@ -6679,7 +6684,6 @@ paths:
                 $ref: '#/components/schemas/MiniProgramLoginResponse'
               example:
                 access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
-                web_access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
                 registration_token: null
                 token_type: bearer
                 user:
@@ -6698,6 +6702,8 @@ paths:
                   - ledger:read
                   - hazard:read
                   - work:read
+                  organization_id: 2
+                  organization_name: 检修维护部
                 requires_profile: false
                 web_base_url: https://electrical.example.com
         '400':
@@ -17491,6 +17497,8 @@ paths:
                 wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                 version: 5
                 api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
+                organization_id: 2
+                organization_name: 检修维护部
         '400':
           description: 业务校验失败
           content:
@@ -27817,11 +27825,6 @@ components:
           - type: string
           - type: 'null'
           title: Registration Token
-        web_access_token:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Web Access Token
         token_type:
           type: string
           const: bearer
@@ -27844,7 +27847,6 @@ components:
       title: MiniProgramLoginResponse
       examples:
       - access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
-        web_access_token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q
         registration_token: null
         token_type: bearer
         user:
@@ -27863,6 +27865,8 @@ components:
           - ledger:read
           - hazard:read
           - work:read
+          organization_id: 2
+          organization_name: 检修维护部
         requires_profile: false
         web_base_url: https://electrical.example.com
     MiniProgramMaterialCodeRead:
@@ -29299,6 +29303,14 @@ components:
         department_name:
           type: string
           title: Department Name
+        organization_id:
+          type: integer
+          title: Organization Id
+          description: 所属组织（组织架构节点）
+        organization_name:
+          type: string
+          title: Organization Name
+          description: 组织名称（组织架构节点名称）
         permissions:
           items:
             type: string
@@ -29333,6 +29345,8 @@ components:
       - id
       - display_name
       - department_name
+      - organization_id
+      - organization_name
       - permissions
       - wechat_openid
       - created_at
@@ -29350,6 +29364,8 @@ components:
         created_at: '2026-08-14T10:20:00+08:00'
         updated_at: '2026-09-02T09:35:00+08:00'
         version: 2
+        organization_id: 2
+        organization_name: 检修维护部
     MiniProgramWechatLoginRequest:
       properties:
         code:
@@ -31614,6 +31630,8 @@ components:
           - ledger:read
           - hazard:read
           - work:read
+          organization_id: 2
+          organization_name: 检修维护部
         - id: 2
           display_name: 李建军
           department_name: 检修维护部电气自动化车间
@@ -31630,6 +31648,8 @@ components:
           - ledger:read
           - hazard:read
           - work:read
+          organization_id: 2
+          organization_name: 检修维护部
         - id: 3
           display_name: 王海涛
           department_name: 检修维护部电气自动化车间
@@ -31646,6 +31666,8 @@ components:
           - ledger:read
           - hazard:read
           - work:read
+          organization_id: 2
+          organization_name: 检修维护部
         page: 1
         page_size: 20
         total: 3
@@ -37622,6 +37644,8 @@ components:
           permissions:
           - warehouse:read
           version: 1
+          organization_id: 2
+          organization_name: 检修维护部
         project_id: 1
         path: /warehouse/stock
     UserRead:

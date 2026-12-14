@@ -273,18 +273,19 @@ async def test_mini_program_follow_up_hazard_with_images(client: AsyncClient) ->
     assert delete_image.json()["code"] == "FILE_IN_USE"
 
 
-async def test_mini_program_hazard_identity_isolation(client: AsyncClient) -> None:
+async def test_unified_token_works_on_both_api_surfaces(client: AsyncClient) -> None:
+    """网页端与小程序端共用同一枚令牌：两端接口都按用户权限位鉴权，不再按客户端区分。"""
     admin = await auth_headers(client, "admin")
     await setup_dictionaries(client, admin)
     headers = await mini_headers()
 
-    # 管理端令牌不能访问小程序接口
+    # 管理端令牌可以访问小程序接口（权限位允许时）
     management_on_mini = await client.get("/api/v1/mini-program/hazards", headers=admin)
-    assert management_on_mini.status_code == 401, management_on_mini.text
+    assert management_on_mini.status_code == 200, management_on_mini.text
 
-    # 小程序令牌不能访问管理端隐患接口
+    # 小程序登录拿到的同一枚令牌也可以访问管理端隐患接口
     mini_on_management = await client.get("/api/v1/hazards", headers=headers)
-    assert mini_on_management.status_code == 401, mini_on_management.text
+    assert mini_on_management.status_code == 200, mini_on_management.text
 
 
 async def test_web_hazard_rectify_person_filter_and_options(client: AsyncClient) -> None:

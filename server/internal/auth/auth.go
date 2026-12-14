@@ -90,27 +90,12 @@ func authenticateAPIToken(c *web.Ctx, token string) (*model.User, error) {
 	return u, nil
 }
 
-// AuthenticateManagementUser 支持 X-API-Token、Bearer 接口令牌（≤36 字符）与 Bearer JWT。
-func AuthenticateManagementUser(c *web.Ctx) (*model.User, error) {
-	apiToken := c.GetHeader("X-API-Token")
-	if apiToken != "" {
-		return authenticateAPIToken(c, apiToken)
-	}
-	raw := bearerToken(c)
-	if raw == "" {
-		return nil, apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
-	}
-	if len([]rune(raw)) <= 36 {
-		u, err := authenticateAPIToken(c, raw)
-		if err == nil {
-			return u, nil
-		}
-		// 长度像接口令牌但查不到：交给下面的 JWT 解析再试一次；其它错误（数据库等）直接返回。
-		if ae, ok := err.(*apperr.Error); !ok || ae.Code != "INVALID_TOKEN" {
-			return nil, err
-		}
-	}
-	invalid := apperr.New("INVALID_TOKEN", "登录凭证或接口令牌无效").WithStatus(401)
+// authenticateAccessJWT 解析统一访问令牌并加载用户。
+//
+// 网页端与小程序端现在签发同一种 `management_access` 令牌（兼容旧 `management`），
+// 不再按客户端区分；能做什么只看用户权限位。管理端接口与小程序接口共用这一套解析。
+func authenticateAccessJWT(c *web.Ctx, raw string) (*model.User, error) {
+	invalid := apperr.New("INVALID_TOKEN", "登录凭证无效或已过期").WithStatus(401)
 	claims, err := security.DecodeAccessToken(raw)
 	if err != nil {
 		return nil, invalid
@@ -130,9 +115,32 @@ func AuthenticateManagementUser(c *web.Ctx) (*model.User, error) {
 		return nil, err
 	}
 	if u == nil {
-		return nil, apperr.New("INVALID_TOKEN", "登录凭证或接口令牌无效").WithStatus(401)
+		return nil, invalid
 	}
 	return u, nil
+}
+
+// AuthenticateManagementUser 支持 X-API-Token、Bearer 接口令牌（≤36 字符）与 Bearer 统一 JWT。
+func AuthenticateManagementUser(c *web.Ctx) (*model.User, error) {
+	apiToken := c.GetHeader("X-API-Token")
+	if apiToken != "" {
+		return authenticateAPIToken(c, apiToken)
+	}
+	raw := bearerToken(c)
+	if raw == "" {
+		return nil, apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
+	}
+	if len([]rune(raw)) <= 36 {
+		u, err := authenticateAPIToken(c, raw)
+		if err == nil {
+			return u, nil
+		}
+		// 长度像接口令牌但查不到：交给下面的 JWT 解析再试一次；其它错误（数据库等）直接返回。
+		if ae, ok := err.(*apperr.Error); !ok || ae.Code != "INVALID_TOKEN" {
+			return nil, err
+		}
+	}
+	return authenticateAccessJWT(c, raw)
 }
 
 // CurrentUser 依赖：管理端登录用户（同一请求内只解析一次）。
@@ -377,34 +385,23 @@ func ResolveMiniProgramProject(c *web.Ctx) (*model.Project, error) {
 
 // ---------------- 小程序 ----------------
 
-// MiniProgramUser 依赖：小程序登录用户（统一 app_user 表，不区分来源），
-// 并落定项目上下文（缺 ?project_id= 用默认项目）。JWT 里 token_type = mini_program、sub = user.id。
+// MiniProgramUser 依赖：小程序接口的登录用户（统一 app_user 表），
+// 与网页端共用同一枚 `management_access` 访问令牌，权限只看 app_user.permissions；
+// 另外落定项目上下文（缺 ?project_id= 用默认项目）。
 func MiniProgramUser(c *web.Ctx) error {
 	if _, ok := c.User.(*model.User); ok {
+		if _, err := ResolveMiniProgramProject(c); err != nil {
+			return err
+		}
 		return nil
 	}
 	raw := bearerToken(c)
 	if raw == "" {
 		return apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
 	}
-	invalid := apperr.New("INVALID_TOKEN", "登录凭证无效或已过期").WithStatus(401)
-	claims, err := security.DecodeAccessToken(raw)
-	if err != nil {
-		return invalid
-	}
-	if tt, _ := claims["token_type"].(string); tt != "mini_program" {
-		return invalid
-	}
-	userID, ok := security.ClaimInt(claims, "sub")
-	if !ok {
-		return invalid
-	}
-	u, err := GetUser(c.DB, userID)
+	u, err := authenticateAccessJWT(c, raw)
 	if err != nil {
 		return err
-	}
-	if u == nil {
-		return invalid
 	}
 	if _, err := ResolveMiniProgramProject(c); err != nil {
 		return err

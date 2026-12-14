@@ -44,8 +44,12 @@ for (const [pattern, message] of [
   [/const DELAY_FACTOR = 1\.5;/, '弱网退避必须每次 ×1.5'],
   [/const RETRYABLE_STATUS = \[408, 502, 503, 504\];/, '只允许重试网络类状态码 408/502/503/504'],
   [/Idempotency-Key/, '写请求必须带 Idempotency-Key'],
+  [/miniProgramAccessToken/, '请求必须使用统一登录令牌'],
 ]) {
   if (!pattern.test(requestSource)) throw new Error(message);
+}
+if (requestSource.includes('tokenType')) {
+  throw new Error('小程序只使用统一登录令牌，不能再按接口区分 tokenType。');
 }
 
 // 页面清单以 app.json 为准，避免检查清单与实际页面漂移。
@@ -590,6 +594,9 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
     'purchase-plans/purchase-plans',
     'purchase-records/purchase-records',
     'ledger/ledger',
+    'repair-report/repair-report',
+    'repair-accept/repair-accept',
+    'repair-stats/repair-stats',
   ]) {
     const script = read(`${pageDir(page)}.js`);
     if (!script.includes('optionsFailed')) {
@@ -643,6 +650,29 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
     for (const snippet of ['field-defs="{{fieldDefs}}"', 'field-values="{{fieldValues}}"']) {
       if (!markup.includes(snippet)) {
         throw new Error(`pages/${page}.wxml must pass the field search props: ${snippet}`);
+      }
+    }
+  }
+
+  // 检修作业三个列表页只用共享面板的状态 / 组织 / 日期筛选，没有额外的分字段输入框。
+  for (const page of [
+    'repair-report/repair-report',
+    'repair-accept/repair-accept',
+    'repair-stats/repair-stats',
+  ]) {
+    const markup = read(`${pageDir(page)}.wxml`);
+    if (!markup.includes('<filter-panel')) {
+      throw new Error(`pages/${page}.wxml must use the shared filter panel.`);
+    }
+    for (const snippet of ['bind:search="onSearchChange"', 'bind:change="onFilterChange"', 'options-failed="{{optionsFailed}}"']) {
+      if (!markup.includes(snippet)) {
+        throw new Error(`pages/${page}.wxml must wire the filter panel: ${snippet}`);
+      }
+    }
+    const script = read(`${pageDir(page)}.js`);
+    for (const snippet of ['FILTER_SECTIONS', 'onFilterChange', 'filterSections']) {
+      if (!script.includes(snippet)) {
+        throw new Error(`pages/${page}.js must feed the filter panel: ${snippet}`);
       }
     }
   }
@@ -1059,6 +1089,7 @@ for (const page of ['material-detail/material-detail', 'outbound/outbound']) {
     { page: 'purchase-record-detail/purchase-record-detail', param: 'line_id' },
     { page: 'ledger-detail/ledger-detail', param: 'id' },
     { page: 'hazard-detail/hazard-detail', param: 'id' },
+    { page: 'repair-detail/repair-detail', param: 'id' },
   ];
   for (const { page, param } of detailSharePages) {
     const script = read(`${pageDir(page)}.js`);
@@ -1085,10 +1116,13 @@ for (const page of ['material-detail/material-detail', 'outbound/outbound']) {
     'purchase-records/purchase-records',
     'hazards/hazards',
     'ledger/ledger',
+    'repair-report/repair-report',
+    'repair-accept/repair-accept',
+    'repair-stats/repair-stats',
   ]) {
     const script = read(`${pageDir(page)}.js`);
     // 补选项的写法可以是 buildSection（统一入口）或 section 内 splice（台账只有一维）。
-    if (!script.includes('buildSection(') && !script.includes('options.splice(1, 0')) {
+    if (!script.includes('buildSection(') && !script.includes('buildSections(') && !script.includes('options.splice(1, 0')) {
       throw new Error(`pages/${page}.js must append missing shared filter options.`);
     }
   }

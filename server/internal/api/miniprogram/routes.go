@@ -133,12 +133,10 @@ func wechatLogin(c *web.Ctx) error {
 			WebBaseURL:        webBaseURL(),
 		})
 	}
-	token := security.CreateMiniProgramAccessToken(u.ID)
-	webToken := security.CreateAccessToken(u.ID)
+	token := security.CreateAccessToken(u.ID)
 	read := svc.UserRead(c.DB, u)
 	return c.OK(schema.MiniProgramLoginResponse{
 		AccessToken:     &token,
-		WebAccessToken:  &webToken,
 		TokenType:       "bearer",
 		User:            &read,
 		RequiresProfile: false,
@@ -178,12 +176,10 @@ func createProfile(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	t := security.CreateMiniProgramAccessToken(u.ID)
-	webToken := security.CreateAccessToken(u.ID)
+	t := security.CreateAccessToken(u.ID)
 	read := svc.UserRead(c.DB, u)
 	return c.OK(schema.MiniProgramLoginResponse{
 		AccessToken:     &t,
-		WebAccessToken:  &webToken,
 		TokenType:       "bearer",
 		User:            &read,
 		RequiresProfile: false,

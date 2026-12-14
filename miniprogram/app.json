@@ -57,6 +57,17 @@
       ]
     },
     {
+      "root": "packages/repair",
+      "pages": [
+        "pages/repair-report/repair-report",
+        "pages/repair-accept/repair-accept",
+        "pages/repair-stats/repair-stats",
+        "pages/repair-detail/repair-detail",
+        "pages/repair-form/repair-form",
+        "pages/repair-complete/repair-complete"
+      ]
+    },
+    {
       "root": "packages/tools",
       "pages": [
         "pages/watermark-camera/watermark-camera",

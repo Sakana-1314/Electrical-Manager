@@ -1,0 +1,29 @@
+/* 卡片骨架、分割线、箭头与列表间距由 app.wxss 的 .list-card / .list-page 通用件承担，
+ * 本页只保留任务单卡片的列宽。 */
+.repair-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.meta-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 本人待接单：卡片右下角直接进入编辑（点击不触发行跳转）。 */
+.edit-action {
+  flex: none;
+  padding: 8rpx 18rpx;
+  border-radius: 999rpx;
+  background: var(--app-brand-soft);
+  color: var(--app-brand-text);
+  font-size: 23rpx;
+}
+/* 故障描述最多两行，避免长文本把列表卡撑高。 */
+.fault-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

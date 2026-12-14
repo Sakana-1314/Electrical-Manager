@@ -35,6 +35,9 @@ Page({
       ledger: true,
       hazards: true,
       workTasks: true,
+      repairReport: true,
+      repairAccept: true,
+      repairStats: true,
       materialCodes: true,
     },
     // 扫一扫是所有扫码类操作的统一入口（物资码、网页登录码），入口不按权限隐藏：
@@ -84,6 +87,10 @@ Page({
           ledger: entryEnabled('ledger'),
           hazards: entryEnabled('hazards'),
           workTasks: entryEnabled('workTasks'),
+          // 检修作业：报修按读权限出现；接单 / 统计是全部工单范围（read_all）的能力。
+          repairReport: entryEnabled('repairReport'),
+          repairAccept: entryEnabled('repairAccept'),
+          repairStats: entryEnabled('repairStats'),
           materialCodes: entryEnabled('materialCodes'),
         },
         scanDescription: canOutbound()
@@ -185,6 +192,21 @@ Page({
   /** 工作管理：工作任务与完成进度（work:read）。 */
   openWorkTasks() {
     wx.navigateTo({ url: '/packages/work/pages/work-tasks/work-tasks' });
+  },
+
+  /** 检修作业 · 报修：登记报修与查看我的报修（repair:read / repair:write）。 */
+  openRepairReport() {
+    wx.navigateTo({ url: '/packages/repair/pages/repair-report/repair-report' });
+  },
+
+  /** 检修作业 · 接单：全部待接单队列（repair:read_all / repair:write_all）。 */
+  openRepairAccept() {
+    wx.navigateTo({ url: '/packages/repair/pages/repair-accept/repair-accept' });
+  },
+
+  /** 检修作业 · 统计：台账概览与全量明细（repair:read_all）。 */
+  openRepairStats() {
+    wx.navigateTo({ url: '/packages/repair/pages/repair-stats/repair-stats' });
   },
 
   openLedger() {

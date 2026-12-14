@@ -129,6 +129,31 @@
         <view class="action-description">{{i18n.workTasksDescription}}</view>
       </view>
 
+      <!-- 检修作业：报修对持有读权限的所有人开放；接单 / 统计需要全部工单范围（read_all）。 -->
+      <view wx:if="{{entryVisible.repairReport}}" class="action-card" hover-class="action-card-active" bind:tap="openRepairReport">
+        <view class="action-head">
+          <view class="action-icon"><t-icon name="tools" size="38rpx" /></view>
+          <view class="action-title">{{i18n.repairReportTitle}}</view>
+        </view>
+        <view class="action-description">{{i18n.repairReportDescription}}</view>
+      </view>
+
+      <view wx:if="{{entryVisible.repairAccept}}" class="action-card" hover-class="action-card-active" bind:tap="openRepairAccept">
+        <view class="action-head">
+          <view class="action-icon"><t-icon name="check-circle" size="38rpx" /></view>
+          <view class="action-title">{{i18n.repairAcceptTitle}}</view>
+        </view>
+        <view class="action-description">{{i18n.repairAcceptDescription}}</view>
+      </view>
+
+      <view wx:if="{{entryVisible.repairStats}}" class="action-card" hover-class="action-card-active" bind:tap="openRepairStats">
+        <view class="action-head">
+          <view class="action-icon"><t-icon name="chart" size="38rpx" /></view>
+          <view class="action-title">{{i18n.repairStatsTitle}}</view>
+        </view>
+        <view class="action-description">{{i18n.repairStatsDescription}}</view>
+      </view>
+
       <!-- 现场工具：水印相机不按权限隐藏，固定在功能列表末尾。 -->
       <view class="action-card" hover-class="action-card-active" bind:tap="openWatermark">
         <view class="action-head">

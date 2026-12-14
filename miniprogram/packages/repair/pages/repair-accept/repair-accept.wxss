@@ -1,0 +1,35 @@
+/* 卡片骨架由 app.wxss 的 .list-card 通用件承担，这里只保留接单队列的列宽与行内接单按钮。 */
+.repair-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+
+.meta-item {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 行内接单：与卡片右侧箭头同一位置，点击不触发行跳转（catch:tap）。 */
+.accept-action {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6rpx;
+  padding: 10rpx 22rpx;
+  border-radius: 999rpx;
+  background: var(--app-brand);
+  color: var(--app-on-brand);
+  font-size: 24rpx;
+}
+
+.accept-action-busy {
+  opacity: 0.6;
+}
+/* 故障描述最多两行，避免长文本把列表卡撑高。 */
+.fault-line {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}

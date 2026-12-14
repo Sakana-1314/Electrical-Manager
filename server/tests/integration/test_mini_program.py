@@ -158,12 +158,15 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
     )
     assert inbound.status_code == 201, inbound.text
 
-    admin_token_rejected = await client.get(
+    # 统一令牌：网页端令牌也能读小程序接口（按权限位）；小程序令牌访问管理端接口时按权限位拒绝，
+    # 不再有「令牌类型不对」的 401。
+    admin_on_mini = await client.get(
         f"/api/v1/mini-program/materials/{material_data['uuid']}", headers=admin
     )
-    assert admin_token_rejected.status_code == 401
-    mini_token_rejected = await client.get("/api/v1/users", headers=mini_headers)
-    assert mini_token_rejected.status_code == 401
+    assert admin_on_mini.status_code == 200, admin_on_mini.text
+    mini_on_management = await client.get("/api/v1/users", headers=mini_headers)
+    assert mini_on_management.status_code == 403, mini_on_management.text
+    assert mini_on_management.json()["code"] == "PERMISSION_DENIED"
 
     scanned = await client.get(
         f"/api/v1/mini-program/materials/{material_data['uuid']}", headers=mini_headers
@@ -1152,11 +1155,11 @@ async def test_mini_program_purchase_records_search_status_and_pagination(
     assert "已申购" in options.json()["statuses"]
     assert "已采购" in options.json()["statuses"]
 
-    # 管理端 token 调用小程序接口 → 401
-    denied = await client.get(
+    # 统一令牌：网页端 purchase 用户可以直接读小程序申购记录接口
+    allowed = await client.get(
         "/api/v1/mini-program/purchase-records", headers=purchase_headers
     )
-    assert denied.status_code == 401
+    assert allowed.status_code == 200, allowed.text
 
 
 @pytest.mark.asyncio
@@ -1241,8 +1244,8 @@ async def test_mini_program_material_codes_search_and_pagination(
     )
     assert len(page1.json()["items"]) == 1
 
-    denied = await client.get("/api/v1/mini-program/material-codes", headers=purchase_headers)
-    assert denied.status_code == 401
+    allowed = await client.get("/api/v1/mini-program/material-codes", headers=purchase_headers)
+    assert allowed.status_code == 200, allowed.text
 
 
 @pytest.mark.asyncio
@@ -1329,7 +1332,7 @@ async def test_mini_program_huaxing_inventory_search_and_pagination(
         "/api/v1/mini-program/huaxing-inventory",
         headers=await auth_headers(client, "purchase"),
     )
-    assert denied.status_code == 401
+    assert denied.status_code == 403, denied.text
 
 
 @pytest.mark.asyncio

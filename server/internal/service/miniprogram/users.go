@@ -29,10 +29,16 @@ func registrationDisabled() error {
 	return apperr.New("MINI_PROGRAM_REGISTRATION_DISABLED", "当前暂未开放新用户绑定，请联系管理员").WithStatus(403)
 }
 
-// UserRead 对应 MiniProgramUserRead.model_validate(user)：permissions（权限位展开的键）供小程序端门禁。
+// UserRead 对应 MiniProgramUserRead.model_validate(user)：permissions（权限位展开的键）供小程序端门禁，
+// organization_id / organization_name 供个人信息展示与报修表单默认报修单位。
 func UserRead(s *db.Session, u *User) schema.MiniProgramUserRead {
+	organizationName := ""
+	if org, err := organization.Get(s, u.OrganizationID); err == nil && org != nil {
+		organizationName = org.Name
+	}
 	return schema.MiniProgramUserRead{
 		ID: u.ID, DisplayName: u.DisplayName, DepartmentName: u.DepartmentName,
+		OrganizationID: u.OrganizationID, OrganizationName: organizationName,
 		WechatOpenid: u.WechatOpenid, Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
 		LastUsedAt: common.UTCPtr(u.LastUsedAt),
 		CreatedAt:  jtype.NewUTC(u.CreatedAt), UpdatedAt: jtype.NewUTC(u.UpdatedAt), Version: u.Version,

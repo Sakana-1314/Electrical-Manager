@@ -187,10 +187,6 @@ func CreateRefreshToken(userID int64, userVersion int64) string {
 		map[string]string{"version": strconv.FormatInt(userVersion, 10), "jti": uuid.NewString()})
 }
 
-func CreateMiniProgramAccessToken(userID int64) string {
-	return createToken(strconv.FormatInt(userID, 10), "mini_program", config.S.AccessTokenMinutes, nil)
-}
-
 func CreateMiniProgramRegistrationToken(appID, openid string) string {
 	return createToken(openid, "mini_program_registration", 10, map[string]string{"app_id": appID})
 }

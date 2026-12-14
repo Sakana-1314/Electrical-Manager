@@ -5018,7 +5018,6 @@ export interface components {
          * MiniProgramLoginResponse
          * @example {
          *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-         *       "web_access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
          *       "registration_token": null,
          *       "token_type": "bearer",
          *       "user": {
@@ -5037,7 +5036,9 @@ export interface components {
          *           "ledger:read",
          *           "hazard:read",
          *           "work:read"
-         *         ]
+         *         ],
+         *         "organization_id": 2,
+         *         "organization_name": "检修维护部"
          *       },
          *       "requires_profile": false,
          *       "web_base_url": "https://electrical.example.com"
@@ -5048,8 +5049,6 @@ export interface components {
             access_token?: string | null;
             /** Registration Token */
             registration_token?: string | null;
-            /** Web Access Token */
-            web_access_token?: string | null;
             /**
              * Token Type
              * @default bearer
@@ -6068,7 +6067,9 @@ export interface components {
          *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *       "created_at": "2026-08-14T10:20:00+08:00",
          *       "updated_at": "2026-09-02T09:35:00+08:00",
-         *       "version": 2
+         *       "version": 2,
+         *       "organization_id": 2,
+         *       "organization_name": "检修维护部"
          *     }
          */
         MiniProgramUserRead: {
@@ -6078,6 +6079,16 @@ export interface components {
             display_name: string;
             /** Department Name */
             department_name: string;
+            /**
+             * Organization Id
+             * @description 所属组织（组织架构节点）
+             */
+            organization_id: number;
+            /**
+             * Organization Name
+             * @description 组织名称（组织架构节点名称）
+             */
+            organization_name: string;
             /**
              * Permissions
              * @description 权限位展开后的权限键，小程序端按它门禁功能入口与写操作
@@ -8419,7 +8430,9 @@ export interface components {
          *             "ledger:read",
          *             "hazard:read",
          *             "work:read"
-         *           ]
+         *           ],
+         *           "organization_id": 2,
+         *           "organization_name": "检修维护部"
          *         },
          *         {
          *           "id": 2,
@@ -8438,7 +8451,9 @@ export interface components {
          *             "ledger:read",
          *             "hazard:read",
          *             "work:read"
-         *           ]
+         *           ],
+         *           "organization_id": 2,
+         *           "organization_name": "检修维护部"
          *         },
          *         {
          *           "id": 3,
@@ -8457,7 +8472,9 @@ export interface components {
          *             "ledger:read",
          *             "hazard:read",
          *             "work:read"
-         *           ]
+         *           ],
+         *           "organization_id": 2,
+         *           "organization_name": "检修维护部"
          *         }
          *       ],
          *       "page": 1,
@@ -13077,7 +13094,9 @@ export interface components {
          *         "permissions": [
          *           "warehouse:read"
          *         ],
-         *         "version": 1
+         *         "version": 1,
+         *         "organization_id": 2,
+         *         "organization_name": "检修维护部"
          *       },
          *       "project_id": 1,
          *       "path": "/warehouse/stock"
@@ -14426,7 +14445,9 @@ export interface operations {
                      *         "wechat_openid": null,
                      *         "created_at": "2026-01-02T03:04:05+00:00",
                      *         "last_used_at": "2026-09-12T02:30:00+00:00",
-                     *         "version": 1
+                     *         "version": 1,
+                     *         "organization_id": 2,
+                     *         "organization_name": "检修维护部"
                      *       },
                      *       "project_id": 1,
                      *       "path": "/"
@@ -21756,7 +21777,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "web_access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
                      *       "registration_token": null,
                      *       "token_type": "bearer",
                      *       "user": {
@@ -21775,7 +21795,9 @@ export interface operations {
                      *           "ledger:read",
                      *           "hazard:read",
                      *           "work:read"
-                     *         ]
+                     *         ],
+                     *         "organization_id": 2,
+                     *         "organization_name": "检修维护部"
                      *       },
                      *       "requires_profile": false,
                      *       "web_base_url": "https://electrical.example.com"
@@ -21903,7 +21925,9 @@ export interface operations {
                      *         "ledger:read",
                      *         "hazard:read",
                      *         "work:read"
-                     *       ]
+                     *       ],
+                     *       "organization_id": 2,
+                     *       "organization_name": "检修维护部"
                      *     }
                      */
                     "application/json": components["schemas"]["MiniProgramUserRead"];
@@ -22251,7 +22275,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "web_access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
                      *       "registration_token": null,
                      *       "token_type": "bearer",
                      *       "user": {
@@ -22270,7 +22293,9 @@ export interface operations {
                      *           "ledger:read",
                      *           "hazard:read",
                      *           "work:read"
-                     *         ]
+                     *         ],
+                     *         "organization_id": 2,
+                     *         "organization_name": "检修维护部"
                      *       },
                      *       "requires_profile": false,
                      *       "web_base_url": "https://electrical.example.com"
@@ -34792,7 +34817,9 @@ export interface operations {
                      *       ],
                      *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *       "version": 5,
-                     *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7"
+                     *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
+                     *       "organization_id": 2,
+                     *       "organization_name": "检修维护部"
                      *     }
                      */
                     "application/json": components["schemas"]["UserApiTokenRead"];
