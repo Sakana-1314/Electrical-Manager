@@ -1,13 +1,17 @@
 """端到端模拟用户操作脚本。
 
 由 GitHub Actions（e2e-simulation.yml）在真实 PostgreSQL + 后端实例上运行：
-通过 HTTP 模拟六种角色用户的核心操作（仓库 / 申购 / 隐患 / 台账 / 只读 / 超管），
-验证主流程可用，并验证「业务数据按项目隔离」这条主线。任一步骤失败即以非零码退出。
+通过 HTTP 模拟六种角色用户的核心操作（仓库 / 申购 / 隐患 / 台账 / 工作 / 只读 / 超管），
+验证主流程可用，并验证「申购数据按项目隔离、仓库等全局数据不隔离」这条主线。
+任一步骤失败即以非零码退出。
+
 写库的可见性也在验证范围内：出入库返回后**立刻**回读余额必须是提交后的值，不对这种情况
 做重试或等待——「返回 2xx」与「写库可见」必须同时成立（见 `_post`）。
 
-项目上下文：业务接口都要求 `X-Project-Id`，脚本先用超管读项目列表、取默认项目
-（init.sql 种子的那个项目），之后所有角色请求都带上它。用法：
+项目上下文：只有申购域接口（申购计划 / 申购记录 / 编码库 / 分享 / 导出任务）需要项目，
+用查询参数 `?project_id=`（`X-Project-Id` 头只是旧客户端兼容兜底）。仓库、隐患、台账、工作、
+检修作业与组织架构都是全局数据，不带项目参数、也不按项目过滤。脚本先用超管读项目列表、
+取默认项目（init.sql 种子的那个），之后申购请求都带上它。用法：
     E2E_BASE_URL=http://127.0.0.1:8000 python scripts/e2e_simulation.py
 """
 
@@ -23,8 +27,12 @@ BASE_URL = os.environ.get("E2E_BASE_URL", "http://127.0.0.1:8000").rstrip("/")
 PASSWORD = "123456"
 
 
-def _auth(client: httpx.Client, username: str, project_id: int | None = None) -> dict[str, str]:
-    """登录并返回请求头；给了 project_id 就带上 X-Project-Id（业务接口都需要）。"""
+def _auth(client: httpx.Client, username: str) -> dict[str, str]:
+    """登录并返回请求头。
+
+    小程序 / 网页端共用同一枚访问令牌，接口放行只看 `app_user.permissions`；
+    项目上下文不是请求头，申购请求用 `_params(project_id)` 拼查询参数。
+    """
     response = client.post(
         "/api/v1/auth/login", json={"username": username, "password": PASSWORD}
     )
@@ -32,10 +40,12 @@ def _auth(client: httpx.Client, username: str, project_id: int | None = None) ->
     token = response.json().get("access_token")
     if not token:
         raise RuntimeError(f"登录 {username} 未返回 access_token")
-    headers = {"Authorization": f"Bearer {token}"}
-    if project_id is not None:
-        headers["X-Project-Id"] = str(project_id)
-    return headers
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _params(project_id: int, **extra: object) -> dict[str, object]:
+    """申购接口的查询参数：项目是业务查询字段 `?project_id=`，默认项目由脚本显式带上。"""
+    return {**extra, "project_id": project_id}
 
 
 def _post(
@@ -45,13 +55,14 @@ def _post(
     json: dict[str, object],
     *,
     expect: int = 201,
+    params: dict[str, object] | None = None,
 ) -> httpx.Response:
     """POST 并断言期望状态码。
 
     不做重试：写接口返回 2xx 时事务必须已经提交（`CommitBeforeResponseMiddleware`），
     所以「刚建好的物资」紧接着入库不能再出现 `BALANCE_MISSING`(409) 这类可见性竞态。
     """
-    response = client.post(path, headers=headers, json=json)
+    response = client.post(path, headers=headers, json=json, params=params)
     assert response.status_code == expect, response.text
     return response
 
@@ -72,27 +83,26 @@ def main() -> int:
         assert default_projects, f"项目列表里没有默认项目: {listed_projects.text}"
         project_id = int(default_projects[0]["id"])
 
-        warehouse = _auth(client, "warehouse", project_id)
-        purchase = _auth(client, "purchase", project_id)
-        hazard = _auth(client, "hazard", project_id)
-        ledger = _auth(client, "ledger", project_id)
-        work = _auth(client, "work", project_id)
-        readonly = _auth(client, "readonly", project_id)
-        admin = _auth(client, "admin", project_id)
+        warehouse = _auth(client, "warehouse")
+        purchase = _auth(client, "purchase")
+        hazard = _auth(client, "hazard")
+        ledger = _auth(client, "ledger")
+        work = _auth(client, "work")
+        readonly = _auth(client, "readonly")
         print(f"✅ 默认项目 {default_projects[0]['name']}（#{project_id}）与七种角色登录")
 
-        # 2.1 业务接口缺项目上下文必须被拦下（fail-closed，不允许静默看全库）
-        no_project = client.get(
-            "/api/v1/stock-materials", headers={"Authorization": readonly["Authorization"]}
-        )
+        # 2.1 只有申购接口需要项目上下文（fail-closed）；仓库等全局接口不带项目参数也能读
+        no_project = client.get("/api/v1/purchase-materials", headers=readonly)
         assert no_project.status_code == 400, no_project.text
         assert no_project.json()["code"] == "PROJECT_REQUIRED", no_project.text
-        disabled_or_unknown = client.get(
-            "/api/v1/stock-materials", headers={**readonly, "X-Project-Id": "999999"}
+        unknown_project = client.get(
+            "/api/v1/purchase-materials", headers=readonly, params=_params(999999)
         )
-        assert disabled_or_unknown.status_code == 400, disabled_or_unknown.text
-        assert disabled_or_unknown.json()["code"] == "PROJECT_NOT_FOUND", disabled_or_unknown.text
-        print("✅ 缺项目上下文 / 未知项目被拒绝")
+        assert unknown_project.status_code == 400, unknown_project.text
+        assert unknown_project.json()["code"] == "PROJECT_NOT_FOUND", unknown_project.text
+        global_read = client.get("/api/v1/stock-materials", headers=readonly)
+        assert global_read.status_code == 200, global_read.text
+        print("✅ 申购接口缺项目被拒绝，仓库等全局接口不要求项目")
 
         # 3. 只读用户越权创建物资应 403
         denied = client.post(
@@ -108,7 +118,7 @@ def main() -> int:
         assert denied.status_code == 403, f"只读用户越权未被拒绝: {denied.text}"
         print("✅ 只读用户越权拦截")
 
-        # 4. 仓库管理员创建物资
+        # 4. 仓库管理员创建物资（仓库数据是全局的：不传项目）
         material = client.post(
             "/api/v1/stock-materials",
             headers=warehouse,
@@ -183,10 +193,11 @@ def main() -> int:
         assert records.status_code == 200, records.text
         print("✅ 出入库记录查询")
 
-        # 10. 申购管理员创建申购计划
+        # 10. 申购管理员在默认项目里创建申购计划（申购是唯一按项目隔离的模块）
         plan = client.post(
             "/api/v1/purchase-materials",
             headers=purchase,
+            params=_params(project_id),
             json={
                 "plan_date": "2026-08-20",
                 "name": f"E2E 申购物资 {run}",
@@ -200,13 +211,22 @@ def main() -> int:
             },
         )
         assert plan.status_code == 201, plan.text
-        print("✅ 创建申购计划")
+        plan_id = plan.json()["id"]
+        plan_detail = client.get(
+            f"/api/v1/purchase-materials/{plan_id}", headers=purchase, params=_params(project_id)
+        )
+        assert plan_detail.status_code == 200, plan_detail.text
+        assert plan_detail.json()["name"] == f"E2E 申购物资 {run}", plan_detail.text
+        print(f"✅ 创建申购计划 #{plan_id} 并回读详情")
 
         # 11. 超级管理员查询申购计划
         plans = client.get(
-            "/api/v1/purchase-materials", headers=admin, params={"page": 1, "page_size": 20}
+            "/api/v1/purchase-materials",
+            headers=admin,
+            params=_params(project_id, page=1, page_size=20),
         )
         assert plans.status_code == 200, plans.text
+        assert any(row["id"] == plan_id for row in plans.json()["items"]), plans.text
         print("✅ 申购计划列表查询")
 
         # 12. 隐患管理员登记责任单位与隐患类型
@@ -433,7 +453,145 @@ def main() -> int:
         assert removed_task.status_code == 204, removed_task.text
         print("✅ 工作管理写权限拦截、完成度更新与模拟数据清理")
 
-        # 21. 跨项目隔离：新建项目后看不到本项目的数据，同 ID 资源在别的项目里「不存在」
+        # 21. 检修作业：报修 → 接单 → 完成 → 验收（五人权限位：自己 / 全部 × 读 / 写 / 登记）
+        #     报修人用临时账号（只有 repair:read/create/write），检修处理用超管（含 write_all），
+        #     这样「自己提交的单」与「全部工单」两条权限路径都会被真正走到。
+        organizations = client.get("/api/v1/organizations", headers=readonly)
+        assert organizations.status_code == 200 and organizations.json(), organizations.text
+        org_id = int(
+            next(
+                (row["id"] for row in organizations.json() if row["name"] == "检修维护部"),
+                organizations.json()[0]["id"],
+            )
+        )
+        reporter_name = f"e2e-repair-{run}"
+        reporter_user = client.post(
+            "/api/v1/users",
+            headers=admin,
+            json={
+                "username": reporter_name,
+                "password": PASSWORD,
+                "display_name": "E2E 报修人",
+                "organization_id": org_id,
+                "permissions": ["repair:read", "repair:create", "repair:write"],
+            },
+        )
+        assert reporter_user.status_code == 201, reporter_user.text
+        reporter = _auth(client, reporter_name)
+
+        # 报修登记：报修人 / 报修单位（默认取登录用户所属组织）/ 任务单号由服务端生成
+        order = client.post(
+            "/api/v1/repairs",
+            headers=reporter,
+            json={
+                "equipment_name": f"E2E 1# 主电机 {run}",
+                "equipment_no": "M-E2E-01",
+                "fault_description": "运行中异响，轴承温度偏高",
+                "risk_control": "断电挂牌后检查",
+            },
+        )
+        assert order.status_code == 201, order.text
+        order_row = order.json()
+        assert order_row["status"] == "待接单", order_row
+        assert order_row["organization_id"] == org_id, order_row
+        assert order_row["reporter_name"] == "E2E 报修人", order_row
+
+        # 报修页固定只看自己提交的单；全部工单在接单 / 统计页（read_all）
+        mine = client.get("/api/v1/repairs", headers=reporter, params={"mine": True})
+        assert mine.status_code == 200, mine.text
+        assert any(row["id"] == order_row["id"] for row in mine.json()["items"]), mine.text
+
+        # 没有 write_all 的报修人不能接单
+        denied_accept = client.post(
+            f"/api/v1/repairs/{order_row['id']}/accept",
+            headers=reporter,
+            json={"version": order_row["version"]},
+        )
+        assert denied_accept.status_code == 403, denied_accept.text
+
+        accepted = client.post(
+            f"/api/v1/repairs/{order_row['id']}/accept",
+            headers=admin,
+            json={"version": order_row["version"]},
+        )
+        assert accepted.status_code == 200, accepted.text
+        accepted_row = accepted.json()
+        assert accepted_row["status"] == "维修中", accepted_row
+        assert accepted_row["maintenance_leader_name"] == "系统管理员", accepted_row
+
+        # 完成检修需要 write_all：报修人自己也不能点
+        denied_complete = client.post(
+            f"/api/v1/repairs/{order_row['id']}/complete",
+            headers=reporter,
+            json={"handling_method": "越权完成", "version": accepted_row["version"]},
+        )
+        assert denied_complete.status_code == 403, denied_complete.text
+
+        completed = client.post(
+            f"/api/v1/repairs/{order_row['id']}/complete",
+            headers=admin,
+            json={
+                "handling_method": "更换 6314 轴承并加注润滑脂，复测振动值正常",
+                "fault_cause": "轴承磨损",
+                "fault_phenomenon": "运行异响",
+                "maintenance_participants": "李建军，王海涛",
+                "personnel_evacuated": True,
+                "materials_checked": True,
+                "temporary_facilities_removed": True,
+                "site_cleaned": True,
+                "trial_run": True,
+                "delivered": True,
+                "version": accepted_row["version"],
+            },
+        )
+        assert completed.status_code == 200, completed.text
+        assert completed.json()["status"] == "待验收", completed.text
+
+        # 验收：报修人本人 + repair:write 即可（不需要 write_all）
+        verified = client.post(
+            f"/api/v1/repairs/{order_row['id']}/verify",
+            headers=reporter,
+            json={"acceptance_result": "验收通过", "version": completed.json()["version"]},
+        )
+        assert verified.status_code == 200, verified.text
+        assert verified.json()["status"] == "已关闭", verified.text
+        assert verified.json()["acceptance_result"] == "验收通过", verified.text
+
+        # 待接单可直接撤销（本人 repair:write），已关闭的单不能再撤销
+        cancel_order = client.post(
+            "/api/v1/repairs",
+            headers=reporter,
+            json={"equipment_name": f"E2E 2# 主电机 {run}", "fault_description": "误报，撤销"},
+        )
+        assert cancel_order.status_code == 201, cancel_order.text
+        cancelled = client.post(
+            f"/api/v1/repairs/{cancel_order.json()['id']}/cancel",
+            headers=reporter,
+            json={"cancel_reason": "重复报修", "version": cancel_order.json()["version"]},
+        )
+        assert cancelled.status_code == 200, cancelled.text
+        assert cancelled.json()["status"] == "已取消", cancelled.text
+        assert cancelled.json()["cancel_reason"] == "重复报修", cancelled.text
+
+        # 统计与全部工单需要 read_all：只读用户没有任何检修权限位
+        denied_stats = client.get("/api/v1/repairs/stats", headers=readonly)
+        assert denied_stats.status_code == 403, denied_stats.text
+        denied_list = client.get("/api/v1/repairs", headers=readonly)
+        assert denied_list.status_code == 403, denied_list.text
+        repair_stats = client.get("/api/v1/repairs/stats", headers=admin)
+        assert repair_stats.status_code == 200, repair_stats.text
+        assert repair_stats.json()["month_reported"] >= 2, repair_stats.text
+        print(f"✅ 检修作业：报修 #{order_row['id']} 接单 / 完成 / 验收闭环与撤销、权限位拦截")
+
+        # 临时报修账号清理：任务单保留（reporter_id 置空，姓名快照不变），只删账号
+        removed_user = client.delete(
+            f"/api/v1/users/{reporter_user.json()['id']}", headers=admin
+        )
+        assert removed_user.status_code == 204, removed_user.text
+
+        # 22. 项目隔离：只在申购域生效
+        #     新项目看不到本项目的申购计划，同 id 计划在别的项目里「不存在」；
+        #     但仓库 / 台账等全局数据在任何项目下一模一样。
         new_project = client.post(
             "/api/v1/projects",
             headers=admin,
@@ -441,19 +599,32 @@ def main() -> int:
         )
         assert new_project.status_code == 201, new_project.text
         other_project = int(new_project.json()["id"])
-        other = {**admin, "X-Project-Id": str(other_project)}
 
-        other_materials = client.get(
-            "/api/v1/inventory/balances", headers=other, params={"page": 1, "page_size": 20}
+        other_plans = client.get(
+            "/api/v1/purchase-materials",
+            headers=admin,
+            params=_params(other_project, page=1, page_size=20),
         )
-        assert other_materials.status_code == 200, other_materials.text
-        assert other_materials.json()["total"] == 0, other_materials.text
-        cross_read = client.get(f"/api/v1/inventory/balances/{material_id}", headers=other)
+        assert other_plans.status_code == 200, other_plans.text
+        assert other_plans.json()["total"] == 0, other_plans.text
+        cross_read = client.get(
+            f"/api/v1/purchase-materials/{plan_id}",
+            headers=admin,
+            params=_params(other_project),
+        )
         assert cross_read.status_code == 400, cross_read.text
         assert cross_read.json()["code"] == "NOT_FOUND", cross_read.text
+        # 全局数据：带着别的项目 id 读仓库，仍然能看到本项目建的物资
+        shared_balance = client.get(
+            f"/api/v1/inventory/balances/{material_id}",
+            headers=warehouse,
+            params={"project_id": other_project},
+        )
+        assert shared_balance.status_code == 200, shared_balance.text
+        assert shared_balance.json()["current_qty"] == "7", shared_balance.text
         print(
-            f"✅ 项目隔离：临时项目（#{other_project}）读不到本项目（#{project_id}）的数据"
-            f"（余额 total=0，跨项目读详情 400 NOT_FOUND）"
+            f"✅ 项目隔离：临时项目（#{other_project}）读不到本项目（#{project_id}）的申购计划"
+            f"（total=0，跨项目读详情 400 NOT_FOUND），仓库数据仍然全局可见"
         )
 
         removed_project = client.delete(
