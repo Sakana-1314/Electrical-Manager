@@ -2319,7 +2319,7 @@ export interface paths {
         };
         /**
          * 读取图片
-         * @description 图片内容不可变（file_id 为 UUIDv7，内容按摘要去重），响应带长期强缓存头与 ETag；请求头 If-None-Match 命中时返回 304 且无响应体。缩略图（传 size）的 ETag 为 `"<file_id>-<size>"`。
+         * @description 图片内容不可变（file_id 为 UUIDv7，内容按摘要去重），响应带长期强缓存头与 ETag；请求头 If-None-Match 命中时返回 304 且无响应体。缩略图（传 size）的 ETag 为 `"<file_id>-<size>"`。原图响应头 Content-Disposition 为 inline，文件名为服务端按北京时间生成的 `electrical_<yyyymmddhhmm>.<原文件名后缀>`（没有后缀时用 png）。
          */
         get: operations["read_image_api_v1_files_images__file_id__get"];
         put?: never;
