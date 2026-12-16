@@ -151,7 +151,6 @@ CREATE TABLE IF NOT EXISTS app_user (
   api_token_enc VARCHAR(512) NOT NULL DEFAULT '',
   display_name VARCHAR(128) NOT NULL,
   organization_id BIGINT NOT NULL,
-  wechat_openid VARCHAR(128) NULL,
   permissions BIGINT NOT NULL DEFAULT 0,
   last_used_at TIMESTAMP WITHOUT TIME ZONE NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
@@ -166,10 +165,6 @@ CREATE TABLE IF NOT EXISTS app_user (
 CREATE INDEX IF NOT EXISTS ix_app_user_organization_id ON app_user (organization_id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_app_user_api_token_hash ON app_user (api_token_hash) WHERE api_token_hash <> '';
-
--- 过渡期保留：旧库迁移时从这里回填 third_party_account；新用户首次绑定微信仍会同步写入，
--- 但账号的唯一身份与多账号关系以 third_party_account 为准。
-CREATE UNIQUE INDEX IF NOT EXISTS uq_app_user_wechat_openid ON app_user (wechat_openid) WHERE wechat_openid IS NOT NULL;
 
 -- 三方账号：一个用户可绑定多个微信小程序账号（provider + app_id + openid 唯一），
 -- 登录按账号反查用户；删除用户时级联删除账号。全局表，不带 project_id。
@@ -533,7 +528,6 @@ CREATE INDEX IF NOT EXISTS ix_stock_operation_occurred_id ON stock_operation (oc
 CREATE TABLE IF NOT EXISTS purchase_material (
   id BIGSERIAL NOT NULL,
   project_id BIGINT NOT NULL,
-  plan_no VARCHAR(32) NOT NULL,
   plan_date DATE NOT NULL,
   material_code VARCHAR(64) NULL,
   category VARCHAR(64) NULL,
@@ -553,7 +547,6 @@ CREATE TABLE IF NOT EXISTS purchase_material (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_purchase_material PRIMARY KEY (id),
-  CONSTRAINT uq_purchase_material_project_plan_no UNIQUE (project_id, plan_no),
   CONSTRAINT fk_purchase_material_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
@@ -671,7 +664,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   project_id BIGINT NOT NULL,
   purchase_request_id BIGINT NOT NULL,
   purchase_material_id BIGINT NULL,
-  plan_no_snapshot VARCHAR(32) NOT NULL,
   plan_date_snapshot DATE NOT NULL,
   material_code_snapshot VARCHAR(64) NULL,
   category_snapshot VARCHAR(64) NULL,
@@ -685,7 +677,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   purchase_qty NUMERIC(18, 1) NOT NULL,
   status VARCHAR(128) NOT NULL DEFAULT '已申购',
   usage VARCHAR(500) NOT NULL,
-  usage_hash VARCHAR(32) NOT NULL,
   subitem_no VARCHAR(64) NULL,
   trace_no VARCHAR(128) NULL,
   vessel_no VARCHAR(128) NULL,
@@ -697,8 +688,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   version INTEGER NOT NULL DEFAULT 1,
   CONSTRAINT pk_purchase_request_line PRIMARY KEY (id),
   CONSTRAINT ck_purchase_request_line_purchase_positive CHECK (purchase_qty > 0),
-  CONSTRAINT uq_purchase_request_line_purchase_request_id
-    UNIQUE (purchase_request_id, purchase_material_id, subitem_no, usage_hash),
   CONSTRAINT fk_purchase_request_line_purchase_request_id_purchase_request
     FOREIGN KEY (purchase_request_id) REFERENCES purchase_request (id) ON DELETE CASCADE,
   CONSTRAINT fk_purchase_request_line_purchase_material_id_purchase_material
@@ -1356,14 +1345,13 @@ COMMENT ON COLUMN organization."created_at" IS '创建时间';
 COMMENT ON COLUMN organization."updated_at" IS '更新时间';
 COMMENT ON COLUMN organization."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON COLUMN app_user."organization_id" IS '所属组织（组织架构树节点）';
-COMMENT ON TABLE app_user IS '统一用户（网页端 + 小程序端共用，微信 openid 直存；权限位图直接落 permissions）';
+COMMENT ON TABLE app_user IS '统一用户（网页端 + 小程序端共用；权限位图直接落 permissions；三方身份见 third_party_account）';
 COMMENT ON COLUMN app_user."id" IS '主键';
 COMMENT ON COLUMN app_user."username" IS '登录名，唯一（小程序来源用户由 openid 派生 `wx_<hash>`）';
 COMMENT ON COLUMN app_user."password_hash" IS 'Argon2id 密码哈希（小程序来源用户为空串，不可密码登录）';
 COMMENT ON COLUMN app_user."api_token_hash" IS '接口令牌 SHA-256，非空值唯一（部分唯一索引，小程序用户为空串），用于认证查找';
 COMMENT ON COLUMN app_user."api_token_enc" IS '接口令牌 Fernet 密文，供读取接口解密回显';
 COMMENT ON COLUMN app_user."display_name" IS '显示名称';
-COMMENT ON COLUMN app_user."wechat_openid" IS '微信 OpenID（仅小程序来源用户；非空时唯一，一个小程序一个 openid）';
 COMMENT ON COLUMN app_user."permissions" IS '权限位图（BIGINT，按位判断）；bit0 系统管理、各功能读写位见 domain.PermissionCatalog';
 COMMENT ON COLUMN app_user."last_used_at" IS '最近登录时间（网页密码登录与小程序登录均刷新，不自增 version）';
 COMMENT ON COLUMN app_user."created_at" IS '创建时间';
@@ -1562,7 +1550,6 @@ COMMENT ON COLUMN stock_operation."version" IS '乐观锁版本号（每次更�
 COMMENT ON TABLE purchase_material IS '申购计划物资行';
 COMMENT ON COLUMN purchase_material."id" IS '主键';
 COMMENT ON COLUMN purchase_material."project_id" IS '所属项目（业务数据按项目隔离）';
-COMMENT ON COLUMN purchase_material."plan_no" IS '计划编号，项目内唯一';
 COMMENT ON COLUMN purchase_material."plan_date" IS '计划日期';
 COMMENT ON COLUMN purchase_material."material_code" IS '物资编码；NULL 即未编码';
 COMMENT ON COLUMN purchase_material."category" IS '分类';
@@ -1631,7 +1618,6 @@ COMMENT ON COLUMN purchase_request_line."id" IS '主键';
 COMMENT ON COLUMN purchase_request_line."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_request_line."purchase_request_id" IS '所属申购记录头';
 COMMENT ON COLUMN purchase_request_line."purchase_material_id" IS '来源申购计划（计划删除后置空）';
-COMMENT ON COLUMN purchase_request_line."plan_no_snapshot" IS '计划编号快照';
 COMMENT ON COLUMN purchase_request_line."plan_date_snapshot" IS '计划日期快照';
 COMMENT ON COLUMN purchase_request_line."material_code_snapshot" IS '物资编码快照；NULL 即未编码';
 COMMENT ON COLUMN purchase_request_line."category_snapshot" IS '分类快照';
@@ -1645,7 +1631,6 @@ COMMENT ON COLUMN purchase_request_line."plan_remark_snapshot" IS '计划备注�
 COMMENT ON COLUMN purchase_request_line."purchase_qty" IS '申购数量，`CHECK (purchase_qty > 0)`';
 COMMENT ON COLUMN purchase_request_line."status" IS '申购状态文本（普通字符串列，非 ENUM）';
 COMMENT ON COLUMN purchase_request_line."usage" IS '用途';
-COMMENT ON COLUMN purchase_request_line."usage_hash" IS '`usage` 的 SHA-256 前 32 位，参与唯一键';
 COMMENT ON COLUMN purchase_request_line."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_request_line."trace_no" IS '追溯号';
 COMMENT ON COLUMN purchase_request_line."vessel_no" IS '船号（物资级；平台按追溯号同步，为空时界面回落到申购单头）';

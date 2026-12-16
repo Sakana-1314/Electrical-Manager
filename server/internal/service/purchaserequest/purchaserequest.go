@@ -3,8 +3,6 @@
 package purchaserequest
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -26,12 +24,6 @@ type Line struct {
 	model.PurchaseRequestLine
 	Request *model.PurchaseRequest
 	Images  []material.Image
-}
-
-// UsageHash 对应 PurchaseRequestLine._sync_usage_hash：usage 的 SHA-256 十六进制前 32 位。
-func UsageHash(usage string) string {
-	sum := sha256.Sum256([]byte(usage))
-	return hex.EncodeToString(sum[:])[:32]
 }
 
 // scopeAnd 返回 " AND <alias>project_id = ?"（系统上下文返回空串）。
@@ -61,7 +53,7 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 	}
 	return schema.PurchaseRecordRead{
 		LineID: line.ID, PurchaseRequestID: req.ID, PurchaseMaterialID: line.PurchaseMaterialID,
-		PlanNo: line.PlanNoSnapshot, PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
+		PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
 		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: lineText(line.VesselNo, req.VesselNo),
 		ConsolidationDate: req.ConsolidationDate, ConsolidationPort: req.ConsolidationPort, SailingDate: req.SailingDate,
 		ContractSignDate: line.ContractSignDate, UnitPrice: line.UnitPrice, Status: line.Status,
@@ -273,17 +265,16 @@ func SaveRequest(s *db.Session, r *model.PurchaseRequest) error { return saveReq
 
 func saveLine(s *db.Session, l *model.PurchaseRequestLine) error {
 	l.UpdatedAt = common.UTCNow()
-	l.UsageHash = UsageHash(l.Usage)
-	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_no_snapshot = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, usage_hash = ?, subitem_no = ?, trace_no = ?, vessel_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
+	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, subitem_no = ?, trace_no = ?, vessel_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+		l.PurchaseMaterialID, l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
 		l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 		l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
-		l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
+		l.PurchaseQty, l.Status, l.Usage, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
 		l.UnitPrice, l.Version, l.UpdatedAt, l.ID, l.ProjectID)
 	return err
 }
 
-// SaveLine 写回申购记录行（updated_at 置当前时间、usage_hash 随 usage 重算）。
+// SaveLine 写回申购记录行（updated_at 置当前时间）。
 func SaveLine(s *db.Session, l *model.PurchaseRequestLine) error { return saveLine(s, l) }
 
 func insertLineImages(s *db.Session, pid, lineID int64, fileIDs []string) error {
@@ -408,21 +399,21 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	for _, m := range materials {
 		mid := m.ID
 		l := model.PurchaseRequestLine{
-			PurchaseRequestID: reqID, PurchaseMaterialID: &mid, PlanNoSnapshot: m.PlanNo, PlanDateSnapshot: m.PlanDate,
+			PurchaseRequestID: reqID, PurchaseMaterialID: &mid, PlanDateSnapshot: m.PlanDate,
 			MaterialCodeSnapshot: m.MaterialCode, CategorySnapshot: m.Category, DemandDepartmentSnapshot: m.DemandDepartment,
 			MaterialNameSnapshot: m.Name, ModelSpecSnapshot: m.ModelSpec, UnitNameSnapshot: m.UnitName,
 			ActualDemandPersonSnapshot: m.ActualDemandPerson, PurchaseResponsibleSnapshot: m.PurchaseResponsible,
 			PlanRemarkSnapshot: m.Remark, PurchaseQty: m.PlannedQty,
-			Status: data.Status, Usage: m.Usage, UsageHash: UsageHash(m.Usage), SubitemNo: m.SubitemNo,
+			Status: data.Status, Usage: m.Usage, SubitemNo: m.SubitemNo,
 			TraceNo: emptyToNil(data.TraceNo), VesselNo: emptyToNil(data.VesselNo),
 			Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
 			ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 		}
-		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_no_snapshot, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, usage_hash, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			l.PurchaseRequestID, l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
+		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			l.PurchaseRequestID, l.PurchaseMaterialID, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
 			l.CategorySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
-			l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
+			l.PurchaseQty, l.Status, l.Usage, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
 			l.UnitPrice, l.ProjectID, l.CreatedAt, l.UpdatedAt, l.Version)
 		if err != nil {
 			return nil, err
@@ -598,15 +589,9 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 		line := byID[ref.LineID]
 		dirty := false
 		if data.PlanDate.Set && !data.PlanDate.V.Equal(line.PlanDateSnapshot.Time) {
-			if line.PlanNoSnapshot, err = material.NextPurchasePlanNo(s, data.PlanDate.V); err != nil {
-				return nil, err
-			}
 			line.PlanDateSnapshot = data.PlanDate.V
 			line.Version++
-			// 立即写回，让下一条 NextPurchasePlanNo 能看到本行新快照号。
-			if err := saveLine(s, &line.PurchaseRequestLine); err != nil {
-				return nil, err
-			}
+			dirty = true
 		}
 		if data.ActualDemandPerson.Set {
 			line.ActualDemandPersonSnapshot = data.ActualDemandPerson.V
@@ -675,11 +660,11 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 
 // ---------------- 退回申购计划 ----------------
 
-// insertPlanFromLine 从记录快照重建申购计划（原计划已被定时清理时使用，保留原计划号）。
+// insertPlanFromLine 从记录快照重建申购计划（原计划已被定时清理时使用）。
 func insertPlanFromLine(s *db.Session, line *Line) (int64, error) {
 	now := common.UTCNow()
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		line.PlanNoSnapshot, line.PlanDateSnapshot, line.MaterialCodeSnapshot, line.CategorySnapshot, "正常",
+	id, err := s.Insert("INSERT INTO purchase_material (plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		line.PlanDateSnapshot, line.MaterialCodeSnapshot, line.CategorySnapshot, "正常",
 		line.DemandDepartmentSnapshot, line.MaterialNameSnapshot, line.ModelSpecSnapshot, line.UnitNameSnapshot,
 		line.ActualDemandPersonSnapshot, line.PurchaseResponsibleSnapshot, line.PurchaseQty, line.Usage, line.SubitemNo,
 		line.PlanRemarkSnapshot, domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal),
@@ -790,7 +775,6 @@ func castText(col string) string { return "CAST(" + col + " AS VARCHAR)" }
 
 // PurchaseRecordSearchColumns search_field → 列表达式。
 var PurchaseRecordSearchColumns = map[string]string{
-	"plan_no":            "l.plan_no_snapshot",
 	"plan_date":          castText("l.plan_date_snapshot"),
 	"purchase_order_no":  "r.purchase_order_no",
 	"trace_no":           "l.trace_no",
@@ -819,7 +803,7 @@ var PurchaseRecordSearchColumns = map[string]string{
 var recordKeywordColumns = []string{
 	"r.purchase_order_no", "l.trace_no", "r.contract_no", "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)", castText("r.consolidation_date"),
 	"r.consolidation_port", castText("r.sailing_date"), castText("l.contract_sign_date"), castText("l.unit_price"),
-	"l.salesperson", "r.remark", "l.plan_no_snapshot", castText("l.plan_date_snapshot"), "l.status",
+	"l.salesperson", "r.remark", castText("l.plan_date_snapshot"), "l.status",
 	"l.material_code_snapshot", "l.category_snapshot", "l.material_name_snapshot", "l.model_spec_snapshot",
 	"l.unit_name_snapshot", castText("l.purchase_qty"), "l.`usage`", "l.subitem_no", "l.actual_demand_person_snapshot",
 	"l.purchase_responsible_snapshot", "l.plan_remark_snapshot", castText("r.purchase_date"),

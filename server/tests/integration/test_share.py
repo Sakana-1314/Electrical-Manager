@@ -279,11 +279,10 @@ async def test_share_without_columns_uses_default_columns(client: AsyncClient) -
     body = view.json()
     assert body["columns"] is None
     item = body["items"][0]
-    # 默认展示列 = 全部列去掉「状态」；非展示字段（plan_no 等）与状态都不下发。
+    # 默认展示列 = 全部列去掉「状态」；内部字段与状态都不下发。
     for key in ("id", "name", "material_code", "usage", "images", "unit_name"):
         assert key in item
     assert "status" not in item
-    assert "plan_no" not in item
 
 
 @pytest.mark.asyncio

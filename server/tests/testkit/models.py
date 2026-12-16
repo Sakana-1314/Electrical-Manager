@@ -1,7 +1,7 @@
 """测试直连数据库用的 ORM 模型：只包含用例读写到的表，列与 init.sql 一致。
 
 数据库默认值（`created_at DEFAULT now()`、`version DEFAULT 1` 等）交给数据库生成，这里只给
-init.sql 里没有默认值、又必须由写入方生成的列补默认值（令牌哈希、uuid、usage_hash 等）。
+init.sql 里没有默认值、又必须由写入方生成的列补默认值（令牌哈希、uuid 等）。
 项目域表（带 `project_id`）列在 `PROJECT_SCOPED_MODELS`，由 testkit.project_scope 自动过滤与补全。
 """
 
@@ -17,7 +17,7 @@ from typing import Any
 
 from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, Numeric, SmallInteger, String, text
 from sqlalchemy import Enum as SAEnum
-from sqlalchemy.orm import Mapped, mapped_column, relationship, validates
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from tests.testkit.database import Base
 from tests.testkit.enums import (
@@ -91,7 +91,6 @@ class User(AuditColumns, Base):
     api_token_enc: Mapped[str] = mapped_column(String(512), server_default="")
     display_name: Mapped[str] = mapped_column(String(128))
     organization_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("organization.id"))
-    wechat_openid: Mapped[str | None] = mapped_column(String(128))
     permissions: Mapped[int] = mapped_column(BigInteger, server_default="0")
     last_used_at: Mapped[datetime | None]
 
@@ -283,7 +282,6 @@ class PurchaseMaterial(ProjectScoped, AuditColumns, Base):
     __tablename__ = "purchase_material"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    plan_no: Mapped[str] = mapped_column(String(32))
     plan_date: Mapped[date]
     material_code: Mapped[str | None] = mapped_column(String(64))
     category: Mapped[str | None] = mapped_column(String(64))
@@ -359,7 +357,6 @@ class PurchaseRequestLine(ProjectScoped, AuditColumns, Base):
     purchase_material_id: Mapped[int | None] = mapped_column(
         BigInteger, ForeignKey("purchase_material.id")
     )
-    plan_no_snapshot: Mapped[str] = mapped_column(String(32))
     plan_date_snapshot: Mapped[date]
     material_code_snapshot: Mapped[str | None] = mapped_column(String(64))
     category_snapshot: Mapped[str | None] = mapped_column(String(64))
@@ -374,17 +371,12 @@ class PurchaseRequestLine(ProjectScoped, AuditColumns, Base):
     status: Mapped[str] = mapped_column(String(128), server_default="已申购")
     usage: Mapped[str] = mapped_column(String(500))
     # usage 的 SHA-256 十六进制前 32 位，进唯一键替代 500 字符的 usage（写 usage 时同步）
-    usage_hash: Mapped[str] = mapped_column(String(32))
     subitem_no: Mapped[str | None] = mapped_column(String(64))
     trace_no: Mapped[str | None] = mapped_column(String(128))
     salesperson: Mapped[str | None] = mapped_column(String(128))
     contract_sign_date: Mapped[date | None]
     unit_price: Mapped[Decimal | None] = mapped_column(Numeric(18, 2))
 
-    @validates("usage")
-    def _sync_usage_hash(self, _key: str, value: str) -> str:
-        self.usage_hash = hashlib.sha256((value or "").encode("utf-8")).hexdigest()[:32]
-        return value
 
 
 class PurchaseRequestLineImage(ProjectScoped, Base):

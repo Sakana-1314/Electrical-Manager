@@ -19,8 +19,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/thirdparty"
 )
 
-// User 是统一用户在小程序端的读取结构；三方身份在 third_party_account，
-// app_user.wechat_openid 仅作为过渡期兼容字段。
+// User 是统一用户在小程序端的读取结构；三方身份在 third_party_account。
 type User struct {
 	model.User
 }
@@ -39,9 +38,9 @@ func UserRead(s *db.Session, u *User) schema.MiniProgramUserRead {
 	return schema.MiniProgramUserRead{
 		ID: u.ID, DisplayName: u.DisplayName,
 		OrganizationID: u.OrganizationID, OrganizationName: organizationName,
-		WechatOpenid: u.WechatOpenid, Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
-		LastUsedAt: common.UTCPtr(u.LastUsedAt),
-		CreatedAt:  jtype.NewUTC(u.CreatedAt), UpdatedAt: jtype.NewUTC(u.UpdatedAt), Version: u.Version,
+		Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
+		LastUsedAt:  common.UTCPtr(u.LastUsedAt),
+		CreatedAt:   jtype.NewUTC(u.CreatedAt), UpdatedAt: jtype.NewUTC(u.UpdatedAt), Version: u.Version,
 	}
 }
 
@@ -65,16 +64,6 @@ func GetUser(s *db.Session, id int64) (*User, error) { return getUser(s, id, fal
 // LoadUser 为已鉴权的小程序用户构造读取结构（/me 等接口用）。
 func LoadUser(s *db.Session, m *model.User) (*User, error) {
 	return &User{User: *m}, nil
-}
-
-// findUserByOpenid 按微信 openid 查用户（单小程序，openid 直接落在 app_user 表），不存在返回 nil。
-func findUserByOpenid(s *db.Session, openid string) (*User, error) {
-	var m model.User
-	ok, err := s.Find(&m, "SELECT "+model.ColsUser+" FROM app_user WHERE wechat_openid = ? LIMIT 1", openid)
-	if err != nil || !ok {
-		return nil, err
-	}
-	return &User{User: m}, nil
 }
 
 // miniProgramUsername 由 provider + appID + openid 派生唯一用户名（openid 本身可含特殊字符，这里哈希定长化）。
@@ -105,19 +94,6 @@ func LoginWithWechat(s *db.Session, code string, appID *string) (*User, string, 
 		}
 		if user != nil {
 			if err := thirdparty.Touch(s, account.ID, jtype.NewUTC(common.UTCNow())); err != nil {
-				return nil, "", "", err
-			}
-		}
-	}
-	// 过渡期兼容：旧库只有 app_user.wechat_openid 时，登录后补一条三方账号。
-	if user == nil {
-		if user, err = findUserByOpenid(s, openid); err != nil {
-			return nil, "", "", err
-		}
-		if user != nil {
-			if _, err := thirdparty.Create(s, schema.ThirdPartyAccountCreate{
-				UserID: user.ID, Provider: thirdparty.ProviderWechatMiniProgram, AppID: &effectiveAppID, OpenID: openid,
-			}); err != nil {
 				return nil, "", "", err
 			}
 		}
@@ -157,22 +133,6 @@ func RegisterUser(s *db.Session, appID, openid, displayName string, organization
 			return u, nil
 		}
 	}
-	// 过渡期兼容：旧库只有 app_user.wechat_openid 时，按一次登录处理并补建账号。
-	existing, err := findUserByOpenid(s, openid)
-	if err != nil {
-		return nil, err
-	}
-	if existing != nil {
-		if _, err := thirdparty.Create(s, schema.ThirdPartyAccountCreate{
-			UserID: existing.ID, Provider: thirdparty.ProviderWechatMiniProgram, AppID: &appID, OpenID: openid,
-		}); err != nil {
-			return nil, err
-		}
-		if err := auth.MarkLastUsed(s, &existing.User); err != nil {
-			return nil, err
-		}
-		return existing, nil
-	}
 	registrationEnabled, err := appsettings.IsMiniProgramRegistrationEnabled(s)
 	if err != nil {
 		return nil, err
@@ -198,8 +158,8 @@ func RegisterUser(s *db.Session, appID, openid, displayName string, organization
 	user := &User{User: model.User{
 		Username: miniProgramUsername(appID, openid), PasswordHash: "", APITokenHash: "", APITokenEnc: "",
 		DisplayName: displayName, OrganizationID: org.ID,
-		WechatOpenid: &openid, Permissions: int64(defaultPermissions),
-		LastUsedAt: &now, CreatedAt: now, UpdatedAt: now, Version: 1,
+		Permissions: int64(defaultPermissions),
+		LastUsedAt:  &now, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}}
 	conflict := func(err error) error {
 		if db.IsIntegrity(err) {
@@ -207,9 +167,9 @@ func RegisterUser(s *db.Session, appID, openid, displayName string, organization
 		}
 		return err
 	}
-	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, organization_id, wechat_openid, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, organization_id, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		user.Username, user.PasswordHash, user.APITokenHash, user.APITokenEnc, user.DisplayName,
-		user.OrganizationID, user.WechatOpenid, user.Permissions, user.LastUsedAt, user.CreatedAt, user.UpdatedAt, user.Version)
+		user.OrganizationID, user.Permissions, user.LastUsedAt, user.CreatedAt, user.UpdatedAt, user.Version)
 	if err != nil {
 		return nil, conflict(err)
 	}

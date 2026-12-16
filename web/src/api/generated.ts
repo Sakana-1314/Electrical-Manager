@@ -233,7 +233,6 @@ export interface OperationWrite {
 
 /** 申购计划导出列（前端 UI 用 Literal） */
 export type PurchasePlanResultColumn =
-  | 'plan_no'
   | 'plan_date'
   | 'material_code'
   | 'category'
@@ -369,7 +368,6 @@ export interface PurchaseRecordWrite {
 export interface PurchaseRequestLine {
   id: number
   purchase_material_id: number | null
-  plan_no_snapshot: string
   plan_date_snapshot: string
   material_code_snapshot?: string | null
   category_snapshot?: string | null

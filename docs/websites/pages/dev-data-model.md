@@ -37,7 +37,7 @@ flowchart LR
 | 初始化 / 小程序出库 | `SourceType.INITIALIZATION` / `SourceType.MINI_PROGRAM` | 初始化库存是首次建账入库（仍是正常入库流水，且只能是入库）；小程序出库落库时 `source_type` 记为 `MANUAL`，以 `mini_program_user_name_snapshot` 非空作为来源判据 |
 | 安全库存 | `stock_replenishment_policy.minimum_qty` | 每物资一条策略，可单独启用；`enabled=false` 时不计入低库存，`CHECK (minimum_qty >= 0)` |
 | 低库存 | `is_low_stock` | 查询时实时计算、不落库：`policy.enabled && current_qty <= minimum_qty`；只做仓库自身预警，不读取申购数据 |
-| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；`plan_no` 形如 `PLAN-20260717-001`，同日序号递增，上限 999；不再关联二级库物资 |
+| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；不再关联二级库物资 |
 | 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出采购申请表 |
 | 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上 |
 | 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」，可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
@@ -167,15 +167,13 @@ erDiagram
 
 ### 项目域唯一键
 
-申购模块的编号 / 编码按项目生成，跨项目允许出现相同的业务键：
+申购模块的编码按项目独立维护，跨项目允许出现相同的业务键：
 
 | 表 | 唯一键 |
 | --- | --- |
 | `material_code_library` | `uq_material_code_library_project_material_code` (`project_id`, `material_code`) |
 | `material_price` | `uq_material_price_project_material_code` (`project_id`, `material_code`) |
-| `purchase_material` | `uq_purchase_material_project_plan_no` (`project_id`, `plan_no`) |
 
-`plan_no` 必须按项目唯一：计划号规则是「本项目当天最大号 + 1」，跨项目共用唯一键会撞号。
 
 ### 项目上下文从哪来
 
@@ -199,7 +197,7 @@ flowchart TD
 
 | 表名 | Go 结构体（`model.<名称>`） | 中文含义 | 所属域 |
 | --- | --- | --- | --- |
-| `app_user` | `User` | 统一用户（网页端 + 小程序端共用；权限位图直接落 `permissions`；`organization_id` 指向组织树；`wechat_openid` 为过渡期兼容字段） | 用户 |
+| `app_user` | `User` | 统一用户（网页端 + 小程序端共用；权限位图直接落 `permissions`；`organization_id` 指向组织树；三方身份见 `third_party_account`） | 用户 |
 | `organization` | `Organization` | 组织架构树（一级组织 + 二级单位，至多 3 层；`is_default` 标记新用户默认归属） | 用户 |
 | `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
@@ -261,7 +259,7 @@ erDiagram
 
 `organization` 是全局组织树（一级组织 + 二级单位，至多 3 层）：同级名称唯一用 `COALESCE(parent_id, 0)` 表达式唯一索引兜底；`is_default` 标记唯一的默认组织，新建用户与小程序首次注册未指定组织时落在默认组织（种子为一级组织「游客」）。`app_user.organization_id` 是用户的唯一组织归属（用户不再有单独的部门文本字段），历史种子账号统一在「检修维护部」。
 
-`app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。三方身份拆到 `third_party_account`：同一用户可绑定多个微信小程序账号，`(provider, app_id, openid)` 唯一，登录按账号反查用户；`app_user.wechat_openid` 仅为旧库迁移与旧客户端的过渡字段，首次绑定仍会同步写入，但不再作为唯一身份来源。
+`app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。三方身份拆到 `third_party_account`：同一用户可绑定多个微信小程序账号，`(provider, app_id, openid)` 唯一，登录按账号反查用户；用户表不再保存微信 openid；同一用户的多个微信小程序账号全部由 `third_party_account` 维护。
 
 ### 二级库库存
 
@@ -385,10 +383,9 @@ erDiagram
 | `app_user` | `api_token_enc` | VARCHAR(512) | 否 | `''` | 接口令牌 Fernet 密文，供读取接口解密回显 |
 | `app_user` | `display_name` | VARCHAR(128) | 否 | 无 | 显示名称 |
 | `app_user` | `organization_id` | BIGINT UNSIGNED | 否 | 无 | 所属组织（组织架构树节点，外键 RESTRICT；新用户未指定时落默认组织） |
-| `app_user` | `wechat_openid` | VARCHAR(128) | 是 | NULL | 过渡期兼容字段：旧库迁移与旧客户端回显；新身份以 `third_party_account` 为准 |
 | `app_user` | `permissions` | BIGINT | 否 | `0` | 权限位图（按位判断）：bit0 系统管理、其余位为各功能读写（含二级库 Pro warehouse 与二级库 Lite lite 两套位，见 `PermissionCatalog`）；写权限自动包含同模块读权限 |
 | `app_user` | `last_used_at` | TIMESTAMP | 是 | NULL | 最近登录时间（网页密码登录与小程序登录均刷新，不自增 version） |
-| `app_user` | *索引 / 外键* | — | — | — | 索引 `pk_app_user(id)`；唯一 `uq_app_user_username(username)`；部分唯一索引 `uq_app_user_api_token_hash(api_token_hash) WHERE api_token_hash <> ''`、`uq_app_user_wechat_openid(wechat_openid) WHERE wechat_openid IS NOT NULL`；`ix_app_user_organization_id(organization_id)`；外键 `organization_id → organization.id`（RESTRICT） |
+| `app_user` | *索引 / 外键* | — | — | — | 索引 `pk_app_user(id)`；唯一 `uq_app_user_username(username)`；部分唯一索引 `uq_app_user_api_token_hash(api_token_hash) WHERE api_token_hash <> ''`；`ix_app_user_organization_id(organization_id)`；外键 `organization_id → organization.id`（RESTRICT） |
 | `organization` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `organization` | `parent_id` | BIGINT UNSIGNED | 是 | NULL | 上级组织；NULL 为一级组织 |
 | `organization` | `name` | VARCHAR(128) | 否 | 无 | 组织名称（同级唯一） |
@@ -558,7 +555,6 @@ erDiagram
 | `stock_operation` | `mini_program_user_name_snapshot` | VARCHAR(128) | 是 | NULL | 小程序提交人姓名快照 |
 | `stock_operation` | *索引 / 外键* | — | — | — | 索引 `pk_stock_operation(id)`；唯一 `uq_stock_operation_operation_no(operation_no)`、`uq_stock_operation_client_request_id(client_request_id)`；`ix_stock_operation_occurred_at(occurred_at)`、`ix_stock_operation_occurred_id(occurred_at DESC, id DESC)`、`ix_stock_operation_source_occurred(source_type, occurred_at)`、`ix_stock_operation_type_occurred(operation_type, occurred_at)`、`ix_stock_operation_reversal_of_id(reversal_of_id)`；外键 `reversal_of_id → stock_operation.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `purchase_material` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
-| `purchase_material` | `plan_no` | VARCHAR(32) | 否 | 无 | 计划编号，项目内唯一 |
 | `purchase_material` | `plan_date` | DATE | 否 | 无 | 计划日期 |
 | `purchase_material` | `material_code` | VARCHAR(64) | 是 | NULL | 物资编码；NULL 即未编码 |
 | `purchase_material` | `category` | VARCHAR(64) | 是 | NULL | 分类 |
@@ -574,7 +570,7 @@ erDiagram
 | `purchase_material` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_material` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `purchase_material` | `status` | ENUM('NORMAL','DEFERRED','ARCHIVED') | 否 | `'NORMAL'` | 计划状态，接口序列化为 正常 / 暂不申购 / 已归档 |
-| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；唯一 `uq_purchase_material_project_plan_no(project_id, plan_no)`；`ix_purchase_material_project_status(project_id, status)` |
+| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；`ix_purchase_material_project_status(project_id, status)`；`ix_purchase_material_project_id(project_id)` |
 
 </TabsContent>
 
@@ -630,7 +626,6 @@ erDiagram
 | `purchase_request_line` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_request_line` | `purchase_request_id` | BIGINT UNSIGNED | 否 | 无 | 所属申购记录头 |
 | `purchase_request_line` | `purchase_material_id` | BIGINT UNSIGNED | 是 | NULL | 来源申购计划（计划删除后置空） |
-| `purchase_request_line` | `plan_no_snapshot` | VARCHAR(32) | 否 | 无 | 计划编号快照 |
 | `purchase_request_line` | `plan_date_snapshot` | DATE | 否 | 无 | 计划日期快照 |
 | `purchase_request_line` | `material_code_snapshot` | VARCHAR(64) | 是 | NULL | 物资编码快照；NULL 即未编码 |
 | `purchase_request_line` | `category_snapshot` | VARCHAR(64) | 是 | NULL | 分类快照 |
@@ -644,14 +639,13 @@ erDiagram
 | `purchase_request_line` | `purchase_qty` | DECIMAL(18, 1) | 否 | 无 | 申购数量，`CHECK (purchase_qty > 0)` |
 | `purchase_request_line` | `status` | VARCHAR(128) | 否 | `'已申购'` | 申购状态文本（普通字符串列，非 ENUM） |
 | `purchase_request_line` | `usage` | VARCHAR(500) | 否 | 无 | 用途 |
-| `purchase_request_line` | `usage_hash` | VARCHAR(32) | 否 | 无 | `usage` 的 SHA-256 前 32 位，参与唯一键 |
 | `purchase_request_line` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_request_line` | `trace_no` | VARCHAR(128) | 是 | NULL | 追溯号 |
 | `purchase_request_line` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（物资级；平台按追溯号同步，为空时界面回落到申购单头） |
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |
-| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`；唯一 `uq_purchase_request_line_purchase_request_id(purchase_request_id, purchase_material_id, subitem_no, usage_hash)`；`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_purchase_material_id(purchase_material_id)`、`ix_purchase_request_line_project_status(project_id, status)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`）、`purchase_material_id → purchase_material.id`（`ON DELETE SET NULL`） |
+| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`；`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_purchase_material_id(purchase_material_id)`、`ix_purchase_request_line_project_status(project_id, status)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`）、`purchase_material_id → purchase_material.id`（`ON DELETE SET NULL`） |
 | `purchase_request_line_image` | `line_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联申购记录行 |
 | `purchase_request_line_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |
 | `purchase_request_line_image` | `sort_order` | TINYINT UNSIGNED | 否 | 0 | 展示排序 |
@@ -874,8 +868,7 @@ flowchart TD
 flowchart TD
     A["物料编码为空"] --> A1["视为未编码：不能转入申购记录，也不能导出采购申请表"]
     B["二级库物资去重"] --> B1["名称 + 型号规格 + 单位归一化后取 SHA-256<br/>唯一索引防重"]
-    C["计划单号"] --> C1["按日期序列生成，单日上限 999 条，撞号回滚保存点后重试"]
-    C --> C2["出入库单号：前缀 IN / OUT + 日期 + 序号"]
+    C["出入库单号"] --> C2["前缀 IN / OUT + 日期 + 序号"]
 ```
 
 ### 开关语义

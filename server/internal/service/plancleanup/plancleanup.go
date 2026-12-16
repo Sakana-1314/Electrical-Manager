@@ -33,17 +33,15 @@ func SecondsUntilTwoAM(now time.Time) time.Duration {
 }
 
 // CleanupMovedPlansOnce 删除一批已转入申购记录的计划，返回删除数。幂等：无候选立即返回 0。
-//
-// 迁移护栏：仅清理被引用的行快照已回填（plan_no_snapshot 非空）的计划。系统级维护：跨项目批量清理。
+// 系统级维护：跨项目批量清理。
 // PostgreSQL 不允许 FOR UPDATE 与 DISTINCT 同时出现：先在子查询里取去重后的候选 id，再在外层按 id 锁行。
 func CleanupMovedPlansOnce(ctx context.Context) (int, error) {
 	s := db.SystemSession(ctx)
 	defer s.Close()
 	var ids []int64
 	if err := s.Select(&ids, "SELECT purchase_material.id FROM purchase_material WHERE purchase_material.id IN ("+
-		"SELECT DISTINCT pm.id FROM purchase_material pm JOIN purchase_request_line prl ON prl.purchase_material_id = pm.id "+
-		"WHERE prl.plan_no_snapshot IS NOT NULL AND TRIM(prl.plan_no_snapshot) != ?"+
-		") ORDER BY purchase_material.id LIMIT ? FOR UPDATE SKIP LOCKED", "", BatchSize); err != nil {
+		"SELECT DISTINCT pm.id FROM purchase_material pm JOIN purchase_request_line prl ON prl.purchase_material_id = pm.id"+
+		") ORDER BY purchase_material.id LIMIT ? FOR UPDATE SKIP LOCKED", BatchSize); err != nil {
 		return 0, err
 	}
 	if len(ids) == 0 {

@@ -51,7 +51,6 @@ async def create_mini_program_user(
         api_token_hash="",
         display_name=display_name,
         organization_id=organization_id,
-        wechat_openid=f"openid-test-{uuid4().hex[:12]}",
         permissions=permission_bits(*permissions),
     )
     session.add(user)

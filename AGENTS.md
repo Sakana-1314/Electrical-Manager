@@ -113,7 +113,7 @@ npm run build             # 类型检查 + 生产构建
 - **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目参数时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
 - **申购表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
 - **后台任务与匿名入口必须显式声明上下文**：按行记录恢复用 `db.ProjectSession(ctx, job.ProjectID)` / `s.WithProject(pid)`；系统级（清理、附件引用统计、匿名导出下载）用 `db.SystemSession(ctx)` / `s.System()`。
-- **申购唯一键要带 `project_id`**（如 `(project_id, plan_no)`）：编号/编码按项目生成，跨项目必须允许同号；仓库 / 隐患的编号是全局唯一。
+- **申购唯一键要带 `project_id`**（如 `(project_id, material_code)`）：编码按项目独立维护，跨项目必须允许同码；仓库 / 隐患的编号是全局唯一。
 - **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
 - **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。

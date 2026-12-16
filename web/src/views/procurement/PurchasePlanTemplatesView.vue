@@ -535,7 +535,7 @@ async function generatePlan(row: PurchasePlanTemplate) {
   generating.value = true
   try {
     const material = await purchasePlanTemplateApi.generatePurchasePlan(row.id)
-    message.success(`已生成申购计划「${material.plan_no}」，需求日期为今天`)
+    message.success(`已生成申购计划「${material.name}」，需求日期为今天`)
     await Promise.all([load(), loadFilterOptions()])
   } catch (error) {
     message.error(error instanceof Error ? error.message : '生成失败')

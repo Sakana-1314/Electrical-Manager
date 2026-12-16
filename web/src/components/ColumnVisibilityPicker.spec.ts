@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import ColumnVisibilityPicker from './ColumnVisibilityPicker.vue'
 
 const options = [
-  { label: '计划 ID', value: 'plan_no' },
+  { label: '物料编码', value: 'material_code' },
   { label: '名称', value: 'name' },
   { label: '型号规格', value: 'model_spec' },
 ]
@@ -26,9 +26,12 @@ describe('ColumnVisibilityPicker', () => {
       props: { value: options.map((option) => option.value), options, storageKey: 'columns' },
     })
 
-    await wrapper.setProps({ value: ['plan_no', 'model_spec'] })
+    await wrapper.setProps({ value: ['material_code', 'model_spec'] })
 
-    expect(JSON.parse(localStorage.getItem('columns') || 'null')).toEqual(['plan_no', 'model_spec'])
+    expect(JSON.parse(localStorage.getItem('columns') || 'null')).toEqual([
+      'material_code',
+      'model_spec',
+    ])
   })
 
   it('keeps page defaults when stored data is invalid', () => {

@@ -41,7 +41,6 @@ globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserv
 const template = (overrides: Partial<PurchasePlanTemplate> = {}): PurchasePlanTemplate =>
   ({
     id: 1,
-    plan_no: 'PLAN-20260805-001',
     plan_date: '2026-08-05',
     material_code: 'E011-00237',
     category: '备品备件',

@@ -844,7 +844,7 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 | 全局数据 | 仓库 / 隐患 / 台账 / 工作服务不再读取项目上下文，SQL 不带 `project_id`，也不挂 `auth.RequireProject` |
 | 系统上下文 | 申购域里确实跨项目的入口显式进入系统上下文：`s.System()`、`db.SystemSession(ctx)`、`auth.SystemScope`；系统上下文里 `ScopeFilter` 不加项目条件 |
 | 切换项目 | `s.WithProject(pid)` 返回共享同一事务、处于指定项目的副本；后台任务用 `db.ProjectSession(ctx, job.ProjectID)` 按任务行恢复项目 |
-| 唯一键 | 申购域唯一键带 `project_id`（如 `(project_id, plan_no)`），编号按项目生成；仓库 / 隐患的编号全局唯一 |
+| 唯一键 | 申购域唯一键带 `project_id`（如 `(project_id, material_code)`），编码按项目独立维护；仓库 / 隐患的编号全局唯一 |
 
 ```mermaid
 flowchart LR
@@ -889,7 +889,6 @@ flowchart LR
 | `service/importjob.EnqueueImport`、`service/exportjob` 登记任务 | 在独立的 `db.ProjectSession` 里登记任务并立即提交，再启动后台 goroutine |
 | 后台任务（常驻任务、导入 / 导出子任务、Webhook 投递） | 不使用请求会话，而是 `db.SystemSession` / `db.ProjectSession` 自建会话并自行 `Commit()` |
 | 并发控制 | 行锁写在 service 的 SQL 里：库存余额 / 物资按 id 升序 `FOR UPDATE`（固定加锁顺序避免死锁），申购计划 / 记录批量操作同样按 id 加锁；Webhook 投递认领、申购计划清理、附件清理用 `FOR UPDATE SKIP LOCKED` 逐批抢锁 |
-| 保存点 | 申购计划号冲突重试用 `SAVEPOINT purchase_plan_no` / `ROLLBACK TO SAVEPOINT`（`service/material`） |
 #### DB 计时实现（`server/internal/db` 的 `Timing`）
 | 阶段 | 行为 |
 | --- | --- |

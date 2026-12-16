@@ -346,7 +346,6 @@ const ColsProject = `"id", "name", "enabled", "is_default", "remark", "created_a
 // PurchaseMaterial ↔ 表 `purchase_material`（项目域）。
 type PurchaseMaterial struct {
 	ID                  int64         `db:"id" json:"id"`
-	PlanNo              string        `db:"plan_no" json:"plan_no"`
 	PlanDate            jtype.Date    `db:"plan_date" json:"plan_date"`
 	MaterialCode        *string       `db:"material_code" json:"material_code"`
 	Category            *string       `db:"category" json:"category"`
@@ -369,7 +368,7 @@ type PurchaseMaterial struct {
 }
 
 const TablePurchaseMaterial = "purchase_material"
-const ColsPurchaseMaterial = `"id", "plan_no", "plan_date", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "status", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseMaterial = `"id", "plan_date", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "status", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseMaterialImage ↔ 表 `purchase_material_image`（项目域）。
 type PurchaseMaterialImage struct {
@@ -443,7 +442,6 @@ type PurchaseRequestLine struct {
 	ID                          int64          `db:"id" json:"id"`
 	PurchaseRequestID           int64          `db:"purchase_request_id" json:"purchase_request_id"`
 	PurchaseMaterialID          *int64         `db:"purchase_material_id" json:"purchase_material_id"`
-	PlanNoSnapshot              string         `db:"plan_no_snapshot" json:"plan_no_snapshot"`
 	PlanDateSnapshot            jtype.Date     `db:"plan_date_snapshot" json:"plan_date_snapshot"`
 	MaterialCodeSnapshot        *string        `db:"material_code_snapshot" json:"material_code_snapshot"`
 	CategorySnapshot            *string        `db:"category_snapshot" json:"category_snapshot"`
@@ -457,7 +455,6 @@ type PurchaseRequestLine struct {
 	PurchaseQty                 jtype.Decimal  `db:"purchase_qty" json:"purchase_qty"`
 	Status                      string         `db:"status" json:"status"`
 	Usage                       string         `db:"usage" json:"usage"`
-	UsageHash                   string         `db:"usage_hash" json:"usage_hash"`
 	SubitemNo                   *string        `db:"subitem_no" json:"subitem_no"`
 	TraceNo                     *string        `db:"trace_no" json:"trace_no"`
 	VesselNo                    *string        `db:"vessel_no" json:"vessel_no"`
@@ -471,7 +468,7 @@ type PurchaseRequestLine struct {
 }
 
 const TablePurchaseRequestLine = "purchase_request_line"
-const ColsPurchaseRequestLine = `"id", "purchase_request_id", "purchase_material_id", "plan_no_snapshot", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "usage_hash", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseRequestLine = `"id", "purchase_request_id", "purchase_material_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`（项目域）。
 type PurchaseRequestLineImage struct {
@@ -608,7 +605,7 @@ const TableSystemSetting = "system_setting"
 const ColsSystemSetting = `"setting_key", "setting_value", "version", "updated_at"`
 
 // User ↔ 表 `app_user`。网页端与小程序端共用统一账号（不再区分来源）：有密码可密码登录，
-// 三方账号（微信小程序）见 third_party_account；wechat_openid 仅为过渡期兼容字段。
+// 三方账号（微信小程序）见 third_party_account。
 // 权限位图直接落 permissions（BIGINT），每一位见 domain.PermissionCatalog。
 type User struct {
 	ID             int64      `db:"id" json:"id"`
@@ -618,7 +615,6 @@ type User struct {
 	APITokenEnc    string     `db:"api_token_enc" json:"api_token_enc"`
 	DisplayName    string     `db:"display_name" json:"display_name"`
 	OrganizationID int64      `db:"organization_id" json:"organization_id"`
-	WechatOpenid   *string    `db:"wechat_openid" json:"wechat_openid"`
 	Permissions    int64      `db:"permissions" json:"permissions"`
 	LastUsedAt     *time.Time `db:"last_used_at" json:"last_used_at"`
 	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
@@ -627,7 +623,7 @@ type User struct {
 }
 
 const TableUser = "app_user"
-const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "organization_id", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
+const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "organization_id", "permissions", "last_used_at", "created_at", "updated_at", "version"`
 
 // ThirdPartyAccount ↔ 表 `third_party_account`。一个用户可绑定多个三方账号；
 // provider + app_id + openid 唯一，登录按账号反查 user_id。

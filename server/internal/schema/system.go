@@ -30,7 +30,6 @@ type UserRead struct {
 	OrganizationID   int64    `json:"organization_id"`
 	OrganizationName string   `json:"organization_name"`
 	Permissions      []string `json:"permissions"`
-	WechatOpenid     *string  `json:"wechat_openid"`
 	// ThirdPartyAccountCount 当前用户绑定的三方账号数量（管理端用户列表填充；/auth/me 可为 0）。
 	ThirdPartyAccountCount int64          `json:"third_party_account_count"`
 	CreatedAt              jtype.UTCTime  `json:"created_at"`
@@ -45,7 +44,7 @@ func NewUserRead(u *model.User) UserRead {
 	}
 	return UserRead{ID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 		OrganizationID: u.OrganizationID, Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
-		WechatOpenid: u.WechatOpenid, CreatedAt: jtype.NewUTC(u.CreatedAt), LastUsedAt: lastUsed, Version: u.Version}
+		CreatedAt: jtype.NewUTC(u.CreatedAt), LastUsedAt: lastUsed, Version: u.Version}
 }
 
 func ptr[T any](v T) *T { return &v }

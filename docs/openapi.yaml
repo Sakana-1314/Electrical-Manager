@@ -476,7 +476,6 @@ paths:
                   display_name: 管理员
                   permissions:
                   - system:admin
-                  wechat_openid: null
                   created_at: '2026-01-02T03:04:05+00:00'
                   last_used_at: '2026-09-12T02:30:00+00:00'
                   version: 1
@@ -6989,7 +6988,6 @@ paths:
                 user:
                   id: 1
                   display_name: 孙浩宇
-                  wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                   created_at: '2026-08-14T10:20:00+08:00'
                   updated_at: '2026-09-02T09:35:00+08:00'
                   last_used_at: '2026-09-13T09:12:00+08:00'
@@ -7076,7 +7074,6 @@ paths:
               example:
                 id: 1
                 display_name: 孙浩宇
-                wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                 created_at: '2026-08-14T10:20:00+08:00'
                 updated_at: '2026-09-02T09:35:00+08:00'
                 last_used_at: '2026-09-13T09:12:00+08:00'
@@ -7388,7 +7385,6 @@ paths:
                 user:
                   id: 1
                   display_name: 孙浩宇
-                  wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                   created_at: '2026-08-14T10:20:00+08:00'
                   updated_at: '2026-09-02T09:35:00+08:00'
                   last_used_at: '2026-09-13T09:12:00+08:00'
@@ -8620,7 +8616,6 @@ paths:
               example:
                 items:
                 - id: 1
-                  plan_no: PLAN-20260805-001
                   plan_date: '2026-08-05'
                   name: 交流接触器
                   model_spec: CJX2-2510 AC220V
@@ -8630,7 +8625,6 @@ paths:
                   purchase_responsible: 吴德海
                   urgency: 正常
                 - id: 2
-                  plan_no: PLAN-20260805-002
                   plan_date: '2026-08-05'
                   name: 熔断器芯
                   model_spec: RT18-32 10A
@@ -8640,7 +8634,6 @@ paths:
                   purchase_responsible: 吴德海
                   urgency: 正常
                 - id: 3
-                  plan_no: PLAN-20260812-001
                   plan_date: '2026-08-12'
                   name: 变频器
                   model_spec: ATV310HU22N4A 2.2kW
@@ -8650,7 +8643,6 @@ paths:
                   purchase_responsible: 郑文斌
                   urgency: 正常
                 - id: 4
-                  plan_no: PLAN-20260820-001
                   plan_date: '2026-08-20'
                   name: 铜芯电力电缆
                   model_spec: YJV 3×25+1×16mm²
@@ -8660,7 +8652,6 @@ paths:
                   purchase_responsible: 郑文斌
                   urgency: 正常
                 - id: 5
-                  plan_no: PLAN-20260905-001
                   plan_date: '2026-09-05'
                   name: 防爆挠性连接管
                   model_spec: DN20×500mm
@@ -8670,7 +8661,6 @@ paths:
                   purchase_responsible: 吴德海
                   urgency: 正常
                 - id: 6
-                  plan_no: PLAN-20260820-002
                   plan_date: '2026-08-20'
                   name: 万用表保险管
                   model_spec: DMM-11A 10A
@@ -9010,7 +9000,6 @@ paths:
                   subitem_no: '201'
                   material_code: E011-00237
                   category: 备品备件
-                  plan_no: PLAN-20260805-001
                   demand_department: 检修维护部电气自动化车间
                   actual_demand_person: 李建军
                   purchase_responsible: 吴德海
@@ -9038,7 +9027,6 @@ paths:
                   subitem_no: '305'
                   material_code: E011-00402
                   category: 消耗物资
-                  plan_no: PLAN-20260805-002
                   demand_department: 检修维护部电气自动化车间
                   actual_demand_person: 王海涛
                   purchase_responsible: 吴德海
@@ -9066,7 +9054,6 @@ paths:
                   subitem_no: '202'
                   material_code: E013-00019
                   category: 备品备件
-                  plan_no: PLAN-20260812-001
                   demand_department: 检修维护部电气自动化车间
                   actual_demand_person: 陈志远
                   purchase_responsible: 郑文斌
@@ -9094,7 +9081,6 @@ paths:
                   subitem_no: '202'
                   material_code: E012-00071
                   category: 备品备件
-                  plan_no: PLAN-20260820-001
                   demand_department: 检修维护部电气自动化车间
                   actual_demand_person: 陈志远
                   purchase_responsible: 郑文斌
@@ -9122,7 +9108,6 @@ paths:
                   subitem_no: '305'
                   material_code: E011-00631
                   category: 备品备件
-                  plan_no: PLAN-20260905-001
                   demand_department: 检修维护部电气自动化车间
                   actual_demand_person: 李建军
                   purchase_responsible: 吴德海
@@ -9330,7 +9315,6 @@ paths:
                 subitem_no: '201'
                 material_code: E011-00237
                 category: 备品备件
-                plan_no: PLAN-20260805-001
                 demand_department: 检修维护部电气自动化车间
                 actual_demand_person: 李建军
                 purchase_responsible: 吴德海
@@ -10562,7 +10546,6 @@ paths:
                 $ref: '#/components/schemas/MiniProgramPurchasePlanDetailRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 name: 交流接触器
                 model_spec: CJX2-2510 AC220V
@@ -12815,7 +12798,6 @@ paths:
         schema:
           anyOf:
           - enum:
-            - plan_no
             - plan_date
             - material_code
             - category
@@ -12948,7 +12930,6 @@ paths:
         schema:
           anyOf:
           - enum:
-            - plan_no
             - plan_date
             - material_code
             - category
@@ -12994,7 +12975,6 @@ paths:
               example:
                 items:
                 - id: 1
-                  plan_no: PLAN-20260805-001
                   plan_date: '2026-08-05'
                   material_code: E011-00237
                   category: 备品备件
@@ -13018,7 +12998,6 @@ paths:
                   updated_at: '2026-08-05T08:30:00+08:00'
                   version: 3
                 - id: 2
-                  plan_no: PLAN-20260805-002
                   plan_date: '2026-08-05'
                   material_code: E011-00402
                   category: 消耗物资
@@ -13042,7 +13021,6 @@ paths:
                   updated_at: '2026-08-05T08:30:00+08:00'
                   version: 2
                 - id: 3
-                  plan_no: PLAN-20260812-001
                   plan_date: '2026-08-12'
                   material_code: E013-00019
                   category: 备品备件
@@ -13066,7 +13044,6 @@ paths:
                   updated_at: '2026-08-12T08:30:00+08:00'
                   version: 2
                 - id: 4
-                  plan_no: PLAN-20260820-001
                   plan_date: '2026-08-20'
                   material_code: E012-00071
                   category: 备品备件
@@ -13090,7 +13067,6 @@ paths:
                   updated_at: '2026-08-20T08:30:00+08:00'
                   version: 2
                 - id: 5
-                  plan_no: PLAN-20260905-001
                   plan_date: '2026-09-05'
                   material_code: E011-00631
                   category: 备品备件
@@ -13114,7 +13090,6 @@ paths:
                   updated_at: '2026-09-05T08:30:00+08:00'
                   version: 1
                 - id: 6
-                  plan_no: PLAN-20260820-002
                   plan_date: '2026-08-20'
                   material_code: E011-00644
                   category: 消耗物资
@@ -13138,7 +13113,6 @@ paths:
                   updated_at: '2026-08-20T08:30:00+08:00'
                   version: 1
                 - id: 7
-                  plan_no: PLAN-20260828-001
                   plan_date: '2026-08-28'
                   material_code: null
                   category: 消耗物资
@@ -13162,7 +13136,6 @@ paths:
                   updated_at: '2026-08-28T08:30:00+08:00'
                   version: 1
                 - id: 8
-                  plan_no: PLAN-20260902-001
                   plan_date: '2026-09-02'
                   material_code: E011-00335
                   category: 备品备件
@@ -13186,7 +13159,6 @@ paths:
                   updated_at: '2026-09-02T08:30:00+08:00'
                   version: 1
                 - id: 9
-                  plan_no: PLAN-20260905-002
                   plan_date: '2026-09-05'
                   material_code: E011-00521
                   category: 消耗物资
@@ -13210,7 +13182,6 @@ paths:
                   updated_at: '2026-09-05T08:30:00+08:00'
                   version: 1
                 - id: 10
-                  plan_no: PLAN-20260905-003
                   plan_date: '2026-09-05'
                   material_code: E011-00540
                   category: 备品备件
@@ -13234,7 +13205,6 @@ paths:
                   updated_at: '2026-09-05T08:30:00+08:00'
                   version: 1
                 - id: 11
-                  plan_no: PLAN-20260908-001
                   plan_date: '2026-09-08'
                   material_code: E021-00006
                   category: 备品备件
@@ -13258,7 +13228,6 @@ paths:
                   updated_at: '2026-09-08T08:30:00+08:00'
                   version: 1
                 - id: 12
-                  plan_no: PLAN-20260911-001
                   plan_date: '2026-09-11'
                   material_code: null
                   category: 消耗物资
@@ -13282,7 +13251,6 @@ paths:
                   updated_at: '2026-09-11T08:30:00+08:00'
                   version: 1
                 - id: 13
-                  plan_no: PLAN-20260912-001
                   plan_date: '2026-09-12'
                   material_code: E011-00308
                   category: 备品备件
@@ -13306,7 +13274,6 @@ paths:
                   updated_at: '2026-09-12T08:30:00+08:00'
                   version: 2
                 - id: 14
-                  plan_no: PLAN-20260615-001
                   plan_date: '2026-06-15'
                   material_code: E011-00241
                   category: 备品备件
@@ -13330,7 +13297,6 @@ paths:
                   updated_at: '2026-06-15T08:30:00+08:00'
                   version: 4
                 - id: 15
-                  plan_no: PLAN-20260615-002
                   plan_date: '2026-06-15'
                   material_code: E012-00083
                   category: 消耗物资
@@ -13354,7 +13320,6 @@ paths:
                   updated_at: '2026-06-15T08:30:00+08:00'
                   version: 3
                 - id: 16
-                  plan_no: PLAN-20260913-001
                   plan_date: '2026-09-13'
                   material_code: E011-00518
                   category: 消耗物资
@@ -13467,7 +13432,6 @@ paths:
                 $ref: '#/components/schemas/PurchaseMaterialRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -14081,7 +14045,6 @@ paths:
               - line_id: 1
                 purchase_request_id: 1
                 purchase_material_id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -14205,7 +14168,6 @@ paths:
                   Patch
               example:
               - id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -14316,7 +14278,6 @@ paths:
                 $ref: '#/components/schemas/PurchaseMaterialRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -14432,7 +14393,6 @@ paths:
                 $ref: '#/components/schemas/PurchaseMaterialRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -14640,7 +14600,6 @@ paths:
                 line_id: 1
                 purchase_request_id: 1
                 purchase_material_id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -15530,7 +15489,6 @@ paths:
                 $ref: '#/components/schemas/PurchaseMaterialRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -16134,7 +16092,6 @@ paths:
         schema:
           anyOf:
           - enum:
-            - plan_no
             - plan_date
             - purchase_order_no
             - trace_no
@@ -16348,7 +16305,6 @@ paths:
                 - line_id: 1
                   purchase_request_id: 1
                   purchase_material_id: 1
-                  plan_no: PLAN-20260805-001
                   plan_date: '2026-08-05'
                   purchase_order_no: 申购 2026/8/20
                   trace_no: HX20260820001
@@ -16383,7 +16339,6 @@ paths:
                 - line_id: 2
                   purchase_request_id: 1
                   purchase_material_id: 2
-                  plan_no: PLAN-20260805-002
                   plan_date: '2026-08-05'
                   purchase_order_no: 申购 2026/8/20
                   trace_no: HX20260820001
@@ -16418,7 +16373,6 @@ paths:
                 - line_id: 3
                   purchase_request_id: 2
                   purchase_material_id: 3
-                  plan_no: PLAN-20260812-001
                   plan_date: '2026-08-12'
                   purchase_order_no: 申购 2026/9/2
                   trace_no: HX20260902001
@@ -16453,7 +16407,6 @@ paths:
                 - line_id: 4
                   purchase_request_id: 3
                   purchase_material_id: 4
-                  plan_no: PLAN-20260820-001
                   plan_date: '2026-08-20'
                   purchase_order_no: 申购 2026/9/9
                   trace_no: HX20260909001
@@ -16488,7 +16441,6 @@ paths:
                 - line_id: 5
                   purchase_request_id: 3
                   purchase_material_id: 5
-                  plan_no: PLAN-20260905-001
                   plan_date: '2026-09-05'
                   purchase_order_no: 申购 2026/9/9
                   trace_no: HX20260909001
@@ -16825,7 +16777,6 @@ paths:
               - line_id: 1
                 purchase_request_id: 1
                 purchase_material_id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -16947,7 +16898,6 @@ paths:
                 line_id: 1
                 purchase_request_id: 1
                 purchase_material_id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -17074,7 +17024,6 @@ paths:
                 line_id: 1
                 purchase_request_id: 1
                 purchase_material_id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -17202,7 +17151,6 @@ paths:
                 $ref: '#/components/schemas/PurchaseMaterialRead'
               example:
                 id: 1
-                plan_no: PLAN-20260805-001
                 plan_date: '2026-08-05'
                 material_code: E011-00237
                 category: 备品备件
@@ -17323,7 +17271,6 @@ paths:
                   expires_at: '2026-10-13T10:30:00+08:00'
                   created_at: '2026-09-13T09:40:00+08:00'
                   columns:
-                  - plan_no
                   - material_code
                   - material_name
                   - model_spec
@@ -17423,7 +17370,6 @@ paths:
                 expires_at: '2026-10-13T10:30:00+08:00'
                 created_at: '2026-09-13T09:40:00+08:00'
                 columns:
-                - plan_no
                 - material_code
                 - material_name
                 - model_spec
@@ -17511,7 +17457,6 @@ paths:
                 expires_at: '2026-10-13T10:30:00+08:00'
                 created_at: '2026-09-13T09:40:00+08:00'
                 columns:
-                - plan_no
                 - material_code
                 - material_name
                 - model_spec
@@ -17519,14 +17464,12 @@ paths:
                 - planned_qty
                 items:
                 - id: 1
-                  plan_no: PLAN-20260805-001
                   material_code: E011-00237
                   material_name: 交流接触器
                   model_spec: CJX2-2510 AC220V
                   unit_name: 个
                   planned_qty: '20'
                 - id: 8
-                  plan_no: PLAN-20260902-001
                   material_code: E011-00335
                   material_name: 中间继电器
                   model_spec: MY4N-GS DC24V
@@ -17624,7 +17567,6 @@ paths:
                 expires_at: '2026-10-13T10:30:00+08:00'
                 created_at: '2026-09-13T09:40:00+08:00'
                 columns:
-                - plan_no
                 - material_code
                 - material_name
                 - model_spec
@@ -18189,7 +18131,6 @@ paths:
                 - lite:write
                 - hazard:read
                 - hazard:write
-                wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                 version: 5
                 api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
                 organization_id: 2
@@ -29178,7 +29119,6 @@ components:
         user:
           id: 1
           display_name: 孙浩宇
-          wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-08-14T10:20:00+08:00'
           updated_at: '2026-09-02T09:35:00+08:00'
           last_used_at: '2026-09-13T09:12:00+08:00'
@@ -29905,9 +29845,6 @@ components:
         id:
           type: integer
           title: Id
-        plan_no:
-          type: string
-          title: Plan No
         plan_date:
           type: string
           format: date
@@ -29972,7 +29909,6 @@ components:
       type: object
       required:
       - id
-      - plan_no
       - plan_date
       - name
       - model_spec
@@ -29986,7 +29922,6 @@ components:
       title: MiniProgramPurchasePlanDetailRead
       examples:
       - id: 1
-        plan_no: PLAN-20260805-001
         plan_date: '2026-08-05'
         name: 交流接触器
         model_spec: CJX2-2510 AC220V
@@ -30078,9 +30013,6 @@ components:
         id:
           type: integer
           title: Id
-        plan_no:
-          type: string
-          title: Plan No
         plan_date:
           type: string
           format: date
@@ -30109,7 +30041,6 @@ components:
       type: object
       required:
       - id
-      - plan_no
       - plan_date
       - name
       - model_spec
@@ -30121,7 +30052,6 @@ components:
       title: MiniProgramPurchasePlanItemRead
       examples:
       - id: 1
-        plan_no: PLAN-20260805-001
         plan_date: '2026-08-05'
         name: 交流接触器
         model_spec: CJX2-2510 AC220V
@@ -30249,9 +30179,6 @@ components:
           - type: string
           - type: 'null'
           title: Category
-        plan_no:
-          type: string
-          title: Plan No
         demand_department:
           type: string
           title: Demand Department
@@ -30332,7 +30259,6 @@ components:
       - unit_name
       - purchase_qty
       - plan_date
-      - plan_no
       - demand_department
       - actual_demand_person
       - purchase_responsible
@@ -30351,7 +30277,6 @@ components:
         subitem_no: '201'
         material_code: E011-00237
         category: 备品备件
-        plan_no: PLAN-20260805-001
         demand_department: 检修维护部电气自动化车间
         actual_demand_person: 李建军
         purchase_responsible: 吴德海
@@ -30645,12 +30570,6 @@ components:
             format: date-time
           - type: 'null'
           title: Last Used At
-        wechat_openid:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Wechat Openid
-          description: 微信 OpenID（仅小程序来源用户；一个小程序一个 openid）
         created_at:
           type: string
           format: date-time
@@ -30669,7 +30588,6 @@ components:
       - organization_id
       - organization_name
       - permissions
-      - wechat_openid
       - created_at
       - updated_at
       - version
@@ -30680,7 +30598,6 @@ components:
         permissions:
         - lite:read
         last_used_at: '2026-09-13T09:12:00+08:00'
-        wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
         created_at: '2026-08-14T10:20:00+08:00'
         updated_at: '2026-09-02T09:35:00+08:00'
         version: 2
@@ -32680,7 +32597,6 @@ components:
       examples:
       - items:
         - id: 1
-          plan_no: PLAN-20260805-001
           plan_date: '2026-08-05'
           name: 交流接触器
           model_spec: CJX2-2510 AC220V
@@ -32690,7 +32606,6 @@ components:
           purchase_responsible: 吴德海
           urgency: 正常
         - id: 2
-          plan_no: PLAN-20260805-002
           plan_date: '2026-08-05'
           name: 熔断器芯
           model_spec: RT18-32 10A
@@ -32700,7 +32615,6 @@ components:
           purchase_responsible: 吴德海
           urgency: 正常
         - id: 3
-          plan_no: PLAN-20260812-001
           plan_date: '2026-08-12'
           name: 变频器
           model_spec: ATV310HU22N4A 2.2kW
@@ -32710,7 +32624,6 @@ components:
           purchase_responsible: 郑文斌
           urgency: 正常
         - id: 4
-          plan_no: PLAN-20260820-001
           plan_date: '2026-08-20'
           name: 铜芯电力电缆
           model_spec: YJV 3×25+1×16mm²
@@ -32720,7 +32633,6 @@ components:
           purchase_responsible: 郑文斌
           urgency: 正常
         - id: 5
-          plan_no: PLAN-20260905-001
           plan_date: '2026-09-05'
           name: 防爆挠性连接管
           model_spec: DN20×500mm
@@ -32730,7 +32642,6 @@ components:
           purchase_responsible: 吴德海
           urgency: 正常
         - id: 6
-          plan_no: PLAN-20260820-002
           plan_date: '2026-08-20'
           name: 万用表保险管
           model_spec: DMM-11A 10A
@@ -32779,7 +32690,6 @@ components:
           subitem_no: '201'
           material_code: E011-00237
           category: 备品备件
-          plan_no: PLAN-20260805-001
           demand_department: 检修维护部电气自动化车间
           actual_demand_person: 李建军
           purchase_responsible: 吴德海
@@ -32807,7 +32717,6 @@ components:
           subitem_no: '305'
           material_code: E011-00402
           category: 消耗物资
-          plan_no: PLAN-20260805-002
           demand_department: 检修维护部电气自动化车间
           actual_demand_person: 王海涛
           purchase_responsible: 吴德海
@@ -32835,7 +32744,6 @@ components:
           subitem_no: '202'
           material_code: E013-00019
           category: 备品备件
-          plan_no: PLAN-20260812-001
           demand_department: 检修维护部电气自动化车间
           actual_demand_person: 陈志远
           purchase_responsible: 郑文斌
@@ -32863,7 +32771,6 @@ components:
           subitem_no: '202'
           material_code: E012-00071
           category: 备品备件
-          plan_no: PLAN-20260820-001
           demand_department: 检修维护部电气自动化车间
           actual_demand_person: 陈志远
           purchase_responsible: 郑文斌
@@ -32891,7 +32798,6 @@ components:
           subitem_no: '305'
           material_code: E011-00631
           category: 备品备件
-          plan_no: PLAN-20260905-001
           demand_department: 检修维护部电气自动化车间
           actual_demand_person: 李建军
           purchase_responsible: 吴德海
@@ -32937,7 +32843,6 @@ components:
       - items:
         - id: 1
           display_name: 孙浩宇
-          wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-08-14T10:20:00+08:00'
           updated_at: '2026-09-02T09:35:00+08:00'
           last_used_at: '2026-09-13T09:12:00+08:00'
@@ -32954,7 +32859,6 @@ components:
         - id: 2
           display_name: 李建军
           enabled: true
-          wechat_openid: oHXNI-2c4d6e8f0a1b3c5d
           created_at: '2026-08-14T10:26:00+08:00'
           updated_at: '2026-08-14T10:26:00+08:00'
           last_used_at: '2026-09-06T14:05:00+08:00'
@@ -32971,7 +32875,6 @@ components:
         - id: 3
           display_name: 王海涛
           enabled: false
-          wechat_openid: oHXNI-3e5f7a9b1c2d4e6f
           created_at: '2026-08-15T08:12:00+08:00'
           updated_at: '2026-09-04T11:02:00+08:00'
           last_used_at: '2026-08-15T08:12:00+08:00'
@@ -33014,7 +32917,6 @@ components:
       examples:
       - items:
         - id: 1
-          plan_no: PLAN-20260805-001
           plan_date: '2026-08-05'
           material_code: E011-00237
           category: 备品备件
@@ -33038,7 +32940,6 @@ components:
           updated_at: '2026-08-05T08:30:00+08:00'
           version: 3
         - id: 2
-          plan_no: PLAN-20260805-002
           plan_date: '2026-08-05'
           material_code: E011-00402
           category: 消耗物资
@@ -33062,7 +32963,6 @@ components:
           updated_at: '2026-08-05T08:30:00+08:00'
           version: 2
         - id: 3
-          plan_no: PLAN-20260812-001
           plan_date: '2026-08-12'
           material_code: E013-00019
           category: 备品备件
@@ -33086,7 +32986,6 @@ components:
           updated_at: '2026-08-12T08:30:00+08:00'
           version: 2
         - id: 4
-          plan_no: PLAN-20260820-001
           plan_date: '2026-08-20'
           material_code: E012-00071
           category: 备品备件
@@ -33110,7 +33009,6 @@ components:
           updated_at: '2026-08-20T08:30:00+08:00'
           version: 2
         - id: 5
-          plan_no: PLAN-20260905-001
           plan_date: '2026-09-05'
           material_code: E011-00631
           category: 备品备件
@@ -33134,7 +33032,6 @@ components:
           updated_at: '2026-09-05T08:30:00+08:00'
           version: 1
         - id: 6
-          plan_no: PLAN-20260820-002
           plan_date: '2026-08-20'
           material_code: E011-00644
           category: 消耗物资
@@ -33158,7 +33055,6 @@ components:
           updated_at: '2026-08-20T08:30:00+08:00'
           version: 1
         - id: 7
-          plan_no: PLAN-20260828-001
           plan_date: '2026-08-28'
           material_code: null
           category: 消耗物资
@@ -33182,7 +33078,6 @@ components:
           updated_at: '2026-08-28T08:30:00+08:00'
           version: 1
         - id: 8
-          plan_no: PLAN-20260902-001
           plan_date: '2026-09-02'
           material_code: E011-00335
           category: 备品备件
@@ -33206,7 +33101,6 @@ components:
           updated_at: '2026-09-02T08:30:00+08:00'
           version: 1
         - id: 9
-          plan_no: PLAN-20260905-002
           plan_date: '2026-09-05'
           material_code: E011-00521
           category: 消耗物资
@@ -33230,7 +33124,6 @@ components:
           updated_at: '2026-09-05T08:30:00+08:00'
           version: 1
         - id: 10
-          plan_no: PLAN-20260905-003
           plan_date: '2026-09-05'
           material_code: E011-00540
           category: 备品备件
@@ -33254,7 +33147,6 @@ components:
           updated_at: '2026-09-05T08:30:00+08:00'
           version: 1
         - id: 11
-          plan_no: PLAN-20260908-001
           plan_date: '2026-09-08'
           material_code: E021-00006
           category: 备品备件
@@ -33278,7 +33170,6 @@ components:
           updated_at: '2026-09-08T08:30:00+08:00'
           version: 1
         - id: 12
-          plan_no: PLAN-20260911-001
           plan_date: '2026-09-11'
           material_code: null
           category: 消耗物资
@@ -33302,7 +33193,6 @@ components:
           updated_at: '2026-09-11T08:30:00+08:00'
           version: 1
         - id: 13
-          plan_no: PLAN-20260912-001
           plan_date: '2026-09-12'
           material_code: E011-00308
           category: 备品备件
@@ -33326,7 +33216,6 @@ components:
           updated_at: '2026-09-12T08:30:00+08:00'
           version: 2
         - id: 14
-          plan_no: PLAN-20260615-001
           plan_date: '2026-06-15'
           material_code: E011-00241
           category: 备品备件
@@ -33350,7 +33239,6 @@ components:
           updated_at: '2026-06-15T08:30:00+08:00'
           version: 4
         - id: 15
-          plan_no: PLAN-20260615-002
           plan_date: '2026-06-15'
           material_code: E012-00083
           category: 消耗物资
@@ -33374,7 +33262,6 @@ components:
           updated_at: '2026-06-15T08:30:00+08:00'
           version: 3
         - id: 16
-          plan_no: PLAN-20260913-001
           plan_date: '2026-09-13'
           material_code: E011-00518
           category: 消耗物资
@@ -33536,7 +33423,6 @@ components:
         - line_id: 1
           purchase_request_id: 1
           purchase_material_id: 1
-          plan_no: PLAN-20260805-001
           plan_date: '2026-08-05'
           purchase_order_no: 申购 2026/8/20
           trace_no: HX20260820001
@@ -33571,7 +33457,6 @@ components:
         - line_id: 2
           purchase_request_id: 1
           purchase_material_id: 2
-          plan_no: PLAN-20260805-002
           plan_date: '2026-08-05'
           purchase_order_no: 申购 2026/8/20
           trace_no: HX20260820001
@@ -33606,7 +33491,6 @@ components:
         - line_id: 3
           purchase_request_id: 2
           purchase_material_id: 3
-          plan_no: PLAN-20260812-001
           plan_date: '2026-08-12'
           purchase_order_no: 申购 2026/9/2
           trace_no: HX20260902001
@@ -33641,7 +33525,6 @@ components:
         - line_id: 4
           purchase_request_id: 3
           purchase_material_id: 4
-          plan_no: PLAN-20260820-001
           plan_date: '2026-08-20'
           purchase_order_no: 申购 2026/9/9
           trace_no: HX20260909001
@@ -33676,7 +33559,6 @@ components:
         - line_id: 5
           purchase_request_id: 3
           purchase_material_id: 5
-          plan_no: PLAN-20260905-001
           plan_date: '2026-09-05'
           purchase_order_no: 申购 2026/9/9
           trace_no: HX20260909001
@@ -33742,7 +33624,6 @@ components:
           expires_at: '2026-10-13T10:30:00+08:00'
           created_at: '2026-09-13T09:40:00+08:00'
           columns:
-          - plan_no
           - material_code
           - material_name
           - model_spec
@@ -36128,9 +36009,6 @@ components:
         id:
           type: integer
           title: Id
-        plan_no:
-          type: string
-          title: Plan No
         plan_date:
           type: string
           format: date
@@ -36206,7 +36084,6 @@ components:
       type: object
       required:
       - id
-      - plan_no
       - plan_date
       - urgency
       - demand_department
@@ -36226,7 +36103,6 @@ components:
       title: PurchaseMaterialRead
       examples:
       - id: 1
-        plan_no: PLAN-20260805-001
         plan_date: '2026-08-05'
         material_code: E011-00237
         category: 备品备件
@@ -36407,7 +36283,6 @@ components:
           items:
             type: string
             enum:
-            - plan_no
             - plan_date
             - material_code
             - category
@@ -36476,7 +36351,6 @@ components:
           anyOf:
           - type: string
             enum:
-            - plan_no
             - plan_date
             - material_code
             - category
@@ -36507,7 +36381,6 @@ components:
       title: PurchasePlanResultExportRequest
       examples:
       - columns:
-        - plan_no
         - material_code
         - name
         - planned_qty
@@ -36988,9 +36861,6 @@ components:
           - type: integer
           - type: 'null'
           title: Purchase Material Id
-        plan_no:
-          type: string
-          title: Plan No
         plan_date:
           type: string
           format: date
@@ -37127,7 +36997,6 @@ components:
       - line_id
       - purchase_request_id
       - purchase_material_id
-      - plan_no
       - plan_date
       - status
       - demand_department
@@ -37147,7 +37016,6 @@ components:
       - line_id: 1
         purchase_request_id: 1
         purchase_material_id: 1
-        plan_no: PLAN-20260805-001
         plan_date: '2026-08-05'
         purchase_order_no: 申购 2026/8/20
         trace_no: HX20260820001
@@ -38005,7 +37873,6 @@ components:
         - 8
         expires_in: 7d
         columns:
-        - plan_no
         - material_code
         - material_name
         - model_spec
@@ -38073,7 +37940,6 @@ components:
         expires_at: '2026-10-13T10:30:00+08:00'
         created_at: '2026-09-13T09:40:00+08:00'
         columns:
-        - plan_no
         - material_code
         - material_name
         - model_spec
@@ -38130,7 +37996,6 @@ components:
         expires_at: '2026-10-13T10:30:00+08:00'
         created_at: '2026-09-13T09:40:00+08:00'
         columns:
-        - plan_no
         - material_code
         - material_name
         - model_spec
@@ -38138,14 +38003,12 @@ components:
         - planned_qty
         items:
         - id: 1
-          plan_no: PLAN-20260805-001
           material_code: E011-00237
           material_name: 交流接触器
           model_spec: CJX2-2510 AC220V
           unit_name: 个
           planned_qty: '20'
         - id: 8
-          plan_no: PLAN-20260902-001
           material_code: E011-00335
           material_name: 中间继电器
           model_spec: MY4N-GS DC24V
@@ -38192,7 +38055,6 @@ components:
         expires_at: '2026-10-13T10:30:00+08:00'
         created_at: '2026-09-13T09:40:00+08:00'
         columns:
-        - plan_no
         - material_code
         - material_name
         - model_spec
@@ -38224,7 +38086,6 @@ components:
       description: 更新分享链接：展示列 + 到期时间。缺省/为 None 表示对应项不修改。
       examples:
       - columns:
-        - plan_no
         - material_name
         - planned_qty
         expires_in: 30d
@@ -38738,12 +38599,6 @@ components:
           type: string
           title: Organization Name
           description: 所属组织名称（用户读取接口填充）
-        wechat_openid:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Wechat Openid
-          description: 微信 OpenID（仅小程序来源用户；管理端用户为 null）
         created_at:
           type: string
           format: date-time
@@ -38943,7 +38798,6 @@ components:
           id: 1
           username: warehouse
           display_name: 孙浩宇
-          wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-09-13T10:30:00+08:00'
           last_used_at: '2026-09-13T10:30:00+08:00'
           permissions:
@@ -38972,12 +38826,6 @@ components:
           type: string
           title: Organization Name
           description: 所属组织名称（用户读取接口填充）
-        wechat_openid:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Wechat Openid
-          description: 微信 OpenID（仅小程序来源用户；管理端用户为 null）
         created_at:
           type: string
           format: date-time

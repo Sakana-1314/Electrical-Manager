@@ -904,7 +904,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
 
 
 @pytest.mark.asyncio
-async def test_plan_number_uses_date_sequence_and_record_keeps_plan_date(
+async def test_same_date_plans_use_distinct_ids_and_record_keeps_plan_date(
     client: AsyncClient,
 ) -> None:
     headers = await auth_headers(client, "purchase")
@@ -918,12 +918,9 @@ async def test_plan_number_uses_date_sequence_and_record_keeps_plan_date(
         plan_date="2026-07-02",
     )
 
-    assert first["plan_no"] == "PLAN-20260701-001"
-    assert second["plan_no"] == "PLAN-20260701-002"
-    assert other_day["plan_no"] == "PLAN-20260702-001"
+    assert len({first["id"], second["id"], other_day["id"]}) == 3
 
     record = await move_to_record(client, headers, int(first["id"]))
-    assert record["plan_no"] == first["plan_no"]
     assert record["plan_date"] == "2026-07-01"
     assert record["category"] == "备品备件"
     assert record["contract_no"] == "HT-2026-001"
@@ -1239,7 +1236,7 @@ async def test_purchase_record_can_restore_to_purchase_plan(client: AsyncClient)
 
 @pytest.mark.asyncio
 async def test_restore_rebuilds_plan_after_cleanup(client: AsyncClient) -> None:
-    """计划被定时清理后，恢复为申购计划从快照重建新计划但保留原计划号。"""
+    """计划被定时清理后，恢复为申购计划从快照重建新计划。"""
     headers = await auth_headers(client, "purchase")
     plan = await create_purchase_plan(
         client, headers, "已清理后恢复", code="DQ-RESTORE-CLEANED", category="工具"
@@ -1260,15 +1257,13 @@ async def test_restore_rebuilds_plan_after_cleanup(client: AsyncClient) -> None:
     )
     assert restored.status_code == 200, restored.text
     restored_plan = restored.json()
-    assert restored_plan["plan_no"] == plan["plan_no"]  # 保留原计划号
+    assert restored_plan["id"] != plan["id"]
     assert restored_plan["category"] == "工具"
     assert restored_plan["status"] == "正常"
     assert restored_plan["moved_to_record"] is False
     async with project_session() as session:
-        # 恢复后重建出独立存在的计划，保留原计划号
-        rebuilt = await session.scalar(
-            select(PurchaseMaterial).where(PurchaseMaterial.plan_no == plan["plan_no"])
-        )
+        # 恢复后重建出独立存在的计划
+        rebuilt = await session.get(PurchaseMaterial, int(restored_plan["id"]))
         assert rebuilt is not None
         assert rebuilt.id == int(restored_plan["id"])
 
@@ -1578,8 +1573,6 @@ async def test_batch_update_purchase_plans(client: AsyncClient) -> None:
     assert {item["purchase_responsible"] for item in payload} == {"统一申购负责人"}
     assert {item["subitem_no"] for item in payload} == {None}
     assert {item["usage"] for item in payload} == {"统一批量修改用途"}
-    assert len({item["plan_no"] for item in payload}) == 2
-    assert all(item["plan_no"].startswith("PLAN-20260715-") for item in payload)
     assert {item["version"] for item in payload} == {2}
 
     listed = await client.get(
@@ -1634,8 +1627,6 @@ async def test_batch_update_purchase_records_is_atomic(client: AsyncClient) -> N
     payload = changed.json()
     assert [item["line_id"] for item in payload] == [item["line_id"] for item in records]
     assert {item["plan_date"] for item in payload} == {"2026-07-19"}
-    assert len({item["plan_no"] for item in payload}) == 2
-    assert all(item["plan_no"].startswith("PLAN-20260719-") for item in payload)
     assert {item["purchase_order_no"] for item in payload} == {"SG-REC-AFTER"}
     assert {item["trace_no"] for item in payload} == {"ZS-REC-AFTER"}
     assert {item["contract_no"] for item in payload} == {"HT-REC-BATCH"}
@@ -2434,4 +2425,4 @@ async def test_image_change_is_logged_when_plan_images_change(client: AsyncClien
     assert event.after_data is not None
     assert event.after_data["image_ids"] == []
     assert event.after_data["removed"] == [file_id]
-    assert plan["plan_no"] in (event.remark or "")
+    assert plan["name"] in (event.remark or "")

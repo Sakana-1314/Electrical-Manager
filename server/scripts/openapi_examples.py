@@ -276,7 +276,7 @@ _OPERATIONS: list[dict[str, Any]] = [
     },
 ]
 
-# 申购计划：date 决定 plan_no（PLAN-YYYYMMDD-NNN），code 为空表示尚未编码
+# 申购计划：code 为空表示尚未编码
 _PURCHASE_PLANS: list[dict[str, Any]] = [
     {
         "date": "2026-08-05", "code": "E011-00237", "qty": "20", "person": "李建军",
@@ -373,8 +373,8 @@ _PURCHASE_REQUESTS: list[dict[str, Any]] = [
         "date": "2026-08-20",
         "remark": "8 月低压电器备件整单申购",
         "lines": [
-            {"plan_no": "PLAN-20260805-001", "status": "已入库", "salesperson": "马晓东", "contract_sign_date": "2026-08-25", "unit_price": "46.55"},
-            {"plan_no": "PLAN-20260805-002", "status": "部分入库", "salesperson": "马晓东", "contract_sign_date": "2026-08-25", "unit_price": "3.20"},
+            {"plan_id": 1, "status": "已入库", "salesperson": "马晓东", "contract_sign_date": "2026-08-25", "unit_price": "46.55"},
+            {"plan_id": 2, "status": "部分入库", "salesperson": "马晓东", "contract_sign_date": "2026-08-25", "unit_price": "3.20"},
         ],
     },
     {
@@ -388,7 +388,7 @@ _PURCHASE_REQUESTS: list[dict[str, Any]] = [
         "date": "2026-09-02",
         "remark": "变频器专项采购",
         "lines": [
-            {"plan_no": "PLAN-20260812-001", "status": "已采购", "salesperson": "徐怀志", "contract_sign_date": "2026-09-04", "unit_price": "2860.00"},
+            {"plan_id": 3, "status": "已采购", "salesperson": "徐怀志", "contract_sign_date": "2026-09-04", "unit_price": "2860.00"},
         ],
     },
     {
@@ -402,8 +402,8 @@ _PURCHASE_REQUESTS: list[dict[str, Any]] = [
         "date": "2026-09-09",
         "remark": "破碎机与防爆区备件",
         "lines": [
-            {"plan_no": "PLAN-20260820-001", "status": "已申购", "salesperson": "何丽娟"},
-            {"plan_no": "PLAN-20260905-001", "status": "已申购", "salesperson": "何丽娟"},
+            {"plan_id": 4, "status": "已申购", "salesperson": "何丽娟"},
+            {"plan_id": 5, "status": "已申购", "salesperson": "何丽娟"},
         ],
     },
 ]
@@ -815,12 +815,9 @@ def _balance_rows() -> list[dict[str, Any]]:
 
 
 def _plan_rows() -> list[dict[str, Any]]:
-    """申购计划列表；plan_no 按 `PLAN-YYYYMMDD-NNN` 规则按日期顺序生成。"""
-    sequence: dict[str, int] = {}
+    """申购计划列表。"""
     rows: list[dict[str, Any]] = []
     for index, item in enumerate(_PURCHASE_PLANS, start=1):
-        sequence[item["date"]] = sequence.get(item["date"], 0) + 1
-        date_compact = item["date"].replace("-", "")
         code = item.get("code")
         if code is None:
             name, model_spec, unit_name, category = (
@@ -834,7 +831,6 @@ def _plan_rows() -> list[dict[str, Any]]:
         rows.append(
             {
                 "id": index,
-                "plan_no": f"PLAN-{date_compact}-{sequence[item['date']]:03d}",
                 "plan_date": item["date"],
                 "material_code": code,
                 "category": category,
@@ -862,19 +858,18 @@ def _plan_rows() -> list[dict[str, Any]]:
 
 def _record_rows() -> list[dict[str, Any]]:
     """申购记录（申购请求明细行，字段全部为转入时的计划快照）。"""
-    plans = {row["plan_no"]: row for row in _PLAN_ROWS}
+    plans = {row["id"]: row for row in _PLAN_ROWS}
     rows: list[dict[str, Any]] = []
     line_id = 0
     for request_index, request in enumerate(_PURCHASE_REQUESTS, start=1):
         for line in request["lines"]:
             line_id += 1
-            plan = plans[line["plan_no"]]
+            plan = plans[line["plan_id"]]
             rows.append(
                 {
                     "line_id": line_id,
                     "purchase_request_id": request_index,
                     "purchase_material_id": plan["id"],
-                    "plan_no": plan["plan_no"],
                     "plan_date": plan["plan_date"],
                     "purchase_order_no": request["order_no"],
                     "trace_no": request["trace_no"],
@@ -989,7 +984,6 @@ def _mini_program_users() -> list[dict[str, Any]]:
                 {
                     "id": index * 10 + offset,
                     "app_id": app_id,
-                    "wechat_openid": openid,
                     "created_at": created_at,
                 }
                 for offset, (app_id, openid, created_at) in enumerate(item["identities"], start=1)
@@ -1036,7 +1030,7 @@ def _share_row(token: str, share_type: str, item_count: int) -> dict[str, Any]:
         "item_count": item_count,
         "expires_at": "2026-10-13T10:30:00+08:00",
         "created_at": "2026-09-13T09:40:00+08:00",
-        "columns": ["plan_no", "material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
+        "columns": ["material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
     }
 
 
@@ -1559,19 +1553,18 @@ def _build_schema_examples() -> dict[str, Any]:
             "share_type": "purchase_plan",
             "item_ids": [plan["id"], _PLAN_ROWS[7]["id"]],
             "expires_in": "7d",
-            "columns": ["plan_no", "material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
+            "columns": ["material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
         },
-        "ShareUpdateRequest": {"columns": ["plan_no", "material_name", "planned_qty"], "expires_in": "30d"},
+        "ShareUpdateRequest": {"columns": ["material_name", "planned_qty"], "expires_in": "30d"},
         "SharePublicView": {
             "share_type": "purchase_plan",
             "item_count": 2,
             "expires_at": "2026-10-13T10:30:00+08:00",
             "created_at": "2026-09-13T09:40:00+08:00",
-            "columns": ["plan_no", "material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
+            "columns": ["material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
             "items": [
                 {
                     "id": row["id"],
-                    "plan_no": row["plan_no"],
                     "material_code": row["material_code"],
                     "material_name": row["name"],
                     "model_spec": row["model_spec"],
@@ -2062,7 +2055,6 @@ def _build_schema_examples() -> dict[str, Any]:
         },
         "MiniProgramPurchasePlanItemRead": {
             "id": plan["id"],
-            "plan_no": plan["plan_no"],
             "plan_date": plan["plan_date"],
             "name": plan["name"],
             "model_spec": plan["model_spec"],
@@ -2076,7 +2068,6 @@ def _build_schema_examples() -> dict[str, Any]:
             [
                 {
                     "id": row["id"],
-                    "plan_no": row["plan_no"],
                     "plan_date": row["plan_date"],
                     "name": row["name"],
                     "model_spec": row["model_spec"],
@@ -2091,7 +2082,6 @@ def _build_schema_examples() -> dict[str, Any]:
         ),
         "MiniProgramPurchasePlanDetailRead": {
             "id": plan["id"],
-            "plan_no": plan["plan_no"],
             "plan_date": plan["plan_date"],
             "name": plan["name"],
             "model_spec": plan["model_spec"],
@@ -2126,7 +2116,6 @@ def _build_schema_examples() -> dict[str, Any]:
             "subitem_no": record["subitem_no"],
             "material_code": record["material_code"],
             "category": record["category"],
-            "plan_no": record["plan_no"],
             "demand_department": record["demand_department"],
             "actual_demand_person": record["actual_demand_person"],
             "purchase_responsible": record["purchase_responsible"],
@@ -2158,7 +2147,6 @@ def _build_schema_examples() -> dict[str, Any]:
                     "subitem_no": row["subitem_no"],
                     "material_code": row["material_code"],
                     "category": row["category"],
-                    "plan_no": row["plan_no"],
                     "demand_department": row["demand_department"],
                     "actual_demand_person": row["actual_demand_person"],
                     "purchase_responsible": row["purchase_responsible"],
@@ -2253,7 +2241,7 @@ def _build_schema_examples() -> dict[str, Any]:
         "PurchaseRecordSyncResultRead": {"affected_headers": 1, "affected_lines": 2},
         "PurchasePlanExportRequest": {"material_ids": [plan["id"], _PLAN_ROWS[7]["id"]]},
         "PurchasePlanResultExportRequest": {
-            "columns": ["plan_no", "material_code", "name", "planned_qty"],
+            "columns": ["material_code", "name", "planned_qty"],
             "status": "正常",
             "category": "备品备件",
             "sort_by": "plan_date",
@@ -2446,7 +2434,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "registration_token": None,
     "requires_profile": False,
     "app_id": "wx9d2f1c8a5b3e4701",
-    "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
     "created_by_name": "申购管理员",
     # 物资与库存
     "name": "交流接触器",
@@ -2492,7 +2479,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "mini_program_user_name": "孙浩宇",
     "operation_id": 3,
     # 申购计划 / 记录
-    "plan_no": "PLAN-20260805-001",
     "plan_date": "2026-08-05",
     "plan_remark": None,
     "record_remark": "8 月低压电器备件整单申购",
@@ -2527,7 +2513,7 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "token": _SHARE_TOKEN,
     "item_ids": [1, 8],
     "item_count": 2,
-    "columns": ["plan_no", "material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
+    "columns": ["material_code", "material_name", "model_spec", "unit_name", "planned_qty"],
     "expires_in": "7d",
     # 备忘录
     "title": "9 月二级库盘点安排",
@@ -2631,7 +2617,7 @@ _SUFFIX_EXAMPLES: list[tuple[str, Any]] = [
     ("_at", _LATEST_STAMP),
     ("_date", _LATEST_DATE),
     ("_time", _LATEST_STAMP),
-    ("_no", "PLAN-20260805-001"),
+    ("_no", "2026-0001"),
     ("_code", "E011-00237"),
     ("_qty", "4"),
     ("_person", "李建军"),
