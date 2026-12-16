@@ -44,7 +44,7 @@ export type MiniProgramUser = components['schemas']['MiniProgramUserRead']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type LoginResponse = components['schemas']['LoginResponse']
 export type QrLoginSession = components['schemas']['QrLoginSessionRead']
-export type QrLoginPoll = components['schemas']['QrLoginPollRead']
+export type QrLoginResult = components['schemas']['QrLoginResultRead']
 /** 油猴脚本弹窗授权：网页确认会话的响应。 */
 export type UserScriptAuthSessionConfirmRead =
   components['schemas']['UserScriptAuthSessionConfirmRead']

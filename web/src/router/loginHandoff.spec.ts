@@ -20,7 +20,7 @@ vi.mock('@/api/auth', () => ({
     login: vi.fn(),
     me: vi.fn(),
     createQrSession: vi.fn(),
-    qrSession: vi.fn(),
+    streamQrSession: vi.fn(),
     qrCodeUrl: vi.fn(() => ''),
   },
 }))

@@ -40,7 +40,7 @@ vi.mock('@/api/auth', () => ({
     login: vi.fn(),
     me: vi.fn(),
     createQrSession: vi.fn(),
-    qrSession: vi.fn(),
+    streamQrSession: vi.fn(),
     qrCodeUrl: vi.fn(() => ''),
     confirmUserScriptSession: vi.fn(),
   },
@@ -92,6 +92,10 @@ beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
   vi.clearAllMocks()
+  api.createQrSession.mockReset()
+  api.streamQrSession.mockReset()
+  api.qrCodeUrl.mockReset()
+  api.qrCodeUrl.mockReturnValue('')
   // 会话通道不依赖 window.opener。
   Object.defineProperty(window, 'opener', { value: null, configurable: true, writable: true })
 })
@@ -148,6 +152,58 @@ describe('登录页的油猴授权模式', () => {
     expect(wrapper.text()).toContain('欢迎登录')
 
     wrapper.unmount()
+  })
+
+  describe('扫码登录 SSE', () => {
+    it('收到 confirmed 事件后写入登录态（授权窗口停在授权面板）', async () => {
+      api.createQrSession.mockResolvedValue({
+        session_id: SESSION_ID,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      api.qrCodeUrl.mockReturnValue('qr-code.png')
+      api.streamQrSession.mockImplementation(async (_sessionId, options) => {
+        options.onEvent({
+          type: 'confirmed',
+          access_token: 'sse-access-token',
+          refresh_token: 'sse-refresh-token',
+          token_type: 'bearer',
+          user: savedUser,
+        })
+      })
+
+      // handoff 模式登录成功后不跳转，改为停在授权面板等用户点授权。
+      const wrapper = await mountLogin(SESSION_PATH)
+      await flushPromises()
+
+      expect(api.streamQrSession).toHaveBeenCalledWith(
+        SESSION_ID,
+        expect.objectContaining({ signal: expect.any(AbortSignal) }),
+      )
+      expect(localStorage.getItem('access_token')).toBe('sse-access-token')
+      expect(localStorage.getItem('refresh_token')).toBe('sse-refresh-token')
+      expect(wrapper.text()).toContain('授权脚本使用我的登录态')
+
+      wrapper.unmount()
+    })
+
+    it('收到 expired 事件后提示二维码已过期', async () => {
+      api.createQrSession.mockResolvedValue({
+        session_id: SESSION_ID,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      api.qrCodeUrl.mockReturnValue('qr-code.png')
+      api.streamQrSession.mockImplementation(async (_sessionId, options) => {
+        options.onEvent({ type: 'expired' })
+      })
+
+      const wrapper = await mountLogin('/login')
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('二维码已过期')
+      expect(wrapper.text()).toContain('刷新二维码')
+
+      wrapper.unmount()
+    })
   })
 
   describe('会话通道（不依赖 opener）', () => {

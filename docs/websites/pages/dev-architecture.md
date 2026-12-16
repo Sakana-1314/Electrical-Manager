@@ -100,7 +100,7 @@ web/src/
 
 | 路径 | name | 组件文件 | 鉴权 | 职责 |
 | --- | --- | --- | --- | --- |
-| `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：默认「小程序扫码」页签（小程序码 + 轮询），另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
+| `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：左侧深色科技风品牌面板（网格 / 极光 / 能力点 / `LoginTerminal` AI 终端），右侧表单卡片；默认「小程序扫码」页签通过 SSE 长连接（服务端 15 秒心跳）等待结果，另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
 | `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：读取 `?token=`（小程序登录响应下发的统一访问令牌，即 management_access），写入本地会话并调 `/auth/me` 补齐用户后跳落地路由；令牌读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
@@ -205,7 +205,7 @@ web/src/
 
 | 维度 | 规则 |
 | --- | --- |
-| 可重放 | 缺省所有方法都可重放：写请求由 `client.ts` 统一带 `Idempotency-Key`，服务端按键去重（见「写接口幂等」）；`{ retry: false }` 关闭重试：图片 / Excel 上传、`/auth/*`、扫码轮询、启动探针 |
+| 可重放 | 缺省所有方法都可重放：写请求由 `client.ts` 统一带 `Idempotency-Key`，服务端按键去重（见「写接口幂等」）；`{ retry: false }` 关闭重试：图片 / Excel 上传、`/auth/*`、启动探针（扫码登录 SSE 不走 axios 重试，断线由页面自行重连） |
 | 触发条件 | **只重试网络类失败**：无 `response`（连接层失败）或状态码 ∈ `408 / 502 / 503 / 504`；`429 / 500` 与全部业务 4xx 不重试；`axios.isCancel` 与已 `abort` 的请求不重试 |
 | 次数与节奏 | 首次 + 5 次重试（共 6 次尝试）；失败后 600ms 起、每次 ×1.5：600 / 900 / 1350 / 2025 / 3038ms（单次上限 5s，不叠加抖动）；服务端带 `Retry-After` 时取较大值（上限 30s） |
 | 最坏耗时 | 单次 30s × 6 + 退避 ≈ 3.1 分钟；连接被快速拒绝时约 8 秒结束 |
@@ -236,7 +236,7 @@ web/src/
 #### `web/src/api/` 模块职责
 | 模块 | 接口域 | 职责 |
 | --- | --- | --- |
-| `auth.ts` | `/auth/login`、`/auth/refresh`、`/auth/me`、`/auth/me/api-token`、`/auth/me/password`、`/auth/qr-sessions*`、`/auth/userscript-sessions/{id}/confirm` | 登录、刷新令牌、取当前用户、读取自己的 MCP 令牌、修改自己的密码、创建/轮询扫码会话与小程序码地址、确认油猴脚本的授权会话 |
+| `auth.ts` | `/auth/login`、`/auth/refresh`、`/auth/me`、`/auth/me/api-token`、`/auth/me/password`、`/auth/qr-sessions*`、`/auth/userscript-sessions/{id}/confirm` | 登录、刷新令牌、取当前用户、读取自己的 MCP 令牌、修改自己的密码、创建扫码会话、SSE 监听扫码结果与小程序码地址、确认油猴脚本的授权会话 |
 | `inventory.ts` | `/dashboard/summary`、`/stock-materials*`、`/inventory/*` | 工作台汇总、物资档案 CRUD + 小程序码、安全库存策略、库存查询、低库存预警、出入库、流水查询/修改/冲减 |
 | `procurement.ts` | `/material-code-library*`、`/purchase-materials*`、`/purchase-records*`、`/excel-export-jobs/:id` | 申购计划/记录 CRUD 与批量操作、筛选选项、计划转记录、未编码物资、物料编码库导入（`table=material` 物料表 / `table=price` 价格表）与编码检查、各类导出与导出任务轮询 |
 | `purchasePlanTemplates.ts` | `/purchase-plan-templates*` | 周期性计划模板 CRUD 与「生成申购计划」 |
@@ -264,7 +264,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 37 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 38 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -286,6 +286,7 @@ web/src/
 | `ImageThumbnails.vue` | 图片缩略图（最多显示 3 张 + 剩余数量），用 `imagePreviewUrl`/`imageUrl` | props：`images: FileObject[]` |
 | `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览），并处理 ESC 只关一层预览的捕获逻辑 | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
 | `LoadingMask.vue` | 元素内局部加载遮罩（模糊宿主 + 居中 loading） | props：`show: boolean`、`text?: string` |
+| `LoginTerminal.vue` | 登录页左侧品牌区的装饰性 AI 终端卡片：内置场景洗牌轮播、逐字打字与 Thinking 动效（`prefers-reduced-motion` 时直接展示整段），不发送真实请求 | props：`scenes: TerminalScene[]`（`{ ask, answer }`） |
 | `MaterialCodeSelector.vue` | 物料编码库弹窗选择器，支持按编码/名称/型号检索分页 | props：`modelValue: string`、`defaultName?`、`defaultModelSpec?`、`disabled?`；emits：`update:modelValue`、`select: [MaterialCodeLibrary]` |
 | `MaterialSelector.vue` | 二级库物资下拉选择（默认候选走 `stockMaterialCache` 的 15s 共享缓存，关键词搜索 300ms 防抖并丢弃过期响应，始终合并已选物资以免显示裸 id；支持排除已选） | props：`value: number \| null`、`selected?: StockMaterial \| null`、`disabled?`、`excludeIds?: number[]`；emits：`update:value`、`select: [StockMaterial?]` |
 | `RouteProgress.vue` | 路由切换顶部进度条（无渲染输出，须放在 `n-loading-bar-provider` 内）：导航开始启动、结束收起、代码块加载失败标红；同路由只改 query 不触发 | 无 props / emits |
@@ -673,7 +674,7 @@ sequenceDiagram
 | `mini_program_registration` | `security.CreateMiniProgramRegistrationToken` | 固定 10 分钟，带 `app_id` 声明 | `auth.MiniProgramRegistration` |
 访问令牌、续期令牌与注册令牌互不通用；注册令牌只能用于绑定/注册接口（`token_type` 不匹配即 `INVALID_TOKEN`）。小程序接口与管理端接口共用同一枚访问令牌，权限只看用户权限位。密码哈希为 argon2id（PHC 字符串，`t=3, m=65536, p=4`），同时能校验 argon2i 格式。
 
-#### 小程序扫码登录（Redis 会话）
+#### 小程序扫码登录（Redis 会话 + SSE）
 
 网页登录页的「小程序扫码」页签调用匿名接口创建会话，服务把会话放在 Redis（`service/qrlogin`），**不写数据库、不写审计**；多副本共享，进程重启后已发起的会话仍可继续：
 
@@ -691,17 +692,20 @@ sequenceDiagram
     API->>微信: getwxacodeunlimit（scene=紧凑 UUID，page=pages/web-login/web-login）
     API->>R: SET qr:code:<id>（TTL 5 分钟）
     API-->>W: 小程序码 PNG
+    W->>API: GET /auth/qr-sessions/{id}/events（SSE）
+    API->>R: SUBSCRIBE qr:sess:<id>:events，并 Take 检查当前状态
+    API-->>W: 200 text/event-stream（`: connected`，等待期间每 15 秒 `: heartbeat`）
     W->>M: 用户用微信扫码
     M->>API: POST /mini-program/qr-login/confirm（统一访问令牌 + session_id）
-    API->>R: Lua 校验状态并写 user_id
+    API->>R: Lua 校验状态并写 user_id，PUBLISH qr:sess:<id>:events
     API-->>M: 会话标记 confirmed（记录 user_id）
-    W->>API: GET /auth/qr-sessions/{id}（轮询）
-    API->>R: Lua 读取并在 confirmed 时 DEL（一次性）
-    API-->>W: confirmed + 一次性 access/refresh + user
+    R-->>API: 订阅通知触发，Lua 读取并在 confirmed 时 DEL（一次性）
+    API-->>W: event: confirmed + 一次性 access/refresh + user，关闭连接
 ```
 
-- 会话状态只有 `pending` / `confirmed` / `expired`；轮询只消费一次，取走登录结果后立即删除；5 分钟未确认由 Redis TTL 自动过期。
-- Redis 不可用时创建 / 轮询 / 确认都返回 503 `CACHE_UNAVAILABLE`，不降级为进程内存。
+- 会话状态只有 `pending` / `confirmed` / `expired`；SSE 取走登录结果后立即删除（一次性）；5 分钟未确认由 Redis TTL 自动过期，等待中的 SSE 收到 `expired` 事件后关闭。
+- SSE 等待期间每 15 秒发送 `: heartbeat` 注释（连接建立即发 `: connected`），响应头带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no`，防止 CDN / 反向代理因空闲超时或缓冲中断；客户端断线后自动重连，会话状态仍在 Redis。
+- Redis 不可用时创建 / 取码 / 确认返回 503 `CACHE_UNAVAILABLE`（SSE 流开始前返回 JSON 503，流开始后直接关闭连接由客户端重连），不降级为进程内存。
 - 确认接口要求小程序登录态；同一会话被不同账号重复确认返回 `QR_SESSION_CONFLICT`，过期/已消费返回 `QR_SESSION_EXPIRED`。
 - 小程序码 `scene` 是去掉连字符的 32 位 UUID；网页展示的是微信小程序码，微信扫码直接打开 `pages/web-login/web-login` 确认页；已在小程序内时用首页「扫一扫」扫同一张码会进入同一个确认页。
 - 登录成功后服务端签发管理端 `management_access` / `management_refresh` 令牌，网页与密码登录共用同一套权限位与项目选择逻辑。
@@ -891,7 +895,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 | 用途 | Key | TTL | 故障行为 |
 | --- | --- | --- | --- |
-| 扫码登录会话 / 小程序码 | `qr:sess:<id>` / `qr:code:<id>` | 5 分钟 | 创建/轮询/确认返回 503 `CACHE_UNAVAILABLE` |
+| 扫码登录会话 / 小程序码 | `qr:sess:<id>` / `qr:code:<id>`（确认通知频道 `qr:sess:<id>:events`，Pub/Sub 无键无 TTL） | 5 分钟 | 创建/取码/确认/等待 SSE 返回 503 `CACHE_UNAVAILABLE` |
 | 油猴授权会话 | `userscript:sess:<id>` | 5 分钟 | 同上 |
 | 登录失败计数 / 锁定 | `login:fail:<ip>` / `login:lock:<ip>` | 锁定分钟数 | fail-open（不锁定、不计数） |
 | 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |

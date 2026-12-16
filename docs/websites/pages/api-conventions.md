@@ -167,6 +167,14 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 | 幂等 | 不使用通用 `Idempotency-Key`；请求体 `client_message_id` 作为本轮 `turn_id`：同键已完成 / 已失败时重放已保存事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
 | 断连 / 停止 | 客户端断开请求会取消生成并落库 `INTERRUPTED`；流开始后的错误只能以 SSE `error` 事件返回 |
 
+扫码登录等待接口 `GET /api/v1/auth/qr-sessions/{session_id}/events` 同样走 `web.HStream`（匿名）：
+
+| 阶段 | 行为 |
+| --- | --- |
+| 建立流之前 | 校验路径参数（失败返回 422 JSON）；Redis 不可用或订阅失败返回 503 `CACHE_UNAVAILABLE` JSON |
+| 流式响应 | 返回 `200` + `text/event-stream`，立即写 `: connected` 注释；等待期间每 15 秒发 `: heartbeat` 注释心跳，响应头带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no` 防 CDN / 反向代理超时与缓冲。事件：`confirmed`（`{status, access_token, refresh_token, token_type, user}`，一次性凭据并关闭连接）、`expired`（`{status}`，二维码已过期、已消费或会话不存在，随后关闭连接） |
+| 断连 / 重连 | 客户端断线后自动重连（会话状态仍在 Redis，确认结果只能消费一次）；流开始后异常只关闭连接，不返回 JSON 错误 |
+
 ## 项目上下文（`project_id` 查询参数）
 
 只有**申购管理**按项目隔离：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务必须带

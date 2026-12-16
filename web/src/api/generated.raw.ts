@@ -129,15 +129,18 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/qr-sessions/{session_id}": {
+    "/api/v1/auth/qr-sessions/{session_id}/events": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** 轮询扫码登录状态 */
-        get: operations["poll_qr_login_session_api_v1_auth_qr_sessions__session_id__get"];
+        /**
+         * 等待扫码登录结果（SSE）
+         * @description 与扫码登录会话保持 SSE 长连接等待小程序确认或过期。等待期间每 15 秒发送一次 SSE 注释心跳（`: heartbeat`），防止 CDN / 反向代理因空闲超时中断；confirmed 事件携带一次性登录凭据并消费会话（只能取一次），expired 事件表示二维码已过期、已被消费或会话不存在。流开始前的参数 / 缓存错误仍以 JSON 返回（422 / 503）。
+         */
+        get: operations["stream_qr_login_session_api_v1_auth_qr_sessions__session_id__events_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6731,7 +6734,7 @@ export interface components {
         QrLoginSessionRead: {
             /**
              * Session Id
-             * @description UUID 会话标识（只在服务端内存中存在）
+             * @description UUID 会话标识（只在 Redis 中短暂存在）
              */
             session_id: string;
             /**
@@ -6741,23 +6744,49 @@ export interface components {
             expires_at: string;
         };
         /**
-         * QrLoginPollRead
-         * @description 网页轮询结果；confirmed 时返回管理端访问 / 续期令牌并消费会话（只能取一次）。
+         * QrLoginResultRead
+         * @description 扫码登录 SSE 事件结果；confirmed 事件返回管理端访问 / 续期令牌并消费会话（只能取一次），expired 事件仅表示二维码不可用。
          * @example {
-         *       "status": "pending",
-         *       "access_token": null,
-         *       "refresh_token": null,
-         *       "token_type": "",
-         *       "user": null
+         *       "status": "confirmed",
+         *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+         *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+         *       "token_type": "bearer",
+         *       "user": {
+         *         "id": 1,
+         *         "username": "admin",
+         *         "display_name": "系统管理员",
+         *         "organization_id": 1,
+         *         "organization_name": "检修维护部",
+         *         "created_at": "2026-08-14T10:20:00+08:00",
+         *         "last_used_at": "2026-09-13T09:12:00+08:00",
+         *         "permissions": [
+         *           "system:admin",
+         *           "warehouse:read",
+         *           "warehouse:write",
+         *           "lite:read",
+         *           "lite:write",
+         *           "purchase:read",
+         *           "purchase:write",
+         *           "huaxing:read",
+         *           "huaxing:write",
+         *           "ledger:read",
+         *           "ledger:write",
+         *           "hazard:read",
+         *           "hazard:write",
+         *           "work:read",
+         *           "work:write"
+         *         ],
+         *         "version": 1
+         *       }
          *     }
          */
-        QrLoginPollRead: {
+        QrLoginResultRead: {
             /**
              * Status
-             * @description pending 等待扫码确认；confirmed 已确认（本次响应带凭据）；expired 已过期或已消费
+             * @description confirmed 已确认（本次事件带凭据）；expired 已过期、已被消费或会话不存在
              * @enum {string}
              */
-            status: "pending" | "confirmed" | "expired";
+            status: "confirmed" | "expired";
             /** Access Token */
             access_token?: string | null;
             /** Refresh Token */
@@ -15001,7 +15030,7 @@ export interface operations {
             };
         };
     };
-    poll_qr_login_session_api_v1_auth_qr_sessions__session_id__get: {
+    stream_qr_login_session_api_v1_auth_qr_sessions__session_id__events_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -15012,22 +15041,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Server-Sent Events 事件流 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    /**
-                     * @example {
-                     *       "status": "pending",
-                     *       "access_token": null,
-                     *       "refresh_token": null,
-                     *       "token_type": "",
-                     *       "user": null
-                     *     }
-                     */
-                    "application/json": components["schemas"]["QrLoginPollRead"];
+                    "text/event-stream": string;
                 };
             };
             /** @description Error */
@@ -15040,6 +15060,23 @@ export interface operations {
                      * @example {
                      *       "code": "VALIDATION_ERROR",
                      *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Redis 缓存不可用（流开始前返回 JSON；流开始后直接关闭连接，由客户端重连） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "CACHE_UNAVAILABLE",
+                     *       "message": "缓存服务暂不可用，请稍后重试",
                      *       "details": {},
                      *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
                      *     }

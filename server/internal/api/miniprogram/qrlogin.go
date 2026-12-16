@@ -7,7 +7,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// confirmQrLogin 小程序端确认网页扫码登录：把当前小程序用户绑定到会话，网页轮询即可取走登录态。
+// confirmQrLogin 小程序端确认网页扫码登录：把当前小程序用户绑定到会话，网页 SSE 长连接实时取走登录态。
 func confirmQrLogin(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.QrLoginConfirmRequest
