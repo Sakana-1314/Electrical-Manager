@@ -170,14 +170,11 @@ Page({
   },
 
   /**
-   * 进入网页版：把当前统一登录令牌（`access_token`）直接交给 `/web-open`，不再额外换票。
+   * 进入网页版：把当前统一登录令牌（`access_token`）直接交给 `/web-open`。
    *
    * 小程序与网页端共用同一枚 `management_access` 访问令牌（同一用户、同一权限位）；
    * 网页拿到后直接当登录态用（用户信息仍由网页 `/auth/me` 拉取）。网页地址来自登录响应
    * （`web_base_url`，后端 `APP_WEB_BASE_URL`），所以这里不需要为了拿地址再请求一次接口。
-   *
-   * 兼容：后端未配置 `APP_WEB_BASE_URL` / 登录响应没有 `web_base_url` 时，回退到
-   * `/auth/web-open/tickets` 一次性票据，票据 2 分钟有效、只能兑换一次。
    *
    * 为什么走中转小程序：本小程序的主体类型不支持 `web-view` 组件，没法自己内嵌网页；
    * 御坂学习小程序专门用 `web-view` 承载任意已配置域名的 H5，因此用
@@ -191,22 +188,11 @@ Page({
       const session = await getApp().globalData.authPromise;
       const accessToken = String((session && session.access_token) || '');
       const webBaseUrl = String((session && session.web_base_url) || '').replace(/\/+$/, '');
-      let url = '';
-      if (accessToken && webBaseUrl) {
-        const projectId = getCurrentProjectId();
-        const query = [`token=${encodeURIComponent(accessToken)}`, 'path=/'];
-        if (projectId) query.push(`project_id=${projectId}`);
-        url = `${webBaseUrl}/web-open?${query.join('&')}`;
-      } else {
-        // 兼容旧后端 / 未配置网页地址：仍用一次性票据换拼好的地址。
-        const result = await request({
-          url: '/auth/web-open/tickets',
-          method: 'POST',
-          data: { path: '/' },
-        });
-        if (!result || !result.url) throw new Error(t('webOpenFailed'));
-        url = result.url;
-      }
+      if (!accessToken || !webBaseUrl) throw new Error(t('webOpenFailed'));
+      const projectId = getCurrentProjectId();
+      const query = [`token=${encodeURIComponent(accessToken)}`, 'path=/'];
+      if (projectId) query.push(`project_id=${projectId}`);
+      const url = `${webBaseUrl}/web-open?${query.join('&')}`;
       const webPath = `/packages/static-package/pages/web/web?url=${encodeURIComponent(url)}`;
       const opened = await new Promise((resolve) => {
         wx.openEmbeddedMiniProgram({

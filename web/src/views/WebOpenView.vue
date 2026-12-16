@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 
 /**
  * 小程序「进入网页版」的入口页（公开路由）。
  *
- * 小程序先换取一次性票据，再用半屏 web-view 打开 `#/web-open?ticket=…&path=…`；
- * 本页用票据换回登录令牌（票据只能换一次、2 分钟过期），写入本地会话与当前项目，
- * 然后跳到目标路由。兑换失败（票据被用过 / 过期）显示提示与「重新登录」。
+ * 小程序把本地访问令牌交给半屏 web-view 打开 `#/web-open?token=…&path=…`；
+ * 本页把令牌写入本地会话与当前项目，然后跳到目标路由。令牌无效时显示提示与「重新登录」。
  *
  * 只放在公开路由里，不参与登录态判断，也不做权限拦截（兑换后的落地页由路由守卫按权限推导）。
  */
@@ -53,9 +51,7 @@ function applyProject(raw: unknown) {
 
 onMounted(async () => {
   const token = queryValue(route.query.token)
-  const ticket = queryValue(route.query.ticket)
 
-  // 新链路：小程序把登录响应里的网页令牌（management_access）直接带过来，不再换票。
   if (token) {
     // 先丢掉浏览器里可能残留的旧会话，避免旧用户的权限快照混进来。
     auth.logout()
@@ -74,24 +70,8 @@ onMounted(async () => {
     return
   }
 
-  if (!ticket) {
-    failed.value = '缺少登录令牌，请从小程序重新进入'
-    loading.value = false
-    return
-  }
-
-  // 兼容链路：旧版小程序（或后端未配置 APP_WEB_BASE_URL 时）仍用一次性票据兑换。
-  try {
-    project.clear()
-    const session = await authApi.redeemWebOpenTicket({ ticket }, { skipAuthRedirect: true })
-    auth.adoptSession(session)
-    applyProject(session.project_id)
-    loading.value = false
-    await router.replace(targetPath(route.query.path, session.path || '/'))
-  } catch (error) {
-    failed.value = error instanceof Error ? error.message : '票据兑换失败，请从小程序重新进入'
-    loading.value = false
-  }
+  failed.value = '缺少登录令牌，请从小程序重新进入'
+  loading.value = false
 })
 
 function goLogin() {

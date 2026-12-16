@@ -10,10 +10,6 @@ import type {
   User,
   UserApiTokenRead,
   UserScriptAuthSessionConfirmRead,
-  WebOpenTicketCreate,
-  WebOpenTicketRead,
-  WebOpenTicketRedeemRead,
-  WebOpenTicketRedeemRequest,
 } from './generated'
 
 export const authApi = {
@@ -30,22 +26,6 @@ export const authApi = {
   /** 只能改密码，不能改姓名 / 部门等个人资料。 */
   changeMyPassword: (payload: PasswordChangeRequest) =>
     apiClient.patch<void>('/auth/me/password', payload),
-  /** 小程序「进入网页版」：用登录令牌换一次性票据（返回拼好的 web-view 地址）。 */
-  createWebOpenTicket: (payload: WebOpenTicketCreate) =>
-    apiClient
-      .post<WebOpenTicketRead>('/auth/web-open/tickets', payload, { retry: false })
-      .then((r) => r.data),
-  /** 网页 /web-open 页兑换票据（匿名，一次性）：换回登录令牌与落地路由。 */
-  redeemWebOpenTicket: (
-    payload: WebOpenTicketRedeemRequest,
-    options?: { skipAuthRedirect?: boolean },
-  ) =>
-    apiClient
-      .post<WebOpenTicketRedeemRead>('/auth/web-open/redeem', payload, {
-        retry: false,
-        ...options,
-      })
-      .then((r) => r.data),
   /** 创建扫码登录会话（匿名；会话存在 Redis）。 */
   createQrSession: () =>
     apiClient

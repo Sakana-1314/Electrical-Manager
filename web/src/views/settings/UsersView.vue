@@ -489,13 +489,7 @@ function remove(row: ManagedUser) {
               placeholder="留空表示不修改" /></n-form-item
           ><n-form-item label="接口令牌"
             ><n-input-group>
-              <n-input
-                :value="
-                  editing.api_token ??
-                  '（旧版令牌将在其下次接口调用后自动回显；点击重新生成立即可见）'
-                "
-                readonly
-              />
+              <n-input :value="editing.api_token ?? '（暂无接口令牌）'" readonly />
               <n-button size="small" :disabled="!editing.api_token" @click="copyApiToken"
                 >复制</n-button
               ><n-button size="small" @click="regenerateApiToken">重新生成</n-button></n-input-group

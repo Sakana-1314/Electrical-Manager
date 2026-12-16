@@ -64,7 +64,6 @@ const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
     usage: '启停控制回路',
     subitem_no: '',
     remark: '',
-    stock_material_id: null,
     status: '待申购',
     images: [],
     created_at: '2026-09-25T01:00:00Z',

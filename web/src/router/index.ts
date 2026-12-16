@@ -46,7 +46,7 @@ const router = createRouter({
       meta: { public: true, title: '登录' },
     },
     {
-      // 小程序「进入网页版」：用一次性票据换登录令牌，公开路由（不参与登录态与权限拦截）。
+      // 小程序「进入网页版」：接收小程序直传的登录令牌，公开路由（不参与登录态与权限拦截）。
       path: '/web-open',
       name: 'web-open',
       component: () => import('@/views/WebOpenView.vue'),
@@ -86,14 +86,6 @@ const router = createRouter({
           name: 'stock-materials',
           component: () => import('@/views/warehouse/StockMaterialsView.vue'),
           meta: { title: '物资档案', parent: '二级库 Pro', permission: 'warehouse:read' },
-        },
-        {
-          // 旧详情链接兼容：详情已改为列表页弹窗，这里带 ?detail=<id> 回列表自动打开
-          path: 'warehouse/materials/:id',
-          redirect: (to) => ({
-            name: 'stock-materials',
-            query: { detail: String(to.params.id) },
-          }),
         },
         {
           path: 'warehouse/inbound',
@@ -136,26 +128,10 @@ const router = createRouter({
           meta: { title: '操作记录', parent: '二级库 Pro', permission: 'warehouse:read' },
         },
         {
-          // 旧详情链接兼容：详情已改为列表页弹窗，这里带 ?detail=<id> 回列表自动打开
-          path: 'warehouse/operations/:id',
-          redirect: (to) => ({
-            name: 'operations',
-            query: { detail: String(to.params.id) },
-          }),
-        },
-        {
           path: 'procurement/materials',
           name: 'purchase-materials',
           component: () => import('@/views/procurement/PurchaseMaterialsView.vue'),
           meta: { title: '申购计划', parent: '申购管理', keepAlive: true },
-        },
-        {
-          // 旧详情链接兼容：详情已改为列表页弹窗，这里带 ?detail=<id> 回列表自动打开
-          path: 'procurement/materials/:id',
-          redirect: (to) => ({
-            name: 'purchase-materials',
-            query: { detail: String(to.params.id) },
-          }),
         },
         {
           path: 'procurement/purchase-plan-templates',
@@ -180,14 +156,6 @@ const router = createRouter({
           name: 'purchase-records',
           component: () => import('@/views/procurement/PurchaseRequestsView.vue'),
           meta: { title: '申购记录', parent: '申购管理', keepAlive: true },
-        },
-        {
-          // 旧详情链接兼容：详情已改为列表页弹窗，这里带 ?detail=<id> 回列表自动打开
-          path: 'procurement/records/:id',
-          redirect: (to) => ({
-            name: 'purchase-records',
-            query: { detail: String(to.params.id) },
-          }),
         },
         {
           path: 'hazards',
@@ -248,7 +216,7 @@ const router = createRouter({
     },
     {
       // 管理端独立外壳：用户 / 三方账号 / 项目 / 高级设置 / 附件 / 分享链接 / 关于。
-      // 业务侧栏不再出现「系统管理」，旧 /settings/* 链接由下方重定向兼容。
+      // 业务侧栏不再出现「系统管理」，管理端只在 /admin 下提供。
       path: '/admin',
       component: () => import('@/layouts/AppLayout.vue'),
       props: { admin: true },
@@ -311,15 +279,6 @@ const router = createRouter({
         },
       ],
     },
-    // 旧系统管理路径兼容：书签 / 外部链接跳到管理端对应页面。
-    { path: '/settings/users', redirect: { name: 'users' } },
-    { path: '/settings/third-party-accounts', redirect: { name: 'third-party-accounts' } },
-    { path: '/settings/projects', redirect: { name: 'projects' } },
-    { path: '/settings/push-channels', redirect: { name: 'push-channels' } },
-    { path: '/settings/advanced', redirect: { name: 'advanced-settings' } },
-    { path: '/settings/attachments', redirect: { name: 'attachments' } },
-    { path: '/settings/share-links', redirect: { name: 'share-links' } },
-    { path: '/settings/about', redirect: { name: 'about' } },
     {
       path: '/share/:token',
       name: 'share',

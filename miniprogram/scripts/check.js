@@ -21,15 +21,9 @@ if (!/^https:\/\/[^/]+$/.test(configuredApiBaseUrl) || /example\.com/i.test(conf
     'config/index.js 的 apiBaseUrl 只填接口域名（https://<域名>，不带路径与结尾斜杠，不能是模板占位值）。',
   );
 }
-const { apiBaseUrl, resolveApiBaseUrl } = require(path.join(root, 'config/api.js'));
+const { apiBaseUrl } = require(path.join(root, 'config/api.js'));
 if (apiBaseUrl !== `${configuredApiBaseUrl}/api/v1`) {
   throw new Error('/api/v1 前缀必须由 config/api.js 统一追加。');
-}
-if (
-  resolveApiBaseUrl('https://api.example.com') !== 'https://api.example.com/api/v1' ||
-  resolveApiBaseUrl('https://api.example.com/api/v1/') !== 'https://api.example.com/api/v1'
-) {
-  throw new Error('接口地址解析必须给纯域名追加 /api/v1，并去掉结尾斜杠、保留已有路径。');
 }
 
 const appConfig = JSON.parse(read('app.json'));

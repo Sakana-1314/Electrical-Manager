@@ -138,18 +138,6 @@ web/src/
 | `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
 | `/admin/about` | `about` | `views/settings/AboutView.vue` | `system:admin`（父路由） | 版本信息与构建时间（`versionApi.get()`） |
 | `/admin/share-links` | `share-links` | `views/settings/ShareLinksView.vue` | `system:admin`（父路由） | 分享链接列表/改列/改期/撤回 |
-| `/warehouse/materials/:id` | — | 无组件，`redirect` 到 `stock-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该物资的详情弹窗 |
-| `/warehouse/operations/:id` | — | 无组件，`redirect` 到 `operations` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该流水的详情弹窗 |
-| `/procurement/materials/:id` | — | 无组件，`redirect` 到 `purchase-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该计划的详情弹窗 |
-| `/procurement/records/:id` | — | 无组件，`redirect` 到 `purchase-records` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该记录的详情弹窗 |
-| `/settings/users` | — | 无组件，`redirect` 到 `users` | — | 旧用户管理链接兼容 |
-| `/settings/third-party-accounts` | — | 无组件，`redirect` 到 `third-party-accounts` | — | 旧三方账号链接兼容 |
-| `/settings/projects` | — | 无组件，`redirect` 到 `projects` | — | 旧项目管理链接兼容 |
-| `/settings/push-channels` | — | 无组件，`redirect` 到 `push-channels` | — | 旧推送链接兼容 |
-| `/settings/advanced` | — | 无组件，`redirect` 到 `advanced-settings` | — | 旧高级设置链接兼容 |
-| `/settings/attachments` | — | 无组件，`redirect` 到 `attachments` | — | 旧附件管理链接兼容 |
-| `/settings/share-links` | — | 无组件，`redirect` 到 `share-links` | — | 旧分享链接链接兼容 |
-| `/settings/about` | — | 无组件，`redirect` 到 `about` | — | 旧关于页链接兼容 |
 | `/share/:token` | `share` | `views/public/ShareView.vue` | 无（公开 `meta.public`） | 匿名分享预览（按配置列渲染） |
 | `/:pathMatch(.*)*` | — | `views/NotFoundView.vue` | 无（公开 `meta.public`） | 404 页面，「返回首页」按落地页推导（当前可见的第一个主 tab） |
 
