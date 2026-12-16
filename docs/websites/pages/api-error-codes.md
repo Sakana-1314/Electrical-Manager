@@ -9,6 +9,7 @@
 | `INVALID_CREDENTIALS` | 401 | 用户名或密码错误 | `api/system` |
 | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | 登录失败次数过多，请稍后再试 | `api/system` |
 | `INVALID_REFRESH_TOKEN` | 401 | 续期凭证无效或已过期 | `api/system` |
+| `INVALID_HANDOFF_CODE` | 400 | 登录交接码无效或已过期（小程序进入网页版的一次性 code） | `service/handoff` |
 | `INVALID_TOKEN` | 401 | 接口令牌无效 | `auth` |
 | `UNAUTHORIZED` | 401 | 请先登录 | `auth` |
 | `FORBIDDEN` | 403 | 没有执行此操作的权限（非权限位门禁的属主校验，如撤回分享链接） | `service/share` |
@@ -55,9 +56,10 @@
 | `VERSION_CONFLICT` | 409 | 数据已被其他用户修改，请刷新后重试（details 带 `expected`/`actual`） | `apperr`（`ValidateVersion`） |
 | `INVALID_STATUS_TRANSITION` | 409 | 当前状态不允许执行此操作（details 带 `current_status`/`action`） | `apperr`（`InvalidTransition`；当前没有调用点会返回它） |
 | `DATA_CONFLICT` | 409 | 数据约束冲突 | `web`（`WriteError`） |
-| `CLIENT_REQUEST_ID_CONFLICT` | 409 | 请求标识已被其他业务使用 | `service/miniprogram` |
 | `REQUEST_IN_PROGRESS` | 409 | 同一幂等键的上一次提交仍在处理中，请稍后重试（响应带 `Retry-After: 1`） | `web`（幂等层） |
 | `RESOURCE_BUSY` | 409 | 同一资源正在执行互斥操作，请稍后重试 | `service/importjob`、`service/purchaserequest`、`service/agent` |
+| `IDEMPOTENCY_KEY_REQUIRED` | 400 | 写请求缺少 `Idempotency-Key` 请求头（POST/PUT/PATCH/DELETE 必填） | `web`（幂等层） |
+| `IDEMPOTENCY_KEY_INVALID` | 400 | `Idempotency-Key` 格式无效（仅支持 1-64 位可见 ASCII 字符） | `web`（幂等层） |
 | `IDEMPOTENCY_KEY_REUSED` | 409 | 同一幂等键已用于另一次不同内容的提交，请刷新页面后重试 | `web`（幂等层） |
 | `DUPLICATE_MATERIAL` | 409 | 相同名称、型号规格和单位的物资已存在 | `service/material` |
 | `DUPLICATE_USERNAME` | 409 | 用户名已存在 | `service/dictionary` |

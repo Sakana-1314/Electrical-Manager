@@ -55,7 +55,7 @@ function parseQrEvent(raw: SseEvent): QrLoginEvent | null {
       type: 'confirmed',
       access_token: data.access_token,
       refresh_token: data.refresh_token,
-      token_type: data.token_type || 'bearer',
+      token_type: data.token_type || 'Bearer',
       user: data.user,
     }
   }
@@ -150,14 +150,21 @@ export const authApi = {
   /**
    * 油猴脚本弹窗授权：把当前登录用户登记到脚本创建的一次性会话里。
    *
-   * 只上报会话 id、不上传令牌 —— 令牌由脚本轮询该会话时由服务端签发。
+   * 路径参数就是会话 id，不上传令牌 —— 令牌由脚本轮询该会话时由服务端签发。
    * 因此这条链路不依赖 `window.opener`，发起窗口被刷新或关闭也能送达。
    */
   confirmUserScriptSession: (sessionId: string) =>
     apiClient
       .post<UserScriptAuthSessionConfirmRead>(
         `/auth/userscript-sessions/${encodeURIComponent(sessionId)}/confirm`,
-        { session_id: sessionId },
+        undefined,
       )
+      .then((r) => r.data),
+  /** 网页版入口（/web-open）：用小程序签发的一次性登录交接码换取完整会话。 */
+  exchangeHandoffCode: (code: string) =>
+    apiClient
+      .post<LoginResponse>(`/auth/handoff-codes/${encodeURIComponent(code)}/exchange`, undefined, {
+        retry: false,
+      })
       .then((r) => r.data),
 }

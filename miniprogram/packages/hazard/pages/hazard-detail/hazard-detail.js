@@ -55,7 +55,7 @@ Page({
   },
 
   async loadHazard() {
-    const result = await request({ url: `/mini-program/hazards/${this.data.hazardId}` });
+    const result = await request({ url: `/hazards/${this.data.hazardId}` });
     const hazard = decorateHazard(result);
     this.setData({
       hazard,
@@ -139,7 +139,7 @@ Page({
     this.setData({ saving: true });
     try {
       const updated = await request({
-        url: `/mini-program/hazards/${hazard.id}`,
+        url: `/hazards/${hazard.id}`,
         method: 'PATCH',
         data: {
           status: this.data.form.status,
@@ -149,7 +149,7 @@ Page({
           version: hazard.version,
         },
       });
-      clearRequestCache('/mini-program/hazards');
+      clearRequestCache('/hazards');
       const decorated = decorateHazard(updated);
       this.setData({
         hazard: decorated,

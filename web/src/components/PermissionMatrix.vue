@@ -14,7 +14,7 @@ import type { PermissionRead } from '@/api/generated'
  * 勾选语义（写包含读）留在本组件里，页面只负责把 `modelValue` 存进表单。
  */
 const props = defineProps<{
-  /** 权限位目录（GET /permissions 原样传入）。 */
+  /** 权限位目录（GET /system/permissions 原样传入）。 */
   options: PermissionRead[]
   /** 已选权限键（如 `lite:read`）。 */
   modelValue: string[]

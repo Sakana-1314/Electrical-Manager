@@ -59,6 +59,7 @@ const material: StockMaterial = {
   unit_name: '个',
   remark: '配电柜总开关备件',
   current_qty: '12',
+  stock_status: 'normal',
   images: [],
   replenishment_policy: { minimum_qty: '5', enabled: true, version: 2 },
   has_operation_records: true,
@@ -69,13 +70,17 @@ const material: StockMaterial = {
 
 const balance: InventoryBalance = {
   stock_material_id: 9,
+  uuid: material.uuid,
+  name_id: '',
   name: '塑壳断路器',
   alias: '塑壳',
   model_spec: 'NM1-125S/3300 100A',
   unit_name: '个',
   current_qty: '12',
   minimum_qty: '5',
+  stock_status: 'normal',
   is_low_stock: false,
+  first_inbound_at: null,
   updated_at: '2026-02-01T02:00:00Z',
 }
 

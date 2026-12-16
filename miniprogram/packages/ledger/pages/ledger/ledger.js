@@ -129,7 +129,7 @@ Page({
     let tags = [];
     let optionsFailed = false;
     try {
-      const result = await requestCached({ url: '/mini-program/ledger-items/tag-options' });
+      const result = await requestCached({ url: '/ledger/tag-options' });
       tags = (result || []).filter((tag) => tag && tag.id);
     } catch (_error) {
       // 列表照常可用，只有标签候选拿不到：交给面板里的一行「重新加载」兜底。
@@ -158,7 +158,7 @@ Page({
       const keyword = this.data.keyword.trim();
       if (keyword) data.keyword = keyword;
       if (this.data.filters.tagId) data.tag_ids = this.data.filters.tagId;
-      const result = await request({ url: '/mini-program/ledger-items', data });
+      const result = await request({ url: '/ledger/items', data });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map(decorateLedger);
       const items = reset ? incoming : [...this.data.items, ...incoming];

@@ -77,7 +77,7 @@ Page({
 
   async loadTagOptions() {
     try {
-      const tags = await requestCached({ url: '/mini-program/work-task-tags' });
+      const tags = await requestCached({ url: '/work/tags' });
       this.setData({ tagOptions: (tags || []).filter(Boolean) });
     } catch (_error) {
       // 标签候选加载失败不阻塞编辑：已选标签仍随任务提交。
@@ -85,7 +85,7 @@ Page({
   },
 
   async loadTask(taskId) {
-    const task = await request({ url: `/mini-program/work-tasks/${taskId}` });
+    const task = await request({ url: `/work/tasks/${taskId}` });
     this.setData({
       taskName: task.name,
       version: task.version,
@@ -199,7 +199,7 @@ Page({
       });
       for (const file of chosen) {
         const uploaded = await uploadImage(file.tempFilePath, {
-          url: '/mini-program/work-tasks/images',
+          url: '/files/images',
         });
         this.setData({ images: [...this.data.images, decorateImage(uploaded)] });
       }
@@ -256,15 +256,15 @@ Page({
       };
       if (this.data.taskId) {
         await request({
-          url: `/mini-program/work-tasks/${this.data.taskId}`,
+          url: `/work/tasks/${this.data.taskId}`,
           method: 'PATCH',
           data: { ...payload, version: this.data.version },
         });
       } else {
-        await request({ url: '/mini-program/work-tasks', method: 'POST', data: payload });
+        await request({ url: '/work/tasks', method: 'POST', data: payload });
       }
       // 标签候选可能因新任务而变化：让列表与标签缓存失效。
-      clearRequestCache('/mini-program/work');
+      clearRequestCache('/work');
       saved = true;
       Toast({
         context: this,
@@ -299,11 +299,11 @@ Page({
     this.setData({ submitting: true });
     try {
       await request({
-        url: `/mini-program/work-tasks/${this.data.taskId}`,
+        url: `/work/tasks/${this.data.taskId}`,
         method: 'DELETE',
         header: { 'If-Match': String(this.data.version) },
       });
-      clearRequestCache('/mini-program/work');
+      clearRequestCache('/work');
       Toast({
         context: this,
         selector: '#work-task-form-toast',

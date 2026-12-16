@@ -42,7 +42,7 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/material-codes/${id}` });
+      const result = await request({ url: `/procurement/material-codes/${id}` });
       this.setData({ detail: result });
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {

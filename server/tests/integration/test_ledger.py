@@ -41,7 +41,7 @@ async def create_tag(
         payload["remark"] = remark
     if image_ids is not None:
         payload["image_ids"] = image_ids
-    response = await client.post("/api/v1/ledger-tags", headers=headers, json=payload)
+    response = await client.post("/api/v1/ledger/tags", headers=headers, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -63,7 +63,7 @@ async def create_item(
         "usage": usage,
     }
     payload.update(overrides)
-    response = await client.post("/api/v1/ledger-items", headers=headers, json=payload)
+    response = await client.post("/api/v1/ledger/items", headers=headers, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -77,12 +77,12 @@ async def test_tag_tree_keeps_three_levels_and_rejects_the_fourth(client: AsyncC
     assert (root["level"], child["level"], leaf["level"]) == (1, 2, 3)
     assert root["parent_id"] is None and child["parent_id"] == root["id"]
     # 父节点的子节点数用于页面展示与「还能不能加子标签」判断
-    assert (await client.get("/api/v1/ledger-tags", headers=headers)).json()[:1] == [
+    assert (await client.get("/api/v1/ledger/tags", headers=headers)).json()[:1] == [
         {**root, "child_count": 1}
     ]
 
     too_deep = await client.post(
-        "/api/v1/ledger-tags",
+        "/api/v1/ledger/tags",
         headers=headers,
         json={"name": "第四层", "parent_id": leaf["id"]},
     )
@@ -97,13 +97,13 @@ async def test_tag_duplicate_name_checks_the_same_parent_only(client: AsyncClien
     await create_tag(client, headers, name="低压柜", parent_id=root["id"])
 
     duplicate_root = await client.post(
-        "/api/v1/ledger-tags", headers=headers, json={"name": "配电柜"}
+        "/api/v1/ledger/tags", headers=headers, json={"name": "配电柜"}
     )
     assert duplicate_root.status_code == 409, duplicate_root.text
     assert duplicate_root.json()["code"] == "DUPLICATE_LEDGER_TAG"
 
     duplicate_sibling = await client.post(
-        "/api/v1/ledger-tags", headers=headers, json={"name": "低压柜", "parent_id": root["id"]}
+        "/api/v1/ledger/tags", headers=headers, json={"name": "低压柜", "parent_id": root["id"]}
     )
     assert duplicate_sibling.status_code == 409, duplicate_sibling.text
     assert duplicate_sibling.json()["code"] == "DUPLICATE_LEDGER_TAG"
@@ -118,7 +118,7 @@ async def test_tag_duplicate_name_checks_the_same_parent_only(client: AsyncClien
 async def test_tag_unknown_parent_is_not_found(client: AsyncClient) -> None:
     headers = await auth_headers(client, "ledger")
     response = await client.post(
-        "/api/v1/ledger-tags", headers=headers, json={"name": "孤儿", "parent_id": 9999}
+        "/api/v1/ledger/tags", headers=headers, json={"name": "孤儿", "parent_id": 9999}
     )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "NOT_FOUND"
@@ -130,17 +130,17 @@ async def test_tag_scope_filters_orphan_and_tree(client: AsyncClient) -> None:
     child = await create_tag(client, headers, name="低压柜", parent_id=root["id"])
     orphan = await create_tag(client, headers, name="临时标签")
 
-    orphans = (await client.get("/api/v1/ledger-tags?scope=orphan", headers=headers)).json()
+    orphans = (await client.get("/api/v1/ledger/tags?scope=orphan", headers=headers)).json()
     assert [row["id"] for row in orphans] == [orphan["id"]]
 
-    tree = (await client.get("/api/v1/ledger-tags?scope=tree", headers=headers)).json()
+    tree = (await client.get("/api/v1/ledger/tags?scope=tree", headers=headers)).json()
     assert {row["id"] for row in tree} == {root["id"], child["id"]}
 
-    every = (await client.get("/api/v1/ledger-tags", headers=headers)).json()
+    every = (await client.get("/api/v1/ledger/tags", headers=headers)).json()
     assert {row["id"] for row in every} == {root["id"], child["id"], orphan["id"]}
 
     # 关键字按节点自身匹配名称 / 备注
-    matched = (await client.get("/api/v1/ledger-tags?keyword=低压", headers=headers)).json()
+    matched = (await client.get("/api/v1/ledger/tags?keyword=低压", headers=headers)).json()
     assert [row["id"] for row in matched] == [child["id"]]
 
 
@@ -160,7 +160,7 @@ async def test_tag_item_count_counts_direct_ledger_references_only(
 
     rows = {
         row["id"]: row
-        for row in (await client.get("/api/v1/ledger-tags", headers=headers)).json()
+        for row in (await client.get("/api/v1/ledger/tags", headers=headers)).json()
     }
     # 三个节点各被 1 条记录直接引用：挂了子标签的记录不会算到父标签头上
     assert (
@@ -173,7 +173,7 @@ async def test_tag_item_count_counts_direct_ledger_references_only(
 
     # 单节点路径（改名返回的读模型）同口径
     renamed = await client.patch(
-        f"/api/v1/ledger-tags/{leaf['id']}",
+        f"/api/v1/ledger/tags/{leaf['id']}",
         headers=headers,
         json={"name": "抽屉柜（改名）", "version": leaf["version"]},
     )
@@ -182,13 +182,13 @@ async def test_tag_item_count_counts_direct_ledger_references_only(
 
     # 解除引用后计数回落
     removed = await client.delete(
-        f"/api/v1/ledger-items/{referenced_child['id']}",
+        f"/api/v1/ledger/items/{referenced_child['id']}",
         headers={**headers, "If-Match": str(referenced_child["version"])},
     )
     assert removed.status_code == 204, removed.text
     rows = {
         row["id"]: row
-        for row in (await client.get("/api/v1/ledger-tags", headers=headers)).json()
+        for row in (await client.get("/api/v1/ledger/tags", headers=headers)).json()
     }
     assert rows[child["id"]]["item_count"] == 0
 
@@ -201,7 +201,7 @@ async def test_delete_tag_blocks_children_and_references(client: AsyncClient) ->
     referencing = await create_item(client, headers, tag_ids=[leaf["id"]])
 
     blocked_by_children = await client.delete(
-        f"/api/v1/ledger-tags/{root['id']}",
+        f"/api/v1/ledger/tags/{root['id']}",
         headers={**headers, "If-Match": str(root["version"])},
     )
     assert blocked_by_children.status_code == 409, blocked_by_children.text
@@ -209,7 +209,7 @@ async def test_delete_tag_blocks_children_and_references(client: AsyncClient) ->
 
     # 被引用的叶子：直接删与「删父节点带走整棵子树」都应被拦截
     in_use = await client.delete(
-        f"/api/v1/ledger-tags/{leaf['id']}",
+        f"/api/v1/ledger/tags/{leaf['id']}",
         headers={**headers, "If-Match": str(leaf["version"])},
     )
     assert in_use.status_code == 409, in_use.text
@@ -218,27 +218,27 @@ async def test_delete_tag_blocks_children_and_references(client: AsyncClient) ->
     # 页面上「不能删」的两个依据：child_count > 0（有子标签）或 item_count > 0（被台账使用）
     rows = {
         row["id"]: row
-        for row in (await client.get("/api/v1/ledger-tags", headers=headers)).json()
+        for row in (await client.get("/api/v1/ledger/tags", headers=headers)).json()
     }
     assert (rows[root["id"]]["child_count"], rows[root["id"]]["item_count"]) == (1, 0)
     assert (rows[leaf["id"]]["child_count"], rows[leaf["id"]]["item_count"]) == (0, 1)
 
     free = await create_tag(client, headers, name="未使用标签")
     removed = await client.delete(
-        f"/api/v1/ledger-tags/{free['id']}",
+        f"/api/v1/ledger/tags/{free['id']}",
         headers={**headers, "If-Match": str(free["version"])},
     )
     assert removed.status_code == 204, removed.text
 
     # 解除引用（删掉那条台账记录）后，整棵子树按自底向上都能删掉
     released = await client.delete(
-        f"/api/v1/ledger-items/{referencing['id']}",
+        f"/api/v1/ledger/items/{referencing['id']}",
         headers={**headers, "If-Match": str(referencing["version"])},
     )
     assert released.status_code == 204, released.text
     for tag in (leaf, child, root):
         response = await client.delete(
-            f"/api/v1/ledger-tags/{tag['id']}",
+            f"/api/v1/ledger/tags/{tag['id']}",
             headers={**headers, "If-Match": str(tag["version"])},
         )
         assert response.status_code == 204, response.text
@@ -251,7 +251,7 @@ async def test_update_tag_renames_and_checks_duplicates(client: AsyncClient) -> 
     second = await create_tag(client, headers, name="高压柜", parent_id=root["id"])
 
     renamed = await client.patch(
-        f"/api/v1/ledger-tags/{second['id']}",
+        f"/api/v1/ledger/tags/{second['id']}",
         headers=headers,
         json={"name": "中压柜", "remark": "6kV 系统", "version": second["version"]},
     )
@@ -261,7 +261,7 @@ async def test_update_tag_renames_and_checks_duplicates(client: AsyncClient) -> 
     assert renamed.json()["version"] == second["version"] + 1
 
     duplicate = await client.patch(
-        f"/api/v1/ledger-tags/{second['id']}",
+        f"/api/v1/ledger/tags/{second['id']}",
         headers=headers,
         json={"name": first["name"], "version": renamed.json()["version"]},
     )
@@ -269,7 +269,7 @@ async def test_update_tag_renames_and_checks_duplicates(client: AsyncClient) -> 
     assert duplicate.json()["code"] == "DUPLICATE_LEDGER_TAG"
 
     stale = await client.patch(
-        f"/api/v1/ledger-tags/{second['id']}",
+        f"/api/v1/ledger/tags/{second['id']}",
         headers=headers,
         json={"name": "又改名", "version": second["version"]},
     )
@@ -279,7 +279,7 @@ async def test_update_tag_renames_and_checks_duplicates(client: AsyncClient) -> 
 
 async def _tag_rows(client: AsyncClient, headers: dict[str, str]) -> dict[int, dict[str, Any]]:
     """当前全部标签，按 id 建索引，便于断言层级与子节点计数。"""
-    response = await client.get("/api/v1/ledger-tags", headers=headers)
+    response = await client.get("/api/v1/ledger/tags", headers=headers)
     assert response.status_code == 200, response.text
     return {row["id"]: row for row in response.json()}
 
@@ -294,7 +294,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
 
     # 带子标签的节点整棵子树换父：两侧父节点的计数跟着变，子孙层级随根平移
     moved = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": other_root["id"], "version": branch["version"]},
     )
@@ -309,7 +309,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
 
     # parent_id = null：节点（连同子树）升级为一级标签，子树整体上移一层
     promoted = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": None, "version": moved.json()["version"]},
     )
@@ -322,7 +322,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
 
     # 不传 parent_id：只改名称 / 备注，上级保持不变（旧客户端与既有用法行为不变）
     renamed = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={
             "name": "低压柜（改）",
@@ -338,7 +338,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
     # 环：移到自己、或移到自己子孙下都被拒绝
     for parent_id in (branch["id"], leaf["id"]):
         onto_cycle = await client.patch(
-            f"/api/v1/ledger-tags/{branch['id']}",
+            f"/api/v1/ledger/tags/{branch['id']}",
             headers=headers,
             json={"parent_id": parent_id, "version": version},
         )
@@ -350,7 +350,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
     level3 = await create_tag(client, headers, name="第三层", parent_id=level2["id"])
     for parent_id in (level2["id"], level3["id"]):
         over_limit = await client.patch(
-            f"/api/v1/ledger-tags/{branch['id']}",
+            f"/api/v1/ledger/tags/{branch['id']}",
             headers=headers,
             json={"parent_id": parent_id, "version": version},
         )
@@ -359,7 +359,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
 
     # 叶子（子树只有自己）挂到第 2 层是允许的：正好占满第 3 层
     leaf_move = await client.patch(
-        f"/api/v1/ledger-tags/{leaf['id']}",
+        f"/api/v1/ledger/tags/{leaf['id']}",
         headers=headers,
         json={"parent_id": level2["id"], "version": leaf["version"]},
     )
@@ -369,7 +369,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
     # 换父后按「新父下同名」判断重名：新父下已有同名 → 409
     await create_tag(client, headers, name="低压柜（改）", parent_id=root["id"])
     duplicate = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": root["id"], "version": version},
     )
@@ -379,7 +379,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
     # 换父 + 改名一起提交：按新父下的同名判断（新父下没有同名就放行，上层同名不受影响）
     new_root = await create_tag(client, headers, name="干净上级")
     renamed_after_move = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": new_root["id"], "name": "配电柜", "version": version},
     )
@@ -392,7 +392,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
 
     # 未知上级 → NOT_FOUND；旧 version → VERSION_CONFLICT
     unknown_parent = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": 9999, "version": renamed_after_move.json()["version"]},
     )
@@ -400,7 +400,7 @@ async def test_update_tag_reparents_and_guards_hierarchy(client: AsyncClient) ->
     assert unknown_parent.json()["code"] == "NOT_FOUND"
 
     stale = await client.patch(
-        f"/api/v1/ledger-tags/{branch['id']}",
+        f"/api/v1/ledger/tags/{branch['id']}",
         headers=headers,
         json={"parent_id": root["id"], "version": version},
     )
@@ -435,19 +435,19 @@ async def test_create_item_normalizes_tags_and_rejects_unknown_tag(
     assert created["usage"] == "窑尾收尘系统备机"
 
     missing_unit = await client.post(
-        "/api/v1/ledger-items", headers=headers, json={"name": "x", "model_spec": "y"}
+        "/api/v1/ledger/items", headers=headers, json={"name": "x", "model_spec": "y"}
     )
     assert missing_unit.status_code == 422, missing_unit.text
 
     blank_usage = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=headers,
         json={"name": "x", "model_spec": "y", "unit_name": "台", "usage": "   "},
     )
     assert blank_usage.status_code == 422, blank_usage.text
 
     unknown = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=headers,
         json={
             "name": "x",
@@ -462,7 +462,7 @@ async def test_create_item_normalizes_tags_and_rejects_unknown_tag(
     assert unknown.json()["details"]["tag_ids"] == [9999]
 
     duplicated = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=headers,
         json={
             "name": "x",
@@ -475,7 +475,7 @@ async def test_create_item_normalizes_tags_and_rejects_unknown_tag(
     assert duplicated.status_code == 422, duplicated.text
 
     negative = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=headers,
         json={
             "name": "x",
@@ -488,7 +488,7 @@ async def test_create_item_normalizes_tags_and_rejects_unknown_tag(
     assert negative.status_code == 422, negative.text
 
     overflow = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=headers,
         json={
             "name": "x",
@@ -535,33 +535,33 @@ async def test_list_items_filters_keyword_and_tag_subtree(client: AsyncClient) -
 
     # 选父标签命中其子孙标签的记录
     by_parent = (
-        await client.get(f"/api/v1/ledger-items?tag_ids={parent['id']}", headers=headers)
+        await client.get(f"/api/v1/ledger/items?tag_ids={parent['id']}", headers=headers)
     ).json()
     assert [row["id"] for row in by_parent["items"]] == [tagged_deep["id"]]
 
     # 多标签按「命中任一」计算
     either = (
         await client.get(
-            f"/api/v1/ledger-items?tag_ids={leaf['id']},{other['id']}", headers=headers
+            f"/api/v1/ledger/items?tag_ids={leaf['id']},{other['id']}", headers=headers
         )
     ).json()
     assert {row["id"] for row in either["items"]} == {tagged_deep["id"], tagged_other["id"]}
 
     # 关键字支持「|」或检索，命中名称 / 型号 / 备注
     keyword = (
-        await client.get("/api/v1/ledger-items?keyword=YKK|无标签", headers=headers)
+        await client.get("/api/v1/ledger/items?keyword=YKK|无标签", headers=headers)
     ).json()
     assert {row["id"] for row in keyword["items"]} == {tagged_other["id"], untagged["id"]}
 
     # 标签精确匹配：12 不会被 1 命中（用 unknown id 验证不返还全部数据）
     unknown_tag = (
-        await client.get("/api/v1/ledger-items?tag_ids=9999", headers=headers)
+        await client.get("/api/v1/ledger/items?tag_ids=9999", headers=headers)
     ).json()
     assert unknown_tag == {"items": [], "page": 1, "page_size": 20, "total": 0}
 
     # 分页
     first_page = (
-        await client.get("/api/v1/ledger-items?page=1&page_size=2", headers=headers)
+        await client.get("/api/v1/ledger/items?page=1&page_size=2", headers=headers)
     ).json()
     assert first_page["total"] == 4 and len(first_page["items"]) == 2
 
@@ -572,7 +572,7 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
     created = await create_item(client, headers, quantity=1)
 
     updated = await client.patch(
-        f"/api/v1/ledger-items/{created['id']}",
+        f"/api/v1/ledger/items/{created['id']}",
         headers=headers,
         json={
             "quantity": 5,
@@ -594,7 +594,7 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
 
     # 子项号传空串表示清空；未传的字段保持原值
     cleared = await client.patch(
-        f"/api/v1/ledger-items/{created['id']}",
+        f"/api/v1/ledger/items/{created['id']}",
         headers=headers,
         json={"subitem_no": "  ", "version": updated.json()["version"]},
     )
@@ -604,7 +604,7 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
     assert cleared.json()["usage"] == "备用抽屉柜"
 
     stale = await client.patch(
-        f"/api/v1/ledger-items/{created['id']}",
+        f"/api/v1/ledger/items/{created['id']}",
         headers=headers,
         json={"quantity": 9, "version": created["version"]},
     )
@@ -612,12 +612,12 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
     assert stale.json()["code"] == "VERSION_CONFLICT"
 
     removed = await client.delete(
-        f"/api/v1/ledger-items/{created['id']}",
+        f"/api/v1/ledger/items/{created['id']}",
         headers={**headers, "If-Match": str(cleared.json()["version"])},
     )
     assert removed.status_code == 204, removed.text
 
-    missing = await client.get(f"/api/v1/ledger-items/{created['id']}", headers=headers)
+    missing = await client.get(f"/api/v1/ledger/items/{created['id']}", headers=headers)
     assert missing.status_code == 400, missing.text
     assert missing.json()["code"] == "NOT_FOUND"
 
@@ -631,26 +631,26 @@ async def test_ledger_write_requires_ledger_admin(client: AsyncClient) -> None:
     created = await create_tag(client, ledger_headers, name="配电柜")
 
     # 读取按 ledger:read 门禁：只读用户有该权限位，仓库管理员没有
-    assert (await client.get("/api/v1/ledger-tags", headers=readonly_headers)).status_code == 200
-    assert (await client.get("/api/v1/ledger-items", headers=readonly_headers)).status_code == 200
-    denied_read = await client.get("/api/v1/ledger-items", headers=warehouse_headers)
+    assert (await client.get("/api/v1/ledger/tags", headers=readonly_headers)).status_code == 200
+    assert (await client.get("/api/v1/ledger/items", headers=readonly_headers)).status_code == 200
+    denied_read = await client.get("/api/v1/ledger/items", headers=warehouse_headers)
     assert denied_read.status_code == 403, denied_read.text
     assert denied_read.json()["code"] == "PERMISSION_DENIED"
 
     denied_tag = await client.post(
-        "/api/v1/ledger-tags", headers=readonly_headers, json={"name": "越权标签"}
+        "/api/v1/ledger/tags", headers=readonly_headers, json={"name": "越权标签"}
     )
     assert denied_tag.status_code == 403, denied_tag.text
 
     denied_item = await client.post(
-        "/api/v1/ledger-items",
+        "/api/v1/ledger/items",
         headers=warehouse_headers,
         json={"name": "越权台账", "model_spec": "X"},
     )
     assert denied_item.status_code == 403, denied_item.text
 
     denied_delete = await client.delete(
-        f"/api/v1/ledger-tags/{created['id']}",
+        f"/api/v1/ledger/tags/{created['id']}",
         headers={**readonly_headers, "If-Match": str(created["version"])},
     )
     assert denied_delete.status_code == 403, denied_delete.text
@@ -658,7 +658,7 @@ async def test_ledger_write_requires_ledger_admin(client: AsyncClient) -> None:
     # 超级管理员不受台账角色限制
     assert (
         await client.post(
-            "/api/v1/ledger-tags", headers=admin_headers, json={"name": "管理员标签"}
+            "/api/v1/ledger/tags", headers=admin_headers, json={"name": "管理员标签"}
         )
     ).status_code == 201
 
@@ -682,7 +682,7 @@ async def test_ledger_images_are_counted_as_attachments(client: AsyncClient) -> 
 
     # 解除引用后即可软删除
     cleared = await client.patch(
-        f"/api/v1/ledger-items/{item['id']}",
+        f"/api/v1/ledger/items/{item['id']}",
         headers=headers,
         json={"image_ids": [], "version": item["version"]},
     )
@@ -694,7 +694,7 @@ async def test_ledger_images_are_counted_as_attachments(client: AsyncClient) -> 
 async def test_invalid_image_id_is_rejected(client: AsyncClient) -> None:
     headers = await auth_headers(client, "ledger")
     response = await client.post(
-        "/api/v1/ledger-tags",
+        "/api/v1/ledger/tags",
         headers=headers,
         json={"name": "标签", "image_ids": ["00000000-0000-7000-8000-000000000000"]},
     )

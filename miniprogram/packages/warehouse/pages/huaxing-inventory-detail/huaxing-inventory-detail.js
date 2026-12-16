@@ -54,7 +54,7 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/huaxing-inventory/${id}` });
+      const result = await request({ url: `/warehouse/huaxing-inventory/${id}` });
       this.setData({
         detail: {
           ...result,

@@ -20,7 +20,7 @@ async def _create_plan_share(
     client: AsyncClient, headers: dict[str, str], item_ids: list[int], expires_in: str = "24h"
 ) -> dict:
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={"share_type": "purchase_plan", "item_ids": item_ids, "expires_in": expires_in},
     )
@@ -40,7 +40,7 @@ async def test_share_purchase_plan_and_anonymous_view(client: AsyncClient) -> No
     token = created["token"]
 
     # 匿名读取：不带任何认证头。
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200, view.text
     body = view.json()
     assert body["share_type"] == "purchase_plan"
@@ -68,7 +68,7 @@ async def test_share_purchase_record_and_anonymous_view(client: AsyncClient) -> 
     line_id = int(record["line_id"])
 
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={"share_type": "purchase_record", "item_ids": [line_id], "expires_in": "3d"},
     )
@@ -76,7 +76,7 @@ async def test_share_purchase_record_and_anonymous_view(client: AsyncClient) -> 
     created = response.json()
     assert created["item_count"] == 1
 
-    view = await client.get(f"/api/v1/shares/{created['token']}")
+    view = await client.get(f"/api/v1/procurement/shares/{created['token']}")
     assert view.status_code == 200, view.text
     body = view.json()
     assert body["share_type"] == "purchase_record"
@@ -97,7 +97,7 @@ async def test_permanent_share_has_no_expiry(client: AsyncClient) -> None:
     )
     assert created["expires_at"] is None
 
-    view = await client.get(f"/api/v1/shares/{created['token']}")
+    view = await client.get(f"/api/v1/procurement/shares/{created['token']}")
     assert view.status_code == 200, view.text
     assert view.json()["expires_at"] is None
 
@@ -116,14 +116,14 @@ async def test_expired_share_rejected(client: AsyncClient) -> None:
         await session.refresh(share)
         token = share.token
 
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 400, view.text
     assert view.json()["code"] == "SHARE_EXPIRED"
 
 
 @pytest.mark.asyncio
 async def test_unknown_share_token_rejected(client: AsyncClient) -> None:
-    view = await client.get("/api/v1/shares/00000000-0000-7000-8000-000000000000")
+    view = await client.get("/api/v1/procurement/shares/00000000-0000-7000-8000-000000000000")
     assert view.status_code == 400, view.text
     assert view.json()["code"] == "SHARE_NOT_FOUND"
 
@@ -131,7 +131,7 @@ async def test_unknown_share_token_rejected(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_create_share_requires_auth(client: AsyncClient) -> None:
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         json={"share_type": "purchase_plan", "item_ids": [1], "expires_in": "24h"},
     )
     assert response.status_code == 401, response.text
@@ -141,7 +141,7 @@ async def test_create_share_requires_auth(client: AsyncClient) -> None:
 async def test_create_share_rejects_missing_items(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={"share_type": "purchase_plan", "item_ids": [999999], "expires_in": "24h"},
     )
@@ -159,22 +159,22 @@ async def test_revoke_share_by_owner_and_super_admin(client: AsyncClient) -> Non
     token = created["token"]
 
     # 非创建者也非超管不能撤回。
-    forbidden = await client.delete(f"/api/v1/shares/{token}", headers=readonly_headers)
+    forbidden = await client.delete(f"/api/v1/procurement/shares/{token}", headers=readonly_headers)
     assert forbidden.status_code == 403, forbidden.text
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200
 
     # 创建者可撤回，撤回后匿名读取失效。
-    revoked = await client.delete(f"/api/v1/shares/{token}", headers=purchase_headers)
+    revoked = await client.delete(f"/api/v1/procurement/shares/{token}", headers=purchase_headers)
     assert revoked.status_code == 204, revoked.text
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 400
     assert view.json()["code"] == "SHARE_NOT_FOUND"
 
     # 超管也可撤回他人创建的分享。
     plan2 = await create_purchase_plan(client, purchase_headers, "超管撤回")
     created2 = await _create_plan_share(client, purchase_headers, [int(plan2["id"])])
-    revoked2 = await client.delete(f"/api/v1/shares/{created2['token']}", headers=admin_headers)
+    revoked2 = await client.delete(f"/api/v1/procurement/shares/{created2['token']}", headers=admin_headers)
     assert revoked2.status_code == 204, revoked2.text
 
 
@@ -221,12 +221,12 @@ async def test_create_share_with_columns_filters_public_view(client: AsyncClient
 
     # 更新为仅展示部分列。
     updated = await client.patch(
-        f"/api/v1/shares/{token}", headers=headers, json={"columns": ["name", "status"]}
+        f"/api/v1/procurement/shares/{token}", headers=headers, json={"columns": ["name", "status"]}
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["columns"] == ["name", "status"]
 
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200, view.text
     body = view.json()
     assert body["columns"] == ["name", "status"]
@@ -246,7 +246,7 @@ async def test_share_record_columns_filter_and_identity(client: AsyncClient) -> 
     line_id = int(record["line_id"])
 
     created = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={
             "share_type": "purchase_record",
@@ -259,7 +259,7 @@ async def test_share_record_columns_filter_and_identity(client: AsyncClient) -> 
     token = created.json()["token"]
     assert created.json()["columns"] == ["material_name", "purchase_qty"]
 
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200, view.text
     item = view.json()["items"][0]
     # 记录行身份键为 line_id；计量单位为渲染辅助字段始终下发。
@@ -274,7 +274,7 @@ async def test_share_without_columns_uses_default_columns(client: AsyncClient) -
     created = await _create_plan_share(client, headers, [int(plan["id"])])
     assert created["columns"] is None
 
-    view = await client.get(f"/api/v1/shares/{created['token']}")
+    view = await client.get(f"/api/v1/procurement/shares/{created['token']}")
     assert view.status_code == 200, view.text
     body = view.json()
     assert body["columns"] is None
@@ -292,7 +292,7 @@ async def test_create_share_rejects_invalid_columns(client: AsyncClient) -> None
 
     # 空数组 → 422。
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={
             "share_type": "purchase_plan",
@@ -305,7 +305,7 @@ async def test_create_share_rejects_invalid_columns(client: AsyncClient) -> None
 
     # 重复列 → 422。
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={
             "share_type": "purchase_plan",
@@ -318,7 +318,7 @@ async def test_create_share_rejects_invalid_columns(client: AsyncClient) -> None
 
     # 类型错配（申购计划用申购记录列）→ 422（服务层校验）。
     response = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=headers,
         json={
             "share_type": "purchase_plan",
@@ -341,14 +341,14 @@ async def test_update_share_permission_and_columns(client: AsyncClient) -> None:
 
     # 非创建者也非超管不能改列。
     forbidden = await client.patch(
-        f"/api/v1/shares/{token}", headers=readonly_headers, json={"columns": ["name"]}
+        f"/api/v1/procurement/shares/{token}", headers=readonly_headers, json={"columns": ["name"]}
     )
     assert forbidden.status_code == 403, forbidden.text
     assert forbidden.json()["code"] == "FORBIDDEN"
 
     # 未知 token → 400 NOT_FOUND。
     unknown = await client.patch(
-        "/api/v1/shares/00000000-0000-7000-8000-000000000000",
+        "/api/v1/procurement/shares/00000000-0000-7000-8000-000000000000",
         headers=purchase_headers,
         json={"columns": ["name"]},
     )
@@ -357,19 +357,19 @@ async def test_update_share_permission_and_columns(client: AsyncClient) -> None:
 
     # 创建者可改列；columns 缺省/None 表示不修改展示列。
     updated = await client.patch(
-        f"/api/v1/shares/{token}", headers=purchase_headers, json={"columns": ["name"]}
+        f"/api/v1/procurement/shares/{token}", headers=purchase_headers, json={"columns": ["name"]}
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["columns"] == ["name"]
 
     # 只更新到期时间，columns 传 None 保持不变。
     kept = await client.patch(
-        f"/api/v1/shares/{token}", headers=purchase_headers, json={"columns": None}
+        f"/api/v1/procurement/shares/{token}", headers=purchase_headers, json={"columns": None}
     )
     assert kept.status_code == 200, kept.text
     assert kept.json()["columns"] == ["name"]
 
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200, view.text
     assert view.json()["columns"] == ["name"]
     item = view.json()["items"][0]
@@ -388,7 +388,7 @@ async def test_update_share_expiry(client: AsyncClient) -> None:
 
     # 修改为 7 天后到期。
     extended = await client.patch(
-        f"/api/v1/shares/{token}", headers=purchase_headers, json={"expires_in": "7d"}
+        f"/api/v1/procurement/shares/{token}", headers=purchase_headers, json={"expires_in": "7d"}
     )
     assert extended.status_code == 200, extended.text
     body = extended.json()
@@ -398,14 +398,14 @@ async def test_update_share_expiry(client: AsyncClient) -> None:
 
     # 修改为永久有效。
     permanent = await client.patch(
-        f"/api/v1/shares/{token}", headers=purchase_headers, json={"expires_in": "permanent"}
+        f"/api/v1/procurement/shares/{token}", headers=purchase_headers, json={"expires_in": "permanent"}
     )
     assert permanent.status_code == 200, permanent.text
     assert permanent.json()["expires_at"] is None
 
     # 只改列时到期时间保持不变（仍为永久）。
     only_columns = await client.patch(
-        f"/api/v1/shares/{token}", headers=purchase_headers, json={"columns": ["name"]}
+        f"/api/v1/procurement/shares/{token}", headers=purchase_headers, json={"columns": ["name"]}
     )
     assert only_columns.status_code == 200, only_columns.text
     assert only_columns.json()["expires_at"] is None
@@ -419,7 +419,7 @@ async def test_list_shares_scoped_to_owner_and_super_admin(client: AsyncClient) 
     readonly_headers = await auth_headers(client, "readonly")
 
     # 未认证 → 401。
-    unauthorized = await client.get("/api/v1/shares")
+    unauthorized = await client.get("/api/v1/procurement/shares")
     assert unauthorized.status_code == 401, unauthorized.text
 
     # 申购管理员创建两条分享。
@@ -429,7 +429,7 @@ async def test_list_shares_scoped_to_owner_and_super_admin(client: AsyncClient) 
     await _create_plan_share(client, purchase_headers, [int(plan2["id"])])
 
     # 创建者只看自己的两条。
-    own = await client.get("/api/v1/shares", headers=purchase_headers, params={"page_size": 20})
+    own = await client.get("/api/v1/procurement/shares", headers=purchase_headers, params={"page_size": 20})
     assert own.status_code == 200, own.text
     body = own.json()
     assert body["total"] == 2
@@ -450,18 +450,18 @@ async def test_list_shares_scoped_to_owner_and_super_admin(client: AsyncClient) 
         assert item["columns"] is None
 
     # 只读用户没有自己创建的分享。
-    none_own = await client.get("/api/v1/shares", headers=readonly_headers)
+    none_own = await client.get("/api/v1/procurement/shares", headers=readonly_headers)
     assert none_own.status_code == 200, none_own.text
     assert none_own.json()["total"] == 0
 
     # 超管看全部（含申购管理员创建的）。
-    all_shares = await client.get("/api/v1/shares", headers=admin_headers)
+    all_shares = await client.get("/api/v1/procurement/shares", headers=admin_headers)
     assert all_shares.status_code == 200, all_shares.text
     assert all_shares.json()["total"] == 2
 
     # 分页：page_size=1 时应有两页。
     paged = await client.get(
-        "/api/v1/shares", headers=purchase_headers, params={"page": 1, "page_size": 1}
+        "/api/v1/procurement/shares", headers=purchase_headers, params={"page": 1, "page_size": 1}
     )
     assert paged.status_code == 200, paged.text
     assert paged.json()["total"] == 2

@@ -177,13 +177,10 @@ type HazardFilter struct {
 	DateTo        *jtype.Date
 	// Overdue 只看逾期未整改：未「已整改」且整改期限早于今天（今天到期不算逾期，与工作台口径一致）。
 	Overdue bool
-	// 小程序搜索框只匹配「检查区域 + 隐患描述」；网页端关键字匹配更多字段。
-	KeywordAreaDescriptionOnly bool
 }
 
 var (
-	keywordColumns         = []string{"description", "suggestion", "remark", "inspection_area", "inspector", "person"}
-	areaDescriptionColumns = []string{"inspection_area", "description"}
+	keywordColumns = []string{"description", "suggestion", "remark", "inspection_area", "inspector", "person"}
 )
 
 func applyFilter(w *common.Where, f HazardFilter) {
@@ -208,9 +205,6 @@ func applyFilter(w *common.Where, f HazardFilter) {
 	}
 	if f.Keyword != nil && *f.Keyword != "" {
 		cols := keywordColumns
-		if f.KeywordAreaDescriptionOnly {
-			cols = areaDescriptionColumns
-		}
 		parts := make([]string, len(cols))
 		args := make([]any, len(cols))
 		for i, col := range cols {
@@ -965,63 +959,23 @@ func HazardFilterOptions(s *db.Session) (schema.HazardFilterOptionsRead, error) 
 			out = append(out, *v)
 		}
 	}
-	return schema.HazardFilterOptionsRead{RectifyPersons: out}, nil
-}
-
-// MiniProgramHazardFilterOptions 小程序隐患列表的筛选项：整改员工 + 责任单位 + 隐患类型。
-// 责任单位与类型直接复用字典（与网页端下拉同一份数据，只保留启用中的单位）。
-func MiniProgramHazardFilterOptions(s *db.Session) (schema.MiniProgramHazardFilterOptions, error) {
-	base, err := HazardFilterOptions(s)
-	if err != nil {
-		return schema.MiniProgramHazardFilterOptions{}, err
-	}
-	form, err := HazardFormOptions(s)
-	if err != nil {
-		return schema.MiniProgramHazardFilterOptions{}, err
-	}
-	return schema.MiniProgramHazardFilterOptions{
-		RectifyPersons: base.RectifyPersons,
-		Units:          form.Units,
-		Types:          form.Types,
-	}, nil
-}
-
-// HazardFormOptions 小程序登记隐患用的下拉数据：只列启用中的责任单位 + 全部隐患类型。
-func HazardFormOptions(s *db.Session) (schema.HazardFormOptionsRead, error) {
 	units, err := listUnits(s, nil)
 	if err != nil {
-		return schema.HazardFormOptionsRead{}, err
+		return schema.HazardFilterOptionsRead{}, err
 	}
 	types, err := ListTypes(s)
 	if err != nil {
-		return schema.HazardFormOptionsRead{}, err
+		return schema.HazardFilterOptionsRead{}, err
 	}
-	out := schema.HazardFormOptionsRead{Units: []schema.HazardUnitRead{}, Types: make([]schema.HazardTypeRead, len(types))}
+	enabledUnits := make([]schema.HazardUnitRead, 0, len(units))
 	for i := range units {
 		if units[i].Enabled {
-			out.Units = append(out.Units, schema.NewHazardUnitRead(&units[i]))
+			enabledUnits = append(enabledUnits, schema.NewHazardUnitRead(&units[i]))
 		}
 	}
+	typeReads := make([]schema.HazardTypeRead, len(types))
 	for i := range types {
-		out.Types[i] = schema.NewHazardTypeRead(&types[i])
+		typeReads[i] = schema.NewHazardTypeRead(&types[i])
 	}
-	return out, nil
-}
-
-// MiniProgramCreateHazard 小程序登记隐患：检查人员缺省为当前小程序用户姓名，幂等键防重复登记。
-func MiniProgramCreateHazard(s *db.Session, data schema.MiniProgramHazardCreate, user *model.User) (schema.HazardRead, error) {
-	crid := data.ClientRequestID
-	return CreateHazard(s, data.Base(), &crid, user.DisplayName)
-}
-
-// MiniProgramUpdateHazard 小程序跟进隐患：只更新整改闭环相关字段，复用网页端同一套校验与乐观锁。
-func MiniProgramUpdateHazard(s *db.Session, id int64, data schema.MiniProgramHazardUpdate) (schema.HazardRead, error) {
-	return UpdateHazard(s, id, schema.HazardUpdate{
-		Status:        data.Status,
-		RectifyPerson: data.RectifyPerson,
-		RecheckPerson: data.RecheckPerson,
-		Remark:        data.Remark,
-		AfterImageIDs: data.AfterImageIDs,
-		Version:       data.Version,
-	})
+	return schema.HazardFilterOptionsRead{RectifyPersons: out, Units: enabledUnits, Types: typeReads}, nil
 }

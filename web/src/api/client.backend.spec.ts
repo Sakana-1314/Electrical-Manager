@@ -42,13 +42,13 @@ describe('apiClient 的双后端切换', () => {
       return Promise.resolve(okResponse({ ok: true }, config))
     }) satisfies AxiosAdapter
 
-    await expect(apiClient.get('/version', { retry: false })).rejects.toMatchObject({
+    await expect(apiClient.get('/system/version', { retry: false })).rejects.toMatchObject({
       code: 'NETWORK_ERROR',
     })
     expect(activeBackendUrl()).toBe(lineB)
     expect(sessionStorage.getItem(BACKEND_STORAGE_KEY)).toBe(lineB)
 
-    await apiClient.get('/version')
+    await apiClient.get('/system/version')
     expect(seen).toEqual([lineA, lineB])
   })
 
@@ -64,7 +64,7 @@ describe('apiClient 的双后端切换', () => {
         }),
       )) satisfies AxiosAdapter
 
-    await expect(apiClient.get('/version', { retry: false })).rejects.toMatchObject({
+    await expect(apiClient.get('/system/version', { retry: false })).rejects.toMatchObject({
       code: 'SERVER_ERROR',
     })
     expect(activeBackendUrl()).toBe(lineA)

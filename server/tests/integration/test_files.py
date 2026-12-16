@@ -196,7 +196,7 @@ async def test_uploaded_image_is_reencoded_as_png(client: AsyncClient) -> None:
     assert not (settings.upload_dir() / ".previews").exists()
 
     linked = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={
             "name": "带图物资",
@@ -343,7 +343,7 @@ async def test_attachment_list_reports_reference_count(client: AsyncClient) -> N
     free_id = await upload_png(client, headers, name="free.png", color="green")
 
     linked = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={
             "name": "带图物资",
@@ -531,7 +531,7 @@ async def test_cleanup_purges_only_unreferenced_attachments(client: AsyncClient)
 
     # 删除之后（当天）又被业务引用：复查必须撤销删除而不是物理清除。
     linked = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={
             "name": "抢救物资",
@@ -607,7 +607,7 @@ async def test_delete_unreferenced_soft_deletes_only_unreferenced(client: AsyncC
         for index, color in enumerate(("green", "blue"))
     ]
     linked = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={
             "name": "批量删除物资",

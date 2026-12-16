@@ -121,6 +121,9 @@ type HazardCreate struct {
 	Remark         *string     `json:"remark" v:"max=2000"`
 	BeforeImageIDs []string    `json:"before_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	AfterImageIDs  []string    `json:"after_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
+	// ClientRequestID 是可选业务幂等键（弱网重试命中既有记录直接返回）；
+	// HTTP 层的 Idempotency-Key 仍然对全部写请求生效。
+	ClientRequestID *string `json:"client_request_id" v:"min=1,max=64"`
 }
 
 // NewHazardCreate 预填 Python 模型里的默认值（状态待整改、一般隐患、图片为空）。
@@ -160,75 +163,11 @@ type HazardStatsRead struct {
 	Overdue int64 `json:"overdue"`
 }
 
-// HazardFilterOptionsRead 隐患列表筛选项：整改员工由库中已有值去重得出。
+// HazardFilterOptionsRead 隐患筛选项：整改员工（库中已有值去重）+ 启用中的责任单位 + 全部隐患类型。
 type HazardFilterOptionsRead struct {
-	RectifyPersons []string `json:"rectify_persons"`
-}
-
-// HazardFormOptionsRead 小程序登记隐患用的字典：启用的责任单位 + 全部隐患类型。
-type HazardFormOptionsRead struct {
-	Units []HazardUnitRead `json:"units"`
-	Types []HazardTypeRead `json:"types"`
-}
-
-// MiniProgramHazardFilterOptions 小程序隐患列表的筛选项：
-// 整改员工（库中已有值去重）+ 责任单位 + 隐患类型（与登记表单同一份字典）。
-type MiniProgramHazardFilterOptions struct {
 	RectifyPersons []string         `json:"rectify_persons"`
 	Units          []HazardUnitRead `json:"units"`
 	Types          []HazardTypeRead `json:"types"`
-}
-
-// MiniProgramHazardCreate 小程序登记隐患：在网页端请求体上增加幂等键（字段平铺，解码器不支持嵌入）。
-// 解码前请用 NewMiniProgramHazardCreate 预填默认值。
-type MiniProgramHazardCreate struct {
-	InspectionArea  *string     `json:"inspection_area" v:"max=128"`
-	InspectionDate  *jtype.Date `json:"inspection_date"`
-	Inspector       *string     `json:"inspector" v:"max=64"`
-	Description     string      `json:"description" v:"required,min=1"`
-	Suggestion      *string     `json:"suggestion" v:"max=2000"`
-	HazardUnitID    int64       `json:"hazard_unit_id" v:"required"`
-	DueDate         *jtype.Date `json:"due_date"`
-	RecheckPerson   *string     `json:"recheck_person" v:"max=64"`
-	RectifyPerson   *string     `json:"rectify_person" v:"max=64"`
-	Status          string      `json:"status" v:"oneof=待整改|整改受阻|已整改"`
-	HazardTypeID    int64       `json:"hazard_type_id" v:"required"`
-	Level           string      `json:"level" v:"oneof=一般隐患|重大隐患"`
-	Remark          *string     `json:"remark" v:"max=2000"`
-	BeforeImageIDs  []string    `json:"before_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
-	AfterImageIDs   []string    `json:"after_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
-	ClientRequestID string      `json:"client_request_id" v:"required,min=1,max=64"`
-}
-
-// NewMiniProgramHazardCreate 预填默认值（同 NewHazardCreate）。
-func NewMiniProgramHazardCreate() MiniProgramHazardCreate {
-	return MiniProgramHazardCreate{
-		Status:         domain.HazardStatusPending,
-		Level:          domain.HazardLevelGeneral,
-		BeforeImageIDs: []string{},
-		AfterImageIDs:  []string{},
-	}
-}
-
-// Base 去掉幂等键，得到网页端同构的 HazardCreate。
-func (m MiniProgramHazardCreate) Base() HazardCreate {
-	return HazardCreate{
-		InspectionArea: m.InspectionArea, InspectionDate: m.InspectionDate, Inspector: m.Inspector,
-		Description: m.Description, Suggestion: m.Suggestion, HazardUnitID: m.HazardUnitID,
-		DueDate: m.DueDate, RecheckPerson: m.RecheckPerson, RectifyPerson: m.RectifyPerson,
-		Status: m.Status, HazardTypeID: m.HazardTypeID, Level: m.Level, Remark: m.Remark,
-		BeforeImageIDs: m.BeforeImageIDs, AfterImageIDs: m.AfterImageIDs,
-	}
-}
-
-// MiniProgramHazardUpdate 小程序跟进隐患：只开放整改闭环需要的字段。
-type MiniProgramHazardUpdate struct {
-	Status        *string   `json:"status" v:"oneof=待整改|整改受阻|已整改"`
-	RectifyPerson *string   `json:"rectify_person" v:"max=64"`
-	RecheckPerson *string   `json:"recheck_person" v:"max=64"`
-	Remark        *string   `json:"remark" v:"max=2000"`
-	AfterImageIDs *[]string `json:"after_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
-	Version       int64     `json:"version" v:"required"`
 }
 
 // HazardStatusQuery / HazardLevelQuery 是枚举查询参数的校验标签。

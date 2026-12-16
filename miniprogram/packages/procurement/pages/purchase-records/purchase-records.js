@@ -203,7 +203,7 @@ Page({
     let persons = [];
     let responsibles = [];
     try {
-      const result = await requestCached({ url: '/mini-program/purchase-records/filter-options' });
+      const result = await requestCached({ url: '/procurement/records/filter-options' });
       statuses = (result.statuses || []).filter(Boolean);
       subitemNos = (result.subitem_nos || []).filter(Boolean);
       categories = (result.categories || []).filter(Boolean);
@@ -263,7 +263,7 @@ Page({
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
         ...buildFilterQuery(this.data.filters, FILTER_SPEC),
       };
-      const result = await request({ url: '/mini-program/purchase-records', data });
+      const result = await request({ url: '/procurement/records', data });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map(decoratePurchaseRecord);
       const items = reset ? incoming : [...this.data.items, ...incoming];

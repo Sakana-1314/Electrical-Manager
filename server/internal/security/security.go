@@ -177,18 +177,27 @@ func createToken(subject, tokenType string, expiresMinutes int, extra map[string
 	return signed
 }
 
+// 统一登录态令牌的 token_type 取值：所有登录方式（密码、扫码、微信、油猴脚本、登录交接码）
+// 签发同一套 access + refresh 令牌，只按这里区分用途；权限一律以用户权限位为准。
+const (
+	TokenTypeAccess       = "access"
+	TokenTypeRefresh      = "refresh"
+	TokenTypeRegistration = "registration"
+)
+
 func CreateAccessToken(userID int64) string {
-	return createToken(strconv.FormatInt(userID, 10), "management_access", config.S.AccessTokenMinutes,
+	return createToken(strconv.FormatInt(userID, 10), TokenTypeAccess, config.S.AccessTokenMinutes,
 		map[string]string{"jti": uuid.NewString()})
 }
 
 func CreateRefreshToken(userID int64, userVersion int64) string {
-	return createToken(strconv.FormatInt(userID, 10), "management_refresh", config.S.RefreshTokenDays*24*60,
+	return createToken(strconv.FormatInt(userID, 10), TokenTypeRefresh, config.S.RefreshTokenDays*24*60,
 		map[string]string{"version": strconv.FormatInt(userVersion, 10), "jti": uuid.NewString()})
 }
 
-func CreateMiniProgramRegistrationToken(appID, openid string) string {
-	return createToken(openid, "mini_program_registration", 10, map[string]string{"app_id": appID})
+// CreateRegistrationToken 签发注册凭证（微信登录后、补充个人资料前使用，10 分钟有效）。
+func CreateRegistrationToken(appID, openid string) string {
+	return createToken(openid, TokenTypeRegistration, 10, map[string]string{"app_id": appID})
 }
 
 var ErrInvalidToken = errors.New("invalid token")

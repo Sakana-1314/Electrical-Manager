@@ -135,14 +135,22 @@ npm run build             # 类型检查 + 生产构建
 
 ## 接口复用约定（必须遵守）
 
-- **管理端接口是同一业务能力的唯一实现入口**：小程序端优先复用现有 `/api/v1/...` 接口与 `internal/service` 查询，不得为同一业务复制一套 SQL / 服务逻辑。
-- **小程序差异只做薄适配**：确需不同鉴权（`auth.MiniProgramUser`）、响应裁剪或聚合时，才在 `/api/v1/mini-program/*` 增加适配端点；适配层只做参数与返回结构调整，并复用既有 service / schema。
+- **多端接口统一**：网页端与小程序共用同一套 `/api/v1/...` 业务接口与 schema；不设 `/api/v1/mini-program/*` 业务命名空间，也不因某一端“用不到某个权限 / 字段”而定制独立接口。展示所需的本地化与字段裁剪在客户端完成；只有登录渠道差异（微信登录 / 注册、扫码确认）保留在 `/api/v1/auth/*` 下。
+- **管理端接口是同一业务能力的唯一实现入口**：两端都复用现有模块端点与 `internal/service` 查询，不得为同一业务复制一套 SQL / 服务逻辑。
 - **新增端点前先查重**：先检索现有接口与 `docs/openapi.yaml`；能通过现有接口增加可选参数 / 字段满足的，不新增端点。确需新增时在 PR 描述中说明为什么不能复用。
+- **按功能模块划分路径前缀**：认证 `/auth`、系统 `/system`、文件 `/files`、智能体 `/agent`、仓库 `/warehouse`、申购 `/procurement`、隐患 `/hazards`、台账 `/ledger`、工作 `/work`、检修 `/repairs`、用户/项目/组织/备忘录 `/users` `/projects` `/organizations` `/memos`；新接口按所属模块前缀归位，资源用复数名词，不新增扁平顶层资源。
+
+## 统一登录态令牌约定（必须遵守）
+
+- 所有登录方式（密码、扫码、油猴授权会话、微信小程序登录 / 注册、小程序→网页版登录交接码兑换、刷新）都签发同一套 `access_token` + `refresh_token` 令牌对（JWT `token_type` 为 `access` / `refresh`，响应 `token_type: "Bearer"`），并共用 `POST /api/v1/auth/refresh` 续期；权限只看 `app_user.permissions`，令牌不区分客户端。
+- 微信注册凭证使用 `token_type=registration` 的短时 JWT（`security.CreateRegistrationToken`），只允许访问 `/auth/registration` 与 `/organizations`（`auth.CurrentUserOrRegistration`），不能访问业务接口。
+- 小程序「进入网页版」使用一次性登录交接码（`POST /auth/handoff-codes` 创建，`POST /auth/handoff-codes/{code}/exchange` 兑换完整 `LoginResponse`），不得把长期令牌放进 URL。
+- 36 位接口令牌（`api_token_hash` + `api_token_enc`）是 MCP / 脚本长期凭证，不是登录态令牌；回显与加密入库规则见下方「接口令牌 / 密钥的回显约定」。
 
 ## 写接口幂等约定（必须遵守）
 
-- **写请求必须可安全重放**：服务端在 `web.H` 用 Redis 对 `Idempotency-Key` 去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，并记录请求体哈希；已完成重放原响应（`Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同请求体 409 `IDEMPOTENCY_KEY_REUSED`。
-- **不参与幂等**：`/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（响应回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、流式 SSE 接口（`web.HStream`，自行用请求体 `client_message_id` / `turn_id` 幂等）、`multipart/form-data` 上传、GET/HEAD/OPTIONS、文件响应；请求体 >4MB 不做幂等，响应体 >512KB 不存。
+- **写请求必须可安全重放**：所有 `POST` / `PUT` / `PATCH` / `DELETE` 必须带 `Idempotency-Key`（1-64 位可见 ASCII，缺失 400 `IDEMPOTENCY_KEY_REQUIRED`、格式错误 400 `IDEMPOTENCY_KEY_INVALID`）。服务端在 `web.H` 用 Redis 去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，请求指纹包含方法 + 路径 + 规范化查询串 + 请求体 SHA-256（multipart 规范化后忽略 boundary）；已完成重放原响应（响应体 Fernet 加密后存 Redis 24 小时，重放带 `Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同目标 / 查询串 / 请求体 409 `IDEMPOTENCY_KEY_REUSED`，失败 / 回滚删除占位。
+- **参与与例外**：登录 / 刷新 / 微信登录与注册、用户管理、图片上传（multipart）等写请求全部参与；仅 `/api/v1/mcp`（JSON-RPC 长协议）与 `/__test__/*` 钩子例外，GET/HEAD/OPTIONS 不参与。请求体 >32MB 不做幂等（fail-open），响应体 >512KB 不存；Redis 故障 fail-open。
 - **新增写接口时**：不要依赖「一次请求只执行一次」；同一事务内的副作用必须可重复执行，事务外副作用走 `AfterCommit` / 事务内 outbox；不要用幂等键重传大文件。
 - **客户端幂等键**：`web/src/api/client.ts` 自动给写请求生成键；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用；小程序 `utils/request.js` 同样跨重试复用。
 - **业务幂等键仍保留**：库存流水 / 小程序隐患的请求体 `client_request_id` + 数据库唯一约束继续作为最后防线，并发撞键时回滚保存点后回查既有记录，不要向客户端抛 `DATA_CONFLICT`。
@@ -153,12 +161,12 @@ npm run build             # 类型检查 + 生产构建
 
 - **专用工具能力，不复用网页接口**：工具直接调用业务 service（同一 `*db.Session` 短事务提交），不使用 OpenAPI 目录、不按 `operationId` 转发、不提供 `find_api_operations` / `describe_api_operation` / `call_api_operation`，也不在 `internal/api` 里写 SQL。新增能力按业务流程设计独立的输入 / 输出，不要按网页接口参数机械镜像。
 - **注册表是唯一来源**：每个工具在 `registry.go` 注册，声明名称、中文标题、模块、说明、权限键、是否依赖项目、只读 / 破坏性标记、输入 / 输出 JSON Schema 与 handler；同一份清单同时供 MCP 与内置智能体使用。执行统一走 `agent.ExecuteTool`：校验权限 → 校验启停 → 设置项目上下文 → 调用 service → 提交事务；写工具同时复制网页端默认值、归档限制与缓存失效等业务规则。
-- **权限与启停**：工具按声明的权限键对调用者的现有业务权限位校验（MCP 令牌用户与站内登录用户一致）；工具启停存 `system_setting` 的 `agent_tool_settings`，仅系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 修改并带版本校验。停用的工具在 MCP `tools/list`、智能体工具集中隐藏，直接调用返回 `TOOL_DISABLED`。
+- **权限与启停**：工具按声明的权限键对调用者的现有业务权限位校验（MCP 令牌用户与站内登录用户一致）；工具启停存 `system_setting` 的 `agent_tool_settings`，仅系统管理员可通过 `PATCH /api/v1/agent/tools/{tool_name}` 修改并带版本校验。停用的工具在 MCP `tools/list`、智能体工具集中隐藏，直接调用返回 `TOOL_DISABLED`。
 - **项目上下文**：MCP 连接仍按 `?project_id=` → 默认项目解析，站内对话使用当前请求项目；依赖项目的工具从 `Caller.ProjectID` 取项目，全局工具忽略项目。MCP 链接参数顺序保持 `project_id` 在 `token` 之前。
 - **首批工具（11 个，面向业务任务而非网页接口）**：`purchase_get_workbench`、`purchase_search_plans`、`purchase_get_plan`、`purchase_lookup_material_code`、`purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`、`purchase_search_records`、`purchase_get_record`、`purchase_update_record`、`purchase_search_templates`；后续模块按同一模式增量注册，不恢复网页接口转发。
 - **AI 友好约定**：工具按用户意图命名与输入（阶段 `bucket`、业务引用、游标分页，不照搬网页筛选）；返回精简视图、阶段 / 阻塞原因 / 可执行动作 / `suggested_next`；错误返回 `{code, message, details, suggested_next}`，歧义给候选、版本冲突给当前版本、批量转入先 `dry_run` 预检；修改前取最新 `version`。
 - **内置智能体**：定义在 `service/agent/builtin.go`（代码内置，首期为「申购助手」）；会话与消息表 `agent_conversation` / `agent_message` 归属 `agent` 模块，按用户隔离、全局表不带 `project_id`。模型接口只用环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`，不在管理端落库。
-- **流式对话**：`POST /api/v1/agent-conversations/{conversation_id}/messages` 经 `web.HStream`（`web.Router.Stream`）输出 SSE（`delta` / `tool` / `done` / `error`）；依赖先提交并关闭请求事务，模型调用与工具调用不得持有长事务，每次工具执行使用独立短事务。幂等以请求体 `client_message_id`（`turn_id`）为准：处理中 409 `REQUEST_IN_PROGRESS`，完成后重放已保存结果。
+- **流式对话**：`POST /api/v1/agent/conversations/{conversation_id}/messages` 经 `web.HStream`（`web.Router.Stream`）输出 SSE（`delta` / `tool` / `done` / `error`）；依赖先提交并关闭请求事务，模型调用与工具调用不得持有长事务，每次工具执行使用独立短事务。幂等统一使用 `Idempotency-Key` 请求头（作为本轮 `turn_id`，请求体只含 `content`）：处理中 409 `REQUEST_IN_PROGRESS`，完成后重放已保存事件。
 - **文档同步**：改工具清单、启停语义或 MCP 小节时必须同步更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节，`internal/api/mcp/docs_test.go` 会校验工具清单与文档一致。
 
 ## 业务模块与数据所有权（必须遵守）

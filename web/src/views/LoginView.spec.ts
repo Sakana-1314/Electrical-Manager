@@ -166,7 +166,7 @@ describe('登录页的油猴授权模式', () => {
           type: 'confirmed',
           access_token: 'sse-access-token',
           refresh_token: 'sse-refresh-token',
-          token_type: 'bearer',
+          token_type: 'Bearer',
           user: savedUser,
         })
       })

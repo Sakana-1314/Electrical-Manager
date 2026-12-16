@@ -46,14 +46,14 @@ def _token(subject: int | str, token_type: str, expires_minutes: int, **claims: 
 def create_access_token(user_id: int) -> str:
     """管理端访问令牌（测试直接造无密码 / 无接口令牌的用户时用）。"""
     return _token(
-        user_id, "management_access", settings.ACCESS_TOKEN_MINUTES, jti=str(uuid4())
+        user_id, "access", settings.ACCESS_TOKEN_MINUTES, jti=str(uuid4())
     )
 
 
 def create_mini_program_access_token(user_id: int) -> str:
-    """小程序访问令牌：与网页端统一为 management_access，权限只看用户权限位。"""
+    """小程序访问令牌：与网页端统一为 access，权限只看用户权限位。"""
     return create_access_token(user_id)
 
 
 def create_mini_program_registration_token(app_id: str, openid: str) -> str:
-    return _token(openid, "mini_program_registration", 10, app_id=app_id)
+    return _token(openid, "registration", 10, app_id=app_id)

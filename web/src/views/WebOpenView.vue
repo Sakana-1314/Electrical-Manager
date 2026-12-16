@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 
 /**
  * 小程序「进入网页版」的入口页（公开路由）。
  *
- * 小程序把本地访问令牌交给半屏 web-view 打开 `#/web-open?token=…&path=…`；
- * 本页把令牌写入本地会话与当前项目，然后跳到目标路由。令牌无效时显示提示与「重新登录」。
+ * 小程序先创建一次性登录交接码，再用半屏 web-view 打开 `/web-open?code=…&path=…`；
+ * 本页用交接码兑换与密码登录一致的 access + refresh 会话并记录当前项目，然后跳到目标路由。
  *
  * 只放在公开路由里，不参与登录态判断，也不做权限拦截（兑换后的落地页由路由守卫按权限推导）。
  */
@@ -24,20 +25,20 @@ function queryValue(raw: unknown): string {
   return String(raw ?? '').trim()
 }
 
-/** 只接受站内相对路径，避免令牌被用来把用户推到外站。 */
+/** 只接受站内相对路径，避免交接码被用来把用户推到外站。 */
 function targetPath(raw: unknown, fallback: string): string {
   const path = queryValue(raw) || fallback
   return path.startsWith('/') && !path.startsWith('//') ? path : '/'
 }
 
 /**
- * 小程序直传的网页令牌只用于本次登录：地址栏里的 token 越快清掉越好，
- * 避免被浏览器历史、Referer 或截图带出去。页面本身仍用内存里的会话工作。
+ * 一次性登录交接码只用于本次兑换：地址栏里的 code 越快清掉越好，
+ * 避免被浏览器历史、Referer 或截图带出去。
  */
-function stripTokenFromAddressBar() {
+function stripCodeFromAddressBar() {
   const url = new URL(window.location.href)
-  if (!url.searchParams.has('token')) return
-  url.searchParams.delete('token')
+  if (!url.searchParams.has('code')) return
+  url.searchParams.delete('code')
   window.history.replaceState({}, '', url.toString())
 }
 
@@ -50,27 +51,28 @@ function applyProject(raw: unknown) {
 }
 
 onMounted(async () => {
-  const token = queryValue(route.query.token)
+  const code = queryValue(route.query.code)
 
-  if (token) {
+  if (code) {
     // 先丢掉浏览器里可能残留的旧会话，避免旧用户的权限快照混进来。
     auth.logout()
     project.clear()
-    stripTokenFromAddressBar()
+    stripCodeFromAddressBar()
     try {
-      await auth.adoptAccessToken(token)
+      const session = await authApi.exchangeHandoffCode(code)
+      auth.adoptSession(session)
       applyProject(route.query.project_id)
       loading.value = false
       await router.replace(targetPath(route.query.path, '/'))
     } catch (error) {
       failed.value =
-        error instanceof Error ? error.message : '登录令牌无效或已过期，请回到小程序重新进入'
+        error instanceof Error ? error.message : '登录交接码无效或已过期，请回到小程序重新进入'
       loading.value = false
     }
     return
   }
 
-  failed.value = '缺少登录令牌，请从小程序重新进入'
+  failed.value = '缺少登录交接码，请从小程序重新进入'
   loading.value = false
 })
 

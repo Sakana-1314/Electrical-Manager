@@ -20,7 +20,7 @@ export const BACKEND_STORAGE_KEY = 'active_api_base_url'
 export const PROBE_TIMEOUT_MS = 2_000
 
 /** 公开、轻量、不查数据库的接口，适合测首包延迟。 */
-const PROBE_PATH = 'version'
+const PROBE_PATH = 'system/version'
 
 /** 网关 / 负载均衡层面的不可用，换一条线路大概率能恢复；5xx 里的业务错误不在此列。 */
 const UNAVAILABLE_STATUS = new Set([502, 503, 504])

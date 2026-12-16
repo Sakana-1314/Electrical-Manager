@@ -239,7 +239,7 @@ Page({
     let types = [];
     let optionsFailed = false;
     try {
-      const result = await requestCached({ url: '/mini-program/hazards/filter-options' });
+      const result = await requestCached({ url: '/hazards/filter-options' });
       rectifyPersons = (result.rectify_persons || []).filter(Boolean);
       units = result.units || [];
       types = result.types || [];
@@ -313,14 +313,14 @@ Page({
       const data = {
         page,
         page_size: this.data.pageSize,
-        // 综合搜索走 keyword（检查区域 + 隐患描述）；分字段里的「检查区域」单独精确叠加。
+        // 综合搜索走 keyword（匹配区域 / 描述 / 建议 / 备注 / 检查人员 / 责任人）；分字段里的「检查区域」单独精确叠加。
         ...buildSearchQuery(this.data.keyword),
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
         ...buildFilterQuery(this.data.filters, FILTER_SPEC),
       };
       // 「仅逾期」是布尔参数，其余筛选是字符串。
       if (data.overdue) data.overdue = true;
-      const result = await request({ url: '/mini-program/hazards', data });
+      const result = await request({ url: '/hazards', data });
       if (requestId !== this.requestId) {
         return;
       }

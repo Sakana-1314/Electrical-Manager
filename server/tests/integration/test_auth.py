@@ -226,3 +226,41 @@ async def test_invalid_api_token_is_rejected(client: AsyncClient) -> None:
     )
     assert response.status_code == 401
     assert response.json()["code"] == "INVALID_TOKEN"
+
+
+@pytest.mark.asyncio
+async def test_handoff_code_exchanges_for_full_session(client: AsyncClient) -> None:
+    """小程序 → 网页版：一次性登录交接码兑换与密码登录一致的 access + refresh 会话。"""
+    login = await client.post(
+        "/api/v1/auth/login", json={"username": "admin", "password": "123456"}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    created = await client.post("/api/v1/auth/handoff-codes", headers=headers)
+    assert created.status_code == 201, created.text
+    code = created.json()["code"]
+    assert created.json()["expires_at"]
+
+    exchanged = await client.post(f"/api/v1/auth/handoff-codes/{code}/exchange")
+    assert exchanged.status_code == 200, exchanged.text
+    session = exchanged.json()
+    assert session["token_type"] == "Bearer"
+    assert session["access_token"] and session["refresh_token"]
+    assert session["user"]["username"] == "admin"
+
+    me = await client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": f"Bearer {session['access_token']}"},
+    )
+    assert me.status_code == 200, me.text
+    assert me.json()["id"] == login.json()["user"]["id"]
+
+    # 一次性：交接码兑换后立即失效。
+    reused = await client.post(f"/api/v1/auth/handoff-codes/{code}/exchange")
+    assert reused.status_code == 400, reused.text
+    assert reused.json()["code"] == "INVALID_HANDOFF_CODE"
+
+    missing = await client.post(
+        "/api/v1/auth/handoff-codes/0198f3a7-2c00-7000-8000-000000000001/exchange"
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "INVALID_HANDOFF_CODE"

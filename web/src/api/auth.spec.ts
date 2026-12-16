@@ -46,7 +46,7 @@ describe('streamQrSession', () => {
     fetchMock.mockResolvedValue(
       sseResponse([
         ': connected\n\n',
-        ': heartbeat\n\nevent: confirmed\ndata: {"status":"confirmed","access_token":"access-1","refresh_token":"refresh-1","token_type":"bearer","user":{"id":1,"username":"admin"}}\n\n',
+        ': heartbeat\n\nevent: confirmed\ndata: {"status":"confirmed","access_token":"access-1","refresh_token":"refresh-1","token_type":"Bearer","user":{"id":1,"username":"admin"}}\n\n',
       ]),
     )
     const events: QrLoginEvent[] = []
@@ -64,7 +64,7 @@ describe('streamQrSession', () => {
         type: 'confirmed',
         access_token: 'access-1',
         refresh_token: 'refresh-1',
-        token_type: 'bearer',
+        token_type: 'Bearer',
         user: { id: 1, username: 'admin' },
       },
     ])

@@ -46,7 +46,7 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/ledger-items/${id}` });
+      const result = await request({ url: `/ledger/items/${id}` });
       const tags = result.tags || [];
       const images = result.images || [];
       this.setData({

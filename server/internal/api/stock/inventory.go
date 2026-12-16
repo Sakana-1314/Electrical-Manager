@@ -15,17 +15,19 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-func registerInventory(g *web.Router) {
-	g.GET("/inventory/balances", balances, auth.WarehouseReader)
-	g.GET("/inventory/low-stock", lowStock, auth.WarehouseReader)
-	g.GET("/inventory/balances/{material_id}", balanceDetail, auth.WarehouseReader)
-	g.POST("/inventory/inbounds", inbound, auth.WarehouseWriter)
-	g.POST("/inventory/outbounds", outbound, auth.WarehouseWriter)
-	g.GET("/inventory/operations", operations, auth.WarehouseReader)
-	g.GET("/inventory/operations/{operation_id}", operationDetail, auth.WarehouseReader)
-	g.PATCH("/inventory/operations/{operation_id}", editOperation, auth.WarehouseWriter)
-	g.POST("/inventory/operations/{operation_id}/reverse", reverseOperation, auth.WarehouseWriter)
-	g.GET("/dashboard/summary", summary, auth.CurrentUser)
+func registerInventory(r *web.Router) {
+	g := r.Group("/warehouse/inventory")
+	g.GET("/balances", balances, auth.WarehouseReader)
+	g.GET("/low-stock", lowStock, auth.WarehouseReader)
+	g.GET("/balances/{material_id}", balanceDetail, auth.WarehouseReader)
+	g.POST("/inbounds", inbound, auth.WarehouseWriter)
+	g.POST("/outbounds", outbound, auth.WarehouseWriter)
+	g.GET("/operations", operations, auth.WarehouseReader)
+	g.GET("/operations/{operation_id}", operationDetail, auth.WarehouseReader)
+	g.PATCH("/operations/{operation_id}", editOperation, auth.WarehouseWriter)
+	g.POST("/operations/{operation_id}/reverse", reverseOperation, auth.WarehouseWriter)
+	g.GET("/outbound-reasons", outboundReasons, auth.WarehouseWriter)
+	r.GET("/dashboard/summary", summary, auth.CurrentUser)
 }
 
 func invalidTimeFilter() error {
@@ -154,13 +156,19 @@ func balances(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	keyword := p.QueryStr("keyword", "")
+	name := p.QueryStr("name", "")
+	modelSpec := p.QueryStr("model_spec", "")
+	stockStatus := p.QueryStr("stock_status", "oneof="+domain.MiniProgramStockStatus.OneOf())
 	minQty := p.QueryDecimal("min_qty", "")
 	maxQty := p.QueryDecimal("max_qty", "")
 	low := p.QueryBool("low_stock", false)
 	if err := p.Err(); err != nil {
 		return err
 	}
-	return balancePage(c, inventory.BalanceSearch{Keyword: keyword, MinimumQty: minQty, MaximumQty: maxQty, LowStockOnly: low, Page: page, PageSize: size}, page, size)
+	return balancePage(c, inventory.BalanceSearch{
+		Keyword: keyword, Name: name, ModelSpec: modelSpec, StockStatus: stockStatus,
+		MinimumQty: minQty, MaximumQty: maxQty, LowStockOnly: low, Page: page, PageSize: size,
+	}, page, size)
 }
 
 func lowStock(c *web.Ctx) error {
@@ -196,7 +204,11 @@ func createOperation(c *web.Ctx, operationType string) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	op, err := inventory.CreateOperation(c.DB, data, operationType, inventory.CreateOptions{})
+	opts := inventory.CreateOptions{}
+	if data.SourceType == domain.SourceMiniProgram {
+		opts.MiniProgramUser = auth.User(c)
+	}
+	op, err := inventory.CreateOperation(c.DB, data, operationType, opts)
 	if err != nil {
 		return err
 	}
@@ -213,6 +225,7 @@ func operations(c *web.Ctx) error {
 	operationType := p.QueryStr("operation_type", "oneof=INBOUND|OUTBOUND")
 	materialName := p.QueryStr("material_name", "")
 	sourceType := p.QueryStr("source_type", "oneof=MANUAL|MINI_PROGRAM|REVERSAL|INITIALIZATION")
+	mine := p.QueryBool("mine", false)
 	startAt := p.QueryStr("start_at", "")
 	endAt := p.QueryStr("end_at", "")
 	if err := p.Err(); err != nil {
@@ -229,9 +242,16 @@ func operations(c *web.Ctx) error {
 	if start != nil && end != nil && start.After(*end) {
 		return apperr.New("VALIDATION_ERROR", "开始时间不能晚于结束时间").WithStatus(422)
 	}
+	var mineUser *string
+	if mine {
+		if u := auth.User(c); u != nil {
+			name := u.DisplayName
+			mineUser = &name
+		}
+	}
 	items, total, err := inventory.SearchOperations(c.DB, inventory.OperationSearch{
 		OperationNo: operationNo, OperationType: operationType, MaterialName: materialName, SourceType: sourceType,
-		StartAt: start, EndAt: end, Page: page, PageSize: size,
+		MineUserName: mineUser, StartAt: start, EndAt: end, Page: page, PageSize: size,
 	})
 	if err != nil {
 		return err
@@ -291,6 +311,14 @@ func reverseOperation(c *web.Ctx) error {
 		return err
 	}
 	return c.OK(inventory.OperationRead(op))
+}
+
+func outboundReasons(c *web.Ctx) error {
+	personal, system, err := inventory.RecentOutboundReasons(c.DB, auth.User(c).DisplayName)
+	if err != nil {
+		return err
+	}
+	return c.OK(schema.OutboundReasonOptionsRead{PersonalReasons: personal, SystemReasons: system})
 }
 
 func summary(c *web.Ctx) error {

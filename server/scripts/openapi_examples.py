@@ -1228,14 +1228,14 @@ def _build_schema_examples() -> dict[str, Any]:
         "LoginResponse": {
             "access_token": _ACCESS_TOKEN,
             "refresh_token": _ACCESS_TOKEN,
-            "token_type": "bearer",
+            "token_type": "Bearer",
             "user": _USER_ROWS[0],
         },
         "RefreshTokenRequest": {"refresh_token": _ACCESS_TOKEN},
         "TokenPairResponse": {
             "access_token": _ACCESS_TOKEN,
             "refresh_token": _ACCESS_TOKEN,
-            "token_type": "bearer",
+            "token_type": "Bearer",
         },
         # —— 用户与小程序用户 ——
         "UserRead": _USER_ROWS[0],
@@ -1286,12 +1286,29 @@ def _build_schema_examples() -> dict[str, Any]:
             "display_name": mini["display_name"],
             "organization_id": mini["organization_id"],
         },
-        "MiniProgramWechatLoginRequest": {"code": "0a3Fk2ll2xQnkg4YzQml2aGkQp3Fk2lJ", "app_id": _MINI_PROGRAM_APP_IDS[0]},
-        "MiniProgramLoginResponse": {
+        "WechatLoginRequest": {"code": "0a3Fk2ll2xQnkg4YzQml2aGkQp3Fk2lJ", "app_id": _MINI_PROGRAM_APP_IDS[0]},
+        "RegistrationRequest": {"display_name": "孙浩宇", "organization_id": 2},
+        "HandoffCodeRead": {
+            "code": "0198f3a7-2c10-7000-8000-000000000001",
+            "expires_at": "2026-09-13T10:31:00+00:00",
+        },
+        "WechatLoginResponse": {
             "access_token": _ACCESS_TOKEN,
+            "refresh_token": _ACCESS_TOKEN,
             "registration_token": None,
-            "token_type": "bearer",
-            "user": mini,
+            "token_type": "Bearer",
+            "user": {
+                "id": 6,
+                "username": "wx_sunhaoyu",
+                "display_name": "孙浩宇",
+                "organization_id": 2,
+                "organization_name": "检修维护部",
+                "permissions": ["lite:read", "purchase:read", "huaxing:read", "ledger:read", "hazard:read", "work:read", "work:write"],
+                "third_party_account_count": 0,
+                "created_at": "2026-08-14T10:20:00+08:00",
+                "last_used_at": "2026-09-13T09:12:00+08:00",
+                "version": 2,
+            },
             "requires_profile": False,
             "web_base_url": "https://electrical.example.com",
         },
@@ -2300,10 +2317,7 @@ def _build_schema_examples() -> dict[str, Any]:
             **_agent_conversation_read(),
             "messages": [_agent_user_message_read(), _ref("AgentMessageRead")],
         },
-        "AgentMessageCreate": {
-            "content": "查一下最近的申购计划",
-            "client_message_id": "0198f3a7-2c10-7000-8000-000000000001",
-        },
+        "AgentMessageCreate": {"content": "查一下最近的申购计划"},
         "AgentMessageRead": _agent_message_read(),
         "AgentToolTraceEntry": _agent_tool_trace_entry(),
     }
@@ -3303,7 +3317,7 @@ _OPERATION_METHODS = {"get", "post", "put", "patch", "delete"}
 # 纯标量数组的响应（如工作任务标签清单）无法从 schema 推出业务示例，
 # 这里按路径显式登记；其余响应一律由所属 schema 的示例或错误码表给出。
 _PATH_RESPONSE_EXAMPLES: dict[str, Any] = {
-    "/api/v1/work-task-tags": ["11月第一周", "安全", "校称", "脱硫"],
+    "/api/v1/work/tags": ["11月第一周", "安全", "校称", "脱硫"],
 }
 
 

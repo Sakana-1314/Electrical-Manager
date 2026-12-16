@@ -11,7 +11,6 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/huaxing"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/ledger"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/mcp"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/miniprogram"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/purchase"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/repair"
@@ -25,21 +24,20 @@ import (
 )
 
 func Register(r *web.Router) {
-	system.Register(r)      // auth / users / memos / version
-	agent.Register(r)       // agent tools / built-in agents / conversations
-	settings.Register(r)    // system_settings
-	stock.Register(r)       // stock_materials + inventory
-	codelib.Register(r)     // material_code_library
-	huaxing.Register(r)     // huaxing_inventory
-	secondary.Register(r)   // secondary_warehouse
-	miniprogram.Register(r) // mini_program management + mini
-	purchase.Register(r)    // purchase_materials / plan_templates / record_sync / requests
-	share.Register(r)       // share
-	exportjob.Register(r)   // excel_export_jobs
-	eventhooks.Register(r)  // 测试：手动投递领域事件
-	files.Register(r)       // files
-	hazard.Register(r)      // hazards
-	ledger.Register(r)      // ledger
+	system.Register(r)     // auth / users / memos / version
+	agent.Register(r)      // agent tools / built-in agents / conversations
+	settings.Register(r)   // system_settings
+	stock.Register(r)      // stock_materials + inventory
+	codelib.Register(r)    // material_code_library
+	huaxing.Register(r)    // huaxing_inventory
+	secondary.Register(r)  // secondary_warehouse
+	purchase.Register(r)   // purchase_materials / plan_templates / record_sync / requests
+	share.Register(r)      // share
+	exportjob.Register(r)  // excel_export_jobs
+	eventhooks.Register(r) // 测试：手动投递领域事件
+	files.Register(r)      // files
+	hazard.Register(r)     // hazards
+	ledger.Register(r)     // ledger
 	system.RegisterProjects(r)
 	organization.Register(r) // organizations
 	repair.Register(r)       // repairs

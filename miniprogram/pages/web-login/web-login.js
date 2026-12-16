@@ -63,9 +63,8 @@ Page({
     this.setData({ confirming: true });
     try {
       await request({
-        url: '/mini-program/qr-login/confirm',
+        url: `/auth/qr-sessions/${encodeURIComponent(this.sessionId)}/confirm`,
         method: 'POST',
-        data: { session_id: this.sessionId },
       });
       this.setData({ confirmed: true });
       Toast({

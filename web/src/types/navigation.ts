@@ -2,7 +2,7 @@
  * 权限键与前端菜单门禁。
  *
  * 权限目录的唯一来源是后端 `server/internal/domain/permissions.go`
- * （`GET /permissions` 返回同一份），键名保持一致：`模块:动作`。
+ * （`GET /system/permissions` 返回同一份），键名保持一致：`模块:动作`。
  * 用户权限是 `app_user.permissions` 的位图，后端展开成权限键放在 user.permissions；
  * 管理端与小程序端共用同一套权限，功能是否展示只看权限，不再有「功能开关」配置。
  */

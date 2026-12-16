@@ -12,7 +12,7 @@ from tests.conftest import auth_headers, create_stock, project_session
 from tests.testkit.constants import SHANGHAI
 from tests.testkit.models import PurchaseMaterial, PurchasePlanTemplate
 
-BASE = "/api/v1/purchase-plan-templates"
+BASE = "/api/v1/procurement/plan-templates"
 
 
 async def upload_image(client: AsyncClient, headers: dict[str, str]) -> str:

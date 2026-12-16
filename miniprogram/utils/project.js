@@ -5,9 +5,9 @@ const { request } = require('./request');
  *
  * - 业务数据全部按项目隔离，小程序始终处在某一个项目内；当前项目 id 存本机 storage，
  *   与外观档位同一语义（换设备各自独立，不落库、不产生额外请求）。
- * - 每个业务请求都带 `?project_id=` 查询参数（见 utils/request.js）；缺省时后端落到默认项目，
- *   所以老版本客户端与网络异常都还能继续用。
- * - 项目列表一次会话只拉一次；拉取失败不阻塞业务（后端有默认项目兜底）。
+ * - 每个申购请求都带 `?project_id=` 查询参数（见 utils/request.js）；首次请求前若尚未解析项目，
+ *   请求层会先解析一次再发出。
+ * - 项目列表一次会话只拉一次；拉取失败不阻塞业务页面渲染。
  *
  * 与 request.js 的循环依赖：request.js 只在函数内部 `require('./project')`，
  * 这里顶层 require request 不会形成模块加载环（CommonJS 按调用时机求值）。
@@ -99,7 +99,7 @@ function clearCurrentProject() {
 
 /** 项目列表（含停用项，不过滤）；接口失败时原样抛给调用方。 */
 function getProjects() {
-  return request({ url: '/mini-program/projects' });
+  return request({ url: '/projects' });
 }
 
 /** 拉取项目列表并缓存；`force` 为 true 时忽略内存缓存（项目失效后重新解析用）。 */

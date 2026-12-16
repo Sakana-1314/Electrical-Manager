@@ -28,7 +28,7 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
     second = await create_user(client, admin, "tp-second")
 
     created = await client.post(
-        "/api/v1/third-party-accounts",
+        "/api/v1/system/third-party-accounts",
         headers=admin,
         json={
             "user_id": first["id"],
@@ -50,7 +50,7 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
 
     # 重复绑定 → 409，并返回已有账号所属用户
     duplicate = await client.post(
-        "/api/v1/third-party-accounts",
+        "/api/v1/system/third-party-accounts",
         headers=admin,
         json={
             "user_id": second["id"],
@@ -64,7 +64,7 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
 
     # 列表按用户筛选
     listed = await client.get(
-        "/api/v1/third-party-accounts",
+        "/api/v1/system/third-party-accounts",
         params={"user_id": first["id"], "provider": "wechat_miniprogram"},
         headers=admin,
     )
@@ -73,7 +73,7 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
 
     # 转移给第二个用户
     transferred = await client.patch(
-        f"/api/v1/third-party-accounts/{account['id']}",
+        f"/api/v1/system/third-party-accounts/{account['id']}",
         headers=admin,
         json={"user_id": second["id"], "version": account["version"]},
     )
@@ -82,10 +82,10 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
 
     # 解绑
     deleted = await client.delete(
-        f"/api/v1/third-party-accounts/{account['id']}", headers=admin
+        f"/api/v1/system/third-party-accounts/{account['id']}", headers=admin
     )
     assert deleted.status_code == 204, deleted.text
     listed = await client.get(
-        "/api/v1/third-party-accounts", params={"user_id": second["id"]}, headers=admin
+        "/api/v1/system/third-party-accounts", params={"user_id": second["id"]}, headers=admin
     )
     assert listed.json()["total"] == 0

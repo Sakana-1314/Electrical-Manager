@@ -3,6 +3,7 @@ const { request } = require('../../utils/request');
 const { buildRedirectQuery } = require('../../utils/navigation');
 const { getMessages, t } = require('../../utils/i18n');
 const { extractMaterialUuid } = require('../../utils/material');
+const { flattenOperation } = require('../../utils/inventory');
 const Toast = toastModule.default || toastModule;
 
 function formatDateTime(value) {
@@ -14,7 +15,8 @@ function formatDateTime(value) {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-function decorate(result) {
+function decorate(raw) {
+  const result = flattenOperation(raw);
   return {
     ...result,
     // 详情字段为空时留空，不写「未填写」占位。
@@ -59,9 +61,16 @@ Page({
     if (operationNo) {
       this.setData({ loading: true });
       try {
-        const result = await request({
-          url: `/mini-program/outbound/${operationNo}`,
+        const page = await request({
+          url: '/warehouse/inventory/operations',
+          data: { operation_no: operationNo, page: 1, page_size: 20 },
         });
+        const result = (page.items || []).find((item) => item.operation_no === operationNo);
+        if (!result) {
+          const error = new Error(t('outboundNotFound'));
+          error.code = 'NOT_FOUND';
+          throw error;
+        }
         this.setData({ result: decorate(result) });
       } catch (error) {
         this.showError(error);

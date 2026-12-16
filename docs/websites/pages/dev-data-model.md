@@ -679,7 +679,7 @@ erDiagram
 | `hazard` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `hazard` | `inspection_area` | VARCHAR(128) | 否 | `'华星现场'` | 检查区域 |
 | `hazard` | `inspection_date` | DATE | 否 | 无 | 检查日期 |
-| `hazard` | `inspector` | VARCHAR(64) | 否 | `'电气自查'` | 检查人员：网页端登记缺省为「电气自查」，小程序登记缺省为当前小程序用户姓名 |
+| `hazard` | `inspector` | VARCHAR(64) | 否 | `'电气自查'` | 检查人员：登记缺省为当前登录用户姓名（网页端与小程序统一），数据库默认值为「电气自查」 |
 | `hazard` | `description` | TEXT | 否 | 无 | 隐患描述 |
 | `hazard` | `suggestion` | TEXT | 是 | 无 | 建议整改方案 |
 | `hazard` | `hazard_unit_id` | BIGINT UNSIGNED | 否 | 无 | 责任单位 |
@@ -844,7 +844,7 @@ stateDiagram-v2
 
 ```mermaid
 flowchart TD
-    A["写请求：携带 Idempotency-Key"] --> A1{"Redis 有同键记录？"}
+    A["写请求：必填 Idempotency-Key"] --> A1{"Redis 有同键记录？"}
     A1 -- "已完成且请求体一致" --> A2["重放原响应，不再执行"]
     A1 -- "处理中" --> A3["409 REQUEST_IN_PROGRESS"]
     A1 -- "无记录" --> A4["占位后执行；提交成功后保存响应"]
@@ -856,7 +856,7 @@ flowchart TD
     F -- "是" --> H["写入并递增版本"]
 ```
 
-两套幂等并存：通用键由 `server/internal/web` 在 Redis 去重（不落库、60 分钟重放窗口，见 [接口约定](/api-conventions)），业务键 `client_request_id` 仍由 `stock_operation` / `hazard` 的数据库唯一约束兜底（并发撞键时回滚保存点后回查既有记录）。两者都只保证「同一次逻辑提交不重复写入」，不校验两次请求的业务字段是否等价。
+两套幂等并存：通用键由 `server/internal/web` 在 Redis 去重（写请求必填 `Idempotency-Key`，指纹包含查询串与规范化请求体，响应体加密存储 24 小时，见 [接口约定](/api-conventions)），业务键 `client_request_id` 仍由 `stock_operation` / `hazard` 的数据库唯一约束兜底（并发撞键时回滚保存点后回查既有记录）。两者都只保证「同一次逻辑提交不重复写入」，不校验两次请求的业务字段是否等价。
 
 ### 编号、编码与去重
 

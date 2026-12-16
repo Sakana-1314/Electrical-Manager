@@ -1,6 +1,46 @@
 # 接口约定
 
-对外 API 的错误响应结构与状态码使用规则；全部错误码见 [错误码总表](/api-error-codes)。
+对外 API 的统一规范：模块化路径前缀、多端共用端点、统一登录态令牌、写请求幂等、错误响应结构与状态码规则；全部错误码见 [错误码总表](/api-error-codes)。
+
+## 统一接口规范
+
+### 1. 版本与功能模块前缀
+
+所有业务接口挂在 `/api/v1` 下，并按功能模块划分一级前缀；同一模块的资源只在该前缀下提供，不再散落成平铺资源路径：
+
+| 模块前缀 | 负责内容（示例资源） |
+| --- | --- |
+| `/api/v1/auth/*` | 登录 / 刷新 / 当前用户 / 密码 / 登录交接码 / 微信登录与注册 / 扫码会话 / 油猴授权会话 |
+| `/api/v1/users/*`、`/projects/*`、`/organizations/*`、`/memos/*` | 用户、申购项目、组织架构、备忘录 |
+| `/api/v1/system/*` | 系统设置（`/settings/advanced`）、权限目录（`/permissions`）、版本（`/version`）、三方账号、推送渠道与事件目录 |
+| `/api/v1/files/*` | 图片上传 / 读取 / 查重 / 附件池管理（`/files/images...`） |
+| `/api/v1/agent/*` | 工具能力（`/tools`）、内置智能体（`/builtin-agents`）、会话与流式消息（`/conversations...`） |
+| `/api/v1/warehouse/*` | 二级库物资（`/materials...`）、库存余额/流水（`/inventory/balances`、`/inventory/operations...`）、华星总库存（`/huaxing-inventory...`）、二级库 Lite（`/lite-inventory...`） |
+| `/api/v1/procurement/*` | 申购计划（`/plans`）、周期性计划（`/plan-templates`）、申购记录（`/records`）、同步（`/record-sync`）、物料编码（`/material-codes`）、分享链接（`/shares`）、导出任务（`/export-jobs`） |
+| `/api/v1/hazards/*` | 隐患台账（`/hazards` 本身即列表/新建）、筛选项/统计、责任单位（`/hazards/units`）、隐患类型（`/hazards/types`） |
+| `/api/v1/ledger/*` | 台账记录（`/ledger/items`）、标签（`/ledger/tags`）、标签候选（`/ledger/tag-options`） |
+| `/api/v1/work/*` | 工作任务（`/work/tasks`）、任务标签（`/work/tags`） |
+| `/api/v1/repairs/*` | 报修单、接单 / 完成 / 验收 / 撤销、统计 |
+| `/api/v1/dashboard/*` | 工作台聚合（`/dashboard/summary`） |
+| `/api/v1/mcp` | MCP Streamable HTTP（JSON-RPC 长协议，不套用 REST 幂等头） |
+
+路径与资源命名约定：资源用复数名词，子资源挂在父资源下（如 `/warehouse/materials/{material_id}/replenishment-policy`），状态流转用 `POST /{id}/{action}`（如 `/repairs/{repair_id}/accept`），批量/导出等非资源操作放在集合路径下的固定子路径（如 `/procurement/plans/batch`、`/procurement/records/export-results`）；列表统一 `page` / `page_size` 分页与 `items` / `page` / `page_size` / `total` 响应。业务查询项目只通过 `?project_id=` 传递（只属于申购模块）。
+
+### 2. 多端统一
+
+- **前端（web）与小程序共用同一套接口与同一份请求/响应结构**：没有 `/api/v1/mini-program/*` 业务命名空间，也不因某一端“用不到某个权限/字段”而另开一套接口。小程序与网页端调用相同模块端点、遵守相同权限位与参数校验；展示所需的本地化（如物资名称的 `name` / `name_id` / `alias`）由客户端按语言选择，服务端返回规范字段。
+- **只有登录渠道差异保留在 `auth` 模块下**：微信小程序专属的登录 / 注册流程是 `/api/v1/auth/wechat/login` 与 `/api/v1/auth/registration`；网页扫码登录确认是 `/api/v1/auth/qr-sessions/{session_id}/confirm`；它们属于认证流程而不是第二套业务接口。
+- 通用能力只有一条实现：图片上传（`POST /api/v1/files/images`）、物资扫码查询（`GET /api/v1/warehouse/materials/by-uuid/{material_uuid}`）、库存出入库（`/api/v1/warehouse/inventory/inbounds` / `outbounds`）、申购/隐患/台账/工作等列表与详情，均由两端共同使用。
+
+### 3. 统一登录态令牌
+
+- **所有登录方式签发同一种令牌**：密码登录（`POST /auth/login`）、刷新（`POST /auth/refresh`）、小程序扫码登录（`/auth/qr-sessions*`）、油猴脚本授权会话（`/auth/userscript-sessions*`）、微信小程序登录 / 注册（`/auth/wechat/login`、`/auth/registration`）以及小程序 → 网页版登录交接码兑换（`/auth/handoff-codes/{code}/exchange`），全部返回同一套 `access_token` + `refresh_token` 令牌对与统一的 `UserRead`（`token_type` 固定为 `Bearer`）。
+- **JWT 声明**：`sub`（用户 id，注册凭证为 openid）、`token_type`（用途：`access` / `refresh` / `registration`）、`iat`、`exp`、`jti`；`refresh` 另带 `version`（与用户资料版本绑定，改密码 / 改资料后旧刷新令牌立即失效）。访问接口只接受 `access`；刷新只接受 `refresh`；`registration` 仅用于微信注册完成与「注册页读取组织列表」这一受限场景，不能访问业务接口。
+- **登录态续期统一走 `POST /auth/refresh`**（请求体 `{ "refresh_token": "…" }`）。网页端与小程序端都保存并刷新同一对令牌；小程序 401 时先走 refresh，失败再回退微信静默登录。权限只看 `app_user.permissions`，令牌不区分客户端。
+- **扫码 / 油猴授权会话**：创建与等待（扫码走 SSE、油猴走轮询）匿名，确认需登录；`confirmed` 时也只返回同一套令牌对与用户信息，会话一次性消费。
+- **登录交接码（小程序 → 网页版）**：已登录客户端调 `POST /auth/handoff-codes`（需登录）创建 60 秒有效、一次兑换有效的一次性 code；网页打开 `/web-open?code=…` 调 `POST /auth/handoff-codes/{code}/exchange` 换取与密码登录完全一致的完整会话，不再把长期令牌放进 URL。
+- **接口令牌（MCP / 脚本）不是登录态令牌**：`/auth/me/api-token` 与用户管理回显的 36 位长期令牌用于 `Authorization: Bearer` / `X-API-Token` / MCP 链接 `?token=`；与登录态令牌相互独立。
+- 微信注册凭证（`registration_token`）是 10 分钟有效的 `token_type=registration` JWT，只在 `/auth/registration` 与 `/organizations`（注册页读取组织列表）被接受。
 
 ## 核心约定：禁止 HTTP 404
 
@@ -121,9 +161,9 @@
 | ② 新人保护期 | `file.SoftDeleteUnreferenced` | 上传未满 `AttachmentUnreferencedMinAgeDays`（7）天、且从未被引用的附件本轮不标记，避免「刚上传、还没挂到业务上」的图片被整批扫走；跳过数量在回执的 `skipped_recent_count` 里回报 |
 | ③ 保留期 + 复查 | `file.PurgeDeletedAttachments`（由附件清理后台任务调用） | 软删除后保留 7 个完整自然日，到期后的第一个凌晨 2 点**逐张复查引用**：有新引用就撤销删除，仍无引用才物理清除 |
 
-配套接口：`GET /files/images/attachments/delete-unreferenced/preview` 先返回会被标记的数量与明细
+配套接口：`GET /api/v1/files/images/attachments/delete-unreferenced/preview` 先返回会被标记的数量与明细
 （`total` / `items`）以及被保护期跳过的数量（`protected_count` / `protect_days`），管理员确认后再调
-`POST /files/images/attachments/delete-unreferenced`。
+`POST /api/v1/files/images/attachments/delete-unreferenced`。
 
 图片集合发生变化（新增 / 移除）时会写一条 `IMAGES_CHANGED` 业务事件（`business_event_log`），
 `before_data` / `after_data` 里带上变更前后的 `image_ids` 与增删明细：图片从业务记录上被摘掉不会
@@ -131,40 +171,37 @@
 
 ## 写接口幂等（`Idempotency-Key`）
 
-除 `GET / HEAD / OPTIONS` 外的请求都可以带 `Idempotency-Key: <字符串>`（最长 256）。
+**所有非安全方法（`POST` / `PUT` / `PATCH` / `DELETE`）必须带 `Idempotency-Key` 请求头**（1-64 位可见 ASCII 字符，建议 UUID）；缺失返回 400 `IDEMPOTENCY_KEY_REQUIRED`，格式错误返回 400 `IDEMPOTENCY_KEY_INVALID`。唯一例外是 MCP JSON-RPC 传输端点 `/api/v1/mcp`（长协议自行处理语义）与测试钩子；流式消息端点同样必填该头，并把它作为本轮 `turn_id`（见下文“流式响应”）。
+
 服务端在 Redis 里按键去重，键的作用域是
-`项目 + 用户 + 方法 + 路径 + 客户端键`，并记录请求体 SHA-256：
+`项目 + 用户 + 方法 + 路径 + 客户端键`，请求指纹包含 `方法 + 路径 + 规范化查询串 + 请求体 SHA-256`
+（`multipart/form-data` 先规范化各字段/文件名/内容再哈希，忽略每次重试可能变化的 boundary，因此上传也可安全重放）：
 
 | 情况 | 行为 |
 | --- | --- |
-| 首次提交 | 先占位（处理中 2 分钟），照常执行，事务提交后保存响应（保留 60 分钟） |
+| 首次提交 | 先占位（处理中 2 分钟），照常执行，事务提交后保存响应（保留 24 小时，响应体用 Fernet 加密后再落 Redis） |
 | 重试同一次提交 | 已完成 → 直接重放原状态码、`Content-Type` 与响应体，并带 `Idempotent-Replay: true` |
 | 首次仍在处理 | 409 `REQUEST_IN_PROGRESS`，`Retry-After: 1`；客户端提示稍后重试，不自动重放 |
-| 同 key 不同请求体 | 409 `IDEMPOTENCY_KEY_REUSED`，避免把上一次结果错误地当成这一次 |
+| 同 key 不同请求目标 / 查询串 / 请求体 | 409 `IDEMPOTENCY_KEY_REUSED`，避免把上一次结果错误地当成这一次 |
 | 处理失败 / 回滚 / 非 2xx | 删除占位，修正后可用同一个键重试 |
 
-不参与幂等：登录 / 刷新 / 扫码等 `/auth/*` 路径、用户管理 `/users*`（响应会回显长期接口令牌）、MCP `/mcp/`（JSON-RPC 长协议，不按 HTTP 写接口处理）、流式接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（见下文「流式响应」）、`multipart/form-data` 上传、文件响应。
-Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` 会返回 503 `CACHE_UNAVAILABLE`。
-库存流水与小程序隐患另有请求体 `client_request_id` + 数据库唯一键的业务幂等键，两者可同时使用。
+参与范围与例外：登录、刷新、微信登录/注册、扫码会话、用户管理、图片上传（multipart）等写请求全部参与幂等；响应体加密存储，因此登录令牌 / 接口令牌不会以明文落在 Redis。Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` 会返回 503 `CACHE_UNAVAILABLE`。请求体超过 32 MB 时不去重（照常处理，避免把大请求读进内存）；响应体超过 512 KB 不缓存（删除占位，不重放）。
+库存流水与隐患另有请求体 `client_request_id`（可选业务幂等键）+ 数据库唯一键的并发兜底，与 HTTP 层 `Idempotency-Key` 可同时使用。
 
-客户端行为：`web/src/api/client.ts` 给每个写请求自动生成幂等键（自动重试复用同一份 config，
-键不变）；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用同一个键，用户手动重试
-也会命中同一次提交（例如二级库物资「先建档、再保存安全库存」两步失败后重试不会重复建档）。
-小程序 `utils/request.js` 同样为写请求生成并跨重试复用。
+客户端行为：`web/src/api/client.ts` 给每个写请求（含 `/auth/refresh`）自动生成幂等键（自动重试与 401 刷新重试复用同一个键）；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用同一个键，用户手动重试也会命中同一次提交。小程序 `utils/request.js` 对 `wx.request` 与 `uploadImage` 写请求同样生成并跨重试复用；油猴脚本的写请求也带同一个头。
 
-新增写接口时：不要依赖「每次请求都一定执行」（可能被重放），副作用要么可重复执行，要么放在
-事务内；上传类接口只能保证单次执行，不能靠幂等键重传大文件。
+新增写接口时：不要依赖「每次请求都一定执行一次」（可能被重放），副作用要么可重复执行，要么放在事务内；上传类接口同样参与幂等，但客户端不要用幂等键重传超大文件。
 
 ## 流式响应（SSE）
 
-内置智能体的发消息接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（必须带
+内置智能体的发消息接口 `POST /api/v1/agent/conversations/{conversation_id}/messages`（必须带
 `?project_id=` 作为申购类工具的项目上下文）走 `web.HStream`：
 
 | 阶段 | 行为 |
 | --- | --- |
 | 建立流之前 | 依赖（登录 / 项目）先执行，失败返回普通 JSON 错误；参数校验、会话归属、权限、工具可用性、冲突等也在开始流之前完成，错误按常规 JSON + 状态码返回（如缺失项目 400 `PROJECT_REQUIRED`、他人会话 400 `NOT_FOUND`、权限不足 403、同消息处理中 409 `REQUEST_IN_PROGRESS`、模型未配置 503 `AGENT_NOT_CONFIGURED`） |
 | 流式响应 | 校验通过后返回 `200` + `text/event-stream`；事件为 `event: <名称>\ndata: <JSON>`，依次可能为 `delta`（`{text}` 文本增量）、`tool`（工具调用轨迹，`status` 为 `running` / `done` / `error`）、`error`（`{code, message}` 生成失败）、`done`（`{conversation_id, message_id, status}`，`status` 为 `COMPLETE` / `FAILED` / `INTERRUPTED`） |
-| 幂等 | 不使用通用 `Idempotency-Key`；请求体 `client_message_id` 作为本轮 `turn_id`：同键已完成 / 已失败时重放已保存事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
+| 幂等 | 必填 `Idempotency-Key` 请求头（1-64 位，同时作为本轮 `turn_id`）：同键已完成 / 已失败时重放已保存的 SSE 事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
 | 断连 / 停止 | 客户端断开请求会取消生成并落库 `INTERRUPTED`；流开始后的错误只能以 SSE `error` 事件返回 |
 
 扫码登录等待接口 `GET /api/v1/auth/qr-sessions/{session_id}/events` 同样走 `web.HStream`（匿名）：
@@ -183,14 +220,14 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 
 | 场景 | 行为 |
 | --- | --- |
-| 申购接口（`/purchase-materials`、`/purchase-plan-templates`、`/purchase-records`、`/material-code-library`、`/shares` 管理端点、`/excel-export-jobs/{id}`） | 必须带 `?project_id=`；缺失 → 400 `PROJECT_REQUIRED`；项目不存在 / 已停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED` |
+| 申购接口（`/procurement/plans`、`/procurement/plan-templates`、`/procurement/records`、`/procurement/material-codes`、`/procurement/shares` 管理端点、`/procurement/export-jobs/{id}`） | 必须带 `?project_id=`；缺失 → 400 `PROJECT_REQUIRED`；项目不存在 / 已停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED` |
 | 全局业务接口（库存、华星、二级库 Lite、隐患、台账、工作、工作台） | 不读取项目参数，带了也不改变行为 |
 | 全局接口（登录、项目列表、管理端用户、系统设置、图片读取） | 不需要项目上下文 |
-| 匿名分享页 `GET /shares/{token}` | 不带项目参数，服务端按分享记录所属项目读取数据 |
-| 匿名导出下载 `GET /excel-export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
-| 小程序 | 申购接口自动带 `?project_id=` 切换项目，缺省时落默认项目；仓库 / 隐患 / 台账等全局接口忽略该参数 |
+| 匿名分享页 `GET /procurement/shares/{token}` | 不带项目参数，服务端按分享记录所属项目读取数据 |
+| 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
+| 小程序 | 与网页端共用统一接口：申购请求前自动解析当前项目并带 `?project_id=`（缺失仍按 `PROJECT_REQUIRED` 校验，不再由后端兜底默认项目）；仓库 / 隐患 / 台账等全局接口忽略该参数 |
 | MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
-| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；`POST /agent-conversations/{conversation_id}/messages` 必须带 `?project_id=`，作为本轮申购类工具的项目上下文 |
+| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；`POST /api/v1/agent/conversations/{conversation_id}/messages` 必须带 `?project_id=`，作为本轮申购类工具的项目上下文 |
 | 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 
 ## 前端如何消费

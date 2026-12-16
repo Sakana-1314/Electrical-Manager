@@ -1,6 +1,6 @@
-// Package purchase 是申购相关接口：申购计划（api/v1/purchase_materials.py）、周期性计划
-// （api/v1/purchase_plan_templates.py）、申购记录同步（api/v1/purchase_record_sync.py）与申购记录
-// （api/v1/purchase_requests.py）。
+// Package purchase 是申购相关接口：申购计划（`/procurement/plans`）、周期性计划
+// （`/procurement/plan-templates`）、申购记录同步（`/procurement/record-sync`）与申购记录
+// （`/procurement/records`）。
 package purchase
 
 import (
@@ -10,7 +10,7 @@ import (
 
 // Register 注册申购模块全部路由（顺序与原 api/v1/__init__.py 一致）。
 func Register(r *web.Router) {
-	m := r.Group("/purchase-materials", auth.RequireProject)
+	m := r.Group("/procurement/plans", auth.RequireProject)
 	m.GET("", listMaterials, auth.PurchaseReader)
 	m.GET("/filter-options", materialFilterOptions, auth.PurchaseReader)
 	m.POST("", createMaterial, auth.PurchaseWriter)
@@ -25,7 +25,7 @@ func Register(r *web.Router) {
 	m.DELETE("/{material_id}", deleteMaterial, auth.PurchaseWriter)
 	m.POST("/{material_id}/move-to-record", moveToRecord, auth.PurchaseWriter)
 
-	t := r.Group("/purchase-plan-templates", auth.RequireProject)
+	t := r.Group("/procurement/plan-templates", auth.RequireProject)
 	t.GET("", listTemplates, auth.PurchaseReader)
 	t.GET("/filter-options", templateFilterOptions, auth.PurchaseReader)
 	t.POST("", createTemplate, auth.PurchaseWriter)
@@ -34,20 +34,20 @@ func Register(r *web.Router) {
 	t.DELETE("/{template_id}", deleteTemplate, auth.PurchaseWriter)
 	t.POST("/{template_id}/generate", generatePurchasePlan, auth.PurchaseWriter)
 
-	s := r.Group("", auth.RequireProject)
-	s.GET("/purchase-record-sync/targets", syncTargets, auth.PurchaseWriter)
-	s.POST("/purchase-record-sync/trace/{trace_no}", syncTrace, auth.PurchaseWriter)
-	s.GET("/purchase-record-sync/order-targets", syncOrderTargets, auth.PurchaseWriter)
-	s.POST("/purchase-record-sync/orders/{purchase_order_no}/apply", syncOrderApply, auth.PurchaseWriter)
+	s := r.Group("/procurement", auth.RequireProject)
+	s.GET("/record-sync/targets", syncTargets, auth.PurchaseWriter)
+	s.POST("/record-sync/trace/{trace_no}", syncTrace, auth.PurchaseWriter)
+	s.GET("/record-sync/order-targets", syncOrderTargets, auth.PurchaseWriter)
+	s.POST("/record-sync/orders/{purchase_order_no}/apply", syncOrderApply, auth.PurchaseWriter)
 
-	q := r.Group("", auth.RequireProject)
-	q.GET("/purchase-records", listPurchaseRecords, auth.PurchaseReader)
-	q.GET("/purchase-records/filter-options", purchaseRecordFilterOptions, auth.PurchaseReader)
-	q.POST("/purchase-records/export-results", exportPurchaseRecordResults, auth.PurchaseReader)
-	q.PATCH("/purchase-records/batch", batchEditPurchaseRecords, auth.PurchaseWriter)
-	q.GET("/purchase-records/{line_id}", purchaseRecordDetail, auth.PurchaseReader)
-	q.POST("/purchase-records/{line_id}/restore-to-plan", restorePurchaseRecordToPlan, auth.PurchaseWriter)
-	q.PATCH("/purchase-records/{line_id}", editPurchaseRecord, auth.PurchaseWriter)
+	q := r.Group("/procurement", auth.RequireProject)
+	q.GET("/records", listPurchaseRecords, auth.PurchaseReader)
+	q.GET("/records/filter-options", purchaseRecordFilterOptions, auth.PurchaseReader)
+	q.POST("/records/export-results", exportPurchaseRecordResults, auth.PurchaseReader)
+	q.PATCH("/records/batch", batchEditPurchaseRecords, auth.PurchaseWriter)
+	q.GET("/records/{line_id}", purchaseRecordDetail, auth.PurchaseReader)
+	q.POST("/records/{line_id}/restore-to-plan", restorePurchaseRecordToPlan, auth.PurchaseWriter)
+	q.PATCH("/records/{line_id}", editPurchaseRecord, auth.PurchaseWriter)
 
 	registerTestHooks(r)
 }

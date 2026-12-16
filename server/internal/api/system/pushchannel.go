@@ -11,13 +11,13 @@ import (
 
 // registerPushChannels 管理端自定义推送渠道（钉钉 / 飞书 WebHook）。
 func registerPushChannels(r *web.Router) {
-	g := r.Group("/push-channels", auth.SystemAdmin)
+	g := r.Group("/system/push-channels", auth.SystemAdmin)
 	g.GET("", listPushChannels)
 	g.POST("", createPushChannel)
 	g.PATCH("/{channel_id}", updatePushChannel)
 	g.DELETE("/{channel_id}", deletePushChannel)
 	g.POST("/{channel_id}/test", testPushChannel)
-	r.GET("/push-events", pushEvents, auth.SystemAdmin)
+	r.GET("/system/push-events", pushEvents, auth.SystemAdmin)
 }
 
 func listPushChannels(c *web.Ctx) error {

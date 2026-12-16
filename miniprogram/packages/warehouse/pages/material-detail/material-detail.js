@@ -1,6 +1,6 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
-const { imageUrl } = require('../../../../utils/inventory');
+const { imageUrl, normalizeMaterial } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { canOutbound } = require('../../../../utils/features');
 const { getMessages, t } = require('../../../../utils/i18n');
@@ -44,9 +44,11 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({
-        url: `/mini-program/materials/${this.materialUuid}`,
-      });
+      const result = normalizeMaterial(
+        await request({
+          url: `/warehouse/materials/by-uuid/${this.materialUuid}`,
+        }),
+      );
       const material = {
         ...result,
         image_count_label: t('imageCount', { count: (result.images || []).length }),

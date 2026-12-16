@@ -205,7 +205,7 @@ Page({
   /** 二级库 Lite 来自 Excel 导入：读取最近一次成功导入时间，非关键信息，失败静默。 */
   async loadLastImport() {
     try {
-      const result = await request({ url: '/mini-program/lite-inventory/last-import' });
+      const result = await request({ url: '/warehouse/lite-inventory/last-import' });
       this.setData({ lastImportAtLabel: importTimeLabel(result.last_import_at) });
     } catch (error) {
       // 导入时间非关键，加载失败不影响库存列表。
@@ -238,8 +238,8 @@ Page({
         if (keyword) query.keyword = keyword;
       }
       const url = this.data.liteMode
-        ? '/mini-program/lite-inventory'
-        : '/mini-program/inventory';
+        ? '/warehouse/lite-inventory'
+        : '/warehouse/inventory/balances';
       const result = await request({ url, data: query });
       if (requestId !== this.requestId) {
         return;

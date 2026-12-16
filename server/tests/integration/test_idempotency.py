@@ -4,19 +4,20 @@ from __future__ import annotations
 
 import uuid
 
+import pytest
 from httpx import AsyncClient
 
-from tests.conftest import auth_headers
+from tests.conftest import api_client, auth_headers
 
 
 async def _setup_dictionaries(client: AsyncClient, admin: dict[str, str]) -> tuple[int, int]:
     unit = await client.post(
-        "/api/v1/hazard-units",
+        "/api/v1/hazards/units",
         headers=admin,
         json={"name": "电气车间", "person": "李建军"},
     )
     hazard_type = await client.post(
-        "/api/v1/hazard-types",
+        "/api/v1/hazards/types",
         headers=admin,
         json={"major": "电气设备", "minor": "绝缘破损"},
     )
@@ -84,3 +85,47 @@ async def test_idempotent_replay_keeps_error_status(client: AsyncClient) -> None
         },
     )
     assert fixed.status_code == 201, fixed.text
+
+
+@pytest.mark.asyncio
+async def test_write_requires_idempotency_key(client: AsyncClient) -> None:
+    admin = await auth_headers(client, "admin")
+    async with api_client() as bare:
+        missing = await bare.post(
+            "/api/v1/hazards",
+            headers=admin,
+            json={
+                "description": "缺少 Idempotency-Key",
+                "hazard_unit_id": 1,
+                "hazard_type_id": 1,
+            },
+        )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "IDEMPOTENCY_KEY_REQUIRED"
+
+
+@pytest.mark.asyncio
+async def test_multipart_upload_idempotency_replays_original_response(
+    client: AsyncClient,
+) -> None:
+    import base64
+
+    png = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+7gAAAABJRU5ErkJggg=="
+    )
+    headers = await auth_headers(client, "warehouse")
+    keyed = {**headers, "Idempotency-Key": "upload-replay-key-1"}
+    first = await client.post(
+        "/api/v1/files/images",
+        headers=keyed,
+        files={"file": ("upload-replay.png", png, "image/png")},
+    )
+    assert first.status_code == 201, first.text
+    second = await client.post(
+        "/api/v1/files/images",
+        headers=keyed,
+        files={"file": ("upload-replay.png", png, "image/png")},
+    )
+    assert second.status_code == 201, second.text
+    assert second.headers.get("Idempotent-Replay") == "true"
+    assert second.json()["id"] == first.json()["id"]

@@ -1,4 +1,4 @@
-// Package stock 是二级库物资（api/v1/stock_materials.py）与库存 / 工作台（api/v1/inventory.py）接口。
+// Package stock 是二级库物资（`/warehouse/materials`）与库存 / 工作台（`/warehouse/inventory`、`/dashboard`）接口。
 package stock
 
 import (
@@ -9,19 +9,38 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册 stock_materials 与 inventory 路由（顺序与原版一致）。
+// Register 注册 /warehouse 下的物资档案与库存路由。
 func Register(r *web.Router) {
-	m := r.Group("/stock-materials")
+	m := r.Group("/warehouse/materials")
 	m.GET("", listMaterials, auth.WarehouseReader)
 	m.POST("", createMaterial, auth.WarehouseWriter)
-	m.GET("/{material_id}", materialDetail, auth.WarehouseReader)
+	m.GET("/by-uuid/{material_uuid}", materialByUUID, auth.WarehouseReader)
 	m.GET("/mini-program-codes/{material_uuid}", materialMiniProgramCode, auth.WarehouseReader)
+	m.GET("/{material_id}", materialDetail, auth.WarehouseReader)
 	m.GET("/{material_id}/mini-program-code", materialMiniProgramCodeRedirect, auth.WarehouseReader)
 	m.PATCH("/{material_id}", updateMaterial, auth.WarehouseWriter)
 	m.DELETE("/{material_id}", deleteMaterial, auth.WarehouseWriter)
 	m.PUT("/{material_id}/replenishment-policy", savePolicy, auth.WarehouseWriter)
 
-	registerInventory(r.Group(""))
+	registerInventory(r)
+}
+
+// materialByUUID 按扫码得到的物资 UUID 读取详情（网页端与小程序扫码共用）。
+func materialByUUID(c *web.Ctx) error {
+	p := c.Params()
+	materialUUID := schema.PathUUID(p, "material_uuid", c.Param("material_uuid"))
+	if err := p.Err(); err != nil {
+		return err
+	}
+	item, err := material.GetStockByUUID(c.DB, materialUUID)
+	if err != nil {
+		return err
+	}
+	used, err := material.StockIDsWithOperations(c.DB, []int64{item.ID})
+	if err != nil {
+		return err
+	}
+	return c.OK(material.StockRead(item, used[item.ID]))
 }
 
 func stockRead(c *web.Ctx, materialID int64) (schema.StockMaterialRead, error) {

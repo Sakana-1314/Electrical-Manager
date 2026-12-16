@@ -55,19 +55,19 @@ export const hazardApi = {
     apiClient.get<HazardFilterOptions>('/hazards/filter-options').then((r) => r.data),
 
   units: (params?: HazardUnitListQuery) =>
-    apiClient.get<HazardUnit[]>('/hazard-units', { params }).then((r) => r.data),
+    apiClient.get<HazardUnit[]>('/hazards/units', { params }).then((r) => r.data),
   createUnit: (payload: HazardUnitWrite, config?: AxiosRequestConfig) =>
-    apiClient.post<HazardUnit>('/hazard-units', payload, config).then((r) => r.data),
+    apiClient.post<HazardUnit>('/hazards/units', payload, config).then((r) => r.data),
   updateUnit: (id: number, payload: HazardUnitUpdate, config?: AxiosRequestConfig) =>
-    apiClient.patch<HazardUnit>(`/hazard-units/${id}`, payload, config).then((r) => r.data),
+    apiClient.patch<HazardUnit>(`/hazards/units/${id}`, payload, config).then((r) => r.data),
   deleteUnit: (id: number, version: number) =>
-    apiClient.delete(`/hazard-units/${id}`, { headers: { 'If-Match': String(version) } }),
+    apiClient.delete(`/hazards/units/${id}`, { headers: { 'If-Match': String(version) } }),
 
-  types: () => apiClient.get<HazardType[]>('/hazard-types').then((r) => r.data),
+  types: () => apiClient.get<HazardType[]>('/hazards/types').then((r) => r.data),
   createType: (payload: HazardTypeWrite, config?: AxiosRequestConfig) =>
-    apiClient.post<HazardType>('/hazard-types', payload, config).then((r) => r.data),
+    apiClient.post<HazardType>('/hazards/types', payload, config).then((r) => r.data),
   updateType: (id: number, payload: HazardTypeUpdate, config?: AxiosRequestConfig) =>
-    apiClient.patch<HazardType>(`/hazard-types/${id}`, payload, config).then((r) => r.data),
+    apiClient.patch<HazardType>(`/hazards/types/${id}`, payload, config).then((r) => r.data),
   deleteType: (id: number, version: number) =>
-    apiClient.delete(`/hazard-types/${id}`, { headers: { 'If-Match': String(version) } }),
+    apiClient.delete(`/hazards/types/${id}`, { headers: { 'If-Match': String(version) } }),
 }

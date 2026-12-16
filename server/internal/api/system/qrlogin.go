@@ -55,7 +55,7 @@ func qrLoginResult(ctx context.Context, userID int64) (*schema.QrLoginResultRead
 		Status:       string(qrlogin.StatusConfirmed),
 		AccessToken:  &access,
 		RefreshToken: &refresh,
-		TokenType:    "bearer",
+		TokenType:    "Bearer",
 		User:         &read,
 	}, nil
 }

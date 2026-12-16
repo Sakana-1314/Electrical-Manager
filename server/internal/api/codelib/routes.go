@@ -1,9 +1,10 @@
-// Package codelib 是物料编码库接口（对应 api/v1/material_code_library.py）。
+// Package codelib 是物料编码库接口（`/procurement/material-codes`）。
 package codelib
 
 import (
 	"net/http"
 
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -16,12 +17,38 @@ import (
 
 // Register 注册本模块路由。
 func Register(r *web.Router) {
-	g := r.Group("/material-code-library", auth.RequireProject)
+	g := r.Group("/procurement/material-codes", auth.RequireProject)
 	g.GET("", list, auth.PurchaseReader)
 	g.GET("/last-import", lastImport, auth.PurchaseReader)
 	g.GET("/exists", exists, auth.PurchaseReader)
 	g.POST("/import", importCodes, auth.PurchaseWriter)
 	g.GET("/import-jobs/{job_id}", getImportJob, auth.PurchaseReader)
+	g.GET("/{id}", detail, auth.PurchaseReader)
+}
+
+// detail 物料编码详情（网页端与小程序详情共用；无单价时 unit_price 为 null）。
+func detail(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("id")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	it, err := codelib.GetByID(c.DB, id)
+	if err != nil {
+		return err
+	}
+	if it == nil {
+		return apperr.NotFound("物料编码")
+	}
+	out := schema.MaterialCodeLibraryRead{
+		ID: it.ID, MaterialCode: it.MaterialCode, Name: it.Name, ModelSpec: it.ModelSpec, UnitName: it.UnitName,
+	}
+	if prices, err := price.LoadUnitPrices(c.DB, []string{it.MaterialCode}); err != nil {
+		return err
+	} else if v, ok := prices[it.MaterialCode]; ok {
+		out.UnitPrice = &v
+	}
+	return c.OK(out)
 }
 
 // 下拉菜单的两个选项：物料表写物料编码库，价格表写物料价格；两者各自全量替换。

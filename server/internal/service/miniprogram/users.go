@@ -28,22 +28,6 @@ func registrationDisabled() error {
 	return apperr.New("MINI_PROGRAM_REGISTRATION_DISABLED", "当前暂未开放新用户绑定，请联系管理员").WithStatus(403)
 }
 
-// UserRead 对应 MiniProgramUserRead.model_validate(user)：permissions（权限位展开的键）供小程序端门禁，
-// organization_id / organization_name 供个人信息展示与报修表单默认报修单位。
-func UserRead(s *db.Session, u *User) schema.MiniProgramUserRead {
-	organizationName := ""
-	if org, err := organization.Get(s, u.OrganizationID); err == nil && org != nil {
-		organizationName = org.Name
-	}
-	return schema.MiniProgramUserRead{
-		ID: u.ID, DisplayName: u.DisplayName,
-		OrganizationID: u.OrganizationID, OrganizationName: organizationName,
-		Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
-		LastUsedAt:  common.UTCPtr(u.LastUsedAt),
-		CreatedAt:   jtype.NewUTC(u.CreatedAt), UpdatedAt: jtype.NewUTC(u.UpdatedAt), Version: u.Version,
-	}
-}
-
 // getUser 对应 session.get(User, id)；不存在返回 nil。
 func getUser(s *db.Session, id int64, forUpdate bool) (*User, error) {
 	q := "SELECT " + model.ColsUser + " FROM app_user WHERE id = ?"
@@ -56,14 +40,6 @@ func getUser(s *db.Session, id int64, forUpdate bool) (*User, error) {
 		return nil, err
 	}
 	return &User{User: m}, nil
-}
-
-// GetUser 按 id 读取小程序用户，不存在返回 nil。
-func GetUser(s *db.Session, id int64) (*User, error) { return getUser(s, id, false) }
-
-// LoadUser 为已鉴权的小程序用户构造读取结构（/me 等接口用）。
-func LoadUser(s *db.Session, m *model.User) (*User, error) {
-	return &User{User: *m}, nil
 }
 
 // miniProgramUsername 由 provider + appID + openid 派生唯一用户名（openid 本身可含特殊字符，这里哈希定长化）。

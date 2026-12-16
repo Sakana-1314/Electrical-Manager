@@ -283,7 +283,7 @@ async def test_record_export_async_flow_with_images(client: AsyncClient, tmp_pat
     await move_to_record(client, headers, int(plan["id"]))
 
     created = await client.post(
-        "/api/v1/purchase-records/export-results",
+        "/api/v1/procurement/records/export-results",
         headers=headers,
         json={"columns": ["material_name", "images"], "name": "异步导出电机"},
     )
@@ -297,7 +297,7 @@ async def test_record_export_async_flow_with_images(client: AsyncClient, tmp_pat
     assert job["result"]["image_count"] == 1
 
     # 下载端点不鉴权：不带 Authorization 头直接按 file_uuid 拉取。
-    download = await client.get(f"/api/v1/excel-export-jobs/files/{job['file_uuid']}")
+    download = await client.get(f"/api/v1/procurement/export-jobs/files/{job['file_uuid']}")
     assert download.status_code == 200, download.text
     assert "申购记录导出_" in unquote(download.headers["content-disposition"])
     sheet = load_workbook(BytesIO(download.content)).active
@@ -318,7 +318,7 @@ async def test_plan_export_async_flow_and_ownership(client: AsyncClient, tmp_pat
     await create_purchase_plan(client, headers, "异步计划电机", code="ASYNC-PLN-1")
 
     created = await client.post(
-        "/api/v1/purchase-materials/export-results",
+        "/api/v1/procurement/plans/export-results",
         headers=headers,
         json={"columns": ["name", "usage"], "name": "异步计划电机"},
     )
@@ -328,12 +328,12 @@ async def test_plan_export_async_flow_and_ownership(client: AsyncClient, tmp_pat
     assert job["file_uuid"]
 
     # 状态轮询仍鉴权 + 属主校验：他人不可见。
-    foreign = await client.get(f"/api/v1/excel-export-jobs/{job['id']}", headers=other_headers)
+    foreign = await client.get(f"/api/v1/procurement/export-jobs/{job['id']}", headers=other_headers)
     assert foreign.status_code == 400
     assert foreign.json()["code"] == "NOT_FOUND"
 
     # 下载端点不鉴权（凭 uuid7 匿名拉取）：无 Authorization 头也可下载。
-    download = await client.get(f"/api/v1/excel-export-jobs/files/{job['file_uuid']}")
+    download = await client.get(f"/api/v1/procurement/export-jobs/files/{job['file_uuid']}")
     assert download.status_code == 200, download.text
     sheet = load_workbook(BytesIO(download.content)).active
     assert sheet["A2"].value == "异步计划电机"
@@ -350,7 +350,7 @@ async def test_download_guards_not_ready_and_expired(
     # 不存在的 uuid 下载 → EXPORT_FILE_EXPIRED
     missing_uuid = "00000000-0000-7000-8000-000000000000"
     pending_download = await client.get(
-        f"/api/v1/excel-export-jobs/files/{missing_uuid}"
+        f"/api/v1/procurement/export-jobs/files/{missing_uuid}"
     )
     assert pending_download.status_code == 400
     assert pending_download.json()["code"] == "EXPORT_FILE_EXPIRED"
@@ -359,7 +359,7 @@ async def test_download_guards_not_ready_and_expired(
     other_headers = await auth_headers(client, "warehouse")
     await create_purchase_plan(client, headers, "过期电机", code="ASYNC-EXPIRED")
     created = await client.post(
-        "/api/v1/purchase-materials/export-results",
+        "/api/v1/procurement/plans/export-results",
         headers=headers,
         json={"columns": ["name"], "name": "过期电机"},
     )
@@ -370,16 +370,16 @@ async def test_download_guards_not_ready_and_expired(
         target = Path(row.file_path)
         await asyncio.to_thread(target.unlink)
     expired = await client.get(
-        f"/api/v1/excel-export-jobs/files/{job['file_uuid']}"
+        f"/api/v1/procurement/export-jobs/files/{job['file_uuid']}"
     )
     assert expired.status_code == 400
     assert expired.json()["code"] == "EXPORT_FILE_EXPIRED"
 
-    missing = await client.get("/api/v1/excel-export-jobs/999999", headers=headers)
+    missing = await client.get("/api/v1/procurement/export-jobs/999999", headers=headers)
     assert missing.status_code == 400
     assert missing.json()["code"] == "NOT_FOUND"
     missing_file = await client.get(
-        f"/api/v1/excel-export-jobs/files/{missing_uuid}", headers=other_headers
+        f"/api/v1/procurement/export-jobs/files/{missing_uuid}", headers=other_headers
     )
     assert missing_file.status_code == 400
     assert missing_file.json()["code"] == "EXPORT_FILE_EXPIRED"
@@ -400,7 +400,7 @@ async def test_download_serves_file_even_when_job_row_missing(
     await create_purchase_plan(client, headers, "残留文件电机", code="ASYNC-ORPHAN")
 
     created = await client.post(
-        "/api/v1/purchase-materials/export-results",
+        "/api/v1/procurement/plans/export-results",
         headers=headers,
         json={"columns": ["name"], "name": "残留文件电机"},
     )
@@ -415,7 +415,7 @@ async def test_download_serves_file_even_when_job_row_missing(
         await session.delete(row)
         await session.commit()
 
-    download = await client.get(f"/api/v1/excel-export-jobs/files/{file_uuid}")
+    download = await client.get(f"/api/v1/procurement/export-jobs/files/{file_uuid}")
     assert download.status_code == 200, download.text
     sheet = load_workbook(BytesIO(download.content)).active
     assert sheet["A2"].value == "残留文件电机"
@@ -438,7 +438,7 @@ async def test_export_limit_exceeded_surfaces_as_job_failure(
     assert hooked.status_code == 200, hooked.text
 
     created = await client.post(
-        "/api/v1/purchase-records/export-results",
+        "/api/v1/procurement/records/export-results",
         headers=headers,
         json={"columns": ["material_name"], "name": "超限电机"},
     )

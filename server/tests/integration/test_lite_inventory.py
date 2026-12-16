@@ -63,7 +63,7 @@ async def _submit_import(
     client: AsyncClient, headers: dict[str, str], filename: str, content: bytes
 ):
     return await client.post(
-        "/api/v1/secondary-warehouse/import",
+        "/api/v1/warehouse/lite-inventory/import",
         headers=headers,
         files={"file": (filename, content, "application/octet-stream")},
     )
@@ -72,7 +72,7 @@ async def _submit_import(
 async def _wait_job(client: AsyncClient, headers: dict[str, str], job_id: int) -> dict[str, object]:
     for _ in range(200):
         response = await client.get(
-            f"/api/v1/secondary-warehouse/import-jobs/{job_id}", headers=headers
+            f"/api/v1/warehouse/lite-inventory/import-jobs/{job_id}", headers=headers
         )
         if response.status_code == 200:
             data = response.json()
@@ -108,13 +108,13 @@ async def test_warehouse_import_and_search(client: AsyncClient) -> None:
     assert job["result"]["imported_count"] == 2
 
     listed = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"page_size": 50}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"page_size": 50}
     )
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 2
 
     by_keyword = await client.get(
-        "/api/v1/secondary-warehouse",
+        "/api/v1/warehouse/lite-inventory",
         headers=headers,
         params={"name": "交流接触器"},
     )
@@ -128,7 +128,7 @@ async def test_warehouse_import_and_search(client: AsyncClient) -> None:
     assert item["remark"] == "库存"
 
     no_match = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"name": "不存在"}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"name": "不存在"}
     )
     assert no_match.json()["items"] == []
 
@@ -139,7 +139,7 @@ async def test_import_replaces_existing_rows(client: AsyncClient) -> None:
     await _import_ok(client, headers, build_report([_row("按钮"), _row("接触器")]))
     await _import_ok(client, headers, build_report([_row("替换件")]))
     listed = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"page_size": 50}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"page_size": 50}
     )
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["name"] == "替换件"
@@ -151,7 +151,7 @@ async def test_import_deduplicates_fully_identical_rows(client: AsyncClient) -> 
     dup = _row("按钮")
     await _import_ok(client, headers, build_report([dup, dup, dup, _row("接触器")]))
     listed = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"page_size": 50}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"page_size": 50}
     )
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 2
@@ -214,7 +214,7 @@ async def test_import_permissions(client: AsyncClient) -> None:
     purchase_headers = await auth_headers(client, "purchase")
     content = build_report([_row("按钮")])
 
-    listed = await client.get("/api/v1/secondary-warehouse", headers=readonly_headers)
+    listed = await client.get("/api/v1/warehouse/lite-inventory", headers=readonly_headers)
     assert listed.status_code == 200
 
     readonly_import = await _submit_import(client, readonly_headers, "lite.xlsx", content)
@@ -238,14 +238,14 @@ async def test_import_csv_and_xls(client: AsyncClient) -> None:
     job = await _import_ok(client, headers, build_report_csv([_row("按钮")]), "lite.csv")
     assert job["result"]["imported_count"] == 1
     listed = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"name": "按钮"}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"name": "按钮"}
     )
     assert listed.json()["total"] == 1
 
     job_xls = await _import_ok(client, headers, build_report_xls([_row("接触器")]), "lite.xls")
     assert job_xls["result"]["imported_count"] == 1
     listed = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"name": "接触器"}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"name": "接触器"}
     )
     assert listed.json()["total"] == 1
 
@@ -253,12 +253,12 @@ async def test_import_csv_and_xls(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_last_import(client: AsyncClient) -> None:
     headers = await auth_headers(client, "warehouse")
-    before = await client.get("/api/v1/secondary-warehouse/last-import", headers=headers)
+    before = await client.get("/api/v1/warehouse/lite-inventory/last-import", headers=headers)
     assert before.status_code == 200
     assert before.json()["last_import_at"] is None
 
     await _import_ok(client, headers, build_report([_row("按钮")]))
-    after = await client.get("/api/v1/secondary-warehouse/last-import", headers=headers)
+    after = await client.get("/api/v1/warehouse/lite-inventory/last-import", headers=headers)
     assert after.status_code == 200
     assert after.json()["last_import_at"] is not None
 
@@ -279,7 +279,7 @@ async def test_filter_name_or_and_cross_field_and(client: AsyncClient) -> None:
     )
     # 同一输入框内用 | 分隔多关键词按 OR 匹配：命中两条“交流接触器”。
     by_name_or = await client.get(
-        "/api/v1/secondary-warehouse",
+        "/api/v1/warehouse/lite-inventory",
         headers=headers,
         params={"name": "交流接触器|热继电器"},
     )
@@ -288,7 +288,7 @@ async def test_filter_name_or_and_cross_field_and(client: AsyncClient) -> None:
 
     # 型号框过滤：命中 CJX2-2510 一条。
     by_model = await client.get(
-        "/api/v1/secondary-warehouse", headers=headers, params={"model_spec": "CJX2-2510"}
+        "/api/v1/warehouse/lite-inventory", headers=headers, params={"model_spec": "CJX2-2510"}
     )
     assert by_model.status_code == 200, by_model.text
     assert by_model.json()["total"] == 1
@@ -296,7 +296,7 @@ async def test_filter_name_or_and_cross_field_and(client: AsyncClient) -> None:
 
     # 不同输入框之间按 AND：名称 交流接触器 且 型号 CJX2-1210 → 仅一条。
     by_and = await client.get(
-        "/api/v1/secondary-warehouse",
+        "/api/v1/warehouse/lite-inventory",
         headers=headers,
         params={"name": "交流接触器", "model_spec": "CJX2-1210"},
     )

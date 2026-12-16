@@ -60,13 +60,15 @@ describe('downloadFromUrl', () => {
     const remove = vi.spyOn(HTMLAnchorElement.prototype, 'remove')
 
     downloadFromUrl(
-      '/api/v1/excel-export-jobs/files/0195f1a2-0000-7000-8000-000000000001',
+      '/api/v1/procurement/export-jobs/files/0195f1a2-0000-7000-8000-000000000001',
       '导出.xlsx',
     )
 
     expect(appendChild).toHaveBeenCalledTimes(1)
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement
-    expect(anchor.href).toContain('/excel-export-jobs/files/0195f1a2-0000-7000-8000-000000000001')
+    expect(anchor.href).toContain(
+      '/procurement/export-jobs/files/0195f1a2-0000-7000-8000-000000000001',
+    )
     expect(anchor.download).toBe('导出.xlsx')
     expect(click).toHaveBeenCalledTimes(1)
     expect(remove).toHaveBeenCalledTimes(1)
@@ -77,7 +79,7 @@ describe('downloadFromUrl', () => {
 
   it('omits the download attribute when no filename is given', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    downloadFromUrl('/api/v1/excel-export-jobs/files/0195f1a2-0000-7000-8000-000000000001')
+    downloadFromUrl('/api/v1/procurement/export-jobs/files/0195f1a2-0000-7000-8000-000000000001')
 
     const anchor = click.mock.instances[0] as unknown as HTMLAnchorElement
     expect(anchor.download).toBe('')
@@ -88,7 +90,7 @@ describe('downloadFromUrl', () => {
 describe('exportDownloadUrl', () => {
   it('joins the api base url with the file uuid path', () => {
     expect(exportDownloadUrl('0195f1a2-0000-7000-8000-000000000001')).toBe(
-      '/api/v1/excel-export-jobs/files/0195f1a2-0000-7000-8000-000000000001',
+      '/api/v1/procurement/export-jobs/files/0195f1a2-0000-7000-8000-000000000001',
     )
   })
 })

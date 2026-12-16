@@ -34,12 +34,11 @@ func createUserScriptAuthSession(c *web.Ctx) error {
 // 这样授权页既不需要窗口引用（opener 可能已被浏览器切断），也不会把令牌暴露在网页 JS 里。
 func confirmUserScriptAuthSession(c *web.Ctx) error {
 	p := c.Params()
-	var data schema.UserScriptAuthSessionConfirm
-	p.Body(&data)
+	raw := p.PathStr("session_id", "min=32,max=36")
 	if err := p.Err(); err != nil {
 		return err
 	}
-	if err := userscriptauth.Confirm(c.Std(), data.SessionID, auth.User(c).ID); err != nil {
+	if err := userscriptauth.Confirm(c.Std(), raw, auth.User(c).ID); err != nil {
 		return err
 	}
 	return c.OK(schema.UserScriptAuthSessionConfirmRead{Status: string(userscriptauth.StatusConfirmed)})
@@ -82,7 +81,7 @@ func pollUserScriptAuthSession(c *web.Ctx) error {
 		Status:       string(userscriptauth.StatusConfirmed),
 		AccessToken:  &access,
 		RefreshToken: &refresh,
-		TokenType:    "bearer",
+		TokenType:    "Bearer",
 		User:         &read,
 	})
 }

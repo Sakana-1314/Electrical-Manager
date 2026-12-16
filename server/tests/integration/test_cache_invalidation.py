@@ -10,12 +10,12 @@ from tests.conftest import auth_headers
 async def test_hazard_filter_options_invalidated_after_create(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
     unit = await client.post(
-        "/api/v1/hazard-units",
+        "/api/v1/hazards/units",
         headers=admin,
         json={"name": "电气车间", "person": "李建军"},
     )
     hazard_type = await client.post(
-        "/api/v1/hazard-types",
+        "/api/v1/hazards/types",
         headers=admin,
         json={"major": "电气设备", "minor": "绝缘破损"},
     )

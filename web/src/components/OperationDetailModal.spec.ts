@@ -50,6 +50,7 @@ const material: StockMaterial = {
   unit_name: '个',
   remark: '',
   current_qty: '12',
+  stock_status: 'normal',
   images: [],
   replenishment_policy: null,
   has_operation_records: true,

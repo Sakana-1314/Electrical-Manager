@@ -111,7 +111,7 @@ async def test_operation_does_not_reference_authenticated_user(
     warehouse = await auth_headers(client, "warehouse")
     material_id = await create_stock(client, warehouse, "操作人关联测试")
     response = await client.post(
-        "/api/v1/inventory/inbounds",
+        "/api/v1/warehouse/inventory/inbounds",
         headers=warehouse,
         json={
             "client_request_id": "hidden-operator-id",
@@ -185,21 +185,21 @@ async def test_default_read_permissions_gate_module_reads(client: AsyncClient) -
     headers = await auth_headers(client, "default-reader")
 
     for path in (
-        "/api/v1/secondary-warehouse",
-        "/api/v1/purchase-materials",
-        "/api/v1/material-code-library",
-        "/api/v1/huaxing-inventory",
+        "/api/v1/warehouse/lite-inventory",
+        "/api/v1/procurement/plans",
+        "/api/v1/procurement/material-codes",
+        "/api/v1/warehouse/huaxing-inventory",
     ):
         response = await client.get(path, headers=headers)
         assert response.status_code == 200, (path, response.text)
 
     # 未授予的模块：读取同样 403（标准二级库与精简二级库是两套独立权限位）
     for path in (
-        "/api/v1/stock-materials",
-        "/api/v1/inventory/balances",
+        "/api/v1/warehouse/materials",
+        "/api/v1/warehouse/inventory/balances",
         "/api/v1/hazards",
-        "/api/v1/ledger-items",
-        "/api/v1/work-tasks",
+        "/api/v1/ledger/items",
+        "/api/v1/work/tasks",
     ):
         response = await client.get(path, headers=headers)
         assert response.status_code == 403, (path, response.text)
@@ -207,7 +207,7 @@ async def test_default_read_permissions_gate_module_reads(client: AsyncClient) -
 
     # 默认权限只有 read，写操作仍被拒绝
     denied_write = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={"name": "越权物资", "model_spec": "X", "unit_name": "个", "image_ids": []},
     )

@@ -12,6 +12,7 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/idempotency"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 )
 
 type fakeIdempotencyStore struct {
@@ -117,8 +118,11 @@ func TestIdempotencyCompletesAfterCommit(t *testing.T) {
 	if rec.Code != 201 {
 		t.Fatalf("status = %d", rec.Code)
 	}
-	if store.completeArg == nil || store.completeArg.Status != 201 || !strings.Contains(string(store.completeArg.Body), `"id":5`) {
+	if store.completeArg == nil || store.completeArg.Status != 201 || !store.completeArg.Encrypted {
 		t.Fatalf("complete = %+v", store.completeArg)
+	}
+	if dec := security.DecryptSecret(string(store.completeArg.Body)); dec == nil || !strings.Contains(*dec, `"id":5`) {
+		t.Fatalf("stored body must be encrypted JSON: %v", dec)
 	}
 	if store.abortCalls != 0 {
 		t.Fatalf("abort calls = %d", store.abortCalls)
@@ -139,21 +143,67 @@ func TestIdempotencyAbortsOnError(t *testing.T) {
 	}
 }
 
-func TestIdempotencySkippedWithoutKeyOrForMultipart(t *testing.T) {
+func TestIdempotencyRequiresKeyAndCoversMultipart(t *testing.T) {
 	store := &fakeIdempotencyStore{state: idempotency.StateNew}
 	engine := newIdempotentEngine(store, func(c *Ctx) error { return c.NoContent() })
-	postDemo(engine, `{}`, nil)
+	rec := postDemo(engine, `{}`, nil)
+	if rec.Code != 400 {
+		t.Fatalf("无 Idempotency-Key 应返回 400，实际 %d", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), "IDEMPOTENCY_KEY_REQUIRED") {
+		t.Fatalf("missing key body = %s", rec.Body.String())
+	}
 	if store.beginCalls != 0 {
 		t.Fatalf("无 Idempotency-Key 时不应调用 Begin：%d", store.beginCalls)
+	}
+
+	invalid := postDemo(engine, `{}`, map[string]string{"Idempotency-Key": "bad key"})
+	if invalid.Code != 400 || !strings.Contains(invalid.Body.String(), "IDEMPOTENCY_KEY_INVALID") {
+		t.Fatalf("invalid key = %d %s", invalid.Code, invalid.Body.String())
 	}
 
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/demo", strings.NewReader("--x--"))
 	req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
 	req.Header.Set("Idempotency-Key", "k1")
-	rec := httptest.NewRecorder()
+	rec = httptest.NewRecorder()
 	engine.ServeHTTP(rec, req)
+	if store.beginCalls != 1 {
+		t.Fatalf("multipart 写请求也必须参与幂等：begin=%d", store.beginCalls)
+	}
+}
+
+func TestCanonicalMultipartFingerprintIgnoresBoundary(t *testing.T) {
+	bodyA := "--aaa\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--aaa--\r\n"
+	bodyB := "--bbb\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--bbb--\r\n"
+	a, okA := canonicalMultipartBody("multipart/form-data; boundary=aaa", []byte(bodyA))
+	b, okB := canonicalMultipartBody("multipart/form-data; boundary=bbb", []byte(bodyB))
+	if !okA || !okB || string(a) != string(b) {
+		t.Fatalf("same multipart content with different boundaries must hash equally (%v %v)", okA, okB)
+	}
+	bodyC := "--aaa\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nOTHER\r\n--aaa--\r\n"
+	c, okC := canonicalMultipartBody("multipart/form-data; boundary=aaa", []byte(bodyC))
+	if !okC || string(a) == string(c) {
+		t.Fatal("different file content must change the fingerprint")
+	}
+}
+
+func TestIdempotencyExemptsTestHooksAndMCP(t *testing.T) {
+	store := &fakeIdempotencyStore{state: idempotency.StateNew}
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	SetIdempotencyStore(store)
+	r.POST("/__test__/hook", H(func(c *Ctx) error { return c.OK(map[string]any{"ok": true}) }))
+	r.POST("/api/v1/mcp/", H(func(c *Ctx) error { return c.OK(map[string]any{"ok": true}) }))
+	for _, path := range []string{"/__test__/hook", "/api/v1/mcp/"} {
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{}`))
+		rec := httptest.NewRecorder()
+		r.ServeHTTP(rec, req)
+		if rec.Code != 200 {
+			t.Fatalf("%s should be exempt, got %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
 	if store.beginCalls != 0 {
-		t.Fatalf("multipart 不应调用 Begin：%d", store.beginCalls)
+		t.Fatalf("exempt paths must not call Begin: %d", store.beginCalls)
 	}
 }
 

@@ -1,9 +1,10 @@
-// Package huaxing 是华星库存接口（对应 api/v1/huaxing_inventory.py）。
+// Package huaxing 是华星库存接口（`/warehouse/huaxing-inventory`）。
 package huaxing
 
 import (
 	"net/http"
 
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -14,7 +15,7 @@ import (
 
 // Register 注册本模块路由。
 func Register(r *web.Router) {
-	g := r.Group("/huaxing-inventory")
+	g := r.Group("/warehouse/huaxing-inventory")
 	g.GET("", list, auth.HuaxingReader)
 	g.GET("/filter-options", filterOptions, auth.HuaxingReader)
 	// 导入由 huaxing:write 发起；导入任务状态对导入者与查看者都可见。
@@ -22,12 +23,35 @@ func Register(r *web.Router) {
 	g.POST("/import", importInventory, auth.HuaxingWriter)
 	// 任务轮询需同时放行查看者与导入者。
 	g.GET("/import-jobs/{job_id}", getImportJob, auth.RequireAnyPermission(domain.PermHuaxingRead, domain.PermHuaxingWrite))
+	g.GET("/{id}", detail, auth.HuaxingReader)
+}
+
+// detail 华星库存详情（网页端与小程序详情共用）。
+func detail(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("id")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	it, err := huaxing.GetByID(c.DB, id)
+	if err != nil {
+		return err
+	}
+	if it == nil {
+		return apperr.NotFound("华星库存")
+	}
+	return c.OK(schema.HuaXingInventoryRead{
+		ID: it.ID, FirstInboundDate: it.FirstInboundDate, Warehouse: it.Warehouse, MaterialCode: it.MaterialCode,
+		Name: it.Name, ModelSpec: it.ModelSpec, Quantity: it.Quantity, UnitName: it.UnitName,
+		Purchaser: it.Purchaser, PurchaseDepartment: it.PurchaseDepartment, SubitemNoName: it.SubitemNoName,
+	})
 }
 
 func list(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	params := huaxing.SearchParams{
+		Keyword:            p.QueryStr("keyword", "max=255"),
 		MaterialCode:       p.QueryStr("material_code", "max=64"),
 		Name:               p.QueryStr("name", "max=255"),
 		ModelSpec:          p.QueryStr("model_spec", "max=255"),

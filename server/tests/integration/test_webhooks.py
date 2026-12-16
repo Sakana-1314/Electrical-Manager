@@ -80,7 +80,7 @@ async def test_selected_events_are_enqueued_once_and_delivered_to_both_platforms
         "lines": [{"stock_material_id": material_id, "quantity": "10"}],
     }
     inbound = await client.post(
-        "/api/v1/inventory/inbounds", headers=warehouse_headers, json=inbound_payload
+        "/api/v1/warehouse/inventory/inbounds", headers=warehouse_headers, json=inbound_payload
     )
     assert inbound.status_code == 201, inbound.text
 
@@ -93,16 +93,16 @@ async def test_selected_events_are_enqueued_once_and_delivered_to_both_platforms
         "lines": [{"stock_material_id": material_id, "quantity": "2"}],
     }
     outbound = await client.post(
-        "/api/v1/inventory/outbounds", headers=warehouse_headers, json=outbound_payload
+        "/api/v1/warehouse/inventory/outbounds", headers=warehouse_headers, json=outbound_payload
     )
     replayed = await client.post(
-        "/api/v1/inventory/outbounds", headers=warehouse_headers, json=outbound_payload
+        "/api/v1/warehouse/inventory/outbounds", headers=warehouse_headers, json=outbound_payload
     )
     assert outbound.status_code == replayed.status_code == 201
     assert outbound.json()["id"] == replayed.json()["id"]
 
     updated = await client.patch(
-        f"/api/v1/inventory/operations/{outbound.json()['id']}",
+        f"/api/v1/warehouse/inventory/operations/{outbound.json()['id']}",
         headers=warehouse_headers,
         json={
             "version": outbound.json()["version"],
@@ -120,12 +120,12 @@ async def test_selected_events_are_enqueued_once_and_delivered_to_both_platforms
         "wx-test-primary", "webhook-new-user-openid"
     )
     profile = await client.post(
-        "/api/v1/mini-program/profile",
+        "/api/v1/auth/registration",
         headers={"Authorization": f"Bearer {registration_token}"},
         json={"display_name": "Webhook 用户"},
     )
     replayed_profile = await client.post(
-        "/api/v1/mini-program/profile",
+        "/api/v1/auth/registration",
         headers={"Authorization": f"Bearer {registration_token}"},
         json={"display_name": "重复用户"},
     )

@@ -21,20 +21,27 @@ export interface HuaXingInventoryListQuery extends PagedQueryParams {
 
 export const huaXingInventoryApi = {
   list: (params?: HuaXingInventoryListQuery) =>
-    apiClient.get<Page<HuaXingInventory>>('/huaxing-inventory', { params }).then((r) => r.data),
+    apiClient
+      .get<Page<HuaXingInventory>>('/warehouse/huaxing-inventory', { params })
+      .then((r) => r.data),
   filterOptions: () =>
-    apiClient.get<HuaXingFilterOptions>('/huaxing-inventory/filter-options').then((r) => r.data),
+    apiClient
+      .get<HuaXingFilterOptions>('/warehouse/huaxing-inventory/filter-options')
+      .then((r) => r.data),
   import: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient
-      .post<ExcelImportJob>('/huaxing-inventory/import', formData, {
+      .post<ExcelImportJob>('/warehouse/huaxing-inventory/import', formData, {
         retry: false,
         timeout: 120_000,
       })
       .then((r) => r.data)
   },
   importJob: (jobId: number) =>
-    apiClient.get<ExcelImportJob>(`/huaxing-inventory/import-jobs/${jobId}`).then((r) => r.data),
-  lastImport: () => apiClient.get<LastImport>('/huaxing-inventory/last-import').then((r) => r.data),
+    apiClient
+      .get<ExcelImportJob>(`/warehouse/huaxing-inventory/import-jobs/${jobId}`)
+      .then((r) => r.data),
+  lastImport: () =>
+    apiClient.get<LastImport>('/warehouse/huaxing-inventory/last-import').then((r) => r.data),
 }

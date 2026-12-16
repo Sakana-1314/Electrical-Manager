@@ -54,7 +54,7 @@ async def _submit_import(
     client: AsyncClient, headers: dict[str, str], filename: str, content: bytes
 ):
     return await client.post(
-        "/api/v1/material-code-library/import",
+        "/api/v1/procurement/material-codes/import",
         headers=headers,
         files={"file": (filename, content, "application/octet-stream")},
     )
@@ -64,7 +64,7 @@ async def _wait_job(client: AsyncClient, headers: dict[str, str], job_id: int) -
     """轮询导入任务直到终态（SUCCEEDED/FAILED），容忍后台任务占用连接期间的瞬时失败。"""
     for _ in range(200):
         response = await client.get(
-            f"/api/v1/material-code-library/import-jobs/{job_id}", headers=headers
+            f"/api/v1/procurement/material-codes/import-jobs/{job_id}", headers=headers
         )
         if response.status_code == 200:
             data = response.json()
@@ -102,7 +102,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     }
 
     by_name = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"keyword": "接触器"},
     )
@@ -113,7 +113,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     assert by_name.json()["items"][0]["unit_name"] == "个"
 
     by_model = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"keyword": "4×1.5"},
     )
@@ -121,7 +121,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     assert by_model.json()["items"][0]["material_code"] == "Y002"
 
     by_name_or_model = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"keyword": "接触器|4×1.5"},
     )
@@ -132,7 +132,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     }
 
     by_code = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"keyword": "Y001"},
     )
@@ -143,7 +143,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     assert by_code.json()["items"][0]["unit_name"] == "个"
 
     combined = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"material_code": "Y00", "name": "接触器", "model_spec": "2510"},
     )
@@ -151,7 +151,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     assert [item["material_code"] for item in combined.json()["items"]] == ["Y001"]
 
     combined_or = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={
             "name": "接触器|控制电缆",
@@ -163,7 +163,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     assert [item["material_code"] for item in combined_or.json()["items"]] == ["Y001", "Y002"]
 
     no_combined_match = await client.get(
-        "/api/v1/material-code-library",
+        "/api/v1/procurement/material-codes",
         headers=purchase_headers,
         params={"name": "接触器", "model_spec": "4×1.5"},
     )
@@ -180,7 +180,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
     replacement_job = await _wait_job(client, purchase_headers, replacement.json()["id"])
     assert replacement_job["status"] == "SUCCEEDED", replacement_job
     all_items = await client.get(
-        "/api/v1/material-code-library", headers=purchase_headers, params={"page_size": 200}
+        "/api/v1/procurement/material-codes", headers=purchase_headers, params={"page_size": 200}
     )
     assert all_items.json()["total"] == 1
     assert all_items.json()["items"][0]["material_code"] == "Y999"
@@ -206,7 +206,7 @@ async def test_invalid_import_does_not_delete_existing_codes(client: AsyncClient
     assert bad_job["status"] == "FAILED"
     assert bad_job["error_code"] == "MATERIAL_CODE_IMPORT_DUPLICATE"
 
-    items = await client.get("/api/v1/material-code-library", headers=purchase_headers)
+    items = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     assert items.json()["total"] == 1
     assert items.json()["items"][0]["material_code"] == "Y001"
 
@@ -272,7 +272,7 @@ async def test_material_code_exists_soft_check(client: AsyncClient) -> None:
     assert job["status"] == "SUCCEEDED", job
 
     known = await client.get(
-        "/api/v1/material-code-library/exists",
+        "/api/v1/procurement/material-codes/exists",
         headers=purchase_headers,
         params={"material_code": "Y001"},
     )
@@ -280,7 +280,7 @@ async def test_material_code_exists_soft_check(client: AsyncClient) -> None:
     assert known.json() == {"material_code": "Y001", "exists": True}
 
     unknown = await client.get(
-        "/api/v1/material-code-library/exists",
+        "/api/v1/procurement/material-codes/exists",
         headers=purchase_headers,
         params={"material_code": "Z999"},
     )
@@ -289,7 +289,7 @@ async def test_material_code_exists_soft_check(client: AsyncClient) -> None:
 
     # 软校验不阻断：编码库为空时返回 exists=False 而非报错。
     empty = await client.get(
-        "/api/v1/material-code-library/exists",
+        "/api/v1/procurement/material-codes/exists",
         headers=purchase_headers,
         params={"material_code": "X"},
     )
@@ -315,7 +315,7 @@ async def test_import_csv(client: AsyncClient) -> None:
         "truncated_model_spec_count": 0,
     }
 
-    listed = await client.get("/api/v1/material-code-library", headers=purchase_headers)
+    listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     assert listed.status_code == 200, listed.text
     assert listed.json()["total"] == 1
     assert listed.json()["items"][0]["material_code"] == "C001"
@@ -340,7 +340,7 @@ async def test_import_xls(client: AsyncClient) -> None:
         "truncated_model_spec_count": 0,
     }
 
-    listed = await client.get("/api/v1/material-code-library", headers=purchase_headers)
+    listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     assert listed.status_code == 200, listed.text
     assert listed.json()["items"][0]["material_code"] == "X001"
 
@@ -420,7 +420,7 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
         "truncated_model_spec_count": 1,
     }
 
-    listed = await client.get("/api/v1/material-code-library", headers=purchase_headers)
+    listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     assert listed.status_code == 200, listed.text
     items = {item["material_code"]: item for item in listed.json()["items"]}
     assert set(items) == {"C011-00001", "N004-00012"}
@@ -434,7 +434,7 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
 async def test_keyword_rejects_nul(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     response = await client.get(
-        "/api/v1/material-code-library", headers=headers, params={"keyword": "接触器\x00"}
+        "/api/v1/procurement/material-codes", headers=headers, params={"keyword": "接触器\x00"}
     )
     assert response.status_code == 422, response.text
     assert response.json()["code"] == "VALIDATION_ERROR"

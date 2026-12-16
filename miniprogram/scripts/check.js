@@ -769,7 +769,7 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
 
   const listScript = read('packages/ledger/pages/ledger/ledger.js');
   for (const snippet of [
-    "'/mini-program/ledger-items'",
+    "'/ledger/items'",
     'onSearchChange',
     'loadLedger',
     'onReachBottom',
@@ -792,7 +792,7 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
 
   const detailScript = read('packages/ledger/pages/ledger-detail/ledger-detail.js');
   for (const snippet of [
-    '/mini-program/ledger-items/${id}',
+    '/ledger/items/${id}',
     'invalidLedger',
     'previewImage',
     'retry',

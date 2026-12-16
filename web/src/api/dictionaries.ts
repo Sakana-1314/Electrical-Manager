@@ -13,7 +13,7 @@ import type {
 
 /** 权限位目录：系统管理 + 各功能读写（用户编辑界面的可勾选项） */
 export const permissionApi = {
-  list: () => apiClient.get<PermissionRead[]>('/permissions').then((r) => r.data),
+  list: () => apiClient.get<PermissionRead[]>('/system/permissions').then((r) => r.data),
 }
 
 export interface UserListQuery extends PagedQueryParams {

@@ -23,14 +23,21 @@ Component({
         this.setData({ displayMaterial: null });
         return;
       }
+      const policy = material.replenishment_policy;
+      const minimumQty =
+        material.minimum_qty !== undefined && material.minimum_qty !== null
+          ? material.minimum_qty
+          : policy && policy.enabled
+            ? policy.minimum_qty
+            : null;
       this.setData({
         displayMaterial: {
           ...decorateStock(material),
           minimum_stock_label:
-            material.minimum_qty === null || material.minimum_qty === undefined
+            minimumQty === null
               ? ''
               : t('minimumStock', {
-                  quantity: material.minimum_qty,
+                  quantity: minimumQty,
                   unit: material.unit_name,
                 }),
         },

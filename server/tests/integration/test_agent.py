@@ -120,7 +120,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
     await _point_llm_at_stub(client, stub.base_url)
     try:
         purchase_headers = await auth_headers(client, "purchase")
-        agents = await client.get("/api/v1/agents", headers=purchase_headers)
+        agents = await client.get("/api/v1/agent/builtin-agents", headers=purchase_headers)
         assert agents.status_code == 200, agents.text
         payload = agents.json()
         assert payload["llm_configured"] is True
@@ -129,7 +129,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert assistant["tool_count"] == 11
 
         created_plan = await client.post(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers=purchase_headers,
             json={
                 "name": "SSE 测试物资",
@@ -142,18 +142,19 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert created_plan.status_code == 201, created_plan.text
 
         conversation = await client.post(
-            "/api/v1/agent-conversations",
+            "/api/v1/agent/conversations",
             headers=purchase_headers,
             json={"agent_id": "purchase-assistant"},
         )
         assert conversation.status_code == 201, conversation.text
         conversation_id = conversation.json()["id"]
 
-        client_message_id = f"turn-{uuid.uuid4().hex}"
+        turn_key = f"turn-{uuid.uuid4().hex}"
+        stream_headers = {**purchase_headers, "Idempotency-Key": turn_key}
         message = await client.post(
-            f"/api/v1/agent-conversations/{conversation_id}/messages?project_id=1",
-            headers=purchase_headers,
-            json={"content": "查询 SSE 测试物资的申购计划", "client_message_id": client_message_id},
+            f"/api/v1/agent/conversations/{conversation_id}/messages?project_id=1",
+            headers=stream_headers,
+            json={"content": "查询 SSE 测试物资的申购计划"},
         )
         assert message.status_code == 200, message.text
         assert message.headers["content-type"].startswith("text/event-stream")
@@ -174,7 +175,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert any(msg.get("role") == "tool" and "items" in msg.get("content", "") for msg in second_messages)
 
         detail = await client.get(
-            f"/api/v1/agent-conversations/{conversation_id}", headers=purchase_headers
+            f"/api/v1/agent/conversations/{conversation_id}", headers=purchase_headers
         )
         assert detail.status_code == 200, detail.text
         data = detail.json()
@@ -186,11 +187,11 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert answer["tool_trace"][0]["status"] == "done"
         assert answer["error_message"] is None
 
-        # 同一 client_message_id 重放：不再请求模型，直接回放已保存结果。
+        # 同一 Idempotency-Key 重放：不再请求模型，直接回放已保存结果。
         replay = await client.post(
-            f"/api/v1/agent-conversations/{conversation_id}/messages?project_id=1",
-            headers=purchase_headers,
-            json={"content": "查询 SSE 测试物资的申购计划", "client_message_id": client_message_id},
+            f"/api/v1/agent/conversations/{conversation_id}/messages?project_id=1",
+            headers=stream_headers,
+            json={"content": "查询 SSE 测试物资的申购计划"},
         )
         assert replay.status_code == 200, replay.text
         assert len(stub.requests) == 2
@@ -200,21 +201,21 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         # 其它用户看不到这个会话。
         readonly_headers = await auth_headers(client, "readonly")
         hidden = await client.get(
-            f"/api/v1/agent-conversations/{conversation_id}", headers=readonly_headers
+            f"/api/v1/agent/conversations/{conversation_id}", headers=readonly_headers
         )
         assert hidden.status_code == 400
         assert hidden.json()["code"] == "NOT_FOUND"
 
-        listed = await client.get("/api/v1/agent-conversations", headers=purchase_headers)
+        listed = await client.get("/api/v1/agent/conversations", headers=purchase_headers)
         assert listed.status_code == 200
         assert listed.json()["total"] == 1
 
         deleted = await client.delete(
-            f"/api/v1/agent-conversations/{conversation_id}", headers=purchase_headers
+            f"/api/v1/agent/conversations/{conversation_id}", headers=purchase_headers
         )
         assert deleted.status_code == 204
         missing = await client.get(
-            f"/api/v1/agent-conversations/{conversation_id}", headers=purchase_headers
+            f"/api/v1/agent/conversations/{conversation_id}", headers=purchase_headers
         )
         assert missing.status_code == 400
         assert missing.json()["code"] == "NOT_FOUND"
@@ -226,11 +227,11 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
 async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None:
     await _point_llm_at_stub(client, "")
     purchase_headers = await auth_headers(client, "purchase")
-    agents = await client.get("/api/v1/agents", headers=purchase_headers)
+    agents = await client.get("/api/v1/agent/builtin-agents", headers=purchase_headers)
     assert agents.status_code == 200
     assert agents.json()["llm_configured"] is False
     created = await client.post(
-        "/api/v1/agent-conversations",
+        "/api/v1/agent/conversations",
         headers=purchase_headers,
         json={"agent_id": "purchase-assistant"},
     )

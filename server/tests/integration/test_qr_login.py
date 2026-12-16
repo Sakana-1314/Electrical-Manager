@@ -88,10 +88,8 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
 
         async with api_client() as confirm_client:
             confirmed = await confirm_client.post(
-                "/api/v1/mini-program/qr-login/confirm",
-                headers=headers,
-                params={"project_id": 1},
-                json={"session_id": session_id.replace("-", "")},
+                f"/api/v1/auth/qr-sessions/{session_id.replace('-', '')}/confirm",
+                headers={**headers, "Idempotency-Key": "qr-confirm-test-1"},
             )
         assert confirmed.status_code == 200, confirmed.text
         assert confirmed.json() == {"status": "confirmed"}
@@ -99,7 +97,7 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
         event, body = await next_sse_event(lines)
     assert event == "confirmed"
     assert body["status"] == "confirmed"
-    assert body["token_type"] == "bearer"
+    assert body["token_type"] == "Bearer"
     assert body["refresh_token"]
     assert body["user"]["display_name"] == "扫码登录用户"
     assert body["user"]["permissions"]
@@ -138,9 +136,8 @@ async def test_qr_login_conflict_and_unknown_session(client: AsyncClient) -> Non
     assert body["status"] == "expired"
 
     expired_confirm = await client.post(
-        "/api/v1/mini-program/qr-login/confirm",
+        "/api/v1/auth/qr-sessions/0198f3a72c0070008000000000000001/confirm",
         headers=await mini_headers("冲突用户一"),
-        json={"session_id": "0198f3a72c0070008000000000000001"},
     )
     assert expired_confirm.status_code == 400
     assert expired_confirm.json()["code"] == "QR_SESSION_EXPIRED"
@@ -152,15 +149,13 @@ async def test_qr_login_conflict_and_unknown_session(client: AsyncClient) -> Non
     second = await mini_headers("冲突用户二")
     assert (
         await client.post(
-            "/api/v1/mini-program/qr-login/confirm",
+            f"/api/v1/auth/qr-sessions/{session_id}/confirm",
             headers=first,
-            json={"session_id": session_id},
         )
     ).status_code == 200
     conflict = await client.post(
-        "/api/v1/mini-program/qr-login/confirm",
+        f"/api/v1/auth/qr-sessions/{session_id}/confirm",
         headers=second,
-        json={"session_id": session_id},
     )
     assert conflict.status_code == 409
     assert conflict.json()["code"] == "QR_SESSION_CONFLICT"

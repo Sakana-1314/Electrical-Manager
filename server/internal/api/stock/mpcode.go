@@ -19,7 +19,7 @@ var generateUnlimitedMaterialCode = func(s *db.Session, materialUUID, env, appID
 	return miniprogram.GenerateUnlimitedMaterialCode(s.Ctx(), materialUUID, env, appID)
 }
 
-// materialMiniProgramCode GET /stock-materials/mini-program-codes/{material_uuid}?env=&appid=
+// materialMiniProgramCode GET /warehouse/materials/mini-program-codes/{material_uuid}?env=&appid=
 func materialMiniProgramCode(c *web.Ctx) error {
 	p := c.Params()
 	materialUUID := schema.PathUUID(p, "material_uuid", c.Param("material_uuid"))
@@ -47,7 +47,7 @@ func materialMiniProgramCode(c *web.Ctx) error {
 	})
 }
 
-// materialMiniProgramCodeRedirect GET /stock-materials/{material_id}/mini-program-code → 307 到带 env / appid 的码地址。
+// materialMiniProgramCodeRedirect GET /warehouse/materials/{material_id}/mini-program-code → 307 到带 env / appid 的码地址。
 func materialMiniProgramCodeRedirect(c *web.Ctx) error {
 	p := c.Params()
 	id := p.PathInt("material_id")
@@ -65,10 +65,10 @@ func materialMiniProgramCodeRedirect(c *web.Ctx) error {
 	}
 	path := c.Request.URL.Path
 	prefix := path
-	if i := strings.LastIndex(path, "/stock-materials/"); i >= 0 {
+	if i := strings.LastIndex(path, "/warehouse/materials/"); i >= 0 {
 		prefix = path[:i]
 	}
-	target := prefix + "/stock-materials/mini-program-codes/" + item.UUID
+	target := prefix + "/warehouse/materials/mini-program-codes/" + item.UUID
 	query := "env=" + url.QueryEscape(env) + "&appid=" + url.QueryEscape(appID)
 	return c.Redirect(307, target+"?"+query, map[string]string{"Cache-Control": "no-store"})
 }

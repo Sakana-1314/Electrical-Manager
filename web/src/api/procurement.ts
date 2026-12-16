@@ -74,11 +74,11 @@ export interface MaterialCodeLibraryListQuery extends PagedQueryParams {
 export const procurementApi = {
   materialCodes: (params?: MaterialCodeLibraryListQuery) =>
     apiClient
-      .get<Page<MaterialCodeLibrary>>('/material-code-library', { params })
+      .get<Page<MaterialCodeLibrary>>('/procurement/material-codes', { params })
       .then((r) => r.data),
   materialCodeExists: (materialCode: string) =>
     apiClient
-      .get<MaterialCodeExists>(`/material-code-library/exists`, {
+      .get<MaterialCodeExists>(`/procurement/material-codes/exists`, {
         params: { material_code: materialCode },
       })
       .then((r) => r.data),
@@ -87,7 +87,7 @@ export const procurementApi = {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient
-      .post<ExcelImportJob>('/material-code-library/import', formData, {
+      .post<ExcelImportJob>('/procurement/material-codes/import', formData, {
         params: { table },
         retry: false,
         timeout: 120_000,
@@ -96,33 +96,35 @@ export const procurementApi = {
   },
   materialCodeImportJob: (jobId: number, table: MaterialCodeImportTable = 'material') =>
     apiClient
-      .get<ExcelImportJob>(`/material-code-library/import-jobs/${jobId}`, { params: { table } })
+      .get<ExcelImportJob>(`/procurement/material-codes/import-jobs/${jobId}`, {
+        params: { table },
+      })
       .then((r) => r.data),
   materialCodeLastImport: (table: MaterialCodeImportTable = 'material') =>
     apiClient
-      .get<LastImport>('/material-code-library/last-import', { params: { table } })
+      .get<LastImport>('/procurement/material-codes/last-import', { params: { table } })
       .then((r) => r.data),
   materials: (params?: PurchaseMaterialListQuery) =>
-    apiClient.get<Page<PurchaseMaterial>>('/purchase-materials', { params }).then((r) => r.data),
+    apiClient.get<Page<PurchaseMaterial>>('/procurement/plans', { params }).then((r) => r.data),
   materialFilterOptions: () =>
-    apiClient.get<PurchaseFilterOptions>('/purchase-materials/filter-options').then((r) => r.data),
+    apiClient.get<PurchaseFilterOptions>('/procurement/plans/filter-options').then((r) => r.data),
   material: (id: number) =>
-    apiClient.get<PurchaseMaterial>(`/purchase-materials/${id}`).then((r) => r.data),
+    apiClient.get<PurchaseMaterial>(`/procurement/plans/${id}`).then((r) => r.data),
   createMaterial: (payload: PurchaseMaterialWrite, config?: AxiosRequestConfig) =>
-    apiClient.post<PurchaseMaterial>('/purchase-materials', payload, config).then((r) => r.data),
+    apiClient.post<PurchaseMaterial>('/procurement/plans', payload, config).then((r) => r.data),
   updateMaterial: (id: number, payload: PurchaseMaterialWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<PurchaseMaterial>(`/purchase-materials/${id}`, payload, config)
+      .patch<PurchaseMaterial>(`/procurement/plans/${id}`, payload, config)
       .then((r) => r.data),
   batchUpdateMaterials: (payload: PurchaseMaterialBatchUpdate, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<PurchaseMaterial[]>('/purchase-materials/batch', payload, config)
+      .patch<PurchaseMaterial[]>('/procurement/plans/batch', payload, config)
       .then((r) => r.data),
   deleteMaterial: (id: number, version: number) =>
-    apiClient.delete(`/purchase-materials/${id}`, { headers: { 'If-Match': String(version) } }),
+    apiClient.delete(`/procurement/plans/${id}`, { headers: { 'If-Match': String(version) } }),
   movePlanToRecord: (id: number, payload: MovePurchasePlansWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .post<PurchaseRecord>(`/purchase-materials/${id}/move-to-record`, payload, config)
+      .post<PurchaseRecord>(`/procurement/plans/${id}/move-to-record`, payload, config)
       .then((r) => r.data),
   batchMovePlansToRecord: (
     materialIds: number[],
@@ -131,7 +133,7 @@ export const procurementApi = {
   ) =>
     apiClient
       .post<PurchaseRecord[]>(
-        '/purchase-materials/batch-move-to-record',
+        '/procurement/plans/batch-move-to-record',
         {
           ...payload,
           material_ids: materialIds,
@@ -142,7 +144,7 @@ export const procurementApi = {
   exportPurchaseApplication: (materialIds: number[]) =>
     apiClient
       .post<Blob>(
-        '/purchase-materials/export-purchase-application',
+        '/procurement/plans/export-purchase-application',
         { material_ids: materialIds },
         { responseType: 'blob' },
       )
@@ -150,48 +152,50 @@ export const procurementApi = {
   /** 申购审批表导出（嵌入原图，文件可能很大）：202 秒回任务，前端轮询后下载。 */
   exportPurchaseApproval: (materialIds: number[]) =>
     apiClient
-      .post<ExcelExportJob>('/purchase-materials/export-purchase-approval', {
+      .post<ExcelExportJob>('/procurement/plans/export-purchase-approval', {
         material_ids: materialIds,
       })
       .then((r) => r.data),
   exportMaterialResults: (payload: PurchasePlanResultExportRequest) =>
     apiClient
-      .post<ExcelExportJob>('/purchase-materials/export-results', payload)
+      .post<ExcelExportJob>('/procurement/plans/export-results', payload)
       .then((r) => r.data),
   exportUncodedMaterials: (params?: UncodedMaterialListQuery) =>
     apiClient
-      .get<Blob>('/purchase-materials/export-uncoded', { params, responseType: 'blob' })
+      .get<Blob>('/procurement/plans/export-uncoded', { params, responseType: 'blob' })
       .then((r) => r.data),
   uncodedMaterials: (params?: UncodedMaterialListQuery) =>
     apiClient
-      .get<Page<PurchaseMaterial>>('/purchase-materials', { params: { ...params, coded: false } })
+      .get<Page<PurchaseMaterial>>('/procurement/plans', { params: { ...params, coded: false } })
       .then((r) => r.data),
   records: (params?: PurchaseRecordListQuery) =>
-    apiClient.get<Page<PurchaseRecord>>('/purchase-records', { params }).then((r) => r.data),
+    apiClient.get<Page<PurchaseRecord>>('/procurement/records', { params }).then((r) => r.data),
   batchUpdateRecords: (payload: PurchaseRecordBatchUpdate, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<PurchaseRecord[]>('/purchase-records/batch', payload, config)
+      .patch<PurchaseRecord[]>('/procurement/records/batch', payload, config)
       .then((r) => r.data),
   recordFilterOptions: () =>
     apiClient
-      .get<PurchaseRecordFilterOptions>('/purchase-records/filter-options')
+      .get<PurchaseRecordFilterOptions>('/procurement/records/filter-options')
       .then((r) => r.data),
   exportRecordResults: (payload: PurchaseRecordResultExportRequest) =>
-    apiClient.post<ExcelExportJob>('/purchase-records/export-results', payload).then((r) => r.data),
+    apiClient
+      .post<ExcelExportJob>('/procurement/records/export-results', payload)
+      .then((r) => r.data),
   /** 异步导出任务状态轮询 */
   excelExportJob: (jobId: number) =>
-    apiClient.get<ExcelExportJob>(`/excel-export-jobs/${jobId}`).then((r) => r.data),
+    apiClient.get<ExcelExportJob>(`/procurement/export-jobs/${jobId}`).then((r) => r.data),
   record: (lineId: number) =>
-    apiClient.get<PurchaseRecord>(`/purchase-records/${lineId}`).then((r) => r.data),
+    apiClient.get<PurchaseRecord>(`/procurement/records/${lineId}`).then((r) => r.data),
   restoreRecordToPlan: (lineId: number, version: number, config?: AxiosRequestConfig) =>
     apiClient
-      .post<PurchaseMaterial>(`/purchase-records/${lineId}/restore-to-plan`, null, {
+      .post<PurchaseMaterial>(`/procurement/records/${lineId}/restore-to-plan`, null, {
         ...config,
         headers: { ...config?.headers, 'If-Match': String(version) },
       })
       .then((r) => r.data),
   updateRecord: (lineId: number, payload: PurchaseRecordWrite, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<PurchaseRecord>(`/purchase-records/${lineId}`, payload, config)
+      .patch<PurchaseRecord>(`/procurement/records/${lineId}`, payload, config)
       .then((r) => r.data),
 }

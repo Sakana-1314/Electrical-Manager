@@ -105,7 +105,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 创建扫码登录会话 */
-        post: operations["create_qr_login_session_api_v1_auth_qr_sessions_post"];
+        post: operations["create_qr_session_api_v1_auth_qr_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -209,7 +209,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/system-settings/advanced-settings": {
+    "/api/v1/system/settings/advanced": {
         parameters: {
             query?: never;
             header?: never;
@@ -217,9 +217,9 @@ export interface paths {
             cookie?: never;
         };
         /** 高级设置（开关 + 默认用户权限） */
-        get: operations["get_advanced_settings_api_v1_system_settings_advanced_settings_get"];
+        get: operations["get_advanced_settings_api_v1_system_settings_advanced_get"];
         /** 保存高级设置 */
-        put: operations["update_advanced_settings_api_v1_system_settings_advanced_settings_put"];
+        put: operations["update_advanced_settings_api_v1_system_settings_advanced_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -227,7 +227,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent-tools": {
+    "/api/v1/agent/tools": {
         parameters: {
             query?: never;
             header?: never;
@@ -247,7 +247,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent-tools/{tool_name}": {
+    "/api/v1/agent/tools/{tool_name}": {
         parameters: {
             query?: never;
             header?: never;
@@ -267,7 +267,7 @@ export interface paths {
         patch: operations["update_agent_tool_api_v1_agent_tools__tool_name__patch"];
         trace?: never;
     };
-    "/api/v1/agents": {
+    "/api/v1/agent/builtin-agents": {
         parameters: {
             query?: never;
             header?: never;
@@ -278,7 +278,7 @@ export interface paths {
          * 内置智能体列表
          * @description 列出内置智能体、当前账号是否可用、可用工具数量与模型接口配置状态。
          */
-        get: operations["list_agents_api_v1_agents_get"];
+        get: operations["list_agents_api_v1_agent_builtin_agents_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -287,7 +287,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent-conversations": {
+    "/api/v1/agent/conversations": {
         parameters: {
             query?: never;
             header?: never;
@@ -311,7 +311,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent-conversations/{conversation_id}": {
+    "/api/v1/agent/conversations/{conversation_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -335,7 +335,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent-conversations/{conversation_id}/messages": {
+    "/api/v1/agent/conversations/{conversation_id}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -346,7 +346,7 @@ export interface paths {
         put?: never;
         /**
          * 发送消息（流式 SSE）
-         * @description 向会话发送一条用户消息，并以 SSE 流式返回模型回复与工具调用事件。`project_id` 必填，作为申购类工具的当前项目上下文；`client_message_id` 作为本轮消息的幂等键，同一键仍在生成中返回 409 REQUEST_IN_PROGRESS。流式响应开始前的校验 / 认证 / 权限 / 冲突 / 模型未配置错误仍以 JSON 返回。
+         * @description 向会话发送一条用户消息，并以 SSE 流式返回模型回复与工具调用事件。`project_id` 必填，作为申购类工具的当前项目上下文；`Idempotency-Key` 请求头（1-64 位）作为本轮消息的幂等键，同一键仍在生成中返回 409 REQUEST_IN_PROGRESS，已完成重放已保存的事件。流式响应开始前的校验 / 认证 / 权限 / 冲突 / 模型未配置错误仍以 JSON 返回。
          */
         post: operations["stream_message_api_v1_agent_conversations__conversation_id__messages_post"];
         delete?: never;
@@ -355,7 +355,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stock-materials": {
+    "/api/v1/warehouse/materials": {
         parameters: {
             query?: never;
             header?: never;
@@ -363,17 +363,17 @@ export interface paths {
             cookie?: never;
         };
         /** 物资列表 */
-        get: operations["list_materials_api_v1_stock_materials_get"];
+        get: operations["list_materials_api_v1_warehouse_materials_get"];
         put?: never;
         /** 新增物资 */
-        post: operations["create_material_api_v1_stock_materials_post"];
+        post: operations["create_material_api_v1_warehouse_materials_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stock-materials/{material_id}": {
+    "/api/v1/warehouse/materials/{material_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -381,18 +381,18 @@ export interface paths {
             cookie?: never;
         };
         /** 物资详情 */
-        get: operations["material_detail_api_v1_stock_materials__material_id__get"];
+        get: operations["material_detail_api_v1_warehouse_materials__material_id__get"];
         put?: never;
         post?: never;
         /** 删除物资 */
-        delete: operations["delete_material_api_v1_stock_materials__material_id__delete"];
+        delete: operations["delete_material_api_v1_warehouse_materials__material_id__delete"];
         options?: never;
         head?: never;
         /** 编辑物资 */
-        patch: operations["update_material_api_v1_stock_materials__material_id__patch"];
+        patch: operations["update_material_api_v1_warehouse_materials__material_id__patch"];
         trace?: never;
     };
-    "/api/v1/stock-materials/mini-program-codes/{material_uuid}": {
+    "/api/v1/warehouse/materials/mini-program-codes/{material_uuid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -400,7 +400,7 @@ export interface paths {
             cookie?: never;
         };
         /** 生成小程序码 */
-        get: operations["material_mini_program_code_api_v1_stock_materials_mini_program_codes__material_uuid__get"];
+        get: operations["material_mini_program_code_api_v1_warehouse_materials_mini_program_codes__material_uuid__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -409,7 +409,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stock-materials/{material_id}/mini-program-code": {
+    "/api/v1/warehouse/materials/{material_id}/mini-program-code": {
         parameters: {
             query?: never;
             header?: never;
@@ -417,7 +417,7 @@ export interface paths {
             cookie?: never;
         };
         /** 小程序码跳转 */
-        get: operations["material_mini_program_code_redirect_api_v1_stock_materials__material_id__mini_program_code_get"];
+        get: operations["material_mini_program_code_redirect_api_v1_warehouse_materials__material_id__mini_program_code_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -426,7 +426,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/stock-materials/{material_id}/replenishment-policy": {
+    "/api/v1/warehouse/materials/{material_id}/replenishment-policy": {
         parameters: {
             query?: never;
             header?: never;
@@ -435,7 +435,7 @@ export interface paths {
         };
         get?: never;
         /** 保存补库策略 */
-        put: operations["save_policy_api_v1_stock_materials__material_id__replenishment_policy_put"];
+        put: operations["save_policy_api_v1_warehouse_materials__material_id__replenishment_policy_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -443,7 +443,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/balances": {
+    "/api/v1/warehouse/inventory/balances": {
         parameters: {
             query?: never;
             header?: never;
@@ -451,7 +451,7 @@ export interface paths {
             cookie?: never;
         };
         /** 库存余额列表 */
-        get: operations["balances_api_v1_inventory_balances_get"];
+        get: operations["balances_api_v1_warehouse_inventory_balances_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -460,7 +460,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/low-stock": {
+    "/api/v1/warehouse/inventory/low-stock": {
         parameters: {
             query?: never;
             header?: never;
@@ -468,7 +468,7 @@ export interface paths {
             cookie?: never;
         };
         /** 低库存列表 */
-        get: operations["low_stock_api_v1_inventory_low_stock_get"];
+        get: operations["low_stock_api_v1_warehouse_inventory_low_stock_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -477,7 +477,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/balances/{material_id}": {
+    "/api/v1/warehouse/inventory/balances/{material_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -485,7 +485,7 @@ export interface paths {
             cookie?: never;
         };
         /** 库存余额详情 */
-        get: operations["balance_detail_api_v1_inventory_balances__material_id__get"];
+        get: operations["balance_detail_api_v1_warehouse_inventory_balances__material_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -494,7 +494,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/inbounds": {
+    "/api/v1/warehouse/inventory/inbounds": {
         parameters: {
             query?: never;
             header?: never;
@@ -504,14 +504,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 新增入库 */
-        post: operations["inbound_api_v1_inventory_inbounds_post"];
+        post: operations["inbound_api_v1_warehouse_inventory_inbounds_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/outbounds": {
+    "/api/v1/warehouse/inventory/outbounds": {
         parameters: {
             query?: never;
             header?: never;
@@ -521,14 +521,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 新增出库 */
-        post: operations["outbound_api_v1_inventory_outbounds_post"];
+        post: operations["outbound_api_v1_warehouse_inventory_outbounds_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/operations": {
+    "/api/v1/warehouse/inventory/operations": {
         parameters: {
             query?: never;
             header?: never;
@@ -536,7 +536,7 @@ export interface paths {
             cookie?: never;
         };
         /** 流水列表 */
-        get: operations["operations_api_v1_inventory_operations_get"];
+        get: operations["operations_api_v1_warehouse_inventory_operations_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -545,7 +545,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/inventory/operations/{operation_id}": {
+    "/api/v1/warehouse/inventory/operations/{operation_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -553,17 +553,17 @@ export interface paths {
             cookie?: never;
         };
         /** 流水详情 */
-        get: operations["operation_detail_api_v1_inventory_operations__operation_id__get"];
+        get: operations["operation_detail_api_v1_warehouse_inventory_operations__operation_id__get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /** 修改流水 */
-        patch: operations["edit_operation_api_v1_inventory_operations__operation_id__patch"];
+        patch: operations["edit_operation_api_v1_warehouse_inventory_operations__operation_id__patch"];
         trace?: never;
     };
-    "/api/v1/inventory/operations/{operation_id}/reverse": {
+    "/api/v1/warehouse/inventory/operations/{operation_id}/reverse": {
         parameters: {
             query?: never;
             header?: never;
@@ -573,7 +573,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 冲销流水 */
-        post: operations["reverse_operation_api_v1_inventory_operations__operation_id__reverse_post"];
+        post: operations["reverse_operation_api_v1_warehouse_inventory_operations__operation_id__reverse_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -597,7 +597,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/material-code-library": {
+    "/api/v1/procurement/material-codes": {
         parameters: {
             query?: never;
             header?: never;
@@ -605,7 +605,7 @@ export interface paths {
             cookie?: never;
         };
         /** 物料编码列表 */
-        get: operations["list_material_codes_api_v1_material_code_library_get"];
+        get: operations["list_material_codes_api_v1_procurement_material_codes_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -614,7 +614,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/material-code-library/last-import": {
+    "/api/v1/procurement/material-codes/last-import": {
         parameters: {
             query?: never;
             header?: never;
@@ -622,7 +622,7 @@ export interface paths {
             cookie?: never;
         };
         /** 上次导入 */
-        get: operations["last_import_api_v1_material_code_library_last_import_get"];
+        get: operations["last_import_api_v1_procurement_material_codes_last_import_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -631,7 +631,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/material-code-library/exists": {
+    "/api/v1/procurement/material-codes/exists": {
         parameters: {
             query?: never;
             header?: never;
@@ -642,7 +642,7 @@ export interface paths {
          * 编码是否存在
          * @description 软校验：编码是否已收录于物料编码库（不阻断业务，仅提示）。
          */
-        get: operations["material_code_exists_api_v1_material_code_library_exists_get"];
+        get: operations["material_code_exists_api_v1_procurement_material_codes_exists_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -651,7 +651,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/material-code-library/import": {
+    "/api/v1/procurement/material-codes/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -664,14 +664,14 @@ export interface paths {
          * 导入物料编码或物料价格
          * @description 按 `table` 分流：物料表整表替换物料编码库，价格表整表替换物料价格。
          */
-        post: operations["import_material_codes_api_v1_material_code_library_import_post"];
+        post: operations["import_material_codes_api_v1_procurement_material_codes_import_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/material-code-library/import-jobs/{job_id}": {
+    "/api/v1/procurement/material-codes/import-jobs/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -679,7 +679,7 @@ export interface paths {
             cookie?: never;
         };
         /** 导入进度 */
-        get: operations["get_import_job_api_v1_material_code_library_import_jobs__job_id__get"];
+        get: operations["get_import_job_api_v1_procurement_material_codes_import_jobs__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -724,7 +724,7 @@ export interface paths {
         patch: operations["update_memo_api_v1_memos__memo_id__patch"];
         trace?: never;
     };
-    "/api/v1/huaxing-inventory": {
+    "/api/v1/warehouse/huaxing-inventory": {
         parameters: {
             query?: never;
             header?: never;
@@ -733,9 +733,9 @@ export interface paths {
         };
         /**
          * 华星库存列表
-         * @description 华星总库存列表查询（文本字段内多关键词按 | 分隔做 OR；申购部门/申购人为精确多值筛选；date_from/date_to 按首次入库日期闭区间）。
+         * @description 华星总库存列表查询（keyword 同时匹配货品编码 / 名称 / 型号 / 申购人；文本字段内多关键词按 | 分隔做 OR；申购部门/申购人为精确多值筛选；date_from/date_to 按首次入库日期闭区间）。
          */
-        get: operations["list_huaxing_inventory_api_v1_huaxing_inventory_get"];
+        get: operations["list_huaxing_inventory_api_v1_warehouse_huaxing_inventory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -744,7 +744,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/huaxing-inventory/filter-options": {
+    "/api/v1/warehouse/huaxing-inventory/filter-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -755,7 +755,7 @@ export interface paths {
          * 筛选选项
          * @description 华星库存筛选下拉选项（申购部门/申购人 distinct 值）。
          */
-        get: operations["filter_options_api_v1_huaxing_inventory_filter_options_get"];
+        get: operations["filter_options_api_v1_warehouse_huaxing_inventory_filter_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -764,7 +764,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/huaxing-inventory/last-import": {
+    "/api/v1/warehouse/huaxing-inventory/last-import": {
         parameters: {
             query?: never;
             header?: never;
@@ -772,7 +772,7 @@ export interface paths {
             cookie?: never;
         };
         /** 上次导入 */
-        get: operations["last_import_api_v1_huaxing_inventory_last_import_get"];
+        get: operations["last_import_api_v1_warehouse_huaxing_inventory_last_import_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -781,7 +781,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/huaxing-inventory/import": {
+    "/api/v1/warehouse/huaxing-inventory/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -791,14 +791,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 导入华星库存 */
-        post: operations["import_huaxing_inventory_api_v1_huaxing_inventory_import_post"];
+        post: operations["import_huaxing_inventory_api_v1_warehouse_huaxing_inventory_import_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/huaxing-inventory/import-jobs/{job_id}": {
+    "/api/v1/warehouse/huaxing-inventory/import-jobs/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -806,7 +806,7 @@ export interface paths {
             cookie?: never;
         };
         /** 导入进度 */
-        get: operations["get_import_job_api_v1_huaxing_inventory_import_jobs__job_id__get"];
+        get: operations["get_import_job_api_v1_warehouse_huaxing_inventory_import_jobs__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -815,7 +815,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secondary-warehouse": {
+    "/api/v1/warehouse/lite-inventory": {
         parameters: {
             query?: never;
             header?: never;
@@ -826,7 +826,7 @@ export interface paths {
          * 二级库 Lite 列表
          * @description 二级库 Lite 列表查询（物资名称/型号独立筛选，各字段内多关键词按 | 分隔做 OR 匹配）。
          */
-        get: operations["list_lite_inventory_api_v1_secondary_warehouse_get"];
+        get: operations["list_lite_inventory_api_v1_warehouse_lite_inventory_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -835,7 +835,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secondary-warehouse/last-import": {
+    "/api/v1/warehouse/lite-inventory/last-import": {
         parameters: {
             query?: never;
             header?: never;
@@ -843,7 +843,7 @@ export interface paths {
             cookie?: never;
         };
         /** 上次导入 */
-        get: operations["last_import_api_v1_secondary_warehouse_last_import_get"];
+        get: operations["last_import_api_v1_warehouse_lite_inventory_last_import_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -852,7 +852,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secondary-warehouse/import": {
+    "/api/v1/warehouse/lite-inventory/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -862,14 +862,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 导入二级库 Lite */
-        post: operations["import_lite_inventory_api_v1_secondary_warehouse_import_post"];
+        post: operations["import_lite_inventory_api_v1_warehouse_lite_inventory_import_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/secondary-warehouse/import-jobs/{job_id}": {
+    "/api/v1/warehouse/lite-inventory/import-jobs/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -877,7 +877,7 @@ export interface paths {
             cookie?: never;
         };
         /** 导入进度 */
-        get: operations["get_import_job_api_v1_secondary_warehouse_import_jobs__job_id__get"];
+        get: operations["get_import_job_api_v1_warehouse_lite_inventory_import_jobs__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -886,7 +886,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/permissions": {
+    "/api/v1/system/permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -894,7 +894,7 @@ export interface paths {
             cookie?: never;
         };
         /** 权限位目录（系统管理 + 各功能读写） */
-        get: operations["permissions_api_v1_permissions_get"];
+        get: operations["permissions_api_v1_system_permissions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -903,790 +903,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/mini-program/auth/wx-login": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 微信登录 */
-        post: operations["mini_program_wechat_login_api_v1_mini_program_auth_wx_login_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 我的信息 */
-        get: operations["mini_program_me_api_v1_mini_program_me_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/qr-login/confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 确认网页扫码登录 */
-        post: operations["confirm_qr_login_api_v1_mini_program_qr_login_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/projects": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 项目列表
-         * @description 小程序端项目列表（首页「个人信息」弹窗里切换当前项目用）。
-         *
-         *     业务接口不带 `?project_id=` 时使用系统默认项目。
-         */
-        get: operations["mini_program_projects_api_v1_mini_program_projects_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/organizations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 组织列表
-         * @description 绑定页补充个人信息前（注册凭证）读取组织架构树，用于选择所属组织；复用 /organizations 的读取逻辑。
-         */
-        get: operations["mini_program_organizations_api_v1_mini_program_organizations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/profile": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 补充个人信息 */
-        post: operations["create_mini_program_profile_api_v1_mini_program_profile_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/materials/{material_uuid}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 扫码查物资 */
-        get: operations["scan_material_api_v1_mini_program_materials__material_uuid__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/stock-materials": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 物资档案列表
-         * @description 小程序端二级库物资档案列表，与网页端同一查询与排序。
-         */
-        get: operations["mini_program_stock_materials_api_v1_mini_program_stock_materials_get"];
-        put?: never;
-        /**
-         * 新建物资档案
-         * @description 新建二级库物资并把余额初始化为 0；名称 + 型号规格 + 单位重复时返回 409 DUPLICATE_MATERIAL。
-         */
-        post: operations["mini_program_create_stock_material_api_v1_mini_program_stock_materials_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/stock-materials/{material_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * 删除物资档案
-         * @description 删除二级库物资；有流水时 409，版本号走 If-Match。
-         */
-        delete: operations["mini_program_delete_stock_material_api_v1_mini_program_stock_materials__material_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * 编辑物资档案
-         * @description 按 id 编辑二级库物资（version 为乐观锁版本号）。image_ids 省略表示不改图片，显式传 [] 才清空。
-         */
-        patch: operations["mini_program_update_stock_material_api_v1_mini_program_stock_materials__material_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/mini-program/inbound": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 扫码入库
-         * @description 扫码入库（与管理端入库同一实现）：client_request_id 幂等，occurred_at 必须带时区。
-         */
-        post: operations["mini_program_inbound_api_v1_mini_program_inbound_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/inventory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 库存列表 */
-        get: operations["mini_program_inventory_api_v1_mini_program_inventory_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/lite-inventory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 二级库 Lite
-         * @description 二级库 Lite（仅查看）。小程序端按二级库模式调用本接口或 /inventory。
-         */
-        get: operations["mini_program_lite_inventory_api_v1_mini_program_lite_inventory_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/lite-inventory/last-import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 上次导入精简 */
-        get: operations["mini_program_lite_inventory_last_import_api_v1_mini_program_lite_inventory_last_import_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-plans": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购计划 */
-        get: operations["mini_program_purchase_plans_api_v1_mini_program_purchase_plans_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-plans/filter-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购计划筛选 */
-        get: operations["mini_program_purchase_plan_filter_options_api_v1_mini_program_purchase_plans_filter_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-records": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购记录 */
-        get: operations["mini_program_purchase_records_api_v1_mini_program_purchase_records_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-records/filter-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购记录筛选 */
-        get: operations["mini_program_purchase_record_filter_options_api_v1_mini_program_purchase_records_filter_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-records/{line_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购记录详情 */
-        get: operations["mini_program_purchase_record_detail_api_v1_mini_program_purchase_records__line_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/material-codes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 物料编码 */
-        get: operations["mini_program_material_codes_api_v1_mini_program_material_codes_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/material-codes/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 物料编码详情 */
-        get: operations["mini_program_material_code_detail_api_v1_mini_program_material_codes__id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/huaxing-inventory": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 华星库存 */
-        get: operations["mini_program_huaxing_inventory_api_v1_mini_program_huaxing_inventory_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/huaxing-inventory/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 华星库存详情 */
-        get: operations["mini_program_huaxing_inventory_detail_api_v1_mini_program_huaxing_inventory__id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/material-codes/last-import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 上次导入编码 */
-        get: operations["mini_program_material_codes_last_import_api_v1_mini_program_material_codes_last_import_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/huaxing-inventory/filter-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 华星库存筛选 */
-        get: operations["mini_program_huaxing_inventory_filter_options_api_v1_mini_program_huaxing_inventory_filter_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/huaxing-inventory/last-import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 上次导入华星 */
-        get: operations["mini_program_huaxing_inventory_last_import_api_v1_mini_program_huaxing_inventory_last_import_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/ledger-items": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 台账列表 */
-        get: operations["mini_program_ledger_items_api_v1_mini_program_ledger_items_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/ledger-items/tag-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 台账标签筛选
-         * @description 台账标签的筛选候选值：平铺返回 id / 名称 / 完整层级路径。
-         */
-        get: operations["mini_program_ledger_items_tag_options_api_v1_mini_program_ledger_items_tag_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/ledger-items/{item_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 台账详情 */
-        get: operations["mini_program_ledger_item_detail_api_v1_mini_program_ledger_items__item_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/purchase-plans/{material_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 申购计划详情 */
-        get: operations["mini_program_purchase_plan_detail_api_v1_mini_program_purchase_plans__material_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/outbound": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 扫码出库 */
-        post: operations["mini_program_outbound_api_v1_mini_program_outbound_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/outbound-reasons": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 出库用途选项 */
-        get: operations["mini_program_outbound_reasons_api_v1_mini_program_outbound_reasons_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/operations": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 操作记录
-         * @description 按当前用户姓名匹配查询出入库记录（含管理端操作）。
-         */
-        get: operations["mini_program_operations_api_v1_mini_program_operations_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/outbound/{operation_no}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 出库详情
-         * @description 按流水号查询小程序出库明细（分享结果页恢复数据用）。
-         */
-        get: operations["mini_program_outbound_by_no_api_v1_mini_program_outbound__operation_no__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/hazards": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 隐患列表
-         * @description 隐患列表：关键字只匹配「检查区域 + 隐患描述」，可按整改状态、隐患等级、整改员工与「仅逾期」筛选。
-         */
-        get: operations["mini_program_hazards_api_v1_mini_program_hazards_get"];
-        put?: never;
-        /** 登记隐患 */
-        post: operations["mini_program_create_hazard_api_v1_mini_program_hazards_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/hazards/filter-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 隐患筛选项 */
-        get: operations["mini_program_hazard_filter_options_api_v1_mini_program_hazards_filter_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/hazards/form-options": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 隐患登记选项 */
-        get: operations["mini_program_hazard_form_options_api_v1_mini_program_hazards_form_options_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/hazards/images": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 上传隐患图片
-         * @description 小程序上传整改前/后图片：与网页端共用同一套图片存储与去重规则。
-         */
-        post: operations["mini_program_upload_hazard_image_api_v1_mini_program_hazards_images_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/hazards/{hazard_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 隐患详情 */
-        get: operations["mini_program_hazard_detail_api_v1_mini_program_hazards__hazard_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * 跟进隐患
-         * @description 更新整改状态、整改员工、复检人员、整改后图片与备注。
-         */
-        patch: operations["mini_program_update_hazard_api_v1_mini_program_hazards__hazard_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/mini-program/work-tasks": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 工作任务列表
-         * @description 小程序工作任务列表：筛选参数与网页端 /work-tasks 完全一致（关键字 / 标签 / 完成状态），按开始时间倒序。
-         */
-        get: operations["mini_program_work_tasks_api_v1_mini_program_work_tasks_get"];
-        put?: never;
-        /**
-         * 新增工作任务
-         * @description 小程序登记工作任务：与网页端 /work-tasks 同一套校验（标签规范化、完成时间不得早于开始时间）。
-         */
-        post: operations["mini_program_create_work_task_api_v1_mini_program_work_tasks_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/work-task-tags": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 工作任务标签
-         * @description 项目内工作任务出现过的标签（去重升序），供小程序筛选面板与标签候选使用。
-         */
-        get: operations["mini_program_work_task_tags_api_v1_mini_program_work_task_tags_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/work-tasks/images": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 上传任务图片
-         * @description 小程序上传工作任务图片：与网页端共用同一套图片存储与去重规则。
-         */
-        post: operations["mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/mini-program/work-tasks/{task_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** 工作任务详情 */
-        get: operations["mini_program_work_task_detail_api_v1_mini_program_work_tasks__task_id__get"];
-        put?: never;
-        post?: never;
-        /**
-         * 删除工作任务
-         * @description 删除任务与任务图片关联；版本号走 If-Match 头，不传则不校验版本。
-         */
-        delete: operations["mini_program_delete_work_task_api_v1_mini_program_work_tasks__task_id__delete"];
-        options?: never;
-        head?: never;
-        /**
-         * 编辑工作任务
-         * @description 只处理请求里出现过的字段；文本字段传 null 或空串表示清空，不传表示不改；version 走请求体乐观锁。
-         */
-        patch: operations["mini_program_update_work_task_api_v1_mini_program_work_tasks__task_id__patch"];
-        trace?: never;
-    };
-    "/api/v1/purchase-materials": {
+    "/api/v1/procurement/plans": {
         parameters: {
             query?: never;
             header?: never;
@@ -1694,17 +911,17 @@ export interface paths {
             cookie?: never;
         };
         /** 申购计划列表 */
-        get: operations["list_materials_api_v1_purchase_materials_get"];
+        get: operations["list_materials_api_v1_procurement_plans_get"];
         put?: never;
         /** 新增申购计划 */
-        post: operations["create_material_api_v1_purchase_materials_post"];
+        post: operations["create_material_api_v1_procurement_plans_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/filter-options": {
+    "/api/v1/procurement/plans/filter-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -1712,7 +929,7 @@ export interface paths {
             cookie?: never;
         };
         /** 筛选选项 */
-        get: operations["filter_options_api_v1_purchase_materials_filter_options_get"];
+        get: operations["filter_options_api_v1_procurement_plans_filter_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1721,7 +938,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/export-results": {
+    "/api/v1/procurement/plans/export-results": {
         parameters: {
             query?: never;
             header?: never;
@@ -1734,14 +951,14 @@ export interface paths {
          * 导出申购计划
          * @description 查询结果导出（含图片，耗时较长）：202 秒回任务，渲染在后台异步执行。
          */
-        post: operations["export_material_results_api_v1_purchase_materials_export_results_post"];
+        post: operations["export_material_results_api_v1_procurement_plans_export_results_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/export-uncoded": {
+    "/api/v1/procurement/plans/export-uncoded": {
         parameters: {
             query?: never;
             header?: never;
@@ -1749,7 +966,7 @@ export interface paths {
             cookie?: never;
         };
         /** 导出未编码物资 */
-        get: operations["export_uncoded_materials_api_v1_purchase_materials_export_uncoded_get"];
+        get: operations["export_uncoded_materials_api_v1_procurement_plans_export_uncoded_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1758,7 +975,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/export-purchase-application": {
+    "/api/v1/procurement/plans/export-purchase-application": {
         parameters: {
             query?: never;
             header?: never;
@@ -1768,14 +985,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 导出采购申请表 */
-        post: operations["export_purchase_application_api_v1_purchase_materials_export_purchase_application_post"];
+        post: operations["export_purchase_application_api_v1_procurement_plans_export_purchase_application_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/export-purchase-approval": {
+    "/api/v1/procurement/plans/export-purchase-approval": {
         parameters: {
             query?: never;
             header?: never;
@@ -1792,14 +1009,14 @@ export interface paths {
          *     否则会被网关 / 浏览器超时掐断；请求期只做「必填字段」这类能秒回的校验，
          *     让用户立刻拿到「导出申购审批表前请补全」的提示。
          */
-        post: operations["export_purchase_approval_api_v1_purchase_materials_export_purchase_approval_post"];
+        post: operations["export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/batch-move-to-record": {
+    "/api/v1/procurement/plans/batch-move-to-record": {
         parameters: {
             query?: never;
             header?: never;
@@ -1809,14 +1026,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 批量转入申购记录 */
-        post: operations["batch_move_to_record_api_v1_purchase_materials_batch_move_to_record_post"];
+        post: operations["batch_move_to_record_api_v1_procurement_plans_batch_move_to_record_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-materials/batch": {
+    "/api/v1/procurement/plans/batch": {
         parameters: {
             query?: never;
             header?: never;
@@ -1830,10 +1047,10 @@ export interface paths {
         options?: never;
         head?: never;
         /** 批量编辑申购计划 */
-        patch: operations["batch_update_materials_api_v1_purchase_materials_batch_patch"];
+        patch: operations["batch_update_materials_api_v1_procurement_plans_batch_patch"];
         trace?: never;
     };
-    "/api/v1/purchase-materials/{material_id}": {
+    "/api/v1/procurement/plans/{material_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1841,18 +1058,18 @@ export interface paths {
             cookie?: never;
         };
         /** 申购计划详情 */
-        get: operations["material_detail_api_v1_purchase_materials__material_id__get"];
+        get: operations["material_detail_api_v1_procurement_plans__material_id__get"];
         put?: never;
         post?: never;
         /** 删除申购计划 */
-        delete: operations["delete_material_api_v1_purchase_materials__material_id__delete"];
+        delete: operations["delete_material_api_v1_procurement_plans__material_id__delete"];
         options?: never;
         head?: never;
         /** 编辑申购计划 */
-        patch: operations["update_material_api_v1_purchase_materials__material_id__patch"];
+        patch: operations["update_material_api_v1_procurement_plans__material_id__patch"];
         trace?: never;
     };
-    "/api/v1/purchase-materials/{material_id}/move-to-record": {
+    "/api/v1/procurement/plans/{material_id}/move-to-record": {
         parameters: {
             query?: never;
             header?: never;
@@ -1862,14 +1079,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 转入申购记录 */
-        post: operations["move_to_record_api_v1_purchase_materials__material_id__move_to_record_post"];
+        post: operations["move_to_record_api_v1_procurement_plans__material_id__move_to_record_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-plan-templates": {
+    "/api/v1/procurement/plan-templates": {
         parameters: {
             query?: never;
             header?: never;
@@ -1877,17 +1094,17 @@ export interface paths {
             cookie?: never;
         };
         /** 模板列表 */
-        get: operations["list_templates_api_v1_purchase_plan_templates_get"];
+        get: operations["list_templates_api_v1_procurement_plan_templates_get"];
         put?: never;
         /** 新增模板 */
-        post: operations["create_template_api_v1_purchase_plan_templates_post"];
+        post: operations["create_template_api_v1_procurement_plan_templates_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-plan-templates/filter-options": {
+    "/api/v1/procurement/plan-templates/filter-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -1895,7 +1112,7 @@ export interface paths {
             cookie?: never;
         };
         /** 筛选选项 */
-        get: operations["filter_options_api_v1_purchase_plan_templates_filter_options_get"];
+        get: operations["filter_options_api_v1_procurement_plan_templates_filter_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1904,7 +1121,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-plan-templates/{template_id}": {
+    "/api/v1/procurement/plan-templates/{template_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1912,18 +1129,18 @@ export interface paths {
             cookie?: never;
         };
         /** 模板详情 */
-        get: operations["template_detail_api_v1_purchase_plan_templates__template_id__get"];
+        get: operations["template_detail_api_v1_procurement_plan_templates__template_id__get"];
         put?: never;
         post?: never;
         /** 删除模板 */
-        delete: operations["delete_template_api_v1_purchase_plan_templates__template_id__delete"];
+        delete: operations["delete_template_api_v1_procurement_plan_templates__template_id__delete"];
         options?: never;
         head?: never;
         /** 编辑模板 */
-        patch: operations["update_template_api_v1_purchase_plan_templates__template_id__patch"];
+        patch: operations["update_template_api_v1_procurement_plan_templates__template_id__patch"];
         trace?: never;
     };
-    "/api/v1/purchase-plan-templates/{template_id}/generate": {
+    "/api/v1/procurement/plan-templates/{template_id}/generate": {
         parameters: {
             query?: never;
             header?: never;
@@ -1936,14 +1153,14 @@ export interface paths {
          * 生成申购计划
          * @description 把模板完整复制为一条今天的申购计划（plan_date=生成当天），模板本身不删除。
          */
-        post: operations["generate_purchase_plan_api_v1_purchase_plan_templates__template_id__generate_post"];
+        post: operations["generate_purchase_plan_api_v1_procurement_plan_templates__template_id__generate_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-record-sync/targets": {
+    "/api/v1/procurement/record-sync/targets": {
         parameters: {
             query?: never;
             header?: never;
@@ -1951,7 +1168,7 @@ export interface paths {
             cookie?: never;
         };
         /** 同步目标 */
-        get: operations["sync_targets_api_v1_purchase_record_sync_targets_get"];
+        get: operations["sync_targets_api_v1_procurement_record_sync_targets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1960,7 +1177,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-record-sync/trace/{trace_no}": {
+    "/api/v1/procurement/record-sync/trace/{trace_no}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1970,14 +1187,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 按追溯号同步 */
-        post: operations["sync_trace_api_v1_purchase_record_sync_trace__trace_no__post"];
+        post: operations["sync_trace_api_v1_procurement_record_sync_trace__trace_no__post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-record-sync/order-targets": {
+    "/api/v1/procurement/record-sync/order-targets": {
         parameters: {
             query?: never;
             header?: never;
@@ -1988,7 +1205,7 @@ export interface paths {
          * 整单同步目标
          * @description 按申购单号列出待同步整单目标（整单一次平台查询、整单批量回写）。
          */
-        get: operations["sync_order_targets_api_v1_purchase_record_sync_order_targets_get"];
+        get: operations["sync_order_targets_api_v1_procurement_record_sync_order_targets_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1997,7 +1214,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-record-sync/orders/{purchase_order_no}/apply": {
+    "/api/v1/procurement/record-sync/orders/{purchase_order_no}/apply": {
         parameters: {
             query?: never;
             header?: never;
@@ -2010,14 +1227,14 @@ export interface paths {
          * 整单同步回写
          * @description 整单批量回写：把一个申购单下多个追溯号的结果一次写回。
          */
-        post: operations["sync_order_apply_api_v1_purchase_record_sync_orders__purchase_order_no__apply_post"];
+        post: operations["sync_order_apply_api_v1_procurement_record_sync_orders__purchase_order_no__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-records": {
+    "/api/v1/procurement/records": {
         parameters: {
             query?: never;
             header?: never;
@@ -2025,7 +1242,7 @@ export interface paths {
             cookie?: never;
         };
         /** 申购记录列表 */
-        get: operations["purchase_records_api_v1_purchase_records_get"];
+        get: operations["purchase_records_api_v1_procurement_records_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2034,7 +1251,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-records/filter-options": {
+    "/api/v1/procurement/records/filter-options": {
         parameters: {
             query?: never;
             header?: never;
@@ -2042,7 +1259,7 @@ export interface paths {
             cookie?: never;
         };
         /** 筛选选项 */
-        get: operations["purchase_record_filter_options_api_v1_purchase_records_filter_options_get"];
+        get: operations["purchase_record_filter_options_api_v1_procurement_records_filter_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2051,7 +1268,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-records/export-results": {
+    "/api/v1/procurement/records/export-results": {
         parameters: {
             query?: never;
             header?: never;
@@ -2064,14 +1281,14 @@ export interface paths {
          * 导出申购记录
          * @description 查询结果导出（含图片，耗时较长）：202 秒回任务，渲染在后台异步执行。
          */
-        post: operations["export_purchase_record_results_api_v1_purchase_records_export_results_post"];
+        post: operations["export_purchase_record_results_api_v1_procurement_records_export_results_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/purchase-records/batch": {
+    "/api/v1/procurement/records/batch": {
         parameters: {
             query?: never;
             header?: never;
@@ -2085,10 +1302,10 @@ export interface paths {
         options?: never;
         head?: never;
         /** 批量编辑申购记录 */
-        patch: operations["batch_edit_purchase_records_api_v1_purchase_records_batch_patch"];
+        patch: operations["batch_edit_purchase_records_api_v1_procurement_records_batch_patch"];
         trace?: never;
     };
-    "/api/v1/purchase-records/{line_id}": {
+    "/api/v1/procurement/records/{line_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2096,17 +1313,17 @@ export interface paths {
             cookie?: never;
         };
         /** 申购记录详情 */
-        get: operations["purchase_record_api_v1_purchase_records__line_id__get"];
+        get: operations["purchase_record_api_v1_procurement_records__line_id__get"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         /** 编辑申购记录 */
-        patch: operations["edit_purchase_record_api_v1_purchase_records__line_id__patch"];
+        patch: operations["edit_purchase_record_api_v1_procurement_records__line_id__patch"];
         trace?: never;
     };
-    "/api/v1/purchase-records/{line_id}/restore-to-plan": {
+    "/api/v1/procurement/records/{line_id}/restore-to-plan": {
         parameters: {
             query?: never;
             header?: never;
@@ -2116,14 +1333,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 退回申购计划 */
-        post: operations["restore_purchase_record_to_plan_api_v1_purchase_records__line_id__restore_to_plan_post"];
+        post: operations["restore_purchase_record_to_plan_api_v1_procurement_records__line_id__restore_to_plan_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/shares": {
+    "/api/v1/procurement/shares": {
         parameters: {
             query?: never;
             header?: never;
@@ -2134,7 +1351,7 @@ export interface paths {
          * 分享链接列表
          * @description 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部。
          */
-        get: operations["list_shares_api_v1_shares_get"];
+        get: operations["list_shares_api_v1_procurement_shares_get"];
         put?: never;
         /**
          * 新增分享链接
@@ -2143,14 +1360,14 @@ export interface paths {
          *     失效时间由前端在二次确认时选择（24小时/3天/7天/30天/永久）。
          *     返回 token 与失效时间，前端据此拼接分享页 URL（/share/{token}）。
          */
-        post: operations["create_share_api_v1_shares_post"];
+        post: operations["create_share_api_v1_procurement_shares_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/shares/{token}": {
+    "/api/v1/procurement/shares/{token}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2158,21 +1375,21 @@ export interface paths {
             cookie?: never;
         };
         /** 分享链接详情 */
-        get: operations["get_share_api_v1_shares__token__get"];
+        get: operations["get_share_api_v1_procurement_shares__token__get"];
         put?: never;
         post?: never;
         /**
          * 作废分享链接
          * @description 撤回分享：仅创建者本人或超级管理员可执行，撤回后匿名读取立即失效。
          */
-        delete: operations["revoke_share_api_v1_shares__token__delete"];
+        delete: operations["revoke_share_api_v1_procurement_shares__token__delete"];
         options?: never;
         head?: never;
         /**
          * 编辑分享链接
          * @description 更新分享链接：展示列与到期时间；仅创建者本人或超级管理员可执行。
          */
-        patch: operations["update_share_api_v1_shares__token__patch"];
+        patch: operations["update_share_api_v1_procurement_shares__token__patch"];
         trace?: never;
     };
     "/api/v1/users": {
@@ -2221,7 +1438,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** 合并账号（目标保留资料；来源微信身份随迁、权限位取并集；来源账号删除） */
-        post: operations["merge_user_api_v1_users_item_id_merge_post"];
+        post: operations["merge_user_api_v1_users__item_id__merge_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2245,7 +1462,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/excel-export-jobs/{job_id}": {
+    "/api/v1/procurement/export-jobs/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2253,7 +1470,7 @@ export interface paths {
             cookie?: never;
         };
         /** 导出进度 */
-        get: operations["get_export_job_api_v1_excel_export_jobs__job_id__get"];
+        get: operations["get_export_job_api_v1_procurement_export_jobs__job_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2262,7 +1479,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/excel-export-jobs/files/{file_uuid}": {
+    "/api/v1/procurement/export-jobs/files/{file_uuid}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2270,7 +1487,7 @@ export interface paths {
             cookie?: never;
         };
         /** 下载导出文件 */
-        get: operations["download_export_file_by_uuid_api_v1_excel_export_jobs_files__file_uuid__get"];
+        get: operations["download_export_file_by_uuid_api_v1_procurement_export_jobs_files__file_uuid__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2445,7 +1662,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/version": {
+    "/api/v1/system/version": {
         parameters: {
             query?: never;
             header?: never;
@@ -2456,7 +1673,7 @@ export interface paths {
          * 应用版本与后端构建信息
          * @description 返回应用名、版本号、git 提交与后端镜像构建时间（供前端关于页展示）。
          */
-        get: operations["version_info_api_v1_version_get"];
+        get: operations["version_info_api_v1_system_version_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2536,7 +1753,7 @@ export interface paths {
         patch: operations["update_hazard_api_v1_hazards__hazard_id__patch"];
         trace?: never;
     };
-    "/api/v1/hazard-units": {
+    "/api/v1/hazards/units": {
         parameters: {
             query?: never;
             header?: never;
@@ -2544,17 +1761,17 @@ export interface paths {
             cookie?: never;
         };
         /** 责任单位列表 */
-        get: operations["list_hazard_units_api_v1_hazard_units_get"];
+        get: operations["list_hazard_units_api_v1_hazards_units_get"];
         put?: never;
         /** 新增责任单位 */
-        post: operations["create_hazard_unit_api_v1_hazard_units_post"];
+        post: operations["create_hazard_unit_api_v1_hazards_units_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/hazard-units/{unit_id}": {
+    "/api/v1/hazards/units/{unit_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2565,14 +1782,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** 删除责任单位 */
-        delete: operations["delete_hazard_unit_api_v1_hazard_units__unit_id__delete"];
+        delete: operations["delete_hazard_unit_api_v1_hazards_units__unit_id__delete"];
         options?: never;
         head?: never;
         /** 更新责任单位 */
-        patch: operations["update_hazard_unit_api_v1_hazard_units__unit_id__patch"];
+        patch: operations["update_hazard_unit_api_v1_hazards_units__unit_id__patch"];
         trace?: never;
     };
-    "/api/v1/hazard-types": {
+    "/api/v1/hazards/types": {
         parameters: {
             query?: never;
             header?: never;
@@ -2580,17 +1797,17 @@ export interface paths {
             cookie?: never;
         };
         /** 隐患类型列表 */
-        get: operations["list_hazard_types_api_v1_hazard_types_get"];
+        get: operations["list_hazard_types_api_v1_hazards_types_get"];
         put?: never;
         /** 新增隐患类型 */
-        post: operations["create_hazard_type_api_v1_hazard_types_post"];
+        post: operations["create_hazard_type_api_v1_hazards_types_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/hazard-types/{type_id}": {
+    "/api/v1/hazards/types/{type_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2601,14 +1818,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** 删除隐患类型 */
-        delete: operations["delete_hazard_type_api_v1_hazard_types__type_id__delete"];
+        delete: operations["delete_hazard_type_api_v1_hazards_types__type_id__delete"];
         options?: never;
         head?: never;
         /** 更新隐患类型 */
-        patch: operations["update_hazard_type_api_v1_hazard_types__type_id__patch"];
+        patch: operations["update_hazard_type_api_v1_hazards_types__type_id__patch"];
         trace?: never;
     };
-    "/api/v1/ledger-tags": {
+    "/api/v1/ledger/tags": {
         parameters: {
             query?: never;
             header?: never;
@@ -2626,7 +1843,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ledger-tags/{tag_id}": {
+    "/api/v1/ledger/tags/{tag_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2644,7 +1861,7 @@ export interface paths {
         patch: operations["update_ledger_tag_api_v1_ledger_tags__tag_id__patch"];
         trace?: never;
     };
-    "/api/v1/ledger-items": {
+    "/api/v1/ledger/items": {
         parameters: {
             query?: never;
             header?: never;
@@ -2662,7 +1879,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/ledger-items/{item_id}": {
+    "/api/v1/ledger/items/{item_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2913,7 +2130,7 @@ export interface paths {
         patch: operations["edit_project_api_v1_projects__item_id__patch"];
         trace?: never;
     };
-    "/api/v1/work-tasks": {
+    "/api/v1/work/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -2934,7 +2151,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/work-task-tags": {
+    "/api/v1/work/tags": {
         parameters: {
             query?: never;
             header?: never;
@@ -2945,7 +2162,7 @@ export interface paths {
          * 任务标签列表
          * @description 项目内任务出现过的标签（去重升序），供筛选下拉与标签输入辅助。
          */
-        get: operations["list_work_task_tags_api_v1_work_task_tags_get"];
+        get: operations["list_work_task_tags_api_v1_work_tags_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2954,7 +2171,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/work-tasks/{task_id}": {
+    "/api/v1/work/tasks/{task_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2976,7 +2193,7 @@ export interface paths {
         patch: operations["update_work_task_api_v1_work_tasks__task_id__patch"];
         trace?: never;
     };
-    "/api/v1/third-party-accounts": {
+    "/api/v1/system/third-party-accounts": {
         parameters: {
             query?: never;
             header?: never;
@@ -2984,17 +2201,17 @@ export interface paths {
             cookie?: never;
         };
         /** 三方账号列表 */
-        get: operations["list_third_party_accounts_api_v1_third_party_accounts_get"];
+        get: operations["list_third_party_accounts_api_v1_system_third_party_accounts_get"];
         put?: never;
         /** 绑定三方账号 */
-        post: operations["create_third_party_account_api_v1_third_party_accounts_post"];
+        post: operations["create_third_party_account_api_v1_system_third_party_accounts_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/third-party-accounts/apps": {
+    "/api/v1/system/third-party-accounts/apps": {
         parameters: {
             query?: never;
             header?: never;
@@ -3002,7 +2219,7 @@ export interface paths {
             cookie?: never;
         };
         /** 已配置的三方应用 */
-        get: operations["list_third_party_apps_api_v1_third_party_accounts_apps_get"];
+        get: operations["list_third_party_apps_api_v1_system_third_party_accounts_apps_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3011,7 +2228,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/third-party-accounts/{account_id}": {
+    "/api/v1/system/third-party-accounts/{account_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3022,14 +2239,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** 解绑三方账号 */
-        delete: operations["delete_third_party_account_api_v1_third_party_accounts__account_id__delete"];
+        delete: operations["delete_third_party_account_api_v1_system_third_party_accounts__account_id__delete"];
         options?: never;
         head?: never;
         /** 修改或转移三方账号 */
-        patch: operations["update_third_party_account_api_v1_third_party_accounts__account_id__patch"];
+        patch: operations["update_third_party_account_api_v1_system_third_party_accounts__account_id__patch"];
         trace?: never;
     };
-    "/api/v1/push-channels": {
+    "/api/v1/system/push-channels": {
         parameters: {
             query?: never;
             header?: never;
@@ -3037,17 +2254,17 @@ export interface paths {
             cookie?: never;
         };
         /** 推送渠道列表 */
-        get: operations["list_push_channels_api_v1_push_channels_get"];
+        get: operations["list_push_channels_api_v1_system_push_channels_get"];
         put?: never;
         /** 新建推送渠道 */
-        post: operations["create_push_channel_api_v1_push_channels_post"];
+        post: operations["create_push_channel_api_v1_system_push_channels_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/push-channels/{channel_id}": {
+    "/api/v1/system/push-channels/{channel_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3058,14 +2275,14 @@ export interface paths {
         put?: never;
         post?: never;
         /** 删除推送渠道 */
-        delete: operations["delete_push_channel_api_v1_push_channels__channel_id__delete"];
+        delete: operations["delete_push_channel_api_v1_system_push_channels__channel_id__delete"];
         options?: never;
         head?: never;
         /** 编辑推送渠道 */
-        patch: operations["update_push_channel_api_v1_push_channels__channel_id__patch"];
+        patch: operations["update_push_channel_api_v1_system_push_channels__channel_id__patch"];
         trace?: never;
     };
-    "/api/v1/push-channels/{channel_id}/test": {
+    "/api/v1/system/push-channels/{channel_id}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -3075,14 +2292,14 @@ export interface paths {
         get?: never;
         put?: never;
         /** 测试推送 */
-        post: operations["test_push_channel_api_v1_push_channels__channel_id__test_post"];
+        post: operations["test_push_channel_api_v1_system_push_channels__channel_id__test_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/push-events": {
+    "/api/v1/system/push-events": {
         parameters: {
             query?: never;
             header?: never;
@@ -3090,7 +2307,198 @@ export interface paths {
             cookie?: never;
         };
         /** 可订阅事件目录 */
-        get: operations["list_push_events_api_v1_push_events_get"];
+        get: operations["list_push_events_api_v1_system_push_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/wechat/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 微信小程序登录
+         * @description 已绑定用户签发统一 access + refresh 令牌对；未绑定用户只返回注册凭证（requires_profile=true）。
+         */
+        post: operations["wechat_login_api_v1_auth_wechat_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 补充个人信息完成注册
+         * @description 使用微信登录返回的注册凭证（Authorization: Bearer）补充姓名与组织，成功后签发与密码登录一致的 access + refresh 令牌对。
+         */
+        post: operations["register_profile_api_v1_auth_registration_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/qr-sessions/{session_id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 确认扫码登录会话
+         * @description 已登录用户（通常为小程序端）确认网页扫码登录会话；网页轮询即可取得统一 access + refresh 令牌对。
+         */
+        post: operations["confirm_qr_session_api_v1_auth_qr_sessions__session_id__confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/handoff-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 创建登录交接码
+         * @description 当前已登录用户创建一次性登录交接码（60 秒有效、一次兑换有效），用于小程序打开网页版并换取完整会话。
+         */
+        post: operations["create_handoff_code_api_v1_auth_handoff_codes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/handoff-codes/{code}/exchange": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 兑换登录交接码
+         * @description 用一次性登录交接码兑换统一会话（与密码登录完全相同的 access + refresh 令牌对 + 用户信息）。
+         */
+        post: operations["exchange_handoff_code_api_v1_auth_handoff_codes__code__exchange_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/materials/by-uuid/{material_uuid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 按 UUID 查询物资
+         * @description 按扫码得到的物资 UUID 读取详情（网页端与小程序扫码共用）。
+         */
+        get: operations["material_by_uuid_api_v1_warehouse_materials_by_uuid__material_uuid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/inventory/outbound-reasons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 出库用途选项 */
+        get: operations["outbound_reasons_api_v1_warehouse_inventory_outbound_reasons_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/procurement/material-codes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 物料编码详情 */
+        get: operations["material_code_detail_api_v1_procurement_material_codes__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/warehouse/huaxing-inventory/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 华星库存详情 */
+        get: operations["huaxing_inventory_detail_api_v1_warehouse_huaxing_inventory__id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ledger/tag-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 台账标签候选值
+         * @description 台账标签的筛选候选值：平铺返回 id / 名称 / 完整层级路径。
+         */
+        get: operations["ledger_tag_options_api_v1_ledger_tag_options_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3315,9 +2723,9 @@ export interface components {
         };
         /**
          * AgentMessageCreate
+         * @description 发送一条消息；幂等键由 Idempotency-Key 请求头提供（同时作为本轮 turn_id）。
          * @example {
-         *       "content": "查一下最近的申购计划",
-         *       "client_message_id": "0198f3a7-2c10-7000-8000-000000000001"
+         *       "content": "查一下最近的申购计划"
          *     }
          */
         AgentMessageCreate: {
@@ -3326,11 +2734,6 @@ export interface components {
              * @description 用户消息内容（去掉首尾空白后不能为空）
              */
             content: string;
-            /**
-             * Client Message Id
-             * @description 客户端生成的一轮对话幂等键（同一会话内重复提交同一键不会重复发起）
-             */
-            client_message_id: string;
         };
         /**
          * AgentMessageRead
@@ -4372,68 +3775,22 @@ export interface components {
             before_image_ids?: string[];
             /** After Image Ids */
             after_image_ids?: string[];
-        };
-        /**
-         * MiniProgramHazardFilterOptions
-         * @description 小程序隐患列表的筛选项：整改员工（库中已有值去重）+ 责任单位 + 隐患类型。
-         * @example {
-         *       "rectify_persons": [
-         *         "何丽娟",
-         *         "周立新",
-         *         "孙浩宇"
-         *       ],
-         *       "units": [
-         *         {
-         *           "id": 1,
-         *           "name": "电气检修一班",
-         *           "person": "李建军",
-         *           "remark": null,
-         *           "enabled": true,
-         *           "created_at": "2026-06-05T09:10:00+08:00",
-         *           "updated_at": "2026-06-05T09:10:00+08:00",
-         *           "version": 1
-         *         }
-         *       ],
-         *       "types": [
-         *         {
-         *           "id": 1,
-         *           "major": "电气",
-         *           "minor": "绝缘破损",
-         *           "created_at": "2026-06-05T09:10:00+08:00",
-         *           "updated_at": "2026-06-05T09:10:00+08:00",
-         *           "version": 1
-         *         }
-         *       ]
-         *     }
-         */
-        MiniProgramHazardFilterOptions: {
-            /** Rectify Persons */
-            rectify_persons: string[];
-            /** Units */
-            units: components["schemas"]["HazardUnitRead"][];
-            /** Types */
-            types: components["schemas"]["HazardTypeRead"][];
+            /**
+             * Client Request Id
+             * @description 可选业务幂等键（弱网重试命中既有记录）；HTTP 层统一使用 Idempotency-Key 请求头
+             */
+            client_request_id?: string | null;
         };
         /**
          * HazardFilterOptionsRead
-         * @description 隐患列表筛选项：整改员工是自由文本，选项由库中已有值去重得出。
+         * @description 隐患列表 / 登记表的筛选项：整改员工（库中已有值）、启用中的责任单位、全部隐患类型。
          * @example {
          *       "rectify_persons": [
          *         "何丽娟",
          *         "周立新",
          *         "孙浩宇",
          *         "杨明辉"
-         *       ]
-         *     }
-         */
-        HazardFilterOptionsRead: {
-            /** Rectify Persons */
-            rectify_persons: string[];
-        };
-        /**
-         * HazardFormOptionsRead
-         * @description 小程序登记隐患用的字典：启用的责任单位 + 全部隐患类型。
-         * @example {
+         *       ],
          *       "units": [
          *         {
          *           "id": 1,
@@ -4461,16 +3818,6 @@ export interface components {
          *           "person": "陈志远",
          *           "remark": "仪表、PLC 与自动化控制系统的维护",
          *           "enabled": true,
-         *           "created_at": "2026-08-20T09:15:00+08:00",
-         *           "updated_at": "2026-09-05T14:20:00+08:00",
-         *           "version": 1
-         *         },
-         *         {
-         *           "id": 4,
-         *           "name": "外委施工队",
-         *           "person": "刘振华",
-         *           "remark": "停用：外委项目结束，暂不派单",
-         *           "enabled": false,
          *           "created_at": "2026-08-20T09:15:00+08:00",
          *           "updated_at": "2026-09-05T14:20:00+08:00",
          *           "version": 1
@@ -4528,7 +3875,9 @@ export interface components {
          *       ]
          *     }
          */
-        HazardFormOptionsRead: {
+        HazardFilterOptionsRead: {
+            /** Rectify Persons */
+            rectify_persons: string[];
             /** Units */
             units: components["schemas"]["HazardUnitRead"][];
             /** Types */
@@ -4971,12 +4320,23 @@ export interface components {
          *       "current_qty": "6",
          *       "minimum_qty": "8",
          *       "is_low_stock": true,
-         *       "updated_at": "2026-08-27T10:05:00+08:00"
+         *       "updated_at": "2026-08-27T10:05:00+08:00",
+         *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *       "name_id": "E011-00237",
+         *       "stock_status": "low_stock",
+         *       "first_inbound_at": "2026-06-05T09:10:00Z"
          *     }
          */
         InventoryBalanceRead: {
             /** Stock Material Id */
             stock_material_id: number;
+            /**
+             * Uuid
+             * Format: uuid
+             */
+            uuid: string;
+            /** Name Id */
+            name_id?: string | null;
             /** Name */
             name: string;
             /** Alias */
@@ -4987,10 +4347,17 @@ export interface components {
             unit_name: string;
             /** Current Qty */
             current_qty: string;
+            /**
+             * Stock Status
+             * @enum {string}
+             */
+            stock_status: "normal" | "out_of_stock" | "low_stock";
             /** Minimum Qty */
             minimum_qty?: string | null;
             /** Is Low Stock */
             is_low_stock: boolean;
+            /** First Inbound At */
+            first_inbound_at?: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -5335,7 +4702,7 @@ export interface components {
          * @example {
          *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
          *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-         *       "token_type": "bearer",
+         *       "token_type": "Bearer",
          *       "user": {
          *         "id": 1,
          *         "username": "admin",
@@ -5370,10 +4737,10 @@ export interface components {
             refresh_token: string;
             /**
              * Token Type
-             * @default bearer
+             * @default Bearer
              * @constant
              */
-            token_type: "bearer";
+            token_type: "Bearer";
             user: components["schemas"]["UserRead"];
         };
         /**
@@ -5493,1122 +4860,6 @@ export interface components {
          */
         MiniProgramCodeEnv: "trial" | "release";
         /**
-         * MiniProgramHazardCreate
-         * @description 小程序登记隐患：在网页端请求体上增加幂等键，弱网重试不会重复登记。
-         * @example {
-         *       "client_request_id": "mp-1757750000000-3f7c1a92",
-         *       "inspection_area": "202-熔炼车间",
-         *       "inspection_date": "2026-09-13",
-         *       "inspector": "陈志远",
-         *       "description": "现场巡检发现行车电源箱内接线端子松动，运行时打火",
-         *       "suggestion": "停电紧固端子并测量接触电阻",
-         *       "hazard_unit_id": 1,
-         *       "due_date": "2026-09-20",
-         *       "recheck_person": "陈志远",
-         *       "rectify_person": "孙浩宇",
-         *       "status": "待整改",
-         *       "hazard_type_id": 2,
-         *       "level": "一般隐患",
-         *       "remark": null,
-         *       "before_image_ids": [
-         *         "6280e904-3c11-7dad-83a4-d2f8b4a9979d"
-         *       ],
-         *       "after_image_ids": []
-         *     }
-         */
-        MiniProgramHazardCreate: {
-            /** Inspection Area */
-            inspection_area?: string | null;
-            /** Inspection Date */
-            inspection_date?: string | null;
-            /** Inspector */
-            inspector?: string | null;
-            /** Description */
-            description: string;
-            /** Suggestion */
-            suggestion?: string | null;
-            /** Hazard Unit Id */
-            hazard_unit_id: number;
-            /** Due Date */
-            due_date?: string | null;
-            /** Recheck Person */
-            recheck_person?: string | null;
-            /** Rectify Person */
-            rectify_person?: string | null;
-            /** @default 待整改 */
-            status: components["schemas"]["HazardStatus"];
-            /** Hazard Type Id */
-            hazard_type_id: number;
-            /** @default 一般隐患 */
-            level: components["schemas"]["HazardLevel"];
-            /** Remark */
-            remark?: string | null;
-            /** Before Image Ids */
-            before_image_ids?: string[];
-            /** After Image Ids */
-            after_image_ids?: string[];
-            /** Client Request Id */
-            client_request_id: string;
-        };
-        /**
-         * MiniProgramHazardUpdate
-         * @description 小程序跟进隐患：只开放整改闭环需要的字段（状态、整改员工、复查、整改后图片、备注）。
-         * @example {
-         *       "status": "已整改",
-         *       "rectify_person": "周立新",
-         *       "recheck_person": "李建军",
-         *       "remark": "已更换破损段电缆并留存绝缘测试记录",
-         *       "after_image_ids": [
-         *         "83f45373-5982-7707-8003-2f16a4783a0b"
-         *       ],
-         *       "version": 1
-         *     }
-         */
-        MiniProgramHazardUpdate: {
-            status?: components["schemas"]["HazardStatus"] | null;
-            /** Rectify Person */
-            rectify_person?: string | null;
-            /** Recheck Person */
-            recheck_person?: string | null;
-            /** Remark */
-            remark?: string | null;
-            /** After Image Ids */
-            after_image_ids?: string[] | null;
-            /** Version */
-            version: number;
-        };
-        /**
-         * MiniProgramHuaXingInventoryRead
-         * @example {
-         *       "id": 3,
-         *       "first_inbound_date": "2024-03-12",
-         *       "warehouse": "P03电气仓",
-         *       "material_code": "E011-00237",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "quantity": "46",
-         *       "unit_name": "个",
-         *       "purchaser": "李振国",
-         *       "purchase_department": "设备管理部",
-         *       "subitem_no_name": "305-硫酸厂"
-         *     }
-         */
-        MiniProgramHuaXingInventoryRead: {
-            /** Id */
-            id: number;
-            /** First Inbound Date */
-            first_inbound_date?: string | null;
-            /** Warehouse */
-            warehouse?: string | null;
-            /** Material Code */
-            material_code?: string | null;
-            /** Name */
-            name?: string | null;
-            /** Model Spec */
-            model_spec?: string | null;
-            /** Quantity */
-            quantity?: string | null;
-            /** Unit Name */
-            unit_name?: string | null;
-            /** Purchaser */
-            purchaser?: string | null;
-            /** Purchase Department */
-            purchase_department?: string | null;
-            /** Subitem No Name */
-            subitem_no_name?: string | null;
-        };
-        /**
-         * MiniProgramInventoryItemRead
-         * @example {
-         *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "current_qty": "6",
-         *       "stock_status": "low_stock",
-         *       "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *     }
-         */
-        MiniProgramInventoryItemRead: {
-            /**
-             * Uuid
-             * Format: uuid
-             */
-            uuid: string;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Current Qty */
-            current_qty: string;
-            stock_status: components["schemas"]["MiniProgramStockStatus"];
-            /**
-             * First Inbound At
-             * @description 首次入库时间（最早一笔入库流水的时间；没有入库流水时为 null）
-             */
-            first_inbound_at?: string | null;
-        };
-        /**
-         * MiniProgramLedgerItemDetailRead
-         * @description 小程序台账详情：在列表行基础上补齐用途 / 备注 / 标签路径 / 图片。
-         * @example {
-         *       "id": 1,
-         *       "name": "1# 回转窑主电机",
-         *       "model_spec": "YKK-450-6 355kW",
-         *       "subitem_no": "TG-2026-011",
-         *       "quantity": 1,
-         *       "unit_name": "台",
-         *       "usage": "窑尾主传动备用电机",
-         *       "remark": "窑尾主传动，2026 年 5 月更换轴承",
-         *       "tag_ids": [
-         *         6
-         *       ],
-         *       "tags": [
-         *         {
-         *           "id": 6,
-         *           "name": "异步电动机",
-         *           "path": "电动机 / 异步电动机"
-         *         }
-         *       ],
-         *       "images": [
-         *         {
-         *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-         *           "original_name": "异步电动机铭牌.jpg",
-         *           "mime_type": "image/jpeg",
-         *           "size_bytes": 512400,
-         *           "width": 1600,
-         *           "height": 1200
-         *         }
-         *       ],
-         *       "created_at": "2026-09-02T10:20:00+08:00",
-         *       "updated_at": "2026-09-11T14:05:00+08:00",
-         *       "version": 1
-         *     }
-         */
-        MiniProgramLedgerItemDetailRead: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Quantity */
-            quantity: number;
-            /** Unit Name */
-            unit_name: string;
-            /** Usage */
-            usage: string;
-            /** Remark */
-            remark?: string | null;
-            /** Tags */
-            tags?: components["schemas"]["LedgerTagRefRead"][];
-            /** Images */
-            images?: components["schemas"]["FileObjectRead"][];
-        };
-        /**
-         * MiniProgramLedgerTagOption
-         * @example {
-         *       "id": 1,
-         *       "name": "电气",
-         *       "path": "电气"
-         *     }
-         */
-        MiniProgramLedgerTagOption: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Path */
-            path: string;
-        };
-        /**
-         * MiniProgramLedgerItemRead
-         * @description 小程序台账列表行：只带列表要展示的字段（名称 / 型号 / 子项号 / 数量与单位）。
-         * @example {
-         *       "id": 1,
-         *       "name": "1# 回转窑主电机",
-         *       "model_spec": "YKK-450-6 355kW",
-         *       "subitem_no": "TG-2026-011",
-         *       "quantity": 1,
-         *       "unit_name": "台"
-         *     }
-         */
-        MiniProgramLedgerItemRead: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Quantity */
-            quantity: number;
-            /** Unit Name */
-            unit_name: string;
-        };
-        /**
-         * MiniProgramLiteInventoryItemRead
-         * @description 小程序端二级库 Lite 行（无出入库，仅查看）。
-         * @example {
-         *       "id": 1,
-         *       "name": "绝缘胶带",
-         *       "model_spec": "3M 1600 18mm×20m 黑色",
-         *       "unit_name": "卷",
-         *       "quantity": "60"
-         *     }
-         */
-        MiniProgramLiteInventoryItemRead: {
-            /** Id */
-            id: number;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec?: string | null;
-            /** Unit Name */
-            unit_name?: string | null;
-            /** Quantity */
-            quantity?: string | null;
-        };
-        /**
-         * MiniProgramLoginResponse
-         * @example {
-         *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-         *       "registration_token": null,
-         *       "token_type": "bearer",
-         *       "user": {
-         *         "id": 1,
-         *         "display_name": "孙浩宇",
-         *         "created_at": "2026-08-14T10:20:00+08:00",
-         *         "updated_at": "2026-09-02T09:35:00+08:00",
-         *         "last_used_at": "2026-09-13T09:12:00+08:00",
-         *         "version": 2,
-         *         "permissions": [
-         *           "lite:read",
-         *           "purchase:read",
-         *           "huaxing:read",
-         *           "ledger:read",
-         *           "hazard:read",
-         *           "work:read"
-         *         ],
-         *         "organization_id": 2,
-         *         "organization_name": "检修维护部"
-         *       },
-         *       "requires_profile": false,
-         *       "web_base_url": "https://electrical.example.com"
-         *     }
-         */
-        MiniProgramLoginResponse: {
-            /** Access Token */
-            access_token?: string | null;
-            /** Registration Token */
-            registration_token?: string | null;
-            /**
-             * Token Type
-             * @default bearer
-             * @constant
-             */
-            token_type: "bearer";
-            user?: components["schemas"]["MiniProgramUserRead"] | null;
-            /** Requires Profile */
-            requires_profile: boolean;
-            /**
-             * Web Base Url
-             * @default
-             */
-            web_base_url: string;
-        };
-        /**
-         * MiniProgramMaterialCodeRead
-         * @example {
-         *       "id": 1,
-         *       "material_code": "E011-00237",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个"
-         *     }
-         */
-        MiniProgramMaterialCodeRead: {
-            /** Id */
-            id: number;
-            /** Material Code */
-            material_code: string;
-            /** Name */
-            name?: string | null;
-            /** Model Spec */
-            model_spec?: string | null;
-            /** Unit Name */
-            unit_name: string;
-        };
-        /**
-         * MiniProgramMaterialRead
-         * @example {
-         *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "current_qty": "6",
-         *       "stock_status": "low_stock",
-         *       "minimum_qty": "8",
-         *       "remark": "启停控制回路常用，单台控制柜 2 只",
-         *       "images": [
-         *         {
-         *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
-         *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
-         *           "mime_type": "image/jpeg",
-         *           "size_bytes": 486912,
-         *           "width": 1600,
-         *           "height": 1200
-         *         },
-         *         {
-         *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-         *           "original_name": "交流接触器-CJX2-2510-铭牌.jpg",
-         *           "mime_type": "image/jpeg",
-         *           "size_bytes": 372480,
-         *           "width": 1600,
-         *           "height": 1200
-         *         }
-         *       ]
-         *     }
-         */
-        MiniProgramMaterialRead: {
-            /**
-             * Uuid
-             * Format: uuid
-             */
-            uuid: string;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Current Qty */
-            current_qty: string;
-            stock_status: components["schemas"]["MiniProgramStockStatus"];
-            /** Minimum Qty */
-            minimum_qty?: string | null;
-            /** Remark */
-            remark?: string | null;
-            /** Images */
-            images?: components["schemas"]["FileObjectRead"][];
-        };
-        /**
-         * MiniProgramOperationRead
-         * @description 小程序端出入库记录（按姓名匹配，行级展平）。
-         *
-         *     兼容入库/出库、小程序/管理端来源；多行操作按行展平为多条记录。
-         * @example {
-         *       "operation_id": 13,
-         *       "operation_no": "OUT20260912000013",
-         *       "operation_type": "OUTBOUND",
-         *       "material_name": "接线端子",
-         *       "model_spec": "UK-2.5B 灰",
-         *       "unit_name": "个",
-         *       "quantity": "50",
-         *       "before_qty": "800",
-         *       "after_qty": "750",
-         *       "occurred_at": "2026-09-12T15:40:00+08:00",
-         *       "business_reason": "现场检修配线耗材领用",
-         *       "receiver_unit": "电气检修二班",
-         *       "receiver_name": "孙浩宇",
-         *       "subitem_no": "305",
-         *       "executed_by": "孙浩宇"
-         *     }
-         */
-        MiniProgramOperationRead: {
-            /** Operation Id */
-            operation_id: number;
-            /** Operation No */
-            operation_no: string;
-            operation_type: components["schemas"]["OperationType"];
-            /** Material Name */
-            material_name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Quantity */
-            quantity: string;
-            /** Before Qty */
-            before_qty: string;
-            /** After Qty */
-            after_qty: string;
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
-            /** Business Reason */
-            business_reason: string;
-            /** Receiver Unit */
-            receiver_unit?: string | null;
-            /** Receiver Name */
-            receiver_name?: string | null;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Executed By */
-            executed_by?: string | null;
-        };
-        /**
-         * MiniProgramStockMaterialRead
-         * @example {
-         *       "id": 1,
-         *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "current_qty": "6",
-         *       "stock_status": "low_stock",
-         *       "version": 1
-         *     }
-         */
-        MiniProgramStockMaterialRead: {
-            /** Id */
-            id: number;
-            /** Uuid */
-            uuid: string;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Current Qty */
-            current_qty: string;
-            /** Stock Status */
-            stock_status: string;
-            /** Version */
-            version: number;
-        };
-        /**
-         * Page[MiniProgramStockMaterialRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *           "name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "unit_name": "个",
-         *           "current_qty": "6",
-         *           "stock_status": "low_stock",
-         *           "version": 1
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 1
-         *     }
-         */
-        Page_MiniProgramStockMaterialRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramStockMaterialRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * MiniProgramInboundCreate
-         * @example {
-         *       "client_request_id": 1,
-         *       "material_uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *       "occurred_at": "2026-09-13T10:30:00+08:00",
-         *       "quantity": "4",
-         *       "business_reason": "1#回转窑主电机控制柜检修更换"
-         *     }
-         */
-        MiniProgramInboundCreate: {
-            /** Client Request Id */
-            client_request_id: string;
-            /**
-             * Material Uuid
-             * Format: uuid
-             */
-            material_uuid: string;
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
-            /** Quantity */
-            quantity: number | string;
-            /** Business Reason */
-            business_reason?: string;
-        };
-        /**
-         * MiniProgramInboundRead
-         * @example {
-         *       "operation_id": 3,
-         *       "operation_no": "OUT20260706000003",
-         *       "material_uuid": "4472cf85-d9fc-4ab1-a362-eb7c4f5a18c4",
-         *       "material_name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "quantity": "4",
-         *       "before_qty": "3",
-         *       "after_qty": "2",
-         *       "occurred_at": "2026-09-13T10:30:00+08:00",
-         *       "executed_by": "孙浩宇"
-         *     }
-         */
-        MiniProgramInboundRead: {
-            /** Operation Id */
-            operation_id: number;
-            /** Operation No */
-            operation_no: string;
-            /** Material Uuid */
-            material_uuid: string;
-            /** Material Name */
-            material_name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Quantity */
-            quantity: string;
-            /** Before Qty */
-            before_qty: string;
-            /** After Qty */
-            after_qty: string;
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
-            /** Executed By */
-            executed_by: string;
-        };
-        /**
-         * MiniProgramStockMaterialCreate
-         * @example {
-         *       "name": "交流接触器",
-         *       "name_id": "E011-00237",
-         *       "alias": "接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "remark": "",
-         *       "image_ids": [
-         *         "f197715a-47e4-488d-aab6-43a5e2a76111"
-         *       ]
-         *     }
-         */
-        MiniProgramStockMaterialCreate: {
-            /** Name */
-            name: string;
-            /** Name Id */
-            name_id?: string | null;
-            /** Alias */
-            alias?: string | null;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Remark */
-            remark?: string | null;
-            /**
-             * Image Ids
-             * @default []
-             */
-            image_ids: string[];
-        };
-        /**
-         * MiniProgramStockMaterialUpdate
-         * @example {
-         *       "name": "交流接触器",
-         *       "name_id": "E011-00237",
-         *       "alias": "接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "remark": "",
-         *       "image_ids": [],
-         *       "version": 1
-         *     }
-         */
-        MiniProgramStockMaterialUpdate: {
-            /** Name */
-            name: string;
-            /** Name Id */
-            name_id?: string | null;
-            /** Alias */
-            alias?: string | null;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Remark */
-            remark?: string | null;
-            /** Image Ids */
-            image_ids?: string[] | null;
-            /** Version */
-            version: number;
-        };
-        /**
-         * MiniProgramOutboundCreate
-         * @example {
-         *       "client_request_id": "10073bb4-da43-4007-a9ea-29706f230ef8",
-         *       "material_uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *       "occurred_at": "2026-09-12T15:40:00+08:00",
-         *       "quantity": "4",
-         *       "business_reason": "就地操作箱转换开关更换",
-         *       "receiver_unit": "电气检修二班",
-         *       "subitem_no": "305"
-         *     }
-         */
-        MiniProgramOutboundCreate: {
-            /** Client Request Id */
-            client_request_id: string;
-            /**
-             * Material Uuid
-             * Format: uuid
-             */
-            material_uuid: string;
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
-            /** Quantity */
-            quantity: number | string;
-            /** Business Reason */
-            business_reason: string;
-            /**
-             * Receiver Unit
-             * @default
-             */
-            receiver_unit: string;
-            /** Subitem No */
-            subitem_no: string;
-        };
-        /**
-         * MiniProgramOutboundRead
-         * @example {
-         *       "operation_id": 13,
-         *       "operation_no": "OUT20260912000013",
-         *       "material_uuid": "4472cf85-d9fc-4ab1-a362-eb7c4f5a18c4",
-         *       "material_name": "接线端子",
-         *       "model_spec": "UK-2.5B 灰",
-         *       "unit_name": "个",
-         *       "quantity": "50",
-         *       "before_qty": "800",
-         *       "after_qty": "750",
-         *       "occurred_at": "2026-09-12T15:40:00+08:00",
-         *       "business_reason": "现场检修配线耗材领用",
-         *       "receiver_unit": "电气检修二班",
-         *       "receiver_name": "孙浩宇",
-         *       "subitem_no": "305",
-         *       "executed_by": "孙浩宇"
-         *     }
-         */
-        MiniProgramOutboundRead: {
-            /** Operation Id */
-            operation_id: number;
-            /** Operation No */
-            operation_no: string;
-            /**
-             * Material Uuid
-             * Format: uuid
-             */
-            material_uuid: string;
-            /** Material Name */
-            material_name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Quantity */
-            quantity: string;
-            /** Before Qty */
-            before_qty: string;
-            /** After Qty */
-            after_qty: string;
-            /**
-             * Occurred At
-             * Format: date-time
-             */
-            occurred_at: string;
-            /** Business Reason */
-            business_reason: string;
-            /** Receiver Unit */
-            receiver_unit?: string | null;
-            /** Receiver Name */
-            receiver_name: string;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Executed By */
-            executed_by: string;
-        };
-        /**
-         * MiniProgramOutboundReason
-         * @example {
-         *       "subitem_no": "305",
-         *       "reason": "就地操作箱检修备件领用"
-         *     }
-         */
-        MiniProgramOutboundReason: {
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Reason */
-            reason: string;
-        };
-        /**
-         * MiniProgramOutboundReasonOptions
-         * @example {
-         *       "personal_reasons": [
-         *         {
-         *           "subitem_no": "305",
-         *           "reason": "就地操作箱检修备件领用"
-         *         },
-         *         {
-         *           "subitem_no": "201",
-         *           "reason": "1#回转窑主电机控制柜检修更换"
-         *         },
-         *         {
-         *           "subitem_no": "202",
-         *           "reason": "3#破碎机电源电缆及防爆穿管更换"
-         *         }
-         *       ],
-         *       "system_reasons": [
-         *         {
-         *           "subitem_no": "305",
-         *           "reason": "2#皮带机启动回路检修"
-         *         },
-         *         {
-         *           "subitem_no": "305",
-         *           "reason": "仪表柜保险检查批量更换"
-         *         },
-         *         {
-         *           "subitem_no": "401",
-         *           "reason": "办公楼配电箱漏电保护器更换"
-         *         }
-         *       ]
-         *     }
-         */
-        MiniProgramOutboundReasonOptions: {
-            /** Personal Reasons */
-            personal_reasons: components["schemas"]["MiniProgramOutboundReason"][];
-            /** System Reasons */
-            system_reasons: components["schemas"]["MiniProgramOutboundReason"][];
-        };
-        /**
-         * MiniProgramProfileUpdate
-         * @example {
-         *       "display_name": "孙浩宇",
-         *       "organization_id": 2
-         *     }
-         */
-        MiniProgramProfileUpdate: {
-            /** Display Name */
-            display_name: string;
-            /**
-             * Organization Id
-             * @description 所属组织（组织架构节点 id）；不传时落默认组织
-             */
-            organization_id?: number | null;
-        };
-        /**
-         * MiniProgramPurchasePlanDetailRead
-         * @example {
-         *       "id": 1,
-         *       "plan_date": "2026-08-05",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "planned_qty": "20",
-         *       "actual_demand_person": "李建军",
-         *       "purchase_responsible": "吴德海",
-         *       "urgency": "正常",
-         *       "material_code": "E011-00237",
-         *       "category": "备品备件",
-         *       "demand_department": "检修维护部电气自动化车间",
-         *       "usage": "1#回转窑控制柜检修备件补充",
-         *       "subitem_no": "201",
-         *       "remark": null,
-         *       "images": [],
-         *       "next_id": 2
-         *     }
-         */
-        MiniProgramPurchasePlanDetailRead: {
-            /** Id */
-            id: number;
-            /**
-             * Plan Date
-             * Format: date
-             */
-            plan_date: string;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Planned Qty */
-            planned_qty: string;
-            /** Actual Demand Person */
-            actual_demand_person: string;
-            /** Purchase Responsible */
-            purchase_responsible: string;
-            /** Urgency */
-            urgency: string;
-            /** Material Code */
-            material_code?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Demand Department */
-            demand_department: string;
-            /** Usage */
-            usage: string;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Remark */
-            remark?: string | null;
-            /** Images */
-            images?: components["schemas"]["FileObjectRead"][];
-            /** Next Id */
-            next_id?: number | null;
-        };
-        /**
-         * MiniProgramPurchasePlanFilterOptions
-         * @example {
-         *       "actual_demand_persons": [
-         *         "刘振华",
-         *         "周立新",
-         *         "孙浩宇",
-         *         "李建军",
-         *         "杨明辉",
-         *         "王海涛",
-         *         "陈志远"
-         *       ],
-         *       "purchase_responsibles": [
-         *         "吴德海",
-         *         "郑文斌",
-         *         "黄立群"
-         *       ],
-         *       "demand_departments": [
-         *         "检修维护部电气自动化车间"
-         *       ],
-         *       "subitem_nos": [
-         *         "201",
-         *         "202",
-         *         "301",
-         *         "305",
-         *         "401"
-         *       ],
-         *       "urgencies": [
-         *         "正常",
-         *         "紧急",
-         *         "非常紧急"
-         *       ],
-         *       "categories": [
-         *         "备品备件",
-         *         "消耗物资",
-         *         "工具"
-         *       ]
-         *     }
-         */
-        MiniProgramPurchasePlanFilterOptions: {
-            /** Actual Demand Persons */
-            actual_demand_persons: string[];
-            /** Purchase Responsibles */
-            purchase_responsibles: string[];
-            /** Demand Departments */
-            demand_departments: string[];
-            /** Subitem Nos */
-            subitem_nos: string[];
-            /** Urgencies */
-            urgencies: string[];
-            /** Categories */
-            categories: string[];
-        };
-        /**
-         * MiniProgramPurchasePlanItemRead
-         * @example {
-         *       "id": 1,
-         *       "plan_date": "2026-08-05",
-         *       "name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "unit_name": "个",
-         *       "planned_qty": "20",
-         *       "actual_demand_person": "李建军",
-         *       "purchase_responsible": "吴德海",
-         *       "urgency": "正常"
-         *     }
-         */
-        MiniProgramPurchasePlanItemRead: {
-            /** Id */
-            id: number;
-            /**
-             * Plan Date
-             * Format: date
-             */
-            plan_date: string;
-            /** Name */
-            name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Planned Qty */
-            planned_qty: string;
-            /** Actual Demand Person */
-            actual_demand_person: string;
-            /** Purchase Responsible */
-            purchase_responsible: string;
-            /** Urgency */
-            urgency: string;
-        };
-        /**
-         * MiniProgramPurchaseRecordFilterOptions
-         * @example {
-         *       "statuses": [
-         *         "已入库",
-         *         "已申购",
-         *         "已采购",
-         *         "部分入库"
-         *       ],
-         *       "subitem_nos": [
-         *         "201",
-         *         "202",
-         *         "305"
-         *       ],
-         *       "categories": [
-         *         "备品备件",
-         *         "消耗物资"
-         *       ],
-         *       "salespersons": [
-         *         "何丽娟",
-         *         "徐怀志",
-         *         "马晓东"
-         *       ],
-         *       "actual_demand_persons": [
-         *         "李建军",
-         *         "王海涛",
-         *         "陈志远",
-         *         "刘振华",
-         *         "杨明辉",
-         *         "周立新",
-         *         "孙浩宇"
-         *       ],
-         *       "purchase_responsibles": [
-         *         "吴德海",
-         *         "郑文斌",
-         *         "黄立群"
-         *       ]
-         *     }
-         */
-        MiniProgramPurchaseRecordFilterOptions: {
-            /** Statuses */
-            statuses: string[];
-            /** Subitem Nos */
-            subitem_nos: string[];
-            /** Categories */
-            categories: string[];
-            /** Salespersons */
-            salespersons: string[];
-            /** Actual Demand Persons */
-            actual_demand_persons: string[];
-            /** Purchase Responsibles */
-            purchase_responsibles: string[];
-        };
-        /**
-         * MiniProgramPurchaseRecordItemRead
-         * @example {
-         *       "line_id": 1,
-         *       "material_name": "交流接触器",
-         *       "model_spec": "CJX2-2510 AC220V",
-         *       "purchase_order_no": "申购 2026/8/20",
-         *       "trace_no": "HX20260820001",
-         *       "status": "已入库",
-         *       "unit_name": "个",
-         *       "purchase_qty": "20",
-         *       "plan_date": "2026-08-05",
-         *       "subitem_no": "201",
-         *       "material_code": "E011-00237",
-         *       "category": "备品备件",
-         *       "demand_department": "检修维护部电气自动化车间",
-         *       "actual_demand_person": "李建军",
-         *       "purchase_responsible": "吴德海",
-         *       "usage": "1#回转窑控制柜检修备件补充",
-         *       "remark": "8 月低压电器备件整单申购",
-         *       "purchase_date": "2026-08-20",
-         *       "salesperson": "马晓东",
-         *       "contract_no": "HX-CG-2026-0157",
-         *       "vessel_no": "MV HXNI 03",
-         *       "consolidation_date": "2026-08-28",
-         *       "consolidation_port": "Morowali",
-         *       "sailing_date": "2026-09-02",
-         *       "contract_sign_date": "2026-08-25",
-         *       "unit_price": "46.55",
-         *       "images": []
-         *     }
-         */
-        MiniProgramPurchaseRecordItemRead: {
-            /** Line Id */
-            line_id: number;
-            /** Material Name */
-            material_name: string;
-            /** Model Spec */
-            model_spec: string;
-            /** Purchase Order No */
-            purchase_order_no?: string | null;
-            /** Trace No */
-            trace_no?: string | null;
-            /** Status */
-            status: string;
-            /** Unit Name */
-            unit_name: string;
-            /** Purchase Qty */
-            purchase_qty: string;
-            /**
-             * Plan Date
-             * Format: date
-             */
-            plan_date: string;
-            /** Subitem No */
-            subitem_no?: string | null;
-            /** Material Code */
-            material_code?: string | null;
-            /** Category */
-            category?: string | null;
-            /** Demand Department */
-            demand_department: string;
-            /** Actual Demand Person */
-            actual_demand_person: string;
-            /** Purchase Responsible */
-            purchase_responsible: string;
-            /** Usage */
-            usage: string;
-            /** Remark */
-            remark?: string | null;
-            /** Purchase Date */
-            purchase_date?: string | null;
-            /** Salesperson */
-            salesperson?: string | null;
-            /** Contract No */
-            contract_no?: string | null;
-            /** Vessel No */
-            vessel_no?: string | null;
-            /** Consolidation Date */
-            consolidation_date?: string | null;
-            /** Consolidation Port */
-            consolidation_port?: string | null;
-            /** Sailing Date */
-            sailing_date?: string | null;
-            /** Contract Sign Date */
-            contract_sign_date?: string | null;
-            /** Unit Price */
-            unit_price?: string | null;
-            /** Images */
-            images?: components["schemas"]["FileObjectRead"][];
-        };
-        /**
          * MiniProgramStockStatus
          * @enum {string}
          */
@@ -6676,16 +4927,6 @@ export interface components {
             expires_at: string;
         };
         /**
-         * UserScriptAuthSessionConfirm
-         * @example {
-         *       "session_id": "0198f3a72c0070008000000000000002"
-         *     }
-         */
-        UserScriptAuthSessionConfirm: {
-            /** Session Id */
-            session_id: string;
-        };
-        /**
          * UserScriptAuthSessionConfirmRead
          * @description 网页确认结果（固定 confirmed）。
          * @example {
@@ -6703,7 +4944,6 @@ export interface components {
          *       "status": "pending",
          *       "access_token": null,
          *       "refresh_token": null,
-         *       "token_type": "",
          *       "user": null
          *     }
          */
@@ -6718,8 +4958,13 @@ export interface components {
             access_token?: string | null;
             /** Refresh Token */
             refresh_token?: string | null;
-            /** Token Type */
-            token_type: string;
+            /**
+             * Token Type
+             * @description 仅 confirmed 时返回 Bearer
+             * @default Bearer
+             * @constant
+             */
+            token_type: "Bearer";
             /** User */
             user?: components["schemas"]["UserRead"] | null;
         };
@@ -6750,15 +4995,13 @@ export interface components {
          *       "status": "confirmed",
          *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
          *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-         *       "token_type": "bearer",
+         *       "token_type": "Bearer",
          *       "user": {
          *         "id": 1,
          *         "username": "admin",
          *         "display_name": "系统管理员",
          *         "organization_id": 1,
          *         "organization_name": "检修维护部",
-         *         "created_at": "2026-08-14T10:20:00+08:00",
-         *         "last_used_at": "2026-09-13T09:12:00+08:00",
          *         "permissions": [
          *           "system:admin",
          *           "warehouse:read",
@@ -6776,6 +5019,9 @@ export interface components {
          *           "work:read",
          *           "work:write"
          *         ],
+         *         "third_party_account_count": 0,
+         *         "created_at": "2026-08-14T10:20:00+08:00",
+         *         "last_used_at": "2026-09-13T09:12:00+08:00",
          *         "version": 1
          *       }
          *     }
@@ -6791,20 +5037,15 @@ export interface components {
             access_token?: string | null;
             /** Refresh Token */
             refresh_token?: string | null;
-            /** Token Type */
-            token_type: string;
+            /**
+             * Token Type
+             * @description 仅 confirmed 时返回 Bearer
+             * @default Bearer
+             * @constant
+             */
+            token_type: "Bearer";
             /** User */
             user?: components["schemas"]["UserRead"] | null;
-        };
-        /**
-         * QrLoginConfirmRequest
-         * @example {
-         *       "session_id": "0198f3a72c0070008000000000000001"
-         *     }
-         */
-        QrLoginConfirmRequest: {
-            /** Session Id */
-            session_id: string;
         };
         /**
          * QrLoginConfirmRead
@@ -6831,70 +5072,6 @@ export interface components {
             source_version: number;
             /** Target Version */
             target_version: number;
-        };
-        /**
-         * MiniProgramUserRead
-         * @example {
-         *       "id": 1,
-         *       "display_name": "孙浩宇",
-         *       "permissions": [
-         *         "lite:read"
-         *       ],
-         *       "last_used_at": "2026-09-13T09:12:00+08:00",
-         *       "created_at": "2026-08-14T10:20:00+08:00",
-         *       "updated_at": "2026-09-02T09:35:00+08:00",
-         *       "version": 2,
-         *       "organization_id": 2,
-         *       "organization_name": "检修维护部"
-         *     }
-         */
-        MiniProgramUserRead: {
-            /** Id */
-            id: number;
-            /** Display Name */
-            display_name: string;
-            /**
-             * Organization Id
-             * @description 所属组织（组织架构节点）
-             */
-            organization_id: number;
-            /**
-             * Organization Name
-             * @description 组织名称（组织架构节点名称）
-             */
-            organization_name: string;
-            /**
-             * Permissions
-             * @description 权限位展开后的权限键，小程序端按它门禁功能入口与写操作
-             */
-            permissions: string[];
-            /** Last Used At */
-            last_used_at?: string | null;
-            /**
-             * Created At
-             * Format: date-time
-             */
-            created_at: string;
-            /**
-             * Updated At
-             * Format: date-time
-             */
-            updated_at: string;
-            /** Version */
-            version: number;
-        };
-        /**
-         * MiniProgramWechatLoginRequest
-         * @example {
-         *       "code": "0a3Fk2ll2xQnkg4YzQml2aGkQp3Fk2lJ",
-         *       "app_id": "wx9d2f1c8a5b3e4701"
-         *     }
-         */
-        MiniProgramWechatLoginRequest: {
-            /** Code */
-            code: string;
-            /** App Id */
-            app_id?: string | null;
         };
         /**
          * MovePurchasePlanRequest
@@ -7687,7 +5864,11 @@ export interface components {
          *           "current_qty": "6",
          *           "minimum_qty": "8",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-08-27T10:05:00+08:00"
+         *           "updated_at": "2026-08-27T10:05:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 2,
@@ -7698,7 +5879,11 @@ export interface components {
          *           "current_qty": "12",
          *           "minimum_qty": "6",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-07-06T14:20:00+08:00"
+         *           "updated_at": "2026-07-06T14:20:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 3,
@@ -7709,7 +5894,11 @@ export interface components {
          *           "current_qty": "18",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-07-14T08:40:00+08:00"
+         *           "updated_at": "2026-07-14T08:40:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 4,
@@ -7720,7 +5909,11 @@ export interface components {
          *           "current_qty": "10",
          *           "minimum_qty": "6",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-09-06T10:15:00+08:00"
+         *           "updated_at": "2026-09-06T10:15:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 5,
@@ -7731,7 +5924,11 @@ export interface components {
          *           "current_qty": "14",
          *           "minimum_qty": "8",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-06-18T09:15:00+08:00"
+         *           "updated_at": "2026-06-18T09:15:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 6,
@@ -7742,7 +5939,11 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "8",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-07-14T08:40:00+08:00"
+         *           "updated_at": "2026-07-14T08:40:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 7,
@@ -7753,7 +5954,11 @@ export interface components {
          *           "current_qty": "11",
          *           "minimum_qty": "5",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-09-08T11:10:00+08:00"
+         *           "updated_at": "2026-09-08T11:10:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 8,
@@ -7764,7 +5969,11 @@ export interface components {
          *           "current_qty": "2",
          *           "minimum_qty": "20",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-08-22T16:45:00+08:00"
+         *           "updated_at": "2026-08-22T16:45:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 9,
@@ -7775,7 +5984,11 @@ export interface components {
          *           "current_qty": "28",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-06-05T09:10:00+08:00"
+         *           "updated_at": "2026-06-05T09:10:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 10,
@@ -7786,7 +5999,11 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "4",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-06-18T09:15:00+08:00"
+         *           "updated_at": "2026-06-18T09:15:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 11,
@@ -7797,7 +6014,11 @@ export interface components {
          *           "current_qty": "16",
          *           "minimum_qty": "8",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-09-11T10:20:00+08:00"
+         *           "updated_at": "2026-09-11T10:20:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 12,
@@ -7808,7 +6029,11 @@ export interface components {
          *           "current_qty": "8",
          *           "minimum_qty": "20",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-09-11T10:20:00+08:00"
+         *           "updated_at": "2026-09-11T10:20:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 13,
@@ -7819,7 +6044,11 @@ export interface components {
          *           "current_qty": "6",
          *           "minimum_qty": "10",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-07-14T08:40:00+08:00"
+         *           "updated_at": "2026-07-14T08:40:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 14,
@@ -7830,7 +6059,11 @@ export interface components {
          *           "current_qty": "750",
          *           "minimum_qty": "200",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-09-12T15:40:00+08:00"
+         *           "updated_at": "2026-09-12T15:40:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 15,
@@ -7841,7 +6074,11 @@ export interface components {
          *           "current_qty": "7",
          *           "minimum_qty": "10",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-08-15T09:50:00+08:00"
+         *           "updated_at": "2026-08-15T09:50:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 16,
@@ -7852,7 +6089,11 @@ export interface components {
          *           "current_qty": "18",
          *           "minimum_qty": "10",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-08-22T16:45:00+08:00"
+         *           "updated_at": "2026-08-22T16:45:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 17,
@@ -7863,7 +6104,11 @@ export interface components {
          *           "current_qty": "320",
          *           "minimum_qty": "100",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-07-06T14:20:00+08:00"
+         *           "updated_at": "2026-07-06T14:20:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 18,
@@ -7874,7 +6119,11 @@ export interface components {
          *           "current_qty": "45",
          *           "minimum_qty": "60",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-08-15T09:50:00+08:00"
+         *           "updated_at": "2026-08-15T09:50:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 19,
@@ -7885,7 +6134,11 @@ export interface components {
          *           "current_qty": "800",
          *           "minimum_qty": "200",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-07-14T08:40:00+08:00"
+         *           "updated_at": "2026-07-14T08:40:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 20,
@@ -7896,7 +6149,11 @@ export interface components {
          *           "current_qty": "2",
          *           "minimum_qty": "1",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-08-15T09:50:00+08:00"
+         *           "updated_at": "2026-08-15T09:50:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 21,
@@ -7907,7 +6164,11 @@ export interface components {
          *           "current_qty": "1",
          *           "minimum_qty": "1",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-09-08T11:10:00+08:00"
+         *           "updated_at": "2026-09-08T11:10:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "low_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 22,
@@ -7918,7 +6179,11 @@ export interface components {
          *           "current_qty": "55",
          *           "minimum_qty": "20",
          *           "is_low_stock": false,
-         *           "updated_at": "2026-09-11T10:20:00+08:00"
+         *           "updated_at": "2026-09-11T10:20:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "normal",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         },
          *         {
          *           "stock_material_id": 23,
@@ -7929,7 +6194,11 @@ export interface components {
          *           "current_qty": "0",
          *           "minimum_qty": "4",
          *           "is_low_stock": true,
-         *           "updated_at": "2026-09-08T11:10:00+08:00"
+         *           "updated_at": "2026-09-08T11:10:00+08:00",
+         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+         *           "name_id": "E011-00237",
+         *           "stock_status": "out_of_stock",
+         *           "first_inbound_at": "2026-06-05T09:10:00Z"
          *         }
          *       ],
          *       "page": 1,
@@ -8446,797 +6715,6 @@ export interface components {
         Page_MaterialCodeLibraryRead_: {
             /** Items */
             items: components["schemas"]["MaterialCodeLibraryRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramHuaXingInventoryRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "first_inbound_date": "2022-10-28",
-         *           "warehouse": "P05综合仓",
-         *           "material_code": "L012-05048",
-         *           "name": "内丝三通",
-         *           "model_spec": "DN15",
-         *           "quantity": "25",
-         *           "unit_name": "个",
-         *           "purchaser": "吴冰",
-         *           "purchase_department": "生产调度中心",
-         *           "subitem_no_name": "201-冶炼主厂房"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "first_inbound_date": "2025-11-16",
-         *           "warehouse": "P06综合仓",
-         *           "material_code": "W004-00003",
-         *           "name": "稀释剂",
-         *           "model_spec": "20L",
-         *           "quantity": "3",
-         *           "unit_name": "桶",
-         *           "purchaser": "夏军",
-         *           "purchase_department": "HXNI冶炼厂",
-         *           "subitem_no_name": "201-冶炼主厂房"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "first_inbound_date": "2024-03-12",
-         *           "warehouse": "P03电气仓",
-         *           "material_code": "E011-00237",
-         *           "name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "quantity": "46",
-         *           "unit_name": "个",
-         *           "purchaser": "李振国",
-         *           "purchase_department": "设备管理部",
-         *           "subitem_no_name": "305-硫酸厂"
-         *         },
-         *         {
-         *           "id": 4,
-         *           "first_inbound_date": "2023-08-05",
-         *           "warehouse": "P03电气仓",
-         *           "material_code": "E011-00402",
-         *           "name": "熔断器芯",
-         *           "model_spec": "RT18-32 10A",
-         *           "quantity": "180",
-         *           "unit_name": "个",
-         *           "purchaser": "李振国",
-         *           "purchase_department": "设备管理部",
-         *           "subitem_no_name": "305-硫酸厂"
-         *         },
-         *         {
-         *           "id": 5,
-         *           "first_inbound_date": "2024-06-18",
-         *           "warehouse": "P03电气仓",
-         *           "material_code": "E011-00335",
-         *           "name": "中间继电器",
-         *           "model_spec": "MY4N-GS DC24V",
-         *           "quantity": "120",
-         *           "unit_name": "个",
-         *           "purchaser": "夏军",
-         *           "purchase_department": "HXNI冶炼厂",
-         *           "subitem_no_name": "201-冶炼主厂房"
-         *         },
-         *         {
-         *           "id": 6,
-         *           "first_inbound_date": "2024-09-09",
-         *           "warehouse": "P03电气仓",
-         *           "material_code": "E011-00521",
-         *           "name": "指示灯",
-         *           "model_spec": "AD16-22D AC220V 红色",
-         *           "quantity": "210",
-         *           "unit_name": "个",
-         *           "purchaser": "李振国",
-         *           "purchase_department": "设备管理部",
-         *           "subitem_no_name": "305-硫酸厂"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 6
-         *     }
-         */
-        Page_MiniProgramHuaXingInventoryRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramHuaXingInventoryRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramInventoryItemRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-         *           "name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "unit_name": "个",
-         *           "current_qty": "6",
-         *           "stock_status": "low_stock",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "70df5052-4879-4c20-a553-13edd372115a",
-         *           "name": "交流接触器辅助触头",
-         *           "model_spec": "F4-22",
-         *           "unit_name": "个",
-         *           "current_qty": "12",
-         *           "stock_status": "normal",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "21539e9e-74be-4503-a864-4b95b3c6409b",
-         *           "name": "小型断路器",
-         *           "model_spec": "C65N-C16/2P",
-         *           "unit_name": "个",
-         *           "current_qty": "18",
-         *           "stock_status": "normal",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "0f14e702-4b64-4180-a1e0-e3cd1c78a326",
-         *           "name": "漏电保护断路器",
-         *           "model_spec": "DZ47LE-32 C32/2P",
-         *           "unit_name": "个",
-         *           "current_qty": "10",
-         *           "stock_status": "normal",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "a8638528-7c2b-47d6-a538-c32ad8b652e5",
-         *           "name": "热继电器",
-         *           "model_spec": "JRS1-25/Z 4-6A",
-         *           "unit_name": "个",
-         *           "current_qty": "14",
-         *           "stock_status": "normal",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "daa28adf-c3dc-4172-a257-ca92a2743d4b",
-         *           "name": "中间继电器",
-         *           "model_spec": "MY4N-GS DC24V",
-         *           "unit_name": "个",
-         *           "current_qty": "7",
-         *           "stock_status": "low_stock",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "16373242-dabc-4d25-ad1c-b4838854c29a",
-         *           "name": "时间继电器",
-         *           "model_spec": "ST3PA-B AC220V",
-         *           "unit_name": "个",
-         *           "current_qty": "11",
-         *           "stock_status": "normal",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         },
-         *         {
-         *           "uuid": "678854ac-1345-4126-a02d-ff410b8aeb3c",
-         *           "name": "熔断器芯",
-         *           "model_spec": "RT18-32 10A",
-         *           "unit_name": "个",
-         *           "current_qty": "2",
-         *           "stock_status": "low_stock",
-         *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 8
-         *     }
-         */
-        Page_MiniProgramInventoryItemRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramInventoryItemRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramLedgerItemRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "name": "1# 回转窑主电机",
-         *           "model_spec": "YKK-450-6 355kW",
-         *           "subitem_no": "TG-2026-011",
-         *           "quantity": 1,
-         *           "unit_name": "台"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "name": "低压抽屉柜",
-         *           "model_spec": "MNS-400 8E/2",
-         *           "subitem_no": "TG-2026-014",
-         *           "quantity": 6,
-         *           "unit_name": "面"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "name": "高压开关柜",
-         *           "model_spec": "KYN28A-12 05",
-         *           "subitem_no": null,
-         *           "quantity": 3,
-         *           "unit_name": "面"
-         *         },
-         *         {
-         *           "id": 4,
-         *           "name": "窑尾高温风机变频器",
-         *           "model_spec": "ACS880-07-0320A-3",
-         *           "subitem_no": "TG-2026-021",
-         *           "quantity": 1,
-         *           "unit_name": "台"
-         *         },
-         *         {
-         *           "id": 5,
-         *           "name": "现场压力变送器",
-         *           "model_spec": "EJA530E-JCS4N",
-         *           "subitem_no": null,
-         *           "quantity": 12,
-         *           "unit_name": "只"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 5
-         *     }
-         */
-        Page_MiniProgramLedgerItemRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramLedgerItemRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramLiteInventoryItemRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "name": "绝缘胶带",
-         *           "model_spec": "3M 1600 18mm×20m 黑色",
-         *           "unit_name": "卷",
-         *           "quantity": "60"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "name": "尼龙扎带",
-         *           "model_spec": "4×200mm 白色",
-         *           "unit_name": "包",
-         *           "quantity": "35"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "name": "线号管",
-         *           "model_spec": "φ2.5 白色",
-         *           "unit_name": "卷",
-         *           "quantity": "12"
-         *         },
-         *         {
-         *           "id": 4,
-         *           "name": "铜接线端子",
-         *           "model_spec": "DT-70",
-         *           "unit_name": "个",
-         *           "quantity": "40"
-         *         },
-         *         {
-         *           "id": 5,
-         *           "name": "镀锌线槽",
-         *           "model_spec": "100×50mm",
-         *           "unit_name": "米",
-         *           "quantity": "60"
-         *         },
-         *         {
-         *           "id": 6,
-         *           "name": "砂纸",
-         *           "model_spec": "400 目",
-         *           "unit_name": "张",
-         *           "quantity": "200"
-         *         },
-         *         {
-         *           "id": 7,
-         *           "name": "接线端子",
-         *           "model_spec": "UK-2.5B 灰",
-         *           "unit_name": "个",
-         *           "quantity": "1500"
-         *         },
-         *         {
-         *           "id": 8,
-         *           "name": "万用表保险管",
-         *           "model_spec": "DMM-11A 10A",
-         *           "unit_name": "个",
-         *           "quantity": "30"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 8
-         *     }
-         */
-        Page_MiniProgramLiteInventoryItemRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramLiteInventoryItemRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramMaterialCodeRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "material_code": "E011-00237",
-         *           "name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "unit_name": "个",
-         *           "unit_price": "46.55"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "material_code": "E011-00241",
-         *           "name": "交流接触器辅助触头",
-         *           "model_spec": "F4-22",
-         *           "unit_name": "个",
-         *           "unit_price": "12.80"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "material_code": "E011-00312",
-         *           "name": "小型断路器",
-         *           "model_spec": "C65N-C16/2P",
-         *           "unit_name": "个",
-         *           "unit_price": "38.00"
-         *         },
-         *         {
-         *           "id": 4,
-         *           "material_code": "E011-00315",
-         *           "name": "漏电保护断路器",
-         *           "model_spec": "DZ47LE-32 C32/2P",
-         *           "unit_name": "个",
-         *           "unit_price": "76.50"
-         *         },
-         *         {
-         *           "id": 5,
-         *           "material_code": "E011-00327",
-         *           "name": "热继电器",
-         *           "model_spec": "JRS1-25/Z 4-6A",
-         *           "unit_name": "个",
-         *           "unit_price": "55.20"
-         *         },
-         *         {
-         *           "id": 6,
-         *           "material_code": "E011-00335",
-         *           "name": "中间继电器",
-         *           "model_spec": "MY4N-GS DC24V",
-         *           "unit_name": "个",
-         *           "unit_price": "42.00"
-         *         },
-         *         {
-         *           "id": 7,
-         *           "material_code": "E011-00338",
-         *           "name": "时间继电器",
-         *           "model_spec": "ST3PA-B AC220V",
-         *           "unit_name": "个",
-         *           "unit_price": null
-         *         },
-         *         {
-         *           "id": 8,
-         *           "material_code": "E011-00402",
-         *           "name": "熔断器芯",
-         *           "model_spec": "RT18-32 10A",
-         *           "unit_name": "个",
-         *           "unit_price": null
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 8
-         *     }
-         */
-        Page_MiniProgramMaterialCodeRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramMaterialCodeRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramOperationRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "operation_id": 13,
-         *           "operation_no": "OUT20260912000013",
-         *           "operation_type": "OUTBOUND",
-         *           "material_name": "接线端子",
-         *           "model_spec": "UK-2.5B 灰",
-         *           "unit_name": "个",
-         *           "quantity": "50",
-         *           "before_qty": "800",
-         *           "after_qty": "750",
-         *           "occurred_at": "2026-09-12T15:40:00+08:00",
-         *           "business_reason": "现场检修配线耗材领用",
-         *           "receiver_unit": "电气检修二班",
-         *           "receiver_name": "孙浩宇",
-         *           "subitem_no": "305",
-         *           "executed_by": "孙浩宇"
-         *         },
-         *         {
-         *           "operation_id": 12,
-         *           "operation_no": "OUT20260911000012",
-         *           "operation_type": "OUTBOUND",
-         *           "material_name": "万能转换开关",
-         *           "model_spec": "LW39-16B",
-         *           "unit_name": "个",
-         *           "quantity": "4",
-         *           "before_qty": "20",
-         *           "after_qty": "16",
-         *           "occurred_at": "2026-09-11T10:20:00+08:00",
-         *           "business_reason": "就地操作箱检修备件领用",
-         *           "receiver_unit": "电气检修二班",
-         *           "receiver_name": "孙浩宇",
-         *           "subitem_no": "305",
-         *           "executed_by": "孙浩宇"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 2
-         *     }
-         */
-        Page_MiniProgramOperationRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramOperationRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramPurchasePlanItemRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "plan_date": "2026-08-05",
-         *           "name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "unit_name": "个",
-         *           "planned_qty": "20",
-         *           "actual_demand_person": "李建军",
-         *           "purchase_responsible": "吴德海",
-         *           "urgency": "正常"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "plan_date": "2026-08-05",
-         *           "name": "熔断器芯",
-         *           "model_spec": "RT18-32 10A",
-         *           "unit_name": "个",
-         *           "planned_qty": "20",
-         *           "actual_demand_person": "王海涛",
-         *           "purchase_responsible": "吴德海",
-         *           "urgency": "正常"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "plan_date": "2026-08-12",
-         *           "name": "变频器",
-         *           "model_spec": "ATV310HU22N4A 2.2kW",
-         *           "unit_name": "台",
-         *           "planned_qty": "1",
-         *           "actual_demand_person": "陈志远",
-         *           "purchase_responsible": "郑文斌",
-         *           "urgency": "正常"
-         *         },
-         *         {
-         *           "id": 4,
-         *           "plan_date": "2026-08-20",
-         *           "name": "铜芯电力电缆",
-         *           "model_spec": "YJV 3×25+1×16mm²",
-         *           "unit_name": "米",
-         *           "planned_qty": "80",
-         *           "actual_demand_person": "陈志远",
-         *           "purchase_responsible": "郑文斌",
-         *           "urgency": "正常"
-         *         },
-         *         {
-         *           "id": 5,
-         *           "plan_date": "2026-09-05",
-         *           "name": "防爆挠性连接管",
-         *           "model_spec": "DN20×500mm",
-         *           "unit_name": "根",
-         *           "planned_qty": "10",
-         *           "actual_demand_person": "李建军",
-         *           "purchase_responsible": "吴德海",
-         *           "urgency": "正常"
-         *         },
-         *         {
-         *           "id": 6,
-         *           "plan_date": "2026-08-20",
-         *           "name": "万用表保险管",
-         *           "model_spec": "DMM-11A 10A",
-         *           "unit_name": "个",
-         *           "planned_qty": "10",
-         *           "actual_demand_person": "刘振华",
-         *           "purchase_responsible": "吴德海",
-         *           "urgency": "正常"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 6
-         *     }
-         */
-        Page_MiniProgramPurchasePlanItemRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramPurchasePlanItemRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramPurchaseRecordItemRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "line_id": 1,
-         *           "material_name": "交流接触器",
-         *           "model_spec": "CJX2-2510 AC220V",
-         *           "purchase_order_no": "申购 2026/8/20",
-         *           "trace_no": "HX20260820001",
-         *           "status": "已入库",
-         *           "unit_name": "个",
-         *           "purchase_qty": "20",
-         *           "plan_date": "2026-08-05",
-         *           "subitem_no": "201",
-         *           "material_code": "E011-00237",
-         *           "category": "备品备件",
-         *           "demand_department": "检修维护部电气自动化车间",
-         *           "actual_demand_person": "李建军",
-         *           "purchase_responsible": "吴德海",
-         *           "usage": "1#回转窑控制柜检修备件补充",
-         *           "remark": "8 月低压电器备件整单申购",
-         *           "purchase_date": "2026-08-20",
-         *           "salesperson": "马晓东",
-         *           "contract_no": "HX-CG-2026-0157",
-         *           "vessel_no": "MV HXNI 03",
-         *           "consolidation_date": "2026-08-28",
-         *           "consolidation_port": "Morowali",
-         *           "sailing_date": "2026-09-02",
-         *           "contract_sign_date": "2026-08-25",
-         *           "unit_price": "46.55",
-         *           "images": []
-         *         },
-         *         {
-         *           "line_id": 2,
-         *           "material_name": "熔断器芯",
-         *           "model_spec": "RT18-32 10A",
-         *           "purchase_order_no": "申购 2026/8/20",
-         *           "trace_no": "HX20260820001",
-         *           "status": "部分入库",
-         *           "unit_name": "个",
-         *           "purchase_qty": "20",
-         *           "plan_date": "2026-08-05",
-         *           "subitem_no": "305",
-         *           "material_code": "E011-00402",
-         *           "category": "消耗物资",
-         *           "demand_department": "检修维护部电气自动化车间",
-         *           "actual_demand_person": "王海涛",
-         *           "purchase_responsible": "吴德海",
-         *           "usage": "仪表柜保险批量更换",
-         *           "remark": "8 月低压电器备件整单申购",
-         *           "purchase_date": "2026-08-20",
-         *           "salesperson": "马晓东",
-         *           "contract_no": "HX-CG-2026-0157",
-         *           "vessel_no": "MV HXNI 03",
-         *           "consolidation_date": "2026-08-28",
-         *           "consolidation_port": "Morowali",
-         *           "sailing_date": "2026-09-02",
-         *           "contract_sign_date": "2026-08-25",
-         *           "unit_price": "3.20",
-         *           "images": []
-         *         },
-         *         {
-         *           "line_id": 3,
-         *           "material_name": "变频器",
-         *           "model_spec": "ATV310HU22N4A 2.2kW",
-         *           "purchase_order_no": "申购 2026/9/2",
-         *           "trace_no": "HX20260902001",
-         *           "status": "已采购",
-         *           "unit_name": "台",
-         *           "purchase_qty": "1",
-         *           "plan_date": "2026-08-12",
-         *           "subitem_no": "202",
-         *           "material_code": "E013-00019",
-         *           "category": "备品备件",
-         *           "demand_department": "检修维护部电气自动化车间",
-         *           "actual_demand_person": "陈志远",
-         *           "purchase_responsible": "郑文斌",
-         *           "usage": "3#破碎机给料机变频器改造",
-         *           "remark": "变频器专项采购",
-         *           "purchase_date": "2026-09-02",
-         *           "salesperson": "徐怀志",
-         *           "contract_no": "HX-CG-2026-0172",
-         *           "vessel_no": "MV HXNI 05",
-         *           "consolidation_date": "2026-09-10",
-         *           "consolidation_port": "Morowali",
-         *           "sailing_date": "2026-09-15",
-         *           "contract_sign_date": "2026-09-04",
-         *           "unit_price": "2860.00",
-         *           "images": []
-         *         },
-         *         {
-         *           "line_id": 4,
-         *           "material_name": "铜芯电力电缆",
-         *           "model_spec": "YJV 3×25+1×16mm²",
-         *           "purchase_order_no": "申购 2026/9/9",
-         *           "trace_no": "HX20260909001",
-         *           "status": "已申购",
-         *           "unit_name": "米",
-         *           "purchase_qty": "80",
-         *           "plan_date": "2026-08-20",
-         *           "subitem_no": "202",
-         *           "material_code": "E012-00071",
-         *           "category": "备品备件",
-         *           "demand_department": "检修维护部电气自动化车间",
-         *           "actual_demand_person": "陈志远",
-         *           "purchase_responsible": "郑文斌",
-         *           "usage": "3#破碎机电源电缆更换",
-         *           "remark": "破碎机与防爆区备件",
-         *           "purchase_date": "2026-09-09",
-         *           "salesperson": "何丽娟",
-         *           "contract_no": "HX-CG-2026-0183",
-         *           "vessel_no": "MV HXNI 05",
-         *           "consolidation_date": "2026-09-18",
-         *           "consolidation_port": "Morowali",
-         *           "sailing_date": "2026-09-23",
-         *           "contract_sign_date": null,
-         *           "unit_price": null,
-         *           "images": []
-         *         },
-         *         {
-         *           "line_id": 5,
-         *           "material_name": "防爆挠性连接管",
-         *           "model_spec": "DN20×500mm",
-         *           "purchase_order_no": "申购 2026/9/9",
-         *           "trace_no": "HX20260909001",
-         *           "status": "已申购",
-         *           "unit_name": "根",
-         *           "purchase_qty": "10",
-         *           "plan_date": "2026-09-05",
-         *           "subitem_no": "305",
-         *           "material_code": "E011-00631",
-         *           "category": "备品备件",
-         *           "demand_department": "检修维护部电气自动化车间",
-         *           "actual_demand_person": "李建军",
-         *           "purchase_responsible": "吴德海",
-         *           "usage": "防爆区域电缆穿管更换",
-         *           "remark": "破碎机与防爆区备件",
-         *           "purchase_date": "2026-09-09",
-         *           "salesperson": "何丽娟",
-         *           "contract_no": "HX-CG-2026-0183",
-         *           "vessel_no": "MV HXNI 05",
-         *           "consolidation_date": "2026-09-18",
-         *           "consolidation_port": "Morowali",
-         *           "sailing_date": "2026-09-23",
-         *           "contract_sign_date": null,
-         *           "unit_price": null,
-         *           "images": []
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 5
-         *     }
-         */
-        Page_MiniProgramPurchaseRecordItemRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramPurchaseRecordItemRead"][];
-            /** Page */
-            page: number;
-            /** Page Size */
-            page_size: number;
-            /** Total */
-            total: number;
-        };
-        /**
-         * Page[MiniProgramUserRead]
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": 1,
-         *           "display_name": "孙浩宇",
-         *           "created_at": "2026-08-14T10:20:00+08:00",
-         *           "updated_at": "2026-09-02T09:35:00+08:00",
-         *           "last_used_at": "2026-09-13T09:12:00+08:00",
-         *           "version": 2,
-         *           "permissions": [
-         *             "lite:read",
-         *             "purchase:read",
-         *             "huaxing:read",
-         *             "ledger:read",
-         *             "hazard:read",
-         *             "work:read"
-         *           ],
-         *           "organization_id": 2,
-         *           "organization_name": "检修维护部"
-         *         },
-         *         {
-         *           "id": 2,
-         *           "display_name": "李建军",
-         *           "enabled": true,
-         *           "created_at": "2026-08-14T10:26:00+08:00",
-         *           "updated_at": "2026-08-14T10:26:00+08:00",
-         *           "last_used_at": "2026-09-06T14:05:00+08:00",
-         *           "version": 1,
-         *           "permissions": [
-         *             "lite:read",
-         *             "purchase:read",
-         *             "huaxing:read",
-         *             "ledger:read",
-         *             "hazard:read",
-         *             "work:read"
-         *           ],
-         *           "organization_id": 2,
-         *           "organization_name": "检修维护部"
-         *         },
-         *         {
-         *           "id": 3,
-         *           "display_name": "王海涛",
-         *           "enabled": false,
-         *           "created_at": "2026-08-15T08:12:00+08:00",
-         *           "updated_at": "2026-09-04T11:02:00+08:00",
-         *           "last_used_at": "2026-08-15T08:12:00+08:00",
-         *           "version": 2,
-         *           "permissions": [
-         *             "lite:read",
-         *             "purchase:read",
-         *             "huaxing:read",
-         *             "ledger:read",
-         *             "hazard:read",
-         *             "work:read"
-         *           ],
-         *           "organization_id": 2,
-         *           "organization_name": "检修维护部"
-         *         }
-         *       ],
-         *       "page": 1,
-         *       "page_size": 20,
-         *       "total": 3
-         *     }
-         */
-        Page_MiniProgramUserRead_: {
-            /** Items */
-            items: components["schemas"]["MiniProgramUserRead"][];
             /** Page */
             page: number;
             /** Page Size */
@@ -10027,7 +7505,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-27T10:05:00+08:00",
-         *           "version": 5
+         *           "version": 5,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 2,
@@ -10048,7 +7527,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-06T14:20:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 3,
@@ -10069,7 +7549,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-14T08:40:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 4,
@@ -10090,7 +7571,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-06T10:15:00+08:00",
-         *           "version": 3
+         *           "version": 3,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 5,
@@ -10111,7 +7593,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-06-18T09:15:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 6,
@@ -10132,7 +7615,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-14T08:40:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 7,
@@ -10153,7 +7637,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-08T11:10:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 8,
@@ -10174,7 +7659,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-22T16:45:00+08:00",
-         *           "version": 3
+         *           "version": 3,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 9,
@@ -10195,7 +7681,8 @@ export interface components {
          *           "has_operation_records": false,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-06-05T09:10:00+08:00",
-         *           "version": 1
+         *           "version": 1,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 10,
@@ -10216,7 +7703,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-06-18T09:15:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 11,
@@ -10237,7 +7725,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-11T10:20:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 12,
@@ -10258,7 +7747,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-11T10:20:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 13,
@@ -10279,7 +7769,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-14T08:40:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 14,
@@ -10300,7 +7791,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-12T15:40:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 15,
@@ -10321,7 +7813,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-15T09:50:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 16,
@@ -10342,7 +7835,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-22T16:45:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 17,
@@ -10363,7 +7857,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-06T14:20:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 18,
@@ -10384,7 +7879,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-15T09:50:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 19,
@@ -10405,7 +7901,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-07-14T08:40:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 20,
@@ -10435,7 +7932,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-08-15T09:50:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 21,
@@ -10456,7 +7954,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-08T11:10:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "low_stock"
          *         },
          *         {
          *           "id": 22,
@@ -10477,7 +7976,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-11T10:20:00+08:00",
-         *           "version": 2
+         *           "version": 2,
+         *           "stock_status": "normal"
          *         },
          *         {
          *           "id": 23,
@@ -10498,7 +7998,8 @@ export interface components {
          *           "has_operation_records": true,
          *           "created_at": "2026-06-05T09:10:00+08:00",
          *           "updated_at": "2026-09-08T11:10:00+08:00",
-         *           "version": 3
+         *           "version": 3,
+         *           "stock_status": "out_of_stock"
          *         }
          *       ],
          *       "page": 1,
@@ -11950,6 +9451,15 @@ export interface components {
          *       "categories": [
          *         "备品备件",
          *         "消耗物资"
+         *       ],
+         *       "demand_departments": [
+         *         "HXNI 检修维护部",
+         *         "生产调度中心"
+         *       ],
+         *       "urgencies": [
+         *         "正常",
+         *         "紧急",
+         *         "非常紧急"
          *       ]
          *     }
          */
@@ -11958,8 +9468,12 @@ export interface components {
             actual_demand_persons: string[];
             /** Purchase Responsibles */
             purchase_responsibles: string[];
+            /** Demand Departments */
+            demand_departments: string[];
             /** Subitem Nos */
             subitem_nos: string[];
+            /** Urgencies */
+            urgencies: string[];
             /** Categories */
             categories: string[];
         };
@@ -12485,6 +9999,14 @@ export interface components {
          *         "已申购",
          *         "已采购",
          *         "部分入库"
+         *       ],
+         *       "demand_departments": [
+         *         "HXNI 检修维护部"
+         *       ],
+         *       "urgencies": [
+         *         "正常",
+         *         "紧急",
+         *         "非常紧急"
          *       ]
          *     }
          */
@@ -13321,7 +10843,8 @@ export interface components {
          *       "has_operation_records": true,
          *       "created_at": "2026-06-05T09:10:00+08:00",
          *       "updated_at": "2026-08-27T10:05:00+08:00",
-         *       "version": 5
+         *       "version": 5,
+         *       "stock_status": "low_stock"
          *     }
          */
         StockMaterialRead: {
@@ -13346,6 +10869,11 @@ export interface components {
             remark?: string | null;
             /** Current Qty */
             current_qty: string;
+            /**
+             * Stock Status
+             * @enum {string}
+             */
+            stock_status: "normal" | "out_of_stock" | "low_stock";
             /** Images */
             images: components["schemas"]["FileObjectRead"][];
             replenishment_policy?: components["schemas"]["ReplenishmentPolicyRead"] | null;
@@ -13550,7 +11078,7 @@ export interface components {
          * @example {
          *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
          *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-         *       "token_type": "bearer"
+         *       "token_type": "Bearer"
          *     }
          */
         TokenPairResponse: {
@@ -13560,10 +11088,10 @@ export interface components {
             refresh_token: string;
             /**
              * Token Type
-             * @default bearer
+             * @default Bearer
              * @constant
              */
-            token_type: "bearer";
+            token_type: "Bearer";
         };
         /**
          * UnreferencedDeletionPreviewRead
@@ -14373,10 +11901,162 @@ export interface components {
         };
         HTTPBearer: Record<string, never>;
         APIKeyHeader: Record<string, never>;
+        /**
+         * WechatLoginRequest
+         * @example {
+         *       "code": "0a3Fk2ll2xQnkg4YzQml2aGkQp3Fk2lJ",
+         *       "app_id": "wx9d2f1c8a5b3e4701"
+         *     }
+         */
+        WechatLoginRequest: {
+            /** Code */
+            code: string;
+            /** App Id */
+            app_id?: string | null;
+        };
+        /**
+         * RegistrationRequest
+         * @example {
+         *       "display_name": "孙浩宇",
+         *       "organization_id": 2
+         *     }
+         */
+        RegistrationRequest: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Organization Id
+             * @description 所属组织（组织架构节点 id）；不传时落默认组织
+             */
+            organization_id?: number | null;
+        };
+        /**
+         * HandoffCodeRead
+         * @example {
+         *       "code": "0198f3a7-2c10-7000-8000-000000000001",
+         *       "expires_at": "2026-09-13T10:31:00+00:00"
+         *     }
+         */
+        HandoffCodeRead: {
+            /** Code */
+            code: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
+        /**
+         * WechatLoginResponse
+         * @description 微信登录 / 注册响应：已绑定用户返回与密码登录相同的 access + refresh 令牌对；未绑定用户只返回 registration_token。
+         * @example {
+         *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+         *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+         *       "registration_token": null,
+         *       "token_type": "Bearer",
+         *       "user": {
+         *         "id": 6,
+         *         "username": "wx_sunhaoyu",
+         *         "display_name": "孙浩宇",
+         *         "organization_id": 2,
+         *         "organization_name": "检修维护部",
+         *         "permissions": [
+         *           "lite:read",
+         *           "purchase:read",
+         *           "huaxing:read",
+         *           "ledger:read",
+         *           "hazard:read",
+         *           "work:read",
+         *           "work:write"
+         *         ],
+         *         "third_party_account_count": 0,
+         *         "created_at": "2026-08-14T10:20:00+08:00",
+         *         "last_used_at": "2026-09-13T09:12:00+08:00",
+         *         "version": 2
+         *       },
+         *       "requires_profile": false,
+         *       "web_base_url": "https://electrical.example.com"
+         *     }
+         */
+        WechatLoginResponse: {
+            /** Access Token */
+            access_token?: string | null;
+            /** Refresh Token */
+            refresh_token?: string | null;
+            /** Registration Token */
+            registration_token?: string | null;
+            /**
+             * Token Type
+             * @default Bearer
+             * @constant
+             */
+            token_type: "Bearer";
+            /** User */
+            user?: components["schemas"]["UserRead"] | null;
+            /** Requires Profile */
+            requires_profile: boolean;
+            /**
+             * Web Base Url
+             * @default
+             */
+            web_base_url: string;
+        };
+        /**
+         * OutboundReasonRead
+         * @example {
+         *       "subitem_no": "305",
+         *       "reason": "就地操作箱检修备件领用"
+         *     }
+         */
+        OutboundReasonRead: {
+            /** Subitem No */
+            subitem_no?: string | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * OutboundReasonOptionsRead
+         * @example {
+         *       "personal_reasons": [
+         *         {
+         *           "subitem_no": "305",
+         *           "reason": "就地操作箱检修备件领用"
+         *         },
+         *         {
+         *           "subitem_no": "201",
+         *           "reason": "1#回转窑主电机控制柜检修更换"
+         *         },
+         *         {
+         *           "subitem_no": "202",
+         *           "reason": "3#破碎机电源电缆及防爆穿管更换"
+         *         }
+         *       ],
+         *       "system_reasons": [
+         *         {
+         *           "subitem_no": "305",
+         *           "reason": "2#皮带机启动回路检修"
+         *         },
+         *         {
+         *           "subitem_no": "305",
+         *           "reason": "仪表柜保险检查批量更换"
+         *         },
+         *         {
+         *           "subitem_no": "401",
+         *           "reason": "办公楼配电箱漏电保护器更换"
+         *         }
+         *       ]
+         *     }
+         */
+        OutboundReasonOptionsRead: {
+            /** Personal Reasons */
+            personal_reasons: components["schemas"]["OutboundReasonRead"][];
+            /** System Reasons */
+            system_reasons: components["schemas"]["OutboundReasonRead"][];
+        };
     };
     responses: never;
     parameters: {
-        /** @description 写请求的幂等键（最长 256）；处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应，同键不同请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+        /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
         IdempotencyKey: string;
     };
     requestBodies: never;
@@ -14388,7 +12068,10 @@ export interface operations {
     login_api_v1_auth_login_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -14408,7 +12091,7 @@ export interface operations {
                      * @example {
                      *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
                      *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "token_type": "bearer",
+                     *       "token_type": "Bearer",
                      *       "user": {
                      *         "id": 1,
                      *         "username": "admin",
@@ -14548,7 +12231,10 @@ export interface operations {
     refresh_api_v1_auth_refresh_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -14568,7 +12254,7 @@ export interface operations {
                      * @example {
                      *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
                      *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "token_type": "bearer"
+                     *       "token_type": "Bearer"
                      *     }
                      */
                     "application/json": components["schemas"]["TokenPairResponse"];
@@ -14878,7 +12564,10 @@ export interface operations {
     change_my_password_api_v1_auth_me_password_patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -14931,10 +12620,13 @@ export interface operations {
             };
         };
     };
-    create_qr_login_session_api_v1_auth_qr_sessions_post: {
+    create_qr_session_api_v1_auth_qr_sessions_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -15089,7 +12781,10 @@ export interface operations {
     create_userscript_auth_session_api_v1_auth_userscript_sessions_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -15160,7 +12855,6 @@ export interface operations {
                      *       "status": "pending",
                      *       "access_token": null,
                      *       "refresh_token": null,
-                     *       "token_type": "",
                      *       "user": null
                      *     }
                      */
@@ -15189,7 +12883,10 @@ export interface operations {
     confirm_userscript_auth_session_api_v1_auth_userscript_sessions__session_id__confirm_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 session_id: string;
             };
@@ -15247,7 +12944,7 @@ export interface operations {
             };
         };
     };
-    get_advanced_settings_api_v1_system_settings_advanced_settings_get: {
+    get_advanced_settings_api_v1_system_settings_advanced_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -15313,10 +13010,13 @@ export interface operations {
             };
         };
     };
-    update_advanced_settings_api_v1_system_settings_advanced_settings_put: {
+    update_advanced_settings_api_v1_system_settings_advanced_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -15582,9 +13282,12 @@ export interface operations {
     update_agent_tool_api_v1_agent_tools__tool_name__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
-                /** @description 工具名称（来自 GET /api/v1/agent-tools 的 items[].name） */
+                /** @description 工具名称（来自 GET /api/v1/agent/tools 的 items[].name） */
                 tool_name: string;
             };
             cookie?: never;
@@ -15698,7 +13401,7 @@ export interface operations {
             };
         };
     };
-    list_agents_api_v1_agents_get: {
+    list_agents_api_v1_agent_builtin_agents_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -15835,7 +13538,10 @@ export interface operations {
     create_conversation_api_v1_agent_conversations_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -16064,7 +13770,10 @@ export interface operations {
     delete_conversation_api_v1_agent_conversations__conversation_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description 会话 id（仅可访问当前登录用户自己的会话） */
                 conversation_id: number;
@@ -16139,7 +13848,10 @@ export interface operations {
                 /** @description 当前申购项目 id（申购类工具需要项目上下文；缺失返回 400 PROJECT_REQUIRED，项目不存在 / 停用返回 400 PROJECT_NOT_FOUND / PROJECT_DISABLED） */
                 project_id: number;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description 会话 id（仅可访问当前登录用户自己的会话） */
                 conversation_id: number;
@@ -16212,7 +13924,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 同一 client_message_id 的消息仍在生成中（REQUEST_IN_PROGRESS），请稍后重试 */
+            /** @description 同一 Idempotency-Key 的消息仍在生成中（REQUEST_IN_PROGRESS），请稍后重试 */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16265,7 +13977,7 @@ export interface operations {
             };
         };
     };
-    list_materials_api_v1_stock_materials_get: {
+    list_materials_api_v1_warehouse_materials_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -16323,7 +14035,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-27T10:05:00+08:00",
-                     *           "version": 5
+                     *           "version": 5,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 2,
@@ -16344,7 +14057,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-06T14:20:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 3,
@@ -16365,7 +14079,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-14T08:40:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 4,
@@ -16386,7 +14101,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-06T10:15:00+08:00",
-                     *           "version": 3
+                     *           "version": 3,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 5,
@@ -16407,7 +14123,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-06-18T09:15:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 6,
@@ -16428,7 +14145,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-14T08:40:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 7,
@@ -16449,7 +14167,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-08T11:10:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 8,
@@ -16470,7 +14189,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-22T16:45:00+08:00",
-                     *           "version": 3
+                     *           "version": 3,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 9,
@@ -16491,7 +14211,8 @@ export interface operations {
                      *           "has_operation_records": false,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-06-05T09:10:00+08:00",
-                     *           "version": 1
+                     *           "version": 1,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 10,
@@ -16512,7 +14233,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-06-18T09:15:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 11,
@@ -16533,7 +14255,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-11T10:20:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 12,
@@ -16554,7 +14277,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-11T10:20:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 13,
@@ -16575,7 +14299,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-14T08:40:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 14,
@@ -16596,7 +14321,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-12T15:40:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 15,
@@ -16617,7 +14343,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-15T09:50:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 16,
@@ -16638,7 +14365,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-22T16:45:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 17,
@@ -16659,7 +14387,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-06T14:20:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 18,
@@ -16680,7 +14409,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-15T09:50:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 19,
@@ -16701,7 +14431,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-07-14T08:40:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 20,
@@ -16731,7 +14462,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-08-15T09:50:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 21,
@@ -16752,7 +14484,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-08T11:10:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "low_stock"
                      *         },
                      *         {
                      *           "id": 22,
@@ -16773,7 +14506,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-11T10:20:00+08:00",
-                     *           "version": 2
+                     *           "version": 2,
+                     *           "stock_status": "normal"
                      *         },
                      *         {
                      *           "id": 23,
@@ -16794,7 +14528,8 @@ export interface operations {
                      *           "has_operation_records": true,
                      *           "created_at": "2026-06-05T09:10:00+08:00",
                      *           "updated_at": "2026-09-08T11:10:00+08:00",
-                     *           "version": 3
+                     *           "version": 3,
+                     *           "stock_status": "out_of_stock"
                      *         }
                      *       ],
                      *       "page": 1,
@@ -16892,10 +14627,13 @@ export interface operations {
             };
         };
     };
-    create_material_api_v1_stock_materials_post: {
+    create_material_api_v1_warehouse_materials_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -16948,7 +14686,8 @@ export interface operations {
                      *       "has_operation_records": true,
                      *       "created_at": "2026-06-05T09:10:00+08:00",
                      *       "updated_at": "2026-08-27T10:05:00+08:00",
-                     *       "version": 5
+                     *       "version": 5,
+                     *       "stock_status": "low_stock"
                      *     }
                      */
                     "application/json": components["schemas"]["StockMaterialRead"];
@@ -17041,7 +14780,7 @@ export interface operations {
             };
         };
     };
-    material_detail_api_v1_stock_materials__material_id__get: {
+    material_detail_api_v1_warehouse_materials__material_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -17095,7 +14834,8 @@ export interface operations {
                      *       "has_operation_records": true,
                      *       "created_at": "2026-06-05T09:10:00+08:00",
                      *       "updated_at": "2026-08-27T10:05:00+08:00",
-                     *       "version": 5
+                     *       "version": 5,
+                     *       "stock_status": "low_stock"
                      *     }
                      */
                     "application/json": components["schemas"]["StockMaterialRead"];
@@ -17188,11 +14928,13 @@ export interface operations {
             };
         };
     };
-    delete_material_api_v1_stock_materials__material_id__delete: {
+    delete_material_api_v1_warehouse_materials__material_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 material_id: number;
@@ -17295,10 +15037,13 @@ export interface operations {
             };
         };
     };
-    update_material_api_v1_stock_materials__material_id__patch: {
+    update_material_api_v1_warehouse_materials__material_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 material_id: number;
             };
@@ -17353,7 +15098,8 @@ export interface operations {
                      *       "has_operation_records": true,
                      *       "created_at": "2026-06-05T09:10:00+08:00",
                      *       "updated_at": "2026-08-27T10:05:00+08:00",
-                     *       "version": 5
+                     *       "version": 5,
+                     *       "stock_status": "low_stock"
                      *     }
                      */
                     "application/json": components["schemas"]["StockMaterialRead"];
@@ -17446,7 +15192,7 @@ export interface operations {
             };
         };
     };
-    material_mini_program_code_api_v1_stock_materials_mini_program_codes__material_uuid__get: {
+    material_mini_program_code_api_v1_warehouse_materials_mini_program_codes__material_uuid__get: {
         parameters: {
             query: {
                 env: components["schemas"]["MiniProgramCodeEnv"];
@@ -17556,7 +15302,7 @@ export interface operations {
             };
         };
     };
-    material_mini_program_code_redirect_api_v1_stock_materials__material_id__mini_program_code_get: {
+    material_mini_program_code_redirect_api_v1_warehouse_materials__material_id__mini_program_code_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -17661,10 +15407,13 @@ export interface operations {
             };
         };
     };
-    save_policy_api_v1_stock_materials__material_id__replenishment_policy_put: {
+    save_policy_api_v1_warehouse_materials__material_id__replenishment_policy_put: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 material_id: number;
             };
@@ -17719,7 +15468,8 @@ export interface operations {
                      *       "has_operation_records": true,
                      *       "created_at": "2026-06-05T09:10:00+08:00",
                      *       "updated_at": "2026-08-27T10:05:00+08:00",
-                     *       "version": 5
+                     *       "version": 5,
+                     *       "stock_status": "low_stock"
                      *     }
                      */
                     "application/json": components["schemas"]["StockMaterialRead"];
@@ -17812,7 +15562,7 @@ export interface operations {
             };
         };
     };
-    balances_api_v1_inventory_balances_get: {
+    balances_api_v1_warehouse_inventory_balances_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -17821,6 +15571,9 @@ export interface operations {
                 min_qty?: number | string | null;
                 max_qty?: number | string | null;
                 low_stock?: boolean;
+                name?: string | null;
+                model_spec?: string | null;
+                stock_status?: ("normal" | "out_of_stock" | "low_stock") | null;
             };
             header?: never;
             path?: never;
@@ -17846,7 +15599,11 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-27T10:05:00+08:00"
+                     *           "updated_at": "2026-08-27T10:05:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 2,
@@ -17857,7 +15614,11 @@ export interface operations {
                      *           "current_qty": "12",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-06T14:20:00+08:00"
+                     *           "updated_at": "2026-07-06T14:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 3,
@@ -17868,7 +15629,11 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 4,
@@ -17879,7 +15644,11 @@ export interface operations {
                      *           "current_qty": "10",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-06T10:15:00+08:00"
+                     *           "updated_at": "2026-09-06T10:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 5,
@@ -17890,7 +15659,11 @@ export interface operations {
                      *           "current_qty": "14",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-18T09:15:00+08:00"
+                     *           "updated_at": "2026-06-18T09:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 6,
@@ -17901,7 +15674,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 7,
@@ -17912,7 +15689,11 @@ export interface operations {
                      *           "current_qty": "11",
                      *           "minimum_qty": "5",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 8,
@@ -17923,7 +15704,11 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-22T16:45:00+08:00"
+                     *           "updated_at": "2026-08-22T16:45:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 9,
@@ -17934,7 +15719,11 @@ export interface operations {
                      *           "current_qty": "28",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-05T09:10:00+08:00"
+                     *           "updated_at": "2026-06-05T09:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 10,
@@ -17945,7 +15734,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-18T09:15:00+08:00"
+                     *           "updated_at": "2026-06-18T09:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 11,
@@ -17956,7 +15749,11 @@ export interface operations {
                      *           "current_qty": "16",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 12,
@@ -17967,7 +15764,11 @@ export interface operations {
                      *           "current_qty": "8",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 13,
@@ -17978,7 +15779,11 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 14,
@@ -17989,7 +15794,11 @@ export interface operations {
                      *           "current_qty": "750",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-12T15:40:00+08:00"
+                     *           "updated_at": "2026-09-12T15:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 15,
@@ -18000,7 +15809,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 16,
@@ -18011,7 +15824,11 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-08-22T16:45:00+08:00"
+                     *           "updated_at": "2026-08-22T16:45:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 17,
@@ -18022,7 +15839,11 @@ export interface operations {
                      *           "current_qty": "320",
                      *           "minimum_qty": "100",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-06T14:20:00+08:00"
+                     *           "updated_at": "2026-07-06T14:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 18,
@@ -18033,7 +15854,11 @@ export interface operations {
                      *           "current_qty": "45",
                      *           "minimum_qty": "60",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 19,
@@ -18044,7 +15869,11 @@ export interface operations {
                      *           "current_qty": "800",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 20,
@@ -18055,7 +15884,11 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 21,
@@ -18066,7 +15899,11 @@ export interface operations {
                      *           "current_qty": "1",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 22,
@@ -18077,7 +15914,11 @@ export interface operations {
                      *           "current_qty": "55",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 23,
@@ -18088,7 +15929,11 @@ export interface operations {
                      *           "current_qty": "0",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "out_of_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         }
                      *       ],
                      *       "page": 1,
@@ -18186,7 +16031,7 @@ export interface operations {
             };
         };
     };
-    low_stock_api_v1_inventory_low_stock_get: {
+    low_stock_api_v1_warehouse_inventory_low_stock_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -18217,7 +16062,11 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-27T10:05:00+08:00"
+                     *           "updated_at": "2026-08-27T10:05:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 2,
@@ -18228,7 +16077,11 @@ export interface operations {
                      *           "current_qty": "12",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-06T14:20:00+08:00"
+                     *           "updated_at": "2026-07-06T14:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 3,
@@ -18239,7 +16092,11 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 4,
@@ -18250,7 +16107,11 @@ export interface operations {
                      *           "current_qty": "10",
                      *           "minimum_qty": "6",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-06T10:15:00+08:00"
+                     *           "updated_at": "2026-09-06T10:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 5,
@@ -18261,7 +16122,11 @@ export interface operations {
                      *           "current_qty": "14",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-18T09:15:00+08:00"
+                     *           "updated_at": "2026-06-18T09:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 6,
@@ -18272,7 +16137,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 7,
@@ -18283,7 +16152,11 @@ export interface operations {
                      *           "current_qty": "11",
                      *           "minimum_qty": "5",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 8,
@@ -18294,7 +16167,11 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-22T16:45:00+08:00"
+                     *           "updated_at": "2026-08-22T16:45:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 9,
@@ -18305,7 +16182,11 @@ export interface operations {
                      *           "current_qty": "28",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-05T09:10:00+08:00"
+                     *           "updated_at": "2026-06-05T09:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 10,
@@ -18316,7 +16197,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-06-18T09:15:00+08:00"
+                     *           "updated_at": "2026-06-18T09:15:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 11,
@@ -18327,7 +16212,11 @@ export interface operations {
                      *           "current_qty": "16",
                      *           "minimum_qty": "8",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 12,
@@ -18338,7 +16227,11 @@ export interface operations {
                      *           "current_qty": "8",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 13,
@@ -18349,7 +16242,11 @@ export interface operations {
                      *           "current_qty": "6",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 14,
@@ -18360,7 +16257,11 @@ export interface operations {
                      *           "current_qty": "750",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-12T15:40:00+08:00"
+                     *           "updated_at": "2026-09-12T15:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 15,
@@ -18371,7 +16272,11 @@ export interface operations {
                      *           "current_qty": "7",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 16,
@@ -18382,7 +16287,11 @@ export interface operations {
                      *           "current_qty": "18",
                      *           "minimum_qty": "10",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-08-22T16:45:00+08:00"
+                     *           "updated_at": "2026-08-22T16:45:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 17,
@@ -18393,7 +16302,11 @@ export interface operations {
                      *           "current_qty": "320",
                      *           "minimum_qty": "100",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-06T14:20:00+08:00"
+                     *           "updated_at": "2026-07-06T14:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 18,
@@ -18404,7 +16317,11 @@ export interface operations {
                      *           "current_qty": "45",
                      *           "minimum_qty": "60",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 19,
@@ -18415,7 +16332,11 @@ export interface operations {
                      *           "current_qty": "800",
                      *           "minimum_qty": "200",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-07-14T08:40:00+08:00"
+                     *           "updated_at": "2026-07-14T08:40:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 20,
@@ -18426,7 +16347,11 @@ export interface operations {
                      *           "current_qty": "2",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-08-15T09:50:00+08:00"
+                     *           "updated_at": "2026-08-15T09:50:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 21,
@@ -18437,7 +16362,11 @@ export interface operations {
                      *           "current_qty": "1",
                      *           "minimum_qty": "1",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "low_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 22,
@@ -18448,7 +16377,11 @@ export interface operations {
                      *           "current_qty": "55",
                      *           "minimum_qty": "20",
                      *           "is_low_stock": false,
-                     *           "updated_at": "2026-09-11T10:20:00+08:00"
+                     *           "updated_at": "2026-09-11T10:20:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "normal",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         },
                      *         {
                      *           "stock_material_id": 23,
@@ -18459,7 +16392,11 @@ export interface operations {
                      *           "current_qty": "0",
                      *           "minimum_qty": "4",
                      *           "is_low_stock": true,
-                     *           "updated_at": "2026-09-08T11:10:00+08:00"
+                     *           "updated_at": "2026-09-08T11:10:00+08:00",
+                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *           "name_id": "E011-00237",
+                     *           "stock_status": "out_of_stock",
+                     *           "first_inbound_at": "2026-06-05T09:10:00Z"
                      *         }
                      *       ],
                      *       "page": 1,
@@ -18557,7 +16494,7 @@ export interface operations {
             };
         };
     };
-    balance_detail_api_v1_inventory_balances__material_id__get: {
+    balance_detail_api_v1_warehouse_inventory_balances__material_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -18584,7 +16521,11 @@ export interface operations {
                      *       "current_qty": "6",
                      *       "minimum_qty": "8",
                      *       "is_low_stock": true,
-                     *       "updated_at": "2026-08-27T10:05:00+08:00"
+                     *       "updated_at": "2026-08-27T10:05:00+08:00",
+                     *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *       "name_id": "E011-00237",
+                     *       "stock_status": "low_stock",
+                     *       "first_inbound_at": "2026-06-05T09:10:00Z"
                      *     }
                      */
                     "application/json": components["schemas"]["InventoryBalanceRead"];
@@ -18677,10 +16618,13 @@ export interface operations {
             };
         };
     };
-    inbound_api_v1_inventory_inbounds_post: {
+    inbound_api_v1_warehouse_inventory_inbounds_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -18851,10 +16795,13 @@ export interface operations {
             };
         };
     };
-    outbound_api_v1_inventory_outbounds_post: {
+    outbound_api_v1_warehouse_inventory_outbounds_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -19025,7 +16972,7 @@ export interface operations {
             };
         };
     };
-    operations_api_v1_inventory_operations_get: {
+    operations_api_v1_warehouse_inventory_operations_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -19036,6 +16983,8 @@ export interface operations {
                 source_type?: components["schemas"]["SourceType"] | null;
                 start_at?: string | null;
                 end_at?: string | null;
+                /** @description 仅返回当前用户领用或小程序执行的流水 */
+                mine?: boolean;
             };
             header?: never;
             path?: never;
@@ -19703,7 +17652,7 @@ export interface operations {
             };
         };
     };
-    operation_detail_api_v1_inventory_operations__operation_id__get: {
+    operation_detail_api_v1_warehouse_inventory_operations__operation_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -19875,10 +17824,13 @@ export interface operations {
             };
         };
     };
-    edit_operation_api_v1_inventory_operations__operation_id__patch: {
+    edit_operation_api_v1_warehouse_inventory_operations__operation_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 operation_id: number;
             };
@@ -20051,10 +18003,13 @@ export interface operations {
             };
         };
     };
-    reverse_operation_api_v1_inventory_operations__operation_id__reverse_post: {
+    reverse_operation_api_v1_warehouse_inventory_operations__operation_id__reverse_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 operation_id: number;
             };
@@ -20345,7 +18300,7 @@ export interface operations {
             };
         };
     };
-    list_material_codes_api_v1_material_code_library_get: {
+    list_material_codes_api_v1_procurement_material_codes_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -20699,7 +18654,7 @@ export interface operations {
             };
         };
     };
-    last_import_api_v1_material_code_library_last_import_get: {
+    last_import_api_v1_procurement_material_codes_last_import_get: {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
@@ -20812,7 +18767,7 @@ export interface operations {
             };
         };
     };
-    material_code_exists_api_v1_material_code_library_exists_get: {
+    material_code_exists_api_v1_procurement_material_codes_exists_get: {
         parameters: {
             query: {
                 material_code: string;
@@ -20926,13 +18881,16 @@ export interface operations {
             };
         };
     };
-    import_material_codes_api_v1_material_code_library_import_post: {
+    import_material_codes_api_v1_procurement_material_codes_import_post: {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -21054,7 +19012,7 @@ export interface operations {
             };
         };
     };
-    get_import_job_api_v1_material_code_library_import_jobs__job_id__get: {
+    get_import_job_api_v1_procurement_material_codes_import_jobs__job_id__get: {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
@@ -21300,7 +19258,10 @@ export interface operations {
     create_memo_api_v1_memos_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -21419,7 +19380,10 @@ export interface operations {
     delete_memo_api_v1_memos__memo_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 memo_id: number;
             };
@@ -21524,7 +19488,10 @@ export interface operations {
     update_memo_api_v1_memos__memo_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 memo_id: number;
             };
@@ -21642,11 +19609,12 @@ export interface operations {
             };
         };
     };
-    list_huaxing_inventory_api_v1_huaxing_inventory_get: {
+    list_huaxing_inventory_api_v1_warehouse_huaxing_inventory_get: {
         parameters: {
             query?: {
                 page?: number;
                 page_size?: number;
+                keyword?: string | null;
                 material_code?: string | null;
                 name?: string | null;
                 model_spec?: string | null;
@@ -21922,7 +19890,7 @@ export interface operations {
             };
         };
     };
-    filter_options_api_v1_huaxing_inventory_filter_options_get: {
+    filter_options_api_v1_warehouse_huaxing_inventory_filter_options_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22041,7 +20009,7 @@ export interface operations {
             };
         };
     };
-    last_import_api_v1_huaxing_inventory_last_import_get: {
+    last_import_api_v1_warehouse_huaxing_inventory_last_import_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22151,10 +20119,13 @@ export interface operations {
             };
         };
     };
-    import_huaxing_inventory_api_v1_huaxing_inventory_import_post: {
+    import_huaxing_inventory_api_v1_warehouse_huaxing_inventory_import_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -22276,7 +20247,7 @@ export interface operations {
             };
         };
     };
-    get_import_job_api_v1_huaxing_inventory_import_jobs__job_id__get: {
+    get_import_job_api_v1_warehouse_huaxing_inventory_import_jobs__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22399,13 +20370,14 @@ export interface operations {
             };
         };
     };
-    list_lite_inventory_api_v1_secondary_warehouse_get: {
+    list_lite_inventory_api_v1_warehouse_lite_inventory_get: {
         parameters: {
             query?: {
                 page?: number;
                 page_size?: number;
                 name?: string | null;
                 model_spec?: string | null;
+                keyword?: string | null;
             };
             header?: never;
             path?: never;
@@ -22582,7 +20554,7 @@ export interface operations {
             };
         };
     };
-    last_import_api_v1_secondary_warehouse_last_import_get: {
+    last_import_api_v1_warehouse_lite_inventory_last_import_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22692,10 +20664,13 @@ export interface operations {
             };
         };
     };
-    import_lite_inventory_api_v1_secondary_warehouse_import_post: {
+    import_lite_inventory_api_v1_warehouse_lite_inventory_import_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -22817,7 +20792,7 @@ export interface operations {
             };
         };
     };
-    get_import_job_api_v1_secondary_warehouse_import_jobs__job_id__get: {
+    get_import_job_api_v1_warehouse_lite_inventory_import_jobs__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -22940,7 +20915,7 @@ export interface operations {
             };
         };
     };
-    permissions_api_v1_permissions_get: {
+    permissions_api_v1_system_permissions_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -23033,7104 +21008,7 @@ export interface operations {
             };
         };
     };
-    mini_program_wechat_login_api_v1_mini_program_auth_wx_login_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramWechatLoginRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "registration_token": null,
-                     *       "token_type": "bearer",
-                     *       "user": {
-                     *         "id": 1,
-                     *         "display_name": "孙浩宇",
-                     *         "created_at": "2026-08-14T10:20:00+08:00",
-                     *         "updated_at": "2026-09-02T09:35:00+08:00",
-                     *         "last_used_at": "2026-09-13T09:12:00+08:00",
-                     *         "version": 2,
-                     *         "permissions": [
-                     *           "lite:read",
-                     *           "purchase:read",
-                     *           "huaxing:read",
-                     *           "ledger:read",
-                     *           "hazard:read",
-                     *           "work:read"
-                     *         ],
-                     *         "organization_id": 2,
-                     *         "organization_name": "检修维护部"
-                     *       },
-                     *       "requires_profile": false,
-                     *       "web_base_url": "https://electrical.example.com"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramLoginResponse"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_me_api_v1_mini_program_me_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "display_name": "孙浩宇",
-                     *       "created_at": "2026-08-14T10:20:00+08:00",
-                     *       "updated_at": "2026-09-02T09:35:00+08:00",
-                     *       "last_used_at": "2026-09-13T09:12:00+08:00",
-                     *       "version": 2,
-                     *       "permissions": [
-                     *         "lite:read",
-                     *         "purchase:read",
-                     *         "huaxing:read",
-                     *         "ledger:read",
-                     *         "hazard:read",
-                     *         "work:read"
-                     *       ],
-                     *       "organization_id": 2,
-                     *       "organization_name": "检修维护部"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramUserRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    confirm_qr_login_api_v1_mini_program_qr_login_confirm_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["QrLoginConfirmRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "status": "confirmed"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["QrLoginConfirmRead"];
-                };
-            };
-            /** @description Error */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Error */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Error */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Error */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_projects_api_v1_mini_program_projects_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 1,
-                     *         "name": "华星现有项目",
-                     *         "enabled": true,
-                     *         "is_default": true,
-                     *         "remark": "系统初始项目",
-                     *         "created_at": "2026-01-05T09:00:00+08:00",
-                     *         "updated_at": "2026-01-05T09:00:00+08:00",
-                     *         "version": 1
-                     *       }
-                     *     ]
-                     */
-                    "application/json": components["schemas"]["ProjectRead"][];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_organizations_api_v1_mini_program_organizations_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 1,
-                     *         "parent_id": null,
-                     *         "name": "波马拉火法事业部",
-                     *         "sort_order": 10,
-                     *         "is_default": false,
-                     *         "remark": "一级组织",
-                     *         "level": 1,
-                     *         "created_at": "2026-01-05T09:00:00+08:00",
-                     *         "updated_at": "2026-01-05T09:00:00+08:00",
-                     *         "version": 1
-                     *       },
-                     *       {
-                     *         "id": 2,
-                     *         "parent_id": 1,
-                     *         "name": "检修维护部",
-                     *         "sort_order": 10,
-                     *         "is_default": false,
-                     *         "remark": "二级单位",
-                     *         "level": 2,
-                     *         "created_at": "2026-01-05T09:00:00+08:00",
-                     *         "updated_at": "2026-01-05T09:00:00+08:00",
-                     *         "version": 1
-                     *       }
-                     *     ]
-                     */
-                    "application/json": components["schemas"]["OrganizationRead"][];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    create_mini_program_profile_api_v1_mini_program_profile_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramProfileUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
-                     *       "registration_token": null,
-                     *       "token_type": "bearer",
-                     *       "user": {
-                     *         "id": 1,
-                     *         "display_name": "孙浩宇",
-                     *         "created_at": "2026-08-14T10:20:00+08:00",
-                     *         "updated_at": "2026-09-02T09:35:00+08:00",
-                     *         "last_used_at": "2026-09-13T09:12:00+08:00",
-                     *         "version": 2,
-                     *         "permissions": [
-                     *           "lite:read",
-                     *           "purchase:read",
-                     *           "huaxing:read",
-                     *           "ledger:read",
-                     *           "hazard:read",
-                     *           "work:read"
-                     *         ],
-                     *         "organization_id": 2,
-                     *         "organization_name": "检修维护部"
-                     *       },
-                     *       "requires_profile": false,
-                     *       "web_base_url": "https://electrical.example.com"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramLoginResponse"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    scan_material_api_v1_mini_program_materials__material_uuid__get: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Accept-Language"?: string | null;
-            };
-            path: {
-                material_uuid: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-                     *       "name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "unit_name": "个",
-                     *       "current_qty": "6",
-                     *       "stock_status": "low_stock",
-                     *       "minimum_qty": "8",
-                     *       "remark": "启停控制回路常用，单台控制柜 2 只",
-                     *       "images": [
-                     *         {
-                     *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
-                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 486912,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         },
-                     *         {
-                     *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-                     *           "original_name": "交流接触器-CJX2-2510-铭牌.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 372480,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramMaterialRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_stock_materials_api_v1_mini_program_stock_materials_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-            };
-            header?: {
-                "Accept-Language"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 12,
-                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-                     *           "name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "unit_name": "个",
-                     *           "current_qty": "6",
-                     *           "stock_status": "low_stock",
-                     *           "version": 3
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramStockMaterialRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_create_stock_material_api_v1_mini_program_stock_materials_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramStockMaterialCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 21,
-                     *       "uuid": "5b0f6f61-5f18-4f0e-9b0f-2a0b8e2c3a11",
-                     *       "name": "中间继电器",
-                     *       "model_spec": "MY4N-GS DC24V",
-                     *       "unit_name": "个",
-                     *       "current_qty": "0",
-                     *       "stock_status": "out_of_stock",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramStockMaterialRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_delete_stock_material_api_v1_mini_program_stock_materials__material_id__delete: {
-        parameters: {
-            query?: never;
-            header?: {
-                "If-Match"?: string | null;
-            };
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_update_stock_material_api_v1_mini_program_stock_materials__material_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramStockMaterialUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 21,
-                     *       "uuid": "5b0f6f61-5f18-4f0e-9b0f-2a0b8e2c3a11",
-                     *       "name": "中间继电器",
-                     *       "model_spec": "MY4N-GS DC24V",
-                     *       "unit_name": "个",
-                     *       "current_qty": "3",
-                     *       "stock_status": "low_stock",
-                     *       "version": 2
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramStockMaterialRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_inbound_api_v1_mini_program_inbound_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramInboundCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "operation_id": 21,
-                     *       "operation_no": "IN20260912000021",
-                     *       "material_uuid": "4472cf85-d9fc-4ab1-a362-eb7c4f5a18c4",
-                     *       "material_name": "接线端子",
-                     *       "model_spec": "UK-2.5B 灰",
-                     *       "unit_name": "个",
-                     *       "quantity": "100",
-                     *       "before_qty": "750",
-                     *       "after_qty": "850",
-                     *       "occurred_at": "2026-09-12T16:10:00+08:00",
-                     *       "executed_by": "孙浩宇"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramInboundRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_inventory_api_v1_mini_program_inventory_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                stock_status?: components["schemas"]["MiniProgramStockStatus"] | null;
-                name?: string | null;
-                model_spec?: string | null;
-                min_qty?: string | null;
-                max_qty?: string | null;
-            };
-            header?: {
-                "Accept-Language"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
-                     *           "name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "unit_name": "个",
-                     *           "current_qty": "6",
-                     *           "stock_status": "low_stock",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "70df5052-4879-4c20-a553-13edd372115a",
-                     *           "name": "交流接触器辅助触头",
-                     *           "model_spec": "F4-22",
-                     *           "unit_name": "个",
-                     *           "current_qty": "12",
-                     *           "stock_status": "normal",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "21539e9e-74be-4503-a864-4b95b3c6409b",
-                     *           "name": "小型断路器",
-                     *           "model_spec": "C65N-C16/2P",
-                     *           "unit_name": "个",
-                     *           "current_qty": "18",
-                     *           "stock_status": "normal",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "0f14e702-4b64-4180-a1e0-e3cd1c78a326",
-                     *           "name": "漏电保护断路器",
-                     *           "model_spec": "DZ47LE-32 C32/2P",
-                     *           "unit_name": "个",
-                     *           "current_qty": "10",
-                     *           "stock_status": "normal",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "a8638528-7c2b-47d6-a538-c32ad8b652e5",
-                     *           "name": "热继电器",
-                     *           "model_spec": "JRS1-25/Z 4-6A",
-                     *           "unit_name": "个",
-                     *           "current_qty": "14",
-                     *           "stock_status": "normal",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "daa28adf-c3dc-4172-a257-ca92a2743d4b",
-                     *           "name": "中间继电器",
-                     *           "model_spec": "MY4N-GS DC24V",
-                     *           "unit_name": "个",
-                     *           "current_qty": "7",
-                     *           "stock_status": "low_stock",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "16373242-dabc-4d25-ad1c-b4838854c29a",
-                     *           "name": "时间继电器",
-                     *           "model_spec": "ST3PA-B AC220V",
-                     *           "unit_name": "个",
-                     *           "current_qty": "11",
-                     *           "stock_status": "normal",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         },
-                     *         {
-                     *           "uuid": "678854ac-1345-4126-a02d-ff410b8aeb3c",
-                     *           "name": "熔断器芯",
-                     *           "model_spec": "RT18-32 10A",
-                     *           "unit_name": "个",
-                     *           "current_qty": "2",
-                     *           "stock_status": "low_stock",
-                     *           "first_inbound_at": "2026-06-05T09:10:00+08:00"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 8
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramInventoryItemRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_lite_inventory_api_v1_mini_program_lite_inventory_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "name": "绝缘胶带",
-                     *           "model_spec": "3M 1600 18mm×20m 黑色",
-                     *           "unit_name": "卷",
-                     *           "quantity": "60"
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "name": "尼龙扎带",
-                     *           "model_spec": "4×200mm 白色",
-                     *           "unit_name": "包",
-                     *           "quantity": "35"
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "name": "线号管",
-                     *           "model_spec": "φ2.5 白色",
-                     *           "unit_name": "卷",
-                     *           "quantity": "12"
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "name": "铜接线端子",
-                     *           "model_spec": "DT-70",
-                     *           "unit_name": "个",
-                     *           "quantity": "40"
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "name": "镀锌线槽",
-                     *           "model_spec": "100×50mm",
-                     *           "unit_name": "米",
-                     *           "quantity": "60"
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "name": "砂纸",
-                     *           "model_spec": "400 目",
-                     *           "unit_name": "张",
-                     *           "quantity": "200"
-                     *         },
-                     *         {
-                     *           "id": 7,
-                     *           "name": "接线端子",
-                     *           "model_spec": "UK-2.5B 灰",
-                     *           "unit_name": "个",
-                     *           "quantity": "1500"
-                     *         },
-                     *         {
-                     *           "id": 8,
-                     *           "name": "万用表保险管",
-                     *           "model_spec": "DMM-11A 10A",
-                     *           "unit_name": "个",
-                     *           "quantity": "30"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 8
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramLiteInventoryItemRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_lite_inventory_last_import_api_v1_mini_program_lite_inventory_last_import_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "last_import_at": "2026-09-12T18:20:00+08:00"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["LastImportRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_plans_api_v1_mini_program_purchase_plans_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
-                actual_demand_person?: string | null;
-                subitem_no?: string | null;
-                urgency?: string | null;
-                category?: string | null;
-                name?: string | null;
-                model_spec?: string | null;
-                material_code?: string | null;
-                purchase_responsible?: string | null;
-                demand_department?: string | null;
-                plan_date_from?: string | null;
-                plan_date_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "plan_date": "2026-08-05",
-                     *           "name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "unit_name": "个",
-                     *           "planned_qty": "20",
-                     *           "actual_demand_person": "李建军",
-                     *           "purchase_responsible": "吴德海",
-                     *           "urgency": "正常"
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "plan_date": "2026-08-05",
-                     *           "name": "熔断器芯",
-                     *           "model_spec": "RT18-32 10A",
-                     *           "unit_name": "个",
-                     *           "planned_qty": "20",
-                     *           "actual_demand_person": "王海涛",
-                     *           "purchase_responsible": "吴德海",
-                     *           "urgency": "正常"
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "plan_date": "2026-08-12",
-                     *           "name": "变频器",
-                     *           "model_spec": "ATV310HU22N4A 2.2kW",
-                     *           "unit_name": "台",
-                     *           "planned_qty": "1",
-                     *           "actual_demand_person": "陈志远",
-                     *           "purchase_responsible": "郑文斌",
-                     *           "urgency": "正常"
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "plan_date": "2026-08-20",
-                     *           "name": "铜芯电力电缆",
-                     *           "model_spec": "YJV 3×25+1×16mm²",
-                     *           "unit_name": "米",
-                     *           "planned_qty": "80",
-                     *           "actual_demand_person": "陈志远",
-                     *           "purchase_responsible": "郑文斌",
-                     *           "urgency": "正常"
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "plan_date": "2026-09-05",
-                     *           "name": "防爆挠性连接管",
-                     *           "model_spec": "DN20×500mm",
-                     *           "unit_name": "根",
-                     *           "planned_qty": "10",
-                     *           "actual_demand_person": "李建军",
-                     *           "purchase_responsible": "吴德海",
-                     *           "urgency": "正常"
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "plan_date": "2026-08-20",
-                     *           "name": "万用表保险管",
-                     *           "model_spec": "DMM-11A 10A",
-                     *           "unit_name": "个",
-                     *           "planned_qty": "10",
-                     *           "actual_demand_person": "刘振华",
-                     *           "purchase_responsible": "吴德海",
-                     *           "urgency": "正常"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 6
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramPurchasePlanItemRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_plan_filter_options_api_v1_mini_program_purchase_plans_filter_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "actual_demand_persons": [
-                     *         "刘振华",
-                     *         "周立新",
-                     *         "孙浩宇",
-                     *         "李建军",
-                     *         "杨明辉",
-                     *         "王海涛",
-                     *         "陈志远"
-                     *       ],
-                     *       "purchase_responsibles": [
-                     *         "吴德海",
-                     *         "郑文斌",
-                     *         "黄立群"
-                     *       ],
-                     *       "demand_departments": [
-                     *         "检修维护部电气自动化车间"
-                     *       ],
-                     *       "subitem_nos": [
-                     *         "201",
-                     *         "202",
-                     *         "301",
-                     *         "305",
-                     *         "401"
-                     *       ],
-                     *       "urgencies": [
-                     *         "正常",
-                     *         "紧急",
-                     *         "非常紧急"
-                     *       ],
-                     *       "categories": [
-                     *         "备品备件",
-                     *         "消耗物资",
-                     *         "工具"
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramPurchasePlanFilterOptions"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_records_api_v1_mini_program_purchase_records_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                status?: string | null;
-                subitem_no?: string | null;
-                category?: string | null;
-                salesperson?: string | null;
-                actual_demand_person?: string | null;
-                name?: string | null;
-                model_spec?: string | null;
-                material_code?: string | null;
-                trace_no?: string | null;
-                purchase_order_no?: string | null;
-                usage?: string | null;
-                purchase_responsible?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "line_id": 1,
-                     *           "material_name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "purchase_order_no": "申购 2026/8/20",
-                     *           "trace_no": "HX20260820001",
-                     *           "status": "已入库",
-                     *           "unit_name": "个",
-                     *           "purchase_qty": "20",
-                     *           "plan_date": "2026-08-05",
-                     *           "subitem_no": "201",
-                     *           "material_code": "E011-00237",
-                     *           "category": "备品备件",
-                     *           "demand_department": "检修维护部电气自动化车间",
-                     *           "actual_demand_person": "李建军",
-                     *           "purchase_responsible": "吴德海",
-                     *           "usage": "1#回转窑控制柜检修备件补充",
-                     *           "remark": "8 月低压电器备件整单申购",
-                     *           "purchase_date": "2026-08-20",
-                     *           "salesperson": "马晓东",
-                     *           "contract_no": "HX-CG-2026-0157",
-                     *           "vessel_no": "MV HXNI 03",
-                     *           "consolidation_date": "2026-08-28",
-                     *           "consolidation_port": "Morowali",
-                     *           "sailing_date": "2026-09-02",
-                     *           "contract_sign_date": "2026-08-25",
-                     *           "unit_price": "46.55",
-                     *           "images": []
-                     *         },
-                     *         {
-                     *           "line_id": 2,
-                     *           "material_name": "熔断器芯",
-                     *           "model_spec": "RT18-32 10A",
-                     *           "purchase_order_no": "申购 2026/8/20",
-                     *           "trace_no": "HX20260820001",
-                     *           "status": "部分入库",
-                     *           "unit_name": "个",
-                     *           "purchase_qty": "20",
-                     *           "plan_date": "2026-08-05",
-                     *           "subitem_no": "305",
-                     *           "material_code": "E011-00402",
-                     *           "category": "消耗物资",
-                     *           "demand_department": "检修维护部电气自动化车间",
-                     *           "actual_demand_person": "王海涛",
-                     *           "purchase_responsible": "吴德海",
-                     *           "usage": "仪表柜保险批量更换",
-                     *           "remark": "8 月低压电器备件整单申购",
-                     *           "purchase_date": "2026-08-20",
-                     *           "salesperson": "马晓东",
-                     *           "contract_no": "HX-CG-2026-0157",
-                     *           "vessel_no": "MV HXNI 03",
-                     *           "consolidation_date": "2026-08-28",
-                     *           "consolidation_port": "Morowali",
-                     *           "sailing_date": "2026-09-02",
-                     *           "contract_sign_date": "2026-08-25",
-                     *           "unit_price": "3.20",
-                     *           "images": []
-                     *         },
-                     *         {
-                     *           "line_id": 3,
-                     *           "material_name": "变频器",
-                     *           "model_spec": "ATV310HU22N4A 2.2kW",
-                     *           "purchase_order_no": "申购 2026/9/2",
-                     *           "trace_no": "HX20260902001",
-                     *           "status": "已采购",
-                     *           "unit_name": "台",
-                     *           "purchase_qty": "1",
-                     *           "plan_date": "2026-08-12",
-                     *           "subitem_no": "202",
-                     *           "material_code": "E013-00019",
-                     *           "category": "备品备件",
-                     *           "demand_department": "检修维护部电气自动化车间",
-                     *           "actual_demand_person": "陈志远",
-                     *           "purchase_responsible": "郑文斌",
-                     *           "usage": "3#破碎机给料机变频器改造",
-                     *           "remark": "变频器专项采购",
-                     *           "purchase_date": "2026-09-02",
-                     *           "salesperson": "徐怀志",
-                     *           "contract_no": "HX-CG-2026-0172",
-                     *           "vessel_no": "MV HXNI 05",
-                     *           "consolidation_date": "2026-09-10",
-                     *           "consolidation_port": "Morowali",
-                     *           "sailing_date": "2026-09-15",
-                     *           "contract_sign_date": "2026-09-04",
-                     *           "unit_price": "2860.00",
-                     *           "images": []
-                     *         },
-                     *         {
-                     *           "line_id": 4,
-                     *           "material_name": "铜芯电力电缆",
-                     *           "model_spec": "YJV 3×25+1×16mm²",
-                     *           "purchase_order_no": "申购 2026/9/9",
-                     *           "trace_no": "HX20260909001",
-                     *           "status": "已申购",
-                     *           "unit_name": "米",
-                     *           "purchase_qty": "80",
-                     *           "plan_date": "2026-08-20",
-                     *           "subitem_no": "202",
-                     *           "material_code": "E012-00071",
-                     *           "category": "备品备件",
-                     *           "demand_department": "检修维护部电气自动化车间",
-                     *           "actual_demand_person": "陈志远",
-                     *           "purchase_responsible": "郑文斌",
-                     *           "usage": "3#破碎机电源电缆更换",
-                     *           "remark": "破碎机与防爆区备件",
-                     *           "purchase_date": "2026-09-09",
-                     *           "salesperson": "何丽娟",
-                     *           "contract_no": "HX-CG-2026-0183",
-                     *           "vessel_no": "MV HXNI 05",
-                     *           "consolidation_date": "2026-09-18",
-                     *           "consolidation_port": "Morowali",
-                     *           "sailing_date": "2026-09-23",
-                     *           "contract_sign_date": null,
-                     *           "unit_price": null,
-                     *           "images": []
-                     *         },
-                     *         {
-                     *           "line_id": 5,
-                     *           "material_name": "防爆挠性连接管",
-                     *           "model_spec": "DN20×500mm",
-                     *           "purchase_order_no": "申购 2026/9/9",
-                     *           "trace_no": "HX20260909001",
-                     *           "status": "已申购",
-                     *           "unit_name": "根",
-                     *           "purchase_qty": "10",
-                     *           "plan_date": "2026-09-05",
-                     *           "subitem_no": "305",
-                     *           "material_code": "E011-00631",
-                     *           "category": "备品备件",
-                     *           "demand_department": "检修维护部电气自动化车间",
-                     *           "actual_demand_person": "李建军",
-                     *           "purchase_responsible": "吴德海",
-                     *           "usage": "防爆区域电缆穿管更换",
-                     *           "remark": "破碎机与防爆区备件",
-                     *           "purchase_date": "2026-09-09",
-                     *           "salesperson": "何丽娟",
-                     *           "contract_no": "HX-CG-2026-0183",
-                     *           "vessel_no": "MV HXNI 05",
-                     *           "consolidation_date": "2026-09-18",
-                     *           "consolidation_port": "Morowali",
-                     *           "sailing_date": "2026-09-23",
-                     *           "contract_sign_date": null,
-                     *           "unit_price": null,
-                     *           "images": []
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 5
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramPurchaseRecordItemRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_record_filter_options_api_v1_mini_program_purchase_records_filter_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "statuses": [
-                     *         "已入库",
-                     *         "已申购",
-                     *         "已采购",
-                     *         "部分入库"
-                     *       ],
-                     *       "subitem_nos": [
-                     *         "201",
-                     *         "202",
-                     *         "305"
-                     *       ],
-                     *       "categories": [
-                     *         "备品备件",
-                     *         "消耗物资"
-                     *       ],
-                     *       "salespersons": [
-                     *         "何丽娟",
-                     *         "徐怀志",
-                     *         "马晓东"
-                     *       ],
-                     *       "actual_demand_persons": [
-                     *         "李建军",
-                     *         "王海涛",
-                     *         "陈志远",
-                     *         "刘振华",
-                     *         "杨明辉",
-                     *         "周立新",
-                     *         "孙浩宇"
-                     *       ],
-                     *       "purchase_responsibles": [
-                     *         "吴德海",
-                     *         "郑文斌",
-                     *         "黄立群"
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramPurchaseRecordFilterOptions"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_record_detail_api_v1_mini_program_purchase_records__line_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                line_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "line_id": 1,
-                     *       "material_name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "purchase_order_no": "申购 2026/8/20",
-                     *       "trace_no": "HX20260820001",
-                     *       "status": "已入库",
-                     *       "unit_name": "个",
-                     *       "purchase_qty": "20",
-                     *       "plan_date": "2026-08-05",
-                     *       "subitem_no": "201",
-                     *       "material_code": "E011-00237",
-                     *       "category": "备品备件",
-                     *       "demand_department": "检修维护部电气自动化车间",
-                     *       "actual_demand_person": "李建军",
-                     *       "purchase_responsible": "吴德海",
-                     *       "usage": "1#回转窑控制柜检修备件补充",
-                     *       "remark": "8 月低压电器备件整单申购",
-                     *       "purchase_date": "2026-08-20",
-                     *       "salesperson": "马晓东",
-                     *       "contract_no": "HX-CG-2026-0157",
-                     *       "vessel_no": "MV HXNI 03",
-                     *       "consolidation_date": "2026-08-28",
-                     *       "consolidation_port": "Morowali",
-                     *       "sailing_date": "2026-09-02",
-                     *       "contract_sign_date": "2026-08-25",
-                     *       "unit_price": "46.55",
-                     *       "images": []
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramPurchaseRecordItemRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_material_codes_api_v1_mini_program_material_codes_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                name?: string | null;
-                model_spec?: string | null;
-                material_code?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "material_code": "E011-00237",
-                     *           "name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "unit_name": "个",
-                     *           "unit_price": "46.55"
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "material_code": "E011-00241",
-                     *           "name": "交流接触器辅助触头",
-                     *           "model_spec": "F4-22",
-                     *           "unit_name": "个",
-                     *           "unit_price": "12.80"
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "material_code": "E011-00312",
-                     *           "name": "小型断路器",
-                     *           "model_spec": "C65N-C16/2P",
-                     *           "unit_name": "个",
-                     *           "unit_price": "38.00"
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "material_code": "E011-00315",
-                     *           "name": "漏电保护断路器",
-                     *           "model_spec": "DZ47LE-32 C32/2P",
-                     *           "unit_name": "个",
-                     *           "unit_price": "76.50"
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "material_code": "E011-00327",
-                     *           "name": "热继电器",
-                     *           "model_spec": "JRS1-25/Z 4-6A",
-                     *           "unit_name": "个",
-                     *           "unit_price": "55.20"
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "material_code": "E011-00335",
-                     *           "name": "中间继电器",
-                     *           "model_spec": "MY4N-GS DC24V",
-                     *           "unit_name": "个",
-                     *           "unit_price": "42.00"
-                     *         },
-                     *         {
-                     *           "id": 7,
-                     *           "material_code": "E011-00338",
-                     *           "name": "时间继电器",
-                     *           "model_spec": "ST3PA-B AC220V",
-                     *           "unit_name": "个",
-                     *           "unit_price": null
-                     *         },
-                     *         {
-                     *           "id": 8,
-                     *           "material_code": "E011-00402",
-                     *           "name": "熔断器芯",
-                     *           "model_spec": "RT18-32 10A",
-                     *           "unit_name": "个",
-                     *           "unit_price": null
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 8
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramMaterialCodeRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_material_code_detail_api_v1_mini_program_material_codes__id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "material_code": "E011-00237",
-                     *       "name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "unit_name": "个"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramMaterialCodeRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_huaxing_inventory_api_v1_mini_program_huaxing_inventory_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                purchase_department?: string | null;
-                purchaser?: string | null;
-                name?: string | null;
-                model_spec?: string | null;
-                material_code?: string | null;
-                date_from?: string | null;
-                date_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "first_inbound_date": "2022-10-28",
-                     *           "warehouse": "P05综合仓",
-                     *           "material_code": "L012-05048",
-                     *           "name": "内丝三通",
-                     *           "model_spec": "DN15",
-                     *           "quantity": "25",
-                     *           "unit_name": "个",
-                     *           "purchaser": "吴冰",
-                     *           "purchase_department": "生产调度中心",
-                     *           "subitem_no_name": "201-冶炼主厂房"
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "first_inbound_date": "2025-11-16",
-                     *           "warehouse": "P06综合仓",
-                     *           "material_code": "W004-00003",
-                     *           "name": "稀释剂",
-                     *           "model_spec": "20L",
-                     *           "quantity": "3",
-                     *           "unit_name": "桶",
-                     *           "purchaser": "夏军",
-                     *           "purchase_department": "HXNI冶炼厂",
-                     *           "subitem_no_name": "201-冶炼主厂房"
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "first_inbound_date": "2024-03-12",
-                     *           "warehouse": "P03电气仓",
-                     *           "material_code": "E011-00237",
-                     *           "name": "交流接触器",
-                     *           "model_spec": "CJX2-2510 AC220V",
-                     *           "quantity": "46",
-                     *           "unit_name": "个",
-                     *           "purchaser": "李振国",
-                     *           "purchase_department": "设备管理部",
-                     *           "subitem_no_name": "305-硫酸厂"
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "first_inbound_date": "2023-08-05",
-                     *           "warehouse": "P03电气仓",
-                     *           "material_code": "E011-00402",
-                     *           "name": "熔断器芯",
-                     *           "model_spec": "RT18-32 10A",
-                     *           "quantity": "180",
-                     *           "unit_name": "个",
-                     *           "purchaser": "李振国",
-                     *           "purchase_department": "设备管理部",
-                     *           "subitem_no_name": "305-硫酸厂"
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "first_inbound_date": "2024-06-18",
-                     *           "warehouse": "P03电气仓",
-                     *           "material_code": "E011-00335",
-                     *           "name": "中间继电器",
-                     *           "model_spec": "MY4N-GS DC24V",
-                     *           "quantity": "120",
-                     *           "unit_name": "个",
-                     *           "purchaser": "夏军",
-                     *           "purchase_department": "HXNI冶炼厂",
-                     *           "subitem_no_name": "201-冶炼主厂房"
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "first_inbound_date": "2024-09-09",
-                     *           "warehouse": "P03电气仓",
-                     *           "material_code": "E011-00521",
-                     *           "name": "指示灯",
-                     *           "model_spec": "AD16-22D AC220V 红色",
-                     *           "quantity": "210",
-                     *           "unit_name": "个",
-                     *           "purchaser": "李振国",
-                     *           "purchase_department": "设备管理部",
-                     *           "subitem_no_name": "305-硫酸厂"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 6
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramHuaXingInventoryRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_huaxing_inventory_detail_api_v1_mini_program_huaxing_inventory__id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 3,
-                     *       "first_inbound_date": "2024-03-12",
-                     *       "warehouse": "P03电气仓",
-                     *       "material_code": "E011-00237",
-                     *       "name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "quantity": "46",
-                     *       "unit_name": "个",
-                     *       "purchaser": "李振国",
-                     *       "purchase_department": "设备管理部",
-                     *       "subitem_no_name": "305-硫酸厂"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramHuaXingInventoryRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_material_codes_last_import_api_v1_mini_program_material_codes_last_import_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "last_import_at": "2026-09-12T18:20:00+08:00"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["LastImportRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_huaxing_inventory_filter_options_api_v1_mini_program_huaxing_inventory_filter_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "purchase_departments": [
-                     *         "HXNI冶炼厂",
-                     *         "生产调度中心",
-                     *         "设备管理部"
-                     *       ],
-                     *       "purchasers": [
-                     *         "吴冰",
-                     *         "夏军",
-                     *         "李振国"
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HuaXingFilterOptions"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_huaxing_inventory_last_import_api_v1_mini_program_huaxing_inventory_last_import_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "last_import_at": "2026-09-12T18:20:00+08:00"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["LastImportRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_ledger_items_api_v1_mini_program_ledger_items_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                tag_ids?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "name": "1# 回转窑主电机",
-                     *           "model_spec": "YKK-450-6 355kW",
-                     *           "subitem_no": "TG-2026-011",
-                     *           "quantity": 1,
-                     *           "unit_name": "台"
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "name": "低压抽屉柜",
-                     *           "model_spec": "MNS-400 8E/2",
-                     *           "subitem_no": "TG-2026-014",
-                     *           "quantity": 6,
-                     *           "unit_name": "面"
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "name": "高压开关柜",
-                     *           "model_spec": "KYN28A-12 05",
-                     *           "subitem_no": null,
-                     *           "quantity": 3,
-                     *           "unit_name": "面"
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "name": "窑尾高温风机变频器",
-                     *           "model_spec": "ACS880-07-0320A-3",
-                     *           "subitem_no": "TG-2026-021",
-                     *           "quantity": 1,
-                     *           "unit_name": "台"
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "name": "现场压力变送器",
-                     *           "model_spec": "EJA530E-JCS4N",
-                     *           "subitem_no": null,
-                     *           "quantity": 12,
-                     *           "unit_name": "只"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 5
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramLedgerItemRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_ledger_items_tag_options_api_v1_mini_program_ledger_items_tag_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       {
-                     *         "id": 1,
-                     *         "name": "电气",
-                     *         "path": "电气"
-                     *       },
-                     *       {
-                     *         "id": 2,
-                     *         "name": "电机",
-                     *         "path": "电气 / 电机"
-                     *       }
-                     *     ]
-                     */
-                    "application/json": components["schemas"]["MiniProgramLedgerTagOption"][];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_ledger_item_detail_api_v1_mini_program_ledger_items__item_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                item_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "name": "1# 回转窑主电机",
-                     *       "model_spec": "YKK-450-6 355kW",
-                     *       "subitem_no": "TG-2026-011",
-                     *       "quantity": 1,
-                     *       "unit_name": "台",
-                     *       "usage": "窑尾主传动备用电机",
-                     *       "remark": "窑尾主传动，2026 年 5 月更换轴承",
-                     *       "tag_ids": [
-                     *         6
-                     *       ],
-                     *       "tags": [
-                     *         {
-                     *           "id": 6,
-                     *           "name": "异步电动机",
-                     *           "path": "电动机 / 异步电动机"
-                     *         }
-                     *       ],
-                     *       "images": [
-                     *         {
-                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-                     *           "original_name": "异步电动机铭牌.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 512400,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-09-02T10:20:00+08:00",
-                     *       "updated_at": "2026-09-11T14:05:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramLedgerItemDetailRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_purchase_plan_detail_api_v1_mini_program_purchase_plans__material_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                material_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "plan_date": "2026-08-05",
-                     *       "name": "交流接触器",
-                     *       "model_spec": "CJX2-2510 AC220V",
-                     *       "unit_name": "个",
-                     *       "planned_qty": "20",
-                     *       "actual_demand_person": "李建军",
-                     *       "purchase_responsible": "吴德海",
-                     *       "urgency": "正常",
-                     *       "material_code": "E011-00237",
-                     *       "category": "备品备件",
-                     *       "demand_department": "检修维护部电气自动化车间",
-                     *       "usage": "1#回转窑控制柜检修备件补充",
-                     *       "subitem_no": "201",
-                     *       "remark": null,
-                     *       "images": [],
-                     *       "next_id": 2
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramPurchasePlanDetailRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_outbound_api_v1_mini_program_outbound_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramOutboundCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "operation_id": 13,
-                     *       "operation_no": "OUT20260912000013",
-                     *       "material_uuid": "4472cf85-d9fc-4ab1-a362-eb7c4f5a18c4",
-                     *       "material_name": "接线端子",
-                     *       "model_spec": "UK-2.5B 灰",
-                     *       "unit_name": "个",
-                     *       "quantity": "50",
-                     *       "before_qty": "800",
-                     *       "after_qty": "750",
-                     *       "occurred_at": "2026-09-12T15:40:00+08:00",
-                     *       "business_reason": "现场检修配线耗材领用",
-                     *       "receiver_unit": "电气检修二班",
-                     *       "receiver_name": "孙浩宇",
-                     *       "subitem_no": "305",
-                     *       "executed_by": "孙浩宇"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramOutboundRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_outbound_reasons_api_v1_mini_program_outbound_reasons_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "personal_reasons": [
-                     *         {
-                     *           "subitem_no": "305",
-                     *           "reason": "就地操作箱检修备件领用"
-                     *         },
-                     *         {
-                     *           "subitem_no": "201",
-                     *           "reason": "1#回转窑主电机控制柜检修更换"
-                     *         },
-                     *         {
-                     *           "subitem_no": "202",
-                     *           "reason": "3#破碎机电源电缆及防爆穿管更换"
-                     *         }
-                     *       ],
-                     *       "system_reasons": [
-                     *         {
-                     *           "subitem_no": "305",
-                     *           "reason": "2#皮带机启动回路检修"
-                     *         },
-                     *         {
-                     *           "subitem_no": "305",
-                     *           "reason": "仪表柜保险检查批量更换"
-                     *         },
-                     *         {
-                     *           "subitem_no": "401",
-                     *           "reason": "办公楼配电箱漏电保护器更换"
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramOutboundReasonOptions"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_operations_api_v1_mini_program_operations_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "operation_id": 13,
-                     *           "operation_no": "OUT20260912000013",
-                     *           "operation_type": "OUTBOUND",
-                     *           "material_name": "接线端子",
-                     *           "model_spec": "UK-2.5B 灰",
-                     *           "unit_name": "个",
-                     *           "quantity": "50",
-                     *           "before_qty": "800",
-                     *           "after_qty": "750",
-                     *           "occurred_at": "2026-09-12T15:40:00+08:00",
-                     *           "business_reason": "现场检修配线耗材领用",
-                     *           "receiver_unit": "电气检修二班",
-                     *           "receiver_name": "孙浩宇",
-                     *           "subitem_no": "305",
-                     *           "executed_by": "孙浩宇"
-                     *         },
-                     *         {
-                     *           "operation_id": 12,
-                     *           "operation_no": "OUT20260911000012",
-                     *           "operation_type": "OUTBOUND",
-                     *           "material_name": "万能转换开关",
-                     *           "model_spec": "LW39-16B",
-                     *           "unit_name": "个",
-                     *           "quantity": "4",
-                     *           "before_qty": "20",
-                     *           "after_qty": "16",
-                     *           "occurred_at": "2026-09-11T10:20:00+08:00",
-                     *           "business_reason": "就地操作箱检修备件领用",
-                     *           "receiver_unit": "电气检修二班",
-                     *           "receiver_name": "孙浩宇",
-                     *           "subitem_no": "305",
-                     *           "executed_by": "孙浩宇"
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 2
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_MiniProgramOperationRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_outbound_by_no_api_v1_mini_program_outbound__operation_no__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                operation_no: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "operation_id": 13,
-                     *       "operation_no": "OUT20260912000013",
-                     *       "material_uuid": "4472cf85-d9fc-4ab1-a362-eb7c4f5a18c4",
-                     *       "material_name": "接线端子",
-                     *       "model_spec": "UK-2.5B 灰",
-                     *       "unit_name": "个",
-                     *       "quantity": "50",
-                     *       "before_qty": "800",
-                     *       "after_qty": "750",
-                     *       "occurred_at": "2026-09-12T15:40:00+08:00",
-                     *       "business_reason": "现场检修配线耗材领用",
-                     *       "receiver_unit": "电气检修二班",
-                     *       "receiver_name": "孙浩宇",
-                     *       "subitem_no": "305",
-                     *       "executed_by": "孙浩宇"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramOutboundRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_hazards_api_v1_mini_program_hazards_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                status?: components["schemas"]["HazardStatus"] | null;
-                rectify_person?: string | null;
-                level?: components["schemas"]["HazardLevel"] | null;
-                overdue?: boolean;
-                area?: string | null;
-                hazard_type_id?: number | null;
-                hazard_unit_id?: number | null;
-                date_from?: string | null;
-                date_to?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "inspection_area": "201-冶炼主厂房",
-                     *           "inspection_date": "2026-09-02",
-                     *           "inspector": "电气自查",
-                     *           "description": "1 号配电柜进线电缆绝缘层破损，铜芯外露，存在漏电与短路风险",
-                     *           "suggestion": "停电更换破损段电缆，整改后做绝缘电阻测试并留存记录",
-                     *           "hazard_unit_id": 1,
-                     *           "hazard_unit_name": "电气车间",
-                     *           "person": "李建军",
-                     *           "due_date": "2026-09-09",
-                     *           "recheck_person": "李建军",
-                     *           "rectify_person": "孙浩宇",
-                     *           "status": "已整改",
-                     *           "hazard_type_id": 3,
-                     *           "major": "电气设备",
-                     *           "minor": "绝缘破损",
-                     *           "level": "重大隐患",
-                     *           "remark": "已复查验收，绝缘电阻合格",
-                     *           "before_images": [
-                     *             {
-                     *               "id": "23ee8930-737f-739e-83d0-69076b428b66",
-                     *               "original_name": "配电柜进线电缆绝缘破损.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 512400,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "after_images": [
-                     *             {
-                     *               "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-                     *               "original_name": "更换后电缆绝缘测试.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 498200,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "created_at": "2026-09-02T10:30:00+08:00",
-                     *           "updated_at": "2026-09-09T16:05:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "inspection_area": "202-熔炼车间",
-                     *           "inspection_date": "2026-09-05",
-                     *           "inspector": "电气自查",
-                     *           "description": "行车滑触线接头处积灰严重，集电器接触不良并偶发打火",
-                     *           "suggestion": "停电清扫滑触线并紧固接头螺栓，加装防尘护罩",
-                     *           "hazard_unit_id": 1,
-                     *           "hazard_unit_name": "电气车间",
-                     *           "person": "李建军",
-                     *           "due_date": "2026-09-12",
-                     *           "recheck_person": "李建军",
-                     *           "rectify_person": null,
-                     *           "status": "待整改",
-                     *           "hazard_type_id": 2,
-                     *           "major": "电气设备",
-                     *           "minor": "接线不规范",
-                     *           "level": "一般隐患",
-                     *           "remark": null,
-                     *           "before_images": [
-                     *             {
-                     *               "id": "d426a7d4-07b5-7cac-8bcd-f373d8189600",
-                     *               "original_name": "行车滑触线接头积灰.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 512400,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "after_images": [],
-                     *           "created_at": "2026-09-05T10:30:00+08:00",
-                     *           "updated_at": "2026-09-12T16:05:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "inspection_area": "301-选矿厂",
-                     *           "inspection_date": "2026-09-08",
-                     *           "inspector": "王海涛",
-                     *           "description": "球磨机检修平台联轴器防护罩缺失，人员靠近时有卷入风险",
-                     *           "suggestion": "按原图纸补装防护罩并固定牢靠",
-                     *           "hazard_unit_id": 3,
-                     *           "hazard_unit_name": "自动化班组",
-                     *           "person": "陈志远",
-                     *           "due_date": "2026-09-15",
-                     *           "recheck_person": "陈志远",
-                     *           "rectify_person": "周立新",
-                     *           "status": "整改受阻",
-                     *           "hazard_type_id": 5,
-                     *           "major": "安全防护",
-                     *           "minor": "防护罩缺失",
-                     *           "level": "重大隐患",
-                     *           "remark": "防护罩备件到货延迟，已协调采购催货",
-                     *           "before_images": [
-                     *             {
-                     *               "id": "0b71e5c4-484e-748e-8c5a-464e0b28be45",
-                     *               "original_name": "球磨机联轴器防护罩缺失.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 512400,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "after_images": [],
-                     *           "created_at": "2026-09-08T10:30:00+08:00",
-                     *           "updated_at": "2026-09-15T16:05:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "inspection_area": "305-硫酸厂",
-                     *           "inspection_date": "2026-09-06",
-                     *           "inspector": "电气自查",
-                     *           "description": "酸泵区照明线路护套开裂，接线盒进线口未做密封",
-                     *           "suggestion": "更换老化线路并更换防腐蚀接线盒",
-                     *           "hazard_unit_id": 2,
-                     *           "hazard_unit_name": "动力车间",
-                     *           "person": "王海涛",
-                     *           "due_date": "2026-09-10",
-                     *           "recheck_person": "王海涛",
-                     *           "rectify_person": "杨明辉",
-                     *           "status": "待整改",
-                     *           "hazard_type_id": 1,
-                     *           "major": "电气设备",
-                     *           "minor": "线路老化",
-                     *           "level": "一般隐患",
-                     *           "remark": "已超期，现场已加设临时警示围栏",
-                     *           "before_images": [
-                     *             {
-                     *               "id": "f6007e76-2f7c-7df3-899a-7352673240d1",
-                     *               "original_name": "酸泵区照明线路护套开裂.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 512400,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "after_images": [],
-                     *           "created_at": "2026-09-06T10:30:00+08:00",
-                     *           "updated_at": "2026-09-10T16:05:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "inspection_area": "401-公辅设施",
-                     *           "inspection_date": "2026-09-10",
-                     *           "inspector": "陈志远",
-                     *           "description": "配电室门口「高压危险」警示标识被油污覆盖，字迹无法辨识",
-                     *           "suggestion": "清理油污并重新张贴反光警示标识",
-                     *           "hazard_unit_id": 3,
-                     *           "hazard_unit_name": "自动化班组",
-                     *           "person": "陈志远",
-                     *           "due_date": "2026-09-17",
-                     *           "recheck_person": "陈志远",
-                     *           "rectify_person": null,
-                     *           "status": "待整改",
-                     *           "hazard_type_id": 4,
-                     *           "major": "安全防护",
-                     *           "minor": "警示标识缺失",
-                     *           "level": "一般隐患",
-                     *           "remark": null,
-                     *           "before_images": [
-                     *             {
-                     *               "id": "73af22a5-b53b-7a38-8ef7-1ad6a11e0cf7",
-                     *               "original_name": "配电室警示标识油污.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 512400,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "after_images": [],
-                     *           "created_at": "2026-09-10T10:30:00+08:00",
-                     *           "updated_at": "2026-09-17T16:05:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "inspection_area": "401-公辅设施",
-                     *           "inspection_date": "2026-09-11",
-                     *           "inspector": "电气自查",
-                     *           "description": "配电室手提式灭火器压力表指针进入红区，已超过检验有效期",
-                     *           "suggestion": "送检充装或更换同规格灭火器，并更新检验标签",
-                     *           "hazard_unit_id": 2,
-                     *           "hazard_unit_name": "动力车间",
-                     *           "person": "王海涛",
-                     *           "due_date": "2026-09-18",
-                     *           "recheck_person": "王海涛",
-                     *           "rectify_person": "何丽娟",
-                     *           "status": "待整改",
-                     *           "hazard_type_id": 6,
-                     *           "major": "消防设施",
-                     *           "minor": "灭火器过期",
-                     *           "level": "一般隐患",
-                     *           "remark": null,
-                     *           "before_images": [],
-                     *           "after_images": [],
-                     *           "created_at": "2026-09-11T10:30:00+08:00",
-                     *           "updated_at": "2026-09-18T16:05:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 6
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_HazardRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_create_hazard_api_v1_mini_program_hazards_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramHazardCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "inspection_area": "201-冶炼主厂房",
-                     *       "inspection_date": "2026-09-02",
-                     *       "inspector": "电气自查",
-                     *       "description": "1 号配电柜进线电缆绝缘层破损，铜芯外露，存在漏电与短路风险",
-                     *       "suggestion": "停电更换破损段电缆，整改后做绝缘电阻测试并留存记录",
-                     *       "hazard_unit_id": 1,
-                     *       "hazard_unit_name": "电气车间",
-                     *       "person": "李建军",
-                     *       "due_date": "2026-09-09",
-                     *       "recheck_person": "李建军",
-                     *       "rectify_person": "孙浩宇",
-                     *       "status": "已整改",
-                     *       "hazard_type_id": 3,
-                     *       "major": "电气设备",
-                     *       "minor": "绝缘破损",
-                     *       "level": "重大隐患",
-                     *       "remark": "已复查验收，绝缘电阻合格",
-                     *       "before_images": [
-                     *         {
-                     *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
-                     *           "original_name": "配电柜进线电缆绝缘破损.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 512400,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "after_images": [
-                     *         {
-                     *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-                     *           "original_name": "更换后电缆绝缘测试.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 498200,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-09-02T10:30:00+08:00",
-                     *       "updated_at": "2026-09-09T16:05:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HazardRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_hazard_filter_options_api_v1_mini_program_hazards_filter_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "rectify_persons": [
-                     *         "何丽娟",
-                     *         "周立新",
-                     *         "孙浩宇",
-                     *         "杨明辉"
-                     *       ],
-                     *       "units": [
-                     *         {
-                     *           "id": 1,
-                     *           "name": "电气车间",
-                     *           "person": "李建军",
-                     *           "remark": "厂区高低压配电、动力电缆与电气设备的日常检修维护",
-                     *           "enabled": true,
-                     *           "created_at": "2026-06-05T09:10:00+08:00",
-                     *           "updated_at": "2026-06-05T09:10:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ],
-                     *       "types": [
-                     *         {
-                     *           "id": 3,
-                     *           "major": "电气设备",
-                     *           "minor": "绝缘破损",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["MiniProgramHazardFilterOptions"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_hazard_form_options_api_v1_mini_program_hazards_form_options_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "units": [
-                     *         {
-                     *           "id": 1,
-                     *           "name": "电气车间",
-                     *           "person": "李建军",
-                     *           "remark": "厂区高低压配电、动力电缆与电气设备的日常检修维护",
-                     *           "enabled": true,
-                     *           "created_at": "2026-08-20T09:15:00+08:00",
-                     *           "updated_at": "2026-09-05T14:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "name": "动力车间",
-                     *           "person": "王海涛",
-                     *           "remark": "动力管网、照明与配电室运行值守",
-                     *           "enabled": true,
-                     *           "created_at": "2026-08-20T09:15:00+08:00",
-                     *           "updated_at": "2026-09-05T14:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "name": "自动化班组",
-                     *           "person": "陈志远",
-                     *           "remark": "仪表、PLC 与自动化控制系统的维护",
-                     *           "enabled": true,
-                     *           "created_at": "2026-08-20T09:15:00+08:00",
-                     *           "updated_at": "2026-09-05T14:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "name": "外委施工队",
-                     *           "person": "刘振华",
-                     *           "remark": "停用：外委项目结束，暂不派单",
-                     *           "enabled": false,
-                     *           "created_at": "2026-08-20T09:15:00+08:00",
-                     *           "updated_at": "2026-09-05T14:20:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ],
-                     *       "types": [
-                     *         {
-                     *           "id": 1,
-                     *           "major": "电气设备",
-                     *           "minor": "线路老化",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "major": "电气设备",
-                     *           "minor": "接线不规范",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "major": "电气设备",
-                     *           "minor": "绝缘破损",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "major": "安全防护",
-                     *           "minor": "警示标识缺失",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 5,
-                     *           "major": "安全防护",
-                     *           "minor": "防护罩缺失",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 6,
-                     *           "major": "消防设施",
-                     *           "minor": "灭火器过期",
-                     *           "created_at": "2026-08-20T09:20:00+08:00",
-                     *           "updated_at": "2026-08-20T09:20:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ]
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HazardFormOptionsRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_upload_hazard_image_api_v1_mini_program_hazards_images_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_mini_program_upload_hazard_image_api_v1_mini_program_hazards_images_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
-                     *       "original_name": "交流接触器-CJX2-2510-正面.jpg",
-                     *       "mime_type": "image/jpeg",
-                     *       "size_bytes": 486912,
-                     *       "width": 1600,
-                     *       "height": 1200
-                     *     }
-                     */
-                    "application/json": components["schemas"]["FileObjectRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_hazard_detail_api_v1_mini_program_hazards__hazard_id__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                hazard_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "inspection_area": "201-冶炼主厂房",
-                     *       "inspection_date": "2026-09-02",
-                     *       "inspector": "电气自查",
-                     *       "description": "1 号配电柜进线电缆绝缘层破损，铜芯外露，存在漏电与短路风险",
-                     *       "suggestion": "停电更换破损段电缆，整改后做绝缘电阻测试并留存记录",
-                     *       "hazard_unit_id": 1,
-                     *       "hazard_unit_name": "电气车间",
-                     *       "person": "李建军",
-                     *       "due_date": "2026-09-09",
-                     *       "recheck_person": "李建军",
-                     *       "rectify_person": "孙浩宇",
-                     *       "status": "已整改",
-                     *       "hazard_type_id": 3,
-                     *       "major": "电气设备",
-                     *       "minor": "绝缘破损",
-                     *       "level": "重大隐患",
-                     *       "remark": "已复查验收，绝缘电阻合格",
-                     *       "before_images": [
-                     *         {
-                     *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
-                     *           "original_name": "配电柜进线电缆绝缘破损.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 512400,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "after_images": [
-                     *         {
-                     *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-                     *           "original_name": "更换后电缆绝缘测试.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 498200,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-09-02T10:30:00+08:00",
-                     *       "updated_at": "2026-09-09T16:05:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HazardRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_update_hazard_api_v1_mini_program_hazards__hazard_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                hazard_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MiniProgramHazardUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "inspection_area": "201-冶炼主厂房",
-                     *       "inspection_date": "2026-09-02",
-                     *       "inspector": "电气自查",
-                     *       "description": "1 号配电柜进线电缆绝缘层破损，铜芯外露，存在漏电与短路风险",
-                     *       "suggestion": "停电更换破损段电缆，整改后做绝缘电阻测试并留存记录",
-                     *       "hazard_unit_id": 1,
-                     *       "hazard_unit_name": "电气车间",
-                     *       "person": "李建军",
-                     *       "due_date": "2026-09-09",
-                     *       "recheck_person": "李建军",
-                     *       "rectify_person": "孙浩宇",
-                     *       "status": "已整改",
-                     *       "hazard_type_id": 3,
-                     *       "major": "电气设备",
-                     *       "minor": "绝缘破损",
-                     *       "level": "重大隐患",
-                     *       "remark": "已复查验收，绝缘电阻合格",
-                     *       "before_images": [
-                     *         {
-                     *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
-                     *           "original_name": "配电柜进线电缆绝缘破损.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 512400,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "after_images": [
-                     *         {
-                     *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
-                     *           "original_name": "更换后电缆绝缘测试.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 498200,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-09-02T10:30:00+08:00",
-                     *       "updated_at": "2026-09-09T16:05:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HazardRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_work_tasks_api_v1_mini_program_work_tasks_get: {
-        parameters: {
-            query?: {
-                page?: number;
-                page_size?: number;
-                keyword?: string | null;
-                tags?: string | null;
-                status?: string | null;
-                project_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": 1,
-                     *           "name": "302空压机停机时电流异常波动原因调查",
-                     *           "steps": "停机过程中有向上翘的波形",
-                     *           "start_date": "2026-10-31",
-                     *           "end_date": "2026-11-01",
-                     *           "owner": "高振华",
-                     *           "progress": 100,
-                     *           "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
-                     *           "tags": "11月第一周,重点工作",
-                     *           "images": [
-                     *             {
-                     *               "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-                     *               "original_name": "302空压机停机时电流异常波动原因调查-现场照片.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 486912,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "created_at": "2026-11-01T08:30:00+08:00",
-                     *           "updated_at": "2026-11-01T17:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 2,
-                     *           "name": "304 1号脱硫风机生产时跳闸原因调查",
-                     *           "steps": "调节变频器变压器抽头",
-                     *           "start_date": "2026-11-01",
-                     *           "end_date": "2026-11-02",
-                     *           "owner": "李成，王杰",
-                     *           "progress": 100,
-                     *           "remark": "调节变频器变压器抽头至 +5%，已完成",
-                     *           "tags": "11月第一周,脱硫",
-                     *           "images": [],
-                     *           "created_at": "2026-11-01T08:30:00+08:00",
-                     *           "updated_at": "2026-11-01T17:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 3,
-                     *           "name": "32T行车竖井安装声光报警器",
-                     *           "steps": "待机修焊接支架",
-                     *           "start_date": "2026-11-05",
-                     *           "end_date": null,
-                     *           "owner": "赵玉军",
-                     *           "progress": 10,
-                     *           "remark": "待机修焊接支架，安装声光报警器",
-                     *           "tags": "11月第一周,安全",
-                     *           "images": [
-                     *             {
-                     *               "id": "3abf840e-14ec-7623-8b1c-713899902cc4",
-                     *               "original_name": "32T行车竖井安装声光报警器-现场照片.jpg",
-                     *               "mime_type": "image/jpeg",
-                     *               "size_bytes": 486912,
-                     *               "width": 1600,
-                     *               "height": 1200
-                     *             }
-                     *           ],
-                     *           "created_at": "2026-11-01T08:30:00+08:00",
-                     *           "updated_at": "2026-11-01T17:20:00+08:00",
-                     *           "version": 1
-                     *         },
-                     *         {
-                     *           "id": 4,
-                     *           "name": "107立磨1号粉煤仓校称",
-                     *           "steps": "重新标定零位与量程",
-                     *           "start_date": "2026-11-02",
-                     *           "end_date": "2026-11-02",
-                     *           "owner": "苏炯焘",
-                     *           "progress": 100,
-                     *           "remark": "重新标零、量程，已完成",
-                     *           "tags": "11月第一周,校称",
-                     *           "images": [],
-                     *           "created_at": "2026-11-01T08:30:00+08:00",
-                     *           "updated_at": "2026-11-01T17:20:00+08:00",
-                     *           "version": 1
-                     *         }
-                     *       ],
-                     *       "page": 1,
-                     *       "page_size": 20,
-                     *       "total": 4
-                     *     }
-                     */
-                    "application/json": components["schemas"]["Page_WorkTaskRead_"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_create_work_task_api_v1_mini_program_work_tasks_post: {
-        parameters: {
-            query?: {
-                project_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "name": "107立磨1号粉煤仓校称",
-                 *       "steps": "重新标定零位与量程",
-                 *       "start_date": "2026-11-02",
-                 *       "end_date": "2026-11-02",
-                 *       "owner": "苏炯焘",
-                 *       "progress": 100,
-                 *       "remark": "重新标零、量程，已完成",
-                 *       "tags": "11月第一周,校称",
-                 *       "image_ids": [
-                 *         "5b8acb50-4317-7306-8ef8-e2b59f03da58"
-                 *       ]
-                 *     }
-                 */
-                "application/json": components["schemas"]["WorkTaskCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "name": "302空压机停机时电流异常波动原因调查",
-                     *       "steps": "停机过程中有向上翘的波形",
-                     *       "start_date": "2026-10-31",
-                     *       "end_date": "2026-11-01",
-                     *       "owner": "高振华",
-                     *       "progress": 100,
-                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
-                     *       "tags": "11月第一周,重点工作",
-                     *       "images": [
-                     *         {
-                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-                     *           "original_name": "302空压机电流波形.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 486912,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-11-01T08:30:00+08:00",
-                     *       "updated_at": "2026-11-01T17:20:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["WorkTaskRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_work_task_tags_api_v1_mini_program_work_task_tags_get: {
-        parameters: {
-            query?: {
-                project_id?: number | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example [
-                     *       "11月第一周",
-                     *       "安全",
-                     *       "校称",
-                     *       "脱硫"
-                     *     ]
-                     */
-                    "application/json": string[];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_mini_program_upload_work_image_api_v1_mini_program_work_tasks_images_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": "32d7f854-769d-72e7-8eac-1dc6b831456c",
-                     *       "original_name": "交流接触器-CJX2-2510-正面.jpg",
-                     *       "mime_type": "image/jpeg",
-                     *       "size_bytes": 486912,
-                     *       "width": 1600,
-                     *       "height": 1200
-                     *     }
-                     */
-                    "application/json": components["schemas"]["FileObjectRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_work_task_detail_api_v1_mini_program_work_tasks__task_id__get: {
-        parameters: {
-            query?: {
-                project_id?: number | null;
-            };
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "name": "302空压机停机时电流异常波动原因调查",
-                     *       "steps": "停机过程中有向上翘的波形",
-                     *       "start_date": "2026-10-31",
-                     *       "end_date": "2026-11-01",
-                     *       "owner": "高振华",
-                     *       "progress": 100,
-                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
-                     *       "tags": "11月第一周,重点工作",
-                     *       "images": [
-                     *         {
-                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-                     *           "original_name": "302空压机电流波形.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 486912,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-11-01T08:30:00+08:00",
-                     *       "updated_at": "2026-11-01T17:20:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["WorkTaskRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_delete_work_task_api_v1_mini_program_work_tasks__task_id__delete: {
-        parameters: {
-            query?: {
-                project_id?: number | null;
-            };
-            header?: {
-                "if-match"?: string | null;
-            };
-            path: {
-                task_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    mini_program_update_work_task_api_v1_mini_program_work_tasks__task_id__patch: {
-        parameters: {
-            query?: {
-                project_id?: number | null;
-            };
-            header?: never;
-            path: {
-                task_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "progress": 100,
-                 *       "end_date": "2026-11-01",
-                 *       "remark": "已完成，试车正常",
-                 *       "tags": "11月第一周,重点工作",
-                 *       "version": 2
-                 *     }
-                 */
-                "application/json": components["schemas"]["WorkTaskUpdate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "id": 1,
-                     *       "name": "302空压机停机时电流异常波动原因调查",
-                     *       "steps": "停机过程中有向上翘的波形",
-                     *       "start_date": "2026-10-31",
-                     *       "end_date": "2026-11-01",
-                     *       "owner": "高振华",
-                     *       "progress": 100,
-                     *       "remark": "怀疑断电后电机惯性自转残余电流通过互感器二次反映至数显表",
-                     *       "tags": "11月第一周,重点工作",
-                     *       "images": [
-                     *         {
-                     *           "id": "5b8acb50-4317-7306-8ef8-e2b59f03da58",
-                     *           "original_name": "302空压机电流波形.jpg",
-                     *           "mime_type": "image/jpeg",
-                     *           "size_bytes": 486912,
-                     *           "width": 1600,
-                     *           "height": 1200
-                     *         }
-                     *       ],
-                     *       "created_at": "2026-11-01T08:30:00+08:00",
-                     *       "updated_at": "2026-11-01T17:20:00+08:00",
-                     *       "version": 1
-                     *     }
-                     */
-                    "application/json": components["schemas"]["WorkTaskRead"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    list_materials_api_v1_purchase_materials_get: {
+    list_materials_api_v1_procurement_plans_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -30145,6 +21023,8 @@ export interface operations {
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 model_spec?: string | null;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
+                material_code?: string | null;
+                /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 actual_demand_person?: string | null;
                 empty_actual_demand_person?: boolean;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
@@ -30157,6 +21037,10 @@ export interface operations {
                 sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
                 sort_order?: "asc" | "desc";
                 project_id?: number | null;
+                urgency?: string | null;
+                demand_department?: string | null;
+                plan_date_from?: string | null;
+                plan_date_to?: string | null;
             };
             header?: never;
             path?: never;
@@ -30653,12 +21537,15 @@ export interface operations {
             };
         };
     };
-    create_material_api_v1_purchase_materials_post: {
+    create_material_api_v1_procurement_plans_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -30790,7 +21677,7 @@ export interface operations {
             };
         };
     };
-    filter_options_api_v1_purchase_materials_filter_options_get: {
+    filter_options_api_v1_procurement_plans_filter_options_get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -30833,6 +21720,14 @@ export interface operations {
                      *       "categories": [
                      *         "备品备件",
                      *         "消耗物资"
+                     *       ],
+                     *       "demand_departments": [
+                     *         "HXNI 检修维护部"
+                     *       ],
+                     *       "urgencies": [
+                     *         "正常",
+                     *         "紧急",
+                     *         "非常紧急"
                      *       ]
                      *     }
                      */
@@ -30926,12 +21821,15 @@ export interface operations {
             };
         };
     };
-    export_material_results_api_v1_purchase_materials_export_results_post: {
+    export_material_results_api_v1_procurement_plans_export_results_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31059,7 +21957,7 @@ export interface operations {
             };
         };
     };
-    export_uncoded_materials_api_v1_purchase_materials_export_uncoded_get: {
+    export_uncoded_materials_api_v1_procurement_plans_export_uncoded_get: {
         parameters: {
             query?: {
                 keyword?: string | null;
@@ -31167,12 +22065,15 @@ export interface operations {
             };
         };
     };
-    export_purchase_application_api_v1_purchase_materials_export_purchase_application_post: {
+    export_purchase_application_api_v1_procurement_plans_export_purchase_application_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31278,12 +22179,15 @@ export interface operations {
             };
         };
     };
-    export_purchase_approval_api_v1_purchase_materials_export_purchase_approval_post: {
+    export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31411,12 +22315,15 @@ export interface operations {
             };
         };
     };
-    batch_move_to_record_api_v1_purchase_materials_batch_move_to_record_post: {
+    batch_move_to_record_api_v1_procurement_plans_batch_move_to_record_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31561,12 +22468,15 @@ export interface operations {
             };
         };
     };
-    batch_update_materials_api_v1_purchase_materials_batch_patch: {
+    batch_update_materials_api_v1_procurement_plans_batch_patch: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -31700,7 +22610,7 @@ export interface operations {
             };
         };
     };
-    material_detail_api_v1_purchase_materials__material_id__get: {
+    material_detail_api_v1_procurement_plans__material_id__get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -31835,13 +22745,15 @@ export interface operations {
             };
         };
     };
-    delete_material_api_v1_purchase_materials__material_id__delete: {
+    delete_material_api_v1_procurement_plans__material_id__delete: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 material_id: number;
@@ -31944,12 +22856,15 @@ export interface operations {
             };
         };
     };
-    update_material_api_v1_purchase_materials__material_id__patch: {
+    update_material_api_v1_procurement_plans__material_id__patch: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 material_id: number;
             };
@@ -32083,12 +22998,15 @@ export interface operations {
             };
         };
     };
-    move_to_record_api_v1_purchase_materials__material_id__move_to_record_post: {
+    move_to_record_api_v1_procurement_plans__material_id__move_to_record_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 material_id: number;
             };
@@ -32233,7 +23151,7 @@ export interface operations {
             };
         };
     };
-    list_templates_api_v1_purchase_plan_templates_get: {
+    list_templates_api_v1_procurement_plan_templates_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -32452,12 +23370,15 @@ export interface operations {
             };
         };
     };
-    create_template_api_v1_purchase_plan_templates_post: {
+    create_template_api_v1_procurement_plan_templates_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -32587,7 +23508,7 @@ export interface operations {
             };
         };
     };
-    filter_options_api_v1_purchase_plan_templates_filter_options_get: {
+    filter_options_api_v1_procurement_plan_templates_filter_options_get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -32712,7 +23633,7 @@ export interface operations {
             };
         };
     };
-    template_detail_api_v1_purchase_plan_templates__template_id__get: {
+    template_detail_api_v1_procurement_plan_templates__template_id__get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -32845,13 +23766,15 @@ export interface operations {
             };
         };
     };
-    delete_template_api_v1_purchase_plan_templates__template_id__delete: {
+    delete_template_api_v1_procurement_plan_templates__template_id__delete: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 template_id: number;
@@ -32954,12 +23877,15 @@ export interface operations {
             };
         };
     };
-    update_template_api_v1_purchase_plan_templates__template_id__patch: {
+    update_template_api_v1_procurement_plan_templates__template_id__patch: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 template_id: number;
             };
@@ -33091,12 +24017,15 @@ export interface operations {
             };
         };
     };
-    generate_purchase_plan_api_v1_purchase_plan_templates__template_id__generate_post: {
+    generate_purchase_plan_api_v1_procurement_plan_templates__template_id__generate_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 template_id: number;
             };
@@ -33226,7 +24155,7 @@ export interface operations {
             };
         };
     };
-    sync_targets_api_v1_purchase_record_sync_targets_get: {
+    sync_targets_api_v1_procurement_record_sync_targets_get: {
         parameters: {
             query?: {
                 limit?: number;
@@ -33354,12 +24283,15 @@ export interface operations {
             };
         };
     };
-    sync_trace_api_v1_purchase_record_sync_trace__trace_no__post: {
+    sync_trace_api_v1_procurement_record_sync_trace__trace_no__post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 trace_no: string;
             };
@@ -33473,7 +24405,7 @@ export interface operations {
             };
         };
     };
-    sync_order_targets_api_v1_purchase_record_sync_order_targets_get: {
+    sync_order_targets_api_v1_procurement_record_sync_order_targets_get: {
         parameters: {
             query?: {
                 limit?: number;
@@ -33603,12 +24535,15 @@ export interface operations {
             };
         };
     };
-    sync_order_apply_api_v1_purchase_record_sync_orders__purchase_order_no__apply_post: {
+    sync_order_apply_api_v1_procurement_record_sync_orders__purchase_order_no__apply_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 purchase_order_no: string;
             };
@@ -33724,7 +24659,7 @@ export interface operations {
             };
         };
     };
-    purchase_records_api_v1_purchase_records_get: {
+    purchase_records_api_v1_procurement_records_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -33758,6 +24693,7 @@ export interface operations {
                 sort_by?: ("purchase_qty" | "plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "demand_department" | "material_name" | "model_spec" | "material_code" | "actual_demand_person" | "usage" | "purchase_responsible" | "salesperson" | "status" | "purchase_date" | "images" | "subitem_no") | null;
                 sort_order?: "asc" | "desc";
                 project_id?: number | null;
+                material_code?: string | null;
             };
             header?: never;
             path?: never;
@@ -34045,7 +24981,7 @@ export interface operations {
             };
         };
     };
-    purchase_record_filter_options_api_v1_purchase_records_filter_options_get: {
+    purchase_record_filter_options_api_v1_procurement_records_filter_options_get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -34092,6 +25028,14 @@ export interface operations {
                      *         "已申购",
                      *         "已采购",
                      *         "部分入库"
+                     *       ],
+                     *       "demand_departments": [
+                     *         "HXNI 检修维护部"
+                     *       ],
+                     *       "urgencies": [
+                     *         "正常",
+                     *         "紧急",
+                     *         "非常紧急"
                      *       ]
                      *     }
                      */
@@ -34185,12 +25129,15 @@ export interface operations {
             };
         };
     };
-    export_purchase_record_results_api_v1_purchase_records_export_results_post: {
+    export_purchase_record_results_api_v1_procurement_records_export_results_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -34318,12 +25265,15 @@ export interface operations {
             };
         };
     };
-    batch_edit_purchase_records_api_v1_purchase_records_batch_patch: {
+    batch_edit_purchase_records_api_v1_procurement_records_batch_patch: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -34468,7 +25418,7 @@ export interface operations {
             };
         };
     };
-    purchase_record_api_v1_purchase_records__line_id__get: {
+    purchase_record_api_v1_procurement_records__line_id__get: {
         parameters: {
             query?: {
                 project_id?: number | null;
@@ -34614,12 +25564,15 @@ export interface operations {
             };
         };
     };
-    edit_purchase_record_api_v1_purchase_records__line_id__patch: {
+    edit_purchase_record_api_v1_procurement_records__line_id__patch: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 line_id: number;
             };
@@ -34764,13 +25717,15 @@ export interface operations {
             };
         };
     };
-    restore_purchase_record_to_plan_api_v1_purchase_records__line_id__restore_to_plan_post: {
+    restore_purchase_record_to_plan_api_v1_procurement_records__line_id__restore_to_plan_post: {
         parameters: {
             query?: {
                 project_id?: number | null;
             };
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 line_id: number;
@@ -34901,7 +25856,7 @@ export interface operations {
             };
         };
     };
-    list_shares_api_v1_shares_get: {
+    list_shares_api_v1_procurement_shares_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -35034,10 +25989,13 @@ export interface operations {
             };
         };
     };
-    create_share_api_v1_shares_post: {
+    create_share_api_v1_procurement_shares_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -35159,7 +26117,7 @@ export interface operations {
             };
         };
     };
-    get_share_api_v1_shares__token__get: {
+    get_share_api_v1_procurement_shares__token__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -35299,10 +26257,13 @@ export interface operations {
             };
         };
     };
-    revoke_share_api_v1_shares__token__delete: {
+    revoke_share_api_v1_procurement_shares__token__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 token: string;
             };
@@ -35404,10 +26365,13 @@ export interface operations {
             };
         };
     };
-    update_share_api_v1_shares__token__patch: {
+    update_share_api_v1_procurement_shares__token__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 token: string;
             };
@@ -35669,7 +26633,10 @@ export interface operations {
     add_user_api_v1_users_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -35796,7 +26763,10 @@ export interface operations {
     remove_user_api_v1_users__item_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -35901,7 +26871,10 @@ export interface operations {
     edit_user_api_v1_users__item_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -36027,10 +27000,13 @@ export interface operations {
             };
         };
     };
-    merge_user_api_v1_users_item_id_merge_post: {
+    merge_user_api_v1_users__item_id__merge_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -36162,7 +27138,10 @@ export interface operations {
     regenerate_user_api_token_api_v1_users__item_id__api_token_regenerate_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -36288,7 +27267,7 @@ export interface operations {
             };
         };
     };
-    get_export_job_api_v1_excel_export_jobs__job_id__get: {
+    get_export_job_api_v1_procurement_export_jobs__job_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -36417,7 +27396,7 @@ export interface operations {
             };
         };
     };
-    download_export_file_by_uuid_api_v1_excel_export_jobs_files__file_uuid__get: {
+    download_export_file_by_uuid_api_v1_procurement_export_jobs_files__file_uuid__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -36525,7 +27504,10 @@ export interface operations {
     upload_api_v1_files_images_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -36644,7 +27626,10 @@ export interface operations {
     check_image_digest_api_v1_files_images_dedup_check_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -36898,7 +27883,10 @@ export interface operations {
             query?: {
                 older_than_hours?: number;
             };
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -37287,7 +28275,10 @@ export interface operations {
     delete_unreferenced_attachments_api_v1_files_images_attachments_delete_unreferenced_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -37398,7 +28389,10 @@ export interface operations {
     restore_attachment_api_v1_files_images_attachments__file_id__restore_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 file_id: string;
             };
@@ -37635,7 +28629,10 @@ export interface operations {
     remove_api_v1_files_images__file_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 file_id: string;
             };
@@ -37746,7 +28743,7 @@ export interface operations {
             };
         };
     };
-    version_info_api_v1_version_get: {
+    version_info_api_v1_system_version_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -38194,7 +29191,10 @@ export interface operations {
     create_hazard_api_v1_hazards_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -38367,6 +29367,88 @@ export interface operations {
                      *         "周立新",
                      *         "孙浩宇",
                      *         "杨明辉"
+                     *       ],
+                     *       "units": [
+                     *         {
+                     *           "id": 1,
+                     *           "name": "电气车间",
+                     *           "person": "李建军",
+                     *           "remark": "厂区高低压配电、动力电缆与电气设备的日常检修维护",
+                     *           "enabled": true,
+                     *           "created_at": "2026-08-20T09:15:00+08:00",
+                     *           "updated_at": "2026-09-05T14:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 2,
+                     *           "name": "动力车间",
+                     *           "person": "王海涛",
+                     *           "remark": "动力管网、照明与配电室运行值守",
+                     *           "enabled": true,
+                     *           "created_at": "2026-08-20T09:15:00+08:00",
+                     *           "updated_at": "2026-09-05T14:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 3,
+                     *           "name": "自动化班组",
+                     *           "person": "陈志远",
+                     *           "remark": "仪表、PLC 与自动化控制系统的维护",
+                     *           "enabled": true,
+                     *           "created_at": "2026-08-20T09:15:00+08:00",
+                     *           "updated_at": "2026-09-05T14:20:00+08:00",
+                     *           "version": 1
+                     *         }
+                     *       ],
+                     *       "types": [
+                     *         {
+                     *           "id": 1,
+                     *           "major": "电气设备",
+                     *           "minor": "线路老化",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 2,
+                     *           "major": "电气设备",
+                     *           "minor": "接线不规范",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 3,
+                     *           "major": "电气设备",
+                     *           "minor": "绝缘破损",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 4,
+                     *           "major": "安全防护",
+                     *           "minor": "警示标识缺失",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 5,
+                     *           "major": "安全防护",
+                     *           "minor": "防护罩缺失",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         },
+                     *         {
+                     *           "id": 6,
+                     *           "major": "消防设施",
+                     *           "minor": "灭火器过期",
+                     *           "created_at": "2026-08-20T09:20:00+08:00",
+                     *           "updated_at": "2026-08-20T09:20:00+08:00",
+                     *           "version": 1
+                     *         }
                      *       ]
                      *     }
                      */
@@ -38728,8 +29810,10 @@ export interface operations {
     delete_hazard_api_v1_hazards__hazard_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 hazard_id: number;
@@ -38835,7 +29919,10 @@ export interface operations {
     update_hazard_api_v1_hazards__hazard_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 hazard_id: number;
             };
@@ -38988,7 +30075,7 @@ export interface operations {
             };
         };
     };
-    list_hazard_units_api_v1_hazard_units_get: {
+    list_hazard_units_api_v1_hazards_units_get: {
         parameters: {
             query?: {
                 keyword?: string | null;
@@ -39110,10 +30197,13 @@ export interface operations {
             };
         };
     };
-    create_hazard_unit_api_v1_hazard_units_post: {
+    create_hazard_unit_api_v1_hazards_units_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -39231,11 +30321,13 @@ export interface operations {
             };
         };
     };
-    delete_hazard_unit_api_v1_hazard_units__unit_id__delete: {
+    delete_hazard_unit_api_v1_hazards_units__unit_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 unit_id: number;
@@ -39338,10 +30430,13 @@ export interface operations {
             };
         };
     };
-    update_hazard_unit_api_v1_hazard_units__unit_id__patch: {
+    update_hazard_unit_api_v1_hazards_units__unit_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 unit_id: number;
             };
@@ -39461,7 +30556,7 @@ export interface operations {
             };
         };
     };
-    list_hazard_types_api_v1_hazard_types_get: {
+    list_hazard_types_api_v1_hazards_types_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -39578,10 +30673,13 @@ export interface operations {
             };
         };
     };
-    create_hazard_type_api_v1_hazard_types_post: {
+    create_hazard_type_api_v1_hazards_types_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -39697,11 +30795,13 @@ export interface operations {
             };
         };
     };
-    delete_hazard_type_api_v1_hazard_types__type_id__delete: {
+    delete_hazard_type_api_v1_hazards_types__type_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 type_id: number;
@@ -39804,10 +30904,13 @@ export interface operations {
             };
         };
     };
-    update_hazard_type_api_v1_hazard_types__type_id__patch: {
+    update_hazard_type_api_v1_hazards_types__type_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 type_id: number;
             };
@@ -40063,7 +31166,10 @@ export interface operations {
     create_ledger_tag_api_v1_ledger_tags_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -40196,8 +31302,10 @@ export interface operations {
     delete_ledger_tag_api_v1_ledger_tags__tag_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 tag_id: number;
@@ -40303,7 +31411,10 @@ export interface operations {
     update_ledger_tag_api_v1_ledger_tags__tag_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 tag_id: number;
             };
@@ -40708,7 +31819,10 @@ export interface operations {
     create_ledger_item_api_v1_ledger_items_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -40994,8 +32108,10 @@ export interface operations {
     delete_ledger_item_api_v1_ledger_items__item_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 item_id: number;
@@ -41101,7 +32217,10 @@ export interface operations {
     update_ledger_item_api_v1_ledger_items__item_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -41423,7 +32542,10 @@ export interface operations {
     create_repair_api_v1_repairs_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -41861,7 +32983,10 @@ export interface operations {
     update_repair_api_v1_repairs__repair_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 repair_id: number;
             };
@@ -42043,7 +33168,10 @@ export interface operations {
     accept_repair_api_v1_repairs__repair_id__accept_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 repair_id: number;
             };
@@ -42225,7 +33353,10 @@ export interface operations {
     complete_repair_api_v1_repairs__repair_id__complete_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 repair_id: number;
             };
@@ -42407,7 +33538,10 @@ export interface operations {
     verify_repair_api_v1_repairs__repair_id__verify_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 repair_id: number;
             };
@@ -42589,7 +33723,10 @@ export interface operations {
     cancel_repair_api_v1_repairs__repair_id__cancel_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 repair_id: number;
             };
@@ -42887,7 +34024,10 @@ export interface operations {
     add_organization_api_v1_organizations_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -43010,8 +34150,10 @@ export interface operations {
     delete_organization_api_v1_organizations__organization_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 organization_id: number;
@@ -43117,7 +34259,10 @@ export interface operations {
     edit_organization_api_v1_organizations__organization_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 organization_id: number;
             };
@@ -43361,7 +34506,10 @@ export interface operations {
     add_project_api_v1_projects_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -43482,8 +34630,10 @@ export interface operations {
     remove_project_api_v1_projects__item_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 item_id: number;
@@ -43589,7 +34739,10 @@ export interface operations {
     edit_project_api_v1_projects__item_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 item_id: number;
             };
@@ -43889,7 +35042,10 @@ export interface operations {
     create_work_task_api_v1_work_tasks_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -44036,7 +35192,7 @@ export interface operations {
             };
         };
     };
-    list_work_task_tags_api_v1_work_task_tags_get: {
+    list_work_task_tags_api_v1_work_tags_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -44285,8 +35441,10 @@ export interface operations {
     delete_work_task_api_v1_work_tasks__task_id__delete: {
         parameters: {
             query?: never;
-            header?: {
+            header: {
                 "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
                 task_id: number;
@@ -44392,7 +35550,10 @@ export interface operations {
     update_work_task_api_v1_work_tasks__task_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 task_id: number;
             };
@@ -44535,7 +35696,7 @@ export interface operations {
             };
         };
     };
-    list_third_party_accounts_api_v1_third_party_accounts_get: {
+    list_third_party_accounts_api_v1_system_third_party_accounts_get: {
         parameters: {
             query?: {
                 page?: number;
@@ -44620,10 +35781,13 @@ export interface operations {
             };
         };
     };
-    create_third_party_account_api_v1_third_party_accounts_post: {
+    create_third_party_account_api_v1_system_third_party_accounts_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -44729,7 +35893,7 @@ export interface operations {
             };
         };
     };
-    list_third_party_apps_api_v1_third_party_accounts_apps_get: {
+    list_third_party_apps_api_v1_system_third_party_accounts_apps_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -44793,10 +35957,13 @@ export interface operations {
             };
         };
     };
-    delete_third_party_account_api_v1_third_party_accounts__account_id__delete: {
+    delete_third_party_account_api_v1_system_third_party_accounts__account_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 account_id: number;
             };
@@ -44866,10 +36033,13 @@ export interface operations {
             };
         };
     };
-    update_third_party_account_api_v1_third_party_accounts__account_id__patch: {
+    update_third_party_account_api_v1_system_third_party_accounts__account_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 account_id: number;
             };
@@ -44996,7 +36166,7 @@ export interface operations {
             };
         };
     };
-    list_push_channels_api_v1_push_channels_get: {
+    list_push_channels_api_v1_system_push_channels_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -45069,10 +36239,13 @@ export interface operations {
             };
         };
     };
-    create_push_channel_api_v1_push_channels_post: {
+    create_push_channel_api_v1_system_push_channels_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path?: never;
             cookie?: never;
         };
@@ -45190,10 +36363,13 @@ export interface operations {
             };
         };
     };
-    delete_push_channel_api_v1_push_channels__channel_id__delete: {
+    delete_push_channel_api_v1_system_push_channels__channel_id__delete: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 channel_id: number;
             };
@@ -45244,10 +36420,13 @@ export interface operations {
             };
         };
     };
-    update_push_channel_api_v1_push_channels__channel_id__patch: {
+    update_push_channel_api_v1_system_push_channels__channel_id__patch: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 channel_id: number;
             };
@@ -45337,10 +36516,13 @@ export interface operations {
             };
         };
     };
-    test_push_channel_api_v1_push_channels__channel_id__test_post: {
+    test_push_channel_api_v1_system_push_channels__channel_id__test_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 channel_id: number;
             };
@@ -45399,7 +36581,7 @@ export interface operations {
             };
         };
     };
-    list_push_events_api_v1_push_events_get: {
+    list_push_events_api_v1_system_push_events_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -45447,6 +36629,1345 @@ export interface operations {
                      *       "message": "请先登录",
                      *       "details": {},
                      *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    wechat_login_api_v1_auth_wechat_login_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WechatLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "registration_token": null,
+                     *       "token_type": "Bearer",
+                     *       "user": {
+                     *         "id": 6,
+                     *         "username": "wx_sunhaoyu",
+                     *         "display_name": "孙浩宇",
+                     *         "organization_id": 2,
+                     *         "organization_name": "检修维护部",
+                     *         "permissions": [
+                     *           "lite:read",
+                     *           "purchase:read",
+                     *           "huaxing:read",
+                     *           "ledger:read",
+                     *           "hazard:read",
+                     *           "work:read",
+                     *           "work:write"
+                     *         ],
+                     *         "third_party_account_count": 0,
+                     *         "created_at": "2026-08-14T10:20:00+08:00",
+                     *         "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *         "version": 2
+                     *       },
+                     *       "requires_profile": false,
+                     *       "web_base_url": "https://electrical.example.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WechatLoginResponse"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    register_profile_api_v1_auth_registration_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "registration_token": null,
+                     *       "token_type": "Bearer",
+                     *       "user": {
+                     *         "id": 6,
+                     *         "username": "wx_sunhaoyu",
+                     *         "display_name": "孙浩宇",
+                     *         "organization_id": 2,
+                     *         "organization_name": "检修维护部",
+                     *         "permissions": [
+                     *           "lite:read",
+                     *           "purchase:read",
+                     *           "huaxing:read",
+                     *           "ledger:read",
+                     *           "hazard:read",
+                     *           "work:read",
+                     *           "work:write"
+                     *         ],
+                     *         "third_party_account_count": 0,
+                     *         "created_at": "2026-08-14T10:20:00+08:00",
+                     *         "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *         "version": 2
+                     *       },
+                     *       "requires_profile": false,
+                     *       "web_base_url": "https://electrical.example.com"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["WechatLoginResponse"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    confirm_qr_session_api_v1_auth_qr_sessions__session_id__confirm_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 扫码登录会话 id（UUID，带连字符或 32 位紧凑形式） */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "status": "confirmed"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["QrLoginConfirmRead"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Error */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Error */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Error */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_handoff_code_api_v1_auth_handoff_codes_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "0198f3a7-2c10-7000-8000-000000000001",
+                     *       "expires_at": "2026-09-13T10:31:00+00:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HandoffCodeRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 登录失败次数过多（按客户端 IP 临时锁定） */
+            429: {
+                headers: {
+                    /** @description 剩余锁定秒数 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "TOO_MANY_LOGIN_ATTEMPTS",
+                     *       "message": "登录失败次数过多，请稍后再试",
+                     *       "details": {},
+                     *       "request_id": "5b6e2f5a-8f3e-4f2b-9f6f-1d0c1e7a2b44"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    exchange_handoff_code_api_v1_auth_handoff_codes__code__exchange_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJTVVBFUl9BRE1JTiIsImV4cCI6MTc1Nzc2MDYwMH0.7Ql3Yk8mZ0dW1nXvT4bC2rP6sJ9aH5eF1uG0iO3kM8Q",
+                     *       "token_type": "Bearer",
+                     *       "user": {
+                     *         "id": 1,
+                     *         "username": "admin",
+                     *         "display_name": "系统管理员",
+                     *         "created_at": "2026-08-14T10:20:00+08:00",
+                     *         "last_used_at": "2026-09-13T09:12:00+08:00",
+                     *         "version": 1,
+                     *         "permissions": [
+                     *           "system:admin",
+                     *           "warehouse:read",
+                     *           "warehouse:write",
+                     *           "lite:read",
+                     *           "lite:write",
+                     *           "purchase:read",
+                     *           "purchase:write",
+                     *           "huaxing:read",
+                     *           "huaxing:write",
+                     *           "ledger:read",
+                     *           "ledger:write",
+                     *           "hazard:read",
+                     *           "hazard:write",
+                     *           "work:read",
+                     *           "work:write"
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LoginResponse"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 登录失败次数过多（按客户端 IP 临时锁定） */
+            429: {
+                headers: {
+                    /** @description 剩余锁定秒数 */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "TOO_MANY_LOGIN_ATTEMPTS",
+                     *       "message": "登录失败次数过多，请稍后再试",
+                     *       "details": {},
+                     *       "request_id": "5b6e2f5a-8f3e-4f2b-9f6f-1d0c1e7a2b44"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    material_by_uuid_api_v1_warehouse_materials_by_uuid__material_uuid__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Accept-Language"?: string | null;
+            };
+            path: {
+                material_uuid: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "uuid": "f197715a-47e4-488d-aab6-43a5e2a76111",
+                     *       "name": "交流接触器",
+                     *       "name_id": "E011-00237",
+                     *       "alias": "接触器",
+                     *       "model_spec": "CJX2-2510 AC220V",
+                     *       "unit_name": "个",
+                     *       "remark": "启停控制回路常用，单台控制柜 2 只",
+                     *       "current_qty": "6",
+                     *       "images": [
+                     *         {
+                     *           "id": "23ee8930-737f-739e-83d0-69076b428b66",
+                     *           "original_name": "交流接触器-CJX2-2510-正面.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 486912,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         },
+                     *         {
+                     *           "id": "83f45373-5982-7707-8003-2f16a4783a0b",
+                     *           "original_name": "交流接触器-CJX2-2510-铭牌.jpg",
+                     *           "mime_type": "image/jpeg",
+                     *           "size_bytes": 372480,
+                     *           "width": 1600,
+                     *           "height": 1200
+                     *         }
+                     *       ],
+                     *       "replenishment_policy": {
+                     *         "minimum_qty": "8",
+                     *         "enabled": true,
+                     *         "version": 1
+                     *       },
+                     *       "has_operation_records": true,
+                     *       "created_at": "2026-06-05T09:10:00+08:00",
+                     *       "updated_at": "2026-08-27T10:05:00+08:00",
+                     *       "version": 5,
+                     *       "stock_status": "low_stock"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["StockMaterialRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    outbound_reasons_api_v1_warehouse_inventory_outbound_reasons_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "personal_reasons": [
+                     *         {
+                     *           "subitem_no": "305",
+                     *           "reason": "就地操作箱检修备件领用"
+                     *         },
+                     *         {
+                     *           "subitem_no": "201",
+                     *           "reason": "1#回转窑主电机控制柜检修更换"
+                     *         },
+                     *         {
+                     *           "subitem_no": "202",
+                     *           "reason": "3#破碎机电源电缆及防爆穿管更换"
+                     *         }
+                     *       ],
+                     *       "system_reasons": [
+                     *         {
+                     *           "subitem_no": "305",
+                     *           "reason": "2#皮带机启动回路检修"
+                     *         },
+                     *         {
+                     *           "subitem_no": "305",
+                     *           "reason": "仪表柜保险检查批量更换"
+                     *         },
+                     *         {
+                     *           "subitem_no": "401",
+                     *           "reason": "办公楼配电箱漏电保护器更换"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["OutboundReasonOptionsRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    material_code_detail_api_v1_procurement_material_codes__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "material_code": "E011-00237",
+                     *       "name": "交流接触器",
+                     *       "model_spec": "CJX2-2510 AC220V",
+                     *       "unit_name": "个",
+                     *       "unit_price": "46.55"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["MaterialCodeLibraryRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    huaxing_inventory_detail_api_v1_warehouse_huaxing_inventory__id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "first_inbound_date": "2022-10-28",
+                     *       "warehouse": "P05综合仓",
+                     *       "material_code": "L012-05048",
+                     *       "name": "内丝三通",
+                     *       "model_spec": "DN15",
+                     *       "quantity": "25",
+                     *       "unit_name": "个",
+                     *       "purchaser": "吴冰",
+                     *       "purchase_department": "生产调度中心",
+                     *       "subitem_no_name": "201-冶炼主厂房"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["HuaXingInventoryRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    ledger_tag_options_api_v1_ledger_tag_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "name": "电气",
+                     *         "path": "电气"
+                     *       },
+                     *       {
+                     *         "id": 2,
+                     *         "name": "电机",
+                     *         "path": "电气 / 电机"
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["LedgerTagRefRead"][];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

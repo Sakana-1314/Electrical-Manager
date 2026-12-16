@@ -46,7 +46,7 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/purchase-plans/${id}` });
+      const result = await request({ url: `/procurement/plans/${id}` });
       const plan = {
         ...result,
         plan_date_label: String(result.plan_date || '').replace(/-/g, '/'),

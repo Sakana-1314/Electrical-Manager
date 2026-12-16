@@ -8,11 +8,14 @@ package web
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
+	"mime"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -27,6 +30,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/idempotency"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 )
 
 // Ctx 是一次请求的处理上下文。
@@ -326,8 +330,76 @@ func SetIdempotencyStore(store IdempotencyStore) { idempotencyStore = store }
 // IdempotentReplayHeader 标记本次响应来自幂等重放。
 const IdempotentReplayHeader = "Idempotent-Replay"
 
-// maxIdempotentBodyBytes：请求体超过该值不做幂等（避免把大请求整个读进内存）。
-const maxIdempotentBodyBytes = 4 << 20
+// maxIdempotentBodyBytes：请求体超过该值不做幂等（避免把大请求整个读进内存；覆盖默认 10MB 图片上传）。
+const maxIdempotentBodyBytes = 32 << 20
+
+// 幂等键格式：1-64 位可见 ASCII 字符（不含空白 / 控制字符）。
+const maxIdempotencyKeyLen = 64
+
+// RequireIdempotencyKey 校验并返回写请求的 Idempotency-Key。
+// 所有非安全方法（POST/PUT/PATCH/DELETE）都必须携带；流式接口也复用同一请求头做轮次幂等键。
+func RequireIdempotencyKey(c *Ctx) (string, error) {
+	raw := c.GetHeader("Idempotency-Key")
+	key := strings.TrimSpace(raw)
+	if key == "" {
+		return "", apperr.New("IDEMPOTENCY_KEY_REQUIRED", "写请求必须携带 Idempotency-Key 请求头").WithStatus(400)
+	}
+	if len(key) > maxIdempotencyKeyLen || !validIdempotencyKey(key) {
+		return "", apperr.New("IDEMPOTENCY_KEY_INVALID", "Idempotency-Key 格式无效：仅支持 1-64 位可见 ASCII 字符").WithStatus(400)
+	}
+	return key, nil
+}
+
+func validIdempotencyKey(key string) bool {
+	for i := 0; i < len(key); i++ {
+		if key[i] < 0x21 || key[i] > 0x7e {
+			return false
+		}
+	}
+	return true
+}
+
+// idempotencyExemptPath：MCP JSON-RPC 传输端点与测试钩子不参与 HTTP 幂等。
+// 流式智能体消息走 HStream，自行读取 Idempotency-Key 作为轮次幂等键。
+func idempotencyExemptPath(path string) bool {
+	return strings.HasPrefix(path, "/api/v1/mcp") || strings.Contains(path, "/__test__/") || strings.HasPrefix(path, "/__test__/")
+}
+
+// canonicalMultipartBody 去掉 multipart 边界差异后的请求体指纹材料：
+// 每次重试的 boundary 可能不同，不能直接哈希原始字节，否则同键重放会被误判为请求体不同。
+func canonicalMultipartBody(contentType string, body []byte) ([]byte, bool) {
+	mediaType, params, err := mime.ParseMediaType(contentType)
+	if err != nil || !strings.HasPrefix(strings.ToLower(mediaType), "multipart/") {
+		return nil, false
+	}
+	boundary := params["boundary"]
+	if boundary == "" {
+		return nil, false
+	}
+	mr := multipart.NewReader(bytes.NewReader(body), boundary)
+	h := sha256.New()
+	writeField := func(values ...string) {
+		for _, v := range values {
+			h.Write([]byte(v))
+			h.Write([]byte{0})
+		}
+	}
+	for {
+		part, err := mr.NextPart()
+		if errors.Is(err, io.EOF) {
+			break
+		}
+		if err != nil {
+			return nil, false
+		}
+		writeField(part.FormName(), part.FileName(), part.Header.Get("Content-Type"))
+		if _, err := io.Copy(h, part); err != nil {
+			return nil, false
+		}
+		h.Write([]byte{0})
+	}
+	return h.Sum(nil), true
+}
 
 func idempotentMethod(method string) bool {
 	switch method {
@@ -343,34 +415,30 @@ func beginIdempotency(c *Ctx) (replay bool, err error) {
 		return false, nil
 	}
 	path := c.Request.URL.Path
-	// 登录 / 刷新 / 扫码 / 授权都会下发或交换令牌：不落 Redis、不重放。
-	if strings.HasPrefix(path, "/api/v1/auth/") {
+	if idempotencyExemptPath(path) {
 		return false, nil
 	}
-	// 用户管理响应会回显接口令牌（长期凭证），不写进幂等缓存。
-	if strings.HasPrefix(path, "/api/v1/users") {
-		return false, nil
-	}
-	// MCP 是 JSON-RPC 长协议：调用方可能把 Idempotency-Key 透传给内部业务接口，外层不再去重。
-	if strings.HasPrefix(path, "/api/v1/mcp/") {
-		return false, nil
-	}
-	if strings.HasPrefix(c.GetHeader("Content-Type"), "multipart/") {
-		return false, nil
-	}
-	rawKey := c.GetHeader("Idempotency-Key")
-	if rawKey == "" {
-		return false, nil
-	}
-	if len(rawKey) > 256 {
-		return false, apperr.New("VALIDATION_ERROR", "Idempotency-Key 过长").
-			WithDetails(map[string]any{"errors": []any{}})
+	rawKey, err := RequireIdempotencyKey(c)
+	if err != nil {
+		return false, err
 	}
 	body, bodyErr := c.RawBody()
-	if bodyErr != nil || len(body) > maxIdempotentBodyBytes {
+	if bodyErr != nil {
+		return false, bodyErr
+	}
+	if len(body) > maxIdempotentBodyBytes {
+		// 超出幂等指纹上限（例如超过 32MB 的上传）：fail-open 照常处理，避免把大请求整体读进内存。
+		slog.Warn("idempotency skipped: request body too large", "size", len(body), "request_id", RequestID(c.Context))
 		return false, nil
 	}
-	requestHash := idempotency.RequestHash(c.Request.Method, path, body)
+	hashBody := body
+	if strings.HasPrefix(strings.ToLower(c.GetHeader("Content-Type")), "multipart/") {
+		if canonical, ok := canonicalMultipartBody(c.GetHeader("Content-Type"), body); ok {
+			hashBody = canonical
+		}
+	}
+	query := c.Request.URL.Query().Encode()
+	requestHash := idempotency.RequestHash(c.Request.Method, path, query, hashBody)
 	key := idempotency.Key(c.ProjectID, c.UserID, c.Request.Method, path, rawKey)
 	state, stored, beginErr := idempotencyStore.Begin(c.Std(), key, requestHash)
 	if beginErr != nil {
@@ -388,22 +456,31 @@ func beginIdempotency(c *Ctx) (replay bool, err error) {
 		if stored == nil {
 			return false, nil
 		}
+		bodyBytes := stored.Body
+		if stored.Encrypted {
+			dec := security.DecryptSecret(string(stored.Body))
+			if dec == nil {
+				// 密钥轮换 / 记录损坏：不要把损坏的数据当作成功响应返回。
+				return false, apperr.New("CACHE_UNAVAILABLE", "幂等响应记录无法读取，请重试").WithStatus(503)
+			}
+			bodyBytes = []byte(*dec)
+		}
 		c.replayed = true
 		c.Header(IdempotentReplayHeader, "true")
 		c.pending = &pendingResponse{
 			status:      stored.Status,
-			body:        stored.Body,
+			body:        bodyBytes,
 			contentType: stored.ContentType,
 			write: func(w gin.ResponseWriter) error {
 				if stored.ContentType != "" {
 					w.Header().Set("Content-Type", stored.ContentType)
 				}
-				w.Header().Set("Content-Length", strconv.Itoa(len(stored.Body)))
+				w.Header().Set("Content-Length", strconv.Itoa(len(bodyBytes)))
 				w.WriteHeader(stored.Status)
-				if len(stored.Body) == 0 {
+				if len(bodyBytes) == 0 {
 					return nil
 				}
-				_, err := w.Write(stored.Body)
+				_, err := w.Write(bodyBytes)
 				return err
 			},
 		}
@@ -424,7 +501,11 @@ func completeIdempotency(c *Ctx) {
 	resp := idempotency.StoredResponse{
 		Status:      c.pending.status,
 		ContentType: c.pending.contentType,
-		Body:        c.pending.body,
+	}
+	if len(c.pending.body) > 0 {
+		// 响应体加密后再落 Redis：登录 / 用户管理等响应包含长期令牌或访问令牌。
+		resp.Body = []byte(security.EncryptSecret(string(c.pending.body)))
+		resp.Encrypted = true
 	}
 	if err := idempotencyStore.Complete(ctx, c.idem.key, c.idem.requestHash, resp); err != nil {
 		slog.Warn("idempotency complete failed", "error", err, "request_id", RequestID(c.Context))

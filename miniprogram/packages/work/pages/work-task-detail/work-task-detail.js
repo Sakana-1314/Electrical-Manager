@@ -60,7 +60,7 @@ Page({
   async loadTask(id, options = {}) {
     if (!options.silent) this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/work-tasks/${id}` });
+      const result = await request({ url: `/work/tasks/${id}` });
       this.setData({ task: decorateWorkTask(result, imageUrl), loading: false, failed: false });
     } catch (error) {
       if (!options.silent) this.setData({ loading: false, failed: true });

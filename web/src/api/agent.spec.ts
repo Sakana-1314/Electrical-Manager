@@ -62,21 +62,22 @@ describe('streamAgentMessage', () => {
     const events: AgentStreamEvent[] = []
     await streamAgentMessage(
       7,
-      { content: '查计划', client_message_id: 'cid-1' },
+      { content: '查计划' },
       { projectId: 3, onEvent: (event) => events.push(event) },
     )
 
     expect(fetchMock).toHaveBeenCalledTimes(1)
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(`${activeBackendUrl()}/agent-conversations/7/messages?project_id=3`)
+    expect(url).toBe(`${activeBackendUrl()}/agent/conversations/7/messages?project_id=3`)
     expect(init).toMatchObject({
       method: 'POST',
       headers: {
         Authorization: 'Bearer access-1',
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
+        'Idempotency-Key': expect.any(String),
       },
-      body: JSON.stringify({ content: '查计划', client_message_id: 'cid-1' }),
+      body: JSON.stringify({ content: '查计划' }),
     })
     expect(events).toEqual([
       { type: 'delta', text: '你好' },
@@ -111,13 +112,17 @@ describe('streamAgentMessage', () => {
     const events: AgentStreamEvent[] = []
     await streamAgentMessage(
       7,
-      { content: 'hi', client_message_id: 'cid-2' },
+      { content: 'hi' },
       { projectId: 3, onEvent: (event) => events.push(event) },
     )
 
     expect(refreshAccessToken).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledTimes(2)
     expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer access-2')
+    expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBe(
+      fetchMock.mock.calls[0][1].headers['Idempotency-Key'],
+    )
+    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toEqual(expect.any(String))
     expect(events.map((event) => event.type)).toEqual(['delta', 'done'])
   })
 
@@ -132,15 +137,11 @@ describe('streamAgentMessage', () => {
     )
 
     await expect(
-      streamAgentMessage(
-        7,
-        { content: 'hi', client_message_id: 'cid-3' },
-        { projectId: 3, onEvent: () => undefined },
-      ),
+      streamAgentMessage(7, { content: 'hi' }, { projectId: 3, onEvent: () => undefined }),
     ).rejects.toBeInstanceOf(AppError)
     const error = await streamAgentMessage(
       7,
-      { content: 'hi', client_message_id: 'cid-4' },
+      { content: 'hi' },
       { projectId: 3, onEvent: () => undefined },
     ).then(
       () => null,

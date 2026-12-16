@@ -81,7 +81,7 @@ async def test_project_crud_and_guards(client: AsyncClient) -> None:
 
     # 停用的项目不能再作为当前项目使用。
     disabled_use = await client.get(
-        "/api/v1/purchase-materials", headers=_headers(admin, project["id"])
+        "/api/v1/procurement/plans", headers=_headers(admin, project["id"])
     )
     assert disabled_use.status_code == 400, disabled_use.text
     assert disabled_use.json()["code"] == "PROJECT_DISABLED"
@@ -112,7 +112,7 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
 
     # 第二个项目有业务数据后不能删除（避免连带丢数据）。
     created = await client.post(
-        "/api/v1/purchase-materials",
+        "/api/v1/procurement/plans",
         headers=_headers(admin, SECOND_PROJECT_ID),
         json=_plan_payload("二期计划"),
     )
@@ -131,7 +131,7 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
     assert empty_project.status_code == 201, empty_project.text
     empty_id = empty_project.json()["id"]
     unit = await client.post(
-        "/api/v1/purchase-materials",
+        "/api/v1/procurement/plans",
         headers=_headers(admin, empty_id),
         json=_plan_payload("空项目计划"),
     )
@@ -144,7 +144,7 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
 
     # 清掉这条数据后同一个项目就能删掉（证明拦的是「有数据」，不是项目本身）。
     deleted_unit = await client.delete(
-        f"/api/v1/purchase-materials/{unit.json()['id']}",
+        f"/api/v1/procurement/plans/{unit.json()['id']}",
         headers={**_headers(admin, empty_id), "If-Match": str(unit.json()["version"])},
     )
     assert deleted_unit.status_code == 204, deleted_unit.text
@@ -158,10 +158,10 @@ async def test_business_request_requires_project_query(client: AsyncClient) -> N
     admin = await auth_headers(client, "admin")
     # 不带 ?project_id= 时申购接口报 PROJECT_REQUIRED；仓库等全局接口不要求项目。
     async with api_client() as bare:
-        response = await bare.get("/api/v1/purchase-materials", headers=admin)
-        global_ok = await bare.get("/api/v1/stock-materials", headers=admin)
+        response = await bare.get("/api/v1/procurement/plans", headers=admin)
+        global_ok = await bare.get("/api/v1/warehouse/materials", headers=admin)
         legacy_header = await bare.get(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers={**admin, "X-Project-Id": str(DEFAULT_PROJECT_ID)},
         )
     assert response.status_code == 400, response.text
@@ -170,7 +170,7 @@ async def test_business_request_requires_project_query(client: AsyncClient) -> N
     assert legacy_header.status_code == 400, legacy_header.text
     assert legacy_header.json()["code"] == "PROJECT_REQUIRED"
 
-    unknown = await client.get("/api/v1/purchase-materials", headers=_headers(admin, 999))
+    unknown = await client.get("/api/v1/procurement/plans", headers=_headers(admin, 999))
     assert unknown.status_code == 400, unknown.text
     assert unknown.json()["code"] == "PROJECT_NOT_FOUND"
 
@@ -179,14 +179,14 @@ async def test_project_query_parameter_selects_project(client: AsyncClient) -> N
     """项目只由业务查询字段 ?project_id= 决定，不再读取 X-Project-Id 头。"""
     admin = await auth_headers(client, "admin")
     created = await client.post(
-        "/api/v1/purchase-materials",
+        "/api/v1/procurement/plans",
         headers=_headers(admin, SECOND_PROJECT_ID),
         json=_plan_payload("二期查询参数计划"),
     )
     assert created.status_code == 201, created.text
 
     listing = await client.get(
-        "/api/v1/purchase-materials", headers=admin, params={"project_id": SECOND_PROJECT_ID}
+        "/api/v1/procurement/plans", headers=admin, params={"project_id": SECOND_PROJECT_ID}
     )
     assert listing.status_code == 200, listing.text
     assert [item["name"] for item in listing.json()["items"]] == ["二期查询参数计划"]
@@ -207,20 +207,20 @@ async def test_data_is_isolated_between_projects(client: AsyncClient) -> None:
     }
 
     created = await client.post(
-        "/api/v1/purchase-materials", headers=_headers(admin, DEFAULT_PROJECT_ID), json=payload
+        "/api/v1/procurement/plans", headers=_headers(admin, DEFAULT_PROJECT_ID), json=payload
     )
     assert created.status_code == 201, created.text
 
     # 同名计划在另一个项目可以再建一份（申购域唯一键只在项目内生效）。
     same_name = await client.post(
-        "/api/v1/purchase-materials", headers=_headers(admin, SECOND_PROJECT_ID), json=payload
+        "/api/v1/procurement/plans", headers=_headers(admin, SECOND_PROJECT_ID), json=payload
     )
     assert same_name.status_code == 201, same_name.text
 
     # 清单接口各自只看到自己项目的计划。
     for project_id in (DEFAULT_PROJECT_ID, SECOND_PROJECT_ID):
         listing = await client.get(
-            "/api/v1/purchase-materials", headers=_headers(admin, project_id)
+            "/api/v1/procurement/plans", headers=_headers(admin, project_id)
         )
         assert listing.status_code == 200, listing.text
         assert listing.json()["total"] == 1
@@ -228,7 +228,7 @@ async def test_data_is_isolated_between_projects(client: AsyncClient) -> None:
     # 另一个项目里看不到默认项目的计划详情（id 归属不跨项目）。
     plan_id = created.json()["id"]
     other_detail = await client.get(
-        f"/api/v1/purchase-materials/{plan_id}", headers=_headers(admin, SECOND_PROJECT_ID)
+        f"/api/v1/procurement/plans/{plan_id}", headers=_headers(admin, SECOND_PROJECT_ID)
     )
     assert other_detail.status_code == 400, other_detail.text
     assert other_detail.json()["code"] == "NOT_FOUND"
@@ -254,7 +254,7 @@ async def test_share_link_reads_its_own_project_anonymously(client: AsyncClient)
     """分享链接的记录在第二个项目，匿名读取（不带项目头）也必须读到该项目的数据。"""
     purchase = await auth_headers(client, "purchase")
     created = await client.post(
-        "/api/v1/purchase-materials",
+        "/api/v1/procurement/plans",
         headers=_headers(purchase, SECOND_PROJECT_ID),
         json={
             "plan_date": "2026-08-05",
@@ -272,7 +272,7 @@ async def test_share_link_reads_its_own_project_anonymously(client: AsyncClient)
     plan_id = created.json()["id"]
 
     share = await client.post(
-        "/api/v1/shares",
+        "/api/v1/procurement/shares",
         headers=_headers(purchase, SECOND_PROJECT_ID),
         json={"share_type": "purchase_plan", "item_ids": [plan_id], "expires_in": "24h"},
     )
@@ -280,7 +280,7 @@ async def test_share_link_reads_its_own_project_anonymously(client: AsyncClient)
     token = share.json()["token"]
 
     # 匿名读取分享。
-    view = await client.get(f"/api/v1/shares/{token}")
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
     assert view.status_code == 200, view.text
     payload = view.json()
     assert payload["item_count"] == 1
@@ -290,15 +290,15 @@ async def test_share_link_reads_its_own_project_anonymously(client: AsyncClient)
 async def test_mini_program_follows_project_query(
     client: AsyncClient, go_wechat: StartWechat
 ) -> None:
-    """小程序不带项目参数时落默认项目，带参数时按该项目读写数据。"""
+    """小程序与网页端共用项目查询参数 ?project_id=：按项目隔离读取申购数据。"""
     async def fake_exchange(code: str, app_id: str | None = None) -> tuple[str, str]:
         return app_id or "wx-test-primary", f"openid-{code}"
 
     await go_wechat(exchange=fake_exchange)
 
-    login = await client.post("/api/v1/mini-program/auth/wx-login", json={"code": "project-test"})
+    login = await client.post("/api/v1/auth/wechat/login", json={"code": "project-test"})
     profile = await client.post(
-        "/api/v1/mini-program/profile",
+        "/api/v1/auth/registration",
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={"display_name": "项目切换测试"},
     )
@@ -310,7 +310,7 @@ async def test_mini_program_follows_project_query(
         )
 
     # 项目列表对小程序可读，只给名称（排序：默认项目在前）。
-    projects = await client.get("/api/v1/mini-program/projects", headers=mini_headers)
+    projects = await client.get("/api/v1/projects", headers=mini_headers)
     assert projects.status_code == 200, projects.text
     assert [item["name"] for item in projects.json()] == ["华星现有项目", "二期项目"]
 
@@ -328,20 +328,20 @@ async def test_mini_program_follows_project_query(
     }
     for project_id, name in ((DEFAULT_PROJECT_ID, "默认项目计划"), (SECOND_PROJECT_ID, "二期项目计划")):
         created = await client.post(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers=_headers(admin, project_id),
             json={**plan_payload, "name": name},
         )
         assert created.status_code == 201, created.text
 
     # 不带 ?project_id=：小程序落默认项目，只看到默认项目的计划。
-    default_view = await client.get("/api/v1/mini-program/purchase-plans", headers=mini_headers)
+    default_view = await client.get("/api/v1/procurement/plans", headers=mini_headers)
     assert default_view.status_code == 200, default_view.text
     assert [item["name"] for item in default_view.json()["items"]] == ["默认项目计划"]
 
     # 带第二个项目的查询参数：切换后只看得到该项目的计划。
     switched = await client.get(
-        "/api/v1/mini-program/purchase-plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
+        "/api/v1/procurement/plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
     )
     assert switched.status_code == 200, switched.text
     assert [item["name"] for item in switched.json()["items"]] == ["二期项目计划"]
@@ -355,7 +355,7 @@ async def test_mini_program_follows_project_query(
     )
     assert disabled.status_code == 200, disabled.text
     rejected = await client.get(
-        "/api/v1/mini-program/purchase-plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
+        "/api/v1/procurement/plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
     )
     assert rejected.status_code == 400, rejected.text
     assert rejected.json()["code"] == "PROJECT_DISABLED"
