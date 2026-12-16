@@ -527,7 +527,7 @@ erDiagram
 | `purchase_request` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_request` | `purchase_order_no` | VARCHAR(128) | 是 | NULL | 采购订单号 |
 | `purchase_request` | `contract_no` | VARCHAR(128) | 是 | NULL | 合同号 |
-| `purchase_request` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号 |
+| `purchase_request` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（兼容/兜底；明细行为空时使用） |
 | `purchase_request` | `consolidation_date` | DATE | 是 | NULL | 集港日期 |
 | `purchase_request` | `consolidation_port` | VARCHAR(128) | 是 | NULL | 集港港口 |
 | `purchase_request` | `sailing_date` | DATE | 是 | NULL | 开船日期 |
@@ -647,6 +647,7 @@ erDiagram
 | `purchase_request_line` | `usage_hash` | VARCHAR(32) | 否 | 无 | `usage` 的 SHA-256 前 32 位，参与唯一键 |
 | `purchase_request_line` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_request_line` | `trace_no` | VARCHAR(128) | 是 | NULL | 追溯号 |
+| `purchase_request_line` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（物资级；平台按追溯号同步，为空时界面回落到申购单头） |
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |

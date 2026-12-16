@@ -689,6 +689,7 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   usage_hash VARCHAR(32) NOT NULL,
   subitem_no VARCHAR(64) NULL,
   trace_no VARCHAR(128) NULL,
+  vessel_no VARCHAR(128) NULL,
   salesperson VARCHAR(128) NULL,
   contract_sign_date DATE NULL,
   unit_price NUMERIC(18, 2) NULL,
@@ -1613,6 +1614,7 @@ COMMENT ON COLUMN purchase_request_line."usage" IS '用途';
 COMMENT ON COLUMN purchase_request_line."usage_hash" IS '`usage` 的 SHA-256 前 32 位，参与唯一键';
 COMMENT ON COLUMN purchase_request_line."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_request_line."trace_no" IS '追溯号';
+COMMENT ON COLUMN purchase_request_line."vessel_no" IS '船号（物资级；平台按追溯号同步，为空时界面回落到申购单头）';
 COMMENT ON COLUMN purchase_request_line."salesperson" IS '业务员';
 COMMENT ON COLUMN purchase_request_line."contract_sign_date" IS '合同签订日期（物资级）';
 COMMENT ON COLUMN purchase_request_line."unit_price" IS '单价（人民币，物资级；平台同步只补空值，也可人工填写）';

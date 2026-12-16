@@ -485,6 +485,7 @@
     count: rows.length,
     salesperson: joined(rows.map((row) => row["采购人"])),
     contractNo: joined(rows.map((row) => row["采购合同号"])),
+    // 船名为物资级字段：同一申购单可能有多条船，按追溯号（行）回写，后端只补空值。
     vesselNo: joined(rows.map((row) => row["船名"])),
     // 合同签订日期为物资级字段：按追溯号（行）回写，后端只补空值。
     contractSignDate: latestDate(rows.map((row) => row[contractSignDateColumn])),

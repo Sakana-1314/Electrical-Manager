@@ -460,6 +460,7 @@ type PurchaseRequestLine struct {
 	UsageHash                   string         `db:"usage_hash" json:"usage_hash"`
 	SubitemNo                   *string        `db:"subitem_no" json:"subitem_no"`
 	TraceNo                     *string        `db:"trace_no" json:"trace_no"`
+	VesselNo                    *string        `db:"vessel_no" json:"vessel_no"`
 	Salesperson                 *string        `db:"salesperson" json:"salesperson"`
 	ContractSignDate            *jtype.Date    `db:"contract_sign_date" json:"contract_sign_date"`
 	UnitPrice                   *jtype.Decimal `db:"unit_price" json:"unit_price"`
@@ -470,7 +471,7 @@ type PurchaseRequestLine struct {
 }
 
 const TablePurchaseRequestLine = "purchase_request_line"
-const ColsPurchaseRequestLine = `"id", "purchase_request_id", "purchase_material_id", "plan_no_snapshot", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "usage_hash", "subitem_no", "trace_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseRequestLine = `"id", "purchase_request_id", "purchase_material_id", "plan_no_snapshot", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "usage_hash", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`（项目域）。
 type PurchaseRequestLineImage struct {

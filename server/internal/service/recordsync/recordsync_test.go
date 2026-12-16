@@ -42,7 +42,7 @@ func TestResolveOrderNoCutoff(t *testing.T) {
 
 func TestTargetConditions(t *testing.T) {
 	all := targetConditions(nil)
-	if !strings.Contains(all, "l.unit_price IS NULL") || !strings.Contains(all, "l.status IN") {
+	if !strings.Contains(all, "l.unit_price IS NULL") || !strings.Contains(all, "l.vessel_no IS NULL") || !strings.Contains(all, "l.status IN") {
 		t.Fatalf("all conditions = %s", all)
 	}
 	if only := targetConditions(map[string]bool{"status": true}); only != "(l.status IN ('已申购', '已采购', '部分入库', '已入库'))" {

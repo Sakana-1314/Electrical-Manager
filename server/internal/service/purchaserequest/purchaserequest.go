@@ -62,7 +62,7 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 	return schema.PurchaseRecordRead{
 		LineID: line.ID, PurchaseRequestID: req.ID, PurchaseMaterialID: line.PurchaseMaterialID,
 		PlanNo: line.PlanNoSnapshot, PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
-		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: req.VesselNo,
+		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: lineText(line.VesselNo, req.VesselNo),
 		ConsolidationDate: req.ConsolidationDate, ConsolidationPort: req.ConsolidationPort, SailingDate: req.SailingDate,
 		ContractSignDate: line.ContractSignDate, UnitPrice: line.UnitPrice, Status: line.Status,
 		MaterialCode: line.MaterialCodeSnapshot, Category: line.CategorySnapshot,
@@ -83,6 +83,14 @@ func PurchaseRecordReads(lines []*Line) []schema.PurchaseRecordRead {
 		out[i] = PurchaseRecordRead(l)
 	}
 	return out
+}
+
+// lineText 优先返回明细行上的非空文本；明细为空时回落到单据头（迁移前旧数据 / 人工只填单头）。
+func lineText(primary, fallback *string) *string {
+	if primary != nil && pyStrip(*primary) != "" {
+		return primary
+	}
+	return fallback
 }
 
 // ---------------- 关系加载 ----------------
@@ -266,11 +274,11 @@ func SaveRequest(s *db.Session, r *model.PurchaseRequest) error { return saveReq
 func saveLine(s *db.Session, l *model.PurchaseRequestLine) error {
 	l.UpdatedAt = common.UTCNow()
 	l.UsageHash = UsageHash(l.Usage)
-	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_no_snapshot = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, usage_hash = ?, subitem_no = ?, trace_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_no_snapshot = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, usage_hash = ?, subitem_no = ?, trace_no = ?, vessel_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
 		l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
 		l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 		l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
-		l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.Salesperson, l.ContractSignDate,
+		l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
 		l.UnitPrice, l.Version, l.UpdatedAt, l.ID, l.ProjectID)
 	return err
 }
@@ -406,14 +414,15 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 			ActualDemandPersonSnapshot: m.ActualDemandPerson, PurchaseResponsibleSnapshot: m.PurchaseResponsible,
 			PlanRemarkSnapshot: m.Remark, PurchaseQty: m.PlannedQty,
 			Status: data.Status, Usage: m.Usage, UsageHash: UsageHash(m.Usage), SubitemNo: m.SubitemNo,
-			TraceNo: emptyToNil(data.TraceNo), Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
+			TraceNo: emptyToNil(data.TraceNo), VesselNo: emptyToNil(data.VesselNo),
+			Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
 			ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 		}
-		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_no_snapshot, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, usage_hash, subitem_no, trace_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_no_snapshot, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, usage_hash, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			l.PurchaseRequestID, l.PurchaseMaterialID, l.PlanNoSnapshot, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
 			l.CategorySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
-			l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.Salesperson, l.ContractSignDate,
+			l.PurchaseQty, l.Status, l.Usage, l.UsageHash, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
 			l.UnitPrice, l.ProjectID, l.CreatedAt, l.UpdatedAt, l.Version)
 		if err != nil {
 			return nil, err
@@ -458,6 +467,7 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 	line.TraceNo = emptyToNil(data.TraceNo)
 	req.ContractNo = emptyToNil(data.ContractNo)
 	req.VesselNo = emptyToNil(data.VesselNo)
+	line.VesselNo = emptyToNil(data.VesselNo)
 	req.ConsolidationDate = data.ConsolidationDate
 	req.ConsolidationPort = emptyToNil(data.ConsolidationPort)
 	req.SailingDate = data.SailingDate
@@ -623,6 +633,11 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 			line.Version++
 			dirty = true
 		}
+		if data.VesselNo.Set {
+			line.VesselNo = emptyToNil(data.VesselNo.Ptr())
+			line.Version++
+			dirty = true
+		}
 		if data.ContractSignDate.Set {
 			line.ContractSignDate = data.ContractSignDate.Ptr()
 			line.Version++
@@ -757,7 +772,7 @@ var PurchaseRecordSortColumns = map[string]string{
 	"purchase_date":        "r.purchase_date",
 	"purchase_order_no":    "r.purchase_order_no",
 	"contract_no":          "r.contract_no",
-	"vessel_no":            "r.vessel_no",
+	"vessel_no":            "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)",
 	"consolidation_date":   "r.consolidation_date",
 	"consolidation_port":   "r.consolidation_port",
 	"sailing_date":         "r.sailing_date",
@@ -780,7 +795,7 @@ var PurchaseRecordSearchColumns = map[string]string{
 	"purchase_order_no":  "r.purchase_order_no",
 	"trace_no":           "l.trace_no",
 	"contract_no":        "r.contract_no",
-	"vessel_no":          "r.vessel_no",
+	"vessel_no":          "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)",
 	"consolidation_date": castText("r.consolidation_date"),
 	"consolidation_port": "r.consolidation_port",
 	"sailing_date":       castText("r.sailing_date"),
@@ -802,7 +817,7 @@ var PurchaseRecordSearchColumns = map[string]string{
 }
 
 var recordKeywordColumns = []string{
-	"r.purchase_order_no", "l.trace_no", "r.contract_no", "r.vessel_no", castText("r.consolidation_date"),
+	"r.purchase_order_no", "l.trace_no", "r.contract_no", "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)", castText("r.consolidation_date"),
 	"r.consolidation_port", castText("r.sailing_date"), castText("l.contract_sign_date"), castText("l.unit_price"),
 	"l.salesperson", "r.remark", "l.plan_no_snapshot", castText("l.plan_date_snapshot"), "l.status",
 	"l.material_code_snapshot", "l.category_snapshot", "l.material_name_snapshot", "l.model_spec_snapshot",
