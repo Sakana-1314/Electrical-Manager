@@ -20,20 +20,24 @@ func TestToolDefinitionsCoverRegistry(t *testing.T) {
 			t.Errorf("tool %s missing inputSchema", tool.Name)
 		}
 		annotations, ok := def["annotations"].(map[string]any)
-		if !ok || annotations["readOnlyHint"] != tool.ReadOnly || annotations["destructiveHint"] != tool.Destructive {
+		if !ok || annotations["readOnlyHint"] != tool.ReadOnly || annotations["destructiveHint"] != tool.Destructive ||
+			annotations["idempotentHint"] != tool.Idempotent {
 			t.Errorf("tool %s annotations mismatch", tool.Name)
 		}
 	}
 }
 
 func TestPurchaseToolAnnotations(t *testing.T) {
-	read := toolDefinition(agent.ToolByName("search_purchase_plans"))
+	read := toolDefinition(agent.ToolByName("purchase_search_plans"))
 	if read["annotations"].(map[string]any)["readOnlyHint"] != true {
-		t.Fatal("search_purchase_plans should be read-only")
+		t.Fatal("purchase_search_plans should be read-only")
 	}
-	write := toolDefinition(agent.ToolByName("create_purchase_plan"))
+	if read["annotations"].(map[string]any)["idempotentHint"] != true {
+		t.Fatal("purchase_search_plans should be idempotent")
+	}
+	write := toolDefinition(agent.ToolByName("purchase_create_plan"))
 	if write["annotations"].(map[string]any)["readOnlyHint"] != false {
-		t.Fatal("create_purchase_plan should not be read-only")
+		t.Fatal("purchase_create_plan should not be read-only")
 	}
 	if _, ok := read["outputSchema"]; !ok {
 		t.Fatal("tool definition should include outputSchema")

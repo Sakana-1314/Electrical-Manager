@@ -1,801 +1,453 @@
 package agent
 
 import (
-	"encoding/json"
+	"encoding/base64"
 	"strconv"
+	"strings"
 	"time"
 
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/codelib"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/plantemplate"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/purchaserequest"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
 const (
 	modulePurchaseKey = "purchase"
 	modulePurchase    = "申购管理"
-	maxPageSize       = 50
-	defaultPageSize   = 20
+
+	defaultLimit = 10
+	maxLimit     = 50
+	maxPlanBatch = 200
+
+	planStageUncoded = "uncoded"
+	planStageReady   = "ready_to_transfer"
+	planStageMoved   = "moved"
+	planStageDefer   = "deferred"
+	planStageArchive = "archived"
 )
 
-func today() jtype.Date { return jtype.DateOf(time.Now().In(common.Shanghai)) }
+func todayDate() jtype.Date {
+	return jtype.DateOf(time.Now().In(common.Shanghai))
+}
 
-func paging(page, size int64) (int64, int64) {
-	if page < 1 {
-		page = 1
+// ---------------- 分页游标 ----------------
+
+func encodeCursor(page int64) string {
+	return base64.RawURLEncoding.EncodeToString([]byte("page:" + strconv.FormatInt(page, 10)))
+}
+
+func parseCursor(raw string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 1, nil
 	}
-	if size < 1 {
-		size = defaultPageSize
-	}
-	if size > maxPageSize {
-		size = maxPageSize
-	}
-	return page, size
-}
-
-func pageResult(items []map[string]any, page, size, total int64) map[string]any {
-	return map[string]any{
-		"items":     items,
-		"total":     total,
-		"page":      page,
-		"page_size": size,
-		"has_more":  page*size < total,
-	}
-}
-
-func planItem(r schema.PurchaseMaterialRead) map[string]any {
-	return map[string]any{
-		"id":                   r.ID,
-		"version":              r.Version,
-		"plan_date":            r.PlanDate,
-		"material_code":        r.MaterialCode,
-		"category":             r.Category,
-		"urgency":              r.Urgency,
-		"demand_department":    r.DemandDepartment,
-		"name":                 r.Name,
-		"model_spec":           r.ModelSpec,
-		"unit_name":            r.UnitName,
-		"planned_qty":          r.PlannedQty,
-		"actual_demand_person": r.ActualDemandPerson,
-		"purchase_responsible": r.PurchaseResponsible,
-		"usage":                r.Usage,
-		"subitem_no":           r.SubitemNo,
-		"remark":               r.Remark,
-		"status":               r.Status,
-		"moved_to_record":      r.MovedToRecord,
-	}
-}
-
-func recordItem(r schema.PurchaseRecordRead) map[string]any {
-	return map[string]any{
-		"line_id":              r.LineID,
-		"version":              r.Version,
-		"plan_date":            r.PlanDate,
-		"purchase_order_no":    r.PurchaseOrderNo,
-		"trace_no":             r.TraceNo,
-		"contract_no":          r.ContractNo,
-		"vessel_no":            r.VesselNo,
-		"consolidation_date":   r.ConsolidationDate,
-		"consolidation_port":   r.ConsolidationPort,
-		"sailing_date":         r.SailingDate,
-		"contract_sign_date":   r.ContractSignDate,
-		"purchase_date":        r.PurchaseDate,
-		"status":               r.Status,
-		"material_code":        r.MaterialCode,
-		"category":             r.Category,
-		"demand_department":    r.DemandDepartment,
-		"material_name":        r.MaterialName,
-		"model_spec":           r.ModelSpec,
-		"unit_name":            r.UnitName,
-		"purchase_qty":         r.PurchaseQty,
-		"unit_price":           r.UnitPrice,
-		"actual_demand_person": r.ActualDemandPerson,
-		"purchase_responsible": r.PurchaseResponsible,
-		"salesperson":          r.Salesperson,
-		"plan_remark":          r.PlanRemark,
-		"record_remark":        r.RecordRemark,
-		"usage":                r.Usage,
-		"subitem_no":           r.SubitemNo,
-	}
-}
-
-func templateItem(r schema.PurchasePlanTemplateRead) map[string]any {
-	return map[string]any{
-		"id":                   r.ID,
-		"version":              r.Version,
-		"material_code":        r.MaterialCode,
-		"category":             r.Category,
-		"urgency":              r.Urgency,
-		"demand_department":    r.DemandDepartment,
-		"name":                 r.Name,
-		"model_spec":           r.ModelSpec,
-		"unit_name":            r.UnitName,
-		"planned_qty":          r.PlannedQty,
-		"actual_demand_person": r.ActualDemandPerson,
-		"purchase_responsible": r.PurchaseResponsible,
-		"usage":                r.Usage,
-		"subitem_no":           r.SubitemNo,
-		"remark":               r.Remark,
-	}
-}
-
-func bumpPurchaseOptions(s *db.Session) {
-	pid := s.ProjectIDOrZero()
-	if pid <= 0 {
-		return
-	}
-	cache.BumpAfterCommit(s, cache.Scope("purchase", "options", strconv.FormatInt(pid, 10)))
-}
-
-func containsText(items []string, target string) bool {
-	for _, item := range items {
-		if item == target {
-			return true
-		}
-	}
-	return false
-}
-
-func archivedForbiddenTool() error {
-	return &ToolError{Code: "ARCHIVED_PURCHASE_PLAN_FORBIDDEN", Message: "仅系统管理员可查询已归档申购计划"}
-}
-
-func checkPlanStatusFilter(caller Caller, status []string) ([]string, error) {
-	if len(status) == 0 {
-		status = []string{domain.PlanStatusNormal}
-	}
-	if !caller.IsSystemAdmin() && containsText(status, domain.PlanStatusArchived) {
-		return nil, archivedForbiddenTool()
-	}
-	return status, nil
-}
-
-// ---------------- 申购计划 ----------------
-
-type searchPurchasePlansArgs struct {
-	Keyword             *string  `json:"keyword" v:"max=255"`
-	Name                *string  `json:"name" v:"max=128"`
-	ModelSpec           *string  `json:"model_spec" v:"max=255"`
-	Category            *string  `json:"category" v:"max=64"`
-	ActualDemandPerson  *string  `json:"actual_demand_person" v:"max=128"`
-	PurchaseResponsible *string  `json:"purchase_responsible" v:"max=128"`
-	SubitemNo           *string  `json:"subitem_no" v:"max=64"`
-	Status              []string `json:"status"`
-	Moved               *bool    `json:"moved"`
-	Coded               *bool    `json:"coded"`
-	Page                int64    `json:"page" v:"ge=1"`
-	PageSize            int64    `json:"page_size" v:"ge=1,max=50"`
-}
-
-type getPurchasePlanArgs struct {
-	ID int64 `json:"id" v:"required,gt=0"`
-}
-
-type createPurchasePlanArgs struct {
-	PlanDate            *jtype.Date   `json:"plan_date"`
-	MaterialCode        *string       `json:"material_code" v:"blanknil,min=1,max=64"`
-	Category            *string       `json:"category" v:"blanknil,min=1,max=64"`
-	Urgency             string        `json:"urgency" v:"min=1,max=32"`
-	DemandDepartment    string        `json:"demand_department" v:"min=1,max=128"`
-	Name                string        `json:"name" v:"required,min=1,max=128"`
-	ModelSpec           string        `json:"model_spec" v:"required,min=1,max=255"`
-	UnitName            string        `json:"unit_name" v:"required,min=1,max=32"`
-	ActualDemandPerson  *string       `json:"actual_demand_person" v:"min=1,max=128"`
-	PurchaseResponsible *string       `json:"purchase_responsible" v:"min=1,max=128"`
-	PlannedQty          jtype.Decimal `json:"planned_qty" v:"required,gt=0,digits=18,places=1"`
-	Usage               string        `json:"usage" v:"required,min=1,max=500"`
-	SubitemNo           *string       `json:"subitem_no" v:"min=1,max=64"`
-	Remark              *string       `json:"remark" v:"max=1000"`
-	Status              string        `json:"status" v:"oneof=正常|暂不申购|已归档"`
-}
-
-type updatePurchasePlanArgs struct {
-	ID                  int64          `json:"id" v:"required,gt=0"`
-	Version             int64          `json:"version" v:"required,ge=1"`
-	PlanDate            *jtype.Date    `json:"plan_date"`
-	MaterialCode        *string        `json:"material_code" v:"blanknil,min=1,max=64"`
-	Category            *string        `json:"category" v:"blanknil,min=1,max=64"`
-	Urgency             *string        `json:"urgency" v:"min=1,max=32"`
-	DemandDepartment    *string        `json:"demand_department" v:"min=1,max=128"`
-	Name                *string        `json:"name" v:"min=1,max=128"`
-	ModelSpec           *string        `json:"model_spec" v:"min=1,max=255"`
-	UnitName            *string        `json:"unit_name" v:"min=1,max=32"`
-	ActualDemandPerson  *string        `json:"actual_demand_person" v:"max=128"`
-	PurchaseResponsible *string        `json:"purchase_responsible" v:"max=128"`
-	PlannedQty          *jtype.Decimal `json:"planned_qty" v:"gt=0,digits=18,places=1"`
-	Usage               *string        `json:"usage" v:"min=1,max=500"`
-	SubitemNo           *string        `json:"subitem_no" v:"max=64"`
-	Remark              *string        `json:"remark" v:"max=1000"`
-	Status              *string        `json:"status" v:"oneof=正常|暂不申购|已归档"`
-}
-
-func searchPurchasePlans(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := searchPurchasePlansArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	status, err := checkPlanStatusFilter(caller, args.Status)
+	data, err := base64.RawURLEncoding.DecodeString(raw)
 	if err != nil {
-		return nil, err
+		return 0, &ToolError{Code: "VALIDATION_ERROR", Message: "cursor 无效，请使用上一次返回的 next_cursor"}
 	}
-	page, size := paging(args.Page, args.PageSize)
-	moved := false
-	if args.Moved != nil {
-		moved = *args.Moved
+	text := string(data)
+	n, err := strconv.ParseInt(strings.TrimPrefix(text, "page:"), 10, 64)
+	if err != nil || !strings.HasPrefix(text, "page:") || n < 1 {
+		return 0, &ToolError{Code: "VALIDATION_ERROR", Message: "cursor 无效，请使用上一次返回的 next_cursor"}
 	}
-	items, total, err := material.SearchPurchases(s, material.PurchaseSearch{
-		Keyword: args.Keyword, Name: args.Name, ModelSpec: args.ModelSpec, Category: args.Category,
-		ActualDemandPerson: args.ActualDemandPerson, PurchaseResponsible: args.PurchaseResponsible,
-		SubitemNo: args.SubitemNo, Status: status, Coded: args.Coded, Moved: &moved,
-		Page: page, PageSize: size,
-	})
-	if err != nil {
-		return nil, err
-	}
-	reads, err := material.PurchaseReads(s, items)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]map[string]any, len(reads))
-	for i, r := range reads {
-		out[i] = planItem(r)
-	}
-	return pageResult(out, page, size, total), nil
+	return n, nil
 }
 
-func getPurchasePlan(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := getPurchasePlanArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	item, err := material.GetPurchase(s, args.ID)
+func paging(limit int64, cursor string) (page, size int64, err error) {
+	page, err = parseCursor(cursor)
 	if err != nil {
-		return nil, err
+		return 0, 0, err
 	}
-	if item.StatusValue() == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
-		return nil, archivedForbiddenTool()
+	size = limit
+	if size <= 0 {
+		size = defaultLimit
 	}
-	read, err := material.PurchaseRead(s, item, nil)
-	if err != nil {
-		return nil, err
+	if size > maxLimit {
+		size = maxLimit
 	}
-	return map[string]any{"item": planItem(read)}, nil
+	return page, size, nil
 }
 
-func createPurchasePlan(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := createPurchasePlanArgs{
-		Urgency:          "正常",
-		DemandDepartment: "HXNI 检修维护部",
-		Status:           "正常",
-	}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	data := schema.NewPurchaseMaterialCreate()
-	data.PlanDate = args.PlanDate
-	data.MaterialCode = args.MaterialCode
-	data.Category = args.Category
-	data.Urgency = args.Urgency
-	data.DemandDepartment = args.DemandDepartment
-	data.Name = args.Name
-	data.ModelSpec = args.ModelSpec
-	data.UnitName = args.UnitName
-	data.ActualDemandPerson = args.ActualDemandPerson
-	data.PurchaseResponsible = args.PurchaseResponsible
-	data.PlannedQty = args.PlannedQty
-	data.Usage = args.Usage
-	data.SubitemNo = args.SubitemNo
-	data.Remark = args.Remark
-	data.Status = args.Status
-	data.ImageIDs = []string{}
-	item, err := material.CreatePurchase(s, data)
-	if err != nil {
-		return nil, err
-	}
-	bumpPurchaseOptions(s)
-	read, err := material.PurchaseRead(s, item, nil)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"item": planItem(read)}, nil
+// ---------------- 申购计划视图 ----------------
+
+type planStageInfo struct {
+	Stage    string
+	Label    string
+	Blockers []string
 }
 
-func strPtr(v string) *string { return &v }
-
-func updatePurchasePlan(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := updatePurchasePlanArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
+func planStageOf(r schema.PurchaseMaterialRead) planStageInfo {
+	switch r.Status {
+	case domain.PlanStatusArchived:
+		return planStageInfo{Stage: planStageArchive, Label: "已归档", Blockers: []string{"计划已归档"}}
 	}
-	changed := args.PlanDate != nil || args.MaterialCode != nil || args.Category != nil ||
-		args.Urgency != nil || args.DemandDepartment != nil || args.Name != nil || args.ModelSpec != nil ||
-		args.UnitName != nil || args.ActualDemandPerson != nil || args.PurchaseResponsible != nil ||
-		args.PlannedQty != nil || args.Usage != nil || args.SubitemNo != nil || args.Remark != nil || args.Status != nil
-	if !changed {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段"}
+	if r.MovedToRecord {
+		return planStageInfo{Stage: planStageMoved, Label: "已转记录", Blockers: []string{"已转入申购记录"}}
 	}
-	item, err := material.GetPurchase(s, args.ID)
-	if err != nil {
-		return nil, err
+	if r.Status == domain.PlanStatusDeferred {
+		return planStageInfo{Stage: planStageDefer, Label: "暂不申购", Blockers: []string{"计划状态为暂不申购"}}
 	}
-	data := schema.NewPurchaseMaterialUpdate()
-	data.Version = args.Version
-	data.PlanDate = &item.PlanDate
-	data.MaterialCode = item.MaterialCode
-	data.Category = item.Category
-	data.Urgency = item.Urgency
-	data.DemandDepartment = item.DemandDepartment
-	data.Name = item.Name
-	data.ModelSpec = item.ModelSpec
-	data.UnitName = item.UnitName
-	data.ActualDemandPerson = strPtr(item.ActualDemandPerson)
-	data.PurchaseResponsible = strPtr(item.PurchaseResponsible)
-	data.PlannedQty = item.PlannedQty
-	data.Usage = item.Usage
-	data.SubitemNo = item.SubitemNo
-	data.Remark = item.Remark
-	data.ImageIDs = nil
-
-	if args.PlanDate != nil {
-		data.PlanDate = args.PlanDate
+	if r.MaterialCode == nil || strings.TrimSpace(*r.MaterialCode) == "" {
+		return planStageInfo{Stage: planStageUncoded, Label: "待编码", Blockers: []string{"缺少物料编码，不能转入申购记录"}}
 	}
-	if args.MaterialCode != nil {
-		data.MaterialCode = args.MaterialCode
-	}
-	if args.Category != nil {
-		data.Category = args.Category
-	}
-	if args.Urgency != nil {
-		data.Urgency = *args.Urgency
-	}
-	if args.DemandDepartment != nil {
-		data.DemandDepartment = *args.DemandDepartment
-	}
-	if args.Name != nil {
-		data.Name = *args.Name
-	}
-	if args.ModelSpec != nil {
-		data.ModelSpec = *args.ModelSpec
-	}
-	if args.UnitName != nil {
-		data.UnitName = *args.UnitName
-	}
-	if args.ActualDemandPerson != nil {
-		data.ActualDemandPerson = args.ActualDemandPerson
-	}
-	if args.PurchaseResponsible != nil {
-		data.PurchaseResponsible = args.PurchaseResponsible
-	}
-	if args.PlannedQty != nil {
-		data.PlannedQty = *args.PlannedQty
-	}
-	if args.Usage != nil {
-		data.Usage = *args.Usage
-	}
-	if args.SubitemNo != nil {
-		data.SubitemNo = args.SubitemNo
-	}
-	if args.Remark != nil {
-		data.Remark = args.Remark
-	}
-	if args.Status != nil {
-		data.Status = web.Opt[string]{Set: true, V: *args.Status}
-	}
-	updated, err := material.UpdatePurchase(s, item, data)
-	if err != nil {
-		return nil, err
-	}
-	bumpPurchaseOptions(s)
-	read, err := material.PurchaseRead(s, updated, nil)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"item": planItem(read)}, nil
+	return planStageInfo{Stage: planStageReady, Label: "可转记录", Blockers: []string{}}
 }
 
-type listUncodedArgs struct {
-	Keyword  *string `json:"keyword" v:"max=255"`
-	Name     *string `json:"name" v:"max=128"`
-	Page     int64   `json:"page" v:"ge=1"`
-	PageSize int64   `json:"page_size" v:"ge=1,max=50"`
+func canUseTool(caller Caller, name string) bool {
+	t := ToolByName(name)
+	return t != nil && ToolAllowed(caller, t)
 }
 
-func listUncodedPurchasePlans(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := listUncodedArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
+func planActions(r schema.PurchaseMaterialRead, caller Caller) []string {
+	stage := planStageOf(r).Stage
+	actions := []string{}
+	if canUseTool(caller, "purchase_get_plan") {
+		actions = append(actions, "purchase_get_plan")
 	}
-	status, err := checkPlanStatusFilter(caller, nil)
-	if err != nil {
-		return nil, err
+	if stage == planStageUncoded && canUseTool(caller, "purchase_lookup_material_code") {
+		actions = append(actions, "purchase_lookup_material_code")
 	}
-	coded := false
-	page, size := paging(args.Page, args.PageSize)
-	items, total, err := material.SearchPurchases(s, material.PurchaseSearch{
-		Keyword: args.Keyword, Name: args.Name, Status: status, Coded: &coded, Page: page, PageSize: size,
-	})
-	if err != nil {
-		return nil, err
+	if stage != planStageMoved && stage != planStageArchive && canUseTool(caller, "purchase_update_plan") {
+		actions = append(actions, "purchase_update_plan")
 	}
-	reads, err := material.PurchaseReads(s, items)
-	if err != nil {
-		return nil, err
+	if stage == planStageReady && canUseTool(caller, "purchase_transfer_plans") {
+		actions = append(actions, "purchase_transfer_plans")
 	}
-	out := make([]map[string]any, len(reads))
-	for i, r := range reads {
-		out[i] = planItem(r)
+	if stage == planStageMoved && canUseTool(caller, "purchase_search_records") {
+		actions = append(actions, "purchase_search_records")
 	}
-	return pageResult(out, page, size, total), nil
+	return actions
 }
 
-// ---------------- 转入申购记录 / 申购记录 ----------------
-
-type movePlansArgs struct {
-	MaterialIDs       []int64     `json:"material_ids" v:"required,min=1,max=200"`
-	PurchaseDate      *jtype.Date `json:"purchase_date"`
-	PurchaseOrderNo   *string     `json:"purchase_order_no" v:"max=128"`
-	TraceNo           *string     `json:"trace_no" v:"max=128"`
-	ContractNo        *string     `json:"contract_no" v:"max=128"`
-	VesselNo          *string     `json:"vessel_no" v:"max=128"`
-	ConsolidationDate *jtype.Date `json:"consolidation_date"`
-	ConsolidationPort *string     `json:"consolidation_port" v:"max=128"`
-	SailingDate       *jtype.Date `json:"sailing_date"`
-	ContractSignDate  *jtype.Date `json:"contract_sign_date"`
-	Salesperson       *string     `json:"salesperson" v:"max=128"`
-	Status            string      `json:"status" v:"min=1,max=128"`
-	RecordRemark      *string     `json:"record_remark" v:"max=1000"`
+func compactPlan(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
+	stage := planStageOf(r)
+	out := map[string]any{
+		"id":                r.ID,
+		"version":           r.Version,
+		"name":              r.Name,
+		"model_spec":        r.ModelSpec,
+		"unit_name":         r.UnitName,
+		"planned_qty":       r.PlannedQty,
+		"plan_date":         r.PlanDate,
+		"status":            r.Status,
+		"workflow_stage":    stage.Stage,
+		"stage_label":       stage.Label,
+		"moved_to_record":   r.MovedToRecord,
+		"blocking_reasons":  stage.Blockers,
+		"available_actions": planActions(r, caller),
+	}
+	putStringPtr(out, "material_code", r.MaterialCode)
+	putStringPtr(out, "category", r.Category)
+	putString(out, "urgency", r.Urgency)
+	putString(out, "demand_department", r.DemandDepartment)
+	putString(out, "actual_demand_person", r.ActualDemandPerson)
+	putString(out, "purchase_responsible", r.PurchaseResponsible)
+	return out
 }
 
-func movePurchasePlansToRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := movePlansArgs{Status: "已申购"}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	seen := map[int64]bool{}
-	for _, id := range args.MaterialIDs {
-		if id <= 0 {
-			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "material_ids 必须是正整数"}
-		}
-		if seen[id] {
-			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "material_ids 不能重复"}
-		}
-		seen[id] = true
-	}
-	purchaseDate := today()
-	if args.PurchaseDate != nil {
-		purchaseDate = *args.PurchaseDate
-	}
-	req := schema.NewMovePurchasePlanRequest()
-	req.PurchaseDate = purchaseDate
-	req.TraceNo = args.TraceNo
-	req.ContractNo = args.ContractNo
-	req.VesselNo = args.VesselNo
-	req.ConsolidationDate = args.ConsolidationDate
-	req.ConsolidationPort = args.ConsolidationPort
-	req.SailingDate = args.SailingDate
-	req.ContractSignDate = args.ContractSignDate
-	req.Salesperson = args.Salesperson
-	req.Status = args.Status
-	req.RecordRemark = args.RecordRemark
-	if args.PurchaseOrderNo != nil {
-		req.PurchaseOrderNo = web.Opt[string]{Set: true, V: *args.PurchaseOrderNo}
-	}
-	data := schema.BatchMovePurchasePlansRequest{MovePurchasePlanRequest: req, MaterialIDs: args.MaterialIDs}
-	lines, err := purchaserequest.BatchMovePlansToRecord(s, data)
-	if err != nil {
-		return nil, err
-	}
-	bumpPurchaseOptions(s)
-	reads := purchaserequest.PurchaseRecordReads(lines)
-	items := make([]map[string]any, len(reads))
-	for i, r := range reads {
-		items[i] = recordItem(r)
-	}
-	return map[string]any{"items": items, "count": len(items)}, nil
+func planDetail(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
+	out := compactPlan(r, caller)
+	putString(out, "usage", r.Usage)
+	putStringPtr(out, "subitem_no", r.SubitemNo)
+	putStringPtr(out, "remark", r.Remark)
+	out["image_count"] = len(r.Images)
+	return out
 }
 
-type searchPurchaseRecordsArgs struct {
-	Keyword             *string `json:"keyword" v:"max=255"`
-	Status              *string `json:"status" v:"max=128"`
-	PurchaseOrderNo     *string `json:"purchase_order_no" v:"max=255"`
-	TraceNo             *string `json:"trace_no" v:"max=255"`
-	Name                *string `json:"name" v:"max=128"`
-	ModelSpec           *string `json:"model_spec" v:"max=255"`
-	Category            *string `json:"category" v:"max=64"`
-	Salesperson         *string `json:"salesperson" v:"max=128"`
-	ActualDemandPerson  *string `json:"actual_demand_person" v:"max=128"`
-	PurchaseResponsible *string `json:"purchase_responsible" v:"max=128"`
-	Page                int64   `json:"page" v:"ge=1"`
-	PageSize            int64   `json:"page_size" v:"ge=1,max=50"`
+// ---------------- 申购记录视图 ----------------
+
+func recordActions(caller Caller) []string {
+	actions := []string{}
+	if canUseTool(caller, "purchase_get_record") {
+		actions = append(actions, "purchase_get_record")
+	}
+	if canUseTool(caller, "purchase_update_record") {
+		actions = append(actions, "purchase_update_record")
+	}
+	return actions
 }
 
-type getPurchaseRecordArgs struct {
-	LineID int64 `json:"line_id" v:"required,gt=0"`
+func compactRecord(r schema.PurchaseRecordRead, caller Caller) map[string]any {
+	out := map[string]any{
+		"line_id":           r.LineID,
+		"version":           r.Version,
+		"material_name":     r.MaterialName,
+		"model_spec":        r.ModelSpec,
+		"unit_name":         r.UnitName,
+		"purchase_qty":      r.PurchaseQty,
+		"status":            r.Status,
+		"available_actions": recordActions(caller),
+	}
+	putStringPtr(out, "purchase_order_no", r.PurchaseOrderNo)
+	putStringPtr(out, "trace_no", r.TraceNo)
+	putStringPtr(out, "contract_no", r.ContractNo)
+	putStringPtr(out, "vessel_no", r.VesselNo)
+	putStringPtr(out, "material_code", r.MaterialCode)
+	putStringPtr(out, "category", r.Category)
+	if r.PurchaseDate != nil {
+		out["purchase_date"] = *r.PurchaseDate
+	}
+	putStringPtr(out, "salesperson", r.Salesperson)
+	return out
 }
 
-func searchPurchaseRecords(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := searchPurchaseRecordsArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
+func recordDetailMap(r schema.PurchaseRecordRead, caller Caller) map[string]any {
+	out := compactRecord(r, caller)
+	if r.PurchaseMaterialID != nil {
+		out["plan_id"] = *r.PurchaseMaterialID
 	}
-	page, size := paging(args.Page, args.PageSize)
-	lines, total, err := purchaserequest.SearchPurchaseRecords(s, purchaserequest.RecordSearch{
-		Status: args.Status, Keyword: args.Keyword, PurchaseOrderNo: args.PurchaseOrderNo, TraceNo: args.TraceNo,
-		Name: args.Name, ModelSpec: args.ModelSpec, Category: args.Category, Salesperson: args.Salesperson,
-		ActualDemandPerson: args.ActualDemandPerson, PurchaseResponsible: args.PurchaseResponsible,
-		Page: page, PageSize: size,
-	})
-	if err != nil {
-		return nil, err
+	out["purchase_request_id"] = r.PurchaseRequestID
+	out["plan_date"] = r.PlanDate
+	putString(out, "demand_department", r.DemandDepartment)
+	putString(out, "actual_demand_person", r.ActualDemandPerson)
+	putString(out, "purchase_responsible", r.PurchaseResponsible)
+	putString(out, "usage", r.Usage)
+	putStringPtr(out, "subitem_no", r.SubitemNo)
+	putStringPtr(out, "plan_remark", r.PlanRemark)
+	putStringPtr(out, "record_remark", r.RecordRemark)
+	if r.UnitPrice != nil {
+		out["unit_price"] = *r.UnitPrice
 	}
-	reads := purchaserequest.PurchaseRecordReads(lines)
-	out := make([]map[string]any, len(reads))
-	for i, r := range reads {
-		out[i] = recordItem(r)
+	if r.ConsolidationDate != nil {
+		out["consolidation_date"] = *r.ConsolidationDate
 	}
-	return pageResult(out, page, size, total), nil
+	putStringPtr(out, "consolidation_port", r.ConsolidationPort)
+	if r.SailingDate != nil {
+		out["sailing_date"] = *r.SailingDate
+	}
+	if r.ContractSignDate != nil {
+		out["contract_sign_date"] = *r.ContractSignDate
+	}
+	out["image_count"] = len(r.Images)
+	return out
 }
 
-func getPurchaseRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := getPurchaseRecordArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
+// ---------------- 小工具 ----------------
+
+func putString(out map[string]any, key, value string) {
+	if strings.TrimSpace(value) != "" {
+		out[key] = value
 	}
-	line, err := purchaserequest.GetPurchaseRecord(s, args.LineID, false)
-	if err != nil {
-		return nil, err
-	}
-	return map[string]any{"item": recordItem(purchaserequest.PurchaseRecordRead(line))}, nil
 }
 
-type updatePurchaseRecordArgs struct {
-	LineID              int64          `json:"line_id" v:"required,gt=0"`
-	Version             int64          `json:"version" v:"required,ge=1"`
-	Status              *string        `json:"status" v:"min=1,max=128"`
-	PurchaseDate        *jtype.Date    `json:"purchase_date"`
-	PurchaseOrderNo     *string        `json:"purchase_order_no" v:"max=128"`
-	TraceNo             *string        `json:"trace_no" v:"max=128"`
-	ContractNo          *string        `json:"contract_no" v:"max=128"`
-	VesselNo            *string        `json:"vessel_no" v:"max=128"`
-	ConsolidationDate   *jtype.Date    `json:"consolidation_date"`
-	ConsolidationPort   *string        `json:"consolidation_port" v:"max=128"`
-	SailingDate         *jtype.Date    `json:"sailing_date"`
-	ContractSignDate    *jtype.Date    `json:"contract_sign_date"`
-	UnitPrice           *jtype.Decimal `json:"unit_price" v:"ge=0,digits=18,places=2"`
-	Salesperson         *string        `json:"salesperson" v:"max=128"`
-	ActualDemandPerson  *string        `json:"actual_demand_person" v:"min=1,max=128"`
-	PurchaseResponsible *string        `json:"purchase_responsible" v:"min=1,max=128"`
-	SubitemNo           *string        `json:"subitem_no" v:"max=64"`
-	RecordRemark        *string        `json:"record_remark" v:"max=1000"`
+func putStringPtr(out map[string]any, key string, value *string) {
+	if value != nil && strings.TrimSpace(*value) != "" {
+		out[key] = *value
+	}
 }
 
-func updatePurchaseRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := updatePurchaseRecordArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	changed := args.Status != nil || args.PurchaseDate != nil || args.PurchaseOrderNo != nil ||
-		args.TraceNo != nil || args.ContractNo != nil || args.VesselNo != nil || args.ConsolidationDate != nil ||
-		args.ConsolidationPort != nil || args.SailingDate != nil || args.ContractSignDate != nil ||
-		args.UnitPrice != nil || args.Salesperson != nil || args.ActualDemandPerson != nil ||
-		args.PurchaseResponsible != nil || args.SubitemNo != nil || args.RecordRemark != nil
-	if !changed {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段"}
-	}
-	line, err := purchaserequest.GetPurchaseRecord(s, args.LineID, true)
-	if err != nil {
-		return nil, err
-	}
-	r := purchaserequest.PurchaseRecordRead(line)
-	data := schema.NewPurchaseRecordUpdate()
-	data.Version = args.Version
-	data.PlanDate = r.PlanDate
-	data.MaterialCode = r.MaterialCode
-	data.Category = r.Category
-	data.DemandDepartment = r.DemandDepartment
-	data.MaterialName = r.MaterialName
-	data.ModelSpec = r.ModelSpec
-	data.UnitName = r.UnitName
-	data.ActualDemandPerson = r.ActualDemandPerson
-	data.PurchaseResponsible = r.PurchaseResponsible
-	data.PurchaseQty = r.PurchaseQty
-	data.Usage = r.Usage
-	data.SubitemNo = r.SubitemNo
-	data.PlanRemark = r.PlanRemark
-	data.ImageIDs = nil
-	data.PurchaseOrderNo = r.PurchaseOrderNo
-	data.TraceNo = r.TraceNo
-	data.ContractNo = r.ContractNo
-	data.VesselNo = r.VesselNo
-	data.ConsolidationDate = r.ConsolidationDate
-	data.ConsolidationPort = r.ConsolidationPort
-	data.SailingDate = r.SailingDate
-	data.ContractSignDate = r.ContractSignDate
-	data.UnitPrice = r.UnitPrice
-	data.PurchaseDate = r.PurchaseDate
-	data.Salesperson = r.Salesperson
-	data.Status = r.Status
-	data.RecordRemark = r.RecordRemark
-
-	if args.Status != nil {
-		data.Status = *args.Status
-	}
-	if args.PurchaseDate != nil {
-		data.PurchaseDate = args.PurchaseDate
-	}
-	if args.PurchaseOrderNo != nil {
-		data.PurchaseOrderNo = args.PurchaseOrderNo
-	}
-	if args.TraceNo != nil {
-		data.TraceNo = args.TraceNo
-	}
-	if args.ContractNo != nil {
-		data.ContractNo = args.ContractNo
-	}
-	if args.VesselNo != nil {
-		data.VesselNo = args.VesselNo
-	}
-	if args.ConsolidationDate != nil {
-		data.ConsolidationDate = args.ConsolidationDate
-	}
-	if args.ConsolidationPort != nil {
-		data.ConsolidationPort = args.ConsolidationPort
-	}
-	if args.SailingDate != nil {
-		data.SailingDate = args.SailingDate
-	}
-	if args.ContractSignDate != nil {
-		data.ContractSignDate = args.ContractSignDate
-	}
-	if args.UnitPrice != nil {
-		data.UnitPrice = args.UnitPrice
-	}
-	if args.Salesperson != nil {
-		data.Salesperson = args.Salesperson
-	}
-	if args.ActualDemandPerson != nil {
-		data.ActualDemandPerson = *args.ActualDemandPerson
-	}
-	if args.PurchaseResponsible != nil {
-		data.PurchaseResponsible = *args.PurchaseResponsible
-	}
-	if args.SubitemNo != nil {
-		data.SubitemNo = args.SubitemNo
-	}
-	if args.RecordRemark != nil {
-		data.RecordRemark = args.RecordRemark
-	}
-	updated, err := purchaserequest.UpdatePurchaseRecord(s, line, data)
-	if err != nil {
-		return nil, err
-	}
-	bumpPurchaseOptions(s)
-	return map[string]any{"item": recordItem(purchaserequest.PurchaseRecordRead(updated))}, nil
+func propArray(desc string, items map[string]any) map[string]any {
+	return map[string]any{"type": "array", "description": desc, "items": items}
 }
 
-// ---------------- 物料编码库 / 周期性计划 ----------------
-
-type searchMaterialCodesArgs struct {
-	Keyword      *string `json:"keyword" v:"max=255"`
-	MaterialCode *string `json:"material_code" v:"max=64"`
-	Name         *string `json:"name" v:"max=128"`
-	ModelSpec    *string `json:"model_spec" v:"max=255"`
-	Page         int64   `json:"page" v:"ge=1"`
-	PageSize     int64   `json:"page_size" v:"ge=1,max=50"`
+func outputObject(props map[string]any, required ...string) map[string]any {
+	return jsonSchemaObject(props, required...)
 }
 
-func searchMaterialCodes(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := searchMaterialCodesArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
-	}
-	page, size := paging(args.Page, args.PageSize)
-	items, total, err := codelib.Search(s, codelib.SearchParams{
-		Keyword: args.Keyword, MaterialCode: args.MaterialCode, Name: args.Name, ModelSpec: args.ModelSpec,
-		Page: page, PageSize: size,
-	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]map[string]any, len(items))
-	for i, it := range items {
-		out[i] = map[string]any{
-			"id":            it.ID,
-			"material_code": it.MaterialCode,
-			"name":          it.Name,
-			"model_spec":    it.ModelSpec,
-			"unit_name":     it.UnitName,
-			"unit_price":    it.UnitPrice,
-		}
-	}
-	return pageResult(out, page, size, total), nil
+func compactPlanSchema() map[string]any {
+	return jsonSchemaObject(map[string]any{
+		"id":                propInt("申购计划 id（写入时使用）"),
+		"version":           propInt("乐观锁版本号（编辑时使用）"),
+		"name":              propString("物资名称"),
+		"model_spec":        propString("型号规格"),
+		"material_code":     propString("物料编码（待编码计划没有该字段）"),
+		"category":          propString("物资类别"),
+		"urgency":           propString("紧急程度"),
+		"demand_department": propString("需求部门"),
+		"unit_name":         propString("计量单位"),
+		"planned_qty":       propString("计划数量"),
+		"plan_date":         propString("需求日期"),
+		"status":            propString("状态值：正常 / 暂不申购 / 已归档"),
+		"workflow_stage": propEnum("流程阶段", planStageUncoded, planStageReady, planStageMoved,
+			planStageDefer, planStageArchive),
+		"stage_label":          propString("流程阶段中文说明"),
+		"moved_to_record":      propBool("是否已转入申购记录"),
+		"blocking_reasons":     propStringArray("当前不能继续流转的原因（空数组表示可转记录）"),
+		"available_actions":    propStringArray("当前账号可对此计划调用的工具名"),
+		"actual_demand_person": propString("提报员工"),
+		"purchase_responsible": propString("实际需求人"),
+	}, "id", "version", "name", "workflow_stage", "available_actions")
 }
 
-type searchTemplatesArgs struct {
-	Keyword   *string `json:"keyword" v:"max=255"`
-	Name      *string `json:"name" v:"max=128"`
-	ModelSpec *string `json:"model_spec" v:"max=255"`
-	Category  *string `json:"category" v:"max=64"`
-	Page      int64   `json:"page" v:"ge=1"`
-	PageSize  int64   `json:"page_size" v:"ge=1,max=50"`
+func detailPlanSchema() map[string]any {
+	props := compactPlanSchema()["properties"].(map[string]any)
+	props["usage"] = propString("用途")
+	props["subitem_no"] = propString("子项号")
+	props["remark"] = propString("备注")
+	props["image_count"] = propInt("图片数量（不返回图片内容）")
+	return outputObject(props, "id", "version", "name", "workflow_stage", "available_actions")
 }
 
-func searchPurchaseTemplates(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
-	args := searchTemplatesArgs{}
-	if err := decodeToolArgs(raw, &args); err != nil {
-		return nil, err
+func compactRecordSchema() map[string]any {
+	return jsonSchemaObject(map[string]any{
+		"line_id":           propInt("申购记录行 id（写入时使用）"),
+		"version":           propInt("乐观锁版本号（编辑记录时使用）"),
+		"purchase_order_no": propString("采购单号"),
+		"trace_no":          propString("追溯号"),
+		"contract_no":       propString("合同号"),
+		"vessel_no":         propString("船号"),
+		"material_name":     propString("物资名称"),
+		"model_spec":        propString("型号规格"),
+		"material_code":     propString("物料编码"),
+		"category":          propString("物资类别"),
+		"unit_name":         propString("计量单位"),
+		"purchase_qty":      propString("申购数量"),
+		"purchase_date":     propString("采购日期"),
+		"status":            propString("申购状态，如 已申购 / 已采购 / 部分入库 / 已入库"),
+		"salesperson":       propString("业务员"),
+		"available_actions": propStringArray("当前账号可对此记录调用的工具名"),
+	}, "line_id", "version", "material_name", "status", "available_actions")
+}
+
+func detailRecordSchema() map[string]any {
+	props := compactRecordSchema()["properties"].(map[string]any)
+	for k, v := range map[string]any{
+		"plan_id":              propInt("来源申购计划 id"),
+		"purchase_request_id":  propInt("申购单头 id"),
+		"plan_date":            propString("计划日期快照"),
+		"demand_department":    propString("需求部门快照"),
+		"actual_demand_person": propString("提报员工快照"),
+		"purchase_responsible": propString("实际需求人快照"),
+		"usage":                propString("用途"),
+		"subitem_no":           propString("子项号"),
+		"plan_remark":          propString("计划备注"),
+		"record_remark":        propString("记录备注"),
+		"unit_price":           propString("单价"),
+		"consolidation_date":   propString("集港日期"),
+		"consolidation_port":   propString("集港港口"),
+		"sailing_date":         propString("开船日期"),
+		"contract_sign_date":   propString("合同签订日期"),
+		"image_count":          propInt("图片数量（不返回图片内容）"),
+	} {
+		props[k] = v
 	}
-	page, size := paging(args.Page, args.PageSize)
-	items, total, err := plantemplate.SearchTemplates(s, plantemplate.Search{
-		Keyword: args.Keyword, Name: args.Name, ModelSpec: args.ModelSpec, Category: args.Category,
-		Page: page, PageSize: size, SortOrder: "asc",
-	})
-	if err != nil {
-		return nil, err
+	return outputObject(props, "line_id", "version", "material_name", "status", "available_actions")
+}
+
+func paginationProps(extra map[string]any) map[string]any {
+	out := map[string]any{
+		"limit":  map[string]any{"type": "integer", "description": "每页条数，缺省 10，上限 50", "minimum": 1, "maximum": maxLimit},
+		"cursor": propString("翻页游标，传上一次返回的 next_cursor；首次查询省略"),
 	}
-	out := make([]map[string]any, len(items))
-	for i, it := range items {
-		out[i] = templateItem(plantemplate.TemplateRead(it))
+	for k, v := range extra {
+		out[k] = v
 	}
-	return pageResult(out, page, size, total), nil
+	return out
+}
+
+func listOutputSchema(itemSchema map[string]any, desc string) map[string]any {
+	return outputObject(map[string]any{
+		"items":       propArray(desc, itemSchema),
+		"total":       propInt("总条数"),
+		"limit":       propInt("本次返回上限"),
+		"has_more":    propBool("是否还有下一页"),
+		"next_cursor": propString("下一页游标；仅在 has_more=true 时返回"),
+	}, "items", "total", "has_more")
 }
 
 // ---------------- 注册 ----------------
 
 func purchaseTools() []*Tool {
 	p := propString
-	pageProps := func(extra map[string]any) map[string]any {
-		out := map[string]any{
-			"page":      propInt("页码，缺省 1"),
-			"page_size": propInt("每页条数，缺省 20，上限 50"),
-		}
-		for k, v := range extra {
-			out[k] = v
-		}
-		return out
-	}
 	return []*Tool{
 		{
-			Name: "search_purchase_plans", Title: "查询申购计划",
-			Description: "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。" +
-				"缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；" +
-				"查历史可显式传 status 和 moved=true。",
-			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema: jsonSchemaObject(pageProps(map[string]any{
-				"keyword":              p("跨单号、物资名称、型号规格等模糊匹配"),
-				"name":                 p("物资名称模糊匹配"),
-				"model_spec":           p("型号规格模糊匹配"),
-				"category":             p("物资类别，如 工具 / 消耗物资 / 备品备件"),
-				"actual_demand_person": p("提报员工"),
-				"purchase_responsible": p("实际需求人"),
-				"subitem_no":           p("子项号"),
-				"status": map[string]any{"type": "array", "description": "状态列表，缺省 [\"正常\"]；非管理员不可查「已归档」",
-					"items": map[string]any{"type": "string", "enum": []any{"正常", "暂不申购", "已归档"}}},
-				"moved": propBool("是否已转入申购记录，缺省 false"),
-				"coded": propBool("是否已有物料编码"),
+			Name: "purchase_get_workbench", Title: "申购工作台概览",
+			Description: "推荐作为第一步调用：返回当前用户 / 当前申购项目上下文、审核可用的操作权限、申购计划各阶段数量" +
+				"（待编码 / 可转记录 / 暂不申购 / 已转记录）、关注事项示例与推荐的下一步工具调用。" +
+				"回答“现在有什么要处理”“还有哪些未编码/可转记录”前先调用本工具。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(map[string]any{}),
+			OutputSchema: outputObject(map[string]any{
+				"context":        map[string]any{"type": "object", "description": "当前用户、当前项目与可写权限"},
+				"summary":        p("当前项目待办概况摘要"),
+				"counts":         map[string]any{"type": "object", "description": "各阶段计划数量与申购记录总数"},
+				"attention":      propArray("需要关注的待办项（附待编码/可转记录示例）", map[string]any{"type": "object"}),
+				"options":        map[string]any{"type": "object", "description": "状态与可选值说明"},
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "context", "summary", "counts", "attention"),
+			handler: purchaseGetWorkbench,
+		},
+		{
+			Name: "purchase_search_plans", Title: "按阶段查询申购计划",
+			Description: "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：" +
+				"uncoded=待编码（正常未转且无物料编码）；ready_to_transfer=可转记录（正常未转且已编码）；" +
+				"deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。" +
+				"query 可搜物资名称、型号、编码、提报人、用途等；category 精确匹配类别。" +
+				"返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页；" +
+				"不要用本工具翻页做统计，数量请看 purchase_get_workbench。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
+				"query": p("物资名称、型号、物料编码、提报人、用途等模糊匹配"),
+				"bucket": propEnum("业务阶段筛选，缺省 active",
+					"active", planStageUncoded, planStageReady, planStageDefer, planStageMoved, planStageArchive, "all"),
+				"category": p("物资类别精确匹配"),
 			})),
-			OutputSchema: listOutputSchema("申购计划列表"),
-			handler:      searchPurchasePlans,
+			OutputSchema: outputObject(map[string]any{
+				"summary":        p("结果摘要（含当前 bucket 与总条数）"),
+				"bucket":         p("本次使用的业务阶段"),
+				"items":          propArray("申购计划精简列表", compactPlanSchema()),
+				"total":          propInt("总条数"),
+				"limit":          propInt("本次返回上限"),
+				"has_more":       propBool("是否还有下一页"),
+				"next_cursor":    p("下一页游标"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "summary", "bucket", "items", "total", "has_more"),
+			handler: purchaseSearchPlans,
 		},
 		{
-			Name: "get_purchase_plan", Title: "查看申购计划详情",
-			Description: "按申购计划 id 查看详情（包含 id / version / 单号 / 状态 / 是否已转入等）。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema:  jsonSchemaObject(map[string]any{"id": propInt("申购计划 id，来自查询结果")}, "id"),
-			OutputSchema: jsonSchemaObject(map[string]any{"item": map[string]any{"type": "object"}}),
-			handler:      getPurchasePlan,
+			Name: "purchase_get_plan", Title: "查看申购计划详情",
+			Description: "查看一条申购计划详情、关联申购记录、当前流程阶段、阻塞原因与可执行动作。" +
+				"传 id 精确查询；或传 query（名称 / 型号 / 编码等）按关键字查找：" +
+				"匹配唯一时返回详情，匹配多条时返回 PLAN_AMBIGUOUS 和候选列表（需从候选中选择 id）。" +
+				"修改计划前用本工具或查询结果获取最新 version。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(map[string]any{
+				"id":    propInt("申购计划 id（与 query 二选一）"),
+				"query": p("按名称 / 型号 / 物料编码 / 提报人 / 用途等模糊查找（与 id 二选一）"),
+			}),
+			OutputSchema: outputObject(map[string]any{
+				"item":            detailPlanSchema(),
+				"related_records": propArray("已转入时关联的申购记录精简要列表", compactRecordSchema()),
+				"summary":         p("结果摘要"),
+				"suggested_next":  propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item", "related_records"),
+			handler: purchaseGetPlan,
 		},
 		{
-			Name: "create_purchase_plan", Title: "新增申购计划",
+			Name: "purchase_lookup_material_code", Title: "查找物料编码",
+			Description: "按物料编码、名称或型号在物料编码库中查找候选并给出匹配理由，用于给申购计划补物料编码前确认。" +
+				"返回结果按匹配度排序并包含 exact_match / match_reason；没有结果时返回空列表和调整建议。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(map[string]any{
+				"query": p("物料编码、名称或型号，建议直接使用计划中的物资名称 + 型号"),
+				"limit": map[string]any{"type": "integer", "description": "最多返回条数，缺省 5，上限 20", "minimum": 1, "maximum": 20},
+			}, "query"),
+			OutputSchema: outputObject(map[string]any{
+				"query":   p("查询词"),
+				"summary": p("匹配结果摘要"),
+				"items": propArray("按匹配度排序的编码候选", jsonSchemaObject(map[string]any{
+					"material_code": p("物料编码"),
+					"name":          p("物料名称"),
+					"model_spec":    p("型号规格"),
+					"unit_name":     p("记账单位"),
+					"exact_match":   propBool("是否完全匹配"),
+					"match_reason":  p("匹配理由"),
+				}, "material_code", "exact_match", "match_reason")),
+				"total":          propInt("匹配总数（最多统计到候选上限）"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "query", "summary", "items"),
+			handler: purchaseLookupMaterialCode,
+		},
+		{
+			Name: "purchase_create_plan", Title: "新增申购计划",
 			Description: "新增一条申购计划。plan_date 缺省今天，status 缺省「正常」，urgency 缺省「正常」，" +
-				"demand_department 缺省「HXNI 检修维护部」。",
+				"demand_department 缺省「HXNI 检修维护部」。仅在用户明确要求创建时调用；缺少 name / model_spec / " +
+				"unit_name / planned_qty / usage 时先追问。返回新计划详情与下一步建议。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
 				"name":                 p("物资名称（必须）"),
@@ -804,7 +456,7 @@ func purchaseTools() []*Tool {
 				"planned_qty":          propDecimal("计划数量，必须大于 0，最多 1 位小数"),
 				"usage":                p("用途（必须）"),
 				"plan_date":            map[string]any{"type": "string", "format": "date", "description": "需求日期，缺省今天"},
-				"material_code":        p("物料编码，可空"),
+				"material_code":        p("物料编码，可空；不确定时先用 purchase_lookup_material_code 确认"),
 				"category":             p("物资类别"),
 				"urgency":              propEnum("紧急程度，缺省「正常」", "正常", "紧急", "非常紧急"),
 				"demand_department":    p("需求部门，缺省「HXNI 检修维护部」"),
@@ -814,16 +466,22 @@ func purchaseTools() []*Tool {
 				"remark":               p("备注"),
 				"status":               propEnum("状态，缺省「正常」", "正常", "暂不申购", "已归档"),
 			}, "name", "model_spec", "unit_name", "planned_qty", "usage"),
-			OutputSchema: jsonSchemaObject(map[string]any{"item": map[string]any{"type": "object"}}),
-			handler:      createPurchasePlan,
+			OutputSchema: outputObject(map[string]any{
+				"item":           detailPlanSchema(),
+				"summary":        p("创建结果摘要"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item", "summary"),
+			handler: purchaseCreatePlan,
 		},
 		{
-			Name: "update_purchase_plan", Title: "编辑申购计划",
-			Description: "按 id 与 version 修改一条申购计划，只传需要修改的字段。需先用查询拿到最新 version（乐观锁）。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
+			Name: "purchase_update_plan", Title: "编辑申购计划",
+			Description: "按 id 与最新 version 修改一条申购计划，只传需要修改的字段（乐观锁）。" +
+				"version 必须来自最近一次查询 / 详情结果；版本冲突时返回 VERSION_CONFLICT 与 current_version，" +
+				"先重新查看最新计划再决定是否重试。仅在用户明确要求修改时调用。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
 				"id":                   propInt("申购计划 id"),
-				"version":              propInt("列表 / 详情返回的版本号（乐观锁）"),
+				"version":              propInt("最近查询 / 详情返回的版本号（乐观锁）"),
 				"plan_date":            map[string]any{"type": "string", "format": "date", "description": "需求日期"},
 				"material_code":        p("物料编码，传空串清空"),
 				"category":             p("物资类别，传空串清空"),
@@ -840,28 +498,25 @@ func purchaseTools() []*Tool {
 				"remark":               p("备注"),
 				"status":               propEnum("状态", "正常", "暂不申购", "已归档"),
 			}, "id", "version"),
-			OutputSchema: jsonSchemaObject(map[string]any{"item": map[string]any{"type": "object"}}),
-			handler:      updatePurchasePlan,
+			OutputSchema: outputObject(map[string]any{
+				"item":           detailPlanSchema(),
+				"changed_fields": propStringArray("本次实际修改的字段"),
+				"summary":        p("更新结果摘要"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item", "changed_fields", "summary"),
+			handler: purchaseUpdatePlan,
 		},
 		{
-			Name: "list_uncoded_purchase_plans", Title: "查询未编码物资",
-			Description: "列出还没有物料编码的申购计划（固定 coded=false，默认 status=[\"正常\"]，不按是否转入限制）。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema: jsonSchemaObject(pageProps(map[string]any{
-				"keyword": p("跨单号、物资名称、型号规格等模糊匹配"),
-				"name":    p("物资名称模糊匹配"),
-			})),
-			OutputSchema: listOutputSchema("未编码申购计划列表"),
-			handler:      listUncodedPurchasePlans,
-		},
-		{
-			Name: "move_purchase_plans_to_record", Title: "转入申购记录",
-			Description: "把一批申购计划转入申购记录。purchase_date 缺省今天，status 缺省「已申购」；" +
-				"material_ids 来自查询结果，未编码或已转入的计划会报错。",
+			Name: "purchase_transfer_plans", Title: "转入申购记录",
+			Description: "把 1~200 条状态正常、已编码且尚未转入的申购计划转入申购记录（生成申购单与记录行）。" +
+				"建议先用 dry_run=true 预检：逐条返回 ready 与 blocked（缺编码、已转入、不存在等），不写库；" +
+				"确认后用 dry_run=false 执行。存在任何阻塞项时整批不执行，错误详情包含 blocked 与修复建议。" +
+				"purchase_date 缺省今天，status 缺省「已申购」。仅在用户明确要求转入时执行。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
-				"material_ids": map[string]any{"type": "array", "minItems": 1, "maxItems": 200,
-					"description": "申购计划 id 列表", "items": map[string]any{"type": "integer"}},
+				"plan_ids": map[string]any{"type": "array", "minItems": 1, "maxItems": maxPlanBatch,
+					"description": "申购计划 id 列表（来自查询结果）", "items": map[string]any{"type": "integer"}},
+				"dry_run":            propBool("为 true 时只做预检不写库，缺省 false"),
 				"purchase_date":      map[string]any{"type": "string", "format": "date", "description": "采购日期，缺省今天"},
 				"purchase_order_no":  p("采购单号，缺省自动生成「申购 YYYY/M/D」"),
 				"trace_no":           p("追溯号"),
@@ -874,48 +529,69 @@ func purchaseTools() []*Tool {
 				"salesperson":        p("业务员"),
 				"status":             p("申购状态，缺省「已申购」"),
 				"record_remark":      p("记录备注"),
-			}, "material_ids"),
-			OutputSchema: jsonSchemaObject(map[string]any{
-				"items": map[string]any{"type": "array", "items": map[string]any{"type": "object"}},
-				"count": propInt("转入的记录行数"),
-			}),
-			handler: movePurchasePlansToRecord,
+			}, "plan_ids"),
+			OutputSchema: outputObject(map[string]any{
+				"dry_run":        propBool("是否仅预检"),
+				"can_execute":    propBool("当前是否全部可执行"),
+				"summary":        p("预检或执行结果摘要"),
+				"ready":          propArray("可转入的计划精简列表", compactPlanSchema()),
+				"blocked":        propArray("被阻塞的计划及原因", map[string]any{"type": "object"}),
+				"records":        propArray("执行成功后生成的申购记录精简列表", compactRecordSchema()),
+				"count":          propInt("执行成功生成的记录行数"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "dry_run", "summary"),
+			handler: purchaseTransferPlans,
 		},
 		{
-			Name: "search_purchase_records", Title: "查询申购记录",
-			Description: "按关键字、状态、采购单号、追溯号、物资名称、业务员等查询申购记录（采购进度），返回精简列表与分页信息。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema: jsonSchemaObject(pageProps(map[string]any{
-				"keyword":              p("跨单号、物资、单据号等模糊匹配"),
-				"status":               p("申购状态，如 已申购 / 已到货 / 已入库"),
-				"purchase_order_no":    p("采购单号"),
-				"trace_no":             p("追溯号"),
-				"name":                 p("物资名称"),
-				"model_spec":           p("型号规格"),
-				"category":             p("物资类别"),
-				"salesperson":          p("业务员"),
-				"actual_demand_person": p("提报员工"),
-				"purchase_responsible": p("实际需求人"),
+			Name: "purchase_search_records", Title: "查询申购记录",
+			Description: "按关键字或状态查询申购记录（采购进度）。query 跨采购单号、追溯号、合同号、物资名称、" +
+				"型号、编码、业务员等匹配；status 精确匹配申购状态（如 已申购 / 已采购 / 部分入库 / 已入库）。" +
+				"返回精简记录与游标分页；需要完整字段时再调用 purchase_get_record。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
+				"query":  p("采购单号、追溯号、合同号、物资名称、型号、编码、业务员等模糊匹配"),
+				"status": p("申购状态精确匹配，如 已申购 / 已采购 / 部分入库 / 已入库"),
 			})),
-			OutputSchema: listOutputSchema("申购记录列表"),
-			handler:      searchPurchaseRecords,
+			OutputSchema: outputObject(map[string]any{
+				"summary":        p("结果摘要"),
+				"items":          propArray("申购记录精简列表", compactRecordSchema()),
+				"total":          propInt("总条数"),
+				"limit":          propInt("本次返回上限"),
+				"has_more":       propBool("是否还有下一页"),
+				"next_cursor":    p("下一页游标"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "summary", "items", "total", "has_more"),
+			handler: purchaseSearchRecords,
 		},
 		{
-			Name: "get_purchase_record", Title: "查看申购记录详情",
-			Description: "按 line_id 查看一条申购记录详情，包含 version（编辑时用于乐观锁）。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema:  jsonSchemaObject(map[string]any{"line_id": propInt("申购记录行 id，来自查询结果")}, "line_id"),
-			OutputSchema: jsonSchemaObject(map[string]any{"item": map[string]any{"type": "object"}}),
-			handler:      getPurchaseRecord,
+			Name: "purchase_get_record", Title: "查看申购记录详情",
+			Description: "查看一条申购记录详情（含关联计划 id、快照、采购与到货信息、可执行动作与最新 version）。" +
+				"传 line_id 精确查询；或传 query（采购单号 / 追溯号 / 物资名称等）查找：匹配唯一时返回详情，" +
+				"多条时返回 RECORD_AMBIGUOUS 和候选列表。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(map[string]any{
+				"line_id": propInt("申购记录行 id（与 query 二选一）"),
+				"query":   p("采购单号、追溯号、物资名称等模糊查找（与 line_id 二选一）"),
+			}),
+			OutputSchema: outputObject(map[string]any{
+				"item":           detailRecordSchema(),
+				"summary":        p("结果摘要"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item"),
+			handler: purchaseGetRecord,
 		},
 		{
-			Name: "update_purchase_record", Title: "编辑申购记录",
-			Description: "按 line_id 与 version 修改一条申购记录，只传需要修改的字段。需先用查询拿到最新 version（乐观锁）。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
+			Name: "purchase_update_record", Title: "编辑申购记录",
+			Description: "按 line_id 与最新 version 修改一条申购记录，只传需要修改的字段（乐观锁）。" +
+				"version 来自最近一次查询 / 详情；版本冲突时返回 VERSION_CONFLICT 与 current_version。" +
+				"仅在用户明确要求修改记录时调用。",
+			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
 				"line_id":              propInt("申购记录行 id"),
-				"version":              propInt("详情 / 列表返回的版本号（乐观锁）"),
-				"status":               p("申购状态，如 已申购 / 已到货 / 已入库"),
+				"version":              propInt("最近查询 / 详情返回的版本号（乐观锁）"),
+				"status":               p("申购状态，如 已申购 / 已采购 / 部分入库 / 已入库"),
 				"purchase_date":        map[string]any{"type": "string", "format": "date", "description": "采购日期"},
 				"purchase_order_no":    p("采购单号，传空串清空"),
 				"trace_no":             p("追溯号"),
@@ -932,45 +608,33 @@ func purchaseTools() []*Tool {
 				"subitem_no":           p("子项号"),
 				"record_remark":        p("记录备注"),
 			}, "line_id", "version"),
-			OutputSchema: jsonSchemaObject(map[string]any{"item": map[string]any{"type": "object"}}),
-			handler:      updatePurchaseRecord,
+			OutputSchema: outputObject(map[string]any{
+				"item":           detailRecordSchema(),
+				"changed_fields": propStringArray("本次实际修改的字段"),
+				"summary":        p("更新结果摘要"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item", "changed_fields", "summary"),
+			handler: purchaseUpdateRecord,
 		},
 		{
-			Name: "search_material_codes", Title: "查询物料编码库",
-			Description: "按物料编码、名称、型号规格查询物料编码库，用于给申购计划补物料编码。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema: jsonSchemaObject(pageProps(map[string]any{
-				"keyword":       p("跨编码、名称、型号规格模糊匹配"),
-				"material_code": p("物料编码"),
-				"name":          p("物资名称"),
-				"model_spec":    p("型号规格"),
+			Name: "purchase_search_templates", Title: "查询周期性计划模板",
+			Description: "按关键字与物资类别查询周期性申购计划模板，用于复用历史常用物资信息。返回精简模板列表与游标分页。",
+			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
+			ReadOnly: true, Idempotent: true,
+			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
+				"query":    p("物资名称、型号、物料编码等模糊匹配"),
+				"category": p("物资类别精确匹配"),
 			})),
-			OutputSchema: listOutputSchema("物料编码列表"),
-			handler:      searchMaterialCodes,
-		},
-		{
-			Name: "search_purchase_templates", Title: "查询周期性计划模板",
-			Description: "查询周期性申购计划模板，返回精简列表与分页信息。",
-			Module:      modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true, ReadOnly: true,
-			InputSchema: jsonSchemaObject(pageProps(map[string]any{
-				"keyword":    p("关键字"),
-				"name":       p("物资名称"),
-				"model_spec": p("型号规格"),
-				"category":   p("物资类别"),
-			})),
-			OutputSchema: listOutputSchema("周期性计划模板列表"),
-			handler:      searchPurchaseTemplates,
+			OutputSchema: outputObject(map[string]any{
+				"summary":        p("结果摘要"),
+				"items":          propArray("周期性计划模板列表", map[string]any{"type": "object"}),
+				"total":          propInt("总条数"),
+				"limit":          propInt("本次返回上限"),
+				"has_more":       propBool("是否还有下一页"),
+				"next_cursor":    p("下一页游标"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "summary", "items", "total", "has_more"),
+			handler: purchaseSearchTemplates,
 		},
 	}
-}
-
-func listOutputSchema(desc string) map[string]any {
-	return jsonSchemaObject(map[string]any{
-		"items": map[string]any{"type": "array", "description": desc,
-			"items": map[string]any{"type": "object"}},
-		"total":     propInt("总条数"),
-		"page":      propInt("当前页码"),
-		"page_size": propInt("每页条数"),
-		"has_more":  propBool("是否还有下一页"),
-	}, "items", "total", "page", "page_size", "has_more")
 }

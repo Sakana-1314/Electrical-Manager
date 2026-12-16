@@ -1079,14 +1079,15 @@ def _mini_program_operation_read(row: dict[str, Any]) -> dict[str, Any]:
 
 
 def _agent_tool_read() -> dict[str, Any]:
-    """智能体工具能力示例：以申购助手实际使用的 search_purchase_plans 为准。"""
+    """智能体工具能力示例：以申购助手实际使用的 purchase_search_plans 为准。"""
     return {
-        "name": "search_purchase_plans",
-        "title": "查询申购计划",
+        "name": "purchase_search_plans",
+        "title": "按阶段查询申购计划",
         "description": (
-            "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。"
-            "缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；"
-            "查历史可显式传 status 和 moved=true。"
+            "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）："
+            "uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；"
+            "archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。"
+            "返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。"
         ),
         "module": "申购管理",
         "module_key": "purchase",
@@ -1100,39 +1101,47 @@ def _agent_tool_read() -> dict[str, Any]:
         "input_schema": {
             "type": "object",
             "properties": {
-                "keyword": {"type": "string", "description": "跨单号、物资名称、型号规格等模糊匹配"},
-                "name": {"type": "string", "description": "物资名称模糊匹配"},
-                "model_spec": {"type": "string", "description": "型号规格模糊匹配"},
-                "category": {"type": "string", "description": "物资类别，如 工具 / 消耗物资 / 备品备件"},
-                "moved": {"type": "boolean", "description": "是否已转入申购记录，缺省 false"},
-                "coded": {"type": "boolean", "description": "是否已有物料编码"},
-                "page": {"type": "integer", "minimum": 1, "description": "页码，缺省 1"},
-                "page_size": {
+                "query": {"type": "string", "description": "物资名称、型号、物料编码、提报人、用途等模糊匹配"},
+                "bucket": {
+                    "type": "string",
+                    "description": "业务阶段筛选，缺省 active",
+                    "enum": [
+                        "active",
+                        "uncoded",
+                        "ready_to_transfer",
+                        "deferred",
+                        "moved",
+                        "archived",
+                        "all",
+                    ],
+                },
+                "category": {"type": "string", "description": "物资类别精确匹配"},
+                "limit": {
                     "type": "integer",
                     "minimum": 1,
                     "maximum": 50,
-                    "description": "每页条数，缺省 20，最大 50",
+                    "description": "每页条数，缺省 10，上限 50",
                 },
+                "cursor": {"type": "string", "description": "翻页游标，传上一次返回的 next_cursor；首次查询省略"},
             },
             "additionalProperties": False,
         },
         "output_schema": {
             "type": "object",
             "properties": {
-                "items": {
-                    "type": "array",
-                    "description": "申购计划列表",
-                },
+                "summary": {"type": "string", "description": "结果摘要（含当前 bucket 与总条数）"},
+                "bucket": {"type": "string", "description": "本次使用的业务阶段"},
+                "items": {"type": "array", "description": "申购计划精简列表", "items": {"type": "object"}},
                 "total": {"type": "integer", "description": "总条数"},
-                "page": {"type": "integer", "description": "当前页码"},
-                "page_size": {"type": "integer", "description": "每页条数"},
+                "limit": {"type": "integer", "description": "本次返回上限"},
                 "has_more": {"type": "boolean", "description": "是否还有下一页"},
+                "next_cursor": {"type": "string", "description": "下一页游标"},
+                "suggested_next": {"type": "array", "description": "推荐的下一步工具调用", "items": {"type": "object"}},
             },
-            "required": ["items", "total", "page", "page_size", "has_more"],
+            "required": ["summary", "bucket", "items", "total", "has_more"],
             "additionalProperties": False,
         },
     }
-
 
 def _agent_read() -> dict[str, Any]:
     """内置智能体示例：当前只有一个「申购助手」。"""
@@ -1151,7 +1160,7 @@ def _agent_read() -> dict[str, Any]:
         "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
         "available": True,
         "unavailable_reason": "",
-        "tool_count": 13,
+        "tool_count": 11,
     }
 
 
@@ -1168,8 +1177,8 @@ def _agent_conversation_read() -> dict[str, Any]:
 def _agent_tool_trace_entry() -> dict[str, Any]:
     return {
         "id": "call_0a3f2c1b",
-        "name": "search_purchase_plans",
-        "title": "查询申购计划",
+        "name": "purchase_search_plans",
+        "title": "按阶段查询申购计划",
         "status": "done",
         "duration_ms": 86,
     }
@@ -2274,7 +2283,7 @@ def _build_schema_examples() -> dict[str, Any]:
             "version": 1,
         },
         "AgentToolUpdateRead": {
-            "name": "search_purchase_plans",
+            "name": "purchase_search_plans",
             "enabled": False,
             "version": 2,
         },

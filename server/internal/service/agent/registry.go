@@ -18,7 +18,7 @@ var (
 
 func toolRegistry() []*Tool {
 	registryOnce.Do(func() {
-		registry = append(systemTools(), purchaseTools()...)
+		registry = purchaseTools()
 		byName = make(map[string]*Tool, len(registry))
 		for _, t := range registry {
 			if t.PermissionKey != "" {

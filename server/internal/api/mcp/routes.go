@@ -6,7 +6,6 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -24,10 +23,13 @@ import (
 
 const maxRequestBodyBytes = 16 * 1024 * 1024
 
-const instructions = "使用已注册的工具能力完成查询与操作。工具按业务流程设计，直接读取/写入业务数据，" +
-	"参数与返回字段含义见每个工具的 description 和 inputSchema；分页查询缺省每页 20 条，翻页传 page / page_size。" +
-	"当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，缺省时用默认项目），可用 get_current_user 查看。" +
-	"写操作前先查询并带上最新 version（乐观锁）；不要编造 id、版本号或编号。"
+const instructions = "先用 purchase_get_workbench 了解当前用户、当前申购项目、待办数量与建议动作。" +
+	"查询申购计划用 purchase_search_plans（bucket 表示业务阶段：uncoded 待编码、ready_to_transfer 可转记录、deferred 暂不申购、moved 已转记录；query 搜名称/型号/编码等）；" +
+	"查询结果带 id、version、workflow_stage、blocking_reasons、available_actions 与 suggested_next。" +
+	"按 id 查看详情用 purchase_get_plan / purchase_get_record，按名称或单号查找时如果返回 AMBIGUOUS 请从候选中选择 id。" +
+	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检。" +
+	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 id、version 或结果。" +
+	"当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，缺省时用默认项目）；写操作只在用户明确要求时执行。"
 
 // Register 挂载 /api/v1/mcp/。
 func Register(r *web.Router) {
@@ -294,6 +296,7 @@ func toolDefinition(t *agent.Tool) map[string]any {
 		"title":           t.Title,
 		"readOnlyHint":    t.ReadOnly,
 		"destructiveHint": t.Destructive,
+		"idempotentHint":  t.Idempotent,
 	}
 	out := map[string]any{
 		"name":        t.Name,
@@ -311,17 +314,13 @@ func toolDefinition(t *agent.Tool) map[string]any {
 func callTool(c *gin.Context, ident *identity, name string, args json.RawMessage) map[string]any {
 	result, err := agent.ExecuteTool(c.Request.Context(), ident.caller(), name, args)
 	if err != nil {
-		message := err.Error()
-		var te *agent.ToolError
-		if errors.As(err, &te) {
-			message = te.Code + ": " + te.Message
-		}
+		text, _ := json.Marshal(agent.ToolErrorPayload(err))
 		return map[string]any{
-			"content": []any{map[string]any{"type": "text", "text": fmt.Sprintf("Error executing tool %s: %s", name, message)}},
+			"content": []any{map[string]any{"type": "text", "text": string(text)}},
 			"isError": true,
 		}
 	}
-	text, _ := json.MarshalIndent(result, "", "  ")
+	text, _ := json.Marshal(result)
 	structured, ok := result.(map[string]any)
 	if !ok {
 		structured = map[string]any{"result": result}

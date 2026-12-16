@@ -828,6 +828,7 @@ func recordScope(s *db.Session) (*common.Where, error) {
 type RecordSearch struct {
 	Status              *string
 	EmptyStatus         bool
+	PurchaseMaterialID  *int64
 	Keyword             *string
 	SearchField         *string
 	SearchValue         *string
@@ -879,6 +880,9 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 	}
 	w.ContainsAny([]string{"r.purchase_order_no"}, q.PurchaseOrderNo)
 	w.ContainsAny([]string{"l.trace_no"}, q.TraceNo)
+	if q.PurchaseMaterialID != nil {
+		w.Add("l.purchase_material_id = ?", *q.PurchaseMaterialID)
+	}
 	w.ContainsAny([]string{"l.material_name_snapshot"}, q.Name)
 	w.ContainsAny([]string{"l.model_spec_snapshot"}, q.ModelSpec)
 	w.ContainsAny([]string{"l.`usage`"}, q.Usage)

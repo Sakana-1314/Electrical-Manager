@@ -42,22 +42,63 @@ type Tool struct {
 	RequiresProject bool
 	ReadOnly        bool
 	Destructive     bool
+	Idempotent      bool
 	InputSchema     map[string]any
 	OutputSchema    map[string]any
 	handler         func(s *db.Session, caller Caller, args json.RawMessage) (any, error)
 }
 
-// ToolError 是工具执行的可预期失败（模型与调用方可以据此调整）。
+// ToolError 是工具执行的可预期失败。SuggestedNext 是给模型的下一步调用建议，
+// 与业务 details 一起返回，避免模型只能根据错误码猜测如何重试。
 type ToolError struct {
-	Code    string
-	Message string
-	Details any
+	Code          string
+	Message       string
+	Details       any
+	SuggestedNext []map[string]any
 }
 
 func (e *ToolError) Error() string { return e.Message }
 
 func toolErrorf(code, format string, args ...any) *ToolError {
 	return &ToolError{Code: code, Message: fmt.Sprintf(format, args...)}
+}
+
+func toolErrorWithNext(code, message string, details any, next ...map[string]any) *ToolError {
+	return &ToolError{Code: code, Message: message, Details: details, SuggestedNext: next}
+}
+
+func nextAction(tool, reason string, arguments map[string]any) map[string]any {
+	out := map[string]any{"tool": tool}
+	if reason != "" {
+		out["reason"] = reason
+	}
+	if len(arguments) > 0 {
+		out["arguments"] = arguments
+	}
+	return out
+}
+
+// ToolErrorPayload 返回给模型 / MCP 客户端的紧凑错误对象（code / message / details / suggested_next）。
+func ToolErrorPayload(err error) map[string]any {
+	if err == nil {
+		return nil
+	}
+	var te *ToolError
+	if !errors.As(err, &te) {
+		normalized := normalizeToolError(err)
+		errors.As(normalized, &te)
+	}
+	if te == nil {
+		return map[string]any{"code": "TOOL_EXECUTION_FAILED", "message": "工具执行失败，请稍后重试"}
+	}
+	out := map[string]any{"code": te.Code, "message": te.Message}
+	if te.Details != nil {
+		out["details"] = te.Details
+	}
+	if len(te.SuggestedNext) > 0 {
+		out["suggested_next"] = te.SuggestedNext
+	}
+	return out
 }
 
 // normalizeToolError 保留业务错误码与中文提示；未预期错误不向模型泄露底层细节。

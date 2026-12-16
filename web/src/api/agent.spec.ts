@@ -55,7 +55,7 @@ describe('streamAgentMessage', () => {
     fetchMock.mockResolvedValue(
       sseResponse([
         'event: delta\ndata: {"text":"你',
-        '好"}\n\nevent: tool\ndata: {"id":"call_1","name":"search_purchase_plans","title":"查询申购计划","status":"running"}\n\n',
+        '好"}\n\nevent: tool\ndata: {"id":"call_1","name":"purchase_search_plans","title":"查询申购计划","status":"running"}\n\n',
         'event: done\ndata: {"conversation_id":7,"message_id":9,"status":"COMPLETE"}\n\n',
       ]),
     )
@@ -83,7 +83,7 @@ describe('streamAgentMessage', () => {
       {
         type: 'tool',
         id: 'call_1',
-        name: 'search_purchase_plans',
+        name: 'purchase_search_plans',
         title: '查询申购计划',
         status: 'running',
       },
