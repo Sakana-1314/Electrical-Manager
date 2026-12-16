@@ -1,14 +1,13 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.1.0
+// @version      4.2.0
 // @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名：按申购单号整单查询、整单批量回写（平台每 10 秒至多查询 1 次）。登录态通过网页弹窗授权获取，无需手工粘贴令牌。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @connect      electrical.yangrucheng.top
-// 旧版默认网页端地址：兼容设置里仍手动配置旧域名的用户。
-// @connect      materials-manager.qcloud.19890605.xyz
+// @connect      electrical.797966.xyz
 // @connect      43.154.152.157
 // @grant        GM_xmlhttpRequest
 // @grant        GM_getValue
@@ -25,9 +24,10 @@
 
   const PLATFORM_ORIGIN = "http://43.154.152.157:8080";
   const PLATFORM_BASE = `${PLATFORM_ORIGIN}/webroot/decision`;
-  // 网页端站点（授权弹窗与后续接口都用它）：登录态通过「网页弹窗授权」交接，
-  // 不再让用户手工粘贴接口令牌；`config.webUrl` 改了这里就跟着用新的。
-  const DEFAULT_WEB_URL = "https://electrical.yangrucheng.top";
+  // 自研系统前后端分离：前端域名只用于打开登录授权页，接口直接请求后端域名。
+  // 登录态通过「网页弹窗授权」交接，不再让用户手工粘贴接口令牌，也不在设置里填写域名。
+  const FRONTEND_ORIGIN = "https://electrical.yangrucheng.top";
+  const API_BASE = "https://electrical.797966.xyz/api/v1";
   // 与网页端 src/utils/userscriptHandoff.ts 的约定一致：弹窗登录完成后把登录态 postMessage 回来。
   const AUTH_MESSAGE = "hxni-userscript-session";
   const AUTH_TIMEOUT_MS = 5 * 60 * 1000;
@@ -91,8 +91,6 @@
   const defaults = {
     platformUsername: "huaxing_jianxiu",
     platformPassword: "",
-    // 网页端地址（授权弹窗与业务接口的 origin）；留空用 DEFAULT_WEB_URL。
-    webUrl: "",
     // 网页弹窗授权拿到的会话（JWT）：只存脚本管理器私有存储，不写页面 localStorage。
     sessionToken: "",
     sessionUsername: "",
@@ -166,7 +164,7 @@
       return "";
     return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
   };
-  // 同一追溯号可能有多批次行：日期取最新的有效值（与何佳脚本一致）。
+  // 同一追溯号可能有多批次行：日期取最新的有效值。
   const latestDate = (values) => {
     const dates = values.map(toIsoDate).filter(Boolean).sort();
     return dates.at(-1) || "";
@@ -738,16 +736,6 @@
   const logs = [];
   let stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
 
-  /** 业务接口的 origin：跟随网页端地址，换域后不用改代码。 */
-  const webOrigin = () => {
-    const raw = clean(config.webUrl) || DEFAULT_WEB_URL;
-    try {
-      return new URL(raw).origin;
-    } catch (_error) {
-      return DEFAULT_WEB_URL;
-    }
-  };
-  const apiBase = () => `${webOrigin()}/api/v1`;
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
   const apiRequest = async (options) => {
@@ -793,7 +781,7 @@
   const createAuthSession = async () => {
     const payload = await json({
       method: "POST",
-      url: `${apiBase()}/auth/userscript-sessions`,
+      url: `${API_BASE}/auth/userscript-sessions`,
       headers: { "Content-Type": "application/json" },
       data: JSON.stringify({ origin: window.location.origin }),
     });
@@ -805,7 +793,7 @@
   const pollAuthSession = async (sessionId) => {
     const payload = await json({
       method: "GET",
-      url: `${apiBase()}/auth/userscript-sessions/${encodeURIComponent(sessionId)}`,
+      url: `${API_BASE}/auth/userscript-sessions/${encodeURIComponent(sessionId)}`,
       headers: { "Content-Type": "application/json" },
     });
     const status = clean(payload?.status);
@@ -826,14 +814,13 @@
     return null;
   };
   const buildAuthUrl = (nonce, sessionId) => {
-    const origin = webOrigin();
     const params = new URLSearchParams({
       userscript: "1",
       origin: window.location.origin,
       nonce,
     });
     if (sessionId) params.set("session", sessionId);
-    return `${origin}/login?${params.toString()}`;
+    return `${FRONTEND_ORIGIN}/login?${params.toString()}`;
   };
   const rememberSession = (session) => {
     saveField("sessionToken", clean(session?.token));
@@ -884,7 +871,6 @@
     if (!popup) {
       return Promise.reject(new Error("浏览器拦截了授权弹窗：请允许本站弹窗后重试"));
     }
-    const origin = webOrigin();
     const state = { popup, settled: false };
     state.promise = new Promise((resolve, reject) => {
       const finish = (ok, value) => {
@@ -914,7 +900,7 @@
       };
       const onMessage = (event) => {
         if (state.settled) return;
-        if (event.origin !== origin) return;
+        if (event.origin !== FRONTEND_ORIGIN) return;
         // 个别浏览器下 event.source 可能为空；非空时必须就是刚打开的那个窗口。
         if (event.source && event.source !== popup) return;
         const data = event.data;
@@ -977,7 +963,7 @@
     if (!hasSession()) return projects;
     const payload = await json({
       method: "GET",
-      url: `${apiBase()}/projects`,
+      url: `${API_BASE}/projects`,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${config.sessionToken}`,
@@ -1058,7 +1044,7 @@
     const cursor = readCursor();
     const minPo = clean(config.minPurchaseOrderNo);
     const targetsUrl = (fieldList) => {
-      const base = `${apiBase()}/purchase-record-sync/order-targets?limit=${limit}&cursor=${cursor}&fields=${encodeURIComponent(fieldList)}`;
+      const base = `${API_BASE}/purchase-record-sync/order-targets?limit=${limit}&cursor=${cursor}&fields=${encodeURIComponent(fieldList)}`;
       return minPo ? `${base}&min_purchase_order_no=${encodeURIComponent(minPo)}` : base;
     };
     // 服务端尚未更新（不认识采购单价 / 合同签订日期）时逐个去掉新字段重试：
@@ -1111,7 +1097,7 @@
       const payload = requireShape(
         await apiRequest({
           method: "POST",
-          url: `${apiBase()}/purchase-record-sync/orders/${encodeURIComponent(orderNo)}/apply`,
+          url: `${API_BASE}/purchase-record-sync/orders/${encodeURIComponent(orderNo)}/apply`,
           data: JSON.stringify({ items }),
         }),
         "整单回写接口",
@@ -1578,7 +1564,6 @@
   const formConfig = () => ({
     platformUsername: ui.platformUsername.value.trim(),
     platformPassword: ui.platformPassword.value,
-    webUrl: ui.webUrl.value.trim(),
     projectId: int(ui.project.value, config.projectId, 0, 2147483647),
     intervalMinutes: int(ui.interval.value, 10, 1, 1440),
     batchSize: int(ui.batch.value, 30, 1, 200),
@@ -1589,7 +1574,6 @@
   const fillForm = () => {
     ui.platformUsername.value = config.platformUsername;
     ui.platformPassword.value = config.platformPassword;
-    ui.webUrl.value = config.webUrl || DEFAULT_WEB_URL;
     ui.interval.value = config.intervalMinutes;
     ui.batch.value = config.batchSize;
     ui.minPurchaseOrderNo.value = config.minPurchaseOrderNo;
@@ -1615,7 +1599,6 @@
     const textBindings = [
       [ui.platformUsername, "platformUsername", (value) => value.trim()],
       [ui.platformPassword, "platformPassword", (value) => value],
-      [ui.webUrl, "webUrl", (value) => value.trim()],
       [ui.minPurchaseOrderNo, "minPurchaseOrderNo", (value) => value.trim()],
       [ui.interval, "intervalMinutes", (value) => int(value, 10, 1, 1440)],
       [ui.batch, "batchSize", (value) => int(value, 30, 1, 200)],
@@ -1705,7 +1688,7 @@
 <style>
 :host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.save,.settings-open,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.run{border:0;color:#fff;background:#3f63d8}.save,.settings-open{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.switch{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5b6472}.switch input,.check input{accent-color:#3f63d8}.stats{margin:10px 0;padding:8px 10px;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:6px}.auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.auth-line{display:flex;align-items:center;gap:8px}.web-auth{height:30px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.auth-state{color:#6b7280;font-size:11px}.auth-state[data-kind=success]{color:#0f9d58}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-hint{padding:0 14px 12px;color:#92400e;font-size:11px;line-height:1.5}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
 </style>
-<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label>项目<select class="project"></select></label><label class="full">网页端地址<input class="web-url" type="text" autocomplete="off" placeholder="https://…（默认与脚本一致）"></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label>物资平台账号<input class="platform-user" type="text"></label><label>物资平台密码<input class="platform-pass" type="text" autocomplete="off"></label><label>自动间隔<input class="interval" type="number" min="1" max="1440"></label><label>单次申购单数<input class="batch" type="number" min="1" max="200"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-hint">「清除冷却」会删除当前项目的 3 天去重记录并重置批次游标，下次同步会重新查询平台。</div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
+<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label>物资平台账号<input class="platform-user" type="text"></label><label>物资平台密码<input class="platform-pass" type="text" autocomplete="off"></label><label>自动间隔<input class="interval" type="number" min="1" max="1440"></label><label>单次申购单数<input class="batch" type="number" min="1" max="200"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-hint">「清除冷却」会删除当前项目的 3 天去重记录并重置批次游标，下次同步会重新查询平台。</div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
     document.documentElement.append(host);
     ui = {
       status: shadow.querySelector(".status"),
@@ -1720,7 +1703,6 @@
       clearCooldown: shadow.querySelector(".clear-cooldown"),
       platformUsername: shadow.querySelector(".platform-user"),
       platformPassword: shadow.querySelector(".platform-pass"),
-      webUrl: shadow.querySelector(".web-url"),
       authButton: shadow.querySelector(".web-auth"),
       authState: shadow.querySelector(".auth-state"),
       project: shadow.querySelector(".project"),

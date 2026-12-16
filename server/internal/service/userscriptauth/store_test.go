@@ -121,10 +121,10 @@ func TestUnknownSession(t *testing.T) {
 
 func TestNormalizeOrigin(t *testing.T) {
 	cases := map[string]string{
-		"http://43.154.152.157:8080":              "http://43.154.152.157:8080",
-		"https://quick-hejia.qcloud.19890605.xyz": "https://quick-hejia.qcloud.19890605.xyz",
-		"  https://example.com  ":                 "https://example.com",
-		"https://example.com/":                    "https://example.com",
+		"http://43.154.152.157:8080": "http://43.154.152.157:8080",
+		"https://example.com":        "https://example.com",
+		"  https://example.com  ":    "https://example.com",
+		"https://example.com/":       "https://example.com",
 		// 带路径 / 查询 / 非 http(s) 一律丢弃：origin 只用于展示，不接受任何可执行串。
 		"https://example.com/evil": "",
 		"https://example.com?a=1":  "",
