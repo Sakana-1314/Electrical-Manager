@@ -909,13 +909,13 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 登录失败计数 / 锁定 | `login:fail:<ip>` / `login:lock:<ip>` | 锁定分钟数 | fail-open（不锁定、不计数） |
 | 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |
 | 物资小程序码 | `wechat:code:<hash>` | 7 天 | fail-open（直接调微信） |
-| 分布式锁 | `lock:<domain>:<key>` | 10~30s，令牌比对释放 | fail-open（退回单实例语义） |
+| 分布式锁 | `lock:<domain>:<key>` | 短 TTL，令牌比对续期/释放；长任务可续期 | 关键写路径 fail-closed（503 `CACHE_UNAVAILABLE` / 409 `RESOURCE_BUSY`）；仅去重优化 fail-open |
 
 约束：
 
-- **进程内不再保存跨请求业务状态**；保留的只有纯函数派生缓存（SQL 方言转换、校验反射规则）、不可变目录（内嵌 OpenAPI JSON / 工具能力注册表，`sync.Once`）与本地磁盘缩略图缓存，迁移到 Redis 只会增加延迟。
-- 会话类键都自带 TTL，删除三个 30s 清理 goroutine（`qrlogin` / `userscriptauth` / `webopen`）；一次性消费用 Lua 保证「读取 + 删除」原子。
-- 锁只保护短临界区（导入登记、微信 token 换取、同摘要上传）：TTL 到期自动释放，释放前比对令牌，不会误删别人的锁。
+- **进程内不保存跨请求业务数据缓存**；只保留启动后固定的目录/反射元数据（内嵌 OpenAPI JSON、工具能力注册表、校验规则）与磁盘缩略图，业务缓存一律走 Redis。
+- 会话类键都自带 TTL，一次性消费用 Lua 保证「读取 + 删除」原子。
+- 关键互斥（申购转换、导入登记、智能体轮次）使用 Redis 锁并在 Redis 不可用时拒绝写入；锁只保护短临界区，长任务使用可续期租约，数据库行锁与唯一约束仍是最终保障。
 - compose 的 Redis 用 AOF + `volatile-lru` + 256MB：只有带 TTL 的键会被淘汰，不会把无 TTL 的长期键清掉。
 
 ### 写接口幂等（`server/internal/idempotency` + `server/internal/web`）
@@ -940,18 +940,18 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 | 缓存项 | 作用域（含项目） | 失效时机 |
 | --- | --- | --- |
-| 隐患筛选项（类型 / 单位 / 整改人） | `hazard:options:<project>` | 隐患、责任单位、隐患类型的增删改 |
-| 申购计划筛选项（含 `moved` / 状态变体） | `purchase:plan-options:<project>:<moved>:<status>` | 申购计划 / 记录 / 模板的增删改、批量更新、转入 / 退回 |
+| 隐患筛选项（类型 / 单位 / 整改人） | `hazard:options:global` | 隐患、责任单位、隐患类型的增删改 |
+| 申购计划筛选项（状态变体） | `purchase:plan-options:<project>:<status>` | 申购计划 / 记录 / 模板的增删改、批量更新、转入 / 退回 |
 | 申购模板筛选项 | `purchase:template-options:<project>` | 同上（共用 `purchase:options:<project>` 版本） |
 | 申购记录筛选项 | `purchase:record-options:<project>` | 同上 |
-| 工作任务标签 | `work:tags:<project>` | 工作任务增删改 |
-| 台账标签树（含使用数量） | `ledger:tags:<project>:<keyword>:<scope>` | 台账记录 / 标签的增删改 |
+| 工作任务标签 | `work:tags:global` 及参数变体 | 工作任务增删改 |
+| 台账标签树（含使用数量） | `ledger:tags:global:<keyword>:<scope>` | 台账记录 / 标签的增删改 |
 | 项目列表 | `platform:projects` | 项目增删改 |
 | 高级设置 | `platform:advanced-settings` | 高级设置保存 |
 
 约束：
 
-- 进程内 `singleflight` 合并同进程并发回源；跨实例不做互斥（最坏多查一次，不阻塞）。
+- 不做进程内回源合并；并发未命中最多各自查一次数据库。
 - Redis / 反序列化失败按未命中处理，直接查库；写缓存失败只记日志。
 - **不缓存**：库存余额、权限判定、按用户筛选的列表、分页结果、任何带写事务副作用的读模型；这些一律直查数据库。
 - 缓存值为 JSON，不存敏感凭证；`/users`、`/auth/*` 等响应不进缓存。

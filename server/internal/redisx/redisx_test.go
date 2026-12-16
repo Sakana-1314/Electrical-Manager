@@ -2,6 +2,7 @@ package redisx
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -111,6 +112,45 @@ func TestLockExclusiveAndTokenRelease(t *testing.T) {
 	mr.FastForward(11 * time.Second)
 	if ok, err := c.WithLock(ctx, key, 10*time.Second, func(context.Context) error { return nil }); err != nil || !ok {
 		t.Fatalf("锁过期后应可重新获取: %v,%v", ok, err)
+	}
+}
+
+func TestAcquireBusyAndRenew(t *testing.T) {
+	mr, c := newTestClient(t)
+	ctx := context.Background()
+	key := Key("lock", "lease")
+	lock, err := c.Acquire(ctx, key, 10*time.Second)
+	if err != nil {
+		t.Fatalf("Acquire: %v", err)
+	}
+	if _, err := c.Acquire(ctx, key, 10*time.Second); !errors.Is(err, ErrLockBusy) {
+		t.Fatalf("重复获取应返回 ErrLockBusy，得到 %v", err)
+	}
+	mr.FastForward(8 * time.Second)
+	if err := lock.Renew(ctx); err != nil {
+		t.Fatalf("Renew: %v", err)
+	}
+	mr.FastForward(5 * time.Second)
+	if ok, err := c.Exists(ctx, key); err != nil || !ok {
+		t.Fatalf("续期后锁应仍然存在: %v,%v", ok, err)
+	}
+	mr.FastForward(6 * time.Second)
+	if err := lock.Renew(ctx); !errors.Is(err, ErrLockLost) {
+		t.Fatalf("锁过期后续期应返回 ErrLockLost，得到 %v", err)
+	}
+	if err := lock.Release(ctx); err != nil {
+		t.Fatalf("Release: %v", err)
+	}
+}
+
+func TestAcquireWithoutRedis(t *testing.T) {
+	var c *Client
+	if _, err := c.Acquire(context.Background(), "k", time.Second); !errors.Is(err, ErrUnavailable) {
+		t.Fatalf("应返回 ErrUnavailable，得到 %v", err)
+	}
+	var lock *Lock
+	if err := lock.Renew(context.Background()); !errors.Is(err, ErrLockLost) {
+		t.Fatalf("空锁续期应返回 ErrLockLost，得到 %v", err)
 	}
 }
 

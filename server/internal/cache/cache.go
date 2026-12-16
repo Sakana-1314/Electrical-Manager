@@ -15,16 +15,12 @@ import (
 	"strings"
 	"time"
 
-	"golang.org/x/sync/singleflight"
-
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
 
 // DefaultTTL 是未显式指定时的缓存时长。
 const DefaultTTL = 5 * time.Minute
-
-var group singleflight.Group
 
 // Scope 把作用域片段拼成 key（如 Scope("hazard", "options", "1")）。
 func Scope(parts ...string) string {
@@ -55,22 +51,11 @@ func GetOrLoadVersioned[T any](ctx context.Context, scope, versionScope string, 
 	if value, ok := get[T](ctx, scope, versionScope); ok {
 		return value, nil
 	}
-	value, err, _ := group.Do(scope, func() (any, error) {
-		// 双重检查：等待锁期间别的请求可能已经回填。
-		if value, ok := get[T](ctx, scope, versionScope); ok {
-			return value, nil
-		}
-		out, err := load(ctx)
-		if err != nil {
-			return nil, err
-		}
-		set(ctx, scope, versionScope, out, ttl)
-		return out, nil
-	})
+	out, err := load(ctx)
 	if err != nil {
 		return zero, err
 	}
-	out, _ := value.(T)
+	set(ctx, scope, versionScope, out, ttl)
 	return out, nil
 }
 

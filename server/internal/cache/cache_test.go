@@ -9,6 +9,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	goredis "github.com/redis/go-redis/v9"
 
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 )
 
@@ -90,19 +91,19 @@ func TestVersionedScopesShareBump(t *testing.T) {
 		secondCalls++
 		return sample{Name: "b"}, nil
 	}
-	if _, err := GetOrLoadVersioned(ctx, Scope(version, "moved=false"), version, time.Minute, loadFirst); err != nil {
+	if _, err := GetOrLoadVersioned(ctx, Scope(version, "filter-a"), version, time.Minute, loadFirst); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GetOrLoadVersioned(ctx, Scope(version, "moved=true"), version, time.Minute, loadSecond); err != nil {
+	if _, err := GetOrLoadVersioned(ctx, Scope(version, "filter-b"), version, time.Minute, loadSecond); err != nil {
 		t.Fatal(err)
 	}
 	if err := Bump(ctx, version); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GetOrLoadVersioned(ctx, Scope(version, "moved=false"), version, time.Minute, loadFirst); err != nil {
+	if _, err := GetOrLoadVersioned(ctx, Scope(version, "filter-a"), version, time.Minute, loadFirst); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := GetOrLoadVersioned(ctx, Scope(version, "moved=true"), version, time.Minute, loadSecond); err != nil {
+	if _, err := GetOrLoadVersioned(ctx, Scope(version, "filter-b"), version, time.Minute, loadSecond); err != nil {
 		t.Fatal(err)
 	}
 	if firstCalls != 2 || secondCalls != 2 {
@@ -140,5 +141,34 @@ func TestGetOrLoadFailsOpenWithoutRedis(t *testing.T) {
 	}
 	if err := Bump(context.Background(), Scope("x")); err != nil {
 		t.Fatalf("Redis 不可用时 Bump 不应报错：%v", err)
+	}
+}
+
+func TestBumpAfterCommitAppliedOnlyOnCommit(t *testing.T) {
+	_, ctx := newTestRedis(t)
+	scope := Scope("purchase", "options", "9")
+	calls := 0
+	load := func(context.Context) (sample, error) {
+		calls++
+		return sample{Name: "v1"}, nil
+	}
+	if _, err := GetOrLoad(ctx, scope, time.Minute, load); err != nil {
+		t.Fatal(err)
+	}
+
+	rolledBack := db.ProjectSession(ctx, 9)
+	BumpAfterCommit(rolledBack, scope)
+	rolledBack.Rollback()
+	if _, err := GetOrLoad(ctx, scope, time.Minute, load); err != nil || calls != 1 {
+		t.Fatalf("回滚不应递增版本: err=%v calls=%d", err, calls)
+	}
+
+	committed := db.ProjectSession(ctx, 9)
+	BumpAfterCommit(committed, scope)
+	if err := committed.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GetOrLoad(ctx, scope, time.Minute, load); err != nil || calls != 2 {
+		t.Fatalf("提交后应递增版本并回源: err=%v calls=%d", err, calls)
 	}
 }
