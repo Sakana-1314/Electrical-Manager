@@ -367,6 +367,35 @@ async def test_sync_order_targets_max_purchase_order_no(client) -> None:
     assert response.json()["code"] == "VALIDATION_ERROR"
 
 
+async def test_sync_order_apply_keeps_vessel_per_trace(client) -> None:
+    """同一申购单的不同追溯号可以对应不同船名：船号按明细行分别保存。"""
+    headers = await auth_headers(client, "purchase")
+    motor_a = await create_purchase_plan(client, headers, "整单船名A", code="VESSEL-A")
+    record_a = await _move_plan(
+        client, headers, int(motor_a["id"]), "TR-VESSEL-A", purchase_order_no="PO-VESSEL"
+    )
+    motor_b = await create_purchase_plan(client, headers, "整单船名B", code="VESSEL-B")
+    record_b = await _move_plan(
+        client, headers, int(motor_b["id"]), "TR-VESSEL-B", purchase_order_no="PO-VESSEL"
+    )
+
+    result = await _apply_order(
+        client,
+        headers,
+        "PO-VESSEL",
+        [
+            {"trace_no": "TR-VESSEL-A", "vessel_no": "P148船 德盛惠达"},
+            {"trace_no": "TR-VESSEL-B", "vessel_no": "IP209"},
+        ],
+    )
+    assert result["applied"] == 2
+
+    rec_a = await _record(client, headers, record_a["line_id"])
+    rec_b = await _record(client, headers, record_b["line_id"])
+    assert rec_a["vessel_no"] == "P148船 德盛惠达"
+    assert rec_b["vessel_no"] == "IP209"
+
+
 async def test_sync_order_apply_writes_whole_order_in_one_call(client) -> None:
     headers = await auth_headers(client, "purchase")
     motor_a = await create_purchase_plan(client, headers, "整单回写电机A", code="WRITE-A")

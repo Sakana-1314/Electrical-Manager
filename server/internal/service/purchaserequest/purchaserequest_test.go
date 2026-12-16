@@ -32,3 +32,21 @@ func TestDefaultPurchaseOrderNoFormat(t *testing.T) {
 		t.Fatalf("unexpected default order no %q", got)
 	}
 }
+
+func TestLineTextFallsBackToHeader(t *testing.T) {
+	line := "P148船 德盛惠达"
+	head := "IP209"
+	if got := lineText(&line, &head); got == nil || *got != line {
+		t.Fatalf("line value = %v", got)
+	}
+	blank := "   "
+	if got := lineText(&blank, &head); got == nil || *got != head {
+		t.Fatalf("blank line should fall back to header, got %v", got)
+	}
+	if got := lineText(nil, &head); got == nil || *got != head {
+		t.Fatalf("nil line should fall back to header, got %v", got)
+	}
+	if got := lineText(nil, nil); got != nil {
+		t.Fatalf("no value should stay nil, got %v", got)
+	}
+}

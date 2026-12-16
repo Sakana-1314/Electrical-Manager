@@ -40,7 +40,7 @@ var syncFieldConditions = []struct {
 }{
 	{"salesperson", "(l.salesperson IS NULL OR TRIM(l.salesperson) = '')"},
 	{"contract_no", "(r.contract_no IS NULL OR TRIM(r.contract_no) = '')"},
-	{"vessel_no", "(r.vessel_no IS NULL OR TRIM(r.vessel_no) = '')"},
+	{"vessel_no", "(l.vessel_no IS NULL OR TRIM(l.vessel_no) = '')"},
 	{"consolidation_date", "r.consolidation_date IS NULL"},
 	{"consolidation_port", "(r.consolidation_port IS NULL OR TRIM(r.consolidation_port) = '')"},
 	{"sailing_date", "r.sailing_date IS NULL"},
@@ -294,7 +294,6 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 				target **string
 			}{
 				{data.ContractNo, &req.ContractNo},
-				{data.VesselNo, &req.VesselNo},
 				{data.ConsolidationPort, &req.ConsolidationPort},
 			} {
 				if f.value == nil || isBlank(f.value) || !isBlank(*f.target) {
@@ -326,6 +325,13 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 		if data.Salesperson != nil && !isBlank(data.Salesperson) && isBlank(line.Salesperson) {
 			v := pyStrip(*data.Salesperson)
 			line.Salesperson = &v
+			changed = true
+		}
+		// 船名在平台报表里是按追溯号给的（同一申购单可能有多条船），因此写到物资级明细行；
+		// 只补空值，人工填写过的船号不会被平台覆盖。
+		if data.VesselNo != nil && !isBlank(data.VesselNo) && isBlank(line.VesselNo) {
+			v := pyStrip(*data.VesselNo)
+			line.VesselNo = &v
 			changed = true
 		}
 		// 合同签订日期是物资级字段（行级），同样只补空值，不覆盖人工填写。
