@@ -1,18 +1,17 @@
 package mcp
 
-// 校验 dev-architecture.md 的「MCP 服务」小节与代码一致（取代原 Python 的 tests/test_mcp_docs.py）：
-//  1. 注册的每个 MCP 工具都在文档里出现，且文档写明请求头传参与附件上传方式；
-//  2. 文档「操作目录」行写的排除清单与 ExcludedPaths / ExcludedPrefixes 逐项一致；
+// 校验 dev-architecture.md 的「MCP 服务」小节与代码一致：
+//  1. 注册表里的每个工具都在文档里出现；
+//  2. 文档明确说明工具直连 service（不再转发网页接口）；
 //  3. MCP 链接参数顺序：project_id 在 token 之前（文档与 web/src/config/env.ts 的 resolveMcpUrl）。
 
 import (
 	"os"
 	"path/filepath"
-	"reflect"
-	"regexp"
-	"sort"
 	"strings"
 	"testing"
+
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/agent"
 )
 
 const (
@@ -64,50 +63,23 @@ func mcpSection(t *testing.T) string {
 
 func TestDocumentedMCPToolsMatchCode(t *testing.T) {
 	section := mcpSection(t)
-	var names []string
-	for _, raw := range toolDefinitions() {
-		names = append(names, raw.(map[string]any)["name"].(string))
-	}
-	if len(names) == 0 {
+	tools := agent.ListTools()
+	if len(tools) == 0 {
 		t.Fatal("MCP 服务没有注册任何工具")
 	}
-	for _, name := range names {
-		if !strings.Contains(section, "`"+name+"`") {
-			t.Errorf("dev-architecture.md 的 MCP 小节没有列出工具：%s", name)
+	for _, tool := range tools {
+		if !strings.Contains(section, "`"+tool.Name+"`") {
+			t.Errorf("dev-architecture.md 的 MCP 小节没有列出工具：%s", tool.Name)
 		}
 	}
-	for _, keyword := range []string{"headers", "If-Match", "file.content_base64"} {
+	for _, keyword := range []string{"工具能力", "service"} {
 		if !strings.Contains(section, keyword) {
 			t.Errorf("dev-architecture.md 的 MCP 小节缺少「%s」说明", keyword)
 		}
 	}
-}
-
-func TestDocumentedMCPExclusionsMatchCode(t *testing.T) {
-	var row string
-	for _, line := range strings.Split(mcpSection(t), "\n") {
-		if strings.HasPrefix(line, "| 操作目录 |") {
-			row = line
-		}
+	if strings.Contains(section, "`call_api_operation`") {
+		t.Error("dev-architecture.md 的 MCP 小节仍描述已移除的 call_api_operation")
 	}
-	if row == "" {
-		t.Fatal("dev-architecture.md 的 MCP 小节缺少「操作目录」行")
-	}
-	documentedSet := map[string]bool{}
-	for _, m := range regexp.MustCompile("`(/api/v1/[^`]+)`").FindAllStringSubmatch(row, -1) {
-		documentedSet[m[1]] = true
-	}
-	var documented, excluded []string
-	for p := range documentedSet {
-		documented = append(documented, p)
-	}
-	excluded = append(append(excluded, ExcludedPaths...), ExcludedPrefixes...)
-	sort.Strings(documented)
-	sort.Strings(excluded)
-	if !reflect.DeepEqual(documented, excluded) {
-		t.Fatalf("文档写的排除项 %v 与代码 %v 不一致", documented, excluded)
-	}
-	// 排除项仍能命中存活路由由 TestEveryExclusionMatchesLiveOperation 校验。
 }
 
 func TestDocumentedMCPLinkPutsProjectBeforeToken(t *testing.T) {

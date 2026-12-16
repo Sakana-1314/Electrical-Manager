@@ -5,6 +5,7 @@ import {
   BuildOutline,
   CalendarOutline,
   CartOutline,
+  ChatbubblesOutline,
   DocumentTextOutline,
   FileTrayStackedOutline,
   GridOutline,
@@ -51,6 +52,16 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
   const sections: Array<{ key: NavFeatureKey; build: () => MenuOption }> = [
     { key: 'dashboard', build: () => link('工作台', 'dashboard', GridOutline) },
     { key: 'memos', build: () => link('备忘录', 'memos', DocumentTextOutline) },
+    {
+      // 智能体：不设模块权限门禁，始终显示；工具启停与对话可用性在页面内按权限判断。
+      key: 'agents',
+      build: () => ({
+        label: '智能体',
+        key: 'agents-group',
+        icon: renderIcon(ChatbubblesOutline),
+        children: [link('工具能力', 'agent-tools'), link('内置智能体', 'agents')],
+      }),
+    },
     {
       key: 'warehouse',
       build: () => ({

@@ -19,6 +19,19 @@ type WebhookConfig struct {
 	Events  []string
 }
 
+// AgentLLMConfig 是内置智能体使用的 OpenAI 兼容模型接口配置（仅环境变量）。
+type AgentLLMConfig struct {
+	Enabled bool
+	BaseURL string
+	APIKey  string
+	Model   string
+}
+
+// Configured 表示模型接口已完整配置。
+func (c AgentLLMConfig) Configured() bool {
+	return c.Enabled && c.BaseURL != "" && c.APIKey != "" && c.Model != ""
+}
+
 type Settings struct {
 	AppName     string
 	Environment string
@@ -40,6 +53,8 @@ type Settings struct {
 	// 飞书 / 钉钉机器人推送：地址、密钥、订阅事件都由环境变量提供。
 	FeishuWebhook   WebhookConfig
 	DingTalkWebhook WebhookConfig
+	// 内置智能体模型接口（仅环境变量）。
+	AgentLLM AgentLLMConfig
 	// 微信接口根地址（默认官方地址；测试可指向本地桩服务）。
 	WechatAPIBase      string
 	UploadDir          string
@@ -103,6 +118,11 @@ func Load() (*Settings, error) {
 			Secret: strings.TrimSpace(env("APP_DINGTALK_WEBHOOK_SECRET", "")),
 			Events: splitList(env("APP_DINGTALK_WEBHOOK_EVENTS", "")),
 		},
+		AgentLLM: AgentLLMConfig{
+			BaseURL: strings.TrimRight(strings.TrimSpace(env("APP_AGENT_LLM_BASE_URL", "")), "/"),
+			APIKey:  strings.TrimSpace(env("APP_AGENT_LLM_API_KEY", "")),
+			Model:   strings.TrimSpace(env("APP_AGENT_LLM_MODEL", "")),
+		},
 		WechatAPIBase:   strings.TrimRight(env("APP_WECHAT_API_BASE", "https://api.weixin.qq.com"), "/"),
 		UploadDir:       env("APP_UPLOAD_DIR", filepath.Join(base, "data", "uploads")),
 		PreviewCacheDir: env("APP_PREVIEW_CACHE_DIR", filepath.Join(base, "data", "preview-cache")),
@@ -125,6 +145,20 @@ func Load() (*Settings, error) {
 	}
 	if s.DingTalkWebhook.Enabled && s.DingTalkWebhook.URL == "" {
 		return nil, fmt.Errorf("启用 APP_DINGTALK_WEBHOOK_ENABLED 时必须配置 APP_DINGTALK_WEBHOOK_URL")
+	}
+	if s.AgentLLM.Enabled, err = envBool("APP_AGENT_LLM_ENABLED", false); err != nil {
+		return nil, err
+	}
+	if s.AgentLLM.Enabled {
+		if s.AgentLLM.BaseURL == "" {
+			return nil, fmt.Errorf("启用 APP_AGENT_LLM_ENABLED 时必须配置 APP_AGENT_LLM_BASE_URL")
+		}
+		if s.AgentLLM.APIKey == "" {
+			return nil, fmt.Errorf("启用 APP_AGENT_LLM_ENABLED 时必须配置 APP_AGENT_LLM_API_KEY")
+		}
+		if s.AgentLLM.Model == "" {
+			return nil, fmt.Errorf("启用 APP_AGENT_LLM_ENABLED 时必须配置 APP_AGENT_LLM_MODEL")
+		}
 	}
 	if s.AccessTokenMinutes, err = envInt("APP_ACCESS_TOKEN_MINUTES", 30, 1); err != nil {
 		return nil, err

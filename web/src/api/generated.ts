@@ -154,6 +154,21 @@ export type RepairVerifyRequest = components['schemas']['RepairVerifyRequest']
 export type RepairCancelRequest = components['schemas']['RepairCancelRequest']
 export type RepairStats = components['schemas']['RepairStatsRead']
 
+/* 智能体：工具能力目录与启停、内置智能体、会话与流式消息。 */
+export type AgentToolRead = components['schemas']['AgentToolRead']
+export type AgentToolListRead = components['schemas']['AgentToolListRead']
+export type AgentToolUpdateRequest = components['schemas']['AgentToolUpdateRequest']
+export type AgentToolUpdateRead = components['schemas']['AgentToolUpdateRead']
+export type AgentRead = components['schemas']['AgentRead']
+export type AgentListRead = components['schemas']['AgentListRead']
+export type AgentConversationCreate = components['schemas']['AgentConversationCreate']
+export type AgentConversationRead = components['schemas']['AgentConversationRead']
+export type AgentConversationPage = components['schemas']['AgentConversationPage']
+export type AgentConversationDetail = components['schemas']['AgentConversationDetail']
+export type AgentMessageRead = components['schemas']['AgentMessageRead']
+export type AgentToolTraceEntry = components['schemas']['AgentToolTraceEntry']
+export type AgentMessageCreate = components['schemas']['AgentMessageCreate']
+
 /* ===== 前端自建视图模型 / 泛型 / Literal（openapi 无对应 schema，手写保留） ===== */
 
 /** 分页查询基础参数（每个列表接口都含，各 api 模块的 XxxListQuery 继承它） */

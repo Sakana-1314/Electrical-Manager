@@ -22,6 +22,12 @@
 | `MINI_PROGRAM_REGISTRATION_DISABLED` | 403 | 当前暂未开放新用户绑定 | `service/miniprogram` |
 | `ARCHIVED_PURCHASE_PLAN_FORBIDDEN` | 403 | 仅系统管理员可查询已归档申购计划 | `api/purchase` |
 
+## 智能体
+
+| code | HTTP | 含义 | 主要来源 |
+| --- | --- | --- | --- |
+| `AGENT_NOT_CONFIGURED` | 503 | 内置智能体模型接口尚未配置（需设置 `APP_AGENT_LLM_*` 环境变量） | `service/agent` |
+
 ## 申购项目（数据隔离）
 
 > 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。旧 `X-Project-Id` 请求头仅作兼容兜底。

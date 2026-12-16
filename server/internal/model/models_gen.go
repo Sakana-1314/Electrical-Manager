@@ -807,3 +807,33 @@ var ProjectScopedTables = []string{
 	"purchase_request_line_image",
 	"share_link",
 }
+
+// AgentConversation ↔ 表 `agent_conversation`（全局）。
+type AgentConversation struct {
+	ID        int64     `db:"id" json:"id"`
+	UserID    int64     `db:"user_id" json:"user_id"`
+	AgentID   string    `db:"agent_id" json:"agent_id"`
+	Title     string    `db:"title" json:"title"`
+	CreatedAt time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+}
+
+const TableAgentConversation = "agent_conversation"
+const ColsAgentConversation = `"id", "user_id", "agent_id", "title", "created_at", "updated_at"`
+
+// AgentMessage ↔ 表 `agent_message`（全局）。
+type AgentMessage struct {
+	ID             int64      `db:"id" json:"id"`
+	ConversationID int64      `db:"conversation_id" json:"conversation_id"`
+	TurnID         string     `db:"turn_id" json:"turn_id"`
+	Seq            int64      `db:"seq" json:"seq"`
+	Role           string     `db:"role" json:"role"`
+	Content        string     `db:"content" json:"content"`
+	Status         string     `db:"status" json:"status"`
+	ErrorMessage   *string    `db:"error_message" json:"error_message"`
+	ToolTrace      jtype.JSON `db:"tool_trace" json:"tool_trace"`
+	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
+}
+
+const TableAgentMessage = "agent_message"
+const ColsAgentMessage = `"id", "conversation_id", "turn_id", "seq", "role", "content", "status", "error_message", "tool_trace", "created_at"`

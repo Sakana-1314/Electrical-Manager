@@ -1073,6 +1073,43 @@ CREATE TABLE IF NOT EXISTS repair_completion_image (
 CREATE INDEX IF NOT EXISTS ix_repair_report_image_file_id ON repair_report_image (file_id);
 CREATE INDEX IF NOT EXISTS ix_repair_completion_image_file_id ON repair_completion_image (file_id);
 
+-- 内置智能体会话与消息（全局表，按用户隔离；不做项目域过滤，工具调用使用当前请求的项目上下文）。
+CREATE TABLE IF NOT EXISTS agent_conversation (
+  id BIGSERIAL NOT NULL,
+  user_id BIGINT NOT NULL,
+  agent_id VARCHAR(64) NOT NULL,
+  title VARCHAR(200) NOT NULL DEFAULT '',
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_conversation PRIMARY KEY (id),
+  CONSTRAINT fk_agent_conversation_user
+    FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_agent_conversation_user_updated
+  ON agent_conversation (user_id, updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS agent_message (
+  id BIGSERIAL NOT NULL,
+  conversation_id BIGINT NOT NULL,
+  turn_id VARCHAR(64) NOT NULL,
+  seq INTEGER NOT NULL,
+  role VARCHAR(16) NOT NULL,
+  content TEXT NOT NULL DEFAULT '',
+  status VARCHAR(16) NOT NULL DEFAULT 'COMPLETE',
+  error_message TEXT NULL,
+  tool_trace JSON NOT NULL DEFAULT '[]',
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_message PRIMARY KEY (id),
+  CONSTRAINT fk_agent_message_conversation
+    FOREIGN KEY (conversation_id) REFERENCES agent_conversation (id) ON DELETE CASCADE,
+  CONSTRAINT uq_agent_message_turn UNIQUE (conversation_id, turn_id, role),
+  CONSTRAINT uq_agent_message_seq UNIQUE (conversation_id, seq)
+);
+
+CREATE INDEX IF NOT EXISTS ix_agent_message_conversation_seq
+  ON agent_message (conversation_id, seq);
+
 -- 默认项目（未指定项目的申购数据与后台任务归它）。重复导入不改变已有项目的启用状态。
 INSERT INTO project (name, enabled, is_default, remark)
 VALUES ('华星现有项目', TRUE, TRUE, '系统初始项目')
@@ -1792,3 +1829,22 @@ COMMENT ON TABLE repair_completion_image IS '检修完工图片关联';
 COMMENT ON COLUMN repair_completion_image."repair_id" IS '任务单（与 `file_id` 组合主键）';
 COMMENT ON COLUMN repair_completion_image."file_id" IS '图片对象';
 COMMENT ON COLUMN repair_completion_image."sort_order" IS '展示顺序（每个任务最多 9 张）';
+
+COMMENT ON TABLE agent_conversation IS '内置智能体会话（全局表，按用户归属）';
+COMMENT ON COLUMN agent_conversation."id" IS '主键';
+COMMENT ON COLUMN agent_conversation."user_id" IS '所属用户';
+COMMENT ON COLUMN agent_conversation."agent_id" IS '内置智能体标识（代码内置定义）';
+COMMENT ON COLUMN agent_conversation."title" IS '会话标题（首条用户消息自动生成）';
+COMMENT ON COLUMN agent_conversation."created_at" IS '创建时间';
+COMMENT ON COLUMN agent_conversation."updated_at" IS '最后消息时间';
+COMMENT ON TABLE agent_message IS '内置智能体消息（用户与助手各一行，按 turn_id 成对；工具调用轨迹存 tool_trace）';
+COMMENT ON COLUMN agent_message."id" IS '主键';
+COMMENT ON COLUMN agent_message."conversation_id" IS '所属会话';
+COMMENT ON COLUMN agent_message."turn_id" IS '一轮对话的幂等键（客户端 client_message_id）';
+COMMENT ON COLUMN agent_message."seq" IS '会话内顺序号（从 1 递增）';
+COMMENT ON COLUMN agent_message."role" IS '角色：user / assistant';
+COMMENT ON COLUMN agent_message."content" IS '消息正文（助手为最终回答，流式增量不落库）';
+COMMENT ON COLUMN agent_message."status" IS '助手消息状态：COMPLETE / FAILED / INTERRUPTED；用户消息固定 COMPLETE';
+COMMENT ON COLUMN agent_message."error_message" IS '失败原因（仅 FAILED 消息）';
+COMMENT ON COLUMN agent_message."tool_trace" IS '工具调用轨迹 JSON 数组（name / title / status / duration_ms / error）';
+COMMENT ON COLUMN agent_message."created_at" IS '创建时间';

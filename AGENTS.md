@@ -142,25 +142,23 @@ npm run build             # 类型检查 + 生产构建
 ## 写接口幂等约定（必须遵守）
 
 - **写请求必须可安全重放**：服务端在 `web.H` 用 Redis 对 `Idempotency-Key`（缺省回退 `X-Request-ID`）去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，并记录请求体哈希；已完成重放原响应（`Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同请求体 409 `IDEMPOTENCY_KEY_REUSED`。
-- **不参与幂等**：`/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（响应回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、`multipart/form-data` 上传、GET/HEAD/OPTIONS、文件响应；请求体 >4MB 不做幂等，响应体 >512KB 不存。
+- **不参与幂等**：`/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（响应回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、流式 SSE 接口（`web.HStream`，自行用请求体 `client_message_id` / `turn_id` 幂等）、`multipart/form-data` 上传、GET/HEAD/OPTIONS、文件响应；请求体 >4MB 不做幂等，响应体 >512KB 不存。
 - **新增写接口时**：不要依赖「一次请求只执行一次」；同一事务内的副作用必须可重复执行，事务外副作用走 `AfterCommit` / 事务内 outbox；不要用幂等键重传大文件。
 - **客户端幂等键**：`web/src/api/client.ts` 自动给写请求生成键；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用；小程序 `utils/request.js` 同样跨重试复用。
 - **业务幂等键仍保留**：库存流水 / 小程序隐患的请求体 `client_request_id` + 数据库唯一约束继续作为最后防线，并发撞键时回滚保存点后回查既有记录，不要向客户端抛 `DATA_CONFLICT`。
 
-## MCP 可调用性约定（必须遵守）
+## MCP 与智能体工具能力约定（必须遵守）
 
-MCP 有两层工具（`server/internal/api/mcp`，契约副本见 `server/internal/openapi`）：
+工具能力与内置智能体集中在 `server/internal/service/agent`，MCP（`server/internal/api/mcp`）只做 Streamable HTTP 传输、鉴权与项目解析：
 
-- **业务工具**（`business_tools.go`）：按业务流程命名的 `list_*` / `create_*` / `batch_update_*`，一跳完成常见查询与写入；筛选**默认值与网页端一致**（如申购计划默认「正常 + 未转入」、未编码物资固定 `coded=false`、工作任务按开始时间倒序、新建默认今天），改网页默认值时同步改对应工具与 Go 测试。
-- **基础 / 高级工具**：`get_current_user` / `list_projects` / `find_api_operations` / `describe_api_operation` / `call_api_operation`；业务工具覆盖不到的能力走高级接口。
-
-**默认要求每个管理端接口都能被 `call_api_operation` 完整操作**：
-
-- **业务工具绑定契约**：每个业务工具用 `operation_id` 绑定契约接口，参数落位（路径 / 查询 / 请求体字段）由 `business_tools_test.go` 校验；新增业务工具要同时更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节，否则文档一致性测试失败。
-- **参数位置只用** 路径 / 查询 / 请求头 / JSON 请求体；文件上传只能单文件 multipart 且表单字段名必须是 `file`（cookie、多文件或其它表单字段 MCP 传不进去，新增这类接口必须同时扩展 `call_api_operation`）。
-- **乐观锁版本号走 `If-Match` 请求头**：网页端由 `web/src/api/*.ts` 按需传，MCP 端用 `call_api_operation` 的 `headers` 传（如 `{"If-Match": "3"}`）；批量编辑业务工具的数组项带 `id` / `line_id` 与 `version`。`X-API-Token` 由 MCP 层统一设置，`project_id` 由 MCP 连接上下文作为查询参数注入，均不接受调用方覆盖。
-- **排除项必须显式且同步**：需要排除的接口（登录/刷新、小程序专用前缀等）写进 `server/internal/api/mcp` 的 `ExcludedPaths` / `ExcludedPrefixes`，同时更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节；排除项必须仍能命中存活路由（端点删除后要清理），由 `server` 目录下的 Go 测试校验。
-- **文档同步**：改工具清单、排除清单或 MCP 链接参数（`project_id` 在 `token` 之前）时必须同步文档，否则 CI 的文档一致性测试失败。
+- **专用工具能力，不复用网页接口**：工具直接调用业务 service（同一 `*db.Session` 短事务提交），不使用 OpenAPI 目录、不按 `operationId` 转发、不提供 `find_api_operations` / `describe_api_operation` / `call_api_operation`，也不在 `internal/api` 里写 SQL。新增能力按业务流程设计独立的输入 / 输出，不要按网页接口参数机械镜像。
+- **注册表是唯一来源**：每个工具在 `registry.go` 注册，声明名称、中文标题、模块、说明、权限键、是否依赖项目、只读 / 破坏性标记、输入 / 输出 JSON Schema 与 handler；同一份清单同时供 MCP 与内置智能体使用。执行统一走 `agent.ExecuteTool`：校验权限 → 校验启停 → 设置项目上下文 → 调用 service → 提交事务；写工具同时复制网页端默认值、归档限制与缓存失效等业务规则。
+- **权限与启停**：工具按声明的权限键对调用者的现有业务权限位校验（MCP 令牌用户与站内登录用户一致）；工具启停存 `system_setting` 的 `agent_tool_settings`，仅系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 修改并带版本校验。停用的工具在 MCP `tools/list`、智能体工具集中隐藏，直接调用返回 `TOOL_DISABLED`。
+- **项目上下文**：MCP 连接仍按 `?project_id=` → 默认项目解析，站内对话使用当前请求项目；依赖项目的工具从 `Caller.ProjectID` 取项目，全局工具忽略项目。MCP 链接参数顺序保持 `project_id` 在 `token` 之前。
+- **首批工具**：`get_current_user`、`list_projects` 与申购模块 `search_purchase_plans`、`get_purchase_plan`、`create_purchase_plan`、`update_purchase_plan`、`list_uncoded_purchase_plans`、`move_purchase_plans_to_record`、`search_purchase_records`、`get_purchase_record`、`update_purchase_record`、`search_material_codes`、`search_purchase_templates`；后续模块按同一模式增量注册，不恢复网页接口转发。
+- **内置智能体**：定义在 `service/agent/builtin.go`（代码内置，首期为「申购助手」）；会话与消息表 `agent_conversation` / `agent_message` 归属 `agent` 模块，按用户隔离、全局表不带 `project_id`。模型接口只用环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`，不在管理端落库。
+- **流式对话**：`POST /api/v1/agent-conversations/{conversation_id}/messages` 经 `web.HStream`（`web.Router.Stream`）输出 SSE（`delta` / `tool` / `done` / `error`）；依赖先提交并关闭请求事务，模型调用与工具调用不得持有长事务，每次工具执行使用独立短事务。幂等以请求体 `client_message_id`（`turn_id`）为准：处理中 409 `REQUEST_IN_PROGRESS`，完成后重放已保存结果。
+- **文档同步**：改工具清单、启停语义或 MCP 小节时必须同步更新 `docs/websites/pages/dev-architecture.md` 的 MCP 小节，`internal/api/mcp/docs_test.go` 会校验工具清单与文档一致。
 
 ## 业务模块与数据所有权（必须遵守）
 

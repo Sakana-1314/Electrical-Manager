@@ -75,6 +75,10 @@ type Dep func(c *Ctx) error
 // HandlerFunc 是业务处理函数。
 type HandlerFunc func(c *Ctx) error
 
+// StreamHandlerFunc 是流式响应处理函数（SSE 等）：依赖通过后请求事务已提交并关闭，
+// 处理函数直接向 ResponseWriter 写入并自行 flush，不能使用 c.DB。
+type StreamHandlerFunc func(c *Ctx, w gin.ResponseWriter) error
+
 // Std 返回请求的标准 context（携带 DB 耗时统计等）。
 func (c *Ctx) Std() context.Context { return c.Request.Context() }
 
@@ -242,7 +246,7 @@ func H(fn HandlerFunc, deps ...Dep) gin.HandlerFunc {
 	}
 }
 
-func run(c *Ctx, fn HandlerFunc, deps []Dep) (err error) {
+func runDeps(c *Ctx, deps []Dep) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			if e, ok := r.(error); ok && isAbortErr(e) {
@@ -257,6 +261,13 @@ func run(c *Ctx, fn HandlerFunc, deps []Dep) (err error) {
 			return err
 		}
 	}
+	return nil
+}
+
+func run(c *Ctx, fn HandlerFunc, deps []Dep) error {
+	if err := runDeps(c, deps); err != nil {
+		return err
+	}
 	// 依赖通过后再做幂等检查：此时项目、用户与请求体都已确定。
 	if replay, err := beginIdempotency(c); err != nil {
 		return err
@@ -264,6 +275,38 @@ func run(c *Ctx, fn HandlerFunc, deps []Dep) (err error) {
 		return nil
 	}
 	return fn(c)
+}
+
+// HStream 把流式处理函数与依赖包装成 gin.HandlerFunc。
+// 依赖执行成功后先提交并关闭请求事务，再进入流式处理；响应开始后发生的错误由处理函数自行写入 SSE 错误事件。
+func HStream(fn StreamHandlerFunc, deps ...Dep) gin.HandlerFunc {
+	return func(g *gin.Context) {
+		c := &Ctx{Context: g, DB: db.NewSession(g.Request.Context())}
+		if err := runDeps(c, deps); err != nil {
+			c.DB.Rollback()
+			c.DB.Close()
+			WriteError(g, err)
+			return
+		}
+		if err := c.DB.Commit(); err != nil {
+			c.DB.Rollback()
+			c.DB.Close()
+			WriteError(g, err)
+			return
+		}
+		c.DB.Close()
+		c.DB = nil
+		defer func() {
+			if r := recover(); r != nil {
+				if !g.Writer.Written() {
+					WriteError(g, &panicError{value: r})
+				}
+			}
+		}()
+		if err := fn(c, g.Writer); err != nil && !g.Writer.Written() {
+			WriteError(g, err)
+		}
+	}
 }
 
 // ---------------- 幂等 ----------------

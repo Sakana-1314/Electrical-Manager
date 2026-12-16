@@ -49,6 +49,14 @@ async function renewAccessToken(): Promise<string> {
   return response.data.access_token
 }
 
+/** 流式请求（fetch）遇到 401 时复用同一套刷新逻辑；并发调用共享一次刷新。 */
+export async function refreshAccessToken(): Promise<string> {
+  refreshRequest ??= renewAccessToken().finally(() => {
+    refreshRequest = null
+  })
+  return refreshRequest
+}
+
 export class AppError extends Error {
   code: string
   details?: Record<string, unknown>

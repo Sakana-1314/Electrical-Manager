@@ -3,8 +3,8 @@
 ## AI Agent / MCP 服务
 
 每个管理端用户都有一个永不过期的 UUID v4 接口令牌。系统管理员可在“管理端用户”页面一键
-复制令牌或带令牌的 MCP 地址，也可重新生成令牌；重新生成后旧令牌立即失效。普通业务接口支持
-以下两种等价写法，接口权限与令牌所属用户的权限位一致：
+复制令牌或带令牌的 MCP 地址，也可重新生成令牌；重新生成后旧令牌立即失效。普通业务接口与 MCP
+都按令牌所属用户的权限位鉴权：
 
 ```text
 X-API-Token: <接口令牌>
@@ -18,26 +18,33 @@ https://<服务域名>/api/v1/mcp/?token=<接口令牌>
 ```
 
 支持自定义请求头的 MCP 客户端也可以把地址设为不含查询参数的 `/api/v1/mcp/`，并发送
-`X-API-Token` 或 `Authorization: Bearer <接口令牌>`。
+`X-API-Token` 或 `Authorization: Bearer <接口令牌>`。连接上的 `?project_id=` 决定申购类工具的项目
+上下文（缺省用默认项目）。
 
-服务提供两档工具：
+MCP 工具不再转发网页接口，而是来自 `internal/service/agent` 的专用「工具能力」注册表：工具直接调用
+业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内内置智能体使用。首批提供通用工具
+`get_current_user`、`list_projects`，以及申购模块能力：
 
-- 业务工具：`list_inventory_balances`、`list_low_stock_materials`、`list_inventory_operations`、
-  `list_stock_materials`、`create_inventory_inbound`、`create_inventory_outbound`、
-  `list_purchase_plans`、`list_purchase_records`、`list_purchase_templates`、`list_uncoded_materials`、`create_purchase_plan`、
-  `move_purchase_plans_to_record`、`batch_update_purchase_plans`、`batch_update_purchase_records`、
-  `list_material_codes`、`list_huaxing_inventory`、`list_lite_inventory`、`list_hazards`、
-  `create_hazard`、`update_hazard`、`list_ledger_items`、`list_work_tasks`、`create_work_task`、
-  `update_work_task`、`list_memos`、`create_memo`、`get_dashboard_summary`。参数默认值与网页端一致
-  （如申购计划默认只看「正常 + 未转入」、工作任务按开始时间倒序、新建默认今天）。
-- 基础 / 高级工具：`get_current_user`（当前用户与项目）、`list_projects`（全部项目）、
-  `find_api_operations`（按标签或关键字查管理端接口）、`describe_api_operation`（接口参数与响应契约）、
-  `call_api_operation`（调用任意已登记接口；文件上传和下载使用 Base64）。业务工具覆盖不到时使用这一档。
+- 查询：`search_purchase_plans`、`get_purchase_plan`、`search_purchase_records`、`get_purchase_record`、
+  `list_uncoded_purchase_plans`、`search_material_codes`、`search_purchase_templates`。
+- 常用写入：`create_purchase_plan`、`update_purchase_plan`、`move_purchase_plans_to_record`、
+  `update_purchase_record`（单条更新带 `version` 乐观锁）。
 
-MCP 不接受 SQL、数据库表名或任意 URL，只能按 OpenAPI 中登记的 `operationId` 调用管理端业务
-接口。每次调用仍经过原有的参数校验、权限位、乐观锁、事务和审计逻辑；只读用户不能借助 MCP
-执行写操作。登录、令牌续期以及需要微信身份的小程序专用接口不会暴露给 MCP。MCP 地址本身包含
-永久令牌，应视为密码保存并仅通过 HTTPS 使用。
+MCP 不接受 SQL、数据库表名或任意 URL，也不再提供 `find_api_operations` / `describe_api_operation` /
+`call_api_operation`。只读用户不能借助 MCP 执行写操作；MCP 地址本身包含永久令牌，应视为密码保存并仅通过
+HTTPS 使用。工具能力页面（业务侧栏「智能体」→「工具能力」）可查看全部工具并由系统管理员启停。
+
+站内「内置智能体」→「申购助手」使用同一套工具流式对话，会话与消息持久化在 `agent_conversation` /
+`agent_message`。模型接口只通过环境变量配置（OpenAI 兼容 `/chat/completions`，需支持 tools 与流式输出）：
+
+```text
+APP_AGENT_LLM_ENABLED=true
+APP_AGENT_LLM_BASE_URL=https://api.deepseek.com/v1
+APP_AGENT_LLM_API_KEY=...
+APP_AGENT_LLM_MODEL=deepseek-chat
+```
+
+未启用模型时「内置智能体」不可用并提示未配置，工具能力与 MCP 仍可正常使用。
 
 ## 图片一致性与悬空文件
 

@@ -1084,6 +1084,130 @@ def _mini_program_operation_read(row: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _agent_tool_read() -> dict[str, Any]:
+    """智能体工具能力示例：以申购助手实际使用的 search_purchase_plans 为准。"""
+    return {
+        "name": "search_purchase_plans",
+        "title": "查询申购计划",
+        "description": (
+            "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。"
+            "缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；"
+            "查历史可显式传 status 和 moved=true。"
+        ),
+        "module": "申购管理",
+        "module_key": "purchase",
+        "permission": "purchase:read",
+        "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+        "requires_project": True,
+        "read_only": True,
+        "destructive": False,
+        "enabled": True,
+        "allowed": True,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "keyword": {"type": "string", "description": "跨单号、物资名称、型号规格等模糊匹配"},
+                "name": {"type": "string", "description": "物资名称模糊匹配"},
+                "model_spec": {"type": "string", "description": "型号规格模糊匹配"},
+                "category": {"type": "string", "description": "物资类别，如 工具 / 消耗物资 / 备品备件"},
+                "moved": {"type": "boolean", "description": "是否已转入申购记录，缺省 false"},
+                "coded": {"type": "boolean", "description": "是否已有物料编码"},
+                "page": {"type": "integer", "minimum": 1, "description": "页码，缺省 1"},
+                "page_size": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 50,
+                    "description": "每页条数，缺省 20，最大 50",
+                },
+            },
+            "additionalProperties": False,
+        },
+        "output_schema": {
+            "type": "object",
+            "properties": {
+                "items": {
+                    "type": "array",
+                    "description": "申购计划列表",
+                },
+                "total": {"type": "integer", "description": "总条数"},
+                "page": {"type": "integer", "description": "当前页码"},
+                "page_size": {"type": "integer", "description": "每页条数"},
+                "has_more": {"type": "boolean", "description": "是否还有下一页"},
+            },
+            "required": ["items", "total", "page", "page_size", "has_more"],
+            "additionalProperties": False,
+        },
+    }
+
+
+def _agent_read() -> dict[str, Any]:
+    """内置智能体示例：当前只有一个「申购助手」。"""
+    return {
+        "id": "purchase-assistant",
+        "name": "申购助手",
+        "description": (
+            "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。"
+        ),
+        "suggested_prompts": [
+            "查一下最近未转入申购记录的计划",
+            "有哪些还没有物料编码的物资？",
+            "查看最近的申购记录采购进度",
+        ],
+        "permission": "purchase:read",
+        "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+        "available": True,
+        "unavailable_reason": "",
+        "tool_count": 13,
+    }
+
+
+def _agent_conversation_read() -> dict[str, Any]:
+    return {
+        "id": 1,
+        "agent_id": "purchase-assistant",
+        "title": "查一下最近未转入申购记录的计划",
+        "created_at": "2026-09-13T10:25:00+08:00",
+        "updated_at": "2026-09-13T10:25:04+08:00",
+    }
+
+
+def _agent_tool_trace_entry() -> dict[str, Any]:
+    return {
+        "id": "call_0a3f2c1b",
+        "name": "search_purchase_plans",
+        "title": "查询申购计划",
+        "status": "done",
+        "duration_ms": 86,
+    }
+
+
+def _agent_user_message_read() -> dict[str, Any]:
+    return {
+        "id": 1,
+        "role": "user",
+        "content": "查一下最近未转入申购记录的计划",
+        "status": "COMPLETE",
+        "error_message": None,
+        "tool_trace": [],
+        "created_at": "2026-09-13T10:25:00+08:00",
+    }
+
+
+def _agent_message_read() -> dict[str, Any]:
+    return {
+        "id": 2,
+        "role": "assistant",
+        "content": (
+            "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，"
+            "包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？"
+        ),
+        "status": "COMPLETE",
+        "error_message": None,
+        "tool_trace": [_agent_tool_trace_entry()],
+        "created_at": "2026-09-13T10:25:04+08:00",
+    }
+
+
 def _build_schema_examples() -> dict[str, Any]:
     material = _MATERIAL_ROWS[0]
     plan = _PLAN_ROWS[0]
@@ -2151,6 +2275,46 @@ def _build_schema_examples() -> dict[str, Any]:
         "Body_import_material_codes_api_v1_material_code_library_import_post": {
             "file": "物资编码库_20260912.xlsx"
         },
+        # —— 智能体（工具能力 / 内置智能体 / 会话与消息）——
+        "AgentToolRead": _agent_tool_read(),
+        "AgentToolListRead": {
+            "items": [_agent_tool_read()],
+            "version": 1,
+        },
+        "AgentToolUpdateRequest": {
+            "enabled": False,
+            "version": 1,
+        },
+        "AgentToolUpdateRead": {
+            "name": "search_purchase_plans",
+            "enabled": False,
+            "version": 2,
+        },
+        "AgentRead": _agent_read(),
+        "AgentListRead": {
+            "items": [_ref("AgentRead")],
+            "llm_configured": True,
+        },
+        "AgentConversationCreate": {
+            "agent_id": "purchase-assistant",
+        },
+        "AgentConversationRead": _agent_conversation_read(),
+        "AgentConversationPage": {
+            "items": [_ref("AgentConversationRead")],
+            "page": 1,
+            "page_size": 20,
+            "total": 1,
+        },
+        "AgentConversationDetail": {
+            **_agent_conversation_read(),
+            "messages": [_agent_user_message_read(), _ref("AgentMessageRead")],
+        },
+        "AgentMessageCreate": {
+            "content": "查一下最近未转入申购记录的计划",
+            "client_message_id": "0198f3a7-2c10-7000-8000-000000000001",
+        },
+        "AgentMessageRead": _agent_message_read(),
+        "AgentToolTraceEntry": _agent_tool_trace_entry(),
     }
 
 
