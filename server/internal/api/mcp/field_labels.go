@@ -308,7 +308,6 @@ var defaultFieldLabels = map[string]string{
 	"user_id":                           "用户 ID",
 	"password":                          "密码",
 	"display_name":                      "显示名称",
-	"department_name":                   "部门",
 	"wechat_openid":                     "微信绑定",
 	"account_id":                        "三方账号 ID",
 	"provider":                          "三方平台",
@@ -576,20 +575,16 @@ var schemaFieldLabels = map[string]map[string]string{
 		"created_at":        "首次登录",
 		"last_used_at":      "最近登录",
 		"wechat_openid":     "微信绑定",
-		"department_name":   "部门",
 		"organization_id":   "所属组织",
 		"organization_name": "所属组织",
 	},
 	"UserCreate": {
-		"department_name": "部门单位",
 		"organization_id": "所属组织",
 	},
 	"UserUpdate": {
-		"department_name": "部门单位",
 		"organization_id": "所属组织",
 	},
 	"UserApiTokenRead": {
-		"department_name":   "部门单位",
 		"organization_id":   "所属组织",
 		"organization_name": "所属组织",
 		"last_used_at":      "最近使用时间",

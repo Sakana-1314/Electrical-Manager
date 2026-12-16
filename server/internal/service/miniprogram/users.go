@@ -37,7 +37,7 @@ func UserRead(s *db.Session, u *User) schema.MiniProgramUserRead {
 		organizationName = org.Name
 	}
 	return schema.MiniProgramUserRead{
-		ID: u.ID, DisplayName: u.DisplayName, DepartmentName: u.DepartmentName,
+		ID: u.ID, DisplayName: u.DisplayName,
 		OrganizationID: u.OrganizationID, OrganizationName: organizationName,
 		WechatOpenid: u.WechatOpenid, Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
 		LastUsedAt: common.UTCPtr(u.LastUsedAt),
@@ -141,8 +141,8 @@ func LoginWithWechat(s *db.Session, code string, appID *string) (*User, string, 
 
 // RegisterUser 对应 register_user：按注册凭证里的 openid 建统一用户档案，
 // 默认权限位 = 高级设置里的默认用户权限（能做什么由权限位决定）。
-// 已存在时按一次登录处理且不覆盖姓名 / 部门。
-func RegisterUser(s *db.Session, appID, openid, displayName, departmentName string) (*User, error) {
+// 所属组织取请求指定的组织节点，未指定时落组织架构的默认组织；已存在时按一次登录处理且不覆盖姓名 / 组织。
+func RegisterUser(s *db.Session, appID, openid, displayName string, organizationID *int64) (*User, error) {
 	if account, err := thirdparty.FindByOpenID(s, thirdparty.ProviderWechatMiniProgram, appID, openid); err != nil {
 		return nil, err
 	} else if account != nil {
@@ -184,15 +184,20 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 	if err != nil {
 		return nil, err
 	}
-	// 新注册用户默认落在组织架构的默认组织（一级组织「游客」）。
-	defaultOrg, err := organization.Default(s)
+	// 所属组织：指定了组织节点就校验并采用，否则落组织架构的默认组织（一级组织「游客」）。
+	var org *model.Organization
+	if organizationID != nil {
+		org, err = organization.Resolve(s, *organizationID)
+	} else {
+		org, err = organization.Default(s)
+	}
 	if err != nil {
 		return nil, err
 	}
 	now := common.UTCNow()
 	user := &User{User: model.User{
 		Username: miniProgramUsername(appID, openid), PasswordHash: "", APITokenHash: "", APITokenEnc: "",
-		DisplayName: displayName, DepartmentName: departmentName, OrganizationID: defaultOrg.ID,
+		DisplayName: displayName, OrganizationID: org.ID,
 		WechatOpenid: &openid, Permissions: int64(defaultPermissions),
 		LastUsedAt: &now, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}}
@@ -202,8 +207,8 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 		}
 		return err
 	}
-	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, organization_id, wechat_openid, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		user.Username, user.PasswordHash, user.APITokenHash, user.APITokenEnc, user.DisplayName, user.DepartmentName,
+	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, organization_id, wechat_openid, permissions, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		user.Username, user.PasswordHash, user.APITokenHash, user.APITokenEnc, user.DisplayName,
 		user.OrganizationID, user.WechatOpenid, user.Permissions, user.LastUsedAt, user.CreatedAt, user.UpdatedAt, user.Version)
 	if err != nil {
 		return nil, conflict(err)
@@ -215,11 +220,12 @@ func RegisterUser(s *db.Session, appID, openid, displayName, departmentName stri
 		return nil, err
 	}
 	if err := events.Publish(s.System(), domain.EventMiniProgramUserBound, "app_user", user.ID, map[string]any{
-		"display_name":    user.DisplayName,
-		"department_name": user.DepartmentName,
-		"app_id":          appID,
-		"permissions":     domain.Permission(user.Permissions).Keys(),
-		"bound_at":        user.CreatedAt.Format(time.DateOnly+"T15:04:05") + "Z",
+		"display_name":      user.DisplayName,
+		"organization_id":   user.OrganizationID,
+		"organization_name": org.Name,
+		"app_id":            appID,
+		"permissions":       domain.Permission(user.Permissions).Keys(),
+		"bound_at":          user.CreatedAt.Format(time.DateOnly+"T15:04:05") + "Z",
 	}); err != nil {
 		return nil, err
 	}

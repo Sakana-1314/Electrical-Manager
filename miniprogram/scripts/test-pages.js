@@ -1116,6 +1116,66 @@ async function run() {
   assert(!storage.get('bindRedirect'), 'launch at home must not store a redirect');
   delete global.wx.getLaunchOptionsSync;
 
+  // ===== 绑定页：所属组织来自组织架构（默认组织预选，提交 organization_id） =====
+  const originalAuthPromise = appGlobalData.authPromise;
+  const originalResponses = global.__responses;
+  appGlobalData.authPromise = Promise.resolve({
+    requires_profile: true,
+    registration_disabled: false,
+    user: null,
+  });
+  storage.set('miniProgramRegistrationToken', 'registration-token');
+  global.__responses = {
+    '/mini-program/organizations': [
+      { id: 1, name: '波马拉火法事业部', level: 1, is_default: false },
+      { id: 2, name: '检修维护部', parent_id: 1, level: 2, is_default: false },
+      { id: 3, name: '游客', level: 1, is_default: true },
+    ],
+    '/mini-program/profile': {
+      access_token: 'token-after-bind',
+      user: {
+        id: 8,
+        display_name: '绑定用户',
+        organization_id: 2,
+        organization_name: '检修维护部',
+      },
+      requires_profile: false,
+    },
+  };
+  const bindOrgPage = loadPage('pages/bind/bind.js');
+  void bindOrgPage.onLoad({});
+  await waitFor(() => bindOrgPage.data.organizations.length > 0, 'bind organizations loaded');
+  assert(bindOrgPage.data.organizationId === 3, 'bind must preselect default organization');
+  assert(bindOrgPage.data.organizationLabel === '游客', 'bind must show default organization label');
+  const orgRequest = requests.filter((item) => item.url === '/mini-program/organizations').pop();
+  assert(
+    orgRequest && orgRequest.token === 'registration-token',
+    'bind must request organizations with registration token',
+  );
+  bindOrgPage.onNameChange({ detail: { value: ' 绑定用户 ' } });
+  bindOrgPage.onOrganizationPickerConfirm({ detail: { value: [2] } });
+  assert(
+    bindOrgPage.data.organizationId === 2 && bindOrgPage.data.organizationLabel === '检修维护部',
+    'bind organization picker must update selection',
+  );
+  await bindOrgPage.submitProfile();
+  const profileRequest = requests.filter((item) => item.url === '/mini-program/profile').pop();
+  assert(profileRequest && profileRequest.data.display_name === '绑定用户', 'bind must trim display name');
+  assert(profileRequest.data.organization_id === 2, 'bind must submit selected organization id');
+  assert(
+    !Object.prototype.hasOwnProperty.call(profileRequest.data, 'department_name'),
+    'bind must not submit department_name',
+  );
+  assert(
+    storage.get('miniProgramAccessToken') === 'token-after-bind',
+    'bind must store issued access token',
+  );
+  appGlobalData.authPromise = originalAuthPromise;
+  global.__responses = originalResponses;
+  storage.delete('miniProgramRegistrationToken');
+  storage.delete('miniProgramAccessToken');
+  storage.delete('miniProgramUser');
+
   // ===== 网页扫码登录确认页 =====
   const webLogin = await mountPage('pages/web-login/web-login.js', {
     scene: '0198f3a72c0070008000000000000001',

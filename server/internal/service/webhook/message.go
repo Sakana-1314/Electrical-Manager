@@ -225,7 +225,7 @@ func messageText(payload map[string]any) (string, string) {
 		}
 		details = []string{
 			"姓名：" + getOr(data, "display_name"),
-			"部门：" + getOr(data, "department_name"),
+			"所属组织：" + getOr(data, "organization_name"),
 			"账号状态：" + status,
 			"绑定时间：" + getOr(data, "bound_at"),
 		}

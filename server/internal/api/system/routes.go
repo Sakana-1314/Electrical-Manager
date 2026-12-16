@@ -125,7 +125,10 @@ func login(c *web.Ctx) error {
 	if err := auth.MarkLastUsed(c.DB, u); err != nil {
 		return err
 	}
-	read := schema.NewUserRead(u)
+	read, err := dictionary.UserRead(c.DB, u)
+	if err != nil {
+		return err
+	}
 	return c.OK(schema.LoginResponse{
 		AccessToken:  security.CreateAccessToken(u.ID),
 		RefreshToken: security.CreateRefreshToken(u.ID, u.Version),

@@ -81,7 +81,6 @@ async def _seed() -> None:
                     username=username,
                     password_hash=_password_hash,
                     display_name=display_name,
-                    department_name="华星检修维护部电气车间",
                     organization_id=DEFAULT_ORGANIZATION_ID,
                     permissions=SEED_USER_PERMISSIONS[username],
                 )

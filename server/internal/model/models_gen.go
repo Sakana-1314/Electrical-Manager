@@ -617,7 +617,6 @@ type User struct {
 	APITokenHash   string     `db:"api_token_hash" json:"api_token_hash"`
 	APITokenEnc    string     `db:"api_token_enc" json:"api_token_enc"`
 	DisplayName    string     `db:"display_name" json:"display_name"`
-	DepartmentName string     `db:"department_name" json:"department_name"`
 	OrganizationID int64      `db:"organization_id" json:"organization_id"`
 	WechatOpenid   *string    `db:"wechat_openid" json:"wechat_openid"`
 	Permissions    int64      `db:"permissions" json:"permissions"`
@@ -628,7 +627,7 @@ type User struct {
 }
 
 const TableUser = "app_user"
-const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "department_name", "organization_id", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
+const ColsUser = `"id", "username", "password_hash", "api_token_hash", "api_token_enc", "display_name", "organization_id", "wechat_openid", "permissions", "last_used_at", "created_at", "updated_at", "version"`
 
 // ThirdPartyAccount ↔ 表 `third_party_account`。一个用户可绑定多个三方账号；
 // provider + app_id + openid 唯一，登录按账号反查 user_id。

@@ -19,7 +19,6 @@ import (
 type MiniProgramUserRead struct {
 	ID               int64          `json:"id"`
 	DisplayName      string         `json:"display_name"`
-	DepartmentName   string         `json:"department_name"`
 	OrganizationID   int64          `json:"organization_id"`
 	OrganizationName string         `json:"organization_name"`
 	WechatOpenid     *string        `json:"wechat_openid"`
@@ -53,10 +52,10 @@ type MiniProgramWechatLoginRequest struct {
 	AppID *string `json:"app_id" v:"min=1,max=64"`
 }
 
-// MiniProgramProfileUpdate 是首次绑定时补充的个人信息。
+// MiniProgramProfileUpdate 是首次绑定时补充的个人信息：所属组织来自组织架构，未指定时落默认组织。
 type MiniProgramProfileUpdate struct {
 	DisplayName    string `json:"display_name" v:"required,min=1,max=64"`
-	DepartmentName string `json:"department_name" v:"required,min=1,max=128"`
+	OrganizationID *int64 `json:"organization_id" v:"gt=0"`
 }
 
 // ---------------- 二级库（扫码 / 库存 / 出库） ----------------

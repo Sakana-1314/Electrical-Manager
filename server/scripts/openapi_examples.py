@@ -485,7 +485,8 @@ _MEMOS: list[dict[str, Any]] = [
 _MINI_PROGRAM_USERS: list[dict[str, Any]] = [
     {
         "display_name": "孙浩宇",
-        "department_name": _DEMAND_DEPARTMENT,
+        "organization_id": 2,
+        "organization_name": "检修维护部",
         "enabled": True,
         "identities": [
             ("wx9d2f1c8a5b3e4701", "oHXNI-9f3c1d2a8b7e4f5c", "2026-08-14T10:20:00+08:00"),
@@ -498,7 +499,8 @@ _MINI_PROGRAM_USERS: list[dict[str, Any]] = [
     },
     {
         "display_name": "李建军",
-        "department_name": _DEMAND_DEPARTMENT,
+        "organization_id": 2,
+        "organization_name": "检修维护部",
         "enabled": True,
         "identities": [("wx9d2f1c8a5b3e4701", "oHXNI-2c4d6e8f0a1b3c5d", "2026-08-14T10:26:00+08:00")],
         "created_at": "2026-08-14T10:26:00+08:00",
@@ -508,7 +510,8 @@ _MINI_PROGRAM_USERS: list[dict[str, Any]] = [
     },
     {
         "display_name": "王海涛",
-        "department_name": _DEMAND_DEPARTMENT,
+        "organization_id": 2,
+        "organization_name": "检修维护部",
         "enabled": False,
         "identities": [("wx9d2f1c8a5b3e4701", "oHXNI-3e5f7a9b1c2d4e6f", "2026-08-15T08:12:00+08:00")],
         "created_at": "2026-08-15T08:12:00+08:00",
@@ -979,7 +982,8 @@ def _mini_program_users() -> list[dict[str, Any]]:
         {
             "id": index,
             "display_name": item["display_name"],
-            "department_name": item["department_name"],
+            "organization_id": item["organization_id"],
+            "organization_name": item["organization_name"],
             "enabled": item["enabled"],
             "identities": [
                 {
@@ -1150,14 +1154,13 @@ def _build_schema_examples() -> dict[str, Any]:
         "MiniProgramIdentityRead": mini["identities"][0],
         "MiniProgramUserUpdate": {
             "display_name": mini["display_name"],
-            "department_name": mini["department_name"],
             "enabled": True,
             "version": mini["version"],
         },
         "MiniProgramUserMergeRequest": {"source_user_id": 3, "source_version": 2, "target_version": 2},
         "MiniProgramProfileUpdate": {
             "display_name": mini["display_name"],
-            "department_name": mini["department_name"],
+            "organization_id": mini["organization_id"],
         },
         "MiniProgramWechatLoginRequest": {"code": "0a3Fk2ll2xQnkg4YzQml2aGkQp3Fk2lJ", "app_id": _MINI_PROGRAM_APP_IDS[0]},
         "MiniProgramLoginResponse": {

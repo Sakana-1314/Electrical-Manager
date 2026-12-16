@@ -5,7 +5,7 @@ from uuid import UUID
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import auth_headers, project_session
+from tests.conftest import DEFAULT_ORGANIZATION_ID, auth_headers, project_session
 from tests.testkit.accounts import create_mini_program_user
 from tests.testkit.security import create_access_token
 
@@ -122,6 +122,9 @@ async def test_login_returns_timestamps_and_refreshes_last_used_at(client: Async
     user = login.json()["user"]
     assert user["created_at"]
     assert user["last_used_at"] is not None
+    assert user["organization_id"] == DEFAULT_ORGANIZATION_ID
+    assert user["organization_name"] == "检修维护部"
+    assert "department_name" not in user
 
     me = await client.get(
         "/api/v1/auth/me",

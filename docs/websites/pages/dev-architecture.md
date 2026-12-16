@@ -652,7 +652,7 @@ sequenceDiagram
 | `auth.SystemAdmin` | `RequirePermission(PermSystemAdmin)` | 系统配置、用户、文件治理；没有独立「超级管理员角色」 |
 | 图片上传 | `auth.FileWriter`（任一业务写权限位） | 图片上传与上传前查重 |
 | `auth.MiniProgramUser` | 依赖 | 小程序用户；同时落定项目上下文（带 `?project_id=` 按项目校验，缺省用默认项目） |
-| `auth.MiniProgramRegistration` | 依赖 | 校验注册凭证，`auth.Registration(c)` 返回 `(app_id, openid)`，供注册 / 绑定用 |
+| `auth.MiniProgramRegistration` | 依赖 | 校验注册凭证，`auth.Registration(c)` 返回 `(app_id, openid)`，供注册 / 绑定（绑定页读取组织列表与提交个人信息）用 |
 | `auth.RequireProject` | 依赖 | 校验 `?project_id=` 并设为本请求会话的项目上下文（旧 `X-Project-Id` 头仅兼容兜底，见「项目隔离与数据库」） |
 | `auth.SystemScope` | 依赖 | 把整个请求切到系统（跨项目）上下文，用于全局附件池接口 |
 | `c.DB` | `*db.Session` | 请求级会话，由 `web.H` 创建 |
@@ -1254,10 +1254,10 @@ sequenceDiagram
         API-->>App: access_token + 用户档案（每次刷新最近使用时间）
     else 未绑定
         API-->>App: registration_token（10 分钟有效）+ requires_profile
-        App->>U: 跳「绑定」页并提示提交姓名
-        U->>App: 提交姓名
-        App->>API: 用 registration_token 完成注册绑定
-        API->>DB: 新建用户档案与 OpenID 映射
+        App->>U: 跳「绑定」页并提示提交姓名、选择所属组织
+        U->>App: 选择所属组织（默认预选默认组织）并提交姓名
+        App->>API: 用 registration_token 读取组织列表（/mini-program/organizations），再完成注册绑定
+        API->>DB: 新建用户档案与 OpenID 映射（organization_id 未指定时落默认组织）
         API-->>App: access_token，回到原页面
     else 注册已关闭
         API-->>App: MINI_PROGRAM_REGISTRATION_DISABLED
@@ -1265,7 +1265,7 @@ sequenceDiagram
     end
 ```
 
-微信 openid 与姓名的绑定关系只在用户提交姓名后建立；同一人的网页账号与微信账号可由管理员合并，合并后权限与 openid 归到同一账号。
+微信 openid 与姓名的绑定关系只在用户提交姓名与所属组织后建立；同一人的网页账号与微信账号可由管理员合并，合并后权限与 openid 归到同一账号。
 
 ### 扫一扫（物资码与网页登录码）
 

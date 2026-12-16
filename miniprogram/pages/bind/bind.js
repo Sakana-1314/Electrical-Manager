@@ -8,7 +8,12 @@ const Toast = toastModule.default || toastModule;
 Page({
   data: {
     displayName: '',
-    departmentName: '华星检修维护部电气车间',
+    organizations: [],
+    organizationOptions: [],
+    organizationPickerVisible: false,
+    organizationPickerValue: [],
+    organizationId: 0,
+    organizationLabel: '',
     loading: false,
     buttonLabel: 'enterHome',
     i18n: getMessages(),
@@ -33,10 +38,39 @@ Page({
       }
       if (!session.requires_profile) {
         wx.reLaunch({ url: '/pages/home/home' });
+        return;
       }
+      await this.loadOrganizations();
     } catch (error) {
       this.showError(error);
     }
+  },
+
+  /** 拉取组织架构（注册凭证可读）：默认选中组织架构里的默认组织，用户可改选。 */
+  async loadOrganizations() {
+    let organizations = [];
+    try {
+      const result = await request({
+        url: '/mini-program/organizations',
+        token: wx.getStorageSync('miniProgramRegistrationToken'),
+      });
+      organizations = Array.isArray(result) ? result : [];
+    } catch (_error) {
+      // 组织列表加载失败不阻塞绑定：留空提交时后端会落到默认组织。
+      organizations = [];
+    }
+    organizations = organizations.filter((item) => item && item.id);
+    const defaultOrganization = organizations.find((item) => item.is_default);
+    this.setData({
+      organizations,
+      organizationOptions: organizations.map((item) => ({
+        label: `${'　'.repeat(Math.max(0, Number(item.level || 1) - 1))}${item.name}`,
+        value: item.id,
+      })),
+      organizationId: defaultOrganization ? defaultOrganization.id : 0,
+      organizationLabel: defaultOrganization ? defaultOrganization.name : '',
+      organizationPickerValue: defaultOrganization ? [defaultOrganization.id] : [],
+    });
   },
 
   /** 从小程序启动参数恢复目的页面：首页 / 绑定页自身不算目的地，其余 /pages/ 路径带回 query。 */
@@ -80,30 +114,62 @@ Page({
     this.setData({ displayName: event.detail.value });
   },
 
-  onDepartmentChange(event) {
-    this.setData({ departmentName: event.detail.value });
+  openOrganizationPicker() {
+    if (!this.data.organizationOptions.length) {
+      Toast({
+        context: this,
+        selector: '#profile-toast',
+        message: t('organizationRequired'),
+        theme: 'warning',
+        direction: 'column',
+      });
+      return;
+    }
+    this.setData({ organizationPickerVisible: true });
+  },
+
+  closeOrganizationPicker() {
+    this.setData({ organizationPickerVisible: false });
+  },
+
+  /** 点遮罩或自动收起也会走 visible-change，必须同步回 data，否则下次点开不再弹出。 */
+  onOrganizationPickerVisibleChange(event) {
+    this.setData({ organizationPickerVisible: event.detail.visible });
+  },
+
+  onOrganizationPickerConfirm(event) {
+    const [organizationId] = event.detail.value || [];
+    const targetId = Number(organizationId || 0);
+    const organization = (this.data.organizations || []).find((item) => item.id === targetId);
+    this.setData({
+      organizationPickerVisible: false,
+      organizationId: organization ? organization.id : 0,
+      organizationLabel: organization ? organization.name : '',
+      organizationPickerValue: organization ? [organization.id] : [],
+    });
   },
 
   async submitProfile() {
     const displayName = this.data.displayName.trim();
-    const departmentName = this.data.departmentName.trim();
     if (!displayName) {
       this.showError(new Error(t('nameRequired')));
       return;
     }
-    if (!departmentName) {
-      this.showError(new Error(t('departmentRequired')));
+    // 组织列表加载失败时允许留空提交，由后端落到默认组织。
+    if (!this.data.organizationId && this.data.organizationOptions.length) {
+      this.showError(new Error(t('organizationRequired')));
       return;
     }
     this.setData({ loading: true });
     try {
+      const payload = { display_name: displayName };
+      if (this.data.organizationId) {
+        payload.organization_id = this.data.organizationId;
+      }
       const session = await request({
         url: '/mini-program/profile',
         method: 'POST',
-        data: {
-          display_name: displayName,
-          department_name: departmentName,
-        },
+        data: payload,
         token: wx.getStorageSync('miniProgramRegistrationToken'),
       });
       storeSession(session);

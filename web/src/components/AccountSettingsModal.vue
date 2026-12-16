@@ -115,7 +115,7 @@ watch(
           <span class="account-name">{{ user?.display_name || user?.username || '—' }}</span>
           <span class="account-meta">
             @{{ user?.username || '—' }}
-            <template v-if="user?.department_name"> · {{ user.department_name }}</template>
+            <template v-if="user?.organization_name"> · {{ user.organization_name }}</template>
           </span>
           <span class="account-hint">个人资料由管理员维护，这里只能修改密码。</span>
         </div>
