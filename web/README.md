@@ -21,14 +21,14 @@ npm run dev
 | Apifox Mock | Mock 环境的完整地址（含 `/api/v1`） | 直连 Mock，不经过代理 |
 | 线上后端 | `https://api.example.com` | 只填域名时自动补 `/api/v1` |
 
-生产环境由 CI/CD 在 `npm run build` 前注入：
+生产环境由 CI/CD 在 `npm run build` 前注入（`VITE_API_BASE_URLS` 优先，旧的单地址变量 `VITE_API_BASE_URL` 仍兼容）：
 
 ```dotenv
 # 单后端或逗号分隔的多后端线路
 VITE_API_BASE_URLS=https://api.example.com
 ```
 
-`VITE_API_BASE_URLS` 只填写服务器域名时会自动补全接口路径。图片直接走当前后端线路的 `/api/v1/files/images`。配置多条线路时，网页首次进入并发探测并选延迟更低的一条，会话内保持；请求遇到网络类错误自动切到下一条，左下角用户菜单的「线路」子菜单也可手动切换。完整的前后端分离、跨域、CDN 与双线路配置见 [部署指南](../docs/websites/pages/guide.md#前后端分离部署)。
+`VITE_API_BASE_URLS` 只填写服务器域名时会自动补全接口路径（未设置 `VITE_API_BASE_URLS` 时读取旧的 `VITE_API_BASE_URL`）。图片直接走当前后端线路的 `/api/v1/files/images`。配置多条线路时，网页首次进入并发探测并选延迟更低的一条，会话内保持；请求遇到网络类错误自动切到下一条，左下角用户菜单的「线路」子菜单也可手动切换。完整的前后端分离、跨域、CDN 与双线路配置见 [部署指南](../docs/websites/pages/guide.md#前后端分离部署)。
 
 运行 `npm run generate:api` 可依据 `../docs/openapi.yaml` 更新 `src/api/generated.ts`；页面和组件没有另建 DTO。
 

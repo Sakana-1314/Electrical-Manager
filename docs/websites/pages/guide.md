@@ -84,6 +84,7 @@ docker compose up -d
 | 变量 | 必填 | 示例 | 说明 |
 | --- | --- | --- | --- |
 | `VITE_API_BASE_URLS` | 否 | `https://api.example.com` 或 `https://api-a.example.com,https://api-b.example.com` | 后端线路，英文逗号分隔，缺省 `/api/v1`；只填域名会自动补 `/api/v1`，也可填完整 API 根地址；配置多条时首次进入并发探测并选延迟更低的一条，见[双后端线路](#双后端线路) |
+| `VITE_API_BASE_URL` | 否 | `https://api.example.com` | 单后端地址（兼容旧构建配置），未设置 `VITE_API_BASE_URLS` 时生效 |
 | `VITE_API_PROXY` | 否 | `http://localhost:8000` | 仅 `npm run dev` 的本地代理 |
 | `VITE_BASE_PATH` | 否 | `/Electrical-Manager/demo/` | 部署到子路径时用，默认 `/` |
 

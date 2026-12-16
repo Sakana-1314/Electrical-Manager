@@ -181,7 +181,7 @@ web/src/
   实例上的 `baseURL` 只是初始值，每条请求由请求拦截器按当前选中的线路覆盖，换线路无需重建实例。
 | 导出 | 来源 | 缺省行为 |
 | --- | --- | --- |
-| `apiBaseUrls` | `VITE_API_BASE_URLS` | 逗号分隔的线路列表；未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
+| `apiBaseUrls` | `VITE_API_BASE_URLS` / `VITE_API_BASE_URL` | 逗号分隔的线路列表；未配置 `VITE_API_BASE_URLS` 时兼容旧的单地址变量 `VITE_API_BASE_URL`；都未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
 | `buildTime` | 构建期注入的 `__BUILD_TIME__` | — |
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
@@ -215,7 +215,7 @@ web/src/
 
 #### 双后端线路（`web/src/api/backend.ts`）
 
-`VITE_API_BASE_URLS` 用英文逗号配置一条或多条后端地址（缺省 `/api/v1`）。行为：
+`VITE_API_BASE_URLS` 用英文逗号配置一条或多条后端地址（缺省 `/api/v1`；未设置时兼容旧的单地址变量 `VITE_API_BASE_URL`）。行为：
 
 | 项 | 规则 |
 | --- | --- |
@@ -420,6 +420,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 | 变量 | 说明 |
 | --- | --- |
 | `VITE_API_BASE_URLS` | 后端线路，英文逗号分隔，缺省 `/api/v1`；只填域名时自动补 `/api/v1`；配置多条时启动时探测选延迟最低的一条 |
+| `VITE_API_BASE_URL` | 兼容旧的单地址后端变量；未设置 `VITE_API_BASE_URLS` 时生效 |
 | `VITE_API_PROXY` | **仅供 `npm run dev` 的 Vite 代理目标**，生产构建不读取 |
 | `VITE_BASE_PATH` | 子路径部署前缀（如 `/Electrical-Manager/demo/`），写进 Vite `base`；缺省 `/` 与既有部署一致（演示构建见 `web/.env.demo`） |
 这些值在**构建阶段**被写入静态产物，部署后改环境变量无效，需重新构建（详见 [前后端分离部署](/guide#前后端分离部署)）。
@@ -427,7 +428,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 | 项 | 内容 |
 | --- | --- |
 | 构建变量与跨域/CDN | 见 [前后端分离部署](/guide#前后端分离部署) |
-| `web/Dockerfile` | 两阶段：`node:22-alpine` 执行 `npm ci` + `npm run build`（`ARG VITE_API_BASE_URLS` 经 `ENV` 注入），再用 `nginx:1.27-alpine` 托管 `/app/dist`；`EXPOSE 80`，健康检查 `wget -q --spider http://127.0.0.1/` |
+| `web/Dockerfile` | 两阶段：`node:22-alpine` 执行 `npm ci` + `npm run build`（`ARG VITE_API_BASE_URL` 与 `ARG VITE_API_BASE_URLS` 经 `ENV` 注入，后者优先），再用 `nginx:1.27-alpine` 托管 `/app/dist`；`EXPOSE 80`，健康检查 `wget -q --spider http://127.0.0.1/` |
 | `web/nginx.conf` | `location /api/` 反代到 `http://backend:8000`（带 `X-Real-IP`/`X-Forwarded-*`，`proxy_read_timeout 60s`）；`location /` 用 `try_files $uri $uri/ /index.html` 支持 history 路由；静态资源（js/css/图片/字体）7 天 `immutable` 缓存；`client_max_body_size 50m` |
 | `web/edgeone.json` | 静态托管的输出目录 `dist` 与 `/yangrucheng-assets/*`、`*.png`、`*.jpg` 的 14 天缓存头 |
 
