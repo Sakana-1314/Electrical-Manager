@@ -130,13 +130,13 @@ func organizationNameMap(s *db.Session, ids []int64) (map[int64]string, error) {
 	return out, nil
 }
 
-// ListUsers 对应 list_users：关键字匹配用户名 / 姓名 / 部门（含小程序来源用户），
+// ListUsers 对应 list_users：关键字匹配用户名 / 姓名 / 所属组织名称（含小程序来源用户），
 // organizationID 非空时按组织归属过滤，按 id 分页。
 func ListUsers(s *db.Session, keyword *string, organizationID *int64, page, pageSize int64) ([]UserWithToken, int64, error) {
 	w := common.Where{}
 	if keyword != nil && *keyword != "" {
 		like := "%" + common.LikeEscape(*keyword) + "%"
-		w.Add("(username LIKE ? ESCAPE '/' OR display_name LIKE ? ESCAPE '/' OR department_name LIKE ? ESCAPE '/')", like, like, like)
+		w.Add("(username LIKE ? ESCAPE '/' OR display_name LIKE ? ESCAPE '/' OR organization_id IN (SELECT id FROM organization WHERE name LIKE ? ESCAPE '/'))", like, like, like)
 	}
 	if organizationID != nil && *organizationID > 0 {
 		w.Add("organization_id = ?", *organizationID)
@@ -209,12 +209,12 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 	now := common.UTCNow()
 	u := &UserWithToken{User: model.User{
 		Username: data.Username, PasswordHash: security.HashPassword(data.Password), DisplayName: data.DisplayName,
-		DepartmentName: data.DepartmentName, OrganizationID: org.ID, Permissions: int64(bits),
+		OrganizationID: org.ID, Permissions: int64(bits),
 		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}, OrganizationName: org.Name}
 	issueAPIToken(u)
-	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, department_name, organization_id, permissions, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		u.Username, u.PasswordHash, u.APITokenHash, u.APITokenEnc, u.DisplayName, u.DepartmentName,
+	id, err := s.Insert("INSERT INTO app_user (username, password_hash, api_token_hash, api_token_enc, display_name, organization_id, permissions, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		u.Username, u.PasswordHash, u.APITokenHash, u.APITokenEnc, u.DisplayName,
 		u.OrganizationID, u.Permissions, u.CreatedAt, u.UpdatedAt, u.Version)
 	if err != nil {
 		if db.IsIntegrity(err) {
@@ -225,7 +225,7 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 	u.ID = id
 	if err := events.Publish(s, domain.EventUserCreated, "app_user", id, map[string]any{
 		"id": id, "username": u.Username, "display_name": u.DisplayName,
-		"department_name": u.DepartmentName, "organization_id": u.OrganizationID,
+		"organization_id": u.OrganizationID, "organization_name": u.OrganizationName,
 		"permissions": domain.Permission(u.Permissions).Keys(),
 	}); err != nil {
 		return nil, err
@@ -277,9 +277,6 @@ func UpdateUser(s *db.Session, id int64, data schema.UserUpdate) (*UserWithToken
 	if data.DisplayName != nil {
 		u.DisplayName = *data.DisplayName
 	}
-	if data.DepartmentName != nil {
-		u.DepartmentName = *data.DepartmentName
-	}
 	if data.OrganizationID != nil {
 		org, err := organization.Resolve(s, *data.OrganizationID)
 		if err != nil {
@@ -300,8 +297,8 @@ func UpdateUser(s *db.Session, id int64, data schema.UserUpdate) (*UserWithToken
 	}
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE app_user SET username = ?, display_name = ?, department_name = ?, organization_id = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
-		u.Username, u.DisplayName, u.DepartmentName, u.OrganizationID, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID)
+	_, err = s.Exec("UPDATE app_user SET username = ?, display_name = ?, organization_id = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
+		u.Username, u.DisplayName, u.OrganizationID, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateUsername()

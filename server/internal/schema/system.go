@@ -8,7 +8,7 @@ import (
 
 // ---------------- 用户 / 认证 ----------------
 
-// UserMergeRequest 把 source 账号并入路径里的 target 账号：目标保留姓名 / 部门，
+// UserMergeRequest 把 source 账号并入路径里的 target 账号：目标保留姓名 / 组织，
 // 来源账号的微信身份随迁、权限位按位或取并集，来源账号随后删除。
 type UserMergeRequest struct {
 	SourceUserID  int64 `json:"source_user_id" v:"required,gt=0"`
@@ -27,7 +27,6 @@ type UserRead struct {
 	ID               int64    `json:"id"`
 	Username         string   `json:"username"`
 	DisplayName      string   `json:"display_name"`
-	DepartmentName   string   `json:"department_name"`
 	OrganizationID   int64    `json:"organization_id"`
 	OrganizationName string   `json:"organization_name"`
 	Permissions      []string `json:"permissions"`
@@ -44,7 +43,7 @@ func NewUserRead(u *model.User) UserRead {
 	if u.LastUsedAt != nil {
 		lastUsed = ptr(jtype.NewUTC(*u.LastUsedAt))
 	}
-	return UserRead{ID: u.ID, Username: u.Username, DisplayName: u.DisplayName, DepartmentName: u.DepartmentName,
+	return UserRead{ID: u.ID, Username: u.Username, DisplayName: u.DisplayName,
 		OrganizationID: u.OrganizationID, Permissions: domain.Permission(u.Permissions).Normalize().Keys(),
 		WechatOpenid: u.WechatOpenid, CreatedAt: jtype.NewUTC(u.CreatedAt), LastUsedAt: lastUsed, Version: u.Version}
 }
@@ -82,7 +81,6 @@ type UserCreate struct {
 	Username       string    `json:"username" v:"required,min=3,max=64"`
 	Password       string    `json:"password" v:"required,min=6,max=128"`
 	DisplayName    string    `json:"display_name" v:"required,min=1,max=128"`
-	DepartmentName string    `json:"department_name" v:"max=128"`
 	OrganizationID *int64    `json:"organization_id"`
 	Permissions    *[]string `json:"permissions"`
 }
@@ -90,7 +88,6 @@ type UserCreate struct {
 type UserUpdate struct {
 	Username       *string   `json:"username" v:"min=3,max=64"`
 	DisplayName    *string   `json:"display_name" v:"min=1,max=128"`
-	DepartmentName *string   `json:"department_name" v:"max=128"`
 	OrganizationID *int64    `json:"organization_id"`
 	Password       *string   `json:"password" v:"min=6,max=128"`
 	Permissions    *[]string `json:"permissions"`

@@ -120,7 +120,6 @@ const mcpUrl = computed(() =>
 const form = reactive({
   username: '',
   display_name: '',
-  department_name: '',
   organization_id: null as number | null,
   permissions: [] as string[],
   password: '',
@@ -134,7 +133,6 @@ const {
 } = useFormDiff(() => ({
   username: form.username,
   display_name: form.display_name,
-  department_name: form.department_name,
   organization_id: form.organization_id,
   permissions: [...form.permissions],
   password: form.password,
@@ -181,13 +179,6 @@ const columns = preventTableColumnCompression<ManagedUser>([
     width: 170,
     ellipsis: { tooltip: true },
     render: (r) => r.organization_name || '—',
-  },
-  {
-    title: '部门',
-    key: 'department_name',
-    width: 160,
-    ellipsis: { tooltip: true },
-    render: (r) => r.department_name || '—',
   },
   {
     title: '最近登录',
@@ -245,7 +236,6 @@ function open(row?: ManagedUser): void {
       ? {
           username: row.username,
           display_name: row.display_name,
-          department_name: row.department_name,
           organization_id: row.organization_id ?? null,
           permissions: [...(row.permissions ?? [])],
           password: '',
@@ -254,7 +244,6 @@ function open(row?: ManagedUser): void {
       : {
           username: '',
           display_name: '',
-          department_name: '',
           organization_id: defaultOrganizationId,
           permissions: [...defaultPermissions.value],
           password: '',
@@ -273,7 +262,6 @@ async function save() {
     const payload = {
       username: form.username,
       display_name: form.display_name,
-      department_name: form.department_name,
       ...(form.organization_id !== null ? { organization_id: form.organization_id } : {}),
       permissions: form.permissions,
       ...(form.password ? { password: form.password } : {}),
@@ -460,9 +448,7 @@ function remove(row: ManagedUser) {
             filterable
             clearable
             placeholder="留空时落默认组织"
-            :options="organizationOptions" /></n-form-item
-        ><n-form-item label="部门单位（自由文本）"
-          ><n-input v-model:value="form.department_name" placeholder="可留空"
+            :options="organizationOptions"
         /></n-form-item>
         <n-form-item v-if="!editing" label="初始密码" required
           ><n-input v-model:value="form.password" type="password" show-password-on="click"
@@ -563,7 +549,7 @@ function remove(row: ManagedUser) {
       title="合并账号"
       style="width: min(560px, calc(100vw - 32px))"
       ><n-form label-placement="top" size="small" :show-feedback="false"
-        ><n-form-item label="目标账号（保留姓名与部门）">
+        ><n-form-item label="目标账号（保留姓名与组织）">
           <div class="merge-target">
             <div class="merge-target-name">
               {{ editing?.display_name }}（{{ editing?.username }}）

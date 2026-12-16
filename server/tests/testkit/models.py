@@ -90,7 +90,6 @@ class User(AuditColumns, Base):
     )
     api_token_enc: Mapped[str] = mapped_column(String(512), server_default="")
     display_name: Mapped[str] = mapped_column(String(128))
-    department_name: Mapped[str] = mapped_column(String(128), server_default="")
     organization_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("organization.id"))
     wechat_openid: Mapped[str | None] = mapped_column(String(128))
     permissions: Mapped[int] = mapped_column(BigInteger, server_default="0")

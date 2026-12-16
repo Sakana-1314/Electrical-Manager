@@ -16,6 +16,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/huaxing"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importjob"
 	svc "github.com/Sakana-1314/Electrical-Manager/server/internal/service/miniprogram"
+	orgsvc "github.com/Sakana-1314/Electrical-Manager/server/internal/service/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/project"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
@@ -30,6 +31,8 @@ func Register(r *web.Router) {
 	g.GET("/me", me, user)
 	g.POST("/qr-login/confirm", confirmQrLogin, user)
 	g.GET("/projects", projects, user)
+	// 绑定页在补充个人信息前（只有注册凭证）需要选择所属组织：复用组织架构读取逻辑，仅鉴权不同。
+	g.GET("/organizations", organizations, auth.MiniProgramRegistration)
 	g.POST("/profile", createProfile, auth.MiniProgramRegistration)
 	g.GET("/materials/{material_uuid}", scanMaterial, user, readPerm(domain.PermWarehouseRead))
 	// 二级库管理（物资档案）：列表按读权限，增删改按写权限，与管理端 /stock-materials 同一套服务逻辑。
@@ -164,6 +167,14 @@ func projects(c *web.Ctx) error {
 	return c.OK(out)
 }
 
+func organizations(c *web.Ctx) error {
+	out, err := orgsvc.ListRead(c.DB)
+	if err != nil {
+		return err
+	}
+	return c.OK(out)
+}
+
 func createProfile(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.MiniProgramProfileUpdate
@@ -172,7 +183,7 @@ func createProfile(c *web.Ctx) error {
 		return err
 	}
 	appID, openid := auth.Registration(c)
-	u, err := svc.RegisterUser(c.DB, appID, openid, data.DisplayName, data.DepartmentName)
+	u, err := svc.RegisterUser(c.DB, appID, openid, data.DisplayName, data.OrganizationID)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/dictionary"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/userscriptauth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
@@ -73,7 +74,10 @@ func pollUserScriptAuthSession(c *web.Ctx) error {
 	}
 	access := security.CreateAccessToken(u.ID)
 	refresh := security.CreateRefreshToken(u.ID, u.Version)
-	read := schema.NewUserRead(u)
+	read, err := dictionary.UserRead(c.DB, u)
+	if err != nil {
+		return err
+	}
 	return c.OK(schema.UserScriptAuthSessionPollRead{
 		Status:       string(userscriptauth.StatusConfirmed),
 		AccessToken:  &access,

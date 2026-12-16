@@ -13,7 +13,6 @@
     <view class="detail-hero profile-hero">
       <view class="profile-avatar"><t-icon name="user" size="48rpx" /></view>
       <view class="profile-name">{{user.display_name}}</view>
-      <view wx:if="{{user.department_name}}" class="profile-department">{{user.department_name}}</view>
     </view>
 
     <!-- 账号信息：字段值可长按复制（与详情页同一约定）。 -->

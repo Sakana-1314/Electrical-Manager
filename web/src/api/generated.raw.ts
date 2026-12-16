@@ -885,6 +885,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mini-program/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 组织列表
+         * @description 绑定页补充个人信息前（注册凭证）读取组织架构树，用于选择所属组织；复用 /organizations 的读取逻辑。
+         */
+        get: operations["mini_program_organizations_api_v1_mini_program_organizations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/mini-program/profile": {
         parameters: {
             query?: never;
@@ -4582,7 +4602,6 @@ export interface components {
          *         "created_at": "2026-08-14T10:20:00+08:00",
          *         "last_used_at": "2026-09-13T09:12:00+08:00",
          *         "version": 1,
-         *         "department_name": "华星检修维护部电气车间",
          *         "permissions": [
          *           "system:admin",
          *           "warehouse:read",
@@ -5023,7 +5042,6 @@ export interface components {
          *       "user": {
          *         "id": 1,
          *         "display_name": "孙浩宇",
-         *         "department_name": "检修维护部电气自动化车间",
          *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *         "created_at": "2026-08-14T10:20:00+08:00",
          *         "updated_at": "2026-09-02T09:35:00+08:00",
@@ -5543,14 +5561,17 @@ export interface components {
          * MiniProgramProfileUpdate
          * @example {
          *       "display_name": "孙浩宇",
-         *       "department_name": "检修维护部电气自动化车间"
+         *       "organization_id": 2
          *     }
          */
         MiniProgramProfileUpdate: {
             /** Display Name */
             display_name: string;
-            /** Department Name */
-            department_name: string;
+            /**
+             * Organization Id
+             * @description 所属组织（组织架构节点 id）；不传时落默认组织
+             */
+            organization_id?: number | null;
         };
         /**
          * MiniProgramPurchasePlanDetailRead
@@ -6059,7 +6080,6 @@ export interface components {
          * @example {
          *       "id": 1,
          *       "display_name": "孙浩宇",
-         *       "department_name": "检修维护部电气自动化车间",
          *       "permissions": [
          *         "lite:read"
          *       ],
@@ -6077,8 +6097,6 @@ export interface components {
             id: number;
             /** Display Name */
             display_name: string;
-            /** Department Name */
-            department_name: string;
             /**
              * Organization Id
              * @description 所属组织（组织架构节点）
@@ -8417,7 +8435,6 @@ export interface components {
          *         {
          *           "id": 1,
          *           "display_name": "孙浩宇",
-         *           "department_name": "检修维护部电气自动化车间",
          *           "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *           "created_at": "2026-08-14T10:20:00+08:00",
          *           "updated_at": "2026-09-02T09:35:00+08:00",
@@ -8437,7 +8454,6 @@ export interface components {
          *         {
          *           "id": 2,
          *           "display_name": "李建军",
-         *           "department_name": "检修维护部电气自动化车间",
          *           "enabled": true,
          *           "wechat_openid": "oHXNI-2c4d6e8f0a1b3c5d",
          *           "created_at": "2026-08-14T10:26:00+08:00",
@@ -8458,7 +8474,6 @@ export interface components {
          *         {
          *           "id": 3,
          *           "display_name": "王海涛",
-         *           "department_name": "检修维护部电气自动化车间",
          *           "enabled": false,
          *           "wechat_openid": "oHXNI-3e5f7a9b1c2d4e6f",
          *           "created_at": "2026-08-15T08:12:00+08:00",
@@ -10395,7 +10410,6 @@ export interface components {
          *           "enabled": true,
          *           "version": 1,
          *           "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
-         *           "department_name": "华星检修维护部电气车间",
          *           "permissions": [
          *             "warehouse:read",
          *             "warehouse:write",
@@ -12926,7 +12940,6 @@ export interface components {
          *       "display_name": "仓库管理员",
          *       "created_at": "2026-08-14T10:20:00+08:00",
          *       "last_used_at": "2026-09-13T09:12:00+08:00",
-         *       "department_name": "华星检修维护部电气车间",
          *       "permissions": [
          *         "warehouse:read",
          *         "warehouse:write",
@@ -12946,8 +12959,6 @@ export interface components {
             username: string;
             /** Display Name */
             display_name: string;
-            /** Department Name */
-            department_name: string;
             /**
              * Organization Id
              * @description 所属组织（组织架构树节点）
@@ -12955,7 +12966,7 @@ export interface components {
             organization_id?: number;
             /**
              * Organization Name
-             * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+             * @description 所属组织名称（用户读取接口填充）
              */
             organization_name?: string;
             /**
@@ -13008,7 +13019,6 @@ export interface components {
          *       "username": "warehouse",
          *       "password": "123456",
          *       "display_name": "仓库管理员",
-         *       "department_name": "华星检修维护部电气车间",
          *       "organization_id": 2,
          *       "permissions": [
          *         "warehouse:read",
@@ -13025,8 +13035,6 @@ export interface components {
             password: string;
             /** Display Name */
             display_name: string;
-            /** Department Name */
-            department_name?: string;
             /**
              * Organization Id
              * @description 所属组织；不传时落默认组织
@@ -13087,7 +13095,6 @@ export interface components {
          *         "id": 1,
          *         "username": "warehouse",
          *         "display_name": "孙浩宇",
-         *         "department_name": "电气自动化车间",
          *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *         "created_at": "2026-09-13T10:30:00+08:00",
          *         "last_used_at": "2026-09-13T10:30:00+08:00",
@@ -13123,7 +13130,6 @@ export interface components {
          *       "display_name": "系统管理员",
          *       "created_at": "2026-08-14T10:20:00+08:00",
          *       "last_used_at": "2026-09-13T09:12:00+08:00",
-         *       "department_name": "华星检修维护部电气车间",
          *       "permissions": [
          *         "system:admin",
          *         "warehouse:read",
@@ -13151,8 +13157,6 @@ export interface components {
             username: string;
             /** Display Name */
             display_name: string;
-            /** Department Name */
-            department_name: string;
             /**
              * Organization Id
              * @description 所属组织（组织架构树节点）
@@ -13160,7 +13164,7 @@ export interface components {
             organization_id?: number;
             /**
              * Organization Name
-             * @description 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+             * @description 所属组织名称（用户读取接口填充）
              */
             organization_name?: string;
             /**
@@ -13527,7 +13531,6 @@ export interface components {
          * @example {
          *       "username": "warehouse",
          *       "display_name": "仓库管理员",
-         *       "department_name": "华星检修维护部电气车间",
          *       "version": 2,
          *       "permissions": [
          *         "warehouse:read",
@@ -13548,8 +13551,6 @@ export interface components {
             username?: string | null;
             /** Display Name */
             display_name?: string | null;
-            /** Department Name */
-            department_name?: string | null;
             /**
              * Organization Id
              * @description 所属组织（缺省表示不修改）
@@ -13827,7 +13828,6 @@ export interface operations {
                      *         "created_at": "2026-08-14T10:20:00+08:00",
                      *         "last_used_at": "2026-09-13T09:12:00+08:00",
                      *         "version": 1,
-                     *         "department_name": "华星检修维护部电气车间",
                      *         "permissions": [
                      *           "system:admin",
                      *           "warehouse:read",
@@ -14096,7 +14096,6 @@ export interface operations {
                      *       "created_at": "2026-08-14T10:20:00+08:00",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "version": 1,
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "permissions": [
                      *         "system:admin",
                      *         "warehouse:read",
@@ -14226,7 +14225,6 @@ export interface operations {
                      *       "id": 1,
                      *       "username": "admin",
                      *       "display_name": "系统管理员",
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "created_at": "2026-08-14T10:20:00+08:00",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "permissions": [
@@ -14438,7 +14436,6 @@ export interface operations {
                      *         "id": 1,
                      *         "username": "admin",
                      *         "display_name": "管理员",
-                     *         "department_name": "电气自动化车间",
                      *         "permissions": [
                      *           "system:admin"
                      *         ],
@@ -21782,7 +21779,6 @@ export interface operations {
                      *       "user": {
                      *         "id": 1,
                      *         "display_name": "孙浩宇",
-                     *         "department_name": "检修维护部电气自动化车间",
                      *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *         "created_at": "2026-08-14T10:20:00+08:00",
                      *         "updated_at": "2026-09-02T09:35:00+08:00",
@@ -21912,7 +21908,6 @@ export interface operations {
                      * @example {
                      *       "id": 1,
                      *       "display_name": "孙浩宇",
-                     *       "department_name": "检修维护部电气自动化车间",
                      *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *       "created_at": "2026-08-14T10:20:00+08:00",
                      *       "updated_at": "2026-09-02T09:35:00+08:00",
@@ -22253,6 +22248,71 @@ export interface operations {
             };
         };
     };
+    mini_program_organizations_api_v1_mini_program_organizations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "parent_id": null,
+                     *         "name": "波马拉火法事业部",
+                     *         "sort_order": 10,
+                     *         "is_default": false,
+                     *         "remark": "一级组织",
+                     *         "level": 1,
+                     *         "created_at": "2026-01-05T09:00:00+08:00",
+                     *         "updated_at": "2026-01-05T09:00:00+08:00",
+                     *         "version": 1
+                     *       },
+                     *       {
+                     *         "id": 2,
+                     *         "parent_id": 1,
+                     *         "name": "检修维护部",
+                     *         "sort_order": 10,
+                     *         "is_default": false,
+                     *         "remark": "二级单位",
+                     *         "level": 2,
+                     *         "created_at": "2026-01-05T09:00:00+08:00",
+                     *         "updated_at": "2026-01-05T09:00:00+08:00",
+                     *         "version": 1
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["OrganizationRead"][];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     create_mini_program_profile_api_v1_mini_program_profile_post: {
         parameters: {
             query?: never;
@@ -22280,7 +22340,6 @@ export interface operations {
                      *       "user": {
                      *         "id": 1,
                      *         "display_name": "孙浩宇",
-                     *         "department_name": "检修维护部电气自动化车间",
                      *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *         "created_at": "2026-08-14T10:20:00+08:00",
                      *         "updated_at": "2026-09-02T09:35:00+08:00",
@@ -34310,7 +34369,6 @@ export interface operations {
                      *           "last_used_at": "2026-09-13T09:12:00+08:00",
                      *           "version": 1,
                      *           "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
-                     *           "department_name": "华星检修维护部电气车间",
                      *           "permissions": [
                      *             "warehouse:read",
                      *             "warehouse:write",
@@ -34443,7 +34501,6 @@ export interface operations {
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "version": 1,
                      *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "permissions": [
                      *         "warehouse:read",
                      *         "warehouse:write",
@@ -34678,7 +34735,6 @@ export interface operations {
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "version": 1,
                      *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "permissions": [
                      *         "warehouse:read",
                      *         "warehouse:write",
@@ -34806,7 +34862,6 @@ export interface operations {
                      *       "display_name": "仓库管理员",
                      *       "created_at": "2026-08-14T10:20:00+08:00",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "permissions": [
                      *         "warehouse:read",
                      *         "warehouse:write",
@@ -34942,7 +34997,6 @@ export interface operations {
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "version": 1,
                      *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
-                     *       "department_name": "华星检修维护部电气车间",
                      *       "permissions": [
                      *         "warehouse:read",
                      *         "warehouse:write",

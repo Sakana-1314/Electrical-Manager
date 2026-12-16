@@ -46,14 +46,6 @@
   word-break: break-all;
 }
 
-.profile-department {
-  margin-top: 6rpx;
-  color: var(--app-on-brand-soft);
-  font-size: 24rpx;
-  line-height: 1.45;
-  word-break: break-all;
-}
-
 /* 账号信息行：标签在左、值在右，值可长按复制。 */
 .info-list {
   padding: 4rpx 32rpx 8rpx;

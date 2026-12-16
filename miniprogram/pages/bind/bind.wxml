@@ -27,12 +27,12 @@
         value="{{displayName}}"
         bind:change="onNameChange"
       />
-      <t-input
-        label="{{i18n.department}}"
-        placeholder="{{i18n.departmentPlaceholder}}"
-        maxlength="128"
-        value="{{departmentName}}"
-        bind:change="onDepartmentChange"
+      <t-cell
+        title="{{i18n.organizationLabel}}"
+        note="{{organizationLabel || i18n.organizationPlaceholder}}"
+        arrow
+        hover
+        bind:click="openOrganizationPicker"
       />
     </t-cell-group>
   </view>
@@ -46,5 +46,17 @@
     bind:tap="submitProfile"
   >{{i18n[buttonLabel]}}</t-button>
   <view class="binding-warning">{{i18n.bindingWarning}}</view>
+  <t-picker
+    visible="{{organizationPickerVisible}}"
+    title="{{i18n.organizationLabel}}"
+    cancel-btn="{{i18n.cancel}}"
+    confirm-btn="{{i18n.confirm}}"
+    value="{{organizationPickerValue}}"
+    bind:confirm="onOrganizationPickerConfirm"
+    bind:cancel="closeOrganizationPicker"
+    bind:visible-change="onOrganizationPickerVisibleChange"
+  >
+    <t-picker-item options="{{organizationOptions}}" />
+  </t-picker>
   <t-toast id="profile-toast" />
 </view>

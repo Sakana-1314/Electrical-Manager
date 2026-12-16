@@ -123,8 +123,7 @@ Page({
         reportedTime: now.time,
         organizationId,
         organizationLabel: organizationName,
-        reportDepartment:
-          this.userOrganizationName || organizationName || (user && user.department_name) || '',
+        reportDepartment: this.userOrganizationName || organizationName || '',
       },
     });
   },

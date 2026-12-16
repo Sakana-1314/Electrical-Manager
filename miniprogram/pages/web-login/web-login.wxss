@@ -60,7 +60,7 @@
   font-weight: 600;
 }
 
-.web-login-department {
+.web-login-organization {
   color: var(--app-text-secondary);
   font-size: 24rpx;
   font-weight: 400;

@@ -63,7 +63,7 @@ func TestMessageText(t *testing.T) {
 		"event_type": "mini_program.user.bound",
 		"data":       map[string]any{"display_name": nil, "enabled": json.Number("1"), "project_name": " P "},
 	})
-	if title != "新用户绑定通知" || text != "项目：P\n姓名：None\n部门：-\n账号状态：已启用\n绑定时间：-" {
+	if title != "新用户绑定通知" || text != "项目：P\n姓名：None\n所属组织：-\n账号状态：已启用\n绑定时间：-" {
 		t.Fatalf("user bound: %q %q", title, text)
 	}
 

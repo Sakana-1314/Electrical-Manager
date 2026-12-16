@@ -300,7 +300,7 @@ async def test_mini_program_follows_project_header(
     profile = await client.post(
         "/api/v1/mini-program/profile",
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
-        json={"display_name": "项目切换测试", "department_name": "华星检修维护部电气车间"},
+        json={"display_name": "项目切换测试"},
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
     # 小程序申购列表按 purchase:read 门禁；默认注册用户只有精简位，这里补上申购读权限。

@@ -33,7 +33,6 @@ paths:
                   created_at: '2026-08-14T10:20:00+08:00'
                   last_used_at: '2026-09-13T09:12:00+08:00'
                   version: 1
-                  department_name: 华星检修维护部电气车间
                   permissions:
                   - system:admin
                   - warehouse:read
@@ -219,7 +218,6 @@ paths:
                 created_at: '2026-08-14T10:20:00+08:00'
                 last_used_at: '2026-09-13T09:12:00+08:00'
                 version: 1
-                department_name: 华星检修维护部电气车间
                 permissions:
                 - system:admin
                 - warehouse:read
@@ -312,7 +310,6 @@ paths:
                 id: 1
                 username: admin
                 display_name: 系统管理员
-                department_name: 华星检修维护部电气车间
                 created_at: '2026-08-14T10:20:00+08:00'
                 last_used_at: '2026-09-13T09:12:00+08:00'
                 permissions:
@@ -477,7 +474,6 @@ paths:
                   id: 1
                   username: admin
                   display_name: 管理员
-                  department_name: 电气自动化车间
                   permissions:
                   - system:admin
                   wechat_openid: null
@@ -6340,7 +6336,6 @@ paths:
                 user:
                   id: 1
                   display_name: 孙浩宇
-                  department_name: 检修维护部电气自动化车间
                   wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                   created_at: '2026-08-14T10:20:00+08:00'
                   updated_at: '2026-09-02T09:35:00+08:00'
@@ -6428,7 +6423,6 @@ paths:
               example:
                 id: 1
                 display_name: 孙浩宇
-                department_name: 检修维护部电气自动化车间
                 wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                 created_at: '2026-08-14T10:20:00+08:00'
                 updated_at: '2026-09-02T09:35:00+08:00'
@@ -6663,6 +6657,58 @@ paths:
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
       security:
       - HTTPBearer: []
+  /api/v1/mini-program/organizations:
+    get:
+      tags:
+      - 小程序
+      summary: 组织列表
+      description: 绑定页补充个人信息前（注册凭证）读取组织架构树，用于选择所属组织；复用 /organizations 的读取逻辑。
+      operationId: mini_program_organizations_api_v1_mini_program_organizations_get
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/OrganizationRead'
+                type: array
+                title: Response Mini Program Organizations Api V1 Mini Program Organizations
+                  Get
+              example:
+              - id: 1
+                parent_id: null
+                name: 波马拉火法事业部
+                sort_order: 10
+                is_default: false
+                remark: 一级组织
+                level: 1
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+              - id: 2
+                parent_id: 1
+                name: 检修维护部
+                sort_order: 10
+                is_default: false
+                remark: 二级单位
+                level: 2
+                created_at: '2026-01-05T09:00:00+08:00'
+                updated_at: '2026-01-05T09:00:00+08:00'
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+      security:
+      - HTTPBearer: []
   /api/v1/mini-program/profile:
     post:
       tags:
@@ -6689,7 +6735,6 @@ paths:
                 user:
                   id: 1
                   display_name: 孙浩宇
-                  department_name: 检修维护部电气自动化车间
                   wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
                   created_at: '2026-08-14T10:20:00+08:00'
                   updated_at: '2026-09-02T09:35:00+08:00'
@@ -17097,6 +17142,7 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
+          description: 匹配用户名、显示名称或所属组织名称
       - name: organization_id
         in: query
         required: false
@@ -17123,7 +17169,6 @@ paths:
                   last_used_at: '2026-09-13T09:12:00+08:00'
                   version: 1
                   api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
-                  department_name: 华星检修维护部电气车间
                   permissions:
                   - warehouse:read
                   - warehouse:write
@@ -17217,7 +17262,6 @@ paths:
                 last_used_at: '2026-09-13T09:12:00+08:00'
                 version: 1
                 api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
-                department_name: 华星检修维护部电气车间
                 permissions:
                 - warehouse:read
                 - warehouse:write
@@ -17316,7 +17360,6 @@ paths:
                 last_used_at: '2026-09-13T09:12:00+08:00'
                 version: 1
                 api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
-                department_name: 华星检修维护部电气车间
                 permissions:
                 - warehouse:read
                 - warehouse:write
@@ -17486,7 +17529,6 @@ paths:
                 display_name: 仓库管理员
                 created_at: '2026-08-14T10:20:00+08:00'
                 last_used_at: '2026-09-13T09:12:00+08:00'
-                department_name: 华星检修维护部电气车间
                 permissions:
                 - warehouse:read
                 - warehouse:write
@@ -17591,7 +17633,6 @@ paths:
                 last_used_at: '2026-09-13T09:12:00+08:00'
                 version: 1
                 api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
-                department_name: 华星检修维护部电气车间
                 permissions:
                 - warehouse:read
                 - warehouse:write
@@ -27197,7 +27238,6 @@ components:
           created_at: '2026-08-14T10:20:00+08:00'
           last_used_at: '2026-09-13T09:12:00+08:00'
           version: 1
-          department_name: 华星检修维护部电气车间
           permissions:
           - system:admin
           - warehouse:read
@@ -27853,7 +27893,6 @@ components:
         user:
           id: 1
           display_name: 孙浩宇
-          department_name: 检修维护部电气自动化车间
           wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-08-14T10:20:00+08:00'
           updated_at: '2026-09-02T09:35:00+08:00'
@@ -28562,20 +28601,20 @@ components:
           maxLength: 64
           minLength: 1
           title: Display Name
-        department_name:
-          type: string
-          maxLength: 128
-          minLength: 1
-          title: Department Name
+        organization_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Organization Id
+          description: 所属组织（组织架构节点 id）；不传时落默认组织
       additionalProperties: false
       type: object
       required:
       - display_name
-      - department_name
       title: MiniProgramProfileUpdate
       examples:
       - display_name: 孙浩宇
-        department_name: 检修维护部电气自动化车间
+        organization_id: 2
     MiniProgramPurchasePlanDetailRead:
       properties:
         id:
@@ -29301,9 +29340,6 @@ components:
         display_name:
           type: string
           title: Display Name
-        department_name:
-          type: string
-          title: Department Name
         organization_id:
           type: integer
           title: Organization Id
@@ -29345,7 +29381,6 @@ components:
       required:
       - id
       - display_name
-      - department_name
       - organization_id
       - organization_name
       - permissions
@@ -29357,7 +29392,6 @@ components:
       examples:
       - id: 1
         display_name: 孙浩宇
-        department_name: 检修维护部电气自动化车间
         permissions:
         - lite:read
         last_used_at: '2026-09-13T09:12:00+08:00'
@@ -31618,7 +31652,6 @@ components:
       - items:
         - id: 1
           display_name: 孙浩宇
-          department_name: 检修维护部电气自动化车间
           wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-08-14T10:20:00+08:00'
           updated_at: '2026-09-02T09:35:00+08:00'
@@ -31635,7 +31668,6 @@ components:
           organization_name: 检修维护部
         - id: 2
           display_name: 李建军
-          department_name: 检修维护部电气自动化车间
           enabled: true
           wechat_openid: oHXNI-2c4d6e8f0a1b3c5d
           created_at: '2026-08-14T10:26:00+08:00'
@@ -31653,7 +31685,6 @@ components:
           organization_name: 检修维护部
         - id: 3
           display_name: 王海涛
-          department_name: 检修维护部电气自动化车间
           enabled: false
           wechat_openid: oHXNI-3e5f7a9b1c2d4e6f
           created_at: '2026-08-15T08:12:00+08:00'
@@ -33418,7 +33449,6 @@ components:
           enabled: true
           version: 1
           api_token: 2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7
-          department_name: 华星检修维护部电气车间
           permissions:
           - warehouse:read
           - warehouse:write
@@ -37415,9 +37445,6 @@ components:
         display_name:
           type: string
           title: Display Name
-        department_name:
-          type: string
-          title: Department Name
         organization_id:
           type: integer
           title: Organization Id
@@ -37425,7 +37452,7 @@ components:
         organization_name:
           type: string
           title: Organization Name
-          description: 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+          description: 所属组织名称（用户读取接口填充）
         wechat_openid:
           anyOf:
           - type: string
@@ -37469,7 +37496,6 @@ components:
       - id
       - username
       - display_name
-      - department_name
       - created_at
       - permissions
       - version
@@ -37480,7 +37506,6 @@ components:
         display_name: 仓库管理员
         created_at: '2026-08-14T10:20:00+08:00'
         last_used_at: '2026-09-13T09:12:00+08:00'
-        department_name: 华星检修维护部电气车间
         permissions:
         - warehouse:read
         - warehouse:write
@@ -37519,10 +37544,6 @@ components:
           maxLength: 128
           minLength: 1
           title: Display Name
-        department_name:
-          type: string
-          maxLength: 128
-          title: Department Name
         organization_id:
           anyOf:
           - type: integer
@@ -37546,7 +37567,6 @@ components:
       - username: warehouse
         password: '123456'
         display_name: 仓库管理员
-        department_name: 华星检修维护部电气车间
         organization_id: 2
         permissions:
         - warehouse:read
@@ -37638,7 +37658,6 @@ components:
           id: 1
           username: warehouse
           display_name: 孙浩宇
-          department_name: 电气自动化车间
           wechat_openid: oHXNI-9f3c1d2a8b7e4f5c
           created_at: '2026-09-13T10:30:00+08:00'
           last_used_at: '2026-09-13T10:30:00+08:00'
@@ -37660,9 +37679,6 @@ components:
         display_name:
           type: string
           title: Display Name
-        department_name:
-          type: string
-          title: Department Name
         organization_id:
           type: integer
           title: Organization Id
@@ -37670,7 +37686,7 @@ components:
         organization_name:
           type: string
           title: Organization Name
-          description: 所属组织名称（列表 / 详情填充；登录接口等直接持有用户行的场景可能为空串）
+          description: 所属组织名称（用户读取接口填充）
         wechat_openid:
           anyOf:
           - type: string
@@ -37707,7 +37723,6 @@ components:
       - id
       - username
       - display_name
-      - department_name
       - created_at
       - permissions
       - version
@@ -37718,7 +37733,6 @@ components:
         display_name: 系统管理员
         created_at: '2026-08-14T10:20:00+08:00'
         last_used_at: '2026-09-13T09:12:00+08:00'
-        department_name: 华星检修维护部电气车间
         permissions:
         - system:admin
         - warehouse:read
@@ -38224,12 +38238,6 @@ components:
             minLength: 1
           - type: 'null'
           title: Display Name
-        department_name:
-          anyOf:
-          - type: string
-            maxLength: 128
-          - type: 'null'
-          title: Department Name
         organization_id:
           anyOf:
           - type: integer
@@ -38262,7 +38270,6 @@ components:
       examples:
       - username: warehouse
         display_name: 仓库管理员
-        department_name: 华星检修维护部电气车间
         version: 2
         permissions:
         - warehouse:read

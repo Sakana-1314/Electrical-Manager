@@ -258,7 +258,7 @@ erDiagram
     app_user ||--o{ excel_export_job : "创建导出任务"
 ```
 
-`organization` 是全局组织树（一级组织 + 二级单位，至多 3 层）：同级名称唯一用 `COALESCE(parent_id, 0)` 表达式唯一索引兜底；`is_default` 标记唯一的默认组织，新建用户与小程序首次注册未指定组织时落在默认组织（种子为一级组织「游客」）。`app_user.organization_id` 是必填归属，历史种子账号统一在「检修维护部」。
+`organization` 是全局组织树（一级组织 + 二级单位，至多 3 层）：同级名称唯一用 `COALESCE(parent_id, 0)` 表达式唯一索引兜底；`is_default` 标记唯一的默认组织，新建用户与小程序首次注册未指定组织时落在默认组织（种子为一级组织「游客」）。`app_user.organization_id` 是用户的唯一组织归属（用户不再有单独的部门文本字段），历史种子账号统一在「检修维护部」。
 
 `app_user` 是网页端与小程序端共用的统一账号：不再有来源字段，任何账号都可以设置密码、接口令牌；权限是 `permissions` 字段里的 `BIGINT` 位图（不再有角色表与用户-角色关联表），接口令牌双列存储（查询用哈希 + 回显用密文）。三方身份拆到 `third_party_account`：同一用户可绑定多个微信小程序账号，`(provider, app_id, openid)` 唯一，登录按账号反查用户；`app_user.wechat_openid` 仅为旧库迁移与旧客户端的过渡字段，首次绑定仍会同步写入，但不再作为唯一身份来源。
 
@@ -383,7 +383,6 @@ erDiagram
 | `app_user` | `api_token_hash` | VARCHAR(64) | 否 | `''` | 接口令牌 SHA-256，非空值唯一（部分唯一索引，未设置令牌的账号为空串），用于认证查找 |
 | `app_user` | `api_token_enc` | VARCHAR(512) | 否 | `''` | 接口令牌 Fernet 密文，供读取接口解密回显 |
 | `app_user` | `display_name` | VARCHAR(128) | 否 | 无 | 显示名称 |
-| `app_user` | `department_name` | VARCHAR(128) | 否 | `''` | 部门单位（自由文本补充说明；小程序绑定仍在写） |
 | `app_user` | `organization_id` | BIGINT UNSIGNED | 否 | 无 | 所属组织（组织架构树节点，外键 RESTRICT；新用户未指定时落默认组织） |
 | `app_user` | `wechat_openid` | VARCHAR(128) | 是 | NULL | 过渡期兼容字段：旧库迁移与旧客户端回显；新身份以 `third_party_account` 为准 |
 | `app_user` | `permissions` | BIGINT | 否 | `0` | 权限位图（按位判断）：bit0 系统管理、其余位为各功能读写（含二级库 Pro warehouse 与二级库 Lite lite 两套位，见 `PermissionCatalog`）；写权限自动包含同模块读权限 |
@@ -946,7 +945,7 @@ flowchart LR
 
 #### 初始账号
 
-`app_user` 表插入 7 个初始账号（口令哈希相同，默认密码 123456，重复导入不会重置已有账号密码与权限位，语句带 `ON CONFLICT (username) DO UPDATE display_name/department_name`；`organization_id` 首次导入统一指向「检修维护部」，重复导入不覆盖管理员调整后的组织归属）：
+`app_user` 表插入 7 个初始账号（口令哈希相同，默认密码 123456，重复导入不会重置已有账号密码与权限位，语句带 `ON CONFLICT (username) DO UPDATE display_name`；`organization_id` 首次导入统一指向「检修维护部」，重复导入不覆盖管理员调整后的组织归属）：
 
 | `username` | `display_name` | 权限位（十进制） | `api_token_hash` |
 | --- | --- | --- | --- |

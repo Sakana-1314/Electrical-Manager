@@ -142,7 +142,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_organization_default
 -- 未设置密码 / 接口令牌的账号对应列为空串，唯一性只约束非空值（部分唯一索引）。
 -- 权限不再走角色表：permissions 是 BIGINT 位图，每一位对应一个权限点（见 server/internal/domain/permissions.go），
 -- 两端共用；功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。
--- organization_id 是用户的组织归属（全局组织树），department_name 保留为自由文本补充说明（小程序绑定仍在写）。
+-- organization_id 是用户的组织归属（全局组织树），用户的部门统一用组织节点表达。
 CREATE TABLE IF NOT EXISTS app_user (
   id BIGSERIAL NOT NULL,
   username VARCHAR(64) NOT NULL,
@@ -150,7 +150,6 @@ CREATE TABLE IF NOT EXISTS app_user (
   api_token_hash VARCHAR(64) NOT NULL DEFAULT '',
   api_token_enc VARCHAR(512) NOT NULL DEFAULT '',
   display_name VARCHAR(128) NOT NULL,
-  department_name VARCHAR(128) NOT NULL DEFAULT '',
   organization_id BIGINT NOT NULL,
   wechat_openid VARCHAR(128) NULL,
   permissions BIGINT NOT NULL DEFAULT 0,
@@ -1283,18 +1282,17 @@ WHERE NOT EXISTS (
 -- bit13-14 精简二级库读写、bit15 华星导入、bit16-20 检修作业（只看自己 / 报修登记 / 编辑自己 / 查看全部 / 维护全部）；全开 = 2097087。
 -- API 令牌用 gen_random_uuid() 生成（32 位十六进制 + 连字符），只保存 SHA-256 哈希。
 -- organization_id：首次导入的种子账号统一落在「检修维护部」；重复导入不覆盖管理员调整后的组织归属。
-INSERT INTO app_user (username, password_hash, api_token_hash, display_name, department_name, organization_id, permissions)
+INSERT INTO app_user (username, password_hash, api_token_hash, display_name, organization_id, permissions)
 VALUES
-  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '系统管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 2097087),
-  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '仓库管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
-  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '申购管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
-  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '隐患管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),
-  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '台账管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 384),
-  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '工作管理员', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 6144),
-  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '只读用户', '华星检修维护部电气车间', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 10922)
+  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '系统管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 2097087),
+  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '仓库管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
+  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '申购管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
+  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '隐患管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),
+  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '台账管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 384),
+  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '工作管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 6144),
+  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '只读用户', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 10922)
 ON CONFLICT (username) DO UPDATE
-SET display_name = EXCLUDED.display_name,
-    department_name = EXCLUDED.department_name;
+SET display_name = EXCLUDED.display_name;
 
 -- ============================================================================
 -- 表注释与字段注释：结构变更后同步维护（COMMENT ON 幂等，可重复执行）。
@@ -1328,7 +1326,6 @@ COMMENT ON COLUMN app_user."password_hash" IS 'Argon2id 密码哈希（小程序
 COMMENT ON COLUMN app_user."api_token_hash" IS '接口令牌 SHA-256，非空值唯一（部分唯一索引，小程序用户为空串），用于认证查找';
 COMMENT ON COLUMN app_user."api_token_enc" IS '接口令牌 Fernet 密文，供读取接口解密回显';
 COMMENT ON COLUMN app_user."display_name" IS '显示名称';
-COMMENT ON COLUMN app_user."department_name" IS '部门单位';
 COMMENT ON COLUMN app_user."wechat_openid" IS '微信 OpenID（仅小程序来源用户；非空时唯一，一个小程序一个 openid）';
 COMMENT ON COLUMN app_user."permissions" IS '权限位图（BIGINT，按位判断）；bit0 系统管理、各功能读写位见 domain.PermissionCatalog';
 COMMENT ON COLUMN app_user."last_used_at" IS '最近登录时间（网页密码登录与小程序登录均刷新，不自增 version）';

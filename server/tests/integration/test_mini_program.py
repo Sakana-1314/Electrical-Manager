@@ -10,7 +10,14 @@ from httpx import AsyncClient
 from PIL import Image
 from sqlalchemy import select
 
-from tests.conftest import DEFAULT_PROJECT_ID, api_client, auth_headers, project_session
+from tests.conftest import (
+    DEFAULT_ORGANIZATION_ID,
+    DEFAULT_PROJECT_ID,
+    GUEST_ORGANIZATION_ID,
+    api_client,
+    auth_headers,
+    project_session,
+)
 from tests.go_upstream import StartWechat
 from tests.go_upstream import go_wechat as _go_wechat_fixture
 from tests.testkit.accounts import grant_permissions
@@ -46,6 +53,12 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
     assert login.json()["user"] is None
     registration_token = login.json()["registration_token"]
     assert registration_token
+    organizations = await client.get(
+        "/api/v1/mini-program/organizations",
+        headers={"Authorization": f"Bearer {registration_token}"},
+    )
+    assert organizations.status_code == 200, organizations.text
+    assert {"检修维护部", "游客"} <= {item["name"] for item in organizations.json()}
 
     users_before_profile = await client.get(
         "/api/v1/users", params={"keyword": "扫码出库员"}, headers=admin
@@ -58,7 +71,7 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
         headers={"Authorization": f"Bearer {registration_token}"},
         json={
             "display_name": "扫码出库员",
-            "department_name": "华星检修维护部电气车间",
+            "organization_id": DEFAULT_ORGANIZATION_ID,
         },
     )
     assert profile.status_code == 200, profile.text
@@ -67,7 +80,8 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
     created_user = profile.json()["user"]
     assert created_user["wechat_openid"] == "openid-for-scan-user"
     assert created_user["display_name"] == "扫码出库员"
-    assert created_user["department_name"] == "华星检修维护部电气车间"
+    assert created_user["organization_id"] == DEFAULT_ORGANIZATION_ID
+    assert created_user["organization_name"] == "检修维护部"
     # 新注册用户默认只读：出库是写操作，给该用户追加二级库读写权限位。
     async with project_session() as session:
         await grant_permissions(session, created_user["id"], ("warehouse:read", "warehouse:write"))
@@ -78,12 +92,13 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
         headers={"Authorization": f"Bearer {registration_token}"},
         json={
             "display_name": "试图修改姓名",
-            "department_name": "试图修改单位",
+            "organization_id": GUEST_ORGANIZATION_ID,
         },
     )
     assert replayed_profile.status_code == 200, replayed_profile.text
     assert replayed_profile.json()["user"]["id"] == created_user["id"]
     assert replayed_profile.json()["user"]["display_name"] == "扫码出库员"
+    assert replayed_profile.json()["user"]["organization_id"] == DEFAULT_ORGANIZATION_ID
 
     material = await client.post(
         "/api/v1/stock-materials",
@@ -289,13 +304,14 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
         headers=admin,
         json={
             "display_name": "管理员修改",
-            "department_name": "设备保障部",
+            "organization_id": GUEST_ORGANIZATION_ID,
             "version": created_user["version"],
         },
     )
     assert rename.status_code == 200, rename.text
     assert rename.json()["display_name"] == "管理员修改"
-    assert rename.json()["department_name"] == "设备保障部"
+    assert rename.json()["organization_id"] == GUEST_ORGANIZATION_ID
+    assert rename.json()["organization_name"] == "游客"
 
     replayed_after_rename = await client.post(
         "/api/v1/mini-program/outbound", headers=mini_headers, json=payload
@@ -355,7 +371,6 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
         },
         json={
             "display_name": "重新绑定姓名",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     assert rebound.status_code == 200, rebound.text
@@ -387,7 +402,6 @@ async def test_admin_can_merge_accounts_from_different_mini_programs(
             headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
             json={
                 "display_name": display_name,
-                "department_name": "华星检修维护部电气车间",
             },
         )
         assert profile.status_code == 200, profile.text
@@ -506,7 +520,6 @@ async def test_mini_program_inventory_search_filters_pagination_and_detail(
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "库存浏览员",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
@@ -712,7 +725,6 @@ async def test_mini_program_purchase_plans_only_show_normal_items_with_images_an
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "申购计划查看人",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
@@ -795,7 +807,6 @@ async def test_mini_program_purchase_plans_exclude_plans_moved_to_record(
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "申购计划查看人",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
@@ -877,7 +888,6 @@ async def test_mini_program_purchase_records_search_status_and_pagination(
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "申购记录查看人",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
@@ -1181,7 +1191,6 @@ async def test_mini_program_material_codes_search_and_pagination(
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "编码查看人",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
@@ -1293,7 +1302,7 @@ async def test_mini_program_huaxing_inventory_search_and_pagination(
     profile = await client.post(
         "/api/v1/mini-program/profile",
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
-        json={"display_name": "库存查看人", "department_name": "华星检修维护部电气车间"},
+        json={"display_name": "库存查看人"},
     )
     mini_headers = {"Authorization": f"Bearer {profile.json()['access_token']}"}
 
@@ -1357,7 +1366,6 @@ async def test_advanced_setting_can_close_new_mini_program_bindings(
         },
         json={
             "display_name": "已绑定用户",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     assert existing_profile.status_code == 200, existing_profile.text
@@ -1397,7 +1405,6 @@ async def test_advanced_setting_can_close_new_mini_program_bindings(
         headers={"Authorization": f"Bearer {pending_token}"},
         json={
             "display_name": "未完成绑定用户",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     assert stale_registration.status_code == 403
@@ -1421,12 +1428,15 @@ async def test_new_mini_program_user_gets_default_permissions(
     profile = await client.post(
         "/api/v1/mini-program/profile",
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
-        json={"display_name": "默认启用用户", "department_name": "华星检修维护部电气车间"},
+        json={"display_name": "默认启用用户"},
     )
     assert profile.status_code == 200, profile.text
     user = profile.json()["user"]
     # 默认权限来自高级设置（测试库种子 = 精简二级库 / 申购 / 华星只读）
     assert user["permissions"] == ["lite:read", "purchase:read", "huaxing:read"]
+    # 未指定所属组织时落组织架构的默认组织
+    assert user["organization_id"] == GUEST_ORGANIZATION_ID
+    assert user["organization_name"] == "游客"
 
 
 @pytest.mark.asyncio
@@ -1474,7 +1484,6 @@ async def test_last_used_at_tracks_mini_program_sign_in(
         headers={"Authorization": f"Bearer {login.json()['registration_token']}"},
         json={
             "display_name": "活跃度用户",
-            "department_name": "华星检修维护部电气车间",
         },
     )
     assert profile.status_code == 200, profile.text
@@ -1542,7 +1551,6 @@ async def test_wechat_registration_without_project_parameter_falls_back_to_defau
             headers={"Authorization": f"Bearer {registration_token}"},
             json={
                 "display_name": "不带项目头的新用户",
-                "department_name": "华星检修维护部电气车间",
             },
         )
     assert profile.status_code == 200, profile.text
@@ -1560,7 +1568,6 @@ async def test_wechat_registration_without_project_parameter_falls_back_to_defau
             params={"project_id": 999999},
             json={
                 "display_name": "项目参数已失效的新用户",
-                "department_name": "华星检修维护部电气车间",
             },
         )
     assert stale.status_code == 200, stale.text

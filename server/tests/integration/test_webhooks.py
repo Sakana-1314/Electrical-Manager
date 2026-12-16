@@ -122,12 +122,12 @@ async def test_selected_events_are_enqueued_once_and_delivered_to_both_platforms
     profile = await client.post(
         "/api/v1/mini-program/profile",
         headers={"Authorization": f"Bearer {registration_token}"},
-        json={"display_name": "Webhook 用户", "department_name": "电气车间"},
+        json={"display_name": "Webhook 用户"},
     )
     replayed_profile = await client.post(
         "/api/v1/mini-program/profile",
         headers={"Authorization": f"Bearer {registration_token}"},
-        json={"display_name": "重复用户", "department_name": "重复部门"},
+        json={"display_name": "重复用户"},
     )
     assert profile.status_code == replayed_profile.status_code == 200
     assert profile.json()["user"]["id"] == replayed_profile.json()["user"]["id"]

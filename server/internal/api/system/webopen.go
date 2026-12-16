@@ -18,6 +18,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/dictionary"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/webopen"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
@@ -104,11 +105,15 @@ func redeemWebOpenTicket(c *web.Ctx) error {
 	if err := auth.MarkLastUsed(c.DB, u); err != nil {
 		return err
 	}
+	read, err := dictionary.UserRead(c.DB, u)
+	if err != nil {
+		return err
+	}
 	return c.OK(schema.WebOpenTicketRedeemRead{
 		AccessToken:  security.CreateAccessToken(u.ID),
 		RefreshToken: security.CreateRefreshToken(u.ID, u.Version),
 		TokenType:    "bearer",
-		User:         schema.NewUserRead(u),
+		User:         read,
 		ProjectID:    ticket.ProjectID,
 		Path:         webOpenPath(ticket.Path),
 	})
