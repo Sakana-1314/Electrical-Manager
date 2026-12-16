@@ -359,13 +359,8 @@ func IsDBError(err error) bool { return sqlState(err) != "" }
 
 // ---- SQL 方言转换 ----
 
-var translateCache sync.Map // string → string
-
 // Translate 把业务代码里的 `?` 占位符与反引号标识符转换为 PostgreSQL 的 `$n` 与双引号（跳过字符串字面量）。
 func Translate(query string) string {
-	if v, ok := translateCache.Load(query); ok {
-		return v.(string)
-	}
 	var b strings.Builder
 	b.Grow(len(query) + 16)
 	n := 0
@@ -398,7 +393,5 @@ func Translate(query string) string {
 			b.WriteByte(ch)
 		}
 	}
-	out := b.String()
-	translateCache.Store(query, out)
-	return out
+	return b.String()
 }
