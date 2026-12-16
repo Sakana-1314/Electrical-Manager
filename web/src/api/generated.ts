@@ -83,8 +83,7 @@ export type ImageDigestMatch = components['schemas']['ImageDigestMatchRead']
 export type Attachment = components['schemas']['AttachmentRead']
 export type AttachmentDelete = components['schemas']['AttachmentDeleteRead']
 export type AttachmentBulkDelete = components['schemas']['AttachmentBulkDeleteRead']
-export type UnreferencedDeletionPreview =
-  components['schemas']['UnreferencedDeletionPreviewRead']
+export type UnreferencedDeletionPreview = components['schemas']['UnreferencedDeletionPreviewRead']
 export type ReplenishmentPolicy = components['schemas']['ReplenishmentPolicyRead']
 export type StockMaterial = components['schemas']['StockMaterialRead']
 export type InventoryBalance = components['schemas']['InventoryBalanceRead']
@@ -187,7 +186,6 @@ export interface Page<T> {
 
 /** 用户 + 接口令牌（后端 UserApiTokenRead；令牌加密入库，读取接口每次解密回显，旧数据可能为 null） */
 export type ManagedUser = UserApiTokenRead
-
 
 /** 物资档案导入结果 */
 export interface MaterialCodeLibraryImportResult {
@@ -367,7 +365,6 @@ export interface PurchaseRecordWrite {
 /** 申购记录行（前端从 PurchaseRequest 展开的视图模型） */
 export interface PurchaseRequestLine {
   id: number
-  purchase_material_id: number | null
   plan_date_snapshot: string
   material_code_snapshot?: string | null
   category_snapshot?: string | null

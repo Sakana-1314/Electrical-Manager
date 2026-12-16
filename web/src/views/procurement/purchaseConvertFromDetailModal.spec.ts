@@ -78,7 +78,6 @@ const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
     remark: '',
     stock_material_id: null,
     status: '待申购',
-    moved_to_record: false,
     images: [],
     created_at: '2026-09-25T01:00:00Z',
     updated_at: '2026-09-25T02:00:00Z',
@@ -90,7 +89,6 @@ const record = (overrides: Partial<PurchaseRecord> = {}): PurchaseRecord =>
   ({
     line_id: 7,
     purchase_request_id: 5,
-    purchase_material_id: 1,
     plan_date: '2026-09-25',
     purchase_order_no: 'SG20260925001',
     trace_no: '',
@@ -336,17 +334,6 @@ describe('申购计划详情弹窗 →「转入申购记录」（原详情页能
     ])
 
     expect(buttonLabels()).toContain('在新页面打开')
-    expect(buttonLabels()).not.toContain('转入申购记录')
-  })
-
-  it('已转入记录的计划不再出现「转入申购记录」', async () => {
-    const moved = plan({ moved_to_record: true })
-    mockPlanList([moved])
-    await mountList(PurchaseMaterialsView, '/procurement/materials?detail=1', [
-      'purchase:read',
-      'purchase:write',
-    ])
-
     expect(buttonLabels()).not.toContain('转入申购记录')
   })
 

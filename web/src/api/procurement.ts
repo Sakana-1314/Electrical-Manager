@@ -26,7 +26,6 @@ import type {
 
 /** 申购计划列表查询（materials 与导出共享筛选字段） */
 export interface PurchaseMaterialListQuery extends PagedQueryParams {
-  moved?: boolean
   name?: string
   model_spec?: string
   actual_demand_person?: string
@@ -72,11 +71,6 @@ export interface MaterialCodeLibraryListQuery extends PagedQueryParams {
   model_spec?: string
 }
 
-/** 申购计划筛选下拉选项查询 */
-export interface MaterialFilterOptionsQuery {
-  moved?: boolean
-}
-
 export const procurementApi = {
   materialCodes: (params?: MaterialCodeLibraryListQuery) =>
     apiClient
@@ -110,10 +104,8 @@ export const procurementApi = {
       .then((r) => r.data),
   materials: (params?: PurchaseMaterialListQuery) =>
     apiClient.get<Page<PurchaseMaterial>>('/purchase-materials', { params }).then((r) => r.data),
-  materialFilterOptions: (params?: MaterialFilterOptionsQuery) =>
-    apiClient
-      .get<PurchaseFilterOptions>('/purchase-materials/filter-options', { params })
-      .then((r) => r.data),
+  materialFilterOptions: () =>
+    apiClient.get<PurchaseFilterOptions>('/purchase-materials/filter-options').then((r) => r.data),
   material: (id: number) =>
     apiClient.get<PurchaseMaterial>(`/purchase-materials/${id}`).then((r) => r.data),
   createMaterial: (payload: PurchaseMaterialWrite, config?: AxiosRequestConfig) =>

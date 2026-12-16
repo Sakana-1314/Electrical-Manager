@@ -104,7 +104,6 @@ const {
     procurementApi.materials({
       page: pager.page,
       page_size: pager.page_size,
-      moved: false,
       name: f.name.trim() || undefined,
       model_spec: f.model_spec.trim() || undefined,
       actual_demand_person:
@@ -558,7 +557,7 @@ async function toggleTableFullscreen() {
 /** 筛选下拉选项只是辅助数据：失败时保留上一次的选项，不能让「保存成功」后再弹一条「保存失败」 */
 async function loadFilterOptions() {
   try {
-    filterOptions.value = await procurementApi.materialFilterOptions({ moved: false })
+    filterOptions.value = await procurementApi.materialFilterOptions()
   } catch {
     // 静默：选项沿用上一次结果
   }

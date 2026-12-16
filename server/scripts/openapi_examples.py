@@ -281,27 +281,27 @@ _PURCHASE_PLANS: list[dict[str, Any]] = [
     {
         "date": "2026-08-05", "code": "E011-00237", "qty": "20", "person": "李建军",
         "responsible": "吴德海", "usage": "1#回转窑控制柜检修备件补充", "subitem_no": "201",
-        "moved_to_record": True, "version": 3,
+        "version": 3,
     },
     {
         "date": "2026-08-05", "code": "E011-00402", "qty": "20", "person": "王海涛",
         "responsible": "吴德海", "usage": "仪表柜保险批量更换", "subitem_no": "305",
-        "moved_to_record": True, "version": 2,
+        "version": 2,
     },
     {
         "date": "2026-08-12", "code": "E013-00019", "qty": "1", "person": "陈志远",
         "responsible": "郑文斌", "usage": "3#破碎机给料机变频器改造", "subitem_no": "202",
-        "moved_to_record": True, "version": 2,
+        "version": 2,
     },
     {
         "date": "2026-08-20", "code": "E012-00071", "qty": "80", "person": "陈志远",
         "responsible": "郑文斌", "usage": "3#破碎机电源电缆更换", "subitem_no": "202",
-        "moved_to_record": True, "version": 2,
+        "version": 2,
     },
     {
         "date": "2026-09-05", "code": "E011-00631", "qty": "10", "person": "李建军",
         "responsible": "吴德海", "usage": "防爆区域电缆穿管更换", "subitem_no": "305",
-        "moved_to_record": True, "version": 1,
+        "version": 1,
     },
     {
         "date": "2026-08-20", "code": "E011-00644", "qty": "10", "person": "刘振华",
@@ -846,7 +846,6 @@ def _plan_rows() -> list[dict[str, Any]]:
                 "subitem_no": item["subitem_no"],
                 "remark": item.get("remark") or None,
                 "status": item.get("status", "正常"),
-                "moved_to_record": bool(item.get("moved_to_record")),
                 "images": [],
                 "created_at": f"{item['date']}T08:30:00+08:00",
                 "updated_at": f"{item['date']}T08:30:00+08:00",
@@ -869,7 +868,6 @@ def _record_rows() -> list[dict[str, Any]]:
                 {
                     "line_id": line_id,
                     "purchase_request_id": request_index,
-                    "purchase_material_id": plan["id"],
                     "plan_date": plan["plan_date"],
                     "purchase_order_no": request["order_no"],
                     "trace_no": request["trace_no"],
@@ -1084,8 +1082,8 @@ def _agent_tool_read() -> dict[str, Any]:
         "name": "purchase_search_plans",
         "title": "按阶段查询申购计划",
         "description": (
-            "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）："
-            "uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；"
+            "按业务意图查询申购计划。bucket 缺省 active（正常）："
+            "uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；"
             "archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。"
             "返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。"
         ),
@@ -1110,7 +1108,6 @@ def _agent_tool_read() -> dict[str, Any]:
                         "uncoded",
                         "ready_to_transfer",
                         "deferred",
-                        "moved",
                         "archived",
                         "all",
                     ],
@@ -1152,7 +1149,7 @@ def _agent_read() -> dict[str, Any]:
             "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。"
         ),
         "suggested_prompts": [
-            "查一下最近未转入申购记录的计划",
+            "查一下最近的申购计划",
             "有哪些还没有物料编码的物资？",
             "查看最近的申购记录采购进度",
         ],
@@ -1168,7 +1165,7 @@ def _agent_conversation_read() -> dict[str, Any]:
     return {
         "id": 1,
         "agent_id": "purchase-assistant",
-        "title": "查一下最近未转入申购记录的计划",
+        "title": "查一下最近的申购计划",
         "created_at": "2026-09-13T10:25:00+08:00",
         "updated_at": "2026-09-13T10:25:04+08:00",
     }
@@ -1188,7 +1185,7 @@ def _agent_user_message_read() -> dict[str, Any]:
     return {
         "id": 1,
         "role": "user",
-        "content": "查一下最近未转入申购记录的计划",
+        "content": "查一下最近的申购计划",
         "status": "COMPLETE",
         "error_message": None,
         "tool_trace": [],
@@ -1201,7 +1198,7 @@ def _agent_message_read() -> dict[str, Any]:
         "id": 2,
         "role": "assistant",
         "content": (
-            "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，"
+            "最近有 4 条状态为「正常」的申购计划，"
             "包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？"
         ),
         "status": "COMPLETE",
@@ -2307,7 +2304,7 @@ def _build_schema_examples() -> dict[str, Any]:
             "messages": [_agent_user_message_read(), _ref("AgentMessageRead")],
         },
         "AgentMessageCreate": {
-            "content": "查一下最近未转入申购记录的计划",
+            "content": "查一下最近的申购计划",
             "client_message_id": "0198f3a7-2c10-7000-8000-000000000001",
         },
         "AgentMessageRead": _agent_message_read(),
@@ -2497,7 +2494,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "purchase_responsible": "吴德海",
     "usage": "1#回转窑控制柜检修备件补充",
     "status": "已申购",
-    "moved_to_record": True,
     "purchase_order_no": "申购 2026/8/20",
     "trace_no": "HX20260820001",
     "contract_no": "HX-CG-2026-0157",
@@ -2506,7 +2502,6 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "salesperson": "马晓东",
     "line_id": 1,
     "purchase_request_id": 1,
-    "purchase_material_id": 1,
     "target_count": 2,
     "cursor_id": 3,
     "not_found": 0,

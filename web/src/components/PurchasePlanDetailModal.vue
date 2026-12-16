@@ -359,10 +359,6 @@ async function deletePlan() {
 function confirmDelete() {
   const target = editing.value
   if (!target) return
-  if (target.moved_to_record) {
-    message.warning('已转入申购记录的计划不能删除')
-    return
-  }
   dialog.warning({
     draggable: true,
     title: '删除申购计划',
@@ -373,7 +369,7 @@ function confirmDelete() {
   })
 }
 
-/** 单条「转入申购记录」（计划必须已有物料编码，且尚未转入）。 */
+/** 单条「转入申购记录」（计划必须已有物料编码）。 */
 const showMove = ref(false)
 const moving = ref(false)
 const moveForm = reactive({
@@ -614,16 +610,10 @@ function openHistoryRecord(record: PurchaseRecord) {
       <n-space justify="space-between"
         ><template v-if="editing"
           ><n-space justify="start" align="center"
-            ><n-button
-              v-if="canWrite"
-              type="error"
-              ghost
-              :loading="deleting"
-              :disabled="editing.moved_to_record"
-              @click="confirmDelete"
+            ><n-button v-if="canWrite" type="error" ghost :loading="deleting" @click="confirmDelete"
               >删除</n-button
             ><n-button
-              v-if="canWrite && editing.material_code && !editing.moved_to_record"
+              v-if="canWrite && editing.material_code"
               type="primary"
               secondary
               @click="openMove"
