@@ -214,6 +214,19 @@
   /* 品牌装饰渐变（登录页左侧栏、分享页品牌点） */
   --gradient-brand: linear-gradient(145deg, #2947a6, #5579e7);
   --gradient-brand-dot: linear-gradient(135deg, #2f6fed, #5aa9ff);
+  /* 登录页左侧品牌面板：固定深色科技风（明暗两套共用同一组深色底） */
+  --login-brand-bg: #0a1020;
+  --login-brand-text: #ffffff;
+  --login-brand-accent: #7dd3fc;
+  --login-brand-accent-2: #93c5fd;
+  --login-brand-grid: rgb(125 211 252 / 6%);
+  --login-brand-aurora-a: rgb(56 189 248 / 22%);
+  --login-brand-aurora-b: rgb(37 99 235 / 20%);
+  --login-brand-border: rgb(255 255 255 / 10%);
+  --login-brand-surface: rgb(255 255 255 / 4%);
+  --login-brand-muted: rgb(255 255 255 / 56%);
+  --login-brand-faint: rgb(255 255 255 / 34%);
+  --login-brand-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 /* 弹窗令牌的窄屏 / 矮视口档位：移动端只收紧间距与留白，字号层级保持不变。

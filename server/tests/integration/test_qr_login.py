@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import re
 
 import pytest
 from httpx import AsyncClient
 
-from tests.conftest import project_session
+from tests.conftest import api_client, project_session
 from tests.go_upstream import StartWechat
 from tests.go_upstream import go_wechat as _go_wechat_fixture
 from tests.testkit.accounts import create_mini_program_user
@@ -18,6 +20,24 @@ async def mini_headers(display_name: str) -> dict[str, str]:
     async with project_session() as session:
         user_id = await create_mini_program_user(session, display_name)
     return {"Authorization": f"Bearer {create_mini_program_access_token(user_id)}"}
+
+
+async def next_sse_event(lines) -> tuple[str, dict]:
+    """从 SSE 行流里读出下一个完整事件（跳过注释 / 心跳行）。"""
+    event = ""
+    data: list[str] = []
+    while True:
+        line = await asyncio.wait_for(anext(lines), timeout=3)
+        if line.startswith(":"):
+            continue
+        if line == "":
+            if event:
+                return event, json.loads("\n".join(data))
+            continue
+        if line.startswith("event:"):
+            event = line.split(":", 1)[1].strip()
+        elif line.startswith("data:"):
+            data.append(line.split(":", 1)[1].strip())
 
 
 @pytest.mark.asyncio
@@ -45,12 +65,6 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
     assert session["expires_at"].endswith("+00:00")
     session_id = session["session_id"]
 
-    # 未确认时轮询只返回 pending，不能拿到任何令牌。
-    pending = await client.get(f"/api/v1/auth/qr-sessions/{session_id}")
-    assert pending.status_code == 200
-    assert pending.json()["status"] == "pending"
-    assert pending.json()["access_token"] is None
-
     code = await client.get(f"/api/v1/auth/qr-sessions/{session_id}/code")
     assert code.status_code == 200, code.text
     assert code.headers["content-type"] == "image/png"
@@ -62,16 +76,26 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
     assert len(code_requests) == 1
 
     headers = await mini_headers("扫码登录用户")
-    confirmed = await client.post(
-        f"/api/v1/auth/qr-sessions/{session_id.replace('-', '')}/confirm",
-        headers=headers,
-    )
-    assert confirmed.status_code == 200, confirmed.text
-    assert confirmed.json() == {"status": "confirmed"}
+    events_url = f"/api/v1/auth/qr-sessions/{session_id}/events"
+    # 未确认时 SSE 建立连接并发送 connected 注释，此时拿不到任何令牌。
+    async with client.stream("GET", events_url) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        assert response.headers["cache-control"] == "no-cache, no-transform"
+        assert response.headers["x-accel-buffering"] == "no"
+        lines = response.aiter_lines()
+        assert await asyncio.wait_for(anext(lines), timeout=3) == ": connected"
 
-    result = await client.get(f"/api/v1/auth/qr-sessions/{session_id}")
-    assert result.status_code == 200, result.text
-    body = result.json()
+        async with api_client() as confirm_client:
+            confirmed = await confirm_client.post(
+                f"/api/v1/auth/qr-sessions/{session_id.replace('-', '')}/confirm",
+                headers={**headers, "Idempotency-Key": "qr-confirm-test-1"},
+            )
+        assert confirmed.status_code == 200, confirmed.text
+        assert confirmed.json() == {"status": "confirmed"}
+
+        event, body = await next_sse_event(lines)
+    assert event == "confirmed"
     assert body["status"] == "confirmed"
     assert body["token_type"] == "Bearer"
     assert body["refresh_token"]
@@ -87,19 +111,29 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
     assert me.json()["display_name"] == "扫码登录用户"
     assert "source" not in me.json()
 
-    # 登录结果只能取一次；再次轮询得到 expired。
-    consumed = await client.get(f"/api/v1/auth/qr-sessions/{session_id}")
-    assert consumed.json()["status"] == "expired"
-    assert consumed.json()["access_token"] is None
+    # 登录结果只能取一次；再次建立 SSE 连接得到 expired 事件。
+    async with client.stream("GET", events_url) as response:
+        lines = response.aiter_lines()
+        assert await asyncio.wait_for(anext(lines), timeout=3) == ": connected"
+        event, expired = await next_sse_event(lines)
+    assert event == "expired"
+    assert expired["status"] == "expired"
+    assert expired["access_token"] is None
 
 
 @pytest.mark.asyncio
 async def test_qr_login_conflict_and_unknown_session(client: AsyncClient) -> None:
-    unknown = await client.get(
-        "/api/v1/auth/qr-sessions/0198f3a7-2c00-7000-8000-000000000001"
+    unknown_url = (
+        "/api/v1/auth/qr-sessions/0198f3a7-2c00-7000-8000-000000000001/events"
     )
-    assert unknown.status_code == 200
-    assert unknown.json()["status"] == "expired"
+    async with client.stream("GET", unknown_url) as response:
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/event-stream")
+        lines = response.aiter_lines()
+        assert await asyncio.wait_for(anext(lines), timeout=3) == ": connected"
+        event, body = await next_sse_event(lines)
+    assert event == "expired"
+    assert body["status"] == "expired"
 
     expired_confirm = await client.post(
         "/api/v1/auth/qr-sessions/0198f3a72c0070008000000000000001/confirm",
@@ -126,6 +160,14 @@ async def test_qr_login_conflict_and_unknown_session(client: AsyncClient) -> Non
     assert conflict.status_code == 409
     assert conflict.json()["code"] == "QR_SESSION_CONFLICT"
 
-    result = await client.get(f"/api/v1/auth/qr-sessions/{session_id}")
-    assert result.json()["status"] == "confirmed"
-    assert result.json()["user"]["display_name"] == "冲突用户一"
+    # 已确认的会话建立 SSE 连接时立即推送 confirmed 事件（无需等待）。
+    async with client.stream(
+        "GET", f"/api/v1/auth/qr-sessions/{session_id}/events"
+    ) as response:
+        assert response.status_code == 200
+        lines = response.aiter_lines()
+        assert await asyncio.wait_for(anext(lines), timeout=3) == ": connected"
+        event, body = await next_sse_event(lines)
+    assert event == "confirmed"
+    assert body["status"] == "confirmed"
+    assert body["user"]["display_name"] == "冲突用户一"

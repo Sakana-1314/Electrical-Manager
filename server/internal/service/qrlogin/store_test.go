@@ -125,3 +125,111 @@ func TestCacheUnavailableWithoutRedis(t *testing.T) {
 		t.Fatal("Redis 不可用时应返回错误")
 	}
 }
+
+func TestWaitNotifiesOnConfirmWithHeartbeat(t *testing.T) {
+	_, ctx := newTestRedis(t)
+	id, _, err := Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startedCh := make(chan struct{})
+	heartbeatCh := make(chan struct{}, 1)
+	type waitResult struct {
+		session *Session
+		status  Status
+		err     error
+	}
+	done := make(chan waitResult, 1)
+	go func() {
+		session, status, err := Wait(ctx, id, 10*time.Millisecond,
+			func() error { close(startedCh); return nil },
+			func() error {
+				select {
+				case heartbeatCh <- struct{}{}:
+				default:
+				}
+				return nil
+			})
+		done <- waitResult{session, status, err}
+	}()
+	select {
+	case <-startedCh:
+	case <-time.After(time.Second):
+		t.Fatal("pending 会话应调用 onStart")
+	}
+	select {
+	case <-heartbeatCh:
+	case <-time.After(time.Second):
+		t.Fatal("等待期间应周期性发送心跳")
+	}
+	if err := Confirm(ctx, id, 7); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case result := <-done:
+		if result.err != nil || result.status != StatusConfirmed || result.session == nil || result.session.UserID == nil || *result.session.UserID != 7 {
+			t.Fatalf("wait result = %+v %+v %v", result.session, result.status, result.err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("确认后应尽快返回")
+	}
+}
+
+func TestWaitReturnsAlreadyConfirmedWithoutStart(t *testing.T) {
+	_, ctx := newTestRedis(t)
+	id, _, err := Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := Confirm(ctx, id, 9); err != nil {
+		t.Fatal(err)
+	}
+	session, status, err := Wait(ctx, id, time.Second,
+		func() error { t.Fatal("已确认会话不应进入等待态"); return nil }, nil)
+	if err != nil || status != StatusConfirmed || session == nil || session.UserID == nil || *session.UserID != 9 {
+		t.Fatalf("wait = %+v %+v %v", session, status, err)
+	}
+	// 已确认会话被一次性消费：再等只能得到过期。
+	if _, status, err := Wait(ctx, id, time.Second, nil, nil); err != nil || status != StatusExpired {
+		t.Fatalf("second wait = %v %v", status, err)
+	}
+}
+
+func TestWaitExpiresDuringWait(t *testing.T) {
+	mr, ctx := newTestRedis(t)
+	id, _, err := Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startedCh := make(chan struct{})
+	done := make(chan Status, 1)
+	go func() {
+		_, status, _ := Wait(ctx, id, 10*time.Millisecond, func() error {
+			close(startedCh)
+			return nil
+		}, nil)
+		done <- status
+	}()
+	select {
+	case <-startedCh:
+	case <-time.After(time.Second):
+		t.Fatal("pending 会话应调用 onStart")
+	}
+	mr.FastForward(SessionTTL + time.Second)
+	select {
+	case status := <-done:
+		if status != StatusExpired {
+			t.Fatalf("expired status = %v", status)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("会话过期后等待应结束")
+	}
+}
+
+func TestWaitInvalidSessionIsExpired(t *testing.T) {
+	_, ctx := newTestRedis(t)
+	session, status, err := Wait(ctx, "not-a-uuid", time.Second, nil, nil)
+	if err != nil || status != StatusExpired || session != nil {
+		t.Fatalf("wait invalid = %+v %v %v", session, status, err)
+	}
+}

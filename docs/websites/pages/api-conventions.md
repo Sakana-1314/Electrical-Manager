@@ -37,7 +37,7 @@
 - **所有登录方式签发同一种令牌**：密码登录（`POST /auth/login`）、刷新（`POST /auth/refresh`）、小程序扫码登录（`/auth/qr-sessions*`）、油猴脚本授权会话（`/auth/userscript-sessions*`）、微信小程序登录 / 注册（`/auth/wechat/login`、`/auth/registration`）以及小程序 → 网页版登录交接码兑换（`/auth/handoff-codes/{code}/exchange`），全部返回同一套 `access_token` + `refresh_token` 令牌对与统一的 `UserRead`（`token_type` 固定为 `Bearer`）。
 - **JWT 声明**：`sub`（用户 id，注册凭证为 openid）、`token_type`（用途：`access` / `refresh` / `registration`）、`iat`、`exp`、`jti`；`refresh` 另带 `version`（与用户资料版本绑定，改密码 / 改资料后旧刷新令牌立即失效）。访问接口只接受 `access`；刷新只接受 `refresh`；`registration` 仅用于微信注册完成与「注册页读取组织列表」这一受限场景，不能访问业务接口。
 - **登录态续期统一走 `POST /auth/refresh`**（请求体 `{ "refresh_token": "…" }`）。网页端与小程序端都保存并刷新同一对令牌；小程序 401 时先走 refresh，失败再回退微信静默登录。权限只看 `app_user.permissions`，令牌不区分客户端。
-- **扫码 / 油猴授权会话**：创建与轮询匿名，确认需登录；`confirmed` 时也只返回同一套令牌对与用户信息，会话一次性消费。
+- **扫码 / 油猴授权会话**：创建与等待（扫码走 SSE、油猴走轮询）匿名，确认需登录；`confirmed` 时也只返回同一套令牌对与用户信息，会话一次性消费。
 - **登录交接码（小程序 → 网页版）**：已登录客户端调 `POST /auth/handoff-codes`（需登录）创建 60 秒有效、一次兑换有效的一次性 code；网页打开 `/web-open?code=…` 调 `POST /auth/handoff-codes/{code}/exchange` 换取与密码登录完全一致的完整会话，不再把长期令牌放进 URL。
 - **接口令牌（MCP / 脚本）不是登录态令牌**：`/auth/me/api-token` 与用户管理回显的 36 位长期令牌用于 `Authorization: Bearer` / `X-API-Token` / MCP 链接 `?token=`；与登录态令牌相互独立。
 - 微信注册凭证（`registration_token`）是 10 分钟有效的 `token_type=registration` JWT，只在 `/auth/registration` 与 `/organizations`（注册页读取组织列表）被接受。
@@ -203,6 +203,14 @@
 | 流式响应 | 校验通过后返回 `200` + `text/event-stream`；事件为 `event: <名称>\ndata: <JSON>`，依次可能为 `delta`（`{text}` 文本增量）、`tool`（工具调用轨迹，`status` 为 `running` / `done` / `error`）、`error`（`{code, message}` 生成失败）、`done`（`{conversation_id, message_id, status}`，`status` 为 `COMPLETE` / `FAILED` / `INTERRUPTED`） |
 | 幂等 | 必填 `Idempotency-Key` 请求头（1-64 位，同时作为本轮 `turn_id`）：同键已完成 / 已失败时重放已保存的 SSE 事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
 | 断连 / 停止 | 客户端断开请求会取消生成并落库 `INTERRUPTED`；流开始后的错误只能以 SSE `error` 事件返回 |
+
+扫码登录等待接口 `GET /api/v1/auth/qr-sessions/{session_id}/events` 同样走 `web.HStream`（匿名）：
+
+| 阶段 | 行为 |
+| --- | --- |
+| 建立流之前 | 校验路径参数（失败返回 422 JSON）；Redis 不可用或订阅失败返回 503 `CACHE_UNAVAILABLE` JSON |
+| 流式响应 | 返回 `200` + `text/event-stream`，立即写 `: connected` 注释；等待期间每 15 秒发 `: heartbeat` 注释心跳，响应头带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no` 防 CDN / 反向代理超时与缓冲。事件：`confirmed`（`{status, access_token, refresh_token, token_type, user}`，一次性凭据并关闭连接）、`expired`（`{status}`，二维码已过期、已消费或会话不存在，随后关闭连接） |
+| 断连 / 重连 | 客户端断线后自动重连（会话状态仍在 Redis，确认结果只能消费一次）；流开始后异常只关闭连接，不返回 JSON 错误 |
 
 ## 项目上下文（`project_id` 查询参数）
 

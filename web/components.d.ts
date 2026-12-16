@@ -26,6 +26,7 @@ declare module 'vue' {
     LedgerItemFormModal: typeof import('./src/components/LedgerItemFormModal.vue')['default']
     LedgerTagFormModal: typeof import('./src/components/LedgerTagFormModal.vue')['default']
     LoadingMask: typeof import('./src/components/LoadingMask.vue')['default']
+    LoginTerminal: typeof import('./src/components/LoginTerminal.vue')['default']
     MaterialCodeSelector: typeof import('./src/components/MaterialCodeSelector.vue')['default']
     MaterialSelector: typeof import('./src/components/MaterialSelector.vue')['default']
     MobileTableCards: typeof import('./src/components/MobileTableCards.vue')['default']
