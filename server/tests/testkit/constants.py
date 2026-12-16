@@ -22,7 +22,6 @@ ATTACHMENT_UNREFERENCED_MIN_AGE_DAYS = 7
 PROBE_WINDOW_BYTES = 64 * 1024
 
 # 已转入申购记录的计划清理任务每批最多删除的条数
-PLAN_CLEANUP_BATCH_SIZE = 50
 
 
 def utcnow() -> datetime:

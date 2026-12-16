@@ -66,8 +66,7 @@
 | `CANNOT_MERGE_SELF` | 400 | 不能将账号合并到自身 | `service/dictionary` |
 | `USER_HAS_REFERENCES` | 409 | 该账号存在业务数据引用（导出任务 / 分享链接 / 备忘录等），无法合并或删除 | `service/dictionary` |
 | `THIRD_PARTY_ACCOUNT_ALREADY_BOUND` | 409 | 该三方账号已绑定其他用户 | `service/thirdparty` |
-| `PLAN_ALREADY_MOVED` | 409 | 部分申购计划已转入申购记录 | `service/purchaserequest` |
-| `PURCHASE_PLAN_IN_USE` | 409 | 已转入申购记录的计划不能删除 | `service/material` |
+| `PLAN_ALREADY_MOVED` | 409 | 部分申购计划已转入申购记录（仅混合了已转换与未转换 id 时返回） | `service/purchaserequest` |
 | `STOCK_MATERIAL_IN_USE` | 409 | 该物资已有出入库操作记录，仅支持编辑，不能删除 | `service/material` |
 | `MATERIAL_CODE_REQUIRED` | 409 | 未编码物资不能转入申购记录 | `service/purchaserequest` |
 | `BALANCE_MISSING` | 409 | 库存余额记录不存在 | `service/inventory` |

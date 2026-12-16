@@ -80,7 +80,7 @@ var packageModule = map[string]string{
 	"file":  "files", "attachment": "files",
 	"material": "warehouse", "inventory": "warehouse", "replenishment": "warehouse",
 	"lite": "warehouse", "huaxing": "warehouse",
-	"purchaserequest": "procurement", "plantemplate": "procurement", "plancleanup": "procurement",
+	"purchaserequest": "procurement", "plantemplate": "procurement",
 	"recordsync": "procurement", "codelib": "procurement", "price": "procurement",
 	"hazard": "hazard", "ledger": "ledger", "work": "work", "repair": "repair",
 	// 适配层 / 表格基础设施：允许跨模块读（它们是读模型或平台能力），但要在文档里登记

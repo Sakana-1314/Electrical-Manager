@@ -27,11 +27,7 @@ func searchPlanReads(s *db.Session, q material.PurchaseSearch) ([]schema.Purchas
 	if err != nil {
 		return nil, 0, err
 	}
-	reads, err := material.PurchaseReads(s, items)
-	if err != nil {
-		return nil, 0, err
-	}
-	return reads, total, nil
+	return material.PurchaseReads(items), total, nil
 }
 
 func compactPlans(reads []schema.PurchaseMaterialRead, caller Caller) []map[string]any {
@@ -51,42 +47,32 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 	if err != nil {
 		return nil, err
 	}
-	movedFalse, movedTrue := false, true
 	codedFalse, codedTrue := false, true
 
-	active, activeTotal, err := searchPlanReads(s, material.PurchaseSearch{
-		Status: []string{domain.PlanStatusNormal}, Moved: &movedFalse, Page: 1, PageSize: 1,
+	_, activeTotal, err := searchPlanReads(s, material.PurchaseSearch{
+		Status: []string{domain.PlanStatusNormal}, Page: 1, PageSize: 1,
 	})
 	if err != nil {
 		return nil, err
 	}
-	_ = active
 	uncoded, uncodedTotal, err := searchPlanReads(s, material.PurchaseSearch{
-		Status: []string{domain.PlanStatusNormal}, Moved: &movedFalse, Coded: &codedFalse, Page: 1, PageSize: 3,
+		Status: []string{domain.PlanStatusNormal}, Coded: &codedFalse, Page: 1, PageSize: 3,
 	})
 	if err != nil {
 		return nil, err
 	}
 	ready, readyTotal, err := searchPlanReads(s, material.PurchaseSearch{
-		Status: []string{domain.PlanStatusNormal}, Moved: &movedFalse, Coded: &codedTrue, Page: 1, PageSize: 3,
+		Status: []string{domain.PlanStatusNormal}, Coded: &codedTrue, Page: 1, PageSize: 3,
 	})
 	if err != nil {
 		return nil, err
 	}
-	deferred, deferredTotal, err := searchPlanReads(s, material.PurchaseSearch{
-		Status: []string{domain.PlanStatusDeferred}, Moved: &movedFalse, Page: 1, PageSize: 1,
+	_, deferredTotal, err := searchPlanReads(s, material.PurchaseSearch{
+		Status: []string{domain.PlanStatusDeferred}, Page: 1, PageSize: 1,
 	})
 	if err != nil {
 		return nil, err
 	}
-	_ = deferred
-	moved, movedTotal, err := searchPlanReads(s, material.PurchaseSearch{
-		Status: []string{domain.PlanStatusNormal, domain.PlanStatusDeferred}, Moved: &movedTrue, Page: 1, PageSize: 1,
-	})
-	if err != nil {
-		return nil, err
-	}
-	_ = moved
 	_, recordsTotal, err := purchaserequest.SearchPurchaseRecords(s, purchaserequest.RecordSearch{Page: 1, PageSize: 1})
 	if err != nil {
 		return nil, err
@@ -117,7 +103,7 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 		attention = append(attention, map[string]any{
 			"kind":    "ready_plans",
 			"count":   readyTotal,
-			"message": fmt.Sprintf("有 %d 条正常计划已编码且未转记录，可转入申购记录", readyTotal),
+			"message": fmt.Sprintf("有 %d 条状态正常且已编码的计划，可转入申购记录", readyTotal),
 			"items":   compactPlans(ready, caller),
 			"suggested_next": []map[string]any{
 				nextAction("purchase_search_plans", "查看全部可转记录计划", map[string]any{"bucket": planStageReady}),
@@ -133,8 +119,8 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 	if displayName == "" {
 		displayName = caller.Username
 	}
-	summary := fmt.Sprintf("当前项目「%s」：正常待处理申购计划 %d 条（待编码 %d、可转记录 %d），暂不申购 %d 条，已转记录 %d 条；申购记录 %d 条。",
-		p.Name, activeTotal, uncodedTotal, readyTotal, deferredTotal, movedTotal, recordsTotal)
+	summary := fmt.Sprintf("当前项目「%s」：正常待处理申购计划 %d 条（待编码 %d、可转记录 %d），暂不申购 %d 条；申购记录 %d 条。",
+		p.Name, activeTotal, uncodedTotal, readyTotal, deferredTotal, recordsTotal)
 	return map[string]any{
 		"context": map[string]any{
 			"user": map[string]any{
@@ -157,7 +143,6 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 			"uncoded":           uncodedTotal,
 			"ready_to_transfer": readyTotal,
 			"deferred":          deferredTotal,
-			"moved":             movedTotal,
 			"records":           recordsTotal,
 		},
 		"attention": attention,
@@ -165,7 +150,7 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 			"plan_statuses":   []string{domain.PlanStatusNormal, domain.PlanStatusDeferred, domain.PlanStatusArchived},
 			"urgencies":       []string{"正常", "紧急", "非常紧急"},
 			"record_statuses": recordStatuses,
-			"buckets":         []string{"active", planStageUncoded, planStageReady, planStageDefer, planStageMoved, planStageArchive, "all"},
+			"buckets":         []string{"active", planStageUncoded, planStageReady, planStageDefer, planStageArchive, "all"},
 		},
 		"suggested_next": suggested,
 	}, nil
@@ -173,7 +158,7 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 
 type searchPlansArgs struct {
 	Query    *string `json:"query" v:"max=255"`
-	Bucket   string  `json:"bucket" v:"oneof=active|uncoded|ready_to_transfer|deferred|moved|archived|all"`
+	Bucket   string  `json:"bucket" v:"oneof=active|uncoded|ready_to_transfer|deferred|archived|all"`
 	Category *string `json:"category" v:"max=64"`
 	Limit    int64   `json:"limit" v:"ge=1,max=50"`
 	Cursor   string  `json:"cursor" v:"max=128"`
@@ -184,38 +169,35 @@ var planBucketLabels = map[string]string{
 	planStageUncoded: "待编码",
 	planStageReady:   "可转记录",
 	planStageDefer:   "暂不申购",
-	planStageMoved:   "已转记录",
 	planStageArchive: "已归档",
 	"all":            "全部",
 }
 
-func planBucketFilter(caller Caller, bucket string) (statuses []string, moved, coded *bool, err error) {
+func planBucketFilter(caller Caller, bucket string) (statuses []string, coded *bool, err error) {
 	f := false
 	t := true
 	switch bucket {
 	case "active":
-		return []string{domain.PlanStatusNormal}, &f, nil, nil
+		return []string{domain.PlanStatusNormal}, nil, nil
 	case planStageUncoded:
-		return []string{domain.PlanStatusNormal}, &f, &f, nil
+		return []string{domain.PlanStatusNormal}, &f, nil
 	case planStageReady:
-		return []string{domain.PlanStatusNormal}, &f, &t, nil
+		return []string{domain.PlanStatusNormal}, &t, nil
 	case planStageDefer:
-		return []string{domain.PlanStatusDeferred}, &f, nil, nil
-	case planStageMoved:
-		return []string{domain.PlanStatusNormal, domain.PlanStatusDeferred}, &t, nil, nil
+		return []string{domain.PlanStatusDeferred}, nil, nil
 	case planStageArchive:
 		if !caller.IsSystemAdmin() {
-			return nil, nil, nil, archivedForbiddenTool()
+			return nil, nil, archivedForbiddenTool()
 		}
-		return []string{domain.PlanStatusArchived}, nil, nil, nil
+		return []string{domain.PlanStatusArchived}, nil, nil
 	case "all":
 		statuses = []string{domain.PlanStatusNormal, domain.PlanStatusDeferred}
 		if caller.IsSystemAdmin() {
 			statuses = append(statuses, domain.PlanStatusArchived)
 		}
-		return statuses, nil, nil, nil
+		return statuses, nil, nil
 	default:
-		return nil, nil, nil, &ToolError{Code: "VALIDATION_ERROR", Message: "bucket 取值无效"}
+		return nil, nil, &ToolError{Code: "VALIDATION_ERROR", Message: "bucket 取值无效"}
 	}
 }
 
@@ -224,7 +206,7 @@ func purchaseSearchPlans(s *db.Session, caller Caller, raw json.RawMessage) (any
 	if err := decodeToolArgs(raw, &args); err != nil {
 		return nil, err
 	}
-	statuses, moved, coded, err := planBucketFilter(caller, args.Bucket)
+	statuses, coded, err := planBucketFilter(caller, args.Bucket)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +215,7 @@ func purchaseSearchPlans(s *db.Session, caller Caller, raw json.RawMessage) (any
 		return nil, err
 	}
 	reads, total, err := searchPlanReads(s, material.PurchaseSearch{
-		Keyword: args.Query, Category: args.Category, Status: statuses, Moved: moved, Coded: coded,
+		Keyword: args.Query, Category: args.Category, Status: statuses, Coded: coded,
 		Page: page, PageSize: size,
 	})
 	if err != nil {
@@ -310,10 +292,7 @@ func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, er
 		if item.StatusValue() == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
 			return nil, archivedForbiddenTool()
 		}
-		read, err = material.PurchaseRead(s, item, nil)
-		if err != nil {
-			return nil, err
-		}
+		read = material.PurchaseRead(item)
 	} else {
 		query := strings.TrimSpace(*args.Query)
 		statuses := []string{domain.PlanStatusNormal, domain.PlanStatusDeferred}
@@ -340,22 +319,6 @@ func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, er
 	}
 
 	stage := planStageOf(read)
-	related := []map[string]any{}
-	if read.MovedToRecord {
-		materialID := read.ID
-		lines, _, err := purchaserequest.SearchPurchaseRecords(s, purchaserequest.RecordSearch{
-			PurchaseMaterialID: &materialID, Page: 1, PageSize: 10,
-		})
-		if err != nil {
-			return nil, err
-		}
-		recordReads := purchaserequest.PurchaseRecordReads(lines)
-		related = make([]map[string]any, len(recordReads))
-		for i, r := range recordReads {
-			related[i] = compactRecord(r, caller)
-		}
-	}
-
 	next := []map[string]any{}
 	switch stage.Stage {
 	case planStageUncoded:
@@ -365,19 +328,14 @@ func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, er
 		next = append(next, nextAction("purchase_transfer_plans", "该计划可转入申购记录，建议先预检",
 			map[string]any{"plan_ids": []int64{read.ID}, "dry_run": true}))
 	}
-	if len(related) > 0 {
-		next = append(next, nextAction("purchase_get_record", "查看关联申购记录详情",
-			map[string]any{"line_id": related[0]["line_id"]}))
-	}
 	summary := fmt.Sprintf("申购计划 #%d「%s」当前处于「%s」", read.ID, read.Name, stage.Label)
 	if len(stage.Blockers) > 0 {
 		summary += "；阻塞原因：" + strings.Join(stage.Blockers, "；")
 	}
 	return map[string]any{
-		"item":            planDetail(read, caller),
-		"related_records": related,
-		"summary":         summary,
-		"suggested_next":  next,
+		"item":           planDetail(read, caller),
+		"summary":        summary,
+		"suggested_next": next,
 	}, nil
 }
 
@@ -666,10 +624,6 @@ func purchaseGetRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, 
 
 	read := purchaserequest.PurchaseRecordRead(line)
 	next := []map[string]any{}
-	if read.PurchaseMaterialID != nil {
-		next = append(next, nextAction("purchase_get_plan", "查看该记录来源的申购计划",
-			map[string]any{"id": *read.PurchaseMaterialID}))
-	}
 	if canUseTool(caller, "purchase_update_record") {
 		next = append(next, nextAction("purchase_update_record", "如需修改，使用 line_id 与最新 version 调用", nil))
 	}

@@ -441,7 +441,7 @@ const ColsPurchaseRequest = `"id", "purchase_order_no", "contract_no", "vessel_n
 type PurchaseRequestLine struct {
 	ID                          int64          `db:"id" json:"id"`
 	PurchaseRequestID           int64          `db:"purchase_request_id" json:"purchase_request_id"`
-	PurchaseMaterialID          *int64         `db:"purchase_material_id" json:"purchase_material_id"`
+	SourcePlanID                *int64         `db:"source_plan_id" json:"source_plan_id"`
 	PlanDateSnapshot            jtype.Date     `db:"plan_date_snapshot" json:"plan_date_snapshot"`
 	MaterialCodeSnapshot        *string        `db:"material_code_snapshot" json:"material_code_snapshot"`
 	CategorySnapshot            *string        `db:"category_snapshot" json:"category_snapshot"`
@@ -468,7 +468,7 @@ type PurchaseRequestLine struct {
 }
 
 const TablePurchaseRequestLine = "purchase_request_line"
-const ColsPurchaseRequestLine = `"id", "purchase_request_id", "purchase_material_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseRequestLine = `"id", "purchase_request_id", "source_plan_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`（项目域）。
 type PurchaseRequestLineImage struct {

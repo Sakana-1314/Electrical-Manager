@@ -354,9 +354,7 @@ class PurchaseRequestLine(ProjectScoped, AuditColumns, Base):
     purchase_request_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("purchase_request.id")
     )
-    purchase_material_id: Mapped[int | None] = mapped_column(
-        BigInteger, ForeignKey("purchase_material.id")
-    )
+    source_plan_id: Mapped[int | None] = mapped_column(BigInteger)
     plan_date_snapshot: Mapped[date]
     material_code_snapshot: Mapped[str | None] = mapped_column(String(64))
     category_snapshot: Mapped[str | None] = mapped_column(String(64))

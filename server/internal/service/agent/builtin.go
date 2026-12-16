@@ -23,7 +23,7 @@ var builtinAgents = []*BuiltinAgent{
 		ID:               "purchase-assistant",
 		Name:             "申购助手",
 		Description:      "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
-		SuggestedPrompts: []string{"查一下最近未转入申购记录的计划", "有哪些还没有物料编码的物资？", "查看最近的申购记录采购进度"},
+		SuggestedPrompts: []string{"查一下最近的申购计划", "有哪些还没有物料编码的物资？", "查看最近的申购记录采购进度"},
 		PermissionKey:    "purchase:read",
 		ToolNames: []string{
 			"purchase_get_workbench",

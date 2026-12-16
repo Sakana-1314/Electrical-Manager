@@ -129,7 +129,6 @@ func DecodeBatchMovePurchasePlans(p *web.Params, raw []byte) BatchMovePurchasePl
 type PurchaseRecordRead struct {
 	LineID              int64            `json:"line_id"`
 	PurchaseRequestID   int64            `json:"purchase_request_id"`
-	PurchaseMaterialID  *int64           `json:"purchase_material_id"`
 	PlanDate            jtype.Date       `json:"plan_date"`
 	PurchaseOrderNo     *string          `json:"purchase_order_no"`
 	TraceNo             *string          `json:"trace_no"`

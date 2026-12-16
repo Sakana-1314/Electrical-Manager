@@ -893,7 +893,7 @@ paths:
                 items:
                 - name: purchase_search_plans
                   title: 按阶段查询申购计划
-                  description: 按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query
+                  description: 按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query
                     可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。
                   module: 申购管理
                   module_key: purchase
@@ -918,7 +918,6 @@ paths:
                         - uncoded
                         - ready_to_transfer
                         - deferred
-                        - moved
                         - archived
                         - all
                       category:
@@ -1098,7 +1097,7 @@ paths:
                   name: 申购助手
                   description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
                   suggested_prompts:
-                  - 查一下最近未转入申购记录的计划
+                  - 查一下最近的申购计划
                   - 有哪些还没有物料编码的物资？
                   - 查看最近的申购记录采购进度
                   permission: purchase:read
@@ -1167,7 +1166,7 @@ paths:
                 items:
                 - id: 1
                   agent_id: purchase-assistant
-                  title: 查一下最近未转入申购记录的计划
+                  title: 查一下最近的申购计划
                   created_at: '2026-09-13T10:25:00+08:00'
                   updated_at: '2026-09-13T10:25:04+08:00'
                 page: 1
@@ -1220,7 +1219,7 @@ paths:
               example:
                 id: 1
                 agent_id: purchase-assistant
-                title: 查一下最近未转入申购记录的计划
+                title: 查一下最近的申购计划
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
         '400':
@@ -1306,20 +1305,20 @@ paths:
               example:
                 id: 1
                 agent_id: purchase-assistant
-                title: 查一下最近未转入申购记录的计划
+                title: 查一下最近的申购计划
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
                 messages:
                 - id: 1
                   role: user
-                  content: 查一下最近未转入申购记录的计划
+                  content: 查一下最近的申购计划
                   status: COMPLETE
                   error_message: null
                   tool_trace: []
                   created_at: '2026-09-13T10:25:00+08:00'
                 - id: 2
                   role: assistant
-                  content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+                  content: 最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
                   status: COMPLETE
                   error_message: null
                   tool_trace:
@@ -12927,14 +12926,6 @@ paths:
           - type: boolean
           - type: 'null'
           title: Coded
-      - name: moved
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Moved
       - name: sort_by
         in: query
         required: false
@@ -13530,14 +13521,6 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: moved
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Moved
       - name: project_id
         in: query
         required: false
@@ -25587,20 +25570,20 @@ components:
       examples:
       - id: 1
         agent_id: purchase-assistant
-        title: 查一下最近未转入申购记录的计划
+        title: 查一下最近的申购计划
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
         messages:
         - id: 1
           role: user
-          content: 查一下最近未转入申购记录的计划
+          content: 查一下最近的申购计划
           status: COMPLETE
           error_message: null
           tool_trace: []
           created_at: '2026-09-13T10:25:00+08:00'
         - id: 2
           role: assistant
-          content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+          content: 最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
           status: COMPLETE
           error_message: null
           tool_trace:
@@ -25637,7 +25620,7 @@ components:
       - items:
         - id: 1
           agent_id: purchase-assistant
-          title: 查一下最近未转入申购记录的计划
+          title: 查一下最近的申购计划
           created_at: '2026-09-13T10:25:00+08:00'
           updated_at: '2026-09-13T10:25:04+08:00'
         page: 1
@@ -25674,7 +25657,7 @@ components:
       examples:
       - id: 1
         agent_id: purchase-assistant
-        title: 查一下最近未转入申购记录的计划
+        title: 查一下最近的申购计划
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
     AgentListRead:
@@ -25699,7 +25682,7 @@ components:
           name: 申购助手
           description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
           suggested_prompts:
-          - 查一下最近未转入申购记录的计划
+          - 查一下最近的申购计划
           - 有哪些还没有物料编码的物资？
           - 查看最近的申购记录采购进度
           permission: purchase:read
@@ -25729,7 +25712,7 @@ components:
       - client_message_id
       title: AgentMessageCreate
       examples:
-      - content: 查一下最近未转入申购记录的计划
+      - content: 查一下最近的申购计划
         client_message_id: 0198f3a7-2c10-7000-8000-000000000001
     AgentMessageRead:
       properties:
@@ -25783,7 +25766,7 @@ components:
       examples:
       - id: 2
         role: assistant
-        content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+        content: 最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
         status: COMPLETE
         error_message: null
         tool_trace:
@@ -25844,7 +25827,7 @@ components:
         name: 申购助手
         description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
         suggested_prompts:
-        - 查一下最近未转入申购记录的计划
+        - 查一下最近的申购计划
         - 有哪些还没有物料编码的物资？
         - 查看最近的申购记录采购进度
         permission: purchase:read
@@ -25872,7 +25855,7 @@ components:
       - items:
         - name: purchase_search_plans
           title: 按阶段查询申购计划
-          description: 按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query
+          description: 按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query
             可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。
           module: 申购管理
           module_key: purchase
@@ -25897,7 +25880,6 @@ components:
                 - uncoded
                 - ready_to_transfer
                 - deferred
-                - moved
                 - archived
                 - all
               category:
@@ -26028,7 +26010,7 @@ components:
       examples:
       - name: purchase_search_plans
         title: 按阶段查询申购计划
-        description: 按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query
+        description: 按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query
           可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。
         module: 申购管理
         module_key: purchase
@@ -26053,7 +26035,6 @@ components:
               - uncoded
               - ready_to_transfer
               - deferred
-              - moved
               - archived
               - all
             category:
@@ -26735,7 +26716,7 @@ components:
         pending_purchase_plan_count:
           type: integer
           title: Pending Purchase Plan Count
-          description: 状态为「正常」且尚未转入申购记录的申购计划数（等待请购）。
+          description: 状态为「正常」的申购计划数（等待请购）。
         purchase_in_progress_count:
           type: integer
           title: Purchase In Progress Count

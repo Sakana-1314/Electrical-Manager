@@ -663,7 +663,7 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   id BIGSERIAL NOT NULL,
   project_id BIGINT NOT NULL,
   purchase_request_id BIGINT NOT NULL,
-  purchase_material_id BIGINT NULL,
+  source_plan_id BIGINT NULL,
   plan_date_snapshot DATE NOT NULL,
   material_code_snapshot VARCHAR(64) NULL,
   category_snapshot VARCHAR(64) NULL,
@@ -690,8 +690,8 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   CONSTRAINT ck_purchase_request_line_purchase_positive CHECK (purchase_qty > 0),
   CONSTRAINT fk_purchase_request_line_purchase_request_id_purchase_request
     FOREIGN KEY (purchase_request_id) REFERENCES purchase_request (id) ON DELETE CASCADE,
-  CONSTRAINT fk_purchase_request_line_purchase_material_id_purchase_material
-    FOREIGN KEY (purchase_material_id) REFERENCES purchase_material (id) ON DELETE SET NULL,
+  CONSTRAINT uq_purchase_request_line_project_source_plan
+    UNIQUE (project_id, source_plan_id),
   CONSTRAINT fk_purchase_request_line_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
@@ -699,10 +699,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_trace_no ON purchase_request_line (trace_no);
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_project_id
   ON purchase_request_line (project_id);
--- 申购计划「是否已转入申购记录」的 EXISTS / NOT EXISTS 判定（计划列表、筛选项、小程序计划列表）按它反查；
--- 唯一键以 purchase_request_id 开头，用不上。
-CREATE INDEX IF NOT EXISTS ix_purchase_request_line_purchase_material_id
-  ON purchase_request_line (purchase_material_id);
 -- 工作台「在途申购」计数与按状态筛选。
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_project_status
   ON purchase_request_line (project_id, status);
@@ -1617,7 +1613,7 @@ COMMENT ON TABLE purchase_request_line IS '申购记录物资行（含计划快�
 COMMENT ON COLUMN purchase_request_line."id" IS '主键';
 COMMENT ON COLUMN purchase_request_line."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_request_line."purchase_request_id" IS '所属申购记录头';
-COMMENT ON COLUMN purchase_request_line."purchase_material_id" IS '来源申购计划（计划删除后置空）';
+COMMENT ON COLUMN purchase_request_line."source_plan_id" IS '来源申购计划 id（仅追溯/防重复转换，不设外键，计划转换后立即删除）';
 COMMENT ON COLUMN purchase_request_line."plan_date_snapshot" IS '计划日期快照';
 COMMENT ON COLUMN purchase_request_line."material_code_snapshot" IS '物资编码快照；NULL 即未编码';
 COMMENT ON COLUMN purchase_request_line."category_snapshot" IS '分类快照';

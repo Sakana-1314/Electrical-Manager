@@ -55,29 +55,28 @@ stateDiagram-v2
         三个状态是运营标记，不是流程阶段：任意互转，只校验版本号
         无系统管理权限看不到「已归档」（显式筛选会 403 ARCHIVED_PURCHASE_PLAN_FORBIDDEN）；
         不传 status 时查询默认只返回「正常」，「暂不申购」可以显式筛选出来
-        删除已转入申购记录的计划会被拒绝：PURCHASE_PLAN_IN_USE
+        转入申购记录会立即删除计划；恢复时按记录快照重建新计划
     end note
 ```
 
-### 转入申购记录、清理与恢复
+### 转入申购记录与恢复
 
 ```mermaid
 stateDiagram-v2
     direction LR
-    [*] --> 未转入 : 新建计划
-    未转入 --> 已转入 : 转入申购记录（单条或批量）
-    已转入 --> 未转入 : 从申购记录恢复到计划
-    已转入 --> 计划行被清理 : 每日凌晨清理任务置空记录行的计划关联
-    计划行被清理 --> 未转入 : 按记录行快照重建计划
-    note right of 已转入
+    [*] --> 待转记录 : 新建计划
+    待转记录 --> 已转记录 : 转入申购记录（单条或批量，同事务删除计划）
+    已转记录 --> 待转记录 : 从申购记录按快照重建计划
+    note right of 已转记录
         未编码的计划不能转入：MATERIAL_CODE_REQUIRED
-        重复转入被拒绝：PLAN_ALREADY_MOVED
+        同一批重复提交按 source_plan_id 返回已生成的记录
+        只包含部分已转入 id 时返回 PLAN_ALREADY_MOVED
         行状态默认「已申购」；申购单号默认按当天日期生成
-        批量转入单次最多 200 条
+        批量转入单次最多 200 条，全部成功或全部回滚
     end note
-    note left of 计划行被清理
-        只清理「被记录行引用的计划」
-        每批 50 条并跳过已锁定行，可由环境变量关闭
+    note left of 待转记录
+        转换先获取项目级 Redis 互斥锁（409 RESOURCE_BUSY / 503 CACHE_UNAVAILABLE），
+        再按 id 锁计划行并完成记录写入与计划删除
     end note
 ```
 

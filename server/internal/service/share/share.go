@@ -264,11 +264,7 @@ func buildPublicView(s *db.Session, l *Link) (schema.SharePublicView, error) {
 			}
 		}
 		sort.SliceStable(items, func(i, j int) bool { return indexOf(l.ItemIDs, items[i].ID) < indexOf(l.ItemIDs, items[j].ID) })
-		reads, err := material.PurchaseReads(s, items)
-		if err != nil {
-			return schema.SharePublicView{}, err
-		}
-		for _, r := range reads {
+		for _, r := range material.PurchaseReads(items) {
 			rows = append(rows, r)
 		}
 	} else {

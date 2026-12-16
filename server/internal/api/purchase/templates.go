@@ -140,9 +140,5 @@ func generatePurchasePlan(c *web.Ctx) error {
 		return err
 	}
 	bumpPurchaseOptions(c)
-	out, err := material.PurchaseRead(c.DB, item, nil)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
+	return c.OK(material.PurchaseRead(item))
 }

@@ -492,7 +492,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **agent**（工具能力 / 内置智能体） | agent（`server/internal/service/agent`：工具能力注册表、内置智能体、LLM 运行时） | `agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
-| **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
+| **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
 | **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
 | **ledger** | ledger | `ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image` |
 | **work** | work | `work_task`、`work_task_image` |
@@ -538,7 +538,7 @@ server/
 │                       #   miniprogram、organization、purchase、repair、secondary、settings、share、stock、system、work
 ├── internal/service/   # 37 个业务包：agent、appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、memo、
-│                       #   miniprogram、organization、plancleanup、plantemplate、price、project、purchaserequest、pushchannel、
+│                       #   miniprogram、organization、plantemplate、price、project、purchaserequest、pushchannel、
 │                       #   qrlogin、recordsync、repair、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
 ├── internal/events/    # 领域事件 outbox：Publish、dispatcher、事件目录与失败退避
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体、HStream 流式响应
@@ -888,7 +888,7 @@ flowchart LR
 | `service/file` 上传 | 上传是独立提交，只有数据库记录真正提交后才返回成功；提交失败回收已写磁盘文件。软删除 / 撤销删除 / 清理悬空文件同样自行提交 |
 | `service/importjob.EnqueueImport`、`service/exportjob` 登记任务 | 在独立的 `db.ProjectSession` 里登记任务并立即提交，再启动后台 goroutine |
 | 后台任务（常驻任务、导入 / 导出子任务、Webhook 投递） | 不使用请求会话，而是 `db.SystemSession` / `db.ProjectSession` 自建会话并自行 `Commit()` |
-| 并发控制 | 行锁写在 service 的 SQL 里：库存余额 / 物资按 id 升序 `FOR UPDATE`（固定加锁顺序避免死锁），申购计划 / 记录批量操作同样按 id 加锁；Webhook 投递认领、申购计划清理、附件清理用 `FOR UPDATE SKIP LOCKED` 逐批抢锁 |
+| 并发控制 | 行锁写在 service 的 SQL 里：库存余额 / 物资按 id 升序 `FOR UPDATE`（固定加锁顺序避免死锁），申购计划 / 记录批量操作同样按 id 加锁；Webhook 投递认领、附件清理用 `FOR UPDATE SKIP LOCKED` 逐批抢锁 |
 #### DB 计时实现（`server/internal/db` 的 `Timing`）
 | 阶段 | 行为 |
 | --- | --- |
@@ -1024,7 +1024,6 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `CORSOrigins` | `APP_CORS_ORIGINS` | `[]string` | 空 | 逗号分隔字符串（如 `https://a.example.com,.example.com`），空表示不限制 |
 | `CORSAllowCredentials` | `APP_CORS_ALLOW_CREDENTIALS` | `bool` | `true` | 是否回 `Access-Control-Allow-Credentials`；接受 `1/0`、`true/false`、`yes/no`、`on/off` 等写法 |
 | `CORSMaxAge` | `APP_CORS_MAX_AGE` | `int` | `86400` | `≥0`，预检缓存秒数 |
-| `PurchasePlanCleanupEnabled` | `APP_PURCHASE_PLAN_CLEANUP_ENABLED` | `bool` | `true` | 关闭后不启动申购计划清理任务 |
 | `AttachmentCleanupEnabled` | `APP_ATTACHMENT_CLEANUP_ENABLED` | `bool` | `true` | 关闭后不启动附件清理任务 |
 | `BuildTime` | `APP_BUILD_TIME` | `*string` | 未设置 | 构建期注入（Docker ARG/ENV），`/version` 返回 |
 | `GitSHA` | `APP_GIT_SHA` | `*string` | 未设置 | 同上 |
@@ -1051,7 +1050,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 内置智能体模型接口（OpenAI 兼容）；默认 `false`，未开启时内置智能体不可用、MCP 工具能力不受影响 |
 | `APP_LOG_DIR` / `APP_LOG_BACKUP_COUNT` | `./data/logs` / `90` |
 | `APP_PREVIEW_CONCURRENCY` / `APP_PREVIEW_CACHE_DIR` | `6` / `./data/preview-cache` |
-模板未列出但代码支持的变量：`APP_FERNET_KEY`、`APP_CORS_ORIGINS`、`APP_UPLOAD_DIR`、`APP_TEMPLATE_DIR`、`APP_MAX_IMAGE_BYTES`、`APP_PURCHASE_PLAN_CLEANUP_ENABLED`、`APP_ATTACHMENT_CLEANUP_ENABLED`、`APP_APP_NAME`、`APP_JWT_ALGORITHM`、`APP_WECHAT_API_BASE`、`APP_HOST`、`APP_PORT`、`APP_BASE_DIR`、`APP_BUILD_TIME`、`APP_GIT_SHA`。
+模板未列出但代码支持的变量：`APP_FERNET_KEY`、`APP_CORS_ORIGINS`、`APP_UPLOAD_DIR`、`APP_TEMPLATE_DIR`、`APP_MAX_IMAGE_BYTES`、`APP_ATTACHMENT_CLEANUP_ENABLED`、`APP_APP_NAME`、`APP_JWT_ALGORITHM`、`APP_WECHAT_API_BASE`、`APP_HOST`、`APP_PORT`、`APP_BASE_DIR`、`APP_BUILD_TIME`、`APP_GIT_SHA`。
 `docker-compose.yml` 中后端服务的取值：
 
 | 变量 | 值 |
@@ -1100,7 +1099,6 @@ flowchart LR
 | --- | --- | --- | --- |
 | `domain-event-dispatcher` | `events.RunWorker` | 循环认领 `domain_event` 并投递，空闲时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`FOR UPDATE SKIP LOCKED` |
 | `webhook-delivery-worker` | `webhook.RunDeliveryWorker` | 循环投递待发送 webhook，无可投递时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`sendingLease=5m`；HTTP 读写超时 8s / 连接 3s，不跟随重定向 |
-| `purchase-plan-cleanup` | `plancleanup.RunCleanupWorker` | 睡到下一个北京时间 02:00（`cleanupHour=2`，`common.Shanghai` 时区）后循环清理直到无候选 | 仅当 `APP_PURCHASE_PLAN_CLEANUP_ENABLED` 为真时启动；批次 `BatchSize=50`；先解绑 `purchase_request_line.purchase_material_id` 再物理删除计划；`FOR UPDATE SKIP LOCKED` |
 | `attachment-cleanup` | `attachment.RunCleanupWorker` | 睡到下一个北京时间 02:00（`file.AttachmentPurgeHour`，`common.Shanghai` 时区）后循环清理（一轮什么都没清也没撤销就结束） | 仅当 `APP_ATTACHMENT_CLEANUP_ENABLED` 为真时启动；批次上限 200；对 `file_object.deleted_at` 非空的待删除附件**逐张复查被引用次数**：复查到新增引用即撤销删除（不等保留期），仍无引用且已过保留期（提交删除的完整 7 天后的第一个 2 点，`file.AttachmentRetentionDays=7`）才物理删除数据库行与磁盘文件，保留期未满的继续留着；批量标记（`file.SoftDeleteUnreferenced`）另有**新人保护期**：上传未满 `file.AttachmentUnreferencedMinAgeDays=7` 天且从未被引用过的附件不会被标记，只在回执的 `skipped_recent_count` 里回报；`FOR UPDATE SKIP LOCKED`。物理清除只能由本任务完成，**没有手动物理删除接口** |
 | `excel-export-cleanup-worker` | `exportjob.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 终态任务保留 3 天；顺带清理 `<upload_dir>/exports` 下超过 24 小时的 `.tmp` 孤儿文件 |
 | `share-link-cleanup-worker` | `share.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 删除 `expires_at < now` 的行 |
@@ -1121,11 +1119,11 @@ flowchart LR
 | --- | --- |
 | 工具能力注册表 | `service/agent` 按 AI 任务定义注册 11 个工具能力（固定顺序，`registry.go` / `tools_purchase.go` / `tools_purchase_read.go` / `tools_purchase_write.go`）：每项声明名称、标题、说明、模块、权限键、是否需要项目、只读 / 破坏性 / 幂等标记、输入 / 输出 JSON Schema 与处理函数；处理函数直接调用各业务模块 service 门面（如 `material`、`purchaserequest`、`codelib`、`plantemplate`、`project`），不转发 HTTP 接口、不依赖 OpenAPI 契约。MCP 与内置智能体共用同一份注册表。 |
 | 工具清单 | 全部工具要求申购项目上下文，按所需权限分读 / 写两类；读工具标记 `ReadOnly` 与 `Idempotent`（MCP `annotations` 输出 `readOnlyHint` / `destructiveHint` / `idempotentHint`）。 |
-| 申购工具（读） | `purchase_get_workbench`（当前用户 / 项目上下文、各阶段计划数量、待编码与可转记录示例、建议动作）、`purchase_search_plans`（按 `bucket` 业务阶段 + `query` 查询，游标分页）、`purchase_get_plan`（按 `id` 或 `query` 查看详情与关联记录，重名返回候选）、`purchase_lookup_material_code`（按编码 / 名称 / 型号查找候选并给出匹配理由）、`purchase_search_records`、`purchase_get_record`、`purchase_search_templates`。 |
+| 申购工具（读） | `purchase_get_workbench`（当前用户 / 项目上下文、各阶段计划数量、待编码与可转记录示例、建议动作）、`purchase_search_plans`（按 `bucket` 业务阶段 + `query` 查询，游标分页）、`purchase_get_plan`（按 `id` 或 `query` 查看详情，重名返回候选）、`purchase_lookup_material_code`（按编码 / 名称 / 型号查找候选并给出匹配理由）、`purchase_search_records`、`purchase_get_record`、`purchase_search_templates`。 |
 | 申购工具（写） | `purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`（支持 `dry_run` 预检，返回 ready / blocked，存在阻塞项时整批不执行）、`purchase_update_record`；要求权限 `purchase:write`，修改类工具必须传 `id` / `line_id` 与最新 `version`（乐观锁）。 |
 | AI 输出约定 | 列表默认 `limit=10`（上限 50），用不透明 `cursor` / `next_cursor` 翻页；计划与记录返回精简视图及 `workflow_stage`、`blocking_reasons`、`available_actions`、`version`；结果含 `summary` 与 `suggested_next`。工具错误返回脱离外层包装的 JSON `{code, message, details, suggested_next}`：`PLAN_AMBIGUOUS` / `RECORD_AMBIGUOUS` 带候选列表，`VERSION_CONFLICT` 带 `current_version`，`TRANSFER_BLOCKED` 带 `blocked` 列表与修复动作。 |
 | 权限与启停 | `ListVisibleTools` 只返回调用者有权限且未被管理员停用的工具；`ExecuteTool` 依次校验工具存在（`TOOL_NOT_FOUND`）、权限（`PERMISSION_DENIED`）、启停（`TOOL_DISABLED`）、项目（`PROJECT_REQUIRED`），失败统一翻译为 `ToolError`（业务错误保留原错误码，未预期错误隐藏细节为 `TOOL_EXECUTION_FAILED`）。停用配置存 `system_setting` 的 `agent_tool_settings`（JSON `disabled_tools`、`version`），默认全部启用，只有系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 带版本号启停（乐观锁冲突 409 `VERSION_CONFLICT`）；停用后 MCP `tools/list` 隐藏该工具、`tools/call` 拒绝，内置智能体也不再把它交给模型。 |
-| 默认值与边界 | `purchase_search_plans` 的 bucket 口径：`active` 正常且未转记录（缺省）、`uncoded` 正常未转且无编码、`ready_to_transfer` 正常未转且已编码、`deferred` 暂不申购、`moved` 已转记录、`archived` 已归档（仅系统管理员）、`all` 全部可见状态；非系统管理员不能查询 / 查看已归档计划（`ARCHIVED_PURCHASE_PLAN_FORBIDDEN`）。`purchase_create_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`、`demand_department=HXNI 检修维护部`；`purchase_transfer_plans` 缺省 `purchase_date=今天`、`status=已申购`、`plan_ids` 1~200 条；仅正常、已编码且未转入的计划可转入，阻塞码包括 `MATERIAL_CODE_REQUIRED`、`PLAN_ALREADY_MOVED`、`PLAN_NOT_TRANSFERABLE`、`PLAN_NOT_FOUND`。 |
+| 默认值与边界 | `purchase_search_plans` 的 bucket 口径：`active` 正常（缺省）、`uncoded` 正常且无编码、`ready_to_transfer` 正常且已编码、`deferred` 暂不申购、`archived` 已归档（仅系统管理员）、`all` 全部可见状态；非系统管理员不能查询 / 查看已归档计划（`ARCHIVED_PURCHASE_PLAN_FORBIDDEN`）。`purchase_create_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`、`demand_department=HXNI 检修维护部`；`purchase_transfer_plans` 缺省 `purchase_date=今天`、`status=已申购`、`plan_ids` 1~200 条；仅状态正常且已编码的计划可转入，阻塞码包括 `MATERIAL_CODE_REQUIRED`、`PLAN_NOT_TRANSFERABLE`、`PLAN_NOT_FOUND`。 |
 | 内置智能体 | 代码内置定义在 `service/agent/builtin.go`（v1 不支持自定义智能体）：首期 `purchase-assistant`「申购助手」，要求 `purchase:read`，可用工具为全部 11 个工具，附建议提问；可用性需同时满足模型接口已配置、调用者有权限、至少有一个可见工具。`GET /api/v1/agents` 返回智能体列表、`llm_configured`、可用的 `tool_count` 与不可用原因。 |
 | 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_id`、`title`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。 |
 | 管理接口 | `GET /api/v1/agent-tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent-tools/{tool_name}`（系统管理员，`{enabled, version}`）；`GET /api/v1/agents`；`GET/POST /api/v1/agent-conversations`（分页 / 按 `agent_id` 过滤、新建需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`）；`GET/DELETE /api/v1/agent-conversations/{conversation_id}`；`POST /api/v1/agent-conversations/{conversation_id}/messages`（SSE，必填 `?project_id=`，`auth.CurrentUser` + `auth.RequireProject`，`web.Router.Stream` 注册）。 |

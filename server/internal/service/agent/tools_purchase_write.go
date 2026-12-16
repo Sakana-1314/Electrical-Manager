@@ -88,10 +88,7 @@ func purchaseCreatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 		return nil, err
 	}
 	bumpPurchaseOptions(s)
-	read, err := material.PurchaseRead(s, item, nil)
-	if err != nil {
-		return nil, err
-	}
+	read := material.PurchaseRead(item)
 	stage := planStageOf(read)
 	summary := fmt.Sprintf("已创建申购计划 #%d「%s」，当前阶段：%s", read.ID, read.Name, stage.Label)
 	next := []map[string]any{}
@@ -249,10 +246,7 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 		return nil, err
 	}
 	bumpPurchaseOptions(s)
-	read, err := material.PurchaseRead(s, updated, nil)
-	if err != nil {
-		return nil, err
-	}
+	read := material.PurchaseRead(updated)
 	stage := planStageOf(read)
 	summary := fmt.Sprintf("已更新申购计划 #%d「%s」，修改字段：%s；当前阶段：%s",
 		read.ID, read.Name, strings.Join(changed, "、"), stage.Label)
@@ -364,10 +358,6 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 		}
 		seen[id] = true
 	}
-	movedSet, err := material.PurchaseIDsMovedToRecord(s, args.PlanIDs)
-	if err != nil {
-		return nil, err
-	}
 	ready := []map[string]any{}
 	blocked := []*blockedPlan{}
 	for _, id := range args.PlanIDs {
@@ -384,20 +374,7 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 			})
 			continue
 		}
-		read, err := material.PurchaseRead(s, item, movedSet)
-		if err != nil {
-			return nil, err
-		}
-		if movedSet[id] {
-			blocked = append(blocked, &blockedPlan{
-				id: item.ID, name: item.Name, modelSpec: item.ModelSpec,
-				codes: []string{"PLAN_ALREADY_MOVED"}, reasons: []string{"该计划已转入申购记录"},
-				next: []map[string]any{
-					nextAction("purchase_get_plan", "查看已转入的申购计划及关联记录", map[string]any{"id": item.ID}),
-				},
-			})
-			continue
-		}
+		read := material.PurchaseRead(item)
 		if item.MaterialCode == nil || strings.TrimSpace(*item.MaterialCode) == "" {
 			blocked = append(blocked, &blockedPlan{
 				id: item.ID, name: item.Name, modelSpec: item.ModelSpec,
@@ -679,10 +656,6 @@ func purchaseUpdateRecord(s *db.Session, caller Caller, raw json.RawMessage) (an
 	summary := fmt.Sprintf("已更新申购记录 #%d「%s」，修改字段：%s；当前状态：%s",
 		read.LineID, read.MaterialName, strings.Join(changed, "、"), read.Status)
 	next := []map[string]any{}
-	if read.PurchaseMaterialID != nil {
-		next = append(next, nextAction("purchase_get_plan", "查看来源申购计划",
-			map[string]any{"id": *read.PurchaseMaterialID}))
-	}
 	return map[string]any{
 		"item":           recordDetailMap(read, caller),
 		"changed_fields": changed,

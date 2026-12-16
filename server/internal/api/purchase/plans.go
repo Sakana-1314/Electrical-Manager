@@ -115,7 +115,6 @@ func listMaterials(c *web.Ctx) error {
 	category := p.QueryStr("category", "max=64")
 	status := p.QueryStrList("status", "oneof=正常|暂不申购|已归档")
 	coded := p.QueryBoolPtr("coded")
-	moved := p.QueryBoolPtr("moved")
 	sortBy := p.QueryStr("sort_by", "oneof="+schema.PurchasePlanResultColumns)
 	sortOrder := p.QueryStrDefault("sort_order", "asc", "oneof=asc|desc")
 	if err := p.Err(); err != nil {
@@ -133,38 +132,25 @@ func listMaterials(c *web.Ctx) error {
 		Keyword: keyword, SearchField: searchField, SearchValue: searchValue, Name: name, ModelSpec: modelSpec,
 		ActualDemandPerson: actualDemandPerson, EmptyActualDemandPerson: emptyActualDemandPerson,
 		PurchaseResponsible: purchaseResponsible, SubitemNo: subitemNo, EmptySubitemNo: emptySubitemNo,
-		Category: category, Status: status, Coded: coded, Moved: moved, Page: page, PageSize: size,
+		Category: category, Status: status, Coded: coded, Page: page, PageSize: size,
 		SortBy: sortBy, SortOrder: sortOrder,
 	})
 	if err != nil {
 		return err
 	}
-	reads, err := material.PurchaseReads(c.DB, items)
-	if err != nil {
-		return err
-	}
-	return c.OK(schema.NewPage(reads, page, size, total))
+	return c.OK(schema.NewPage(material.PurchaseReads(items), page, size, total))
 }
 
 func materialFilterOptions(c *web.Ctx) error {
-	p := c.Params()
-	moved := p.QueryBoolPtr("moved")
-	if err := p.Err(); err != nil {
-		return err
-	}
 	status := normalStatusFor(c)
 	statusKey := "all"
 	if status != nil {
 		statusKey = *status
 	}
-	movedKey := "all"
-	if moved != nil {
-		movedKey = strconv.FormatBool(*moved)
-	}
-	scope := cache.Scope("purchase", "plan-options", strconv.FormatInt(c.ProjectID, 10), movedKey, statusKey)
+	scope := cache.Scope("purchase", "plan-options", strconv.FormatInt(c.ProjectID, 10), statusKey)
 	out, err := cache.GetOrLoadVersioned(c.Std(), scope, purchaseOptionsVersion(c), 5*time.Minute,
 		func(context.Context) (schema.PurchaseFilterOptions, error) {
-			persons, responsibles, subitems, categories, err := material.PurchaseFilterOptions(c.DB, moved, status)
+			persons, responsibles, subitems, categories, err := material.PurchaseFilterOptions(c.DB, status)
 			if err != nil {
 				return schema.PurchaseFilterOptions{}, err
 			}
@@ -190,11 +176,7 @@ func createMaterial(c *web.Ctx) error {
 		return err
 	}
 	bumpPurchaseOptions(c)
-	out, err := material.PurchaseRead(c.DB, item, nil)
-	if err != nil {
-		return err
-	}
-	return c.Created(out)
+	return c.Created(material.PurchaseRead(item))
 }
 
 func userIDPtr(c *web.Ctx) *int64 {
@@ -234,11 +216,10 @@ func exportLimitExceeded(total int64) error {
 // materialExportProcessor 申购计划导出处理器：查库 + 拼行 + 渲染图片 Excel。
 func materialExportProcessor(data schema.PurchasePlanResultExportRequest, exportStatus []string) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
-		moved := false
 		items, total, err := material.SearchPurchases(s, material.PurchaseSearch{
 			Name: data.Name, ModelSpec: data.ModelSpec, ActualDemandPerson: data.ActualDemandPerson,
 			EmptyActualDemandPerson: data.EmptyActualDemandPerson, SubitemNo: data.SubitemNo,
-			EmptySubitemNo: data.EmptySubitemNo, Category: data.Category, Status: exportStatus, Moved: &moved,
+			EmptySubitemNo: data.EmptySubitemNo, Category: data.Category, Status: exportStatus,
 			Page: 1, PageSize: common.ExportRowLimit + 1, SortBy: data.SortBy, SortOrder: data.SortOrder,
 		})
 		if err != nil {
@@ -279,9 +260,9 @@ func exportUncodedMaterials(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	coded, moved := false, false
+	coded := false
 	normal := domain.PlanStatusNormal
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{Keyword: keyword, Coded: &coded, Moved: &moved, Status: &normal})
+	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{Keyword: keyword, Coded: &coded, Status: &normal})
 	if err != nil {
 		return err
 	}
@@ -312,8 +293,7 @@ func exportPurchaseApplication(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	moved := false
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Moved: &moved, Status: normalStatusFor(c)})
+	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: normalStatusFor(c)})
 	if err != nil {
 		return err
 	}
@@ -345,8 +325,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 		return err
 	}
 	exportStatus := normalStatusFor(c)
-	moved := false
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Moved: &moved, Status: exportStatus})
+	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
 	if err != nil {
 		return err
 	}
@@ -363,8 +342,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 // approvalExportProcessor 申购审批表导出处理器：查库 + 必填校验 + 数量取数 + 渲染（含图片）后写盘。
 func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus *string) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
-		moved := false
-		materials, err := material.PurchasesForExport(s, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Moved: &moved, Status: exportStatus})
+		materials, err := material.PurchasesForExport(s, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
 		if err != nil {
 			return nil, err
 		}
@@ -404,7 +382,6 @@ func batchMoveToRecord(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
@@ -420,11 +397,7 @@ func batchUpdateMaterials(c *web.Ctx) error {
 		return err
 	}
 	bumpPurchaseOptions(c)
-	reads, err := material.PurchaseReads(c.DB, items)
-	if err != nil {
-		return err
-	}
-	return c.OK(reads)
+	return c.OK(material.PurchaseReads(items))
 }
 
 func materialDetail(c *web.Ctx) error {
@@ -440,11 +413,7 @@ func materialDetail(c *web.Ctx) error {
 	if item.StatusValue() == domain.PlanStatusArchived && !isSystemAdmin(c) {
 		return archivedForbidden()
 	}
-	out, err := material.PurchaseRead(c.DB, item, nil)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
+	return c.OK(material.PurchaseRead(item))
 }
 
 func updateMaterial(c *web.Ctx) error {
@@ -463,11 +432,7 @@ func updateMaterial(c *web.Ctx) error {
 		return err
 	}
 	bumpPurchaseOptions(c)
-	out, err := material.PurchaseRead(c.DB, item, nil)
-	if err != nil {
-		return err
-	}
-	return c.OK(out)
+	return c.OK(material.PurchaseRead(item))
 }
 
 func deleteMaterial(c *web.Ctx) error {
@@ -500,6 +465,5 @@ func moveToRecord(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordRead(line))
 }

@@ -66,16 +66,15 @@ type Settings struct {
 	MaxImageBytes      int64
 	// WebBaseURL 是网页端站点地址（小程序「进入网页版」拼 web-view 地址用）；
 	// 缺省时回落到 CORS 允许来源的第一条，再回落到请求 Host。
-	WebBaseURL                 string
-	CORSOrigins                []string
-	CORSAllowCredentials       bool
-	CORSMaxAge                 int
-	PurchasePlanCleanupEnabled bool
-	AttachmentCleanupEnabled   bool
-	BuildTime                  *string
-	GitSHA                     *string
-	Host                       string
-	Port                       int
+	WebBaseURL               string
+	CORSOrigins              []string
+	CORSAllowCredentials     bool
+	CORSMaxAge               int
+	AttachmentCleanupEnabled bool
+	BuildTime                *string
+	GitSHA                   *string
+	Host                     string
+	Port                     int
 }
 
 // S 是进程级配置单例，启动时由 Load 填充。
@@ -193,9 +192,6 @@ func Load() (*Settings, error) {
 		return nil, err
 	}
 	if s.CORSAllowCredentials, err = envBool("APP_CORS_ALLOW_CREDENTIALS", true); err != nil {
-		return nil, err
-	}
-	if s.PurchasePlanCleanupEnabled, err = envBool("APP_PURCHASE_PLAN_CLEANUP_ENABLED", true); err != nil {
 		return nil, err
 	}
 	if s.AttachmentCleanupEnabled, err = envBool("APP_ATTACHMENT_CLEANUP_ENABLED", true); err != nil {

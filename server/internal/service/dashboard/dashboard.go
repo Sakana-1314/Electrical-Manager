@@ -38,7 +38,7 @@ func Summary(s *db.Session) (schema.DashboardSummaryRead, error) {
 		"(SELECT COUNT(m.id) FROM stock_material m JOIN stock_balance b ON m.id = b.stock_material_id JOIN stock_replenishment_policy p ON m.id = p.stock_material_id WHERE p.enabled = ? AND b.quantity <= p.minimum_qty) AS low_stock_count, " +
 		"(SELECT COUNT(id) FROM purchase_material WHERE material_code IS NULL AND status = ?) AS uncoded_purchase_material_count, " +
 		"(SELECT COUNT(id) FROM purchase_request_line) AS purchase_record_count, " +
-		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ? AND NOT EXISTS (SELECT 1 FROM purchase_request_line prl WHERE prl.purchase_material_id = pm.id)) AS pending_purchase_plan_count, " +
+		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ?) AS pending_purchase_plan_count, " +
 		"(SELECT COUNT(id) FROM purchase_request_line WHERE status <> ?) AS purchase_in_progress_count, " +
 		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_inbound_count, " +
 		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_outbound_count"
