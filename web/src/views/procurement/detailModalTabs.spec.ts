@@ -77,7 +77,6 @@ const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
     remark: '',
     stock_material_id: null,
     status: '待申购',
-    moved_to_record: false,
     images: [],
     created_at: '2026-09-25T01:00:00Z',
     updated_at: '2026-09-25T02:00:00Z',
@@ -89,7 +88,6 @@ const record = (overrides: Partial<PurchaseRecord> = {}): PurchaseRecord =>
   ({
     line_id: 7,
     purchase_request_id: 5,
-    purchase_material_id: 1,
     plan_date: '2026-09-25',
     purchase_order_no: 'SG20260925001',
     trace_no: '',

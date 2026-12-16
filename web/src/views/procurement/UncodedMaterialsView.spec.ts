@@ -66,7 +66,6 @@ const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
     remark: '',
     stock_material_id: null,
     status: '待申购',
-    moved_to_record: false,
     images: [],
     created_at: '2026-09-25T01:00:00Z',
     updated_at: '2026-09-25T02:00:00Z',

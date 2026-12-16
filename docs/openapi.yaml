@@ -12994,7 +12994,6 @@ paths:
                   stock_material_id: 1
                   stock_material_name: 交流接触器
                   status: 正常
-                  moved_to_record: true
                   images: []
                   created_at: '2026-08-05T08:30:00+08:00'
                   updated_at: '2026-08-05T08:30:00+08:00'
@@ -13017,7 +13016,6 @@ paths:
                   stock_material_id: 8
                   stock_material_name: 熔断器芯
                   status: 正常
-                  moved_to_record: true
                   images: []
                   created_at: '2026-08-05T08:30:00+08:00'
                   updated_at: '2026-08-05T08:30:00+08:00'
@@ -13040,7 +13038,6 @@ paths:
                   stock_material_id: 20
                   stock_material_name: 变频器
                   status: 正常
-                  moved_to_record: true
                   images: []
                   created_at: '2026-08-12T08:30:00+08:00'
                   updated_at: '2026-08-12T08:30:00+08:00'
@@ -13063,7 +13060,6 @@ paths:
                   stock_material_id: 18
                   stock_material_name: 铜芯电力电缆
                   status: 正常
-                  moved_to_record: true
                   images: []
                   created_at: '2026-08-20T08:30:00+08:00'
                   updated_at: '2026-08-20T08:30:00+08:00'
@@ -13086,7 +13082,6 @@ paths:
                   stock_material_id: 15
                   stock_material_name: 防爆挠性连接管
                   status: 正常
-                  moved_to_record: true
                   images: []
                   created_at: '2026-09-05T08:30:00+08:00'
                   updated_at: '2026-09-05T08:30:00+08:00'
@@ -13109,7 +13104,6 @@ paths:
                   stock_material_id: 16
                   stock_material_name: 万用表保险管
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-08-20T08:30:00+08:00'
                   updated_at: '2026-08-20T08:30:00+08:00'
@@ -13132,7 +13126,6 @@ paths:
                   stock_material_id: null
                   stock_material_name: null
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-08-28T08:30:00+08:00'
                   updated_at: '2026-08-28T08:30:00+08:00'
@@ -13155,7 +13148,6 @@ paths:
                   stock_material_id: 6
                   stock_material_name: 中间继电器
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-02T08:30:00+08:00'
                   updated_at: '2026-09-02T08:30:00+08:00'
@@ -13178,7 +13170,6 @@ paths:
                   stock_material_id: 12
                   stock_material_name: 指示灯
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-05T08:30:00+08:00'
                   updated_at: '2026-09-05T08:30:00+08:00'
@@ -13201,7 +13192,6 @@ paths:
                   stock_material_id: 13
                   stock_material_name: 接近开关
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-05T08:30:00+08:00'
                   updated_at: '2026-09-05T08:30:00+08:00'
@@ -13224,7 +13214,6 @@ paths:
                   stock_material_id: 23
                   stock_material_name: 温湿度控制器
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-08T08:30:00+08:00'
                   updated_at: '2026-09-08T08:30:00+08:00'
@@ -13247,7 +13236,6 @@ paths:
                   stock_material_id: null
                   stock_material_name: null
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-11T08:30:00+08:00'
                   updated_at: '2026-09-11T08:30:00+08:00'
@@ -13270,7 +13258,6 @@ paths:
                   stock_material_id: null
                   stock_material_name: null
                   status: 暂不申购
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-12T08:30:00+08:00'
                   updated_at: '2026-09-12T08:30:00+08:00'
@@ -13293,7 +13280,6 @@ paths:
                   stock_material_id: 2
                   stock_material_name: 交流接触器辅助触头
                   status: 已归档
-                  moved_to_record: false
                   images: []
                   created_at: '2026-06-15T08:30:00+08:00'
                   updated_at: '2026-06-15T08:30:00+08:00'
@@ -13316,7 +13302,6 @@ paths:
                   stock_material_id: 19
                   stock_material_name: 铜芯塑料线
                   status: 已归档
-                  moved_to_record: false
                   images: []
                   created_at: '2026-06-15T08:30:00+08:00'
                   updated_at: '2026-06-15T08:30:00+08:00'
@@ -13339,7 +13324,6 @@ paths:
                   stock_material_id: null
                   stock_material_name: null
                   status: 正常
-                  moved_to_record: false
                   images: []
                   created_at: '2026-09-13T08:30:00+08:00'
                   updated_at: '2026-09-13T08:30:00+08:00'
@@ -13451,7 +13435,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -14038,7 +14021,6 @@ paths:
               example:
               - line_id: 1
                 purchase_request_id: 1
-                purchase_material_id: 1
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -14179,7 +14161,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -14289,7 +14270,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -14404,7 +14384,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -14593,7 +14572,6 @@ paths:
               example:
                 line_id: 1
                 purchase_request_id: 1
-                purchase_material_id: 1
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -15500,7 +15478,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -16298,7 +16275,6 @@ paths:
                 items:
                 - line_id: 1
                   purchase_request_id: 1
-                  purchase_material_id: 1
                   plan_date: '2026-08-05'
                   purchase_order_no: 申购 2026/8/20
                   trace_no: HX20260820001
@@ -16332,7 +16308,6 @@ paths:
                   version: 1
                 - line_id: 2
                   purchase_request_id: 1
-                  purchase_material_id: 2
                   plan_date: '2026-08-05'
                   purchase_order_no: 申购 2026/8/20
                   trace_no: HX20260820001
@@ -16366,7 +16341,6 @@ paths:
                   version: 1
                 - line_id: 3
                   purchase_request_id: 2
-                  purchase_material_id: 3
                   plan_date: '2026-08-12'
                   purchase_order_no: 申购 2026/9/2
                   trace_no: HX20260902001
@@ -16400,7 +16374,6 @@ paths:
                   version: 1
                 - line_id: 4
                   purchase_request_id: 3
-                  purchase_material_id: 4
                   plan_date: '2026-08-20'
                   purchase_order_no: 申购 2026/9/9
                   trace_no: HX20260909001
@@ -16434,7 +16407,6 @@ paths:
                   version: 1
                 - line_id: 5
                   purchase_request_id: 3
-                  purchase_material_id: 5
                   plan_date: '2026-09-05'
                   purchase_order_no: 申购 2026/9/9
                   trace_no: HX20260909001
@@ -16770,7 +16742,6 @@ paths:
               example:
               - line_id: 1
                 purchase_request_id: 1
-                purchase_material_id: 1
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -16891,7 +16862,6 @@ paths:
               example:
                 line_id: 1
                 purchase_request_id: 1
-                purchase_material_id: 1
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -17017,7 +16987,6 @@ paths:
               example:
                 line_id: 1
                 purchase_request_id: 1
-                purchase_material_id: 1
                 plan_date: '2026-08-05'
                 purchase_order_no: 申购 2026/8/20
                 trace_no: HX20260820001
@@ -17162,7 +17131,6 @@ paths:
                 stock_material_id: 1
                 stock_material_name: 交流接触器
                 status: 正常
-                moved_to_record: true
                 images: []
                 created_at: '2026-08-05T08:30:00+08:00'
                 updated_at: '2026-08-05T08:30:00+08:00'
@@ -32948,7 +32916,6 @@ components:
           stock_material_id: 1
           stock_material_name: 交流接触器
           status: 正常
-          moved_to_record: true
           images: []
           created_at: '2026-08-05T08:30:00+08:00'
           updated_at: '2026-08-05T08:30:00+08:00'
@@ -32971,7 +32938,6 @@ components:
           stock_material_id: 8
           stock_material_name: 熔断器芯
           status: 正常
-          moved_to_record: true
           images: []
           created_at: '2026-08-05T08:30:00+08:00'
           updated_at: '2026-08-05T08:30:00+08:00'
@@ -32994,7 +32960,6 @@ components:
           stock_material_id: 20
           stock_material_name: 变频器
           status: 正常
-          moved_to_record: true
           images: []
           created_at: '2026-08-12T08:30:00+08:00'
           updated_at: '2026-08-12T08:30:00+08:00'
@@ -33017,7 +32982,6 @@ components:
           stock_material_id: 18
           stock_material_name: 铜芯电力电缆
           status: 正常
-          moved_to_record: true
           images: []
           created_at: '2026-08-20T08:30:00+08:00'
           updated_at: '2026-08-20T08:30:00+08:00'
@@ -33040,7 +33004,6 @@ components:
           stock_material_id: 15
           stock_material_name: 防爆挠性连接管
           status: 正常
-          moved_to_record: true
           images: []
           created_at: '2026-09-05T08:30:00+08:00'
           updated_at: '2026-09-05T08:30:00+08:00'
@@ -33063,7 +33026,6 @@ components:
           stock_material_id: 16
           stock_material_name: 万用表保险管
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-08-20T08:30:00+08:00'
           updated_at: '2026-08-20T08:30:00+08:00'
@@ -33086,7 +33048,6 @@ components:
           stock_material_id: null
           stock_material_name: null
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-08-28T08:30:00+08:00'
           updated_at: '2026-08-28T08:30:00+08:00'
@@ -33109,7 +33070,6 @@ components:
           stock_material_id: 6
           stock_material_name: 中间继电器
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-02T08:30:00+08:00'
           updated_at: '2026-09-02T08:30:00+08:00'
@@ -33132,7 +33092,6 @@ components:
           stock_material_id: 12
           stock_material_name: 指示灯
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-05T08:30:00+08:00'
           updated_at: '2026-09-05T08:30:00+08:00'
@@ -33155,7 +33114,6 @@ components:
           stock_material_id: 13
           stock_material_name: 接近开关
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-05T08:30:00+08:00'
           updated_at: '2026-09-05T08:30:00+08:00'
@@ -33178,7 +33136,6 @@ components:
           stock_material_id: 23
           stock_material_name: 温湿度控制器
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-08T08:30:00+08:00'
           updated_at: '2026-09-08T08:30:00+08:00'
@@ -33201,7 +33158,6 @@ components:
           stock_material_id: null
           stock_material_name: null
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-11T08:30:00+08:00'
           updated_at: '2026-09-11T08:30:00+08:00'
@@ -33224,7 +33180,6 @@ components:
           stock_material_id: null
           stock_material_name: null
           status: 暂不申购
-          moved_to_record: false
           images: []
           created_at: '2026-09-12T08:30:00+08:00'
           updated_at: '2026-09-12T08:30:00+08:00'
@@ -33247,7 +33202,6 @@ components:
           stock_material_id: 2
           stock_material_name: 交流接触器辅助触头
           status: 已归档
-          moved_to_record: false
           images: []
           created_at: '2026-06-15T08:30:00+08:00'
           updated_at: '2026-06-15T08:30:00+08:00'
@@ -33270,7 +33224,6 @@ components:
           stock_material_id: 19
           stock_material_name: 铜芯塑料线
           status: 已归档
-          moved_to_record: false
           images: []
           created_at: '2026-06-15T08:30:00+08:00'
           updated_at: '2026-06-15T08:30:00+08:00'
@@ -33293,7 +33246,6 @@ components:
           stock_material_id: null
           stock_material_name: null
           status: 正常
-          moved_to_record: false
           images: []
           created_at: '2026-09-13T08:30:00+08:00'
           updated_at: '2026-09-13T08:30:00+08:00'
@@ -33436,7 +33388,6 @@ components:
       - items:
         - line_id: 1
           purchase_request_id: 1
-          purchase_material_id: 1
           plan_date: '2026-08-05'
           purchase_order_no: 申购 2026/8/20
           trace_no: HX20260820001
@@ -33470,7 +33421,6 @@ components:
           version: 1
         - line_id: 2
           purchase_request_id: 1
-          purchase_material_id: 2
           plan_date: '2026-08-05'
           purchase_order_no: 申购 2026/8/20
           trace_no: HX20260820001
@@ -33504,7 +33454,6 @@ components:
           version: 1
         - line_id: 3
           purchase_request_id: 2
-          purchase_material_id: 3
           plan_date: '2026-08-12'
           purchase_order_no: 申购 2026/9/2
           trace_no: HX20260902001
@@ -33538,7 +33487,6 @@ components:
           version: 1
         - line_id: 4
           purchase_request_id: 3
-          purchase_material_id: 4
           plan_date: '2026-08-20'
           purchase_order_no: 申购 2026/9/9
           trace_no: HX20260909001
@@ -33572,7 +33520,6 @@ components:
           version: 1
         - line_id: 5
           purchase_request_id: 3
-          purchase_material_id: 5
           plan_date: '2026-09-05'
           purchase_order_no: 申购 2026/9/9
           trace_no: HX20260909001
@@ -36076,9 +36023,6 @@ components:
           title: Remark
         status:
           $ref: '#/components/schemas/PurchasePlanStatus'
-        moved_to_record:
-          type: boolean
-          title: Moved To Record
         images:
           items:
             $ref: '#/components/schemas/FileObjectRead'
@@ -36109,7 +36053,6 @@ components:
       - planned_qty
       - usage
       - status
-      - moved_to_record
       - images
       - created_at
       - updated_at
@@ -36132,7 +36075,6 @@ components:
         subitem_no: '201'
         remark: null
         status: 正常
-        moved_to_record: true
         images: []
         created_at: '2026-08-05T08:30:00+08:00'
         updated_at: '2026-08-05T08:30:00+08:00'
@@ -36870,11 +36812,6 @@ components:
         purchase_request_id:
           type: integer
           title: Purchase Request Id
-        purchase_material_id:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Purchase Material Id
         plan_date:
           type: string
           format: date
@@ -37010,7 +36947,6 @@ components:
       required:
       - line_id
       - purchase_request_id
-      - purchase_material_id
       - plan_date
       - status
       - demand_department
@@ -37029,7 +36965,6 @@ components:
       examples:
       - line_id: 1
         purchase_request_id: 1
-        purchase_material_id: 1
         plan_date: '2026-08-05'
         purchase_order_no: 申购 2026/8/20
         trace_no: HX20260820001
