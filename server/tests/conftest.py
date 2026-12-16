@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import time
+import uuid
 from collections.abc import AsyncIterator
 
 import pytest
@@ -108,7 +109,12 @@ async def client() -> AsyncIterator[AsyncClient]:
 
     async with api_client() as http:
         # 默认项目：业务接口都要求项目上下文，这样用例不用逐个加查询参数。
+        # 同时给所有写请求补一个默认 Idempotency-Key（用例显式传键时保留原值），
+        # 未测幂等的业务用例不用逐个记得带上。
         async def add_default_project(request):
+            if request.method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
+                if "/__test__/" not in request.url.path and "Idempotency-Key" not in request.headers:
+                    request.headers["Idempotency-Key"] = str(uuid.uuid4())
             # MCP 链接的 project_id 有「缺省 → 默认项目」自己的解析语义，不自动注入。
             if request.url.path.startswith("/api/v1/mcp"):
                 return
@@ -161,7 +167,7 @@ async def await_export_job(
     """轮询导出任务直到终态。"""
     deadline = time.monotonic() + timeout_seconds
     while True:
-        response = await client.get(f"/api/v1/excel-export-jobs/{job_id}", headers=headers)
+        response = await client.get(f"/api/v1/procurement/export-jobs/{job_id}", headers=headers)
         assert response.status_code == 200, response.text
         job = response.json()
         if job["status"] in ("SUCCEEDED", "FAILED"):
@@ -175,7 +181,7 @@ async def create_stock(
     client: AsyncClient, headers: dict[str, str], name: str = "交流接触器"
 ) -> int:
     response = await client.post(
-        "/api/v1/stock-materials",
+        "/api/v1/warehouse/materials",
         headers=headers,
         json={
             "name": name,

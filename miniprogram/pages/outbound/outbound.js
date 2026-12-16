@@ -1,6 +1,7 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../utils/request');
 const { createClientRequestId, extractMaterialUuid } = require('../../utils/material');
+const { normalizeMaterial } = require('../../utils/inventory');
 const { buildRedirectQuery } = require('../../utils/navigation');
 const { getMessages, t } = require('../../utils/i18n');
 const Toast = toastModule.default || toastModule;
@@ -64,7 +65,7 @@ Page({
 
   async loadReasonOptions() {
     try {
-      const options = await request({ url: '/mini-program/outbound-reasons' });
+      const options = await request({ url: '/warehouse/inventory/outbound-reasons' });
       const combos = [...(options.personal_reasons || []), ...(options.system_reasons || [])];
       const seen = new Set();
       const recentReasons = [];
@@ -119,9 +120,11 @@ Page({
   },
 
   async loadMaterial(materialUuid) {
-    const material = await request({
-      url: `/mini-program/materials/${materialUuid}`,
-    });
+    const material = normalizeMaterial(
+      await request({
+        url: `/warehouse/materials/by-uuid/${materialUuid}`,
+      }),
+    );
     this.setData({ material, 'form.quantity': '1' });
   },
 
@@ -199,19 +202,20 @@ Page({
         this.submitFingerprint = fingerprint;
         this.setData({ clientRequestId: createClientRequestId() });
       }
+      const user = getApp().globalData.user || {};
       const result = await request({
-        url: '/mini-program/outbound',
+        url: '/warehouse/inventory/outbounds',
         method: 'POST',
-        // 带 client_request_id，服务端按键去重：弱网下可自动重发，不会重复出库。
+        // 带 client_request_id（业务幂等键）+ 统一 Idempotency-Key：弱网自动重发不会重复出库。
         retry: true,
         data: {
           client_request_id: this.data.clientRequestId,
-          material_uuid: this.data.material.uuid,
           occurred_at: new Date().toISOString(),
-          quantity,
+          source_type: 'MINI_PROGRAM',
           business_reason: businessReason.trim(),
+          receiver_name: user.display_name || '',
           subitem_no: subitemNo.trim(),
-          receiver_unit: '',
+          lines: [{ stock_material_id: material.id, quantity }],
         },
       });
       getApp().globalData.lastOutbound = result;

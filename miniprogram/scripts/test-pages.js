@@ -443,7 +443,7 @@ async function run() {
   requests.length = 0;
   page.onFilterChange({ detail: { values: { urgency: '紧急', category: '备品备件' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const planRequest = requests.find((item) => item.url === '/mini-program/purchase-plans');
+  const planRequest = requests.find((item) => item.url === '/procurement/plans');
   assert(planRequest, 'purchase-plans request missing');
   assert(planRequest.data.urgency === '紧急', 'urgency must be sent');
   assert(planRequest.data.category === '备品备件', 'category must be sent');
@@ -453,7 +453,7 @@ async function run() {
   page.onFilterChange({ detail: { values: { urgency: '紧急', category: '备品备件' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert(
-    !requests.some((item) => item.url === '/mini-program/purchase-plans'),
+    !requests.some((item) => item.url === '/procurement/plans'),
     'unchanged filters must not refetch',
   );
 
@@ -469,7 +469,7 @@ async function run() {
     },
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  let fieldRequest = requests.filter((item) => item.url === '/mini-program/purchase-plans').pop();
+  let fieldRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
   assert(fieldRequest, 'combined field search request missing');
   assert(fieldRequest.data.name === '接触器', 'each field keeps its own param');
   assert(fieldRequest.data.material_code === 'E011', 'multiple fields must combine');
@@ -482,7 +482,7 @@ async function run() {
   requests.length = 0;
   page.onFilterChange({ detail: { values: {}, fields: { modelSpec: 'CJX2' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  fieldRequest = requests.filter((item) => item.url === '/mini-program/purchase-plans').pop();
+  fieldRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
   assert(fieldRequest.data.model_spec === 'CJX2', 'single field search sends its own param');
   assert(fieldRequest.data.name === undefined, 'unfilled fields must not be sent');
 
@@ -491,7 +491,7 @@ async function run() {
   page.setData({ fieldValues: {} });
   page.onSearchChange({ detail: { value: '接触器' } });
   await new Promise((resolve) => setTimeout(resolve, 400));
-  fieldRequest = requests.filter((item) => item.url === '/mini-program/purchase-plans').pop();
+  fieldRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
   assert(fieldRequest.data.keyword === '接触器', 'combined search box uses keyword');
 
   // 分享值不在选项里：补进分区
@@ -520,7 +520,7 @@ async function run() {
     detail: { values: { status: '已入库', salesperson: '马晓东', actualDemandPerson: '李建军' } },
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const recordRequest = requests.find((item) => item.url === '/mini-program/purchase-records');
+  const recordRequest = requests.find((item) => item.url === '/procurement/records');
   assert(recordRequest, 'purchase-records request missing');
   assert(recordRequest.data.status === '已入库', 'status must be sent');
   assert(recordRequest.data.salesperson === '马晓东', 'salesperson must be sent');
@@ -537,7 +537,7 @@ async function run() {
   requests.length = 0;
   page.onFilterChange({ detail: { values: { status: '', level: '重大隐患', rectifyPerson: '', overdue: 'overdue' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const hazardRequest = requests.find((item) => item.url === '/mini-program/hazards');
+  const hazardRequest = requests.find((item) => item.url === '/hazards');
   assert(hazardRequest, 'hazards request missing');
   assert(hazardRequest.data.level === '重大隐患', 'level must be sent');
   assert(hazardRequest.data.overdue === true, 'overdue must be sent as boolean');
@@ -568,7 +568,7 @@ async function run() {
     tagSection.options.some((option) => option.value === '重点工作'),
     'shared tags missing from candidates must be appended',
   );
-  const workRequest = requests.find((item) => item.url === '/mini-program/work-tasks');
+  const workRequest = requests.find((item) => item.url === '/work/tasks');
   assert(workRequest, 'work-tasks request missing');
   assert(workRequest.data.status === '已完成', 'work status must be sent');
   assert(workRequest.data.tags === '安全,重点工作', 'work tags must be comma joined');
@@ -577,7 +577,7 @@ async function run() {
   requests.length = 0;
   page.onFilterChange({ detail: { values: { status: '', tags: ['安全'] } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const workFiltered = requests.find((item) => item.url === '/mini-program/work-tasks');
+  const workFiltered = requests.find((item) => item.url === '/work/tasks');
   assert(workFiltered, 'work-tasks refetch missing');
   assert(workFiltered.data.status === undefined, 'empty work status must be omitted');
   assert(workFiltered.data.tags === '安全', 'single work tag must be sent');
@@ -706,7 +706,7 @@ async function run() {
     detail: { values: { stockStatus: 'low_stock', stockQty: { from: '1', to: '10' } } },
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const inventoryRequest = requests.find((item) => item.url === '/mini-program/inventory');
+  const inventoryRequest = requests.find((item) => item.url === '/warehouse/inventory/balances');
   assert(inventoryRequest.data.stock_status === 'low_stock', 'stock_status must be sent');
   assert(inventoryRequest.data.min_qty === '1' && inventoryRequest.data.max_qty === '10', 'qty range must be sent');
   // 非法分享值被忽略
@@ -720,11 +720,11 @@ async function run() {
   assert(page.data.pageTitle === i18n.t('inventoryLiteTitle'), 'Lite source must switch the page title');
   assert(page.openInbound === undefined, 'the inbound entry must live in stock management, not inventory');
   assert(
-    requests.some((item) => item.url === '/mini-program/lite-inventory'),
+    requests.some((item) => item.url === '/warehouse/lite-inventory'),
     'source=lite must call the lite inventory endpoint even when warehouse:read exists',
   );
   assert(
-    !requests.some((item) => item.url === '/mini-program/inventory'),
+    !requests.some((item) => item.url === '/warehouse/inventory/balances'),
     'source=lite must not call the Pro inventory endpoint',
   );
 
@@ -733,7 +733,7 @@ async function run() {
   assert(page.data.liteMode === false, 'source=pro must use the Pro data source');
   assert(page.data.pageTitle === i18n.t('inventoryProTitle'), 'Pro source must switch the page title');
   assert(
-    requests.some((item) => item.url === '/mini-program/inventory'),
+    requests.some((item) => item.url === '/warehouse/inventory/balances'),
     'source=pro must call the Pro inventory endpoint',
   );
 
@@ -799,7 +799,7 @@ async function run() {
     detail: { values: { purchaseDepartment: ['设备管理部'], purchaser: ['吴冰'], firstInboundDate: { from: '2026-01-01', to: '' } } },
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const huaxingRequest = requests.find((item) => item.url === '/mini-program/huaxing-inventory');
+  const huaxingRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory');
   assert(huaxingRequest.data.purchase_department === '设备管理部', 'department must be sent');
   assert(huaxingRequest.data.purchaser === '吴冰', 'purchaser must be sent');
   assert(huaxingRequest.data.date_from === '2026-01-01', 'inbound date from must be sent');
@@ -860,13 +860,13 @@ async function run() {
     Object.keys(page.data.fieldValues).length === 0,
     'reset must clear field values on the page',
   );
-  const afterReset = requests.filter((item) => item.url === '/mini-program/purchase-records').pop();
+  const afterReset = requests.filter((item) => item.url === '/procurement/records').pop();
   assert(afterReset, 'reset must refetch the list');
   assert(afterReset.data.status === undefined, 'reset must not send the old status');
   assert(afterReset.data.name === undefined, 'reset must not send the old field value');
 
   // ===== 筛选项加载失败：不弹打断式提示，面板给「重新加载」 =====
-  global.__cachedFail = { '/mini-program/hazards/filter-options': true };
+  global.__cachedFail = { '/hazards/filter-options': true };
   global.__cachedResponse = {};
   requests.length = 0;
   toasts.length = 0;
@@ -879,7 +879,7 @@ async function run() {
   );
   // 列表仍然正常请求（失败不影响取数）
   assert(
-    requests.some((item) => item.url === '/mini-program/hazards'),
+    requests.some((item) => item.url === '/hazards'),
     'list must still load when filter options fail',
   );
   // 固定枚举分区仍然可用（状态 / 等级 / 仅逾期不依赖接口）
@@ -900,7 +900,7 @@ async function run() {
   );
 
   // 华星：接口失败时部门 / 申购人只剩「全部」，但仍可用
-  global.__cachedFail = { '/mini-program/huaxing-inventory/filter-options': true };
+  global.__cachedFail = { '/warehouse/huaxing-inventory/filter-options': true };
   global.__cachedResponse = {};
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
@@ -909,7 +909,7 @@ async function run() {
   delete global.__cachedFail;
 
   // 台账：标签候选失败时列表照常
-  global.__cachedFail = { '/mini-program/ledger-items/tag-options': true };
+  global.__cachedFail = { '/ledger/tag-options': true };
   global.__cachedResponse = {};
   page = await mountPage('packages/ledger/pages/ledger/ledger.js');
   assert(page.data.optionsFailed === true, 'ledger option failure must set optionsFailed');
@@ -1126,12 +1126,12 @@ async function run() {
   });
   storage.set('miniProgramRegistrationToken', 'registration-token');
   global.__responses = {
-    '/mini-program/organizations': [
+    '/organizations': [
       { id: 1, name: '波马拉火法事业部', level: 1, is_default: false },
       { id: 2, name: '检修维护部', parent_id: 1, level: 2, is_default: false },
       { id: 3, name: '游客', level: 1, is_default: true },
     ],
-    '/mini-program/profile': {
+    '/auth/registration': {
       access_token: 'token-after-bind',
       user: {
         id: 8,
@@ -1147,7 +1147,7 @@ async function run() {
   await waitFor(() => bindOrgPage.data.organizations.length > 0, 'bind organizations loaded');
   assert(bindOrgPage.data.organizationId === 3, 'bind must preselect default organization');
   assert(bindOrgPage.data.organizationLabel === '游客', 'bind must show default organization label');
-  const orgRequest = requests.filter((item) => item.url === '/mini-program/organizations').pop();
+  const orgRequest = requests.filter((item) => item.url === '/organizations').pop();
   assert(
     orgRequest && orgRequest.token === 'registration-token',
     'bind must request organizations with registration token',
@@ -1159,7 +1159,7 @@ async function run() {
     'bind organization picker must update selection',
   );
   await bindOrgPage.submitProfile();
-  const profileRequest = requests.filter((item) => item.url === '/mini-program/profile').pop();
+  const profileRequest = requests.filter((item) => item.url === '/auth/registration').pop();
   assert(profileRequest && profileRequest.data.display_name === '绑定用户', 'bind must trim display name');
   assert(profileRequest.data.organization_id === 2, 'bind must submit selected organization id');
   assert(
@@ -1183,11 +1183,13 @@ async function run() {
   assert(webLogin.data.user && webLogin.data.user.display_name === '张三', 'web login reads current user');
   assert(webLogin.data.confirmed === false, 'web login starts unconfirmed');
   await webLogin.confirm();
-  const confirmRequest = requests.find((item) => item.url === '/mini-program/qr-login/confirm');
+  const confirmRequest = requests.find(
+    (item) => item.url === '/auth/qr-sessions/0198f3a72c0070008000000000000001/confirm',
+  );
   assert(confirmRequest && confirmRequest.method === 'POST', 'web login confirm must POST to server');
   assert(
-    confirmRequest.data.session_id === '0198f3a72c0070008000000000000001',
-    'web login confirm must carry the scanned session id',
+    !confirmRequest.data || !confirmRequest.data.session_id,
+    'web login confirm carries session id in the path',
   );
   assert(webLogin.data.confirmed === true, 'web login must switch to confirmed state');
 

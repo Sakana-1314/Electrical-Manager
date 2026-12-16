@@ -17,7 +17,7 @@ import (
 func Register(r *web.Router) {
 	g := r.Group("")
 
-	g.GET("/organizations", listOrganizations, auth.CurrentUser)
+	g.GET("/organizations", listOrganizations, auth.CurrentUserOrRegistration)
 	g.POST("/organizations", createOrganization, auth.SystemAdmin)
 	g.PATCH("/organizations/{organization_id}", updateOrganization, auth.SystemAdmin)
 	g.DELETE("/organizations/{organization_id}", deleteOrganization, auth.SystemAdmin)

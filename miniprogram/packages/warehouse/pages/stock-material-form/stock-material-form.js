@@ -65,7 +65,7 @@ Page({
       this.showError(new Error(t('invalidMaterial')));
       return;
     }
-    const detail = await request({ url: `/mini-program/materials/${this.materialUuid}` });
+    const detail = await request({ url: `/warehouse/materials/by-uuid/${this.materialUuid}` });
     this.setData({
       version: detail.version || 0,
       images: (detail.images || []).map((image) => ({
@@ -166,12 +166,12 @@ Page({
     try {
       if (this.data.isEdit) {
         await request({
-          url: `/mini-program/stock-materials/${this.data.materialId}`,
+          url: `/warehouse/materials/${this.data.materialId}`,
           method: 'PATCH',
           data: { ...payload, version: this.data.version },
         });
       } else {
-        await request({ url: '/mini-program/stock-materials', method: 'POST', data: payload });
+        await request({ url: '/warehouse/materials', method: 'POST', data: payload });
       }
       Toast({
         context: this,
@@ -203,7 +203,7 @@ Page({
     if (!confirmed) return;
     try {
       await request({
-        url: `/mini-program/stock-materials/${this.data.materialId}`,
+        url: `/warehouse/materials/${this.data.materialId}`,
         method: 'DELETE',
         header: { 'If-Match': String(this.data.version) },
       });

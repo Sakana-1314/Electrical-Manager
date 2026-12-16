@@ -11,6 +11,7 @@ const material: StockMaterial = {
   model_spec: 'C20 3P',
   unit_name: '个',
   current_qty: '10',
+  stock_status: 'normal',
   images: [],
   has_operation_records: false,
   created_at: '2026-07-18T00:00:00Z',

@@ -66,7 +66,7 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
-      const options = await requestCached({ url: '/mini-program/hazards/form-options' });
+      const options = await requestCached({ url: '/hazards/filter-options' });
       const units = options.units || [];
       const types = options.types || [];
       this.setData({
@@ -228,7 +228,7 @@ Page({
     let created = false;
     try {
       await request({
-        url: '/mini-program/hazards',
+        url: '/hazards',
         method: 'POST',
         // 带 client_request_id，服务端按键去重：弱网下可自动重发，不会重复登记。
         retry: true,
@@ -251,7 +251,7 @@ Page({
       // submitting 保持为 true 直到页面离开：返回前的 600ms 里再点一次会拿空幂等键重复登记。
       created = true;
       // 新登记可能带来新的整改员工等筛选项：让列表页的筛选项缓存失效
-      clearRequestCache('/mini-program/hazards');
+      clearRequestCache('/hazards');
       this.clientRequestId = '';
       Toast({
         context: this,

@@ -1,4 +1,4 @@
-// Package settings 是系统设置接口（对应原 api/v1/system_settings.py）。
+// Package settings 是系统设置接口（`/system/settings`）。
 //
 // 管理端只保留「高级设置」：小程序注册开关与默认用户权限；
 // 模型服务与 Webhook 走服务端环境变量，图片加速能力已移除；
@@ -22,9 +22,9 @@ import (
 )
 
 func Register(r *web.Router) {
-	g := r.Group("/system-settings")
-	g.GET("/advanced-settings", getAdvancedSettings, auth.SystemAdmin)
-	g.PUT("/advanced-settings", updateAdvancedSettings, auth.SystemAdmin)
+	g := r.Group("/system/settings")
+	g.GET("/advanced", getAdvancedSettings, auth.SystemAdmin)
+	g.PUT("/advanced", updateAdvancedSettings, auth.SystemAdmin)
 
 	if webhook.TestHooksEnabled() {
 		// 测试钩子（路径相对 /api/v1 回到根）：/__test__/webhook/upstream、/__test__/webhook/deliver-once、

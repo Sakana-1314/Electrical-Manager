@@ -4,6 +4,7 @@ package system
 import (
 	"context"
 	"log/slog"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -27,16 +28,27 @@ func Register(r *web.Router) {
 	a.GET("/me", me, auth.CurrentUser)
 	a.GET("/me/api-token", myAPIToken, auth.CurrentUser)
 	a.PATCH("/me/password", changeMyPassword, auth.CurrentUser)
-	// 网页端小程序扫码登录：会话存 Redis，创建/轮询/取码均匿名。
+	// 微信小程序登录 / 注册：与密码登录签发同一套 access + refresh 令牌对。
+	a.POST("/wechat/login", wechatLogin)
+	a.POST("/registration", registerProfile, auth.RegistrationCredential)
+	// 登录交接码：小程序已登录用户换取一次性 code，网页用 code 换取完整会话。
+	a.POST("/handoff-codes", createHandoffCode, auth.CurrentUser)
+	a.POST("/handoff-codes/{code}/exchange", exchangeHandoffCode)
+	// 扫码登录：会话存 Redis，创建 / 取码 / 轮询匿名；小程序确认需登录。
 	a.POST("/qr-sessions", createQrSession)
 	a.GET("/qr-sessions/{session_id}/code", qrSessionCode)
 	a.GET("/qr-sessions/{session_id}", pollQrSession)
+	a.POST("/qr-sessions/{session_id}/confirm", confirmQrSession, auth.CurrentUser)
 	// 油猴脚本「网页弹窗授权」：创建与轮询匿名（脚本在外部平台运行），确认需登录。
 	// 服务端 Redis 会话中转：脚本轮询取走登录凭据，不依赖 window.opener。
 	a.POST("/userscript-sessions", createUserScriptAuthSession)
 	a.GET("/userscript-sessions/{session_id}", pollUserScriptAuthSession)
 	a.POST("/userscript-sessions/{session_id}/confirm", confirmUserScriptAuthSession, auth.CurrentUser)
 	registerTestHooks(r)
+	if os.Getenv("APP_TEST_HOOKS") == "1" {
+		// 测试钩子：把微信接口改投到本地桩服务（仅 APP_TEST_HOOKS=1 可调用）。
+		r.POST("/__test__/mini-program/upstream", setWechatUpstream)
+	}
 
 	r.GET("/users", listUsers, auth.SystemAdmin)
 	r.POST("/users", addUser, auth.SystemAdmin)
@@ -48,7 +60,7 @@ func Register(r *web.Router) {
 	registerPushChannels(r)
 
 	// 权限位目录：用户编辑界面的可勾选项（系统管理 + 各功能读写），只读。
-	r.GET("/permissions", listPermissions, auth.SystemAdmin)
+	r.GET("/system/permissions", listPermissions, auth.SystemAdmin)
 
 	m := r.Group("/memos")
 	m.GET("", listMemos, auth.CurrentUser)
@@ -56,7 +68,7 @@ func Register(r *web.Router) {
 	m.PATCH("/{memo_id}", updateMemo, auth.CurrentUser)
 	m.DELETE("/{memo_id}", deleteMemo, auth.CurrentUser)
 
-	r.GET("/version", version)
+	r.GET("/system/version", version)
 }
 
 // RegisterProjects 项目管理路由（注册顺序靠后，与原版 openapi 顺序一致）。
@@ -127,7 +139,7 @@ func login(c *web.Ctx) error {
 	return c.OK(schema.LoginResponse{
 		AccessToken:  security.CreateAccessToken(u.ID),
 		RefreshToken: security.CreateRefreshToken(u.ID, u.Version),
-		TokenType:    "bearer",
+		TokenType:    "Bearer",
 		User:         read,
 	})
 }
@@ -144,7 +156,7 @@ func refresh(c *web.Ctx) error {
 	if err != nil {
 		return invalid
 	}
-	if tt, _ := claims["token_type"].(string); tt != "management_refresh" {
+	if tt, _ := claims["token_type"].(string); tt != security.TokenTypeRefresh {
 		return invalid
 	}
 	userID, ok1 := security.ClaimInt(claims, "sub")
@@ -162,7 +174,7 @@ func refresh(c *web.Ctx) error {
 	return c.OK(schema.TokenPairResponse{
 		AccessToken:  security.CreateAccessToken(u.ID),
 		RefreshToken: security.CreateRefreshToken(u.ID, u.Version),
-		TokenType:    "bearer",
+		TokenType:    "Bearer",
 	})
 }
 

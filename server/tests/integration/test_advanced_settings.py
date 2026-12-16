@@ -8,18 +8,18 @@ from tests.conftest import auth_headers, project_session
 
 @pytest.mark.asyncio
 async def test_advanced_settings_permissions_and_round_trip(client: AsyncClient) -> None:
-    unauthorized = await client.get("/api/v1/system-settings/advanced-settings")
+    unauthorized = await client.get("/api/v1/system/settings/advanced")
     assert unauthorized.status_code == 401
 
     readonly = await auth_headers(client, "readonly")
     forbidden = await client.get(
-        "/api/v1/system-settings/advanced-settings", headers=readonly
+        "/api/v1/system/settings/advanced", headers=readonly
     )
     assert forbidden.status_code == 403
 
     admin = await auth_headers(client, "admin")
     initial = await client.get(
-        "/api/v1/system-settings/advanced-settings", headers=admin
+        "/api/v1/system/settings/advanced", headers=admin
     )
     assert initial.status_code == 200, initial.text
     assert initial.json() == {
@@ -30,7 +30,7 @@ async def test_advanced_settings_permissions_and_round_trip(client: AsyncClient)
     }
 
     saved = await client.put(
-        "/api/v1/system-settings/advanced-settings",
+        "/api/v1/system/settings/advanced",
         headers=admin,
         json={
             "mini_program_registration_enabled": False,
@@ -45,7 +45,7 @@ async def test_advanced_settings_permissions_and_round_trip(client: AsyncClient)
     assert saved.json()["updated_at"] is not None
 
     invalid = await client.put(
-        "/api/v1/system-settings/advanced-settings",
+        "/api/v1/system/settings/advanced",
         headers=admin,
         json={"mini_program_registration_enabled": True},
     )
@@ -61,10 +61,10 @@ async def test_default_permissions_apply_to_new_users_and_validate_keys(
     """默认用户权限可在高级设置里配置，新建用户未显式传权限时使用它。"""
     admin = await auth_headers(client, "admin")
     current = await client.get(
-        "/api/v1/system-settings/advanced-settings", headers=admin
+        "/api/v1/system/settings/advanced", headers=admin
     )
     saved = await client.put(
-        "/api/v1/system-settings/advanced-settings",
+        "/api/v1/system/settings/advanced",
         headers=admin,
         json={
             "mini_program_registration_enabled": True,
@@ -88,7 +88,7 @@ async def test_default_permissions_apply_to_new_users_and_validate_keys(
     assert created.json()["permissions"] == ["warehouse:read", "purchase:read"]
 
     invalid = await client.put(
-        "/api/v1/system-settings/advanced-settings",
+        "/api/v1/system/settings/advanced",
         headers=admin,
         json={
             "mini_program_registration_enabled": True,
@@ -105,7 +105,7 @@ async def test_default_permissions_accept_lite_keys(client: AsyncClient) -> None
     """精简二级库是独立权限位：默认权限矩阵可以只勾精简库。"""
     admin = await auth_headers(client, "admin")
     saved = await client.put(
-        "/api/v1/system-settings/advanced-settings",
+        "/api/v1/system/settings/advanced",
         headers=admin,
         json={
             "mini_program_registration_enabled": True,

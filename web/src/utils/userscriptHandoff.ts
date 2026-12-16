@@ -13,7 +13,7 @@ import type { LocationQuery } from 'vue-router'
  * 本页调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户，脚本轮询同一个会话即可拿到令牌。
  * 不依赖 `window.opener`，发起窗口被刷新、关闭或跨域跳转都能送达。
  *
- * `/web-open` 是小程序 → 网页（直接带访问令牌）；这里是外部站点 → 网页，
+ * `/web-open` 是小程序 → 网页（一次性登录交接码换会话）；这里是外部站点 → 网页，
  * 需要用户显式点击授权，两者都不需要复制接口令牌。
  *
  * ## 参数与安全

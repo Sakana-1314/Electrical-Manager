@@ -72,7 +72,7 @@ var tableOwner = map[string]string{
 
 // packageModule 把 service 子包映射到模块（包名与模块名不总是一致）。
 var packageModule = map[string]string{
-	"project": "platform", "dictionary": "platform", "appsettings": "platform",
+	"project": "platform", "dictionary": "platform", "appsettings": "platform", "handoff": "platform",
 	"memo": "platform", "qrlogin": "platform", "userscriptauth": "platform",
 	"common": "platform", "webhook": "platform", "share": "platform",
 	"thirdparty": "platform", "pushchannel": "platform", "organization": "platform",
@@ -106,11 +106,7 @@ var allowedForeign = map[string][]string{
 	},
 	// 分享快照需要读计划快照，等采购门面落地后收敛。
 	"share": {"purchase_material"},
-	// 适配层：小程序读模型、工作台只读聚合。
-	"miniprogram": {
-		"stock_material", "stock_balance", "stock_operation", "stock_operation_line",
-		"purchase_material", "purchase_request_line", "app_user", "stock_replenishment_policy",
-	},
+	// 适配层：工作台只读聚合。
 	"dashboard": {
 		"stock_material", "stock_balance", "stock_replenishment_policy", "stock_operation",
 		"lite_inventory", "purchase_material", "purchase_request_line",

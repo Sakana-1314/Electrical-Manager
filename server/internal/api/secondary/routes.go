@@ -1,4 +1,4 @@
-// Package secondary 是二级库（精简模式）接口（对应 api/v1/secondary_warehouse.py）。
+// Package secondary 是二级库（精简模式）接口（`/warehouse/lite-inventory`）。
 package secondary
 
 import (
@@ -13,7 +13,7 @@ import (
 
 // Register 注册本模块路由。
 func Register(r *web.Router) {
-	g := r.Group("/secondary-warehouse")
+	g := r.Group("/warehouse/lite-inventory")
 	g.GET("", list, auth.LiteReader)
 	g.GET("/last-import", lastImport, auth.LiteReader)
 	g.POST("/import", importInventory, auth.LiteWriter)
@@ -24,6 +24,7 @@ func list(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	params := lite.SearchParams{
+		Keyword:   p.QueryStr("keyword", "max=255"),
 		Name:      p.QueryStr("name", "max=128"),
 		ModelSpec: p.QueryStr("model_spec", "max=255"),
 		Page:      page,

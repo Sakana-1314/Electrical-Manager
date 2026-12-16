@@ -20,7 +20,7 @@ import FormSurface from '@/components/FormSurface.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
-// 权限位目录（GET /permissions）：系统管理 + 各功能读写，勾选后按位存进用户 permissions。
+// 权限位目录（GET /system/permissions）：系统管理 + 各功能读写，勾选后按位存进用户 permissions。
 const permissionOptions = ref<PermissionRead[]>([])
 // 新建用户时预填高级设置里的默认权限。
 const defaultPermissions = ref<string[]>([])

@@ -2,7 +2,6 @@
 package auth
 
 import (
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,7 +14,6 @@ import (
 )
 
 const (
-	keyMiniUser    = "auth.mini_user"
 	keyRegAppID    = "auth.reg_app_id"
 	keyRegOpenID   = "auth.reg_openid"
 	keyProjectDone = "auth.project_resolved"
@@ -86,15 +84,14 @@ func authenticateAPIToken(c *web.Ctx, token string) (*model.User, error) {
 
 // authenticateAccessJWT 解析统一访问令牌并加载用户。
 //
-// 网页端与小程序端签发同一种 `management_access` 令牌；能做什么只看用户权限位。
-// 管理端接口与小程序接口共用这一套解析，缺失或其它 token_type 一律拒绝。
+// 所有登录方式签发同一种 access 令牌；能做什么只看用户权限位，不区分客户端。
 func authenticateAccessJWT(c *web.Ctx, raw string) (*model.User, error) {
 	invalid := apperr.New("INVALID_TOKEN", "登录凭证无效或已过期").WithStatus(401)
 	claims, err := security.DecodeAccessToken(raw)
 	if err != nil {
 		return nil, invalid
 	}
-	if tt, ok := claims["token_type"].(string); !ok || tt != "management_access" {
+	if tt, ok := claims["token_type"].(string); !ok || tt != security.TokenTypeAccess {
 		return nil, invalid
 	}
 	userID, ok := security.ClaimInt(claims, "sub")
@@ -346,98 +343,55 @@ func RequireDefaultProject(s *db.Session) (*model.Project, error) {
 	return p, nil
 }
 
-// projectFromRequest 读取并校验 ?project_id=；
-// 缺省 / 不可解析 / 非正数返回 nil（交给调用方兜底）。
-func projectFromRequest(c *web.Ctx) (*model.Project, error) {
-	raw, _ := projectParam(c)
-	if raw == "" {
-		return nil, nil
-	}
-	id, err := strconv.ParseInt(raw, 10, 64)
-	if err != nil || id <= 0 {
-		return nil, nil
-	}
-	return checkProject(c.DB, id)
-}
+// ---------------- 注册凭证 ----------------
 
-// ResolveMiniProgramProject 小程序项目上下文：带 ?project_id= 按项目校验，缺省落到默认项目。
-func ResolveMiniProgramProject(c *web.Ctx) (*model.Project, error) {
-	p, err := projectFromRequest(c)
-	if err != nil {
-		return nil, err
-	}
-	if p == nil {
-		if p, err = RequireDefaultProject(c.DB); err != nil {
-			return nil, err
-		}
-	}
-	c.DB.SetProject(p.ID)
-	c.ProjectID = p.ID
-	return p, nil
-}
-
-// ---------------- 小程序 ----------------
-
-// MiniProgramUser 依赖：小程序接口的登录用户（统一 app_user 表），
-// 与网页端共用同一枚 `management_access` 访问令牌，权限只看 app_user.permissions；
-// 另外落定项目上下文（缺 ?project_id= 用默认项目）。
-func MiniProgramUser(c *web.Ctx) error {
-	if _, ok := c.User.(*model.User); ok {
-		if _, err := ResolveMiniProgramProject(c); err != nil {
-			return err
-		}
-		return nil
-	}
-	raw := bearerToken(c)
-	if raw == "" {
-		return apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
-	}
-	u, err := authenticateAccessJWT(c, raw)
-	if err != nil {
-		return err
-	}
-	if _, err := ResolveMiniProgramProject(c); err != nil {
-		return err
-	}
-	c.User = u
-	c.UserID = u.ID
-	c.SetUsername(u.Username)
-	return nil
-}
-
-// MiniUser 返回已鉴权的小程序用户（统一 user 表记录）。
-func MiniUser(c *web.Ctx) *model.User {
-	u, _ := c.User.(*model.User)
-	return u
-}
-
-// MiniUserHasPermission 小程序用户是否拥有某权限位（需先执行 MiniProgramUser 依赖）。
-func MiniUserHasPermission(c *web.Ctx, perm domain.Permission) bool {
-	return permissionsOf(c).Has(perm)
-}
-
-// MiniProgramRegistration 依赖：注册凭证（微信登录后、完善资料前），写入 app_id / openid。
-func MiniProgramRegistration(c *web.Ctx) error {
+// RegistrationCredential 依赖：注册凭证（微信登录后、完善资料前），写入 app_id / openid。
+func RegistrationCredential(c *web.Ctx) error {
 	raw := bearerToken(c)
 	if raw == "" {
 		return apperr.New("UNAUTHORIZED", "请先完成微信登录").WithStatus(401)
 	}
-	invalid := apperr.New("INVALID_TOKEN", "注册凭证无效或已过期").WithStatus(401)
 	claims, err := security.DecodeAccessToken(raw)
 	if err != nil {
-		return invalid
+		return apperr.New("INVALID_TOKEN", "注册凭证无效或已过期").WithStatus(401)
 	}
-	if tt, _ := claims["token_type"].(string); tt != "mini_program_registration" {
-		return invalid
-	}
-	openid, ok1 := security.ClaimString(claims, "sub")
-	appID, ok2 := security.ClaimString(claims, "app_id")
-	if !ok1 || !ok2 || openid == "" || appID == "" {
-		return invalid
+	openid, appID, ok := registrationClaims(claims)
+	if !ok {
+		return apperr.New("INVALID_TOKEN", "注册凭证无效或已过期").WithStatus(401)
 	}
 	c.Set(keyRegAppID, appID)
 	c.Set(keyRegOpenID, openid)
 	return nil
+}
+
+// registrationClaims 校验 claims 是否为有效的注册凭证，返回 (openid, app_id, ok)。
+func registrationClaims(claims map[string]any) (string, string, bool) {
+	tt, _ := claims["token_type"].(string)
+	if tt != security.TokenTypeRegistration {
+		return "", "", false
+	}
+	openid, ok1 := security.ClaimString(claims, "sub")
+	appID, ok2 := security.ClaimString(claims, "app_id")
+	if !ok1 || !ok2 || openid == "" || appID == "" {
+		return "", "", false
+	}
+	return openid, appID, true
+}
+
+// CurrentUserOrRegistration 依赖：已登录用户，或持有效注册凭证（仅用于注册页读取组织列表）。
+// 注册凭证只能访问明确声明本依赖的接口，不能访问业务接口。
+func CurrentUserOrRegistration(c *web.Ctx) error {
+	if raw := bearerToken(c); raw != "" {
+		if claims, err := security.DecodeAccessToken(raw); err == nil {
+			if _, appID, ok := registrationClaims(claims); ok {
+				openid, _, _ := registrationClaims(claims)
+				c.Set(keyRegAppID, appID)
+				c.Set(keyRegOpenID, openid)
+				return nil
+			}
+		}
+	}
+	return CurrentUser(c)
 }
 
 // Registration 返回注册凭证中的 (app_id, openid)。

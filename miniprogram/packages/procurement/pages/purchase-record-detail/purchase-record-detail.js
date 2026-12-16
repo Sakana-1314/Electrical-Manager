@@ -64,7 +64,7 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/mini-program/purchase-records/${id}` });
+      const result = await request({ url: `/procurement/records/${id}` });
       const record = {
         ...result,
         plan_date_label: dateLabel(result.plan_date),
@@ -77,7 +77,7 @@ Page({
         actual_demand_person_label: present(result.actual_demand_person),
         usage_label: present(result.usage),
         salesperson_label: present(result.salesperson),
-        remark_label: present(result.remark),
+        remark_label: present(result.record_remark),
         trace_no_label: present(result.trace_no),
         subitem_no_label: present(result.subitem_no),
         // 采购与发运（同步脚本回写）：空值同样留空

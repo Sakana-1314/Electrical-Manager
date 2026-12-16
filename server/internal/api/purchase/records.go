@@ -60,6 +60,7 @@ func listPurchaseRecords(c *web.Ctx) error {
 	purchaseOrderNo := p.QueryStr("purchase_order_no", "max=255")
 	traceNo := p.QueryStr("trace_no", "max=255")
 	category := p.QueryStr("category", "max=64")
+	materialCode := p.QueryStr("material_code", "max=64")
 	name := p.QueryStr("name", "max=128")
 	modelSpec := p.QueryStr("model_spec", "max=255")
 	usage := p.QueryStr("usage", "max=500")
@@ -75,7 +76,7 @@ func listPurchaseRecords(c *web.Ctx) error {
 	}
 	lines, total, err := purchaserequest.SearchPurchaseRecords(c.DB, purchaserequest.RecordSearch{
 		Status: status, EmptyStatus: emptyStatus, Keyword: keyword, SearchField: searchField, SearchValue: searchValue,
-		PurchaseOrderNo: purchaseOrderNo, TraceNo: traceNo, Category: category, Name: name, ModelSpec: modelSpec,
+		PurchaseOrderNo: purchaseOrderNo, TraceNo: traceNo, Category: category, MaterialCode: materialCode, Name: name, ModelSpec: modelSpec,
 		Usage: usage, ActualDemandPerson: actualDemandPerson, PurchaseResponsible: purchaseResponsible,
 		Salesperson: salesperson, SubitemNo: subitemNo, EmptySubitemNo: emptySubitemNo, Page: page, PageSize: size,
 		SortBy: sortBy, SortOrder: sortOrder,

@@ -14,19 +14,23 @@ import type {
 export const shareApi = {
   /** 创建匿名分享链接（需登录），返回 token 与失效时间。 */
   createShare: (payload: ShareCreateRequest, config?: AxiosRequestConfig) =>
-    apiClient.post<ShareRead>('/shares', payload, config).then((r) => r.data),
+    apiClient.post<ShareRead>('/procurement/shares', payload, config).then((r) => r.data),
   /** 匿名读取分享数据（无需登录，凭 token）。 */
   getShare: (token: string) =>
-    apiClient.get<SharePublicView>(`/shares/${encodeURIComponent(token)}`).then((r) => r.data),
+    apiClient
+      .get<SharePublicView>(`/procurement/shares/${encodeURIComponent(token)}`)
+      .then((r) => r.data),
   /** 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部。 */
   listShares: (query: { page?: number; page_size?: number }) =>
-    apiClient.get<Page<ShareListRead>>('/shares', { params: query }).then((r) => r.data),
+    apiClient
+      .get<Page<ShareListRead>>('/procurement/shares', { params: query })
+      .then((r) => r.data),
   /** 更新分享链接的展示列与到期时间（缺省/None = 不修改），仅创建者或超管。 */
   updateShare: (token: string, data: ShareUpdateRequest, config?: AxiosRequestConfig) =>
     apiClient
-      .patch<ShareRead>(`/shares/${encodeURIComponent(token)}`, data, config)
+      .patch<ShareRead>(`/procurement/shares/${encodeURIComponent(token)}`, data, config)
       .then((r) => r.data),
   /** 撤回/删除分享（仅创建者本人或超级管理员）。 */
   revokeShare: (token: string) =>
-    apiClient.delete(`/shares/${encodeURIComponent(token)}`).then((r) => r.data),
+    apiClient.delete(`/procurement/shares/${encodeURIComponent(token)}`).then((r) => r.data),
 }

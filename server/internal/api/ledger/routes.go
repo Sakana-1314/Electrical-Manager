@@ -1,4 +1,4 @@
-// Package ledger 是台账管理接口：台账总览（台账记录）与分层标签（对应 api/v1/ledger.py）。
+// Package ledger 是台账管理接口：台账总览（台账记录）与分层标签（`/ledger`）。
 //
 // 权限：读取对所有登录用户开放；写操作需要 LedgerWriter（超级管理员 / 台账管理员）。
 package ledger
@@ -15,18 +15,28 @@ import (
 )
 
 func Register(r *web.Router) {
-	g := r.Group("")
+	g := r.Group("/ledger")
 
-	g.GET("/ledger-tags", listTags, auth.LedgerReader)
-	g.POST("/ledger-tags", createTag, auth.LedgerWriter)
-	g.PATCH("/ledger-tags/{tag_id}", updateTag, auth.LedgerWriter)
-	g.DELETE("/ledger-tags/{tag_id}", deleteTag, auth.LedgerWriter)
+	g.GET("/tags", listTags, auth.LedgerReader)
+	g.POST("/tags", createTag, auth.LedgerWriter)
+	g.PATCH("/tags/{tag_id}", updateTag, auth.LedgerWriter)
+	g.DELETE("/tags/{tag_id}", deleteTag, auth.LedgerWriter)
+	g.GET("/tag-options", tagOptions, auth.LedgerReader)
 
-	g.GET("/ledger-items", listItems, auth.LedgerReader)
-	g.GET("/ledger-items/{item_id}", getItem, auth.LedgerReader)
-	g.POST("/ledger-items", createItem, auth.LedgerWriter)
-	g.PATCH("/ledger-items/{item_id}", updateItem, auth.LedgerWriter)
-	g.DELETE("/ledger-items/{item_id}", deleteItem, auth.LedgerWriter)
+	g.GET("/items", listItems, auth.LedgerReader)
+	g.GET("/items/{item_id}", getItem, auth.LedgerReader)
+	g.POST("/items", createItem, auth.LedgerWriter)
+	g.PATCH("/items/{item_id}", updateItem, auth.LedgerWriter)
+	g.DELETE("/items/{item_id}", deleteItem, auth.LedgerWriter)
+}
+
+// tagOptions 标签筛选候选值（平铺 id / 名称 / 完整层级路径），网页端与小程序共用。
+func tagOptions(c *web.Ctx) error {
+	out, err := svc.TagPathOptions(c.DB)
+	if err != nil {
+		return err
+	}
+	return c.OK(out)
 }
 
 // ===== 标签 =====

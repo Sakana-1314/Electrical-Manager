@@ -1,4 +1,4 @@
-// Package hazard 是隐患管理接口：隐患台账、隐患类型、责任单位（对应 api/v1/hazards.py）。
+// Package hazard 是隐患管理接口：隐患台账、隐患类型、责任单位（`/hazards`）。
 //
 // 权限：读取对所有登录用户开放；写操作需要 HazardWriter（超级管理员 / 隐患管理员）。
 package hazard
@@ -15,25 +15,23 @@ import (
 )
 
 func Register(r *web.Router) {
-	g := r.Group("")
+	g := r.Group("/hazards")
 
-	g.GET("/hazards", listHazards, auth.HazardReader)
-	g.GET("/hazards/filter-options", filterOptions, auth.HazardReader)
-	g.GET("/hazards/stats", stats, auth.HazardReader)
-	g.GET("/hazards/{hazard_id}", getHazard, auth.HazardReader)
-	g.POST("/hazards", createHazard, auth.HazardWriter)
-	g.PATCH("/hazards/{hazard_id}", updateHazard, auth.HazardWriter)
-	g.DELETE("/hazards/{hazard_id}", deleteHazard, auth.HazardWriter)
-
-	g.GET("/hazard-units", listUnits, auth.HazardReader)
-	g.POST("/hazard-units", createUnit, auth.HazardWriter)
-	g.PATCH("/hazard-units/{unit_id}", updateUnit, auth.HazardWriter)
-	g.DELETE("/hazard-units/{unit_id}", deleteUnit, auth.HazardWriter)
-
-	g.GET("/hazard-types", listTypes, auth.HazardReader)
-	g.POST("/hazard-types", createType, auth.HazardWriter)
-	g.PATCH("/hazard-types/{type_id}", updateType, auth.HazardWriter)
-	g.DELETE("/hazard-types/{type_id}", deleteType, auth.HazardWriter)
+	g.GET("", listHazards, auth.HazardReader)
+	g.GET("/filter-options", filterOptions, auth.HazardReader)
+	g.GET("/stats", stats, auth.HazardReader)
+	g.GET("/units", listUnits, auth.HazardReader)
+	g.POST("/units", createUnit, auth.HazardWriter)
+	g.PATCH("/units/{unit_id}", updateUnit, auth.HazardWriter)
+	g.DELETE("/units/{unit_id}", deleteUnit, auth.HazardWriter)
+	g.GET("/types", listTypes, auth.HazardReader)
+	g.POST("/types", createType, auth.HazardWriter)
+	g.PATCH("/types/{type_id}", updateType, auth.HazardWriter)
+	g.DELETE("/types/{type_id}", deleteType, auth.HazardWriter)
+	g.GET("/{hazard_id}", getHazard, auth.HazardReader)
+	g.POST("", createHazard, auth.HazardWriter)
+	g.PATCH("/{hazard_id}", updateHazard, auth.HazardWriter)
+	g.DELETE("/{hazard_id}", deleteHazard, auth.HazardWriter)
 }
 
 // ===== 隐患台账 =====
@@ -102,7 +100,8 @@ func createHazard(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	out, err := svc.CreateHazard(c.DB, data, nil, svc.DefaultInspector)
+	// 检查人员缺省为当前操作者姓名；小程序与网页端共用同一套默认值与幂等键。
+	out, err := svc.CreateHazard(c.DB, data, data.ClientRequestID, auth.User(c).DisplayName)
 	if err != nil {
 		return err
 	}

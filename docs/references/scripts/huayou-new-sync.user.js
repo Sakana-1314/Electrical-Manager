@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.2.2
+// @version      4.3.0
 // @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名：按申购单号整单查询、整单批量回写（平台每 10 秒至多查询 1 次）。登录态通过网页弹窗授权获取，无需手工粘贴令牌。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -735,6 +735,11 @@
   const logs = [];
   let stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
 
+  /** 写请求的统一幂等键（所有非 GET 请求都要带 Idempotency-Key）。 */
+  const newIdempotencyKey = () =>
+    globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `sync-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
   const apiRequest = async (options) => {
@@ -747,12 +752,14 @@
       const url = projectQuery
         ? `${options.url}${options.url.includes("?") ? "&" : "?"}${projectQuery}`
         : options.url;
+      const method = String(options.method || "GET").toUpperCase();
       result = await json({
         ...options,
         url,
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${config.sessionToken}`,
+          ...(method === "GET" ? {} : { "Idempotency-Key": newIdempotencyKey() }),
           ...(options.headers || {}),
         },
       });
@@ -775,7 +782,10 @@
     const payload = await json({
       method: "POST",
       url: `${API_BASE}/auth/userscript-sessions`,
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "Idempotency-Key": newIdempotencyKey(),
+      },
       data: JSON.stringify({ origin: window.location.origin }),
     });
     const id = clean(payload?.session_id);
@@ -1003,7 +1013,7 @@
     const cursor = readCursor();
     const minPo = clean(config.minPurchaseOrderNo);
     const targetsUrl = (fieldList) => {
-      const base = `${API_BASE}/purchase-record-sync/order-targets?limit=${limit}&cursor=${cursor}&fields=${encodeURIComponent(fieldList)}`;
+      const base = `${API_BASE}/procurement/record-sync/order-targets?limit=${limit}&cursor=${cursor}&fields=${encodeURIComponent(fieldList)}`;
       return minPo ? `${base}&min_purchase_order_no=${encodeURIComponent(minPo)}` : base;
     };
     // 服务端尚未更新（不认识采购单价 / 合同签订日期）时逐个去掉新字段重试：
@@ -1067,13 +1077,15 @@
         : 0,
     };
   };
-  // 回写只补空值、状态只进不退，天然幂等：瞬时网络错误可安全重试一次。
-  const applyOrder = async (orderNo, items, attempt = 1) => {
+  // 回写只补空值、状态只进不退，天然幂等：瞬时网络错误可安全重试一次；
+  // 每次重试沿用同一个 Idempotency-Key，服务端按键去重避免重复写入。
+  const applyOrder = async (orderNo, items, attempt = 1, idempotencyKey = newIdempotencyKey()) => {
     try {
       const payload = requireShape(
         await apiRequest({
           method: "POST",
-          url: `${API_BASE}/purchase-record-sync/orders/${encodeURIComponent(orderNo)}/apply`,
+          url: `${API_BASE}/procurement/record-sync/orders/${encodeURIComponent(orderNo)}/apply`,
+          headers: { "Idempotency-Key": idempotencyKey },
           data: JSON.stringify({ items }),
         }),
         "整单回写接口",
@@ -1087,7 +1099,7 @@
       if (attempt < 2 && !error?.structural && !error?.project) {
         log(`申购单 ${orderNo}：回写请求失败（${error.message}），短暂等待后重试一次`, "warn");
         await sleep(1500);
-        return applyOrder(orderNo, items, attempt + 1);
+        return applyOrder(orderNo, items, attempt + 1, idempotencyKey);
       }
       throw error;
     }

@@ -372,7 +372,7 @@ async function sendMessage(preset?: string): Promise<void> {
       }
       await streamAgentMessage(
         conversationId,
-        { content, client_message_id: clientMessageId },
+        { content },
         {
           projectId,
           signal: controller.signal,

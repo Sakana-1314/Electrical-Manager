@@ -367,13 +367,13 @@ async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> Non
     assert "Error executing tool" not in denied["content"][0]["text"]
 
     admin_headers = await auth_headers(client, "admin")
-    catalog = await client.get("/api/v1/agent-tools", headers=admin_headers)
+    catalog = await client.get("/api/v1/agent/tools", headers=admin_headers)
     assert catalog.status_code == 200, catalog.text
     body = catalog.json()
     assert any(item["name"] == "purchase_search_plans" and item["enabled"] for item in body["items"])
 
     disabled = await client.patch(
-        "/api/v1/agent-tools/purchase_search_plans",
+        "/api/v1/agent/tools/purchase_search_plans",
         headers=admin_headers,
         json={"enabled": False, "version": body["version"]},
     )
@@ -394,7 +394,7 @@ async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> Non
         assert blocked_payload["code"] == "TOOL_DISABLED"
     finally:
         restored = await client.patch(
-            "/api/v1/agent-tools/purchase_search_plans",
+            "/api/v1/agent/tools/purchase_search_plans",
             headers=admin_headers,
             json={"enabled": True, "version": new_version},
         )
@@ -402,7 +402,7 @@ async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> Non
 
     # 非管理员不能启停工具。
     forbidden = await client.patch(
-        "/api/v1/agent-tools/purchase_search_plans",
+        "/api/v1/agent/tools/purchase_search_plans",
         headers={"Authorization": f"Bearer {purchase_token}"},
         json={"enabled": False, "version": 99},
     )

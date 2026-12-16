@@ -161,7 +161,7 @@ Page({
     let purchasers = [];
     let optionsFailed = false;
     try {
-      const result = await requestCached({ url: '/mini-program/huaxing-inventory/filter-options' });
+      const result = await requestCached({ url: '/warehouse/huaxing-inventory/filter-options' });
       departments = (result.purchase_departments || []).filter(Boolean);
       purchasers = (result.purchasers || []).filter(Boolean);
     } catch (_error) {
@@ -273,7 +273,7 @@ Page({
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
         ...buildFilterQuery(this.data.filters, FILTER_SPEC),
       };
-      const result = await request({ url: '/mini-program/huaxing-inventory', data });
+      const result = await request({ url: '/warehouse/huaxing-inventory', data });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map(decorateItem);
       const items = reset ? incoming : [...this.data.items, ...incoming];
@@ -293,7 +293,7 @@ Page({
 
   async loadLastImport() {
     try {
-      const result = await request({ url: '/mini-program/huaxing-inventory/last-import' });
+      const result = await request({ url: '/warehouse/huaxing-inventory/last-import' });
       this.setData({ lastImportAtLabel: importTimeLabel(result.last_import_at) });
     } catch (error) {
       // 导入时间非关键，加载失败静默

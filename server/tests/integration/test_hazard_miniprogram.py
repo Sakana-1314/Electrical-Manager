@@ -29,17 +29,17 @@ async def mini_headers(display_name: str = "隐患巡检员") -> dict[str, str]:
 async def setup_dictionaries(client: AsyncClient, admin: dict[str, str]) -> tuple[dict, dict, dict]:
     """建两个责任单位（其中一个停用）与两个隐患类型。"""
     unit = await client.post(
-        "/api/v1/hazard-units",
+        "/api/v1/hazards/units",
         headers=admin,
         json={"name": "电气车间", "person": "李建军"},
     )
     disabled_unit = await client.post(
-        "/api/v1/hazard-units",
+        "/api/v1/hazards/units",
         headers=admin,
         json={"name": "停用单位", "person": "张三", "enabled": False},
     )
     hazard_type = await client.post(
-        "/api/v1/hazard-types",
+        "/api/v1/hazards/types",
         headers=admin,
         json={"major": "电气设备", "minor": "绝缘破损"},
     )
@@ -83,7 +83,7 @@ async def test_mini_program_hazard_list_search_and_filters(client: AsyncClient) 
         status="已整改",
         rectify_person="周立新",
     )
-    # 这条只有「检查人员/责任人」含关键字，用来验证小程序搜索不匹配这些字段
+    # 这条只有「检查人员/备注」含关键字，用来验证统一接口的关键字搜索范围
     await create_hazard(
         client,
         admin,
@@ -97,47 +97,47 @@ async def test_mini_program_hazard_list_search_and_filters(client: AsyncClient) 
 
     headers = await mini_headers()
 
-    all_rows = await client.get("/api/v1/mini-program/hazards", headers=headers)
+    all_rows = await client.get("/api/v1/hazards", headers=headers)
     assert all_rows.status_code == 200, all_rows.text
     assert all_rows.json()["total"] == 3
 
     # 搜索命中「检查区域」
     by_area = await client.get(
-        "/api/v1/mini-program/hazards", headers=headers, params={"keyword": "选矿"}
+        "/api/v1/hazards", headers=headers, params={"keyword": "选矿"}
     )
     assert by_area.json()["total"] == 1
     assert by_area.json()["items"][0]["inspection_area"] == "301-选矿厂"
 
     # 搜索命中「隐患描述」
     by_description = await client.get(
-        "/api/v1/mini-program/hazards", headers=headers, params={"keyword": "绝缘破损"}
+        "/api/v1/hazards", headers=headers, params={"keyword": "绝缘破损"}
     )
     assert by_description.json()["total"] == 1
 
-    # 搜索不匹配检查人员与备注（小程序搜索范围只有区域 + 描述）
+    # 统一接口的关键字在网页端与小程序端都匹配区域 / 描述 / 建议 / 备注 / 检查人员 / 责任人
     for keyword in ("王海涛", "备件到货"):
         hit = await client.get(
-            "/api/v1/mini-program/hazards", headers=headers, params={"keyword": keyword}
+            "/api/v1/hazards", headers=headers, params={"keyword": keyword}
         )
-        assert hit.json()["total"] == 0, keyword
+        assert hit.json()["total"] == 1, keyword
 
     # 按整改状态筛选
     by_status = await client.get(
-        "/api/v1/mini-program/hazards", headers=headers, params={"status": "已整改"}
+        "/api/v1/hazards", headers=headers, params={"status": "已整改"}
     )
     assert by_status.json()["total"] == 1
     assert by_status.json()["items"][0]["status"] == "已整改"
 
     # 按整改员工筛选
     by_person = await client.get(
-        "/api/v1/mini-program/hazards", headers=headers, params={"rectify_person": "孙浩宇"}
+        "/api/v1/hazards", headers=headers, params={"rectify_person": "孙浩宇"}
     )
     assert by_person.json()["total"] == 1
     assert by_person.json()["items"][0]["rectify_person"] == "孙浩宇"
 
     # 组合筛选
     combined = await client.get(
-        "/api/v1/mini-program/hazards",
+        "/api/v1/hazards",
         headers=headers,
         params={"keyword": "选矿", "rectify_person": "孙浩宇"},
     )
@@ -153,16 +153,14 @@ async def test_mini_program_hazard_options(client: AsyncClient) -> None:
 
     headers = await mini_headers()
 
-    filters = await client.get("/api/v1/mini-program/hazards/filter-options", headers=headers)
+    # 统一筛选项接口同时返回整改员工、启用中的责任单位与全部隐患类型（网页端与小程序共用）
+    filters = await client.get("/api/v1/hazards/filter-options", headers=headers)
     assert filters.status_code == 200, filters.text
-    assert filters.json()["rectify_persons"] == ["周立新", "孙浩宇"]
-
-    form = await client.get("/api/v1/mini-program/hazards/form-options", headers=headers)
-    assert form.status_code == 200, form.text
-    # 登记下拉只列启用中的单位
-    assert [item["id"] for item in form.json()["units"]] == [unit["id"]]
-    assert disabled_unit["id"] not in [item["id"] for item in form.json()["units"]]
-    assert [item["minor"] for item in form.json()["types"]] == ["绝缘破损"]
+    options = filters.json()
+    assert options["rectify_persons"] == ["周立新", "孙浩宇"]
+    assert [item["id"] for item in options["units"]] == [unit["id"]]
+    assert disabled_unit["id"] not in [item["id"] for item in options["units"]]
+    assert [item["minor"] for item in options["types"]] == ["绝缘破损"]
 
 
 async def test_mini_program_register_hazard_defaults_and_idempotency(
@@ -178,7 +176,7 @@ async def test_mini_program_register_hazard_defaults_and_idempotency(
         "hazard_unit_id": unit["id"],
         "hazard_type_id": hazard_type["id"],
     }
-    created = await client.post("/api/v1/mini-program/hazards", headers=headers, json=payload)
+    created = await client.post("/api/v1/hazards", headers=headers, json=payload)
     assert created.status_code == 201, created.text
     body = created.json()
     # 检查人员缺省为当前小程序用户姓名，责任人仍是单位快照
@@ -191,11 +189,11 @@ async def test_mini_program_register_hazard_defaults_and_idempotency(
     assert body["status"] == "待整改"
 
     # 同一幂等键重复提交：返回同一条记录，不新增
-    replayed = await client.post("/api/v1/mini-program/hazards", headers=headers, json=payload)
+    replayed = await client.post("/api/v1/hazards", headers=headers, json=payload)
     assert replayed.status_code == 201, replayed.text
     assert replayed.json()["id"] == body["id"]
 
-    listed = await client.get("/api/v1/mini-program/hazards", headers=headers)
+    listed = await client.get("/api/v1/hazards", headers=headers)
     assert listed.json()["total"] == 1
 
 
@@ -206,7 +204,7 @@ async def test_mini_program_follow_up_hazard_with_images(client: AsyncClient) ->
 
     async def upload(name: str) -> str:
         response = await client.post(
-            "/api/v1/mini-program/hazards/images",
+            "/api/v1/files/images",
             headers=headers,
             files={"file": (name, _png_bytes(), "image/png")},
         )
@@ -217,7 +215,7 @@ async def test_mini_program_follow_up_hazard_with_images(client: AsyncClient) ->
     after_id = await upload("hazard-after.png")
 
     created = await client.post(
-        "/api/v1/mini-program/hazards",
+        "/api/v1/hazards",
         headers=headers,
         json={
             "client_request_id": "mp-1700000000001-abcdef12",
@@ -232,13 +230,13 @@ async def test_mini_program_follow_up_hazard_with_images(client: AsyncClient) ->
     assert [image["id"] for image in hazard["before_images"]] == [before_id]
 
     # 详情可读
-    detail = await client.get(f"/api/v1/mini-program/hazards/{hazard['id']}", headers=headers)
+    detail = await client.get(f"/api/v1/hazards/{hazard['id']}", headers=headers)
     assert detail.status_code == 200, detail.text
     assert detail.json()["description"] == "配电室门口警示标识缺失"
 
     # 跟进整改：状态 + 整改员工 + 整改后图片
     updated = await client.patch(
-        f"/api/v1/mini-program/hazards/{hazard['id']}",
+        f"/api/v1/hazards/{hazard['id']}",
         headers=headers,
         json={
             "status": "已整改",
@@ -258,7 +256,7 @@ async def test_mini_program_follow_up_hazard_with_images(client: AsyncClient) ->
 
     # 旧版本号再提交：乐观锁拒绝
     stale = await client.patch(
-        f"/api/v1/mini-program/hazards/{hazard['id']}",
+        f"/api/v1/hazards/{hazard['id']}",
         headers=headers,
         json={"status": "待整改", "version": hazard["version"]},
     )
@@ -280,7 +278,7 @@ async def test_unified_token_works_on_both_api_surfaces(client: AsyncClient) -> 
     headers = await mini_headers()
 
     # 管理端令牌可以访问小程序接口（权限位允许时）
-    management_on_mini = await client.get("/api/v1/mini-program/hazards", headers=admin)
+    management_on_mini = await client.get("/api/v1/hazards", headers=admin)
     assert management_on_mini.status_code == 200, management_on_mini.text
 
     # 小程序登录拿到的同一枚令牌也可以访问管理端隐患接口
@@ -315,7 +313,7 @@ async def test_mini_program_register_requires_existing_unit_and_type(
     headers = await mini_headers()
 
     missing_unit = await client.post(
-        "/api/v1/mini-program/hazards",
+        "/api/v1/hazards",
         headers=headers,
         json={
             "client_request_id": "mp-1700000000002-abcdef12",
@@ -328,7 +326,7 @@ async def test_mini_program_register_requires_existing_unit_and_type(
     assert missing_unit.json()["code"] == "NOT_FOUND"
 
     missing_type = await client.post(
-        "/api/v1/mini-program/hazards",
+        "/api/v1/hazards",
         headers=headers,
         json={
             "client_request_id": "mp-1700000000003-abcdef12",

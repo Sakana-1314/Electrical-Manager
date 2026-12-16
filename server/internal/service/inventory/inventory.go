@@ -657,10 +657,12 @@ type OperationSearch struct {
 	OperationType *string
 	MaterialName  *string
 	SourceType    *string
-	StartAt       *time.Time
-	EndAt         *time.Time
-	Page          int64
-	PageSize      int64
+	// MineUserName 非空时只返回当前用户领用或小程序执行的流水（网页 / 小程序的「我的记录」）。
+	MineUserName *string
+	StartAt      *time.Time
+	EndAt        *time.Time
+	Page         int64
+	PageSize     int64
 }
 
 // SearchOperations 对应 search_operations：按发生时间、id 倒序分页（含行）。
@@ -690,6 +692,9 @@ func SearchOperations(s *db.Session, q OperationSearch) ([]*Operation, int64, er
 		default:
 			w.Add("o.source_type = ?", *q.SourceType)
 		}
+	}
+	if q.MineUserName != nil && *q.MineUserName != "" {
+		w.Add("(o.receiver_name = ? OR o.mini_program_user_name_snapshot = ?)", *q.MineUserName, *q.MineUserName)
 	}
 	if q.StartAt != nil {
 		w.Add("o.occurred_at >= ?", *q.StartAt)
@@ -730,6 +735,9 @@ func monthsBeforeTime(v time.Time, months int) time.Time {
 // BalanceSearch 是 inventory_balances 的参数。
 type BalanceSearch struct {
 	Keyword      *string
+	Name         *string
+	ModelSpec    *string
+	StockStatus  *string
 	MinimumQty   *jtype.Decimal
 	MaximumQty   *jtype.Decimal
 	LowStockOnly bool
@@ -745,20 +753,19 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 	if err != nil {
 		return nil, 0, err
 	}
-	from := " FROM stock_material m JOIN stock_balance b ON m.id = b.stock_material_id" + bscope
-	joinArgs := append([]any{}, bargs...)
-	if q.LowStockOnly {
-		pscope, pargs, err := scopeAnd(s, "p.")
-		if err != nil {
-			return nil, 0, err
-		}
-		from += " JOIN stock_replenishment_policy p ON m.id = p.stock_material_id" + pscope
-		joinArgs = append(joinArgs, pargs...)
+	pscope, pargs, err := scopeAnd(s, "p.")
+	if err != nil {
+		return nil, 0, err
 	}
+	from := " FROM stock_material m JOIN stock_balance b ON m.id = b.stock_material_id" + bscope +
+		" LEFT JOIN stock_replenishment_policy p ON m.id = p.stock_material_id" + pscope
+	joinArgs := append(append([]any{}, bargs...), pargs...)
 	if q.MaterialID != nil {
 		w.Add("m.id = ?", *q.MaterialID)
 	}
-	w.ContainsAny([]string{"m.name", "m.alias", "m.model_spec"}, q.Keyword)
+	w.ContainsAny([]string{"m.name", "m.name_id", "m.alias", "m.model_spec"}, q.Keyword)
+	w.ContainsAny([]string{"m.name", "m.name_id", "m.alias"}, q.Name)
+	w.ContainsAny([]string{"m.model_spec"}, q.ModelSpec)
 	if q.MinimumQty != nil {
 		w.Add("b.quantity >= ?", *q.MinimumQty)
 	}
@@ -767,6 +774,16 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 	}
 	if q.LowStockOnly {
 		w.Add("p.enabled = ? AND b.quantity <= p.minimum_qty", true)
+	}
+	if q.StockStatus != nil && *q.StockStatus != "" {
+		switch *q.StockStatus {
+		case domain.MiniProgramStockOutOfStock:
+			w.Add("b.quantity <= 0")
+		case domain.MiniProgramStockLow:
+			w.Add("b.quantity > 0 AND p.enabled = ? AND b.quantity <= p.minimum_qty", true)
+		case domain.MiniProgramStockNormal:
+			w.Add("(b.quantity > 0 AND (p.enabled IS NOT TRUE OR p.minimum_qty IS NULL OR b.quantity > p.minimum_qty))")
+		}
 	}
 	args := append(joinArgs, w.Args...)
 	var total int64
@@ -804,6 +821,10 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 			policies[ps[i].StockMaterialID] = &ps[i]
 		}
 	}
+	firstInbounds, err := FirstInboundMap(s, ids)
+	if err != nil {
+		return nil, 0, err
+	}
 	out := make([]schema.InventoryBalanceRead, len(materials))
 	for i := range materials {
 		m := &materials[i]
@@ -817,16 +838,87 @@ func InventoryBalances(s *db.Session, q BalanceSearch) ([]schema.InventoryBalanc
 		}
 		var minimum *jtype.Decimal
 		low := false
+		status := domain.MiniProgramStockOutOfStock
+		if current.GreaterThan(zero.Decimal) {
+			status = domain.MiniProgramStockNormal
+		}
 		if policy != nil {
 			mq := policy.MinimumQty
 			minimum = &mq
 			low = policy.Enabled && current.LessThanOrEqual(policy.MinimumQty.Decimal)
+			if policy.Enabled && current.GreaterThan(zero.Decimal) && current.LessThanOrEqual(policy.MinimumQty.Decimal) {
+				status = domain.MiniProgramStockLow
+			}
+		}
+		var first *schema.AwareTime
+		if t, ok := firstInbounds[m.ID]; ok && !t.IsZero() {
+			aware := schema.NewAwareTime(t)
+			first = &aware
 		}
 		out[i] = schema.InventoryBalanceRead{
-			StockMaterialID: m.ID, Name: m.Name, Alias: m.Alias, ModelSpec: m.ModelSpec, UnitName: m.UnitName,
-			CurrentQty: current, MinimumQty: minimum, IsLowStock: low,
+			StockMaterialID: m.ID, UUID: m.UUID, Name: m.Name, NameID: m.NameID, Alias: m.Alias,
+			ModelSpec: m.ModelSpec, UnitName: m.UnitName, CurrentQty: current, MinimumQty: minimum,
+			StockStatus: status, IsLowStock: low, FirstInboundAt: first,
 			UpdatedAt: schema.NewAwareTime(updatedAt),
 		}
 	}
 	return out, total, nil
+}
+
+// FirstInboundMap 批量取「首次入库时间」：物资 id → 最早一笔入库流水的 occurred_at。
+// 口径：只算入库流水（INBOUND），排除冲销来源（REVERSAL）。
+func FirstInboundMap(s *db.Session, materialIDs []int64) (map[int64]time.Time, error) {
+	out := map[int64]time.Time{}
+	if len(materialIDs) == 0 {
+		return out, nil
+	}
+	type row struct {
+		MaterialID int64     `db:"stock_material_id"`
+		FirstAt    time.Time `db:"first_at"`
+	}
+	var rows []row
+	if err := s.SelectIn(&rows, "SELECT l.stock_material_id, MIN(o.occurred_at) AS first_at"+
+		" FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id"+
+		" WHERE l.stock_material_id IN (?) AND o.operation_type = ? AND o.source_type != ?"+
+		" GROUP BY l.stock_material_id", materialIDs, domain.OperationInbound, domain.SourceReversal); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.MaterialID] = r.FirstAt
+	}
+	return out, nil
+}
+
+// RecentOutboundReasons 最近使用的出库用途（子项号 + 用途）：个人最近 3 条 + 全员最近 3 条。
+func RecentOutboundReasons(s *db.Session, userName string) ([]schema.OutboundReasonRead, []schema.OutboundReasonRead, error) {
+	list := func(name *string) ([]schema.OutboundReasonRead, error) {
+		w := &common.Where{}
+		w.Add("operation_type = ?", domain.OperationOutbound)
+		w.Add("business_reason != ''")
+		if name != nil {
+			w.Add("mini_program_user_name_snapshot = ?", *name)
+		}
+		var rows []struct {
+			SubitemNo      *string `db:"subitem_no"`
+			BusinessReason string  `db:"business_reason"`
+		}
+		if err := s.Select(&rows, "SELECT subitem_no, business_reason FROM stock_operation"+w.SQL()+
+			" GROUP BY subitem_no, business_reason ORDER BY MAX(occurred_at) DESC, MAX(id) DESC LIMIT 3", w.Args...); err != nil {
+			return nil, err
+		}
+		out := make([]schema.OutboundReasonRead, len(rows))
+		for i, r := range rows {
+			out[i] = schema.OutboundReasonRead{SubitemNo: r.SubitemNo, Reason: r.BusinessReason}
+		}
+		return out, nil
+	}
+	personal, err := list(&userName)
+	if err != nil {
+		return nil, nil, err
+	}
+	system, err := list(nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	return personal, system, nil
 }

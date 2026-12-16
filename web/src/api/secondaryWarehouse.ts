@@ -9,19 +9,21 @@ export interface LiteInventoryListQuery extends PagedQueryParams {
 
 export const secondaryWarehouseApi = {
   list: (params?: LiteInventoryListQuery) =>
-    apiClient.get<Page<LiteInventory>>('/secondary-warehouse', { params }).then((r) => r.data),
+    apiClient.get<Page<LiteInventory>>('/warehouse/lite-inventory', { params }).then((r) => r.data),
   import: (file: File) => {
     const formData = new FormData()
     formData.append('file', file)
     return apiClient
-      .post<ExcelImportJob>('/secondary-warehouse/import', formData, {
+      .post<ExcelImportJob>('/warehouse/lite-inventory/import', formData, {
         retry: false,
         timeout: 120_000,
       })
       .then((r) => r.data)
   },
   importJob: (jobId: number) =>
-    apiClient.get<ExcelImportJob>(`/secondary-warehouse/import-jobs/${jobId}`).then((r) => r.data),
+    apiClient
+      .get<ExcelImportJob>(`/warehouse/lite-inventory/import-jobs/${jobId}`)
+      .then((r) => r.data),
   lastImport: () =>
-    apiClient.get<LastImport>('/secondary-warehouse/last-import').then((r) => r.data),
+    apiClient.get<LastImport>('/warehouse/lite-inventory/last-import').then((r) => r.data),
 }

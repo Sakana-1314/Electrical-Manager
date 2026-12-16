@@ -31,7 +31,7 @@ async def create_task(
     **overrides: object,
 ) -> dict[str, Any]:
     payload: dict[str, object] = {"name": name, **overrides}
-    response = await client.post("/api/v1/work-tasks", headers=headers, json=payload)
+    response = await client.post("/api/v1/work/tasks", headers=headers, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -56,15 +56,15 @@ async def test_task_crud_and_optimistic_lock(client: AsyncClient) -> None:
     assert task["tags"] == "检修,风机"
     assert task["version"] == 1
 
-    listed = await client.get("/api/v1/work-tasks", headers=admin)
+    listed = await client.get("/api/v1/work/tasks", headers=admin)
     assert listed.status_code == 200, listed.text
     assert [item["name"] for item in listed.json()["items"]] == ["2# 除尘风机轴承更换"]
-    detail = await client.get(f"/api/v1/work-tasks/{task['id']}", headers=admin)
+    detail = await client.get(f"/api/v1/work/tasks/{task['id']}", headers=admin)
     assert detail.status_code == 200
 
     # 乐观锁：用过期版本号改动 → 409
     stale = await client.patch(
-        f"/api/v1/work-tasks/{task['id']}",
+        f"/api/v1/work/tasks/{task['id']}",
         headers=admin,
         json={"progress": 100, "version": 2},
     )
@@ -72,7 +72,7 @@ async def test_task_crud_and_optimistic_lock(client: AsyncClient) -> None:
     assert stale.json()["code"] == "VERSION_CONFLICT"
 
     updated = await client.patch(
-        f"/api/v1/work-tasks/{task['id']}",
+        f"/api/v1/work/tasks/{task['id']}",
         headers=admin,
         json={"progress": 100, "end_date": None, "version": 1},
     )
@@ -82,10 +82,10 @@ async def test_task_crud_and_optimistic_lock(client: AsyncClient) -> None:
     assert updated.json()["version"] == 2
 
     deleted = await client.delete(
-        f"/api/v1/work-tasks/{task['id']}", headers={**admin, "If-Match": "2"}
+        f"/api/v1/work/tasks/{task['id']}", headers={**admin, "If-Match": "2"}
     )
     assert deleted.status_code == 204, deleted.text
-    assert (await client.get(f"/api/v1/work-tasks/{task['id']}", headers=admin)).status_code == 400
+    assert (await client.get(f"/api/v1/work/tasks/{task['id']}", headers=admin)).status_code == 400
 
 
 async def test_duplicate_names_allowed_and_date_range(client: AsyncClient) -> None:
@@ -96,7 +96,7 @@ async def test_duplicate_names_allowed_and_date_range(client: AsyncClient) -> No
     assert again["id"] > 0
 
     bad_range = await client.post(
-        "/api/v1/work-tasks",
+        "/api/v1/work/tasks",
         headers=admin,
         json={
             "name": "完成早于开始的任务",
@@ -142,16 +142,16 @@ async def test_tags_are_normalized_and_filterable(client: AsyncClient) -> None:
     assert second["tags"] == "校称"
 
     # 项目内标签清单去重升序
-    tags = await client.get("/api/v1/work-task-tags", headers=admin)
+    tags = await client.get("/api/v1/work/tags", headers=admin)
     assert tags.status_code == 200, tags.text
     assert tags.json() == ["安全", "校称", "检修"]
 
-    one = await client.get("/api/v1/work-tasks", headers=admin, params={"tags": "检修"})
+    one = await client.get("/api/v1/work/tasks", headers=admin, params={"tags": "检修"})
     assert [item["name"] for item in one.json()["items"]] == ["304 脱硫风机检查"]
 
     # 多个标签命中任意一个即可
     any_tag = await client.get(
-        "/api/v1/work-tasks", headers=admin, params={"tags": "检修,校称"}
+        "/api/v1/work/tasks", headers=admin, params={"tags": "检修,校称"}
     )
     assert [item["name"] for item in any_tag.json()["items"]] == [
         "107 立磨校称",
@@ -159,7 +159,7 @@ async def test_tags_are_normalized_and_filterable(client: AsyncClient) -> None:
     ]
 
     # 子串不命中：标签「安」不会命中「安全」
-    partial_tag = await client.get("/api/v1/work-tasks", headers=admin, params={"tags": "安"})
+    partial_tag = await client.get("/api/v1/work/tasks", headers=admin, params={"tags": "安"})
     assert partial_tag.json()["items"] == []
 
 
@@ -185,19 +185,19 @@ async def test_progress_and_keyword_filters(client: AsyncClient) -> None:
         start_date="2026-09-02",
     )
 
-    undone = await client.get("/api/v1/work-tasks", headers=admin, params={"status": "未完成"})
+    undone = await client.get("/api/v1/work/tasks", headers=admin, params={"status": "未完成"})
     assert [item["name"] for item in undone.json()["items"]] == ["未完成任务"]
-    done = await client.get("/api/v1/work-tasks", headers=admin, params={"status": "已完成"})
+    done = await client.get("/api/v1/work/tasks", headers=admin, params={"status": "已完成"})
     assert [item["name"] for item in done.json()["items"]] == ["已完成任务"]
 
     # 关键字覆盖工作任务 / 事项或步骤 / 责任人 / 备注 / 标签，并支持 | 或搜索
-    by_owner = await client.get("/api/v1/work-tasks", headers=admin, params={"keyword": "赵玉军"})
+    by_owner = await client.get("/api/v1/work/tasks", headers=admin, params={"keyword": "赵玉军"})
     assert [item["name"] for item in by_owner.json()["items"]] == ["未完成任务"]
     by_or = await client.get(
-        "/api/v1/work-tasks", headers=admin, params={"keyword": "备件|高振华"}
+        "/api/v1/work/tasks", headers=admin, params={"keyword": "备件|高振华"}
     )
     assert {item["name"] for item in by_or.json()["items"]} == {"未完成任务", "已完成任务"}
-    by_tag = await client.get("/api/v1/work-tasks", headers=admin, params={"keyword": "已"})
+    by_tag = await client.get("/api/v1/work/tasks", headers=admin, params={"keyword": "已"})
     assert [item["name"] for item in by_tag.json()["items"]] == ["已完成任务"]
 
 
@@ -227,21 +227,21 @@ async def test_write_permissions(client: AsyncClient) -> None:
 
     # 其他角色写 → 403
     denied = await client.post(
-        "/api/v1/work-tasks", headers=warehouse, json={"name": "越权任务"}
+        "/api/v1/work/tasks", headers=warehouse, json={"name": "越权任务"}
     )
     assert denied.status_code == 403, denied.text
     assert denied.json()["code"] == "PERMISSION_DENIED"
     denied_delete = await client.delete(
-        f"/api/v1/work-tasks/{task['id']}", headers={**warehouse, "If-Match": "1"}
+        f"/api/v1/work/tasks/{task['id']}", headers={**warehouse, "If-Match": "1"}
     )
     assert denied_delete.status_code == 403
 
     # 读取按 work:read 门禁：只读用户有该权限位，仓库管理员没有
-    listed = await client.get("/api/v1/work-tasks", headers=readonly)
+    listed = await client.get("/api/v1/work/tasks", headers=readonly)
     assert listed.status_code == 200, listed.text
-    detail = await client.get(f"/api/v1/work-tasks/{task['id']}", headers=readonly)
+    detail = await client.get(f"/api/v1/work/tasks/{task['id']}", headers=readonly)
     assert detail.status_code == 200
-    denied_read = await client.get("/api/v1/work-tasks", headers=warehouse)
+    denied_read = await client.get("/api/v1/work/tasks", headers=warehouse)
     assert denied_read.status_code == 403, denied_read.text
     assert denied_read.json()["code"] == "PERMISSION_DENIED"
 
@@ -252,15 +252,15 @@ async def test_tasks_and_tags_are_global(client: AsyncClient) -> None:
 
     # 工作管理不按项目隔离：另一个项目参数也看到同一份任务与标签。
     other_params = {"project_id": SECOND_PROJECT_ID}
-    tasks = await client.get("/api/v1/work-tasks", headers=admin, params=other_params)
+    tasks = await client.get("/api/v1/work/tasks", headers=admin, params=other_params)
     assert tasks.status_code == 200, tasks.text
     assert [item["id"] for item in tasks.json()["items"]] == [task["id"]]
-    tags = await client.get("/api/v1/work-task-tags", headers=admin, params=other_params)
+    tags = await client.get("/api/v1/work/tags", headers=admin, params=other_params)
     assert tags.json() == ["公用电检"]
 
     # 另一个项目可以继续新增任务，数据对所有人可见。
     created = await client.post(
-        "/api/v1/work-tasks",
+        "/api/v1/work/tasks",
         headers=admin,
         params=other_params,
         json={"name": "第二项目新增任务"},
@@ -269,7 +269,7 @@ async def test_tasks_and_tags_are_global(client: AsyncClient) -> None:
 
     # 全局接口不要求项目参数，不带 project_id 也能正常读写。
     async with api_client() as bare:
-        no_project = await bare.get("/api/v1/work-tasks", headers=admin)
+        no_project = await bare.get("/api/v1/work/tasks", headers=admin)
     assert no_project.status_code == 200, no_project.text
     assert {item["id"] for item in no_project.json()["items"]} >= {task["id"], created.json()["id"]}
 
@@ -278,7 +278,7 @@ async def test_progress_rejects_out_of_range_and_overflow(client: AsyncClient) -
     admin = await auth_headers(client, "admin")
     for progress in (101, "12345678901234567890"):
         response = await client.post(
-            "/api/v1/work-tasks",
+            "/api/v1/work/tasks",
             headers=admin,
             json={"name": "完成度越界", "progress": progress},
         )
@@ -288,7 +288,7 @@ async def test_progress_rejects_out_of_range_and_overflow(client: AsyncClient) -
     task = await create_task(client, admin, name="待改完成度")
     for progress in (101, "12345678901234567890"):
         patched = await client.patch(
-            f"/api/v1/work-tasks/{task['id']}",
+            f"/api/v1/work/tasks/{task['id']}",
             headers=admin,
             json={"progress": progress, "version": task["version"]},
         )

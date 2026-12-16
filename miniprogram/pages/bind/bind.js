@@ -51,7 +51,7 @@ Page({
     let organizations = [];
     try {
       const result = await request({
-        url: '/mini-program/organizations',
+        url: '/organizations',
         token: wx.getStorageSync('miniProgramRegistrationToken'),
       });
       organizations = Array.isArray(result) ? result : [];
@@ -167,7 +167,7 @@ Page({
         payload.organization_id = this.data.organizationId;
       }
       const session = await request({
-        url: '/mini-program/profile',
+        url: '/auth/registration',
         method: 'POST',
         data: payload,
         token: wx.getStorageSync('miniProgramRegistrationToken'),

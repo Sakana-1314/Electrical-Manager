@@ -26,23 +26,23 @@ export interface LedgerTagListQuery {
 
 export const ledgerApi = {
   items: (params?: LedgerItemListQuery) =>
-    apiClient.get<Page<LedgerItem>>('/ledger-items', { params }).then((r) => r.data),
-  item: (id: number) => apiClient.get<LedgerItem>(`/ledger-items/${id}`).then((r) => r.data),
+    apiClient.get<Page<LedgerItem>>('/ledger/items', { params }).then((r) => r.data),
+  item: (id: number) => apiClient.get<LedgerItem>(`/ledger/items/${id}`).then((r) => r.data),
   createItem: (payload: LedgerItemWrite, config?: AxiosRequestConfig) =>
-    apiClient.post<LedgerItem>('/ledger-items', payload, config).then((r) => r.data),
+    apiClient.post<LedgerItem>('/ledger/items', payload, config).then((r) => r.data),
   // 更新走请求体里的 version 乐观锁（与隐患/申购等模块一致）
   updateItem: (id: number, payload: LedgerItemUpdate, config?: AxiosRequestConfig) =>
-    apiClient.patch<LedgerItem>(`/ledger-items/${id}`, payload, config).then((r) => r.data),
+    apiClient.patch<LedgerItem>(`/ledger/items/${id}`, payload, config).then((r) => r.data),
   // 删除走 If-Match 头，避免版本号进入访问日志
   deleteItem: (id: number, version: number) =>
-    apiClient.delete(`/ledger-items/${id}`, { headers: { 'If-Match': String(version) } }),
+    apiClient.delete(`/ledger/items/${id}`, { headers: { 'If-Match': String(version) } }),
 
   tags: (params?: LedgerTagListQuery) =>
-    apiClient.get<LedgerTag[]>('/ledger-tags', { params }).then((r) => r.data),
+    apiClient.get<LedgerTag[]>('/ledger/tags', { params }).then((r) => r.data),
   createTag: (payload: LedgerTagWrite, config?: AxiosRequestConfig) =>
-    apiClient.post<LedgerTag>('/ledger-tags', payload, config).then((r) => r.data),
+    apiClient.post<LedgerTag>('/ledger/tags', payload, config).then((r) => r.data),
   updateTag: (id: number, payload: LedgerTagUpdate, config?: AxiosRequestConfig) =>
-    apiClient.patch<LedgerTag>(`/ledger-tags/${id}`, payload, config).then((r) => r.data),
+    apiClient.patch<LedgerTag>(`/ledger/tags/${id}`, payload, config).then((r) => r.data),
   deleteTag: (id: number, version: number) =>
-    apiClient.delete(`/ledger-tags/${id}`, { headers: { 'If-Match': String(version) } }),
+    apiClient.delete(`/ledger/tags/${id}`, { headers: { 'If-Match': String(version) } }),
 }

@@ -57,7 +57,7 @@ func TestUnknownRouteAndMethod(t *testing.T) {
 		t.Fatalf("NoRoute 缺少安全响应头：%v", rec.Header())
 	}
 	rec = httptest.NewRecorder()
-	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/version", nil))
+	engine.ServeHTTP(rec, httptest.NewRequest(http.MethodPut, "/api/v1/system/version", nil))
 	if rec.Code != 405 {
 		t.Fatalf("method not allowed: %d", rec.Code)
 	}

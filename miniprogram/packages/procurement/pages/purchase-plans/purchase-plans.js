@@ -239,7 +239,7 @@ Page({
     let urgencies = [];
     let categories = [];
     try {
-      const result = await requestCached({ url: '/mini-program/purchase-plans/filter-options' });
+      const result = await requestCached({ url: '/procurement/plans/filter-options' });
       persons = (result.actual_demand_persons || []).filter(Boolean);
       responsibles = (result.purchase_responsibles || []).filter(Boolean);
       departments = (result.demand_departments || []).filter(Boolean);
@@ -319,7 +319,7 @@ Page({
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
         ...buildFilterQuery(this.data.filters, FILTER_SPEC),
       };
-      const result = await request({ url: '/mini-program/purchase-plans', data });
+      const result = await request({ url: '/procurement/plans', data });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map(decoratePlan);
       const items = reset ? incoming : [...this.data.items, ...incoming];

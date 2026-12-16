@@ -5,7 +5,7 @@ import type { ApiError, TokenPairResponse } from './generated'
 
 declare module 'axios' {
   export interface AxiosRequestConfig {
-    /** 公开入口页自行处理 401：不清会话、不跳登录页（如 /web-open 校验直传令牌）。 */
+    /** 公开入口页自行处理 401：不清会话、不跳登录页（如 /web-open 兑换一次性登录交接码）。 */
     skipAuthRedirect?: boolean
   }
 }
@@ -36,12 +36,17 @@ async function renewAccessToken(): Promise<string> {
   const refreshToken = localStorage.getItem('refresh_token')
   if (!refreshToken) throw new Error('missing refresh token')
   // 刷新令牌不走 apiClient（避免 401 拦截器递归）；网络类错误时切到另一条线路重放一次。
+  // 与所有写请求一样必须带 Idempotency-Key（重试沿用同一个键，服务端按键去重）。
   const requestId = crypto.randomUUID()
+  const idempotencyKey = crypto.randomUUID()
   const response = await withBackendFallback((baseUrl) =>
     axios.post<TokenPairResponse>(
       `${baseUrl}/auth/refresh`,
       { refresh_token: refreshToken },
-      { timeout: REQUEST_TIMEOUT_MS, headers: { 'X-Request-ID': requestId } },
+      {
+        timeout: REQUEST_TIMEOUT_MS,
+        headers: { 'X-Request-ID': requestId, 'Idempotency-Key': idempotencyKey },
+      },
     ),
   )
   localStorage.setItem('access_token', response.data.access_token)
@@ -73,13 +78,13 @@ export class AppError extends Error {
 
 /** 申购域接口前缀：只有这些请求携带 ?project_id=；仓库 / 隐患 / 台账等全局接口不带。 */
 const PROJECT_SCOPED_API_PREFIXES = [
-  '/purchase-materials',
-  '/purchase-plan-templates',
-  '/purchase-records',
-  '/purchase-record-sync',
-  '/material-code-library',
-  '/shares',
-  '/excel-export-jobs',
+  '/procurement/plans',
+  '/procurement/plan-templates',
+  '/procurement/records',
+  '/procurement/record-sync',
+  '/procurement/material-codes',
+  '/procurement/shares',
+  '/procurement/export-jobs',
 ]
 
 function isProjectScopedApi(url: string | undefined): boolean {
@@ -132,7 +137,7 @@ apiClient.interceptors.response.use(
     const originalRequest = error.config as RetryableRequestConfig | undefined
     // 公开入口页（/web-open）自己展示令牌无效的提示，不要被全局 401 逻辑带去登录页。
     const skipAuthRedirect = Boolean(originalRequest?.skipAuthRedirect)
-    // 失败的是“上一个会话”的请求（令牌已被 /web-open 换掉）：不能拿旧请求的 401 清掉新会话。
+    // 失败的是“上一个会话”的请求（令牌已被 /web-open 换成新会话）：不能拿旧请求的 401 清掉新会话。
     const sentAuthorization = String(originalRequest?.headers?.Authorization ?? '')
     const currentAuthorization = `Bearer ${localStorage.getItem('access_token') || ''}`
     const sessionChanged = Boolean(sentAuthorization) && sentAuthorization !== currentAuthorization

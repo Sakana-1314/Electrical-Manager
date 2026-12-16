@@ -18,12 +18,12 @@ import (
 func Register(r *web.Router) {
 	g := r.Group("")
 
-	g.GET("/work-tasks", listTasks, auth.WorkReader)
-	g.GET("/work-task-tags", listTaskTags, auth.WorkReader)
-	g.GET("/work-tasks/{task_id}", getTask, auth.WorkReader)
-	g.POST("/work-tasks", createTask, auth.WorkWriter)
-	g.PATCH("/work-tasks/{task_id}", updateTask, auth.WorkWriter)
-	g.DELETE("/work-tasks/{task_id}", deleteTask, auth.WorkWriter)
+	g.GET("/work/tasks", listTasks, auth.WorkReader)
+	g.GET("/work/tags", listTaskTags, auth.WorkReader)
+	g.GET("/work/tasks/{task_id}", getTask, auth.WorkReader)
+	g.POST("/work/tasks", createTask, auth.WorkWriter)
+	g.PATCH("/work/tasks/{task_id}", updateTask, auth.WorkWriter)
+	g.DELETE("/work/tasks/{task_id}", deleteTask, auth.WorkWriter)
 }
 
 func listTasks(c *web.Ctx) error {

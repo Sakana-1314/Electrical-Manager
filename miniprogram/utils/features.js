@@ -2,7 +2,7 @@
 // 二级库 Pro（物资 / 出入库）与二级库 Lite（Excel 导入台账）是两套独立权限，可单独授予，
 // 同时持有时首页两个入口都展示、两套数据都能进（库存页按入口的 source 参数取对应数据源）。
 
-/** 当前用户的权限位展开的权限键（登录会话返回，见后端 MiniProgramUserRead.permissions）。 */
+/** 当前用户的权限位展开的权限键（登录会话返回，见后端 UserRead.permissions）。 */
 function getPermissions() {
   const app = getApp();
   const user = app && app.globalData && app.globalData.user;

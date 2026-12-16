@@ -15,7 +15,7 @@
 | 运行站点 | 华友印尼数据平台 `http://43.154.152.157:8080/` |
 | 负责范围 | 全部申购单（单号阈值参数仅用于只看某段单号） |
 | 数据来源 | 华友印尼数据平台「物料申购跟踪」报表 |
-| 写入方式 | 按申购单号整单批量回写本系统（`/purchase-record-sync/orders/{申购单号}/apply`） |
+| 写入方式 | 按申购单号整单批量回写本系统（`/procurement/record-sync/orders/{申购单号}/apply`） |
 
 ## 前后端域名
 
@@ -38,6 +38,8 @@
 3. 脚本每 2 秒轮询同一会话，`confirmed` 时服务端签发 JWT 并**立即删除会话**（只能取一次），
    脚本把它存进脚本管理器私有存储（`GM_setValue`），后续接口用 `Authorization: Bearer <JWT>` 调用。
 
+写接口（创建授权会话、整单回写）统一带 `Idempotency-Key` 请求头。
+
 授权只走服务端一次性会话，不依赖 `window.opener`：发起窗口在点「授权」前被刷新、关闭或被
 浏览器回收，也不影响脚本轮询取到登录态。
 
@@ -59,8 +61,8 @@
 功能：
 
 - 自动登录华友印尼数据平台，按「申购单号」整单查询“物料申购跟踪”，同一申购单号只发起一次
-  平台查询，并在后端 `/purchase-record-sync/order-targets` 的目标基础上整单批量回写
-  （`/purchase-record-sync/orders/{申购单号}/apply`），避免按追溯号逐条查询产生大量平台请求。
+  平台查询，并在后端 `/procurement/record-sync/order-targets` 的目标基础上整单批量回写
+  （`/procurement/record-sync/orders/{申购单号}/apply`），避免按追溯号逐条查询产生大量平台请求。
 - 申购单号 `>= min_purchase_order_no`（默认 `P05SG0300`）只作为可选范围过滤；留空即处理全部申购单。
 - 平台页面含 iframe 时（报表等内嵌页）只在**最外层窗口**注入悬浮窗，不会重复显示多份。
 - 设置放在独立弹窗里（悬浮窗“设置”按钮打开）：登录态（网页授权登录）、项目与平台账号；
@@ -114,7 +116,7 @@
 凭据（JWT 与平台账号密码）保存在用户脚本管理器的私有存储中，不写入仓库源码或网页 `localStorage`。查询时脚本会在
 后台短暂打开参数化报表页，得到结果后自动关闭。脚本 3.x 依赖后端“按申购单号整单目标/回写”
 接口（见 `server/app/api/v1/purchase_record_sync.py`）；合同签订日期与单价分别需要后端满足
-`purchase-record-sync` 字段白名单包含 `contract_sign_date`、`unit_price`（本仓库 main 已支持，
+`procurement/record-sync` 字段白名单包含 `contract_sign_date`、`unit_price`（本仓库 main 已支持，
 旧镜像需先更新；未更新的旧后端会被脚本自动识别并跳过这两个字段，其余字段照常同步）。
 
 ### 报表列同步覆盖（据真实 HAR 的「物料申购跟踪」报表）

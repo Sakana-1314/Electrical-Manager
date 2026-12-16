@@ -40,16 +40,18 @@ export type UserUpdate = components['schemas']['UserUpdate']
 /* 权限目录项：bit 是权限位图里的数值（用户权限按位判断） */
 export type PermissionRead = components['schemas']['PermissionRead']
 export type UserMergeRequest = components['schemas']['UserMergeRequest']
-export type MiniProgramUser = components['schemas']['MiniProgramUserRead']
 export type LoginRequest = components['schemas']['LoginRequest']
 export type LoginResponse = components['schemas']['LoginResponse']
+export type WechatLoginRequest = components['schemas']['WechatLoginRequest']
+export type WechatLoginResponse = components['schemas']['WechatLoginResponse']
+export type RegistrationRequest = components['schemas']['RegistrationRequest']
+export type HandoffCodeRead = components['schemas']['HandoffCodeRead']
 export type QrLoginSession = components['schemas']['QrLoginSessionRead']
 export type QrLoginPoll = components['schemas']['QrLoginPollRead']
 /** 油猴脚本弹窗授权：网页确认会话的响应。 */
 export type UserScriptAuthSessionConfirmRead =
   components['schemas']['UserScriptAuthSessionConfirmRead']
 export type TokenPairResponse = components['schemas']['TokenPairResponse']
-export type MiniProgramLoginResponse = components['schemas']['MiniProgramLoginResponse']
 export type AdvancedSettings = components['schemas']['AdvancedSettingsRead']
 export type AdvancedSettingsWrite = components['schemas']['AdvancedSettingsUpdate']
 /* 申购项目：只有申购数据挂在项目下，申购页面在左下角用户菜单切换。 */
@@ -72,7 +74,6 @@ export type ExcelExportJob = components['schemas']['ExcelExportJobRead']
 export type HuaXingInventory = components['schemas']['HuaXingInventoryRead']
 export type HuaXingFilterOptions = components['schemas']['HuaXingFilterOptions']
 export type LiteInventory = components['schemas']['LiteInventoryRead']
-export type MiniProgramLiteInventoryItem = components['schemas']['MiniProgramLiteInventoryItemRead']
 export type FileObject = components['schemas']['FileObjectRead']
 export type ImageDigestMatch = components['schemas']['ImageDigestMatchRead']
 export type Attachment = components['schemas']['AttachmentRead']
@@ -85,9 +86,6 @@ export type StockMaterial = components['schemas']['StockMaterialRead']
 export type InventoryBalance = components['schemas']['InventoryBalanceRead']
 export type StockOperationLine = components['schemas']['StockOperationLineRead']
 export type StockOperation = components['schemas']['StockOperationRead']
-export type MiniProgramMaterial = components['schemas']['MiniProgramMaterialRead']
-export type MiniProgramInventoryItem = components['schemas']['MiniProgramInventoryItemRead']
-export type MiniProgramOutbound = components['schemas']['MiniProgramOutboundRead']
 export type OperationUpdate = components['schemas']['OperationUpdate']
 export type DashboardSummary = components['schemas']['DashboardSummaryRead']
 export type PurchaseFilterOptions = components['schemas']['PurchaseFilterOptions']
@@ -201,17 +199,6 @@ export interface StockMaterialWrite {
   remark?: string
   image_ids: string[]
   version?: number
-}
-
-/** 小程序出库写入 */
-export interface MiniProgramOutboundWrite {
-  client_request_id: string
-  material_uuid: string
-  occurred_at: string
-  quantity: string
-  business_reason: string
-  receiver_unit: string
-  subitem_no: string
 }
 
 /** 出入库流水写入（新建入库/出库共用） */

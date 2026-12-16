@@ -1815,7 +1815,7 @@ COMMENT ON COLUMN agent_conversation."updated_at" IS '最后消息时间';
 COMMENT ON TABLE agent_message IS '内置智能体消息（用户与助手各一行，按 turn_id 成对；工具调用轨迹存 tool_trace）';
 COMMENT ON COLUMN agent_message."id" IS '主键';
 COMMENT ON COLUMN agent_message."conversation_id" IS '所属会话';
-COMMENT ON COLUMN agent_message."turn_id" IS '一轮对话的幂等键（客户端 client_message_id）';
+COMMENT ON COLUMN agent_message."turn_id" IS '一轮对话的幂等键（客户端 Idempotency-Key 请求头）';
 COMMENT ON COLUMN agent_message."seq" IS '会话内顺序号（从 1 递增）';
 COMMENT ON COLUMN agent_message."role" IS '角色：user / assistant';
 COMMENT ON COLUMN agent_message."content" IS '消息正文（助手为最终回答，流式增量不落库）';

@@ -86,6 +86,7 @@ type StockMaterialRead struct {
 	UnitName            string                   `json:"unit_name"`
 	Remark              *string                  `json:"remark"`
 	CurrentQty          jtype.Decimal            `json:"current_qty"`
+	StockStatus         string                   `json:"stock_status"`
 	Images              []FileObjectRead         `json:"images"`
 	ReplenishmentPolicy *ReplenishmentPolicyRead `json:"replenishment_policy"`
 	HasOperationRecords bool                     `json:"has_operation_records"`
@@ -94,16 +95,33 @@ type StockMaterialRead struct {
 	Version             int64                    `json:"version"`
 }
 
+// InventoryBalanceRead 库存余额读模型（网页端与小程序的库存列表共用同一结构）。
 type InventoryBalanceRead struct {
 	StockMaterialID int64          `json:"stock_material_id"`
+	UUID            string         `json:"uuid"`
 	Name            string         `json:"name"`
+	NameID          *string        `json:"name_id"`
 	Alias           *string        `json:"alias"`
 	ModelSpec       string         `json:"model_spec"`
 	UnitName        string         `json:"unit_name"`
 	CurrentQty      jtype.Decimal  `json:"current_qty"`
 	MinimumQty      *jtype.Decimal `json:"minimum_qty"`
+	StockStatus     string         `json:"stock_status"`
 	IsLowStock      bool           `json:"is_low_stock"`
+	FirstInboundAt  *AwareTime     `json:"first_inbound_at"`
 	UpdatedAt       AwareTime      `json:"updated_at"`
+}
+
+// OutboundReasonRead 一条最近使用的出库用途（子项号 + 用途）。
+type OutboundReasonRead struct {
+	SubitemNo *string `json:"subitem_no"`
+	Reason    string  `json:"reason"`
+}
+
+// OutboundReasonOptionsRead 出库用途候选：当前用户最近 3 条 + 全员最近 3 条。
+type OutboundReasonOptionsRead struct {
+	PersonalReasons []OutboundReasonRead `json:"personal_reasons"`
+	SystemReasons   []OutboundReasonRead `json:"system_reasons"`
 }
 
 // ---------------- 出入库 ----------------

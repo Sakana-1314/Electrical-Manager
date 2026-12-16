@@ -23,6 +23,8 @@ const RETRYABLE_STATUS = [408, 502, 503, 504];
 const BASE_DELAY_MS = 600;
 const DELAY_FACTOR = 1.5;
 const MAX_DELAY_MS = 5000;
+/** 安全方法不参与幂等：只有非安全请求必须携带 Idempotency-Key。 */
+const IDEMPOTENT_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
 /** 写请求的幂等键：一次逻辑请求一个，自动重试沿用同一个（服务端按键去重）。 */
 function idempotencyKeyFor(options) {
@@ -44,6 +46,7 @@ function retryDelayMs(attempt) {
 
 function clearAuthStorage() {
   wx.removeStorageSync('miniProgramAccessToken');
+  wx.removeStorageSync('miniProgramRefreshToken');
   wx.removeStorageSync('miniProgramRegistrationToken');
   wx.removeStorageSync('miniProgramUser');
 }
@@ -51,14 +54,19 @@ function clearAuthStorage() {
 /**
  * 给 URL 带上当前申购项目（?project_id=，业务查询字段，不再放请求头）。
  *
- * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目；缺省时后端会落到
- * 默认项目（P05）。调用方显式传了 project_id 时以调用方为准。
+ * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目；统一接口下申购端点
+ * 明确要求 ?project_id=（缺失返回 PROJECT_REQUIRED），因此首次请求前若尚未解析出项目会先解析一次。
+ * 调用方显式传了 project_id 时以调用方为准。
  * 懒加载 project.js 以打破 request.js <-> project.js 的顶层循环依赖（CommonJS 按调用时机求值）。
  */
-const PROJECT_SCOPED_PATH = /^\/mini-program\/(purchase-plans|purchase-records|material-codes)(\/|$)/;
+const PROJECT_SCOPED_PATH = /^\/procurement\/(plans|plan-templates|records|record-sync|material-codes|shares|export-jobs)(\/|$)/;
+
+function needsProjectQuery(url) {
+  return PROJECT_SCOPED_PATH.test(url);
+}
 
 function withProjectQuery(url) {
-  if (!PROJECT_SCOPED_PATH.test(url)) return url;
+  if (!needsProjectQuery(url)) return url;
   const { getCurrentProjectId } = require('./project');
   const projectId = getCurrentProjectId();
   if (!projectId || /[?&]project_id=/.test(url)) return url;
@@ -66,13 +74,16 @@ function withProjectQuery(url) {
 }
 
 /**
- * 静默重登（并发只触发一次）。request 与 uploadImage 共用同一段重登逻辑。
+ * 统一登录态续期（并发只触发一次）：先用 refresh token 调 /auth/refresh 续期；
+ * 续期失败（令牌过期 / 已轮换 / 缺失）再回退到微信静默登录。request 与 uploadImage 共用。
  * 懒加载 auth.js 以打破 auth.js <-> request.js 顶层循环依赖（CommonJS 按调用时机求值）。
  */
 function refreshSessionAndRetry() {
   if (!refreshPromise) {
-    const { loginSilently } = require('./auth');
-    refreshPromise = loginSilently()
+    const auth = require('./auth');
+    refreshPromise = auth
+      .refreshAccessToken()
+      .catch(() => auth.loginSilently())
       .then((session) => {
         refreshPromise = null;
         // 静默重登后发现账号未绑定：跳绑定页，绑定后回跳原页面。
@@ -146,6 +157,17 @@ function requestOnce(options) {
     }
 
     function doRequest() {
+      // 申购接口要求显式 ?project_id=：首次请求前若本机还没有项目，先解析一次再发出。
+      if (needsProjectQuery(options.url) && !options._projectResolved) {
+        const { getCurrentProjectId, ensureProject } = require('./project');
+        if (!getCurrentProjectId()) {
+          options._projectResolved = true;
+          ensureProject()
+            .catch(() => null)
+            .then(() => doRequest());
+          return;
+        }
+      }
       // 每次重试都重新读取 token，重登后自动带上新 token。
       const token = options.token || wx.getStorageSync('miniProgramAccessToken');
       const headers = {
@@ -209,7 +231,7 @@ function requestOnce(options) {
             wx.removeStorageSync('miniProgramAccessToken');
           }
 
-          // 项目被停用 / 已删除：清掉本地项目、重新解析一次后重发（后端缺头时会落默认项目）。
+          // 项目被停用 / 已删除：清掉本地项目、重新解析一次后重发。
           if (
             (code === 'PROJECT_DISABLED' || code === 'PROJECT_NOT_FOUND') &&
             !options._projectRetried
@@ -255,12 +277,17 @@ function requestOnce(options) {
  * 与网页端导入类请求的 120s 口径一致；`retry` 对上传无效。
  */
 function uploadImage(filePath, options = {}) {
-  const url = options.url || '/mini-program/hazards/images';
+  const url = options.url || '/files/images';
+  // 上传同样是写请求：带统一幂等键，401 续期重试时沿用同一个键。
+  idempotencyKeyFor(options);
 
   return new Promise((resolve, reject) => {
     function doUpload() {
       const token = wx.getStorageSync('miniProgramAccessToken');
-      const header = { 'Accept-Language': getLocale() };
+      const header = {
+        'Accept-Language': getLocale(),
+        'Idempotency-Key': idempotencyKeyFor(options),
+      };
       if (token) {
         header.Authorization = `Bearer ${token}`;
       }

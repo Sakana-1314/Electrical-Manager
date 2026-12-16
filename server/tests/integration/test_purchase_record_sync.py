@@ -18,7 +18,7 @@ async def _move_plan(
     client, headers, plan_id, trace_no, *, purchase_order_no="SYNC-PO", contract_sign_date=None
 ):
     response = await client.post(
-        f"/api/v1/purchase-materials/{plan_id}/move-to-record",
+        f"/api/v1/procurement/plans/{plan_id}/move-to-record",
         headers=headers,
         json={
             "purchase_order_no": purchase_order_no,
@@ -41,7 +41,7 @@ async def _move_plan(
 
 async def _apply_trace(client, headers, trace_no, payload):
     response = await client.post(
-        f"/api/v1/purchase-record-sync/trace/{trace_no}", headers=headers, json=payload
+        f"/api/v1/procurement/record-sync/trace/{trace_no}", headers=headers, json=payload
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -49,14 +49,14 @@ async def _apply_trace(client, headers, trace_no, payload):
 
 async def _targets(client, headers, **params):
     response = await client.get(
-        "/api/v1/purchase-record-sync/targets", headers=headers, params=params
+        "/api/v1/procurement/record-sync/targets", headers=headers, params=params
     )
     assert response.status_code == 200, response.text
     return response.json()
 
 
 async def _record(client, headers, line_id):
-    response = await client.get(f"/api/v1/purchase-records/{line_id}", headers=headers)
+    response = await client.get(f"/api/v1/procurement/records/{line_id}", headers=headers)
     assert response.status_code == 200, response.text
     return response.json()
 
@@ -174,7 +174,7 @@ async def test_sync_targets_rejects_over_long_order_no_bounds(client) -> None:
         {"max_purchase_order_no": "P" * 129},
     ):
         response = await client.get(
-            "/api/v1/purchase-record-sync/targets", headers=headers, params=params
+            "/api/v1/procurement/record-sync/targets", headers=headers, params=params
         )
         assert response.status_code == 422
         assert response.json()["code"] == "VALIDATION_ERROR"
@@ -183,7 +183,7 @@ async def test_sync_targets_rejects_over_long_order_no_bounds(client) -> None:
 async def test_sync_targets_invalid_fields(client) -> None:
     headers = await auth_headers(client, "purchase")
     response = await client.get(
-        "/api/v1/purchase-record-sync/targets", headers=headers, params={"fields": "nope"}
+        "/api/v1/procurement/record-sync/targets", headers=headers, params={"fields": "nope"}
     )
     assert response.status_code == 422
     assert response.json()["code"] == "VALIDATION_ERROR"
@@ -214,12 +214,12 @@ async def test_sync_targets_cursor_pagination(client) -> None:
 
 async def test_sync_requires_purchase_writer(client) -> None:
     readonly = await auth_headers(client, "readonly")
-    response = await client.get("/api/v1/purchase-record-sync/targets", headers=readonly)
+    response = await client.get("/api/v1/procurement/record-sync/targets", headers=readonly)
     assert response.status_code == 403
     assert response.json()["code"] == "PERMISSION_DENIED"
 
     response = await client.post(
-        "/api/v1/purchase-record-sync/trace/ANY", headers=readonly, json={}
+        "/api/v1/procurement/record-sync/trace/ANY", headers=readonly, json={}
     )
     assert response.status_code == 403
 
@@ -227,7 +227,7 @@ async def test_sync_requires_purchase_writer(client) -> None:
 async def test_sync_trace_not_found(client) -> None:
     headers = await auth_headers(client, "purchase")
     response = await client.post(
-        "/api/v1/purchase-record-sync/trace/NO-SUCH", headers=headers, json={}
+        "/api/v1/procurement/record-sync/trace/NO-SUCH", headers=headers, json={}
     )
     assert response.status_code == 400
     assert response.json()["code"] == "NOT_FOUND"
@@ -240,7 +240,7 @@ async def test_sync_trace_not_found(client) -> None:
 
 async def _order_targets(client, headers, **params):
     response = await client.get(
-        "/api/v1/purchase-record-sync/order-targets", headers=headers, params=params
+        "/api/v1/procurement/record-sync/order-targets", headers=headers, params=params
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -248,7 +248,7 @@ async def _order_targets(client, headers, **params):
 
 async def _apply_order(client, headers, purchase_order_no, items):
     response = await client.post(
-        f"/api/v1/purchase-record-sync/orders/{purchase_order_no}/apply",
+        f"/api/v1/procurement/record-sync/orders/{purchase_order_no}/apply",
         headers=headers,
         json={"items": items},
     )
@@ -359,7 +359,7 @@ async def test_sync_order_targets_max_purchase_order_no(client) -> None:
     assert [item["purchase_order_no"] for item in window["items"]] == ["P05SG0300"]
 
     response = await client.get(
-        "/api/v1/purchase-record-sync/order-targets",
+        "/api/v1/procurement/record-sync/order-targets",
         headers=headers,
         params={"max_purchase_order_no": "P" * 129},
     )
@@ -523,7 +523,7 @@ async def test_sync_unit_price_is_line_level_and_only_fills_empty(client) -> Non
     # 人工先填一条：同步不得覆盖人工价格（PATCH 是全量覆盖，未随载荷提交的字段会被清空，
     # 所以这里把单据号/追溯号一并回传，保持后续整单回写仍能命中这条记录）。
     manual = await client.patch(
-        f"/api/v1/purchase-records/{record_b['line_id']}",
+        f"/api/v1/procurement/records/{record_b['line_id']}",
         headers=headers,
         json={
             "version": record_b["version"],
@@ -608,13 +608,13 @@ async def test_sync_order_apply_counts_unknown_trace(client) -> None:
 async def test_sync_order_targets_and_apply_require_purchase_writer(client) -> None:
     readonly = await auth_headers(client, "readonly")
     response = await client.get(
-        "/api/v1/purchase-record-sync/order-targets", headers=readonly
+        "/api/v1/procurement/record-sync/order-targets", headers=readonly
     )
     assert response.status_code == 403
     assert response.json()["code"] == "PERMISSION_DENIED"
 
     response = await client.post(
-        "/api/v1/purchase-record-sync/orders/ANY-PO/apply",
+        "/api/v1/procurement/record-sync/orders/ANY-PO/apply",
         headers=readonly,
         json={"items": [{"trace_no": "X"}]},
     )
@@ -624,7 +624,7 @@ async def test_sync_order_targets_and_apply_require_purchase_writer(client) -> N
 async def test_sync_order_apply_order_not_found(client) -> None:
     headers = await auth_headers(client, "purchase")
     response = await client.post(
-        "/api/v1/purchase-record-sync/orders/NO-SUCH-PO/apply",
+        "/api/v1/procurement/record-sync/orders/NO-SUCH-PO/apply",
         headers=headers,
         json={"items": [{"trace_no": "TR-X"}]},
     )

@@ -1,4 +1,4 @@
-// Package exportjob 是导出任务接口（对应 api/v1/excel_export_jobs.py）。
+// Package exportjob 是导出任务接口（`/procurement/export-jobs`）。
 package exportjob
 
 import (
@@ -11,7 +11,7 @@ import (
 
 // Register 注册本模块路由：查询任务属于申购域，显式声明项目依赖；下载端点匿名。
 func Register(r *web.Router) {
-	g := r.Group("/excel-export-jobs")
+	g := r.Group("/procurement/export-jobs")
 	g.GET("/{job_id}", getExportJob, auth.RequireProject, auth.CurrentUser)
 	g.GET("/files/{file_uuid}", downloadExportFile)
 	registerTestHooks(r)

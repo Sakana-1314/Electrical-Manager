@@ -35,7 +35,7 @@ describe('apiClient 的当前申购项目查询参数', () => {
     localStorage.setItem('current_project_id', '5')
     const requests = captureRequests()
 
-    await apiClient.get('/purchase-materials')
+    await apiClient.get('/procurement/plans')
 
     expect(requests[0].params).toMatchObject({ project_id: '5' })
     expect(requests[0].headers['X-Project-Id']).toBeUndefined()
@@ -45,7 +45,7 @@ describe('apiClient 的当前申购项目查询参数', () => {
     localStorage.setItem('current_project_id', '5')
     const requests = captureRequests()
 
-    await apiClient.get('/inventory/balances')
+    await apiClient.get('/warehouse/inventory/balances')
 
     expect(requests[0].params?.project_id).toBeUndefined()
     expect(requests[0].headers['X-Project-Id']).toBeUndefined()
@@ -54,7 +54,7 @@ describe('apiClient 的当前申购项目查询参数', () => {
   it('未选择项目时申购接口不带 project_id（由后端按 PROJECT_REQUIRED 拒绝）', async () => {
     const requests = captureRequests()
 
-    await apiClient.get('/purchase-materials')
+    await apiClient.get('/procurement/plans')
 
     expect(requests[0].params?.project_id).toBeUndefined()
   })
@@ -63,7 +63,7 @@ describe('apiClient 的当前申购项目查询参数', () => {
     localStorage.setItem('current_project_id', '12')
     const requests = captureRequests()
 
-    await apiClient.get('/purchase-materials', { params: { project_id: 3 } })
+    await apiClient.get('/procurement/plans', { params: { project_id: 3 } })
 
     expect(requests[0].params?.project_id).toBe(3)
   })

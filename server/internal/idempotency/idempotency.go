@@ -1,7 +1,8 @@
 // Package idempotency 用 Redis 记录「写请求的幂等键 → 已提交响应」。
 //
 // 协议：
-//   - 客户端在写请求上带 Idempotency-Key；
+//   - 所有非安全 HTTP 方法（POST/PUT/PATCH/DELETE）都必须带 Idempotency-Key；
+//     键的作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，请求指纹包含查询参数与请求体；
 //   - 服务端在依赖执行后、处理函数前 BEGIN：SET NX PX 占位（值里带请求体哈希）；
 //   - 事务提交成功后 COMPLETE：把状态码 / Content-Type / 响应体写回 Redis；
 //   - 处理失败 / 回滚 / 非 2xx 时 ABORT：删掉占位，允许修正后重试；
@@ -30,7 +31,7 @@ const (
 	// DefaultProcessingTTL 占位时长：覆盖最慢的同步写请求；超过后允许其它请求重新尝试。
 	DefaultProcessingTTL = 2 * time.Minute
 	// DefaultDoneTTL 已完成响应的重放窗口。
-	DefaultDoneTTL = 60 * time.Minute
+	DefaultDoneTTL = 24 * time.Hour
 	// DefaultMaxBodyBytes 单个响应体的存储上限；超过则不存（避免 Redis 被大响应打满）。
 	DefaultMaxBodyBytes = 512 << 10
 )
@@ -53,6 +54,8 @@ type StoredResponse struct {
 	Status      int    `json:"status"`
 	ContentType string `json:"content_type,omitempty"`
 	Body        []byte `json:"body,omitempty"`
+	// Encrypted 表示 Body 是 Fernet 加密后的响应体（登录令牌 / 接口令牌等敏感响应不以明文落 Redis）。
+	Encrypted   bool   `json:"encrypted,omitempty"`
 	RequestHash string `json:"request_hash"`
 }
 
@@ -86,10 +89,17 @@ func Key(projectID, userID int64, method, path, rawKey string) string {
 	)
 }
 
-// RequestHash 是请求体指纹（同 key 不同内容时用于拒绝重放）。
-func RequestHash(method, path string, body []byte) string {
-	sum := sha256.Sum256(append([]byte(strings.ToUpper(method)+" "+path+"\n"), body...))
-	return hex.EncodeToString(sum[:])
+// RequestHash 是请求指纹（同 key 不同请求目标 / 查询参数 / 请求体时用于拒绝重放）。
+// query 必须是规范化后的查询串（如 url.Values.Encode() 的结果）。
+func RequestHash(method, path, query string, body []byte) string {
+	h := sha256.New()
+	h.Write([]byte(strings.ToUpper(method) + " " + path))
+	if query != "" {
+		h.Write([]byte("?" + query))
+	}
+	h.Write([]byte("\n"))
+	h.Write(body)
+	return hex.EncodeToString(h.Sum(nil))
 }
 
 var beginScript = goredis.NewScript(`

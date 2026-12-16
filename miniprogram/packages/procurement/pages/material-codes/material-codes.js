@@ -136,7 +136,7 @@ Page({
         ...buildSearchQuery(this.data.keyword),
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
       };
-      const result = await request({ url: '/mini-program/material-codes', data });
+      const result = await request({ url: '/procurement/material-codes', data });
       if (requestId !== this.requestId) return;
       const incoming = result.items || [];
       const items = reset ? incoming : [...this.data.items, ...incoming];
@@ -156,7 +156,7 @@ Page({
 
   async loadLastImport() {
     try {
-      const result = await request({ url: '/mini-program/material-codes/last-import' });
+      const result = await request({ url: '/procurement/material-codes/last-import' });
       this.setData({ lastImportAtLabel: importTimeLabel(result.last_import_at) });
     } catch (error) {
       // 导入时间非关键，加载失败静默

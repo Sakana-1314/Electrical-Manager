@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { createClientRequestId, extractMaterialUuid } = require('../../../../utils/material');
+const { flattenOperation, normalizeMaterial } = require('../../../../utils/inventory');
 const { hasPermission } = require('../../../../utils/features');
 const { getMessages, t } = require('../../../../utils/i18n');
 const Toast = toastModule.default || toastModule;
@@ -53,7 +54,9 @@ Page({
   },
 
   async loadMaterial(materialUuid) {
-    const material = await request({ url: `/mini-program/materials/${materialUuid}` });
+    const material = normalizeMaterial(
+      await request({ url: `/warehouse/materials/by-uuid/${materialUuid}` }),
+    );
     this.setData({ material, 'form.quantity': '1', result: null });
   },
 
@@ -77,7 +80,7 @@ Page({
   async chooseMaterial() {
     try {
       const result = await request({
-        url: '/mini-program/stock-materials',
+        url: '/warehouse/materials',
         data: { page: 1, page_size: 20 },
       });
       const items = result.items || [];
@@ -144,18 +147,19 @@ Page({
     }
     this.setData({ submitting: true });
     try {
-      const result = await request({
-        url: '/mini-program/inbound',
+      const operation = await request({
+        url: '/warehouse/inventory/inbounds',
         method: 'POST',
         retry: true,
         data: {
           client_request_id: this.clientRequestId,
-          material_uuid: material.uuid,
           occurred_at: new Date().toISOString(),
-          quantity,
+          source_type: 'MANUAL',
           business_reason: businessReason,
+          lines: [{ stock_material_id: material.id, quantity }],
         },
       });
+      const result = flattenOperation(operation);
       this.submitFingerprint = '';
       this.clientRequestId = '';
       this.setData({ result, material: { ...material, current_qty: result.after_qty } });

@@ -3,7 +3,7 @@
 //
 // 接口层只负责登记任务并返回 202，真正的查库 + 渲染放到后台 goroutine 执行。任务生命周期
 // PENDING → RUNNING → SUCCEEDED | FAILED 持久化在 excel_export_job 表，前端轮询状态端点，
-// 终态后经匿名下载端点 GET /excel-export-jobs/files/{file_uuid} 取文件。
+// 终态后经匿名下载端点 GET /procurement/export-jobs/files/{file_uuid} 取文件。
 //
 // 临时文件约定：处理器把渲染结果原子写入目标路径（excelexport.WriteExportFile）；失败即删；
 // 成功保留至保留期（3 天）由清理任务删除；重启残留由 MarkStaleExportsFailed 置 FAILED 并删文件。

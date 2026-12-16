@@ -30,7 +30,7 @@ async def create_ledger_tag(
     payload: dict[str, object] = {"name": name}
     if parent_id is not None:
         payload["parent_id"] = parent_id
-    response = await client.post("/api/v1/ledger-tags", headers=admin, json=payload)
+    response = await client.post("/api/v1/ledger/tags", headers=admin, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -46,7 +46,7 @@ async def create_ledger_item(
         "usage": "1# 回转窑主电机控制柜检修备件",
     }
     payload.update(overrides)
-    response = await client.post("/api/v1/ledger-items", headers=admin, json=payload)
+    response = await client.post("/api/v1/ledger/items", headers=admin, json=payload)
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -63,22 +63,26 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     headers = await mini_headers()
 
     # 全部：按创建时间倒序分页
-    listing = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
+    listing = await client.get("/api/v1/ledger/items", headers=headers)
     assert listing.status_code == 200, listing.text
     body = listing.json()
     assert body["total"] == 3
     assert [row["name"] for row in body["items"]] == ["指示灯", "熔断器芯", "交流接触器"]
-    # 列表行只带列表要用的字段，不泄漏用途 / 备注 / 标签 / 图片
+    # 与网页端共用同一份台账读模型（列表行含用途 / 备注 / 标签 / 图片等完整字段）
     row = body["items"][0]
-    assert set(row) == {"id", "name", "model_spec", "subitem_no", "quantity", "unit_name"}
+    assert set(row) == {
+        "id", "name", "model_spec", "subitem_no", "quantity", "unit_name",
+        "usage", "remark", "tag_ids", "tags", "images",
+        "created_at", "updated_at", "version",
+    }
     assert row["quantity"] == 10 and row["unit_name"] == "个"
 
     # 分页：每页 2 条，第 2 页只剩 1 条
     first_page = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"page": 1, "page_size": 2}
+        "/api/v1/ledger/items", headers=headers, params={"page": 1, "page_size": 2}
     )
     second_page = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"page": 2, "page_size": 2}
+        "/api/v1/ledger/items", headers=headers, params={"page": 2, "page_size": 2}
     )
     assert len(first_page.json()["items"]) == 2
     assert len(second_page.json()["items"]) == 1
@@ -86,25 +90,25 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
 
     # 关键字：名称命中
     by_name = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"keyword": "熔断"}
+        "/api/v1/ledger/items", headers=headers, params={"keyword": "熔断"}
     )
     assert [row["name"] for row in by_name.json()["items"]] == ["熔断器芯"]
 
     # 关键字：型号命中（与网页端同一份搜索口径）
     by_model = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"keyword": "AD16"}
+        "/api/v1/ledger/items", headers=headers, params={"keyword": "AD16"}
     )
     assert [row["name"] for row in by_model.json()["items"]] == ["指示灯"]
 
     # 关键字：备注命中
     by_remark = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"keyword": "补库"}
+        "/api/v1/ledger/items", headers=headers, params={"keyword": "补库"}
     )
     assert [row["name"] for row in by_remark.json()["items"]] == ["熔断器芯"]
 
     # 搜不到时返回空页而不是报错
     empty = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params={"keyword": "不存在的物资"}
+        "/api/v1/ledger/items", headers=headers, params={"keyword": "不存在的物资"}
     )
     assert empty.status_code == 200
     assert empty.json()["items"] == [] and empty.json()["total"] == 0
@@ -112,7 +116,7 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     # 详情：补齐用途 / 备注 / 标签路径 / 图片
     target = next(row for row in body["items"] if row["name"] == "熔断器芯")
     detail = await client.get(
-        f"/api/v1/mini-program/ledger-items/{target['id']}", headers=headers
+        f"/api/v1/ledger/items/{target['id']}", headers=headers
     )
     assert detail.status_code == 200, detail.text
     payload = detail.json()
@@ -133,7 +137,7 @@ async def test_ledger_detail_carries_tag_paths_and_images(client: AsyncClient) -
 
     headers = await mini_headers()
     detail = await client.get(
-        f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers
+        f"/api/v1/ledger/items/{item['id']}", headers=headers
     )
     assert detail.status_code == 200, detail.text
     # 标签带回完整层级路径，小程序端不用再自行拼树
@@ -144,7 +148,7 @@ async def test_ledger_detail_carries_tag_paths_and_images(client: AsyncClient) -
 
 async def test_ledger_detail_missing_returns_not_found(client: AsyncClient) -> None:
     headers = await mini_headers()
-    response = await client.get("/api/v1/mini-program/ledger-items/999999", headers=headers)
+    response = await client.get("/api/v1/ledger/items/999999", headers=headers)
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "NOT_FOUND"
 
@@ -157,13 +161,13 @@ async def test_ledger_list_is_global(client: AsyncClient) -> None:
     headers = await mini_headers()
     other_params = {"project_id": SECOND_PROJECT_ID}
     other_list = await client.get(
-        "/api/v1/mini-program/ledger-items", headers=headers, params=other_params
+        "/api/v1/ledger/items", headers=headers, params=other_params
     )
     assert other_list.status_code == 200, other_list.text
     assert [row["id"] for row in other_list.json()["items"]] == [item["id"]]
 
     other_detail = await client.get(
-        f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers, params=other_params
+        f"/api/v1/ledger/items/{item['id']}", headers=headers, params=other_params
     )
     assert other_detail.status_code == 200, other_detail.text
 async def test_ledger_endpoints_accept_unified_token(client: AsyncClient) -> None:
@@ -173,10 +177,10 @@ async def test_ledger_endpoints_accept_unified_token(client: AsyncClient) -> Non
             session, "统一令牌台账", permissions=("ledger:read",)
         )
     headers = {"Authorization": f"Bearer {create_access_token(user_id)}"}
-    response = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
+    response = await client.get("/api/v1/ledger/items", headers=headers)
     assert response.status_code == 200, response.text
 
-    anonymous = await client.get("/api/v1/mini-program/ledger-items")
+    anonymous = await client.get("/api/v1/ledger/items")
     assert anonymous.status_code == 401, anonymous.text
 
 
@@ -190,11 +194,11 @@ async def test_ledger_endpoints_require_ledger_read_permission(
         user_id = await create_mini_program_user(session, "无台账权限", permissions=())
     headers = {"Authorization": f"Bearer {create_mini_program_access_token(user_id)}"}
 
-    denied = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
+    denied = await client.get("/api/v1/ledger/items", headers=headers)
     assert denied.status_code == 403, denied.text
     assert denied.json()["code"] == "PERMISSION_DENIED"
 
     async with project_session() as session:
         await grant_permissions(session, user_id, ("ledger:read",))
-    allowed = await client.get("/api/v1/mini-program/ledger-items", headers=headers)
+    allowed = await client.get("/api/v1/ledger/items", headers=headers)
     assert allowed.status_code == 200, allowed.text

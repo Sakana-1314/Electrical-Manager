@@ -848,6 +848,7 @@ type RecordSearch struct {
 	PurchaseOrderNo     *string
 	TraceNo             *string
 	Category            *string
+	MaterialCode        *string
 	Name                *string
 	ModelSpec           *string
 	Usage               *string
@@ -893,6 +894,7 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 	}
 	w.ContainsAny([]string{"r.purchase_order_no"}, q.PurchaseOrderNo)
 	w.ContainsAny([]string{"l.trace_no"}, q.TraceNo)
+	w.ContainsAny([]string{"l.material_code_snapshot"}, q.MaterialCode)
 	w.ContainsAny([]string{"l.material_name_snapshot"}, q.Name)
 	w.ContainsAny([]string{"l.model_spec_snapshot"}, q.ModelSpec)
 	w.ContainsAny([]string{"l.`usage`"}, q.Usage)
@@ -931,78 +933,6 @@ func derefStr(p *string) string {
 		return ""
 	}
 	return *p
-}
-
-// MiniProgramRecordFilter 是小程序申购记录的筛选条件（nil / 空串表示不限）。
-//
-// 字段与网页端列表对齐：Name / ModelSpec / TraceNo / PurchaseOrderNo / Usage 是「分字段搜索」的单字段条件，
-// Keyword 是「综合」搜索（跨名称 / 型号 / 编码 / 追溯号 / 单号）。
-type MiniProgramRecordFilter struct {
-	Keyword             *string
-	Name                *string
-	ModelSpec           *string
-	MaterialCode        *string
-	TraceNo             *string
-	PurchaseOrderNo     *string
-	Usage               *string
-	Status              *string
-	SubitemNo           *string
-	Category            *string
-	Salesperson         *string
-	ActualDemandPerson  *string
-	PurchaseResponsible *string
-}
-
-// SearchMiniProgramPurchaseRecords 对应 search_mini_program_purchase_records：keyword 仅 OR 匹配
-// 名称 / 型号 / 物料编码 / 追溯号 / 申购单号；按行 id 倒序。
-func SearchMiniProgramPurchaseRecords(s *db.Session, f MiniProgramRecordFilter, page, pageSize int64) ([]*Line, int64, error) {
-	w, err := recordScope(s)
-	if err != nil {
-		return nil, 0, err
-	}
-	w.ContainsAny([]string{
-		"l.material_name_snapshot", "l.model_spec_snapshot", "l.material_code_snapshot",
-		"l.trace_no", "r.purchase_order_no",
-	}, f.Keyword)
-	// 分字段搜索：每项只匹配自己的列（网页端同名筛选口径）。
-	w.ContainsAny([]string{"l.material_name_snapshot"}, f.Name)
-	w.ContainsAny([]string{"l.model_spec_snapshot"}, f.ModelSpec)
-	w.ContainsAny([]string{"l.material_code_snapshot"}, f.MaterialCode)
-	w.ContainsAny([]string{"l.trace_no"}, f.TraceNo)
-	w.ContainsAny([]string{"r.purchase_order_no"}, f.PurchaseOrderNo)
-	w.ContainsAny([]string{"l.`usage`"}, f.Usage)
-	if nonEmpty(f.Status) {
-		w.Add("TRIM(l.status) = ?", pyStrip(*f.Status))
-	}
-	if nonEmpty(f.SubitemNo) {
-		w.Add("TRIM(l.subitem_no) = ?", pyStrip(*f.SubitemNo))
-	}
-	if nonEmpty(f.Category) {
-		w.Add("TRIM(l.category_snapshot) = ?", pyStrip(*f.Category))
-	}
-	if nonEmpty(f.Salesperson) {
-		w.Add("TRIM(l.salesperson) = ?", pyStrip(*f.Salesperson))
-	}
-	if nonEmpty(f.ActualDemandPerson) {
-		w.ContainsAny([]string{"l.actual_demand_person_snapshot"}, f.ActualDemandPerson)
-	}
-	if nonEmpty(f.PurchaseResponsible) {
-		w.ContainsAny([]string{"l.purchase_responsible_snapshot"}, f.PurchaseResponsible)
-	}
-	var total int64
-	if err := s.Get(&total, "SELECT COUNT(*)"+recordFrom+w.SQL(), w.Args...); err != nil {
-		return nil, 0, err
-	}
-	args := append(append([]any{}, w.Args...), pageSize, common.Offset(page, pageSize))
-	var rows []model.PurchaseRequestLine
-	if err := s.Select(&rows, "SELECT "+model.Prefixed("l", model.ColsPurchaseRequestLine)+recordFrom+w.SQL()+" ORDER BY l.id DESC LIMIT ? OFFSET ?", args...); err != nil {
-		return nil, 0, err
-	}
-	lines := wrapLines(rows)
-	if err := LoadLineRelations(s, lines); err != nil {
-		return nil, 0, err
-	}
-	return lines, total, nil
 }
 
 // distinctLineValues SELECT DISTINCT col FROM purchase_request_line WHERE cond AND scope ORDER BY col（去掉 NULL）。

@@ -203,7 +203,9 @@ const isTableFullscreen = ref(false)
 const filterOptions = ref<PurchaseFilterOptions>({
   actual_demand_persons: [],
   purchase_responsibles: [],
+  demand_departments: [],
   subitem_nos: [],
+  urgencies: [],
   categories: [],
 })
 const actualDemandPersonOptions = computed(() => [

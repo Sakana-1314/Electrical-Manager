@@ -74,7 +74,7 @@ async def _submit_import(
 ):
     params = {"table": table} if table else None
     return await client.post(
-        "/api/v1/material-code-library/import",
+        "/api/v1/procurement/material-codes/import",
         headers=headers,
         params=params,
         files={"file": (filename, content, "application/octet-stream")},
@@ -111,7 +111,7 @@ async def _wait_job(
     await _drain_import_tasks()
     for _ in range(200):
         response = await client.get(
-            f"/api/v1/material-code-library/import-jobs/{job_id}",
+            f"/api/v1/procurement/material-codes/import-jobs/{job_id}",
             headers=headers,
             params=params,
         )
@@ -138,7 +138,7 @@ async def _import(
 
 async def _library_by_code(client: AsyncClient, headers: dict[str, str]) -> dict[str, object]:
     response = await client.get(
-        "/api/v1/material-code-library", headers=headers, params={"page_size": 200}
+        "/api/v1/procurement/material-codes", headers=headers, params={"page_size": 200}
     )
     assert response.status_code == 200, response.text
     return {item["material_code"]: item for item in response.json()["items"]}
@@ -508,9 +508,9 @@ async def test_import_table_argument_is_validated_and_last_import_is_per_table(
     )
     assert invalid.status_code == 422
 
-    before_material = await client.get("/api/v1/material-code-library/last-import", headers=headers)
+    before_material = await client.get("/api/v1/procurement/material-codes/last-import", headers=headers)
     before_price = await client.get(
-        "/api/v1/material-code-library/last-import", headers=headers, params={"table": "price"}
+        "/api/v1/procurement/material-codes/last-import", headers=headers, params={"table": "price"}
     )
     assert before_material.json() == {"last_import_at": None}
     assert before_price.json() == {"last_import_at": None}
@@ -521,9 +521,9 @@ async def test_import_table_argument_is_validated_and_last_import_is_per_table(
         "materials.xlsx",
         build_material_workbook([["生效", "Y001", "交流接触器", "个", "CJX2", ""]]),
     )
-    after_material = await client.get("/api/v1/material-code-library/last-import", headers=headers)
+    after_material = await client.get("/api/v1/procurement/material-codes/last-import", headers=headers)
     after_price = await client.get(
-        "/api/v1/material-code-library/last-import", headers=headers, params={"table": "price"}
+        "/api/v1/procurement/material-codes/last-import", headers=headers, params={"table": "price"}
     )
     assert after_material.json()["last_import_at"] is not None
     # 两种导入各自记录：只导过物料表时价格表仍是「从未导入」。
@@ -537,7 +537,7 @@ async def test_import_table_argument_is_validated_and_last_import_is_per_table(
         table="price",
     )
     price_after = await client.get(
-        "/api/v1/material-code-library/last-import", headers=headers, params={"table": "price"}
+        "/api/v1/procurement/material-codes/last-import", headers=headers, params={"table": "price"}
     )
     assert price_after.json()["last_import_at"] is not None
 
@@ -557,6 +557,6 @@ async def test_import_jobs_are_scoped_to_their_table(client: AsyncClient) -> Non
     await _wait_job(client, headers, job_id, table="price")
 
     # 用另一种表类型查同一个任务 id：查不到，避免前端串台。
-    wrong = await client.get(f"/api/v1/material-code-library/import-jobs/{job_id}", headers=headers)
+    wrong = await client.get(f"/api/v1/procurement/material-codes/import-jobs/{job_id}", headers=headers)
     assert wrong.status_code == 400
     assert wrong.json()["code"] == "NOT_FOUND"

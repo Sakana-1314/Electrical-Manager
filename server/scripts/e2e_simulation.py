@@ -67,9 +67,17 @@ def _post(
     return response
 
 
+def _attach_idempotency_key(request: httpx.Request) -> None:
+    """给所有写请求带上幂等键（与网页端 / 小程序同一约定）。"""
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and "Idempotency-Key" not in request.headers:
+        request.headers["Idempotency-Key"] = uuid.uuid4().hex
+
+
 def main() -> int:
     run = uuid.uuid4().hex[:8]
-    with httpx.Client(base_url=BASE_URL, timeout=30.0) as client:
+    with httpx.Client(
+        base_url=BASE_URL, timeout=30.0, event_hooks={"request": [_attach_idempotency_key]}
+    ) as client:
         # 1. 健康检查（匿名）
         health = client.get("/health")
         assert health.status_code == 200 and health.json()["status"] == "ok", "健康检查失败"
@@ -92,21 +100,21 @@ def main() -> int:
         print(f"✅ 默认项目 {default_projects[0]['name']}（#{project_id}）与七种角色登录")
 
         # 2.1 只有申购接口需要项目上下文（fail-closed）；仓库等全局接口不带项目参数也能读
-        no_project = client.get("/api/v1/purchase-materials", headers=readonly)
+        no_project = client.get("/api/v1/procurement/plans", headers=readonly)
         assert no_project.status_code == 400, no_project.text
         assert no_project.json()["code"] == "PROJECT_REQUIRED", no_project.text
         unknown_project = client.get(
-            "/api/v1/purchase-materials", headers=readonly, params=_params(999999)
+            "/api/v1/procurement/plans", headers=readonly, params=_params(999999)
         )
         assert unknown_project.status_code == 400, unknown_project.text
         assert unknown_project.json()["code"] == "PROJECT_NOT_FOUND", unknown_project.text
-        global_read = client.get("/api/v1/stock-materials", headers=readonly)
+        global_read = client.get("/api/v1/warehouse/materials", headers=readonly)
         assert global_read.status_code == 200, global_read.text
         print("✅ 申购接口缺项目被拒绝，仓库等全局接口不要求项目")
 
         # 3. 只读用户越权创建物资应 403
         denied = client.post(
-            "/api/v1/stock-materials",
+            "/api/v1/warehouse/materials",
             headers=readonly,
             json={
                 "name": f"E2E-越权-{run}",
@@ -120,7 +128,7 @@ def main() -> int:
 
         # 4. 仓库管理员创建物资（仓库数据是全局的：不传项目）
         material = client.post(
-            "/api/v1/stock-materials",
+            "/api/v1/warehouse/materials",
             headers=warehouse,
             json={
                 "name": f"E2E 测试物资 {run}",
@@ -137,7 +145,7 @@ def main() -> int:
         # 5. 入库 10
         _post(
             client,
-            "/api/v1/inventory/inbounds",
+            "/api/v1/warehouse/inventory/inbounds",
             headers=warehouse,
             json={
                 "client_request_id": uuid.uuid4().hex,
@@ -151,7 +159,7 @@ def main() -> int:
 
         # 5.1 刚入库就回读必须看到 10（写接口返回时事务已提交，见 _post 文档）
         after_inbound = client.get(
-            f"/api/v1/inventory/balances/{material_id}", headers=warehouse
+            f"/api/v1/warehouse/inventory/balances/{material_id}", headers=warehouse
         )
         assert after_inbound.status_code == 200, after_inbound.text
         assert after_inbound.json()["current_qty"] == "10", after_inbound.json()
@@ -160,7 +168,7 @@ def main() -> int:
         # 6. 出库 3
         _post(
             client,
-            "/api/v1/inventory/outbounds",
+            "/api/v1/warehouse/inventory/outbounds",
             headers=warehouse,
             json={
                 "client_request_id": uuid.uuid4().hex,
@@ -174,28 +182,28 @@ def main() -> int:
         print("✅ 出库 3")
 
         # 7. 余额应为 7（不等待、不重试：出库返回成功时新余额就应该已经可见）
-        balance = client.get(f"/api/v1/inventory/balances/{material_id}", headers=warehouse)
+        balance = client.get(f"/api/v1/warehouse/inventory/balances/{material_id}", headers=warehouse)
         assert balance.status_code == 200, balance.text
         assert balance.json()["current_qty"] == "7", balance.json()
         print("✅ 出库后立刻回读余额 = 7")
 
         # 8. 库存列表查询
         inventory = client.get(
-            "/api/v1/inventory/balances", headers=warehouse, params={"page": 1, "page_size": 20}
+            "/api/v1/warehouse/inventory/balances", headers=warehouse, params={"page": 1, "page_size": 20}
         )
         assert inventory.status_code == 200, inventory.text
         print("✅ 库存列表查询")
 
         # 9. 出入库记录查询
         records = client.get(
-            "/api/v1/inventory/operations", headers=warehouse, params={"page": 1, "page_size": 20}
+            "/api/v1/warehouse/inventory/operations", headers=warehouse, params={"page": 1, "page_size": 20}
         )
         assert records.status_code == 200, records.text
         print("✅ 出入库记录查询")
 
         # 10. 申购管理员在默认项目里创建申购计划（申购是唯一按项目隔离的模块）
         plan = client.post(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers=purchase,
             params=_params(project_id),
             json={
@@ -213,7 +221,7 @@ def main() -> int:
         assert plan.status_code == 201, plan.text
         plan_id = plan.json()["id"]
         plan_detail = client.get(
-            f"/api/v1/purchase-materials/{plan_id}", headers=purchase, params=_params(project_id)
+            f"/api/v1/procurement/plans/{plan_id}", headers=purchase, params=_params(project_id)
         )
         assert plan_detail.status_code == 200, plan_detail.text
         assert plan_detail.json()["name"] == f"E2E 申购物资 {run}", plan_detail.text
@@ -221,7 +229,7 @@ def main() -> int:
 
         # 11. 超级管理员查询申购计划
         plans = client.get(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers=admin,
             params=_params(project_id, page=1, page_size=20),
         )
@@ -231,14 +239,14 @@ def main() -> int:
 
         # 12. 隐患管理员登记责任单位与隐患类型
         unit = client.post(
-            "/api/v1/hazard-units",
+            "/api/v1/hazards/units",
             headers=hazard,
             json={"name": f"E2E 责任单位 {run}", "person": "E2E 责任人"},
         )
         assert unit.status_code == 201, unit.text
         unit_id = unit.json()["id"]
         hazard_type = client.post(
-            "/api/v1/hazard-types",
+            "/api/v1/hazards/types",
             headers=hazard,
             json={"major": "E2E 大类", "minor": f"E2E 小类 {run}"},
         )
@@ -277,7 +285,7 @@ def main() -> int:
 
         # 15. 被隐患引用的责任单位不可删除
         in_use = client.delete(
-            f"/api/v1/hazard-units/{unit_id}",
+            f"/api/v1/hazards/units/{unit_id}",
             headers={**hazard, "If-Match": str(unit.json()["version"])},
         )
         assert in_use.status_code == 409, in_use.text
@@ -299,13 +307,13 @@ def main() -> int:
 
         # 17. 台账管理员建标签（配电柜 / 低压柜两级）并登记台账记录
         root_tag = client.post(
-            "/api/v1/ledger-tags",
+            "/api/v1/ledger/tags",
             headers=ledger,
             json={"name": f"E2E 配电柜 {run}"},
         )
         assert root_tag.status_code == 201, root_tag.text
         child_tag = client.post(
-            "/api/v1/ledger-tags",
+            "/api/v1/ledger/tags",
             headers=ledger,
             json={"name": "E2E 低压柜", "parent_id": root_tag.json()["id"]},
         )
@@ -313,13 +321,13 @@ def main() -> int:
         assert child_tag.json()["level"] == 2, child_tag.text
         # 三层已是最深层级：再挂子标签应被拒绝
         too_deep = client.post(
-            "/api/v1/ledger-tags",
+            "/api/v1/ledger/tags",
             headers=ledger,
             json={"name": "E2E 抽屉柜", "parent_id": child_tag.json()["id"]},
         )
         assert too_deep.status_code == 201, too_deep.text
         over_deep = client.post(
-            "/api/v1/ledger-tags",
+            "/api/v1/ledger/tags",
             headers=ledger,
             json={"name": "E2E 第四层", "parent_id": too_deep.json()["id"]},
         )
@@ -329,7 +337,7 @@ def main() -> int:
 
         # 18. 登记台账记录：多标签以逗号分隔 id 落库，选父标签能筛到子标签的记录
         item = client.post(
-            "/api/v1/ledger-items",
+            "/api/v1/ledger/items",
             headers=ledger,
             json={
                 "name": f"E2E 抽屉柜 {run}",
@@ -349,7 +357,7 @@ def main() -> int:
         assert (item_row["quantity"], item_row["unit_name"]) == (2, "面"), item_row
         assert item_row["usage"] == "E2E 台账用途", item_row
         listed = client.get(
-            "/api/v1/ledger-items",
+            "/api/v1/ledger/items",
             headers=readonly,
             params={"tag_ids": str(root_tag.json()["id"])},
         )
@@ -359,7 +367,7 @@ def main() -> int:
         # 标签上的使用数量只算直接挂了该标签的记录：父标签不因子标签被引用而计数
         tag_counts = {
             row["id"]: row["item_count"]
-            for row in client.get("/api/v1/ledger-tags", headers=ledger).json()
+            for row in client.get("/api/v1/ledger/tags", headers=ledger).json()
             if row["id"] in {root_tag.json()["id"], child_tag.json()["id"], too_deep.json()["id"]}
         }
         assert tag_counts == {
@@ -371,7 +379,7 @@ def main() -> int:
 
         # 19. 只读用户不能写台账；被台账引用的标签不能删除
         denied_item = client.post(
-            "/api/v1/ledger-items",
+            "/api/v1/ledger/items",
             headers=readonly,
             json={
                 "name": "E2E 越权",
@@ -382,7 +390,7 @@ def main() -> int:
         )
         assert denied_item.status_code == 403, denied_item.text
         tag_in_use = client.delete(
-            f"/api/v1/ledger-tags/{too_deep.json()['id']}",
+            f"/api/v1/ledger/tags/{too_deep.json()['id']}",
             headers={**ledger, "If-Match": str(too_deep.json()["version"])},
         )
         assert tag_in_use.status_code == 409, tag_in_use.text
@@ -390,13 +398,13 @@ def main() -> int:
 
         # 清理本次模拟创建的数据（标签树自底向上删）
         removed_item = client.delete(
-            f"/api/v1/ledger-items/{item_row['id']}",
+            f"/api/v1/ledger/items/{item_row['id']}",
             headers={**ledger, "If-Match": str(item_row["version"])},
         )
         assert removed_item.status_code == 204, removed_item.text
         for tag in (too_deep.json(), child_tag.json(), root_tag.json()):
             response = client.delete(
-                f"/api/v1/ledger-tags/{tag['id']}",
+                f"/api/v1/ledger/tags/{tag['id']}",
                 headers={**ledger, "If-Match": str(tag["version"])},
             )
             assert response.status_code == 204, response.text
@@ -405,7 +413,7 @@ def main() -> int:
         # 20. 工作管理：建任务（标签 + 完成度）→ 按标签 / 完成状态筛选 → 更新完成度
         #     → 只读用户不能写 → 清理
         task = client.post(
-            "/api/v1/work-tasks",
+            "/api/v1/work/tasks",
             headers=work,
             json={
                 "name": f"E2E 主电机轴承更换 {run}",
@@ -422,11 +430,11 @@ def main() -> int:
         task_row = task.json()
         assert task_row["tags"] == "E2E标签,检修", task_row
 
-        tags = client.get("/api/v1/work-task-tags", headers=readonly)
+        tags = client.get("/api/v1/work/tags", headers=readonly)
         assert tags.status_code == 200 and "E2E标签" in tags.json(), tags.text
 
         listed = client.get(
-            "/api/v1/work-tasks",
+            "/api/v1/work/tasks",
             headers=readonly,
             params={"tags": "E2E标签", "status": "未完成"},
         )
@@ -436,18 +444,18 @@ def main() -> int:
 
         # 只读用户不能写工作数据
         denied_task = client.post(
-            "/api/v1/work-tasks", headers=readonly, json={"name": "E2E 越权任务"}
+            "/api/v1/work/tasks", headers=readonly, json={"name": "E2E 越权任务"}
         )
         assert denied_task.status_code == 403, denied_task.text
 
         updated = client.patch(
-            f"/api/v1/work-tasks/{task_row['id']}",
+            f"/api/v1/work/tasks/{task_row['id']}",
             headers=work,
             json={"progress": 100, "version": task_row["version"]},
         )
         assert updated.status_code == 200 and updated.json()["progress"] == 100, updated.text
         removed_task = client.delete(
-            f"/api/v1/work-tasks/{task_row['id']}",
+            f"/api/v1/work/tasks/{task_row['id']}",
             headers={**work, "If-Match": str(updated.json()["version"])},
         )
         assert removed_task.status_code == 204, removed_task.text
@@ -601,14 +609,14 @@ def main() -> int:
         other_project = int(new_project.json()["id"])
 
         other_plans = client.get(
-            "/api/v1/purchase-materials",
+            "/api/v1/procurement/plans",
             headers=admin,
             params=_params(other_project, page=1, page_size=20),
         )
         assert other_plans.status_code == 200, other_plans.text
         assert other_plans.json()["total"] == 0, other_plans.text
         cross_read = client.get(
-            f"/api/v1/purchase-materials/{plan_id}",
+            f"/api/v1/procurement/plans/{plan_id}",
             headers=admin,
             params=_params(other_project),
         )
@@ -616,7 +624,7 @@ def main() -> int:
         assert cross_read.json()["code"] == "NOT_FOUND", cross_read.text
         # 全局数据：带着别的项目 id 读仓库，仍然能看到本项目建的物资
         shared_balance = client.get(
-            f"/api/v1/inventory/balances/{material_id}",
+            f"/api/v1/warehouse/inventory/balances/{material_id}",
             headers=warehouse,
             params={"project_id": other_project},
         )

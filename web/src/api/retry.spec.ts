@@ -173,7 +173,7 @@ describe('apiClient 的弱网重试', () => {
       networkFailure(config, attempt === 1 ? AxiosError.ECONNABORTED : AxiosError.ERR_NETWORK),
     )
 
-    const pending = apiClient.get('/inventory/balances')
+    const pending = apiClient.get('/warehouse/inventory/balances')
     await vi.advanceTimersByTimeAsync(10_000)
 
     await expect(pending).resolves.toMatchObject({ status: 200 })
@@ -186,7 +186,7 @@ describe('apiClient 的弱网重试', () => {
     vi.useFakeTimers()
     const attempts = stubAdapter(Number.POSITIVE_INFINITY, (config) => networkFailure(config))
 
-    const failure = apiClient.get('/inventory/balances').catch((error: unknown) => error)
+    const failure = apiClient.get('/warehouse/inventory/balances').catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(20_000)
 
     const error = (await failure) as AppError
@@ -201,7 +201,7 @@ describe('apiClient 的弱网重试', () => {
     const body = { quantity: '2' }
     const attempts = stubAdapter(1, (config) => networkFailure(config))
 
-    const pending = apiClient.post('/inventory/outbounds', body)
+    const pending = apiClient.post('/warehouse/inventory/outbounds', body)
     await vi.advanceTimersByTimeAsync(3_000)
 
     await expect(pending).resolves.toMatchObject({ status: 200 })
@@ -230,7 +230,7 @@ describe('apiClient 的弱网重试', () => {
     const events: RetryStatus[] = []
     const unsubscribe = subscribeRetry((status) => events.push(status))
 
-    const pending = apiClient.get('/inventory/balances')
+    const pending = apiClient.get('/warehouse/inventory/balances')
     await vi.advanceTimersByTimeAsync(3_000)
     await expect(pending).resolves.toMatchObject({ status: 200 })
     unsubscribe()
@@ -247,7 +247,7 @@ describe('apiClient 的弱网重试', () => {
       if (status.active) requestId = status.requestId
     })
 
-    const failure = apiClient.get('/inventory/balances').catch((error: unknown) => error)
+    const failure = apiClient.get('/warehouse/inventory/balances').catch((error: unknown) => error)
     await vi.advanceTimersByTimeAsync(100)
     expect(requestId).not.toBe('')
     cancelRetry(requestId)

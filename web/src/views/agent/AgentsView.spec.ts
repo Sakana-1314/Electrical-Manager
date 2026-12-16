@@ -271,7 +271,6 @@ describe('AgentsView', () => {
     expect(streamAgentMessage).toHaveBeenCalledTimes(1)
     const [, payload, options] = vi.mocked(streamAgentMessage).mock.calls[0]
     expect(payload).toMatchObject({ content: '查一下计划' })
-    expect(payload.client_message_id).toBeTruthy()
     expect(options.projectId).toBe(1)
     expect(router.currentRoute.value.query.conversation).toBe('5')
     expect(api.getConversation).toHaveBeenCalledWith(5)

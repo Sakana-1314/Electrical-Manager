@@ -10,11 +10,12 @@ import (
 
 // registerThirdPartyAccounts 管理端三方账号路由（静态 /apps 先于 /{account_id}）。
 func registerThirdPartyAccounts(r *web.Router) {
-	r.GET("/third-party-accounts", listThirdPartyAccounts, auth.SystemAdmin)
-	r.GET("/third-party-accounts/apps", listThirdPartyApps, auth.SystemAdmin)
-	r.POST("/third-party-accounts", createThirdPartyAccount, auth.SystemAdmin)
-	r.PATCH("/third-party-accounts/{account_id}", updateThirdPartyAccount, auth.SystemAdmin)
-	r.DELETE("/third-party-accounts/{account_id}", deleteThirdPartyAccount, auth.SystemAdmin)
+	g := r.Group("/system/third-party-accounts", auth.SystemAdmin)
+	g.GET("", listThirdPartyAccounts)
+	g.GET("/apps", listThirdPartyApps)
+	g.POST("", createThirdPartyAccount)
+	g.PATCH("/{account_id}", updateThirdPartyAccount)
+	g.DELETE("/{account_id}", deleteThirdPartyAccount)
 }
 
 func listThirdPartyAccounts(c *web.Ctx) error {

@@ -181,7 +181,7 @@ Page({
     let tags = [];
     let optionsFailed = false;
     try {
-      const result = await requestCached({ url: '/mini-program/work-task-tags' });
+      const result = await requestCached({ url: '/work/tags' });
       tags = (result || []).filter(Boolean);
     } catch (_error) {
       // 列表照常可用，只有标签候选拿不到：交给面板里的一行「重新加载」兜底。
@@ -243,7 +243,7 @@ Page({
         ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
         ...buildFilterQuery({ tags: tags.join(','), status: this.data.filters.status }, FILTER_SPEC),
       };
-      const result = await request({ url: '/mini-program/work-tasks', data });
+      const result = await request({ url: '/work/tasks', data });
       if (requestId !== this.requestId) {
         return;
       }

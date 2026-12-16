@@ -423,12 +423,17 @@ type PurchaseSearch struct {
 	SearchValue             *string
 	Name                    *string
 	ModelSpec               *string
+	MaterialCode            *string
 	ActualDemandPerson      *string
 	EmptyActualDemandPerson bool
 	PurchaseResponsible     *string
 	SubitemNo               *string
 	EmptySubitemNo          bool
 	Category                *string
+	Urgency                 *string
+	DemandDepartment        *string
+	PlanDateFrom            *jtype.Date
+	PlanDateTo              *jtype.Date
 	Status                  []string
 	Coded                   *bool
 	Page                    int64
@@ -466,6 +471,7 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	}
 	w.ContainsAny([]string{"name"}, q.Name)
 	w.ContainsAny([]string{"model_spec"}, q.ModelSpec)
+	w.ContainsAny([]string{"material_code"}, q.MaterialCode)
 	if q.EmptyActualDemandPerson {
 		w.Add("(actual_demand_person IS NULL OR TRIM(actual_demand_person) IN (?, ?, ?, ?, ?))", emptyPersonValues...)
 	} else {
@@ -479,6 +485,18 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	}
 	if q.Category != nil && *q.Category != "" {
 		w.Add("TRIM(category) = ?", pyStrip(*q.Category))
+	}
+	if q.Urgency != nil && *q.Urgency != "" {
+		w.Add("TRIM(urgency) = ?", pyStrip(*q.Urgency))
+	}
+	if q.DemandDepartment != nil && *q.DemandDepartment != "" {
+		w.Add("TRIM(demand_department) = ?", pyStrip(*q.DemandDepartment))
+	}
+	if q.PlanDateFrom != nil {
+		w.Add("plan_date >= ?", *q.PlanDateFrom)
+	}
+	if q.PlanDateTo != nil {
+		w.Add("plan_date <= ?", *q.PlanDateTo)
 	}
 	if len(q.Status) > 0 {
 		w.Add("status IN ("+common.Placeholders(len(q.Status))+")", statusNames(q.Status)...)
@@ -516,9 +534,9 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	return items, total, nil
 }
 
-// PurchaseFilterOptions 对应 purchase_filter_options：返回（实际需求人, 采购负责人, 子项号, 分类）去重排序列表。
+// PurchaseFilterOptions 对应 purchase_filter_options：返回（实际需求人, 采购负责人, 需求部门, 子项号, 紧急程度, 分类）去重排序列表。
 // status 为状态**值**（nil 表示不过滤）。
-func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, purchaseResponsibles, subitemNos, categories []string, err error) {
+func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, purchaseResponsibles, demandDepartments, subitemNos, urgencies, categories []string, err error) {
 	extra := common.Where{}
 	if err = extra.Scope(s, ""); err != nil {
 		return
@@ -538,8 +556,8 @@ func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, 
 		}
 		out := []string{}
 		for _, v := range vals {
-			if v != nil {
-				out = append(out, *v)
+			if v != nil && strings.TrimSpace(*v) != "" {
+				out = append(out, strings.TrimSpace(*v))
 			}
 		}
 		return out, nil
@@ -550,7 +568,13 @@ func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, 
 	if purchaseResponsibles, err = query("purchase_responsible", "TRIM(purchase_responsible) != ?", ""); err != nil {
 		return
 	}
+	if demandDepartments, err = query("demand_department", "demand_department IS NOT NULL AND TRIM(demand_department) != ?", ""); err != nil {
+		return
+	}
 	if subitemNos, err = query("subitem_no", "subitem_no IS NOT NULL AND TRIM(subitem_no) != ?", ""); err != nil {
+		return
+	}
+	if urgencies, err = query("urgency", "urgency IS NOT NULL AND TRIM(urgency) != ?", ""); err != nil {
 		return
 	}
 	categories, err = query("category", "category IS NOT NULL AND TRIM(category) != ?", "")

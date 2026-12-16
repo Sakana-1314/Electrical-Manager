@@ -61,6 +61,7 @@ App({
           throw error;
         }
         wx.removeStorageSync('miniProgramAccessToken');
+        wx.removeStorageSync('miniProgramRefreshToken');
         wx.removeStorageSync('miniProgramRegistrationToken');
         wx.removeStorageSync('miniProgramUser');
         wx.reLaunch({ url: '/pages/registration-closed/registration-closed' });

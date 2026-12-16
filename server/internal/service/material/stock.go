@@ -5,6 +5,7 @@ package material
 import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -114,6 +115,17 @@ func GetStockByUUID(s *db.Session, materialUUID string) (*Stock, error) {
 	return item, nil
 }
 
+// StockStatusValue 物资库存状态：无库存 / 低于补库下限（策略启用且库存大于 0 时）/ 正常。
+func StockStatusValue(current jtype.Decimal, policy *schema.ReplenishmentPolicyRead) string {
+	if current.LessThanOrEqual(zero.Decimal) {
+		return domain.MiniProgramStockOutOfStock
+	}
+	if policy != nil && policy.Enabled && current.LessThanOrEqual(policy.MinimumQty.Decimal) {
+		return domain.MiniProgramStockLow
+	}
+	return domain.MiniProgramStockNormal
+}
+
 // StockRead 对应 stock_read。
 func StockRead(item *Stock, hasOperationRecords bool) schema.StockMaterialRead {
 	current := zero
@@ -127,7 +139,8 @@ func StockRead(item *Stock, hasOperationRecords bool) schema.StockMaterialRead {
 	return schema.StockMaterialRead{
 		ID: item.ID, UUID: item.UUID, Name: item.Name, NameID: item.NameID, Alias: item.Alias,
 		ModelSpec: item.ModelSpec, UnitName: item.UnitName, Remark: item.Remark, CurrentQty: current,
-		Images: FileReads(item.Images), ReplenishmentPolicy: policy, HasOperationRecords: hasOperationRecords,
+		StockStatus: StockStatusValue(current, policy),
+		Images:      FileReads(item.Images), ReplenishmentPolicy: policy, HasOperationRecords: hasOperationRecords,
 		CreatedAt: schema.NewAwareTime(item.CreatedAt), UpdatedAt: schema.NewAwareTime(item.UpdatedAt), Version: item.Version,
 	}
 }

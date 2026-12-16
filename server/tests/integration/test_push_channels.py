@@ -24,13 +24,13 @@ WEBHOOK_URL = "https://oapi.dingtalk.com/robot/send?access_token=push-channel-to
 @pytest.mark.asyncio
 async def test_push_channel_crud_echoes_credentials(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    events = await client.get("/api/v1/push-events", headers=admin)
+    events = await client.get("/api/v1/system/push-events", headers=admin)
     assert events.status_code == 200, events.text
     keys = {item["key"] for item in events.json()["events"]}
     assert {"stock.outbound.created", "hazard.created"} <= keys
 
     created = await client.post(
-        "/api/v1/push-channels",
+        "/api/v1/system/push-channels",
         headers=admin,
         json={
             "name": "电气车间钉钉群",
@@ -55,7 +55,7 @@ async def test_push_channel_crud_echoes_credentials(client: AsyncClient) -> None
         assert "push-channel-token" not in stored.webhook_url_enc
 
     duplicate = await client.post(
-        "/api/v1/push-channels",
+        "/api/v1/system/push-channels",
         headers=admin,
         json={
             "name": "电气车间钉钉群",
@@ -68,7 +68,7 @@ async def test_push_channel_crud_echoes_credentials(client: AsyncClient) -> None
     assert duplicate.json()["code"] == "DUPLICATE_PUSH_CHANNEL"
 
     updated = await client.patch(
-        f"/api/v1/push-channels/{body['id']}",
+        f"/api/v1/system/push-channels/{body['id']}",
         headers=admin,
         json={"enabled": False, "events": ["hazard.created"], "version": body["version"]},
     )
@@ -76,7 +76,7 @@ async def test_push_channel_crud_echoes_credentials(client: AsyncClient) -> None
     assert updated.json()["enabled"] is False
     assert updated.json()["events"] == ["hazard.created"]
 
-    removed = await client.delete(f"/api/v1/push-channels/{body['id']}", headers=admin)
+    removed = await client.delete(f"/api/v1/system/push-channels/{body['id']}", headers=admin)
     assert removed.status_code == 204, removed.text
 
 
@@ -88,7 +88,7 @@ async def test_push_channel_receives_matching_events(
     # 先清掉此前用例留下的待投递事件，避免新渠道收到历史事件。
     assert (await client.post("/api/v1/__test__/events/dispatch")).status_code == 200
     created = await client.post(
-        "/api/v1/push-channels",
+        "/api/v1/system/push-channels",
         headers=admin,
         json={
             "name": "隐患推送群",
@@ -107,7 +107,7 @@ async def test_push_channel_receives_matching_events(
         return httpx.Response(200, json={"errcode": 0, "errmsg": "ok"})
 
     await go_upstream("webhook", handler)
-    tested = await client.post(f"/api/v1/push-channels/{created.json()['id']}/test", headers=admin)
+    tested = await client.post(f"/api/v1/system/push-channels/{created.json()['id']}/test", headers=admin)
     assert tested.status_code == 200, tested.text
     assert tested.json()["status_code"] == 200
     assert captured

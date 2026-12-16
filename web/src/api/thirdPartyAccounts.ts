@@ -20,14 +20,17 @@ export interface ThirdPartyAccountListQuery {
 export const thirdPartyAccountApi = {
   list: (params?: ThirdPartyAccountListQuery) =>
     apiClient
-      .get<Page<ThirdPartyAccountRead>>('/third-party-accounts', { params })
+      .get<Page<ThirdPartyAccountRead>>('/system/third-party-accounts', { params })
       .then((r) => r.data),
-  apps: () => apiClient.get<ThirdPartyAppsRead>('/third-party-accounts/apps').then((r) => r.data),
+  apps: () =>
+    apiClient.get<ThirdPartyAppsRead>('/system/third-party-accounts/apps').then((r) => r.data),
   create: (payload: ThirdPartyAccountCreate) =>
-    apiClient.post<ThirdPartyAccountRead>('/third-party-accounts', payload).then((r) => r.data),
+    apiClient
+      .post<ThirdPartyAccountRead>('/system/third-party-accounts', payload)
+      .then((r) => r.data),
   update: (id: number, payload: ThirdPartyAccountUpdate) =>
     apiClient
-      .patch<ThirdPartyAccountRead>(`/third-party-accounts/${id}`, payload)
+      .patch<ThirdPartyAccountRead>(`/system/third-party-accounts/${id}`, payload)
       .then((r) => r.data),
-  remove: (id: number) => apiClient.delete<void>(`/third-party-accounts/${id}`),
+  remove: (id: number) => apiClient.delete<void>(`/system/third-party-accounts/${id}`),
 }

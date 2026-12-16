@@ -26,7 +26,7 @@ func TestBeginCompleteAndReplay(t *testing.T) {
 	_, store := newTestStore(t)
 	ctx := context.Background()
 	key := Key(1, 2, "POST", "/api/v1/hazards", "submit-1")
-	hash := RequestHash("POST", "/api/v1/hazards", []byte(`{"a":1}`))
+	hash := RequestHash("POST", "/api/v1/hazards", "", []byte(`{"a":1}`))
 
 	state, stored, err := store.Begin(ctx, key, hash)
 	if err != nil || state != StateNew || stored != nil {
@@ -37,7 +37,7 @@ func TestBeginCompleteAndReplay(t *testing.T) {
 		t.Fatalf("second begin = %v", state)
 	}
 	// 同 key 不同请求体 → reused。
-	if state, _, _ := store.Begin(ctx, key, RequestHash("POST", "/api/v1/hazards", []byte(`{"a":2}`))); state != StateKeyReused {
+	if state, _, _ := store.Begin(ctx, key, RequestHash("POST", "/api/v1/hazards", "", []byte(`{"a":2}`))); state != StateKeyReused {
 		t.Fatalf("different body = %v", state)
 	}
 
@@ -53,7 +53,7 @@ func TestBeginCompleteAndReplay(t *testing.T) {
 		t.Fatalf("stored = %+v", stored)
 	}
 	// 已完成但请求体变了 → reused。
-	if state, _, _ := store.Begin(ctx, key, RequestHash("POST", "/api/v1/hazards", []byte(`{"a":3}`))); state != StateKeyReused {
+	if state, _, _ := store.Begin(ctx, key, RequestHash("POST", "/api/v1/hazards", "", []byte(`{"a":3}`))); state != StateKeyReused {
 		t.Fatalf("done different body = %v", state)
 	}
 }
@@ -62,7 +62,7 @@ func TestAbortAllowsRetry(t *testing.T) {
 	_, store := newTestStore(t)
 	ctx := context.Background()
 	key := Key(1, 2, "POST", "/x", "k")
-	hash := RequestHash("POST", "/x", nil)
+	hash := RequestHash("POST", "/x", "", nil)
 	if state, _, _ := store.Begin(ctx, key, hash); state != StateNew {
 		t.Fatalf("begin = %v", state)
 	}
@@ -78,13 +78,13 @@ func TestCompleteDoesNotOverwriteOtherHolder(t *testing.T) {
 	mr, store := newTestStore(t)
 	ctx := context.Background()
 	key := Key(1, 2, "POST", "/x", "k")
-	hash := RequestHash("POST", "/x", nil)
+	hash := RequestHash("POST", "/x", "", nil)
 	if state, _, _ := store.Begin(ctx, key, hash); state != StateNew {
 		t.Fatalf("begin = %v", state)
 	}
 	// 占位过期后由另一个请求接管；旧请求的 Complete 不能覆盖它。
 	mr.FastForward(DefaultProcessingTTL + time.Second)
-	otherHash := RequestHash("POST", "/x", []byte(`{"other":true}`))
+	otherHash := RequestHash("POST", "/x", "", []byte(`{"other":true}`))
 	if state, _, _ := store.Begin(ctx, key, otherHash); state != StateNew {
 		t.Fatalf("take over = %v", state)
 	}
@@ -100,7 +100,7 @@ func TestProcessingExpires(t *testing.T) {
 	mr, store := newTestStore(t)
 	ctx := context.Background()
 	key := Key(1, 2, "POST", "/x", "k")
-	hash := RequestHash("POST", "/x", nil)
+	hash := RequestHash("POST", "/x", "", nil)
 	if state, _, _ := store.Begin(ctx, key, hash); state != StateNew {
 		t.Fatalf("begin = %v", state)
 	}
@@ -114,7 +114,7 @@ func TestCompleteRejectsLargeBody(t *testing.T) {
 	_, store := newTestStore(t)
 	ctx := context.Background()
 	key := Key(1, 2, "POST", "/x", "k")
-	hash := RequestHash("POST", "/x", nil)
+	hash := RequestHash("POST", "/x", "", nil)
 	if state, _, _ := store.Begin(ctx, key, hash); state != StateNew {
 		t.Fatalf("begin = %v", state)
 	}
@@ -132,6 +132,15 @@ func TestUnavailableWithoutClient(t *testing.T) {
 	store := New(nil)
 	if _, _, err := store.Begin(context.Background(), "k", "h"); err == nil {
 		t.Fatal("nil client should return error")
+	}
+}
+
+func TestRequestHashIncludesQuery(t *testing.T) {
+	if RequestHash("POST", "/api/v1/x", "a=1", nil) == RequestHash("POST", "/api/v1/x", "a=2", nil) {
+		t.Fatal("query string must be part of the request fingerprint")
+	}
+	if RequestHash("POST", "/api/v1/x", "a=1&b=2", nil) == RequestHash("POST", "/api/v1/x", "", nil) {
+		t.Fatal("empty query and non-empty query must differ")
 	}
 }
 

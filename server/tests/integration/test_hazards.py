@@ -16,7 +16,7 @@ async def create_unit(
     client: AsyncClient, headers: dict[str, str], name: str = "电气车间", person: str = "张三"
 ) -> dict:
     response = await client.post(
-        "/api/v1/hazard-units", headers=headers, json={"name": name, "person": person}
+        "/api/v1/hazards/units", headers=headers, json={"name": name, "person": person}
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -26,7 +26,7 @@ async def create_type(
     client: AsyncClient, headers: dict[str, str], major: str = "电气设备", minor: str = "绝缘破损"
 ) -> dict:
     response = await client.post(
-        "/api/v1/hazard-types", headers=headers, json={"major": major, "minor": minor}
+        "/api/v1/hazards/types", headers=headers, json={"major": major, "minor": minor}
     )
     assert response.status_code == 201, response.text
     return response.json()
@@ -63,12 +63,12 @@ async def test_create_hazard_applies_defaults_and_unit_person(client: AsyncClien
     created = await create_hazard(client, headers, unit_id=unit["id"], type_id=hazard_type["id"])
 
     assert created["inspection_area"] == "华星现场"
-    assert created["inspector"] == "电气自查"
+    assert created["inspector"] == "隐患管理员"
     assert created["inspection_date"] == today().isoformat()
     # 要求完成时间缺省 = 检查日期 + 7 天
     assert created["due_date"] == (today() + timedelta(days=7)).isoformat()
     # 复查人员缺省同检查人员
-    assert created["recheck_person"] == "电气自查"
+    assert created["recheck_person"] == "隐患管理员"
     assert created["rectify_person"] is None
     # 责任人取自责任单位快照
     assert created["person"] == "李建军"
@@ -150,7 +150,7 @@ async def test_update_hazard_keeps_person_snapshot_until_unit_changes(
 
     # 单位换了责任人，已有隐患仍保留登记时的快照
     response = await client.patch(
-        f"/api/v1/hazard-units/{unit_a['id']}",
+        f"/api/v1/hazards/units/{unit_a['id']}",
         headers=headers,
         json={"person": "赵六", "version": unit_a["version"]},
     )
@@ -376,8 +376,8 @@ async def test_hazard_write_permissions(client: AsyncClient) -> None:
     # 只读角色可以查看列表、统计与字典
     assert (await client.get("/api/v1/hazards", headers=readonly)).status_code == 200
     assert (await client.get("/api/v1/hazards/stats", headers=readonly)).status_code == 200
-    assert (await client.get("/api/v1/hazard-units", headers=readonly)).status_code == 200
-    assert (await client.get("/api/v1/hazard-types", headers=readonly)).status_code == 200
+    assert (await client.get("/api/v1/hazards/units", headers=readonly)).status_code == 200
+    assert (await client.get("/api/v1/hazards/types", headers=readonly)).status_code == 200
     # 但不能写
     response = await client.post(
         "/api/v1/hazards",
@@ -397,7 +397,7 @@ async def test_hazard_write_permissions(client: AsyncClient) -> None:
     assert denied_read.status_code == 403, denied_read.text
     assert denied_read.json()["code"] == "PERMISSION_DENIED"
     response = await client.post(
-        "/api/v1/hazard-types", headers=warehouse, json={"major": "x", "minor": "y"}
+        "/api/v1/hazards/types", headers=warehouse, json={"major": "x", "minor": "y"}
     )
     assert response.status_code == 403, response.text
 
@@ -417,13 +417,13 @@ async def test_hazard_unit_crud_and_reference_guard(client: AsyncClient) -> None
     unit = await create_unit(client, headers)
 
     duplicate = await client.post(
-        "/api/v1/hazard-units", headers=headers, json={"name": "电气车间", "person": "张三"}
+        "/api/v1/hazards/units", headers=headers, json={"name": "电气车间", "person": "张三"}
     )
     assert duplicate.status_code == 409, duplicate.text
     assert duplicate.json()["code"] == "DUPLICATE_HAZARD_UNIT"
 
     response = await client.patch(
-        f"/api/v1/hazard-units/{unit['id']}",
+        f"/api/v1/hazards/units/{unit['id']}",
         headers=headers,
         json={"enabled": False, "version": unit["version"]},
     )
@@ -431,9 +431,9 @@ async def test_hazard_unit_crud_and_reference_guard(client: AsyncClient) -> None
     assert response.json()["enabled"] is False
     disabled_version = response.json()["version"]
 
-    disabled = await client.get("/api/v1/hazard-units", headers=headers, params={"enabled": False})
+    disabled = await client.get("/api/v1/hazards/units", headers=headers, params={"enabled": False})
     assert [item["id"] for item in disabled.json()] == [unit["id"]]
-    enabled = await client.get("/api/v1/hazard-units", headers=headers, params={"enabled": True})
+    enabled = await client.get("/api/v1/hazards/units", headers=headers, params={"enabled": True})
     assert enabled.json() == []
 
     # 停用单位仍可被历史隐患引用
@@ -441,7 +441,7 @@ async def test_hazard_unit_crud_and_reference_guard(client: AsyncClient) -> None
     await create_hazard(client, headers, unit_id=unit["id"], type_id=hazard_type["id"])
 
     response = await client.delete(
-        f"/api/v1/hazard-units/{unit['id']}",
+        f"/api/v1/hazards/units/{unit['id']}",
         headers={**headers, "If-Match": str(disabled_version)},
     )
     assert response.status_code == 409, response.text
@@ -450,7 +450,7 @@ async def test_hazard_unit_crud_and_reference_guard(client: AsyncClient) -> None
     # 未被引用的单位可以删除
     spare = await create_unit(client, headers, name="自动化班组", person="王五")
     response = await client.delete(
-        f"/api/v1/hazard-units/{spare['id']}",
+        f"/api/v1/hazards/units/{spare['id']}",
         headers={**headers, "If-Match": str(spare["version"])},
     )
     assert response.status_code == 204, response.text
@@ -461,7 +461,7 @@ async def test_hazard_type_crud_and_reference_guard(client: AsyncClient) -> None
     hazard_type = await create_type(client, headers)
 
     duplicate = await client.post(
-        "/api/v1/hazard-types", headers=headers, json={"major": "电气设备", "minor": "绝缘破损"}
+        "/api/v1/hazards/types", headers=headers, json={"major": "电气设备", "minor": "绝缘破损"}
     )
     assert duplicate.status_code == 409, duplicate.text
     assert duplicate.json()["code"] == "DUPLICATE_HAZARD_TYPE"
@@ -471,7 +471,7 @@ async def test_hazard_type_crud_and_reference_guard(client: AsyncClient) -> None
     assert same_major["major"] == "电气设备"
 
     response = await client.patch(
-        f"/api/v1/hazard-types/{hazard_type['id']}",
+        f"/api/v1/hazards/types/{hazard_type['id']}",
         headers=headers,
         json={"minor": "绝缘老化", "version": hazard_type["version"]},
     )
@@ -481,7 +481,7 @@ async def test_hazard_type_crud_and_reference_guard(client: AsyncClient) -> None
 
     # 改成与已有组合重复 → 409
     response = await client.patch(
-        f"/api/v1/hazard-types/{hazard_type['id']}",
+        f"/api/v1/hazards/types/{hazard_type['id']}",
         headers=headers,
         json={"minor": "接线不规范", "version": renamed_version},
     )
@@ -492,20 +492,20 @@ async def test_hazard_type_crud_and_reference_guard(client: AsyncClient) -> None
     unit = await create_unit(client, headers)
     await create_hazard(client, headers, unit_id=unit["id"], type_id=hazard_type["id"])
     response = await client.delete(
-        f"/api/v1/hazard-types/{hazard_type['id']}",
+        f"/api/v1/hazards/types/{hazard_type['id']}",
         headers={**headers, "If-Match": str(renamed_version)},
     )
     assert response.status_code == 409, response.text
     assert response.json()["code"] == "HAZARD_TYPE_IN_USE"
 
     response = await client.delete(
-        f"/api/v1/hazard-types/{same_major['id']}",
+        f"/api/v1/hazards/types/{same_major['id']}",
         headers={**headers, "If-Match": str(same_major["version"])},
     )
     assert response.status_code == 204, response.text
 
     # 类型列表按 大类 / 小类 排序
-    remaining = await client.get("/api/v1/hazard-types", headers=headers)
+    remaining = await client.get("/api/v1/hazards/types", headers=headers)
     assert [item["minor"] for item in remaining.json()] == ["绝缘老化"]
 
 
@@ -521,13 +521,13 @@ async def test_hazard_not_found_uses_business_error_code(client: AsyncClient) ->
 
     # 责任单位 / 隐患类型没有单条 GET，用 PATCH 校验不存在时的业务错误码
     response = await client.patch(
-        "/api/v1/hazard-units/9999", headers=headers, json={"person": "张三", "version": 1}
+        "/api/v1/hazards/units/9999", headers=headers, json={"person": "张三", "version": 1}
     )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "NOT_FOUND"
 
     response = await client.patch(
-        "/api/v1/hazard-types/9999", headers=headers, json={"minor": "x", "version": 1}
+        "/api/v1/hazards/types/9999", headers=headers, json={"minor": "x", "version": 1}
     )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "NOT_FOUND"

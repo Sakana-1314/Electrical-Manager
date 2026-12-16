@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { hasPermission } = require('../../../../utils/features');
+const { localizeName } = require('../../../../utils/inventory');
 const { getMessages, t } = require('../../../../utils/i18n');
 const Toast = toastModule.default || toastModule;
 
@@ -89,12 +90,13 @@ Page({
     try {
       const keyword = this.data.keyword.trim();
       const result = await request({
-        url: '/mini-program/stock-materials',
+        url: '/warehouse/materials',
         data: { page, page_size: this.data.pageSize, ...(keyword ? { keyword } : {}) },
       });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map((item) => ({
         ...item,
+        name: localizeName(item),
         stock_status_label: STATUS_LABELS[item.stock_status] || '',
         stock_status_theme: STATUS_THEMES[item.stock_status] || 'default',
       }));

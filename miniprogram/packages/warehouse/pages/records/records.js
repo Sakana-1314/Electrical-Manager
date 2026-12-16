@@ -1,5 +1,6 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
+const { operationsToRows } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const Toast = toastModule.default || toastModule;
@@ -94,10 +95,11 @@ Page({
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
     try {
-      const result = await request({
-        url: '/mini-program/operations',
-        data: { page, page_size: this.data.pageSize },
+      const pageResult = await request({
+        url: '/warehouse/inventory/operations',
+        data: { page, page_size: this.data.pageSize, mine: true },
       });
+      const result = operationsToRows(pageResult);
       if (requestId !== this.requestId) {
         return;
       }

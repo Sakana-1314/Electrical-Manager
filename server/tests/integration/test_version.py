@@ -6,7 +6,7 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_version_endpoint(client) -> None:
-    response = await client.get("/api/v1/version")
+    response = await client.get("/api/v1/system/version")
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["app_name"] == "电气车间备件管理系统"

@@ -148,7 +148,7 @@ async def test_import_rejected_when_active_job_exists(client: AsyncClient) -> No
     )
     headers = await auth_headers(client, "purchase")
     response = await client.post(
-        "/api/v1/material-code-library/import",
+        "/api/v1/procurement/material-codes/import",
         headers=headers,
         files={
             "file": (

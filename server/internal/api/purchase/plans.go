@@ -102,12 +102,17 @@ func listMaterials(c *web.Ctx) error {
 	searchValue := p.QueryStr("search_value", "max=255")
 	name := p.QueryStr("name", "max=128")
 	modelSpec := p.QueryStr("model_spec", "max=255")
+	materialCode := p.QueryStr("material_code", "max=64")
 	actualDemandPerson := p.QueryStr("actual_demand_person", "max=128")
 	emptyActualDemandPerson := p.QueryBool("empty_actual_demand_person", false)
 	purchaseResponsible := p.QueryStr("purchase_responsible", "max=128")
 	subitemNo := p.QueryStr("subitem_no", "max=64")
 	emptySubitemNo := p.QueryBool("empty_subitem_no", false)
 	category := p.QueryStr("category", "max=64")
+	urgency := p.QueryStr("urgency", "max=64")
+	demandDepartment := p.QueryStr("demand_department", "max=128")
+	planDateFrom := p.QueryDate("plan_date_from")
+	planDateTo := p.QueryDate("plan_date_to")
 	status := p.QueryStrList("status", "oneof=正常|暂不申购|已归档")
 	coded := p.QueryBoolPtr("coded")
 	sortBy := p.QueryStr("sort_by", "oneof="+schema.PurchasePlanResultColumns)
@@ -125,9 +130,12 @@ func listMaterials(c *web.Ctx) error {
 	}
 	items, total, err := material.SearchPurchases(c.DB, material.PurchaseSearch{
 		Keyword: keyword, SearchField: searchField, SearchValue: searchValue, Name: name, ModelSpec: modelSpec,
+		MaterialCode:       materialCode,
 		ActualDemandPerson: actualDemandPerson, EmptyActualDemandPerson: emptyActualDemandPerson,
 		PurchaseResponsible: purchaseResponsible, SubitemNo: subitemNo, EmptySubitemNo: emptySubitemNo,
-		Category: category, Status: status, Coded: coded, Page: page, PageSize: size,
+		Category: category, Urgency: urgency, DemandDepartment: demandDepartment,
+		PlanDateFrom: planDateFrom, PlanDateTo: planDateTo,
+		Status: status, Coded: coded, Page: page, PageSize: size,
 		SortBy: sortBy, SortOrder: sortOrder,
 	})
 	if err != nil {
@@ -145,12 +153,13 @@ func materialFilterOptions(c *web.Ctx) error {
 	scope := cache.Scope("purchase", "plan-options", strconv.FormatInt(c.ProjectID, 10), statusKey)
 	out, err := cache.GetOrLoadVersioned(c.Std(), scope, purchaseOptionsVersion(c), 5*time.Minute,
 		func(context.Context) (schema.PurchaseFilterOptions, error) {
-			persons, responsibles, subitems, categories, err := material.PurchaseFilterOptions(c.DB, status)
+			persons, responsibles, departments, subitems, urgencies, categories, err := material.PurchaseFilterOptions(c.DB, status)
 			if err != nil {
 				return schema.PurchaseFilterOptions{}, err
 			}
 			return schema.PurchaseFilterOptions{
-				ActualDemandPersons: persons, PurchaseResponsibles: responsibles, SubitemNos: subitems, Categories: categories,
+				ActualDemandPersons: persons, PurchaseResponsibles: responsibles, DemandDepartments: departments,
+				SubitemNos: subitems, Urgencies: urgencies, Categories: categories,
 			}, nil
 		})
 	if err != nil {

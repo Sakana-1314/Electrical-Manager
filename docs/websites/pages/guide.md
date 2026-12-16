@@ -45,7 +45,7 @@ docker compose up -d
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` | HXNI 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | 小程序码环境：`trial` / `release`（默认 `release`）；AppID 取上面第一个已配置项。 |
-| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」直接拼 `/web-open?token=…`，留空时小程序无法进入网页版。 |
+| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」先创建一次性登录交接码，再拼 `/web-open?code=…`；留空时小程序无法进入网页版。 |
 | `APP_FEISHU_WEBHOOK_ENABLED` / `APP_FEISHU_WEBHOOK_URL` / `APP_FEISHU_WEBHOOK_SECRET` / `APP_FEISHU_WEBHOOK_EVENTS` | 飞书机器人推送开关、地址、签名密钥与订阅事件（英文逗号分隔：`stock.outbound.created,stock.inbound.created,mini_program.user.bound`）。 |
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 内置智能体模型接口（OpenAI 兼容 `/chat/completions`，支持流式与工具调用）；默认关闭，启用时后三项必填。未配置时内置智能体不可用，MCP 工具能力不受影响。 |
@@ -101,7 +101,7 @@ docker compose up -d
 
 ### 双后端线路
 
-`VITE_API_BASE_URLS` 用英文逗号配置多条后端地址后，网页首次进入会并发请求每条线路的 `GET /api/v1/version`，选耗时最低的一条；结果存在浏览器 `sessionStorage`，同一标签页刷新不重复探测。请求遇到连接失败、超时或网关 `502 / 503 / 504` 时自动切到下一条并记入会话，后续请求都走新线路；左下角用户菜单的「线路」子菜单也可手动切换（切换后整页刷新）。只配置一条地址时不发探测请求。
+`VITE_API_BASE_URLS` 用英文逗号配置多条后端地址后，网页首次进入会并发请求每条线路的 `GET /api/v1/system/version`，选耗时最低的一条；结果存在浏览器 `sessionStorage`，同一标签页刷新不重复探测。请求遇到连接失败、超时或网关 `502 / 503 / 504` 时自动切到下一条并记入会话，后续请求都走新线路；左下角用户菜单的「线路」子菜单也可手动切换（切换后整页刷新）。只配置一条地址时不发探测请求。
 
 | 项 | 要求 |
 | --- | --- |
@@ -188,7 +188,7 @@ frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 ```bash
 curl -I https://spares.example.com/                  # HTML：no-cache + 基础头 + CSP
 curl -I https://spares.example.com/yangrucheng-assets/xxx.js  # 长缓存 immutable + 安全头
-curl -I https://api.example.com/api/v1/version       # API：基础头 + default-src 'none'
+curl -I https://api.example.com/api/v1/system/version       # API：基础头 + default-src 'none'
 ```
 
 若站点前面还有一层反向代理或 CDN，注意 nginx 的 `add_header` 不会自动穿透到带自己 `add_header` 的 location，新增响应头时每个 location 都要 include；CDN 也不要把这些头覆盖或删除。

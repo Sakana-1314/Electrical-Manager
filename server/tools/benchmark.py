@@ -26,17 +26,33 @@ PARAMS = {"project_id": "1"}
 
 
 def login(base: str) -> dict[str, str]:
-    response = httpx.post(f"{base}/api/v1/auth/login", json={"username": "admin", "password": "123456"}, timeout=30)
+    response = httpx.post(
+        f"{base}/api/v1/auth/login",
+        headers={"Idempotency-Key": str(uuid.uuid4())},
+        json={"username": "admin", "password": "123456"},
+        timeout=30,
+    )
     response.raise_for_status()
     return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
+def _attach_idempotency_key(request: httpx.Request) -> None:
+    if request.method in ("POST", "PUT", "PATCH", "DELETE") and "Idempotency-Key" not in request.headers:
+        request.headers["Idempotency-Key"] = str(uuid.uuid4())
+
+
 def seed(base: str, materials: int) -> None:
     headers = login(base)
-    with httpx.Client(base_url=base, headers=headers, params=PARAMS, timeout=60) as client:
+    with httpx.Client(
+        base_url=base,
+        headers=headers,
+        params=PARAMS,
+        timeout=60,
+        event_hooks={"request": [_attach_idempotency_key]},
+    ) as client:
         ids = []
         for i in range(materials):
-            r = client.post("/api/v1/stock-materials", json={
+            r = client.post("/api/v1/warehouse/materials", json={
                 "name": f"压测物资{i:04d}", "model_spec": f"MODEL-{i % 37}-{i}", "unit_name": "个",
                 "remark": "benchmark", "image_ids": [],
             })
@@ -45,7 +61,7 @@ def seed(base: str, materials: int) -> None:
         now = datetime.now(UTC).isoformat()
         for start in range(0, len(ids), 20):
             chunk = ids[start:start + 20]
-            r = client.post("/api/v1/inventory/inbounds", json={
+            r = client.post("/api/v1/warehouse/inventory/inbounds", json={
                 "client_request_id": str(uuid.uuid4()), "occurred_at": now, "source_type": "MANUAL", "business_reason": "压测入库",
                 "lines": [{"stock_material_id": mid, "quantity": "10"} for mid in chunk],
             })
@@ -53,7 +69,7 @@ def seed(base: str, materials: int) -> None:
                 print("inbound failed:", r.text, file=sys.stderr)
                 break
         for i in range(0, len(ids), 3):
-            r = client.post("/api/v1/inventory/outbounds", json={
+            r = client.post("/api/v1/warehouse/inventory/outbounds", json={
                 "client_request_id": str(uuid.uuid4()), "occurred_at": now, "source_type": "MANUAL",
                 "business_reason": "压测出库", "receiver_name": "张三",
                 "lines": [{"stock_material_id": ids[i], "quantity": "9"}],
@@ -62,7 +78,7 @@ def seed(base: str, materials: int) -> None:
                 print("outbound failed:", r.text[:300], file=sys.stderr)
                 break
         for i in range(materials):
-            r = client.post("/api/v1/purchase-materials", json={
+            r = client.post("/api/v1/procurement/plans", json={
                 "name": f"压测计划{i:04d}", "model_spec": f"PLAN-{i}", "unit_name": "台",
                 "actual_demand_person": f"需求人{i % 9}", "purchase_responsible": f"负责人{i % 5}",
                 "planned_qty": "2", "usage": "压测", "image_ids": [],
@@ -75,13 +91,13 @@ def seed(base: str, materials: int) -> None:
 ENDPOINTS = [
     ("GET /auth/me", "/api/v1/auth/me"),
     ("GET /projects", "/api/v1/projects"),
-    ("GET /stock-materials (50/页)", "/api/v1/stock-materials?page_size=50"),
-    ("GET /stock-materials 关键词", "/api/v1/stock-materials?page_size=50&keyword=MODEL-3"),
-    ("GET /inventory/balances (50/页)", "/api/v1/inventory/balances?page_size=50"),
-    ("GET /inventory/operations (50/页)", "/api/v1/inventory/operations?page_size=50"),
-    ("GET /inventory/low-stock", "/api/v1/inventory/low-stock"),
+    ("GET /warehouse/materials (50/页)", "/api/v1/warehouse/materials?page_size=50"),
+    ("GET /warehouse/materials 关键词", "/api/v1/warehouse/materials?page_size=50&keyword=MODEL-3"),
+    ("GET /warehouse/inventory/balances (50/页)", "/api/v1/warehouse/inventory/balances?page_size=50"),
+    ("GET /warehouse/inventory/operations (50/页)", "/api/v1/warehouse/inventory/operations?page_size=50"),
+    ("GET /warehouse/inventory/low-stock", "/api/v1/warehouse/inventory/low-stock"),
     ("GET /dashboard/summary", "/api/v1/dashboard/summary"),
-    ("GET /purchase-materials (50/页)", "/api/v1/purchase-materials?page_size=50"),
+    ("GET /procurement/plans (50/页)", "/api/v1/procurement/plans?page_size=50"),
     ("GET /hazards", "/api/v1/hazards"),
 ]
 

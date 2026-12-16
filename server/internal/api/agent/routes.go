@@ -21,16 +21,16 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册 /agent-tools、/agents 与 /agent-conversations 路由。
+// Register 注册 /agent/tools、/agent/builtin-agents 与 /agent/conversations 路由。
 func Register(r *web.Router) {
-	tools := r.Group("/agent-tools")
+	tools := r.Group("/agent/tools")
 	tools.GET("", listAgentTools, auth.CurrentUser)
 	tools.PATCH("/{tool_name}", updateAgentTool, auth.SystemAdmin)
 
-	agents := r.Group("/agents")
+	agents := r.Group("/agent/builtin-agents")
 	agents.GET("", listAgents, auth.CurrentUser)
 
-	conv := r.Group("/agent-conversations")
+	conv := r.Group("/agent/conversations")
 	conv.GET("", listConversations, auth.CurrentUser)
 	conv.POST("", createConversation, auth.CurrentUser)
 	conv.GET("/{conversation_id}", getConversation, auth.CurrentUser)
@@ -307,12 +307,13 @@ func streamMessage(c *web.Ctx, w gin.ResponseWriter) error {
 		return err
 	}
 	content := strings.TrimSpace(data.Content)
-	clientID := strings.TrimSpace(data.ClientMessageID)
 	if content == "" {
 		return &web.ValidationError{Errors: []web.FieldError{web.ValueError([]any{"body", "content"}, "content 不能为空", data.Content)}}
 	}
-	if clientID == "" {
-		return &web.ValidationError{Errors: []web.FieldError{web.ValueError([]any{"body", "client_message_id"}, "client_message_id 不能为空", data.ClientMessageID)}}
+	// 流式响应复用统一的 Idempotency-Key 请求头作为本轮消息幂等键（落库为 turn_id）。
+	clientID, err := web.RequireIdempotencyKey(c)
+	if err != nil {
+		return err
 	}
 	leaseCtx, release, err := agent.AcquireConversationLease(c.Std(), conversationID)
 	if err != nil {

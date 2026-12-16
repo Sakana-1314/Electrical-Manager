@@ -19,7 +19,9 @@ const (
 type PurchaseFilterOptions struct {
 	ActualDemandPersons  []string `json:"actual_demand_persons"`
 	PurchaseResponsibles []string `json:"purchase_responsibles"`
+	DemandDepartments    []string `json:"demand_departments"`
 	SubitemNos           []string `json:"subitem_nos"`
+	Urgencies            []string `json:"urgencies"`
 	Categories           []string `json:"categories"`
 }
 

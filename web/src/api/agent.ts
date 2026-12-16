@@ -23,20 +23,20 @@ export interface AgentConversationListQuery {
 
 /** 智能体管理端 REST 接口：工具能力、内置智能体、当前用户会话。 */
 export const agentApi = {
-  listTools: () => apiClient.get<AgentToolListRead>('/agent-tools').then((r) => r.data),
+  listTools: () => apiClient.get<AgentToolListRead>('/agent/tools').then((r) => r.data),
   updateTool: (name: string, payload: AgentToolUpdateRequest) =>
     apiClient
-      .patch<AgentToolUpdateRead>(`/agent-tools/${encodeURIComponent(name)}`, payload)
+      .patch<AgentToolUpdateRead>(`/agent/tools/${encodeURIComponent(name)}`, payload)
       .then((r) => r.data),
-  listAgents: () => apiClient.get<AgentListRead>('/agents').then((r) => r.data),
+  listAgents: () => apiClient.get<AgentListRead>('/agent/builtin-agents').then((r) => r.data),
   listConversations: (params: AgentConversationListQuery = {}) =>
-    apiClient.get<AgentConversationPage>('/agent-conversations', { params }).then((r) => r.data),
+    apiClient.get<AgentConversationPage>('/agent/conversations', { params }).then((r) => r.data),
   createConversation: (payload: AgentConversationCreate) =>
-    apiClient.post<AgentConversationRead>('/agent-conversations', payload).then((r) => r.data),
+    apiClient.post<AgentConversationRead>('/agent/conversations', payload).then((r) => r.data),
   getConversation: (id: number) =>
-    apiClient.get<AgentConversationDetail>(`/agent-conversations/${id}`).then((r) => r.data),
+    apiClient.get<AgentConversationDetail>(`/agent/conversations/${id}`).then((r) => r.data),
   deleteConversation: (id: number) =>
-    apiClient.delete<void>(`/agent-conversations/${id}`).then(() => undefined),
+    apiClient.delete<void>(`/agent/conversations/${id}`).then(() => undefined),
 }
 
 /** 流式事件：delta 文本增量 / tool 工具轨迹 / done 本轮结束 / error 生成失败。 */
@@ -143,7 +143,7 @@ function parseAgentStreamEvent(raw: SseEvent): AgentStreamEvent | null {
 
 function streamUrl(conversationId: number, projectId: number | string): string {
   const encodedProject = encodeURIComponent(String(projectId))
-  return `${activeBackendUrl()}/agent-conversations/${conversationId}/messages?project_id=${encodedProject}`
+  return `${activeBackendUrl()}/agent/conversations/${conversationId}/messages?project_id=${encodedProject}`
 }
 
 /**
@@ -158,6 +158,8 @@ export async function streamAgentMessage(
   options: StreamAgentMessageOptions,
 ): Promise<void> {
   const url = streamUrl(conversationId, options.projectId)
+  // 流式请求同样使用统一幂等协议：Idempotency-Key 作为本轮消息的 turn_id，刷新令牌重试时复用同一个键。
+  const idempotencyKey = crypto.randomUUID()
   const request = (token: string | null) =>
     fetch(url, {
       method: 'POST',
@@ -165,6 +167,7 @@ export async function streamAgentMessage(
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'Content-Type': 'application/json',
         Accept: 'text/event-stream',
+        'Idempotency-Key': idempotencyKey,
       },
       body: JSON.stringify(payload),
       signal: options.signal,
