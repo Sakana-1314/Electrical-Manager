@@ -27,20 +27,15 @@ func Register(r *web.Router) {
 	a.GET("/me", me, auth.CurrentUser)
 	a.GET("/me/api-token", myAPIToken, auth.CurrentUser)
 	a.PATCH("/me/password", changeMyPassword, auth.CurrentUser)
-	// 网页端小程序扫码登录：会话只存在内存，创建/轮询/取码均匿名。
+	// 网页端小程序扫码登录：会话存 Redis，创建/轮询/取码均匿名。
 	a.POST("/qr-sessions", createQrSession)
 	a.GET("/qr-sessions/{session_id}/code", qrSessionCode)
 	a.GET("/qr-sessions/{session_id}", pollQrSession)
 	// 油猴脚本「网页弹窗授权」：创建与轮询匿名（脚本在外部平台运行），确认需登录。
-	// 服务端内存会话中转：脚本轮询取走登录凭据，不依赖 window.opener（发起窗口被刷新/关闭也能送达）。
+	// 服务端 Redis 会话中转：脚本轮询取走登录凭据，不依赖 window.opener。
 	a.POST("/userscript-sessions", createUserScriptAuthSession)
 	a.GET("/userscript-sessions/{session_id}", pollUserScriptAuthSession)
 	a.POST("/userscript-sessions/{session_id}/confirm", confirmUserScriptAuthSession, auth.CurrentUser)
-	// 小程序「进入网页版」：新版本直接把本地 JWT 交给网页；这里保留一次性票据接口，
-	// 供未升级的小程序或未配置 APP_WEB_BASE_URL 的部署回退（只接受小程序令牌）。
-	a.POST("/web-open/tickets", createWebOpenTicket, auth.MiniProgramUser)
-	a.POST("/web-open/redeem", redeemWebOpenTicket)
-
 	registerTestHooks(r)
 
 	r.GET("/users", listUsers, auth.SystemAdmin)

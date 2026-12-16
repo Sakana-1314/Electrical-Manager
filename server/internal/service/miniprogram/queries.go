@@ -170,7 +170,7 @@ type PlanFilterOptions struct {
 }
 
 // ListPurchasePlanFilterOptions 对应 list_purchase_plan_filter_options：
-// 各维度去重升序，只统计在途计划，避免选项里出现已转记录的值。
+// 各维度去重升序，只统计在途计划。
 func ListPurchasePlanFilterOptions(s *db.Session) (PlanFilterOptions, error) {
 	out := PlanFilterOptions{}
 	columns := []struct {
@@ -306,9 +306,6 @@ func purchaseRecordItemReads(lines []*purchaserequest.Line) []schema.MiniProgram
 			r = &model.PurchaseRequest{}
 		}
 		vesselNo := l.VesselNo
-		if vesselNo == nil || pyStrip(*vesselNo) == "" {
-			vesselNo = r.VesselNo
-		}
 		out = append(out, schema.MiniProgramPurchaseRecordItemRead{
 			LineID: l.ID, MaterialName: l.MaterialNameSnapshot, ModelSpec: l.ModelSpecSnapshot,
 			PurchaseOrderNo: r.PurchaseOrderNo, TraceNo: l.TraceNo, Status: l.Status, UnitName: l.UnitNameSnapshot,

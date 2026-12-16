@@ -423,8 +423,8 @@ func TestInitSQLSeedsRequiredAccounts(t *testing.T) {
 			t.Errorf("init.sql 缺少种子账号 %s", username)
 		}
 	}
-	if !strings.Contains(sql, "gen_random_uuid()") {
-		t.Error("init.sql 应使用 gen_random_uuid() 生成接口令牌")
+	if strings.Contains(sql, "encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex')") {
+		t.Error("init.sql 种子账号不应预置接口令牌")
 	}
 	if strings.Contains(sql, "measurement_unit") {
 		t.Error("init.sql 不应再出现 measurement_unit")

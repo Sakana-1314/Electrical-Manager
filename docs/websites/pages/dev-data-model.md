@@ -523,7 +523,6 @@ erDiagram
 | `purchase_request` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_request` | `purchase_order_no` | VARCHAR(128) | 是 | NULL | 采购订单号 |
 | `purchase_request` | `contract_no` | VARCHAR(128) | 是 | NULL | 合同号 |
-| `purchase_request` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（兼容/兜底；明细行为空时使用） |
 | `purchase_request` | `consolidation_date` | DATE | 是 | NULL | 集港日期 |
 | `purchase_request` | `consolidation_port` | VARCHAR(128) | 是 | NULL | 集港港口 |
 | `purchase_request` | `sailing_date` | DATE | 是 | NULL | 开船日期 |
@@ -640,7 +639,7 @@ erDiagram
 | `purchase_request_line` | `usage` | VARCHAR(500) | 否 | 无 | 用途 |
 | `purchase_request_line` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_request_line` | `trace_no` | VARCHAR(128) | 是 | NULL | 追溯号 |
-| `purchase_request_line` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（物资级；平台按追溯号同步，为空时界面回落到申购单头） |
+| `purchase_request_line` | `vessel_no` | VARCHAR(128) | 是 | NULL | 船号（物资级；平台按追溯号同步） |
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |
@@ -894,7 +893,6 @@ sequenceDiagram
     U->>S: 再次打开配置页
     S->>DB: 读取密文列
     S->>U: 解密回显明文，无需重新生成
-    note over S,DB: 历史仅存哈希的接口令牌，在下次成功用于接口调用时自动加密回填
 ```
 
 ### 快照字段
@@ -950,7 +948,7 @@ flowchart LR
 | `work` | 工作管理员 | 6144（工作管理读写） | `sha256(gen_random_uuid())` |
 | `readonly` | 只读用户 | 10922（各功能只读，含二级库 Pro 查看） | `sha256(gen_random_uuid())` |
 
-七个接口令牌由 `gen_random_uuid()` 生成，经 `sha256(...)` 计算后写入 `api_token_hash`；`api_token_enc` 未在种子语句中赋值，取默认空串，首次用令牌通过认证后被加密回写（`server/internal/auth` 的 `FindUserByAPIToken`）。除 `project`、`organization`、`hazard_type` 与 `app_user` 四表外，其余 41 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
+种子账号不预置接口令牌（`api_token_hash` 与 `api_token_enc` 均为空串），需要 MCP / 接口调用时在用户管理或用户设置中生成；生成时同时写入哈希与 Fernet 密文。除 `project`、`organization`、`hazard_type` 与 `app_user` 四表外，其余 41 张表当前不含种子数据（含责任单位字典表），由运行期接口或导入任务写入。
 
 约束名直接写在 `init.sql` 里，按统一前缀命名，Go 代码不生成 DDL：
 

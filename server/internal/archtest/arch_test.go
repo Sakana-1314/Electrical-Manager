@@ -74,7 +74,7 @@ var tableOwner = map[string]string{
 var packageModule = map[string]string{
 	"project": "platform", "dictionary": "platform", "appsettings": "platform",
 	"memo": "platform", "qrlogin": "platform", "userscriptauth": "platform",
-	"webopen": "platform", "common": "platform", "webhook": "platform", "share": "platform",
+	"common": "platform", "webhook": "platform", "share": "platform",
 	"thirdparty": "platform", "pushchannel": "platform", "organization": "platform",
 	"agent": "agent",
 	"file":  "files", "attachment": "files",

@@ -101,28 +101,24 @@ web/src/
 | 路径 | name | 组件文件 | 鉴权 | 职责 |
 | --- | --- | --- | --- | --- |
 | `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：默认「小程序扫码」页签（小程序码 + 轮询），另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
-| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：优先直接读取 `?token=`（小程序登录响应下发的统一访问令牌，即 management_access），写入本地会话并调 `/auth/me` 补齐用户后跳落地路由；兼容旧链路的 `?ticket=`（`/auth/web-open/redeem`，2 分钟、只能兑换一次）。令牌读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
+| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：读取 `?token=`（小程序登录响应下发的统一访问令牌，即 management_access），写入本地会话并调 `/auth/me` 补齐用户后跳落地路由；令牌读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
 | `/agent-tools` | `agent-tools` | `views/agent/ToolCapabilitiesView.vue`（`keepAlive`，`meta.parent: 智能体`） | 需登录 | 工具能力目录：搜索 + 按模块分组的工具卡片（名称 / 标题 / 说明 / 只读可写 / 破坏性 / 启用状态 / 权限 / 当前账号是否有权限 / 是否需要申购项目）；系统管理员可按工具启停（乐观锁版本号，失败回滚并提示），非管理员只读查看 |
 | `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`，`meta.parent: 智能体`） | 需登录 | 内置智能体：左侧智能体与当前用户会话列表（新建 / 删除、`?conversation=` 深链回填当前会话）+ 右侧对话区（首期「申购助手」）；支持建议提问、流式回答与 Markdown 渲染、工具调用进度与耗时 / 失败状态、停止生成、失败 / 中断消息标记；顶部显示当前申购项目与可用工具数，模型未配置或智能体不可用时显示提示；对话使用当前申购项目上下文并持久化历史 |
 | `/warehouse/materials` | `stock-materials` | `views/warehouse/StockMaterialsView.vue` | 需登录 | 物资档案列表；行点击/编辑/新建都打开 `StockMaterialFormModal`（详情、档案与安全库存策略、出库小程序码、删除） |
-| `/warehouse/materials/:id` | — | 无组件，`redirect` 到 `stock-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该物资的详情弹窗 |
 | `/warehouse/inbound` | `inbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'INBOUND' }`） | `warehouse:write` | 入库登记（行编辑与校验） |
 | `/warehouse/outbound` | `outbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'OUTBOUND' }`） | `warehouse:write` | 出库登记（行编辑与校验） |
 | `/warehouse/stock` | `stock` | `views/warehouse/StockView.vue` | 需登录 | 库存查询（余额/低库存），低库存只做仓库自身预警 |
 | `/warehouse/hua-xing-stock` | `hua-xing-stock` | `views/warehouse/HuaXingStockView.vue` | 需登录 | 华星总库存查询 + Excel 导入（`useImportJob`/`useImportConfirm`）；筛选/分页写 URL；不读取申购记录 |
 | `/warehouse/lite` | `warehouse-lite` | `views/warehouse/SecondaryWarehouseLiteView.vue` | `lite:read` | 二级库 Lite：Excel 导入 + 只读查询（独立权限位，与二级库 Pro 并存） |
 | `/warehouse/operations` | `operations` | `views/warehouse/OperationsView.vue` | 需登录 | 流水列表；行点击/流水号/「详情」都打开 `OperationDetailModal`（单据信息、物资明细、修改、反向冲销） |
-| `/warehouse/operations/:id` | — | 无组件，`redirect` 到 `operations` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该流水的详情弹窗 |
 | `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/排序/批量更新/批量转记录/导出、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条转入成功后跳记录列表并打开新记录的详情弹窗 |
-| `/procurement/materials/:id` | — | 无组件，`redirect` 到 `purchase-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该计划的详情弹窗 |
 | `/procurement/purchase-plan-templates` | `purchase-plan-templates` | `views/procurement/PurchasePlanTemplatesView.vue`（`keepAlive`） | 需登录 | 模板列表/编辑/生成申购计划 |
 | `/procurement/uncoded-materials` | `uncoded-materials` | `views/procurement/UncodedMaterialsView.vue` | 需登录 | 未编码物资（`coded: false`）批量编码与导出 |
 | `/procurement/material-code-library` | `material-code-library` | `views/procurement/MaterialCodeLibraryView.vue` | 需登录 | 编码库列表 + Excel 导入 |
 | `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」成功后跳计划列表并打开重建计划的详情弹窗 |
-| `/procurement/records/:id` | — | 无组件，`redirect` 到 `purchase-records` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该记录的详情弹窗 |
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
 | `/hazard-units` | `hazard-units` | `views/hazard/HazardUnitsView.vue` | 需登录 | 责任单位：单位与责任人一一对应、行内启停 |
@@ -142,6 +138,10 @@ web/src/
 | `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
 | `/admin/about` | `about` | `views/settings/AboutView.vue` | `system:admin`（父路由） | 版本信息与构建时间（`versionApi.get()`） |
 | `/admin/share-links` | `share-links` | `views/settings/ShareLinksView.vue` | `system:admin`（父路由） | 分享链接列表/改列/改期/撤回 |
+| `/warehouse/materials/:id` | — | 无组件，`redirect` 到 `stock-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该物资的详情弹窗 |
+| `/warehouse/operations/:id` | — | 无组件，`redirect` 到 `operations` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该流水的详情弹窗 |
+| `/procurement/materials/:id` | — | 无组件，`redirect` 到 `purchase-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该计划的详情弹窗 |
+| `/procurement/records/:id` | — | 无组件，`redirect` 到 `purchase-records` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该记录的详情弹窗 |
 | `/settings/users` | — | 无组件，`redirect` 到 `users` | — | 旧用户管理链接兼容 |
 | `/settings/third-party-accounts` | — | 无组件，`redirect` 到 `third-party-accounts` | — | 旧三方账号链接兼容 |
 | `/settings/projects` | — | 无组件，`redirect` 到 `projects` | — | 旧项目管理链接兼容 |
@@ -193,7 +193,7 @@ web/src/
   实例上的 `baseURL` 只是初始值，每条请求由请求拦截器按当前选中的线路覆盖，换线路无需重建实例。
 | 导出 | 来源 | 缺省行为 |
 | --- | --- | --- |
-| `apiBaseUrls` | `VITE_API_BASE_URLS` / `VITE_API_BASE_URL` | 逗号分隔的多条线路；未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
+| `apiBaseUrls` | `VITE_API_BASE_URLS` | 逗号分隔的线路列表；未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
 | `buildTime` | 构建期注入的 `__BUILD_TIME__` | — |
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
@@ -227,7 +227,7 @@ web/src/
 
 #### 双后端线路（`web/src/api/backend.ts`）
 
-`VITE_API_BASE_URLS` 用英文逗号配置多条后端地址（旧的 `VITE_API_BASE_URL` 仍兼容单地址）。行为：
+`VITE_API_BASE_URLS` 用英文逗号配置一条或多条后端地址（缺省 `/api/v1`）。行为：
 
 | 项 | 规则 |
 | --- | --- |
@@ -368,7 +368,7 @@ web/src/
 | `markdown.ts` | 助手消息的安全 Markdown 渲染：`renderMarkdown(source)` 用 `markdown-it`（`html: false`、`breaks`、`linkify`）解析 token 后直接生成 Vue VNode，不使用 `v-html`；文本由 Vue 转义，链接统一新窗口打开并带 `rel="noopener noreferrer"`，图片懒加载且不带 referrer |
 | `navigation.ts` | 后台侧栏主 tab 可见性纯逻辑：`NAV_FEATURES`（11 个主 tab 的 key / 标签 / 代表路由，数组顺序即侧栏顺序；工作台 / 备忘录 / 智能体不设权限门禁；二级库 Pro 与二级库 Lite 是两个独立一级项；系统管理不参与）、`visibleNavFeatureKeys(can)`、`resolveLandingRouteName(can)`（落地页推导） |
 | `mobileCards.ts` | 移动端表格折叠逻辑：`buildMobileCards(columns, rows, rowKey?)` 把列定义与行数据折成「标题 + 字段 + 操作」卡片（选择列 / 展开列 / 无标题列跳过，空值显示 `—`，标题含「操作」的列进底部操作区） |
-| `userscriptHandoff.ts` | 油猴脚本的「弹窗登录 → 授权 → 回传登录态」协议，两条通道：**会话通道（主）** `sessionHandoffRequest(query)` 从 `?userscript=1&session=<UUID>` 读出会话，授权时网页只调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户、由脚本轮询取令牌，**不依赖 `window.opener`**（发起窗口被刷新/回收也能送达）；**postMessage 通道（快速，兼容旧脚本）** `handoffRequest(query)` 要求 `window.opener` + nonce，`deliverSession(request, session, apiBase)` 按 targetOrigin 回传令牌与权限。`hasHandoffIntent(query)` 只校验参数形态（白名单纯 origin + 合法 nonce 或会话 id），供路由守卫放行——已登录用户打开授权弹窗时不能被送去落地页 |
+| `userscriptHandoff.ts` | 油猴脚本的「弹窗登录 → 授权 → 取令牌」协议：`sessionHandoffRequest(query)` 从 `?userscript=1&origin=…&session=<UUID>` 读出授权会话，授权时网页只调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户、由脚本轮询取令牌，不依赖 `window.opener`；`hasHandoffIntent(query)` 校验白名单纯 origin 与合法会话 id，供路由守卫放行——已登录用户打开授权弹窗时不能被送去落地页 |
 | `tableRowNavigation.ts` | `createTableRowClickGuard()`：区分行点击与行内按钮/选择交互，避免误跳转 |
 | `organization.ts` | 组织架构纯逻辑：`ORGANIZATION_MAX_LEVEL`（3 层）、`buildOrganizationTree`（扁平组织 → 横向树，按 sort_order / id 排序）、`buildOrganizationOptions`（组织树选择项，默认组织带「默认」后缀）、`organizationNameOf` |
 | `tableText.ts` | `renderTwoLineText(primary, secondary)`：表格单元格两行文本渲染；`renderMaterialCode(value)`：物料编码列等宽展示 |
@@ -388,21 +388,21 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（工具能力 / 内置智能体，不设权限门禁）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，只在申购域路由与内置智能体页显示，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（工具能力 / 内置智能体，不设权限门禁）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，只在申购域路由与内置智能体页显示，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
 
 ### 联调与 Mock
 前端不再内置模拟数据：`npm run dev` 默认打 `/api/v1`，由 Vite 代理（`VITE_API_PROXY`，缺省
-`http://localhost:8000`）转发到本地后端。要连 Mock 服务，把 `VITE_API_BASE_URL` 直接指向
+`http://localhost:8000`）转发到本地后端。要连 Mock 服务，把 `VITE_API_BASE_URLS` 直接指向
 [Apifox Mock 环境](/api)（演示站的构建参数见 `web/.env.demo`），请求不再经过代理。
 
 | 场景 | 配置 | 说明 |
 | --- | --- | --- |
 | 本地后端 | 不配（缺省）或 `VITE_API_PROXY=http://localhost:8000` | 走 Vite 同源代理 |
-| Apifox Mock | `VITE_API_BASE_URL=https://m1.apifoxmock.com/m1/•••/api/v1` | 直连 Mock，读写都作用于 Mock |
-| 线上后端 | `VITE_API_BASE_URL=https://api.example.com` | 只填域名时自动补 `/api/v1` |
+| Apifox Mock | `VITE_API_BASE_URLS=https://m1.apifoxmock.com/m1/•••/api/v1` | 直连 Mock，读写都作用于 Mock |
+| 线上后端 | `VITE_API_BASE_URLS=https://api.example.com` | 只填域名时自动补 `/api/v1` |
 
 Mock 数据由 `docs/openapi.yaml` 的响应示例（`responses.*.content.application/json.example`，
 由 `server/scripts/openapi_examples.py` 生成）决定，后端不参与；没有响应示例的接口会降级到
@@ -416,7 +416,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 | 全局常量 | `define: { __BUILD_TIME__: JSON.stringify(new Date().toISOString()) }` |
 | 构建产物 | `build.assetsDir: 'yangrucheng-assets'`（静态资源目录名，与 `web/edgeone.json` 的缓存规则对应） |
 | dev server | `server.port: 5173` |
-| 代理 | `npm run dev` 始终启用 `{ '/api': env.VITE_API_PROXY \|\| 'http://localhost:8000' }`；`VITE_API_BASE_URL` 填完整地址时不经过代理 |
+| 代理 | `npm run dev` 始终启用 `{ '/api': env.VITE_API_PROXY \|\| 'http://localhost:8000' }`；`VITE_API_BASE_URLS` 填完整地址时不经过代理 |
 
 | 文件 | 说明 |
 | --- | --- |
@@ -431,8 +431,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 
 | 变量 | 说明 |
 | --- | --- |
-| `VITE_API_BASE_URLS` | 多后端线路，英文逗号分隔；配置后优先于 `VITE_API_BASE_URL`，启动时探测选延迟最低的一条 |
-| `VITE_API_BASE_URL` | 单后端地址（兼容旧配置），缺省 `/api/v1`；只填域名时自动补 `/api/v1` |
+| `VITE_API_BASE_URLS` | 后端线路，英文逗号分隔，缺省 `/api/v1`；只填域名时自动补 `/api/v1`；配置多条时启动时探测选延迟最低的一条 |
 | `VITE_API_PROXY` | **仅供 `npm run dev` 的 Vite 代理目标**，生产构建不读取 |
 | `VITE_BASE_PATH` | 子路径部署前缀（如 `/Electrical-Manager/demo/`），写进 Vite `base`；缺省 `/` 与既有部署一致（演示构建见 `web/.env.demo`） |
 这些值在**构建阶段**被写入静态产物，部署后改环境变量无效，需重新构建（详见 [前后端分离部署](/guide#前后端分离部署)）。
@@ -440,7 +439,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 | 项 | 内容 |
 | --- | --- |
 | 构建变量与跨域/CDN | 见 [前后端分离部署](/guide#前后端分离部署) |
-| `web/Dockerfile` | 两阶段：`node:22-alpine` 执行 `npm ci` + `npm run build`（`ARG VITE_API_BASE_URL=/api/v1` 经 `ENV` 注入），再用 `nginx:1.27-alpine` 托管 `/app/dist`；`EXPOSE 80`，健康检查 `wget -q --spider http://127.0.0.1/` |
+| `web/Dockerfile` | 两阶段：`node:22-alpine` 执行 `npm ci` + `npm run build`（`ARG VITE_API_BASE_URLS` 经 `ENV` 注入），再用 `nginx:1.27-alpine` 托管 `/app/dist`；`EXPOSE 80`，健康检查 `wget -q --spider http://127.0.0.1/` |
 | `web/nginx.conf` | `location /api/` 反代到 `http://backend:8000`（带 `X-Real-IP`/`X-Forwarded-*`，`proxy_read_timeout 60s`）；`location /` 用 `try_files $uri $uri/ /index.html` 支持 history 路由；静态资源（js/css/图片/字体）7 天 `immutable` 缓存；`client_max_body_size 50m` |
 | `web/edgeone.json` | 静态托管的输出目录 `dist` 与 `/yangrucheng-assets/*`、`*.png`、`*.jpg` 的 14 天缓存头 |
 
@@ -488,7 +487,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
-| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
+| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **agent**（工具能力 / 内置智能体） | agent（`server/internal/service/agent`：工具能力注册表、内置智能体、LLM 运行时） | `agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
@@ -539,7 +538,7 @@ server/
 ├── internal/service/   # 37 个业务包：agent、appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
 │                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、memo、
 │                       #   miniprogram、organization、plantemplate、price、project、purchaserequest、pushchannel、
-│                       #   qrlogin、recordsync、repair、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
+│                       #   qrlogin、recordsync、repair、replenishment、share、thirdparty、userscriptauth、webhook、work
 ├── internal/events/    # 领域事件 outbox：Publish、dispatcher、事件目录与失败退避
 ├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体、HStream 流式响应
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
@@ -662,7 +661,7 @@ sequenceDiagram
 | 图片上传 | `auth.FileWriter`（任一业务写权限位） | 图片上传与上传前查重 |
 | `auth.MiniProgramUser` | 依赖 | 小程序用户；同时落定项目上下文（带 `?project_id=` 按项目校验，缺省用默认项目） |
 | `auth.MiniProgramRegistration` | 依赖 | 校验注册凭证，`auth.Registration(c)` 返回 `(app_id, openid)`，供注册 / 绑定（绑定页读取组织列表与提交个人信息）用 |
-| `auth.RequireProject` | 依赖 | 校验 `?project_id=` 并设为本请求会话的项目上下文（旧 `X-Project-Id` 头仅兼容兜底，见「项目隔离与数据库」） |
+| `auth.RequireProject` | 依赖 | 校验 `?project_id=` 并设为本请求会话的项目上下文（项目只由查询参数传递，见「项目隔离与数据库」） |
 | `auth.SystemScope` | 依赖 | 把整个请求切到系统（跨项目）上下文，用于全局附件池接口 |
 | `c.DB` | `*db.Session` | 请求级会话，由 `web.H` 创建 |
 | `p.IfMatch()` | 参数读取 | 从 `If-Match` 头读乐观锁版本 |
@@ -672,15 +671,15 @@ sequenceDiagram
 | --- | --- |
 | 取用顺序 | `auth.AuthenticateManagementUser` 依次尝试 `X-API-Token` → Bearer 值（长度 ≤ 36 时先按接口令牌试）→ 按 JWT 解析 |
 | 查找 | 令牌为 36 位；`auth.FindUserByAPIToken` 先用长度 ≠ 36 快速排除，再按 SHA-256 命中 `app_user.api_token_hash` |
-| 懒迁移回写 | 命中且 `app_user.api_token_enc` 为空时，用该明文令牌 `security.EncryptSecret()` 回写密文（随请求事务提交），使管理界面之后可解密回显（`api_token_hash` 认证 + `api_token_enc` 可逆回显双列） |
-| MCP 入口 | MCP 认证同样走 `auth.FindUserByAPIToken`，取令牌顺序 `?token=` → `X-API-Token` → `Authorization: Bearer`，并立即提交懒迁移结果 |
+| 双列存储 | 生成令牌时同时写入 `api_token_hash`（SHA-256 认证查找）与 `api_token_enc`（Fernet 密文，管理界面解密回显） |
+| MCP 入口 | MCP 认证同样走 `auth.FindUserByAPIToken`，取令牌顺序 `?token=` → `X-API-Token` → `Authorization: Bearer` |
 
 #### JWT `token_type` 取值（`server/internal/security` 生成，`server/internal/auth` / `api/system` 校验）
 签名算法取 `APP_JWT_ALGORITHM`（默认 `HS256`），校验时只接受该算法。
 
 | `token_type` | 生成函数 | 有效期 | 校验点 |
 | --- | --- | --- | --- |
-| `management_access` | `security.CreateAccessToken`（网页端与小程序共用） | `APP_ACCESS_TOKEN_MINUTES`（默认 30 分钟） | `auth.AuthenticateManagementUser` 与 `auth.MiniProgramUser`，同时兼容历史值 `management` 与缺失 |
+| `management_access` | `security.CreateAccessToken`（网页端与小程序共用） | `APP_ACCESS_TOKEN_MINUTES`（默认 30 分钟） | `auth.AuthenticateManagementUser` 与 `auth.MiniProgramUser`，缺失或不等于 `management_access` 一律 `INVALID_TOKEN` |
 | `management_refresh` | `security.CreateRefreshToken` | `APP_REFRESH_TOKEN_DAYS`（默认 7 天），带 `version` 与 `jti` 声明 | `api/system` 续期接口 |
 | `mini_program_registration` | `security.CreateMiniProgramRegistrationToken` | 固定 10 分钟，带 `app_id` 声明 | `auth.MiniProgramRegistration` |
 访问令牌、续期令牌与注册令牌互不通用；注册令牌只能用于绑定/注册接口（`token_type` 不匹配即 `INVALID_TOKEN`）。小程序接口与管理端接口共用同一枚访问令牌，权限只看用户权限位。密码哈希为 argon2id（PHC 字符串，`t=3, m=65536, p=4`），同时能校验 argon2i 格式。
@@ -838,7 +837,7 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 
 | 机制 | 实现 |
 | --- | --- |
-| 项目上下文 | `auth.RequireProject` 读取业务查询参数 `?project_id=`（缺省 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上。旧客户端的 `X-Project-Id` 头仅兼容兜底 |
+| 项目上下文 | `auth.RequireProject` 读取业务查询参数 `?project_id=`（缺省 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上 |
 | 读写过滤 | 申购域表的每条 SQL 都显式写 `project_id = ?`，项目 id 取 `s.ProjectID()`；列表查询用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件；INSERT 写入当前项目 id |
 | fail-closed | 申购服务调用 `s.ProjectID()` 时未设定项目返回 400 `PROJECT_REQUIRED`，不会静默变成「看到全部项目」 |
 | 全局数据 | 仓库 / 隐患 / 台账 / 工作服务不再读取项目上下文，SQL 不带 `project_id`，也不挂 `auth.RequireProject` |
@@ -905,7 +904,6 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | --- | --- | --- | --- |
 | 扫码登录会话 / 小程序码 | `qr:sess:<id>` / `qr:code:<id>` | 5 分钟 | 创建/轮询/确认返回 503 `CACHE_UNAVAILABLE` |
 | 油猴授权会话 | `userscript:sess:<id>` | 5 分钟 | 同上 |
-| 网页直传票据 | `webopen:ticket:<id>` | 2 分钟 | 同上 |
 | 登录失败计数 / 锁定 | `login:fail:<ip>` / `login:lock:<ip>` | 锁定分钟数 | fail-open（不锁定、不计数） |
 | 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |
 | 物资小程序码 | `wechat:code:<hash>` | 7 天 | fail-open（直接调微信） |
@@ -920,7 +918,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 ### 写接口幂等（`server/internal/idempotency` + `server/internal/web`）
 
-`web.H` 在依赖执行后、处理函数前检查幂等（项目 / 用户 / 请求体此时已确定）：写方法带 `Idempotency-Key`（缺省回退 `X-Request-ID`）时，用 Redis 键 `idem:<project>:<user>:<method>:<path>:<hash(key)>` 占位；事务提交成功后把状态码 / `Content-Type` / 响应体写回（60 分钟），失败或回滚则删除占位。
+`web.H` 在依赖执行后、处理函数前检查幂等（项目 / 用户 / 请求体此时已确定）：写方法带 `Idempotency-Key` 时，用 Redis 键 `idem:<project>:<user>:<method>:<path>:<hash(key)>` 占位；事务提交成功后把状态码 / `Content-Type` / 响应体写回（60 分钟），失败或回滚则删除占位。
 
 | 状态 | 行为 |
 | --- | --- |
@@ -936,7 +934,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 #### 热点只读缓存（`server/internal/cache`）
 
-按「作用域 + 版本号」缓存 JSON：数据键 `cache:v<version>:<scope>`（TTL 5 分钟 + 0~20% 抖动），版本键 `cache:ver:<versionScope>` 长期存在；写操作提交后、写响应前 `BumpAfterCommit` 递增版本（Redis 慢时最多等 1 秒），旧键自然过期，保证「写完立刻读」不读到旧值。失效调用统一下沉在 service 写入口，覆盖网页、小程序与智能体 / MCP 所有入口；同一组筛选项的不同参数变体共用一个版本作用域，一次写入即可全部失效。
+按「作用域 + 版本号」缓存 JSON：数据键 `cache:v<version>:<scope>`（TTL 5 分钟 + 0~20% 抖动），版本键 `cache:ver:<versionScope>` 长期存在；写操作提交后、写响应前 `BumpAfterCommit` 递增版本（Redis 慢时最多等 1 秒），旧键自然过期，保证「写完立刻读」不读到旧值。同一组筛选项的不同参数变体共用一个版本作用域，一次写入即可全部失效。
 
 | 缓存项 | 作用域（含项目） | 失效时机 |
 | --- | --- | --- |
@@ -1022,7 +1020,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `LogDir` | `APP_LOG_DIR` | `string` | `<server>/data/logs` | 日志目录 |
 | `LogBackupCount` | `APP_LOG_BACKUP_COUNT` | `int` | `90` | `≥1`，保留的历史日志文件数 |
 | `MaxImageBytes` | `APP_MAX_IMAGE_BYTES` | `int64` | `10 * 1024 * 1024` | 图片上传上限 |
-| `WebBaseURL` | `APP_WEB_BASE_URL` | `string` | 空 | 网页端站点地址（去掉末尾 `/`）；作为小程序登录响应的 `web_base_url` 返回，供「进入网页版」直接拼 `/web-open?token=…`。为空时小程序回退到一次性票据 |
+| `WebBaseURL` | `APP_WEB_BASE_URL` | `string` | 空 | 网页端站点地址（去掉末尾 `/`）；作为小程序登录响应的 `web_base_url` 返回，供「进入网页版」直接拼 `/web-open?token=…`；为空时小程序无法进入网页版并提示失败 |
 | `CORSOrigins` | `APP_CORS_ORIGINS` | `[]string` | 空 | 逗号分隔字符串（如 `https://a.example.com,.example.com`），空表示不限制 |
 | `CORSAllowCredentials` | `APP_CORS_ALLOW_CREDENTIALS` | `bool` | `true` | 是否回 `Access-Control-Allow-Credentials`；接受 `1/0`、`true/false`、`yes/no`、`on/off` 等写法 |
 | `CORSMaxAge` | `APP_CORS_MAX_AGE` | `int` | `86400` | `≥0`，预检缓存秒数 |
@@ -1044,7 +1042,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_REDIS_KEY_PREFIX` | 默认 `em:`；多环境共用一个 Redis 时必须区分 |
 | `APP_JWT_SECRET` | `replace-with-at-least-32-random-characters` |
 | `APP_ACCESS_TOKEN_MINUTES` / `APP_REFRESH_TOKEN_DAYS` | `30` / `7` |
-| `APP_WEB_BASE_URL` | 网页端站点地址，如 `https://electrical.example.com`；小程序「进入网页版」直接拼 `/web-open?token=…`，留空则回退一次性票据 |
+| `APP_WEB_BASE_URL` | 网页端站点地址，如 `https://electrical.example.com`；小程序「进入网页版」直接拼 `/web-open?token=…` |
 | `APP_CORS_ALLOW_CREDENTIALS` / `APP_CORS_MAX_AGE` | `true` / `86400` |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 多个小程序按相同顺序逗号分隔 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | `trial` / `release`，默认 `release` |
@@ -1137,7 +1135,7 @@ flowchart LR
 | 项 | 内容 |
 | --- | --- |
 | 职责与传输 | `api/mcp` 只负责 Streamable HTTP 传输、接口令牌认证与项目解析；`tools/list` / `tools/call` 直接使用 `service/agent` 的工具能力注册表（不再维护 OpenAPI 操作目录、字段中文名或通用接口调用层）。传输为**无状态 JSON** 模式：只接受 `POST`（`GET` / `DELETE` 返回 405，不提供 SSE 流与会话），`Content-Type` 必须是 `application/json`，`Accept` 需含 `application/json` 或 `*/*`；响应为 JSON，支持 JSON-RPC 批量请求，纯通知返回 202；请求体上限 16 MB；协议版本 `2024-11-05` / `2025-03-26` / `2025-06-18` / `2025-11-25`；`serverInfo.name` 为 `spare-parts-management`、version `2.0.0`。 |
-| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户并提交令牌懒迁移密文；无效时返回 `401` + `{"code":"INVALID_TOKEN", ...}`。 |
+| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户；无效时返回 `401` + `{"code":"INVALID_TOKEN", ...}`。 |
 | 项目上下文 | 链接上的 `?project_id=` 优先（须为存在且启用的项目），缺省或无效时回退默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 返回当前用户、项目名称与项目来源。 |
 | 工具（申购读） | `purchase_get_workbench`、`purchase_search_plans`（`bucket` 业务阶段）、`purchase_get_plan`、`purchase_lookup_material_code`、`purchase_search_records`、`purchase_get_record`、`purchase_search_templates`；要求 `purchase:read`。 |
 | 工具（申购写） | `purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`（支持 `dry_run` 预检）、`purchase_update_record`；要求 `purchase:write`；修改类工具用参数里的 `version` 做乐观锁。 |
@@ -1259,7 +1257,7 @@ flowchart LR
 | 列表来源 | `GET /mini-program/projects`（统一访问令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
 | 存储 | storage 键 `currentProjectId`，不落库；本机切换不影响网页端 |
 | 查询参数 | `utils/request.js` 在请求与图片上传时都带上 `?project_id=`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
-| 默认兜底 | 不带项目参数时服务端用默认项目，因此未升级的旧客户端照常可用 |
+| 默认兜底 | 不带项目参数时服务端使用默认项目 |
 | 切换入口 | 首页「个人信息」弹窗的「当前项目」行打开 `t-picker` + `t-picker-item`（选项按组件的 `label` / `value` 契约传入，`popup-props` 抬高层级以盖住弹窗），取消 / 确认文案来自 `utils/i18n.js`；确认后整页重启回首页 |
 | 失效恢复 | 服务端返回 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时，小程序清掉已存项目、重新解析默认项目并重试一次 |
 

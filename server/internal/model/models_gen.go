@@ -422,7 +422,6 @@ type PurchaseRequest struct {
 	ID                int64       `db:"id" json:"id"`
 	PurchaseOrderNo   *string     `db:"purchase_order_no" json:"purchase_order_no"`
 	ContractNo        *string     `db:"contract_no" json:"contract_no"`
-	VesselNo          *string     `db:"vessel_no" json:"vessel_no"`
 	ConsolidationDate *jtype.Date `db:"consolidation_date" json:"consolidation_date"`
 	ConsolidationPort *string     `db:"consolidation_port" json:"consolidation_port"`
 	SailingDate       *jtype.Date `db:"sailing_date" json:"sailing_date"`
@@ -435,7 +434,7 @@ type PurchaseRequest struct {
 }
 
 const TablePurchaseRequest = "purchase_request"
-const ColsPurchaseRequest = `"id", "purchase_order_no", "contract_no", "vessel_no", "consolidation_date", "consolidation_port", "sailing_date", "remark", "purchase_date", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseRequest = `"id", "purchase_order_no", "contract_no", "consolidation_date", "consolidation_port", "sailing_date", "remark", "purchase_date", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseRequestLine ↔ 表 `purchase_request_line`（项目域）。
 type PurchaseRequestLine struct {

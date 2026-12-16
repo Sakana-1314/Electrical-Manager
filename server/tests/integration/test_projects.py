@@ -6,6 +6,7 @@ from httpx import AsyncClient
 from tests.conftest import (
     DEFAULT_PROJECT_ID,
     SECOND_PROJECT_ID,
+    api_client,
     auth_headers,
     project_session,
 )
@@ -17,7 +18,8 @@ go_wechat = _go_wechat_fixture  # 微信接口桩（pytest fixture）
 
 
 def _headers(user_headers: dict[str, str], project_id: int) -> dict[str, str]:
-    return {**user_headers, "X-Project-Id": str(project_id)}
+    # 测试客户端钩子会把这个测试头改写成 ?project_id=。
+    return {**user_headers, "X-Test-Project-Id": str(project_id)}
 
 
 def _plan_payload(name: str) -> dict[str, object]:
@@ -152,26 +154,29 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
     assert removed_empty.status_code == 204, removed_empty.text
 
 
-async def test_business_request_requires_project_header(client: AsyncClient) -> None:
+async def test_business_request_requires_project_query(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    # 申购接口必须带项目头；仓库等全局接口不再要求项目。
-    client.headers.pop("X-Project-Id", None)
-    try:
-        response = await client.get("/api/v1/purchase-materials", headers=admin)
-        global_ok = await client.get("/api/v1/stock-materials", headers=admin)
-    finally:
-        client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
+    # 不带 ?project_id= 时申购接口报 PROJECT_REQUIRED；仓库等全局接口不要求项目。
+    async with api_client() as bare:
+        response = await bare.get("/api/v1/purchase-materials", headers=admin)
+        global_ok = await bare.get("/api/v1/stock-materials", headers=admin)
+        legacy_header = await bare.get(
+            "/api/v1/purchase-materials",
+            headers={**admin, "X-Project-Id": str(DEFAULT_PROJECT_ID)},
+        )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "PROJECT_REQUIRED"
     assert global_ok.status_code == 200, global_ok.text
+    assert legacy_header.status_code == 400, legacy_header.text
+    assert legacy_header.json()["code"] == "PROJECT_REQUIRED"
 
     unknown = await client.get("/api/v1/purchase-materials", headers=_headers(admin, 999))
     assert unknown.status_code == 400, unknown.text
     assert unknown.json()["code"] == "PROJECT_NOT_FOUND"
 
 
-async def test_project_query_parameter_takes_precedence(client: AsyncClient) -> None:
-    """项目是业务查询字段：?project_id= 优先于旧的 X-Project-Id 头。"""
+async def test_project_query_parameter_selects_project(client: AsyncClient) -> None:
+    """项目只由业务查询字段 ?project_id= 决定，不再读取 X-Project-Id 头。"""
     admin = await auth_headers(client, "admin")
     created = await client.post(
         "/api/v1/purchase-materials",
@@ -180,7 +185,6 @@ async def test_project_query_parameter_takes_precedence(client: AsyncClient) -> 
     )
     assert created.status_code == 201, created.text
 
-    # 客户端默认头还是项目 1；显式查询参数切到项目 2，应只看到项目 2 的计划。
     listing = await client.get(
         "/api/v1/purchase-materials", headers=admin, params={"project_id": SECOND_PROJECT_ID}
     )
@@ -275,22 +279,18 @@ async def test_share_link_reads_its_own_project_anonymously(client: AsyncClient)
     assert share.status_code == 201, share.text
     token = share.json()["token"]
 
-    # 匿名读取：摘掉客户端的默认项目头（真实分享页不会带）。
-    client.headers.pop("X-Project-Id", None)
-    try:
-        view = await client.get(f"/api/v1/shares/{token}")
-    finally:
-        client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
+    # 匿名读取分享。
+    view = await client.get(f"/api/v1/shares/{token}")
     assert view.status_code == 200, view.text
     payload = view.json()
     assert payload["item_count"] == 1
     assert [item["name"] for item in payload["items"]] == ["二期分享物资"]
 
 
-async def test_mini_program_follows_project_header(
+async def test_mini_program_follows_project_query(
     client: AsyncClient, go_wechat: StartWechat
 ) -> None:
-    """小程序不带项目头时落默认项目，带头时按头读写该项目的数据。"""
+    """小程序不带项目参数时落默认项目，带参数时按该项目读写数据。"""
     async def fake_exchange(code: str, app_id: str | None = None) -> tuple[str, str]:
         return app_id or "wx-test-primary", f"openid-{code}"
 
@@ -334,16 +334,12 @@ async def test_mini_program_follows_project_header(
         )
         assert created.status_code == 201, created.text
 
-    # 不带项目头（旧客户端）：落默认项目，只看到默认项目的计划。
-    client.headers.pop("X-Project-Id", None)
-    try:
-        default_view = await client.get("/api/v1/mini-program/purchase-plans", headers=mini_headers)
-    finally:
-        client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
+    # 不带 ?project_id=：小程序落默认项目，只看到默认项目的计划。
+    default_view = await client.get("/api/v1/mini-program/purchase-plans", headers=mini_headers)
     assert default_view.status_code == 200, default_view.text
     assert [item["name"] for item in default_view.json()["items"]] == ["默认项目计划"]
 
-    # 带第二个项目头：切换后只看得到该项目的计划。
+    # 带第二个项目的查询参数：切换后只看得到该项目的计划。
     switched = await client.get(
         "/api/v1/mini-program/purchase-plans", headers=_headers(mini_headers, SECOND_PROJECT_ID)
     )

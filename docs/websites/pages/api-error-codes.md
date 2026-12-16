@@ -9,7 +9,6 @@
 | `INVALID_CREDENTIALS` | 401 | 用户名或密码错误 | `api/system` |
 | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | 登录失败次数过多，请稍后再试 | `api/system` |
 | `INVALID_REFRESH_TOKEN` | 401 | 续期凭证无效或已过期 | `api/system` |
-| `INVALID_WEB_OPEN_TICKET` | 401 | 小程序进入网页版的一次性票据无效或已过期（2 分钟、一次性） | `api/system` |
 | `INVALID_TOKEN` | 401 | 接口令牌无效 | `auth` |
 | `UNAUTHORIZED` | 401 | 请先登录 | `auth` |
 | `FORBIDDEN` | 403 | 没有执行此操作的权限（非权限位门禁的属主校验，如撤回分享链接） | `service/share` |
@@ -30,7 +29,7 @@
 
 ## 申购项目（数据隔离）
 
-> 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。旧 `X-Project-Id` 请求头仅作兼容兜底。
+> 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。
 
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
@@ -180,7 +179,7 @@
 | `DATABASE_ERROR` | 500 | 数据库操作失败 | `web`（`WriteError`） |
 | `DATABASE_QUERY_ERROR` | 500 | 数据库查询执行失败 | `web`（`WriteError`） |
 | `DATABASE_UNAVAILABLE` | 503 | 数据库暂时不可用 | `web`（`WriteError`）、`app`（`/health`） |
-| `CACHE_UNAVAILABLE` | 503 | Redis 缓存服务暂时不可用（扫码会话 / 登录锁定 / 幂等状态依赖它） | `service/qrlogin`、`service/userscriptauth`、`service/webopen`、`app`（`/health`） |
+| `CACHE_UNAVAILABLE` | 503 | Redis 缓存服务暂时不可用（扫码会话、登录锁定、幂等状态与关键写路径的并发锁依赖它） | `service/qrlogin`、`service/userscriptauth`、`service/common`、`service/agent`、`app`（`/health`） |
 
 ## 不在上表的码
 

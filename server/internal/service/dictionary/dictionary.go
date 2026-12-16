@@ -51,12 +51,11 @@ func issueAPIToken(u *UserWithToken) {
 	u.APIToken = &token
 }
 
-// echoAPIToken 读取路径解密回显（旧数据 / 解密失败为 nil）。
+// echoAPIToken 读取路径解密回显（无令牌 / 解密失败为 nil）。
 func echoAPIToken(u *UserWithToken) { u.APIToken = security.DecryptSecret(u.APITokenEnc) }
 
 // EnsureSelfAPIToken 返回当前用户自己的接口令牌：从未生成过时创建一次，
-// 首次打开「用户设置」即可复制 MCP 令牌。已有令牌只解密回显，不轮换；
-// 只有哈希的旧数据保持 nil，等令牌下次用于鉴权后由认证路径自动回填密文。
+// 首次打开「用户设置」即可复制 MCP 令牌。已有令牌只解密回显，不轮换。
 func EnsureSelfAPIToken(s *db.Session, userID int64) (*UserWithToken, error) {
 	u, err := getUser(s, userID)
 	if err != nil {

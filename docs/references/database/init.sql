@@ -456,7 +456,6 @@ CREATE TABLE IF NOT EXISTS purchase_request (
   project_id BIGINT NOT NULL,
   purchase_order_no VARCHAR(128) NULL,
   contract_no VARCHAR(128) NULL,
-  vessel_no VARCHAR(128) NULL,
   consolidation_date DATE NULL,
   consolidation_port VARCHAR(128) NULL,
   sailing_date DATE NULL,
@@ -1302,17 +1301,17 @@ WHERE NOT EXISTS (
 -- 权限位（BIGINT）：bit0 系统管理、bit1-2 二级库读写、bit3-4 申购读写、bit5 华星只读、
 -- bit6 退役（原编码库只读，已并入申购）、bit7-8 台账读写、bit9-10 隐患读写、bit11-12 工作管理读写、
 -- bit13-14 精简二级库读写、bit15 华星导入、bit16-20 检修作业（只看自己 / 报修登记 / 编辑自己 / 查看全部 / 维护全部）；全开 = 2097087。
--- API 令牌用 gen_random_uuid() 生成（32 位十六进制 + 连字符），只保存 SHA-256 哈希。
+-- 种子账号不预置接口令牌；需要时在用户管理或用户设置中生成。
 -- organization_id：首次导入的种子账号统一落在「检修维护部」；重复导入不覆盖管理员调整后的组织归属。
 INSERT INTO app_user (username, password_hash, api_token_hash, display_name, organization_id, permissions)
 VALUES
-  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '系统管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 2097087),
-  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '仓库管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
-  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '申购管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
-  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '隐患管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),
-  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '台账管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 384),
-  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '工作管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 6144),
-  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'), '只读用户', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 10922)
+  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '系统管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 2097087),
+  ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '仓库管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
+  ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '申购管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
+  ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '隐患管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),
+  ('ledger', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '台账管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 384),
+  ('work', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '工作管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 6144),
+  ('readonly', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '只读用户', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 10922)
 ON CONFLICT (username) DO UPDATE
 SET display_name = EXCLUDED.display_name;
 
@@ -1505,7 +1504,6 @@ COMMENT ON COLUMN purchase_request."id" IS '主键';
 COMMENT ON COLUMN purchase_request."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_request."purchase_order_no" IS '采购订单号';
 COMMENT ON COLUMN purchase_request."contract_no" IS '合同号';
-COMMENT ON COLUMN purchase_request."vessel_no" IS '船号';
 COMMENT ON COLUMN purchase_request."consolidation_date" IS '集港日期';
 COMMENT ON COLUMN purchase_request."consolidation_port" IS '集港港口';
 COMMENT ON COLUMN purchase_request."sailing_date" IS '开船日期';
@@ -1629,7 +1627,7 @@ COMMENT ON COLUMN purchase_request_line."status" IS '申购状态文本（普通
 COMMENT ON COLUMN purchase_request_line."usage" IS '用途';
 COMMENT ON COLUMN purchase_request_line."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_request_line."trace_no" IS '追溯号';
-COMMENT ON COLUMN purchase_request_line."vessel_no" IS '船号（物资级；平台按追溯号同步，为空时界面回落到申购单头）';
+COMMENT ON COLUMN purchase_request_line."vessel_no" IS '船号（物资级；平台按追溯号同步）';
 COMMENT ON COLUMN purchase_request_line."salesperson" IS '业务员';
 COMMENT ON COLUMN purchase_request_line."contract_sign_date" IS '合同签订日期（物资级）';
 COMMENT ON COLUMN purchase_request_line."unit_price" IS '单价（人民币，物资级；平台同步只补空值，也可人工填写）';

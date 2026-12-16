@@ -111,7 +111,7 @@ func acceptLanguage(c *web.Ctx) *string {
 // ---------------- 登录 / 建档 ----------------
 
 // webBaseURL 网页端站点地址：登录响应带回给小程序，用于直接拼 `/web-open?token=…`。
-// 未配置时返回空串，小程序回退到一次性票据接口。
+// 未配置时返回空串，小程序无法进入网页版。
 func webBaseURL() string {
 	return strings.TrimRight(strings.TrimSpace(config.S.WebBaseURL), "/")
 }

@@ -60,7 +60,7 @@ func GetUser(s *db.Session, id int64) (*model.User, error) {
 	return &u, nil
 }
 
-// FindUserByAPIToken 按令牌哈希查找用户；旧数据只有哈希时顺手加密回写密文（懒迁移）。
+// FindUserByAPIToken 按令牌哈希查找用户。
 func FindUserByAPIToken(s *db.Session, token string) (*model.User, error) {
 	if len([]rune(token)) != 36 {
 		return nil, nil
@@ -69,12 +69,6 @@ func FindUserByAPIToken(s *db.Session, token string) (*model.User, error) {
 	ok, err := s.Find(&u, "SELECT "+model.ColsUser+" FROM app_user WHERE api_token_hash = ?", security.SHA256Hex(token))
 	if err != nil || !ok {
 		return nil, err
-	}
-	if u.APITokenEnc == "" {
-		u.APITokenEnc = security.EncryptSecret(token)
-		if _, err := s.Exec("UPDATE app_user SET api_token_enc = ? WHERE id = ?", u.APITokenEnc, u.ID); err != nil {
-			return nil, err
-		}
 	}
 	return &u, nil
 }
@@ -92,19 +86,16 @@ func authenticateAPIToken(c *web.Ctx, token string) (*model.User, error) {
 
 // authenticateAccessJWT 解析统一访问令牌并加载用户。
 //
-// 网页端与小程序端现在签发同一种 `management_access` 令牌（兼容旧 `management`），
-// 不再按客户端区分；能做什么只看用户权限位。管理端接口与小程序接口共用这一套解析。
+// 网页端与小程序端签发同一种 `management_access` 令牌；能做什么只看用户权限位。
+// 管理端接口与小程序接口共用这一套解析，缺失或其它 token_type 一律拒绝。
 func authenticateAccessJWT(c *web.Ctx, raw string) (*model.User, error) {
 	invalid := apperr.New("INVALID_TOKEN", "登录凭证无效或已过期").WithStatus(401)
 	claims, err := security.DecodeAccessToken(raw)
 	if err != nil {
 		return nil, invalid
 	}
-	if tt, ok := claims["token_type"]; ok && tt != nil {
-		s, isStr := tt.(string)
-		if !isStr || (s != "management" && s != "management_access") {
-			return nil, invalid
-		}
+	if tt, ok := claims["token_type"].(string); !ok || tt != "management_access" {
+		return nil, invalid
 	}
 	userID, ok := security.ClaimInt(claims, "sub")
 	if !ok {
@@ -285,13 +276,10 @@ func checkProject(s *db.Session, id int64) (*model.Project, error) {
 	return p, nil
 }
 
-// projectParam 读取申购项目：业务查询参数 ?project_id= 优先；旧客户端的 X-Project-Id 头仅作兼容兜底。
+// projectParam 读取申购项目：只认业务查询参数 ?project_id=。
 func projectParam(c *web.Ctx) (raw string, loc []any) {
 	if value := strings.TrimSpace(c.Query("project_id")); value != "" {
 		return value, []any{"query", "project_id"}
-	}
-	if values := c.Request.Header.Values("X-Project-Id"); len(values) > 0 {
-		return strings.TrimSpace(values[0]), []any{"header", "X-Project-Id"}
 	}
 	return "", []any{"query", "project_id"}
 }
@@ -358,7 +346,7 @@ func RequireDefaultProject(s *db.Session) (*model.Project, error) {
 	return p, nil
 }
 
-// projectFromRequest 读取并校验 ?project_id=（兼容旧 X-Project-Id 头）；
+// projectFromRequest 读取并校验 ?project_id=；
 // 缺省 / 不可解析 / 非正数返回 nil（交给调用方兜底）。
 func projectFromRequest(c *web.Ctx) (*model.Project, error) {
 	raw, _ := projectParam(c)

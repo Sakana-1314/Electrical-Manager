@@ -185,7 +185,7 @@ async def test_permanent_api_token_authenticates_from_supported_headers(
     warehouse_id = next(
         item["id"] for item in users.json()["items"] if item["username"] == "warehouse"
     )
-    # 种子用户只存哈希、无密文（升级前旧数据），列表读取回显 None。
+    # 种子用户不预置接口令牌，列表读取回显 None。
     assert "api_token" not in admin_login.json()["user"]
     assert all(item["api_token"] is None for item in users.json()["items"])
     regenerated = await client.post(

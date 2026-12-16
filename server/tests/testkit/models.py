@@ -339,7 +339,6 @@ class PurchaseRequest(ProjectScoped, AuditColumns, Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     purchase_order_no: Mapped[str | None] = mapped_column(String(128))
     contract_no: Mapped[str | None] = mapped_column(String(128))
-    vessel_no: Mapped[str | None] = mapped_column(String(128))
     consolidation_date: Mapped[date | None]
     consolidation_port: Mapped[str | None] = mapped_column(String(128))
     sailing_date: Mapped[date | None]

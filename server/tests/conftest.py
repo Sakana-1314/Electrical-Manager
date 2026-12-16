@@ -23,7 +23,7 @@ from tests.testkit.models import Organization, Project, User
 from tests.testkit.security import hash_password
 
 # 测试库固定两个项目：默认项目（等同于线上现有项目）与第二个项目（用于隔离用例）。
-# `client` fixture 默认带上 X-Project-Id=1，因此接口用例无需逐个加请求头。
+# `client` fixture 为未显式指定项目的请求自动补 `?project_id=1`，模拟网页端统一注入项目参数。
 DEFAULT_PROJECT_ID = 1
 SECOND_PROJECT_ID = 2
 
@@ -107,8 +107,19 @@ async def client() -> AsyncIterator[AsyncClient]:
     await _seed()
 
     async with api_client() as http:
-        # 默认项目：业务接口都要求项目上下文，这样用例不用逐个加请求头。
-        http.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
+        # 默认项目：业务接口都要求项目上下文，这样用例不用逐个加查询参数。
+        async def add_default_project(request):
+            # MCP 链接的 project_id 有「缺省 → 默认项目」自己的解析语义，不自动注入。
+            if request.url.path.startswith("/api/v1/mcp"):
+                return
+            override = request.headers.get("X-Test-Project-Id")
+            if override:
+                del request.headers["X-Test-Project-Id"]
+                request.url = request.url.copy_merge_params({"project_id": override})
+            elif "project_id" not in request.url.params:
+                request.url = request.url.copy_merge_params({"project_id": str(DEFAULT_PROJECT_ID)})
+
+        http.event_hooks["request"].append(add_default_project)
         # 环境变量配置在测试服务进程内是全局状态：每个用例前重置 Webhook（APP_TEST_HOOKS=1）。
         for platform in ("FEISHU", "DINGTALK"):
             await http.post(

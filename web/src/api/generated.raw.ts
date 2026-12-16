@@ -95,46 +95,6 @@ export interface paths {
         patch: operations["change_my_password_api_v1_auth_me_password_patch"];
         trace?: never;
     };
-    "/api/v1/auth/web-open/tickets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 换取进入网页版的一次性票据（兼容接口）
-         * @description 兼容接口：小程序通常把本地 JWT 直接带到 /web-open?token=…；仅在未配置 APP_WEB_BASE_URL 或旧版客户端时，用小程序登录令牌换一张一次性票据（2 分钟），再用返回的 url 在半屏 web-view 里打开网页版。
-         */
-        post: operations["create_web_open_ticket_api_v1_auth_web_open_tickets_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/auth/web-open/redeem": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 用票据换取网页登录令牌（兼容接口）
-         * @description 兼容接口：网页 /web-open 页在 ?ticket= 链路上用票据换回登录令牌（一次性，兑换后票据立即失效）；新链路直接使用 ?token=（小程序本地 JWT）。
-         */
-        post: operations["redeem_web_open_ticket_api_v1_auth_web_open_redeem_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/auth/qr-sessions": {
         parameters: {
             query?: never;
@@ -1002,7 +962,7 @@ export interface paths {
          * 项目列表
          * @description 小程序端项目列表（首页「个人信息」弹窗里切换当前项目用）。
          *
-         *     业务接口不带 `?project_id=` 时默认用默认项目 P05，因此旧版客户端不受影响。
+         *     业务接口不带 `?project_id=` 时使用系统默认项目。
          */
         get: operations["mini_program_projects_api_v1_mini_program_projects_get"];
         put?: never;
@@ -5304,7 +5264,7 @@ export interface components {
          * @description 编辑标签：名称 / 备注 / 图片，以及上级节点。
          *
          *     `parent_id` 走「字段是否出现」区分：传 `null` 表示移为一级标签，**不传该字段表示不改上级**
-         *     （旧客户端与只改名称 / 备注 / 图片的调用照旧）。改上级后整棵子树重新计入层级，
+         *     （只改名称 / 备注 / 图片时无需传该字段）。改上级后整棵子树重新计入层级，
          *     「超过 3 层」或「移到自己子孙下」由 service 拒绝（`LEDGER_TAG_MAX_LEVEL`）。
          * @example {
          *       "parent_id": 1,
@@ -13679,7 +13639,7 @@ export interface components {
             version: number;
             /**
              * Api Token
-             * @description 当前生效接口令牌的解密回显（加密入库，每次读取返回，令牌可多处复用无需反复重置）。仅存哈希的旧数据首次读取可能为空，待该令牌用于一次接口调用后自动加密回写即可持续回显。
+             * @description 当前生效接口令牌的解密回显（加密入库，每次读取返回，令牌可多处复用无需反复重置）。
              */
             api_token?: string | null;
         };
@@ -14462,7 +14422,7 @@ export interface components {
     };
     responses: never;
     parameters: {
-        /** @description 写请求的幂等键（最长 256，缺省回退 X-Request-ID）；处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应，同键不同请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+        /** @description 写请求的幂等键（最长 256）；处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应，同键不同请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
         IdempotencyKey: string;
     };
     requestBodies: never;
@@ -14980,151 +14940,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    create_web_open_ticket_api_v1_auth_web_open_tickets_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebOpenTicketCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "ticket": "9f1c2f26-6c6f-4b52-9d1f-5f1d8f4f0b11",
-                     *       "expires_at": "2026-09-12T10:32:00+00:00",
-                     *       "url": "https://electrical.example.com/web-open?ticket=9f1c2f26-6c6f-4b52-9d1f-5f1d8f4f0b11&path=/"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["WebOpenTicketRead"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    redeem_web_open_ticket_api_v1_auth_web_open_redeem_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WebOpenTicketRedeemRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.access",
-                     *       "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.refresh",
-                     *       "token_type": "bearer",
-                     *       "user": {
-                     *         "id": 1,
-                     *         "username": "admin",
-                     *         "display_name": "管理员",
-                     *         "permissions": [
-                     *           "system:admin"
-                     *         ],
-                     *         "created_at": "2026-01-02T03:04:05+00:00",
-                     *         "last_used_at": "2026-09-12T02:30:00+00:00",
-                     *         "version": 1,
-                     *         "organization_id": 2,
-                     *         "organization_name": "检修维护部"
-                     *       },
-                     *       "project_id": 1,
-                     *       "path": "/"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["WebOpenTicketRedeemRead"];
-                };
             };
             /** @description 未认证或凭证无效 */
             401: {

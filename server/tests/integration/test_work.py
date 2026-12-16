@@ -8,7 +8,7 @@ from typing import Any
 from httpx import AsyncClient
 from PIL import Image
 
-from tests.conftest import DEFAULT_PROJECT_ID, SECOND_PROJECT_ID, auth_headers
+from tests.conftest import DEFAULT_PROJECT_ID, SECOND_PROJECT_ID, api_client, auth_headers
 
 
 async def upload_png(client: AsyncClient, headers: dict[str, str]) -> str:
@@ -250,26 +250,26 @@ async def test_tasks_and_tags_are_global(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
     task = await create_task(client, admin, name="全局工作任务", tags="公用电检")
 
-    # 工作管理不再按项目隔离：另一个项目头也看到同一份任务与标签。
-    other = {**admin, "X-Project-Id": str(SECOND_PROJECT_ID)}
-    tasks = await client.get("/api/v1/work-tasks", headers=other)
+    # 工作管理不按项目隔离：另一个项目参数也看到同一份任务与标签。
+    other_params = {"project_id": SECOND_PROJECT_ID}
+    tasks = await client.get("/api/v1/work-tasks", headers=admin, params=other_params)
     assert tasks.status_code == 200, tasks.text
     assert [item["id"] for item in tasks.json()["items"]] == [task["id"]]
-    tags = await client.get("/api/v1/work-task-tags", headers=other)
+    tags = await client.get("/api/v1/work-task-tags", headers=admin, params=other_params)
     assert tags.json() == ["公用电检"]
 
     # 另一个项目可以继续新增任务，数据对所有人可见。
     created = await client.post(
-        "/api/v1/work-tasks", headers=other, json={"name": "第二项目新增任务"}
+        "/api/v1/work-tasks",
+        headers=admin,
+        params=other_params,
+        json={"name": "第二项目新增任务"},
     )
     assert created.status_code == 201, created.text
 
-    # 缺项目头也能正常读写（全局接口不要求 X-Project-Id）。
-    client.headers.pop("X-Project-Id", None)
-    try:
-        no_project = await client.get("/api/v1/work-tasks", headers=admin)
-    finally:
-        client.headers["X-Project-Id"] = str(DEFAULT_PROJECT_ID)
+    # 全局接口不要求项目参数，不带 project_id 也能正常读写。
+    async with api_client() as bare:
+        no_project = await bare.get("/api/v1/work-tasks", headers=admin)
     assert no_project.status_code == 200, no_project.text
     assert {item["id"] for item in no_project.json()["items"]} >= {task["id"], created.json()["id"]}
 

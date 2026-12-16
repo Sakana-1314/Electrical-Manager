@@ -1826,9 +1826,6 @@ def _build_schema_examples() -> dict[str, Any]:
             "mini_program_registration_enabled": True,
             "version": 3,
         },
-        "AiSearchStatusRead": {"available": True},
-        "AiSearchExpandRequest": {"value": "电机|接触器"},
-        "AiSearchExpandRead": {"original": "电机|接触器", "expanded": "电机|电动机|接触器"},
         # —— 导入导出任务与文件清理 ——
         "ExcelImportJobRead": {
             "id": 1,

@@ -7,7 +7,7 @@ package apperr
 //   - 「错误码包装函数」：函数体内用自身参数调用 apperr.New(code, ...)（如 importfile.ValidateLength），
 //     调用点在该参数位置传入的字符串字面量；包装函数内的 .WithStatus(N) 计为显式状态码；
 //   - web.WriteErrorBody(c, N, "CODE", ...)；
-//   - 动态码：同一赋值语句里 `code, ..., responseStatus = "CODE", ..., N`（AI 搜索按上游状态码映射）；
+//   - 动态码：同一赋值语句里 `code, ..., responseStatus = "CODE", ..., N`；
 //   - 手写 JSON 里的 "code":"CODE"（MCP 鉴权失败）；
 //   - defaultStatusByCode 的键与默认状态码。
 //
