@@ -18,7 +18,6 @@ const record: PurchaseRecord = {
   line_id: 1,
   purchase_request_id: 2,
   purchase_material_id: 3,
-  plan_no: 'JH20260101',
   plan_date: '2026-01-02',
   purchase_order_no: 'CG20260103',
   trace_no: 'ZS-01',

@@ -23,11 +23,10 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-const planSearchFields = "plan_no|plan_date|material_code|category|name|model_spec|unit_name|planned_qty|usage|subitem_no|remark"
+const planSearchFields = "plan_date|material_code|category|name|model_spec|unit_name|planned_qty|usage|subitem_no|remark"
 
 // planResultHeaders 申购计划结果导出列 → 表头。
 var planResultHeaders = map[string]string{
-	"plan_no":              "计划 ID",
 	"plan_date":            "需求日期",
 	"material_code":        "物料编码",
 	"category":             "类别",
@@ -251,7 +250,7 @@ func materialExportProcessor(data schema.PurchasePlanResultExportRequest, export
 		rows := make([]map[string]any, 0, len(items))
 		for _, it := range items {
 			rows = append(rows, map[string]any{
-				"plan_no": it.PlanNo, "plan_date": it.PlanDate, "material_code": it.MaterialCode, "category": it.Category,
+				"plan_date": it.PlanDate, "material_code": it.MaterialCode, "category": it.Category,
 				"urgency": it.Urgency, "demand_department": it.DemandDepartment, "name": it.Name, "model_spec": it.ModelSpec,
 				"planned_qty": it.PlannedQty, "unit_name": it.UnitName, "actual_demand_person": it.ActualDemandPerson,
 				"purchase_responsible": it.PurchaseResponsible, "subitem_no": it.SubitemNo, "usage": it.Usage,

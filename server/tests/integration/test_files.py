@@ -244,7 +244,6 @@ async def test_purchase_request_line_image_is_never_treated_as_orphan(
         await session.flush()
         line = PurchaseRequestLine(
             purchase_request_id=request.id,
-            plan_no_snapshot="PLAN-TEST-001",
             plan_date_snapshot=date(2026, 7, 1),
             demand_department_snapshot="车间",
             material_name_snapshot="记录物资",

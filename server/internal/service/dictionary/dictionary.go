@@ -167,20 +167,9 @@ func ListUsers(s *db.Session, keyword *string, organizationID *int64, page, page
 	if err != nil {
 		return nil, 0, err
 	}
-	openids, err := thirdparty.FirstOpenIDByUserIDs(s, ids)
-	if err != nil {
-		return nil, 0, err
-	}
 	for i := range out {
 		out[i].OrganizationName = orgNames[out[i].OrganizationID]
 		out[i].ThirdPartyAccountCount = counts[out[i].ID]
-		// 过渡期回显：老前端仍读 wechat_openid，取最早绑定的微信账号 openid。
-		if out[i].WechatOpenid == nil {
-			if openid, ok := openids[out[i].ID]; ok && openid != "" {
-				v := openid
-				out[i].WechatOpenid = &v
-			}
-		}
 	}
 	return out, total, nil
 }
@@ -370,12 +359,6 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 	now := common.UTCNow()
 	// 权限位取并集（写权限自动带读权限在保存时已归一，这里再归一次防御历史数据）。
 	target.Permissions = int64(domain.Permission(target.Permissions | source.Permissions).Normalize())
-	// 微信 openid：目标未绑定微信时继承来源；两边都已绑定则保留目标的（来源微信号随之解绑，
-	// 下次登录会重新注册为新用户）——合并是「保留目标资料」语义，不做 openid 冲突拦截。
-	if target.WechatOpenid == nil && source.WechatOpenid != nil {
-		openid := *source.WechatOpenid
-		target.WechatOpenid = &openid
-	}
 	// 最近使用时间保留较近的一次，避免活跃度信息丢失
 	latest := target.LastUsedAt
 	if source.LastUsedAt != nil && (latest == nil || source.LastUsedAt.After(*latest)) {
@@ -385,8 +368,8 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 	target.LastUsedAt = latest
 	target.Version++
 	target.UpdatedAt = now
-	if _, err := s.Exec("UPDATE app_user SET last_used_at = ?, wechat_openid = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
-		target.LastUsedAt, target.WechatOpenid, target.Permissions, target.Version, target.UpdatedAt, target.ID); err != nil {
+	if _, err := s.Exec("UPDATE app_user SET last_used_at = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
+		target.LastUsedAt, target.Permissions, target.Version, target.UpdatedAt, target.ID); err != nil {
 		return nil, err
 	}
 	// 来源用户的全部三方账号转移到目标用户；user_id 不在账号唯一键里，不会产生冲突。

@@ -54,7 +54,6 @@ func planItem(r schema.PurchaseMaterialRead) map[string]any {
 	return map[string]any{
 		"id":                   r.ID,
 		"version":              r.Version,
-		"plan_no":              r.PlanNo,
 		"plan_date":            r.PlanDate,
 		"material_code":        r.MaterialCode,
 		"category":             r.Category,
@@ -78,7 +77,6 @@ func recordItem(r schema.PurchaseRecordRead) map[string]any {
 	return map[string]any{
 		"line_id":              r.LineID,
 		"version":              r.Version,
-		"plan_no":              r.PlanNo,
 		"plan_date":            r.PlanDate,
 		"purchase_order_no":    r.PurchaseOrderNo,
 		"trace_no":             r.TraceNo,

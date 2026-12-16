@@ -2,7 +2,6 @@ package material
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
 	"time"
 
@@ -134,7 +133,7 @@ func PurchaseRead(s *db.Session, item *Purchase, movedIDs map[int64]bool) (schem
 		moved = movedIDs[item.ID]
 	}
 	return schema.PurchaseMaterialRead{
-		ID: item.ID, PlanNo: item.PlanNo, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
+		ID: item.ID, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
 		Urgency: item.Urgency, DemandDepartment: item.DemandDepartment, Name: item.Name, ModelSpec: item.ModelSpec,
 		UnitName: item.UnitName, ActualDemandPerson: item.ActualDemandPerson, PurchaseResponsible: item.PurchaseResponsible,
 		PlannedQty: item.PlannedQty, Usage: item.Usage, SubitemNo: item.SubitemNo, Remark: item.Remark,
@@ -167,45 +166,6 @@ func PurchaseReads(s *db.Session, items []*Purchase) ([]schema.PurchaseMaterialR
 // CAST(x AS VARCHAR)（PostgreSQL 的 CHAR 是 char(1)，会截断）。
 func castText(col string) string { return "CAST(" + col + " AS VARCHAR)" }
 
-// NextPurchasePlanNo 对应 next_purchase_plan_no：PLAN-YYYYMMDD-NNN，取计划表与记录行快照两者最大序号 +1。
-// 与上游一致不加 FOR UPDATE（PostgreSQL 不允许聚合加行锁）；并发撞号由 CreatePurchase 的保存点重试兜底。
-func NextPurchasePlanNo(s *db.Session, planDate jtype.Date) (string, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return "", err
-	}
-	prefix := "PLAN-" + planDate.Format("20060102") + "-"
-	var materialMax, snapshotMax *string
-	if err := s.Get(&materialMax, "SELECT MAX(plan_no) FROM purchase_material WHERE plan_no LIKE ? AND project_id = ?", prefix+"%", pid); err != nil {
-		return "", err
-	}
-	if err := s.Get(&snapshotMax, "SELECT MAX(plan_no_snapshot) FROM purchase_request_line WHERE plan_no_snapshot LIKE ? AND project_id = ?", prefix+"%", pid); err != nil {
-		return "", err
-	}
-	previous := ""
-	for _, v := range []*string{materialMax, snapshotMax} {
-		if v != nil && *v != "" && *v > previous {
-			previous = *v
-		}
-	}
-	index := 1
-	if previous != "" {
-		tail := previous[strings.LastIndex(previous, "-")+1:]
-		n, err := strconv.Atoi(strings.TrimSpace(tail))
-		if err != nil {
-			return "", err
-		}
-		index = n + 1
-	}
-	if index > 999 {
-		return "", apperr.New("PLAN_DAILY_LIMIT_EXCEEDED", "同一计划日期最多创建 999 条申购计划").WithStatus(409)
-	}
-	return fmt.Sprintf("%s%03d", prefix, index), nil
-}
-
-// nextPlanNo 便于单测模拟并发撞号。
-var nextPlanNo = NextPurchasePlanNo
-
 // todayShanghai 上海时区的今天。
 func todayShanghai() jtype.Date { return jtype.DateOf(time.Now().In(common.Shanghai)) }
 
@@ -216,7 +176,7 @@ func firstNonEmpty(p *string, fallback string) string {
 	return fallback
 }
 
-// CreatePurchase 对应 create_purchase_material：撞计划号时用保存点重试，最多 3 次。
+// CreatePurchase 对应 create_purchase_material。
 func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchase, error) {
 	responsible := firstNonEmpty(data.PurchaseResponsible, "\\")
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
@@ -238,44 +198,25 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 	if status == "" {
 		status = domain.PlanStatusNormal
 	}
-	for attempt := 0; attempt < 3; attempt++ {
-		if _, err := s.Exec("SAVEPOINT purchase_plan_no"); err != nil {
-			return nil, err
-		}
-		item, err := insertPurchase(s, pid, planDate, responsible, status, data, files)
-		if err != nil {
-			if db.IsIntegrity(err) {
-				if _, rerr := s.Exec("ROLLBACK TO SAVEPOINT purchase_plan_no"); rerr != nil {
-					return nil, rerr
-				}
-				continue
-			}
-			return nil, err
-		}
-		if _, err := s.Exec("RELEASE SAVEPOINT purchase_plan_no"); err != nil {
-			return nil, err
-		}
-		return item, nil
-	}
-	return nil, apperr.New("PLAN_NO_CONFLICT", "计划号生成冲突，请稍后重试").WithStatus(409)
-}
-
-func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, status string, data schema.PurchaseMaterialCreate, files []model.FileObject) (*Purchase, error) {
-	planNo, err := nextPlanNo(s, planDate)
+	item, err := insertPurchase(s, pid, planDate, responsible, status, data, files)
 	if err != nil {
 		return nil, err
 	}
+	return item, nil
+}
+
+func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, status string, data schema.PurchaseMaterialCreate, files []model.FileObject) (*Purchase, error) {
 	now := common.UTCNow()
 	m := model.PurchaseMaterial{
-		PlanNo: planNo, PlanDate: planDate, MaterialCode: data.MaterialCode, Category: data.Category,
+		PlanDate: planDate, MaterialCode: data.MaterialCode, Category: data.Category,
 		Urgency: data.Urgency, DemandDepartment: data.DemandDepartment, Name: data.Name, ModelSpec: data.ModelSpec,
 		UnitName: data.UnitName, ActualDemandPerson: firstNonEmpty(data.ActualDemandPerson, responsible),
 		PurchaseResponsible: responsible, PlannedQty: data.PlannedQty, Usage: data.Usage, SubitemNo: data.SubitemNo,
 		Remark: data.Remark, Status: domain.PurchasePlanStatus.ToDB(status),
 		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		m.PlanNo, m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
+	id, err := s.Insert("INSERT INTO purchase_material (plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
 		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark,
 		m.Status, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
 	if err != nil {
@@ -286,7 +227,7 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 		return nil, err
 	}
 	if err := events.Publish(s, domain.EventPurchasePlanCreated, "purchase_material", id, map[string]any{
-		"id": id, "plan_no": m.PlanNo, "name": m.Name, "model_spec": m.ModelSpec,
+		"id": id, "name": m.Name, "model_spec": m.ModelSpec,
 		"planned_qty": m.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(m.Status),
 	}); err != nil {
 		return nil, err
@@ -297,8 +238,8 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 func savePurchase(s *db.Session, item *Purchase) error {
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_material SET plan_no = ?, plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		item.PlanNo, item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
+	_, err := s.Exec("UPDATE purchase_material SET plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+		item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
 		item.ModelSpec, item.UnitName, item.ActualDemandPerson, item.PurchaseResponsible, item.PlannedQty, item.Usage,
 		item.SubitemNo, item.Remark, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID)
 	return err
@@ -331,10 +272,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	item.Usage = data.Usage
 	item.SubitemNo = data.SubitemNo
 	item.Remark = data.Remark
-	if data.PlanDate != nil && !data.PlanDate.Equal(item.PlanDate.Time) {
-		if item.PlanNo, err = nextPlanNo(s, *data.PlanDate); err != nil {
-			return nil, err
-		}
+	if data.PlanDate != nil {
 		item.PlanDate = *data.PlanDate
 	}
 	if data.ActualDemandPerson != nil {
@@ -345,7 +283,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	}
 	item.PurchaseResponsible = responsible
 	if data.ImageIDs != nil {
-		if err := common.LogImageChange(s, "PURCHASE_PLAN", item.ID, ImageIDs(item.Images), *data.ImageIDs, "申购计划 "+item.PlanNo); err != nil {
+		if err := common.LogImageChange(s, "PURCHASE_PLAN", item.ID, ImageIDs(item.Images), *data.ImageIDs, "申购计划 "+item.Name); err != nil {
 			return nil, err
 		}
 	}
@@ -359,7 +297,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		item.Images = imagesFromFiles(files)
 	}
 	if err := events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
-		"id": item.ID, "plan_no": item.PlanNo, "name": item.Name, "model_spec": item.ModelSpec,
+		"id": item.ID, "name": item.Name, "model_spec": item.ModelSpec,
 		"planned_qty": item.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(item.Status),
 	}); err != nil {
 		return nil, err
@@ -399,10 +337,7 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		if err := apperr.ValidateVersion(&v, item.Version); err != nil {
 			return nil, err
 		}
-		if data.PlanDate.Present() && !data.PlanDate.V.Equal(item.PlanDate.Time) {
-			if item.PlanNo, err = nextPlanNo(s, data.PlanDate.V); err != nil {
-				return nil, err
-			}
+		if data.PlanDate.Present() {
 			item.PlanDate = data.PlanDate.V
 		}
 		if data.Category.Set {
@@ -456,7 +391,7 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 		return err
 	}
 	return events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
-		"id": item.ID, "plan_no": item.PlanNo, "name": item.Name, "deleted": true,
+		"id": item.ID, "name": item.Name, "deleted": true,
 	})
 }
 
@@ -464,7 +399,6 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 
 // PurchaseSortColumns 申购计划列表可排序列白名单（sort_by → 列）。
 var PurchaseSortColumns = map[string]string{
-	"plan_no":              "plan_no",
 	"plan_date":            "plan_date",
 	"material_code":        "material_code",
 	"category":             "category",
@@ -482,7 +416,6 @@ var PurchaseSortColumns = map[string]string{
 
 // PurchaseSearchColumns search_field → 列表达式。
 var PurchaseSearchColumns = map[string]string{
-	"plan_no":       "plan_no",
 	"plan_date":     castText("plan_date"),
 	"material_code": "material_code",
 	"category":      "category",
@@ -548,7 +481,7 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 		return nil, 0, err
 	}
 	w.ContainsAny([]string{
-		"plan_no", castText("plan_date"), "name", "model_spec", "material_code", "category", "unit_name",
+		castText("plan_date"), "name", "model_spec", "material_code", "category", "unit_name",
 		castText("planned_qty"), "actual_demand_person", "purchase_responsible", "`usage`", "subitem_no", "remark",
 	}, q.Keyword)
 	if q.SearchField != nil && *q.SearchField != "" && q.SearchValue != nil && *q.SearchValue != "" {
@@ -690,7 +623,7 @@ func PurchasesForExport(s *db.Session, f PurchaseExportFilter) ([]*Purchase, err
 	}
 	if f.Keyword != nil && *f.Keyword != "" {
 		like := "%" + *f.Keyword + "%"
-		w.Add("(name LIKE ? OR model_spec LIKE ? OR material_code LIKE ? OR plan_no LIKE ?)", like, like, like, like)
+		w.Add("(name LIKE ? OR model_spec LIKE ? OR material_code LIKE ?)", like, like, like)
 	}
 	if f.Coded != nil {
 		if *f.Coded {

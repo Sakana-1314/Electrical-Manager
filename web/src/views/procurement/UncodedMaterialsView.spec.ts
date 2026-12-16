@@ -50,7 +50,6 @@ const naiveComponents = Object.fromEntries(
 const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
   ({
     id: 11,
-    plan_no: 'PLAN-20260925-011',
     plan_date: '2026-09-25',
     material_code: null,
     category: '备品备件',

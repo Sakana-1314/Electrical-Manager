@@ -13,7 +13,6 @@ import (
 // ---------------- 小程序用户（管理端） ----------------
 
 // MiniProgramUserRead 是统一用户在小程序端的读取结构（不再区分账号来源）。
-// 小程序只有一个，微信 openid 直接落用户表（wechat_openid）。
 // last_used_at 为最近登录时间（网页密码登录与小程序登录均刷新）；permissions 是权限位展开后的权限键，供小程序端门禁入口与写操作。
 // organization_id / organization_name 是用户归属的组织节点与名称（报修单默认报修单位、个人信息展示）。
 type MiniProgramUserRead struct {
@@ -21,7 +20,6 @@ type MiniProgramUserRead struct {
 	DisplayName      string         `json:"display_name"`
 	OrganizationID   int64          `json:"organization_id"`
 	OrganizationName string         `json:"organization_name"`
-	WechatOpenid     *string        `json:"wechat_openid"`
 	Permissions      []string       `json:"permissions"`
 	LastUsedAt       *jtype.UTCTime `json:"last_used_at"`
 	CreatedAt        jtype.UTCTime  `json:"created_at"`
@@ -181,7 +179,6 @@ type MiniProgramOperationRead struct {
 // MiniProgramPurchasePlanItemRead 是小程序申购计划列表行。
 type MiniProgramPurchasePlanItemRead struct {
 	ID                  int64         `json:"id"`
-	PlanNo              string        `json:"plan_no"`
 	PlanDate            jtype.Date    `json:"plan_date"`
 	Name                string        `json:"name"`
 	ModelSpec           string        `json:"model_spec"`
@@ -229,7 +226,6 @@ type MiniProgramPurchaseRecordItemRead struct {
 	SubitemNo           *string          `json:"subitem_no"`
 	MaterialCode        *string          `json:"material_code"`
 	Category            *string          `json:"category"`
-	PlanNo              string           `json:"plan_no"`
 	DemandDepartment    string           `json:"demand_department"`
 	ActualDemandPerson  string           `json:"actual_demand_person"`
 	PurchaseResponsible string           `json:"purchase_responsible"`

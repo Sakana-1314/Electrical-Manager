@@ -28,9 +28,8 @@ from tests.testkit.project_scope import (
 )
 
 
-def purchase_plan(plan_no: str, name: str) -> PurchaseMaterial:
+def purchase_plan(name: str) -> PurchaseMaterial:
     return PurchaseMaterial(
-        plan_no=plan_no,
         plan_date=date(2026, 1, 1),
         name=name,
         model_spec="A",
@@ -51,7 +50,7 @@ async def test_project_required_when_context_missing(client: AsyncClient) -> Non
         assert read_error.value.code == "PROJECT_REQUIRED"
 
         with pytest.raises(ProjectScopeError) as write_error:
-            session.add(purchase_plan("P-REQ", "无上下文计划"))
+            session.add(purchase_plan("无上下文计划"))
             await session.flush()
         assert write_error.value.code == "PROJECT_REQUIRED"
         await session.rollback()
@@ -65,10 +64,10 @@ async def test_project_required_when_context_missing(client: AsyncClient) -> Non
 @pytest.mark.asyncio
 async def test_reads_are_filtered_by_current_project(client: AsyncClient) -> None:
     async with project_session(DEFAULT_PROJECT_ID) as session:
-        session.add(purchase_plan("P-001", "默认项目计划"))
+        session.add(purchase_plan("默认项目计划"))
         await session.commit()
     async with project_session(SECOND_PROJECT_ID) as session:
-        other = purchase_plan("P-001", "二期项目计划")
+        other = purchase_plan("二期项目计划")
         session.add(other)
         await session.commit()
         other_id = other.id
@@ -86,11 +85,11 @@ async def test_reads_are_filtered_by_current_project(client: AsyncClient) -> Non
 
 
 @pytest.mark.asyncio
-async def test_same_plan_no_allowed_in_other_project(client: AsyncClient) -> None:
-    """申购计划号按项目唯一：两个项目可以各自有 P-SAME。"""
+async def test_same_plan_name_allowed_in_other_project(client: AsyncClient) -> None:
+    """两个项目可以有同名的申购计划，数据按项目隔离。"""
     for project_id, name in ((DEFAULT_PROJECT_ID, "默认项目计划"), (SECOND_PROJECT_ID, "二期计划")):
         async with project_session(project_id) as session:
-            session.add(purchase_plan("P-SAME", name))
+            session.add(purchase_plan(name))
             await session.commit()
     with system_scope():
         async with system_session() as session:
@@ -118,10 +117,10 @@ async def test_global_tables_ignore_project_context(client: AsyncClient) -> None
 @pytest.mark.asyncio
 async def test_system_scope_sees_every_project(client: AsyncClient) -> None:
     async with project_session(DEFAULT_PROJECT_ID) as session:
-        session.add(purchase_plan("P-SYS-1", "默认项目计划"))
+        session.add(purchase_plan("默认项目计划"))
         await session.commit()
     async with project_session(SECOND_PROJECT_ID) as session:
-        session.add(purchase_plan("P-SYS-2", "二期项目计划"))
+        session.add(purchase_plan("二期项目计划"))
         await session.commit()
 
     with system_scope():
@@ -138,12 +137,12 @@ async def test_system_scope_sees_every_project(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_cross_project_write_is_rejected(client: AsyncClient) -> None:
     async with project_session(SECOND_PROJECT_ID) as session:
-        session.add(purchase_plan("P-X", "二期项目计划"))
+        session.add(purchase_plan("二期项目计划"))
         await session.commit()
 
     async with project_session(DEFAULT_PROJECT_ID) as session:
         # 显式写别的项目的数据：守卫必须拦下，避免跨项目写入/删除。
-        item = purchase_plan("P-X", "越界计划")
+        item = purchase_plan("越界计划")
         item.project_id = SECOND_PROJECT_ID
         with pytest.raises(ProjectScopeError) as mismatch:
             session.add(item)

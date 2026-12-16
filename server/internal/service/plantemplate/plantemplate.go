@@ -1,7 +1,7 @@
 // Package plantemplate 对应原 services/purchase_plan_template_service.py + repositories/purchase_plan_template_repository.py：
 // 周期性计划（申购计划模板）维护与「一键生成申购计划」。
 //
-// 「生成申购计划」把模板完整复制为一条新的 purchase_material（plan_no / plan_date / status 在生成时赋值，
+// 「生成申购计划」把模板完整复制为一条新的 purchase_material（plan_date / status 在生成时赋值，
 // plan_date = 生成当天），模板本身不删除、可反复使用，也不改动既有申购计划。
 package plantemplate
 
@@ -257,24 +257,20 @@ func DeleteTemplate(s *db.Session, t *Template, version *int64) error {
 // GeneratePurchasePlan 对应 generate_purchase_plan：把模板完整复制为一条今天（上海时区）的申购计划。模板不改动、不删除。
 func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error) {
 	today := jtype.DateOf(time.Now().In(common.Shanghai))
-	planNo, err := material.NextPurchasePlanNo(s, today)
-	if err != nil {
-		return nil, err
-	}
 	pid, err := s.ProjectID()
 	if err != nil {
 		return nil, err
 	}
 	now := common.UTCNow()
 	m := model.PurchaseMaterial{
-		PlanNo: planNo, PlanDate: today, MaterialCode: t.MaterialCode, Category: t.Category, Urgency: t.Urgency,
+		PlanDate: today, MaterialCode: t.MaterialCode, Category: t.Category, Urgency: t.Urgency,
 		DemandDepartment: t.DemandDepartment, Name: t.Name, ModelSpec: t.ModelSpec, UnitName: t.UnitName,
 		ActualDemandPerson: t.ActualDemandPerson, PurchaseResponsible: t.PurchaseResponsible, PlannedQty: t.PlannedQty,
 		Usage: t.Usage, SubitemNo: t.SubitemNo, Remark: t.Remark,
 		Status: domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal), ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_material (plan_no, plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		m.PlanNo, m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
+	id, err := s.Insert("INSERT INTO purchase_material (plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
 		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark,
 		m.Status, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
 	if err != nil {

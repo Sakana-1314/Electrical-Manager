@@ -179,7 +179,6 @@ async def test_generate_copies_full_plan_and_keeps_template(client: AsyncClient)
     assert response.status_code == 200, response.text
     material = response.json()
     assert material["plan_date"] == today.isoformat()
-    assert material["plan_no"].startswith(f"PLAN-{today:%Y%m%d}-")
     assert material["status"] == "正常"
     assert material["name"] == "自动生成模板"
     assert material["model_spec"] == "M60-2P 5A"
@@ -220,16 +219,13 @@ async def test_generate_twice_creates_distinct_plans(client: AsyncClient) -> Non
     second = await client.post(f"{BASE}/{template['id']}/generate", headers=headers)
     assert first.status_code == 200 and second.status_code == 200
     assert first.json()["id"] != second.json()["id"]
-    assert first.json()["plan_no"] != second.json()["plan_no"]
 
     async with project_session() as session:
         rows = list(
             (
                 await session.scalars(
                     select(PurchaseMaterial).where(
-                        PurchaseMaterial.plan_no.in_(
-                            [first.json()["plan_no"], second.json()["plan_no"]]
-                        )
+                        PurchaseMaterial.id.in_([first.json()["id"], second.json()["id"]])
                     )
                 )
             ).all()

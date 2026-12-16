@@ -5794,7 +5794,6 @@ export interface components {
          *       "user": {
          *         "id": 1,
          *         "display_name": "孙浩宇",
-         *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *         "created_at": "2026-08-14T10:20:00+08:00",
          *         "updated_at": "2026-09-02T09:35:00+08:00",
          *         "last_used_at": "2026-09-13T09:12:00+08:00",
@@ -6329,7 +6328,6 @@ export interface components {
          * MiniProgramPurchasePlanDetailRead
          * @example {
          *       "id": 1,
-         *       "plan_no": "PLAN-20260805-001",
          *       "plan_date": "2026-08-05",
          *       "name": "交流接触器",
          *       "model_spec": "CJX2-2510 AC220V",
@@ -6351,8 +6349,6 @@ export interface components {
         MiniProgramPurchasePlanDetailRead: {
             /** Id */
             id: number;
-            /** Plan No */
-            plan_no: string;
             /**
              * Plan Date
              * Format: date
@@ -6446,7 +6442,6 @@ export interface components {
          * MiniProgramPurchasePlanItemRead
          * @example {
          *       "id": 1,
-         *       "plan_no": "PLAN-20260805-001",
          *       "plan_date": "2026-08-05",
          *       "name": "交流接触器",
          *       "model_spec": "CJX2-2510 AC220V",
@@ -6460,8 +6455,6 @@ export interface components {
         MiniProgramPurchasePlanItemRead: {
             /** Id */
             id: number;
-            /** Plan No */
-            plan_no: string;
             /**
              * Plan Date
              * Format: date
@@ -6550,7 +6543,6 @@ export interface components {
          *       "subitem_no": "201",
          *       "material_code": "E011-00237",
          *       "category": "备品备件",
-         *       "plan_no": "PLAN-20260805-001",
          *       "demand_department": "检修维护部电气自动化车间",
          *       "actual_demand_person": "李建军",
          *       "purchase_responsible": "吴德海",
@@ -6596,8 +6588,6 @@ export interface components {
             material_code?: string | null;
             /** Category */
             category?: string | null;
-            /** Plan No */
-            plan_no: string;
             /** Demand Department */
             demand_department: string;
             /** Actual Demand Person */
@@ -6836,7 +6826,6 @@ export interface components {
          *         "lite:read"
          *       ],
          *       "last_used_at": "2026-09-13T09:12:00+08:00",
-         *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *       "created_at": "2026-08-14T10:20:00+08:00",
          *       "updated_at": "2026-09-02T09:35:00+08:00",
          *       "version": 2,
@@ -6866,11 +6855,6 @@ export interface components {
             permissions: string[];
             /** Last Used At */
             last_used_at?: string | null;
-            /**
-             * Wechat Openid
-             * @description 微信 OpenID（仅小程序来源用户；一个小程序一个 openid）
-             */
-            wechat_openid: string | null;
             /**
              * Created At
              * Format: date-time
@@ -8924,7 +8908,6 @@ export interface components {
          *       "items": [
          *         {
          *           "id": 1,
-         *           "plan_no": "PLAN-20260805-001",
          *           "plan_date": "2026-08-05",
          *           "name": "交流接触器",
          *           "model_spec": "CJX2-2510 AC220V",
@@ -8936,7 +8919,6 @@ export interface components {
          *         },
          *         {
          *           "id": 2,
-         *           "plan_no": "PLAN-20260805-002",
          *           "plan_date": "2026-08-05",
          *           "name": "熔断器芯",
          *           "model_spec": "RT18-32 10A",
@@ -8948,7 +8930,6 @@ export interface components {
          *         },
          *         {
          *           "id": 3,
-         *           "plan_no": "PLAN-20260812-001",
          *           "plan_date": "2026-08-12",
          *           "name": "变频器",
          *           "model_spec": "ATV310HU22N4A 2.2kW",
@@ -8960,7 +8941,6 @@ export interface components {
          *         },
          *         {
          *           "id": 4,
-         *           "plan_no": "PLAN-20260820-001",
          *           "plan_date": "2026-08-20",
          *           "name": "铜芯电力电缆",
          *           "model_spec": "YJV 3×25+1×16mm²",
@@ -8972,7 +8952,6 @@ export interface components {
          *         },
          *         {
          *           "id": 5,
-         *           "plan_no": "PLAN-20260905-001",
          *           "plan_date": "2026-09-05",
          *           "name": "防爆挠性连接管",
          *           "model_spec": "DN20×500mm",
@@ -8984,7 +8963,6 @@ export interface components {
          *         },
          *         {
          *           "id": 6,
-         *           "plan_no": "PLAN-20260820-002",
          *           "plan_date": "2026-08-20",
          *           "name": "万用表保险管",
          *           "model_spec": "DMM-11A 10A",
@@ -9027,7 +9005,6 @@ export interface components {
          *           "subitem_no": "201",
          *           "material_code": "E011-00237",
          *           "category": "备品备件",
-         *           "plan_no": "PLAN-20260805-001",
          *           "demand_department": "检修维护部电气自动化车间",
          *           "actual_demand_person": "李建军",
          *           "purchase_responsible": "吴德海",
@@ -9057,7 +9034,6 @@ export interface components {
          *           "subitem_no": "305",
          *           "material_code": "E011-00402",
          *           "category": "消耗物资",
-         *           "plan_no": "PLAN-20260805-002",
          *           "demand_department": "检修维护部电气自动化车间",
          *           "actual_demand_person": "王海涛",
          *           "purchase_responsible": "吴德海",
@@ -9087,7 +9063,6 @@ export interface components {
          *           "subitem_no": "202",
          *           "material_code": "E013-00019",
          *           "category": "备品备件",
-         *           "plan_no": "PLAN-20260812-001",
          *           "demand_department": "检修维护部电气自动化车间",
          *           "actual_demand_person": "陈志远",
          *           "purchase_responsible": "郑文斌",
@@ -9117,7 +9092,6 @@ export interface components {
          *           "subitem_no": "202",
          *           "material_code": "E012-00071",
          *           "category": "备品备件",
-         *           "plan_no": "PLAN-20260820-001",
          *           "demand_department": "检修维护部电气自动化车间",
          *           "actual_demand_person": "陈志远",
          *           "purchase_responsible": "郑文斌",
@@ -9147,7 +9121,6 @@ export interface components {
          *           "subitem_no": "305",
          *           "material_code": "E011-00631",
          *           "category": "备品备件",
-         *           "plan_no": "PLAN-20260905-001",
          *           "demand_department": "检修维护部电气自动化车间",
          *           "actual_demand_person": "李建军",
          *           "purchase_responsible": "吴德海",
@@ -9187,7 +9160,6 @@ export interface components {
          *         {
          *           "id": 1,
          *           "display_name": "孙浩宇",
-         *           "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *           "created_at": "2026-08-14T10:20:00+08:00",
          *           "updated_at": "2026-09-02T09:35:00+08:00",
          *           "last_used_at": "2026-09-13T09:12:00+08:00",
@@ -9207,7 +9179,6 @@ export interface components {
          *           "id": 2,
          *           "display_name": "李建军",
          *           "enabled": true,
-         *           "wechat_openid": "oHXNI-2c4d6e8f0a1b3c5d",
          *           "created_at": "2026-08-14T10:26:00+08:00",
          *           "updated_at": "2026-08-14T10:26:00+08:00",
          *           "last_used_at": "2026-09-06T14:05:00+08:00",
@@ -9227,7 +9198,6 @@ export interface components {
          *           "id": 3,
          *           "display_name": "王海涛",
          *           "enabled": false,
-         *           "wechat_openid": "oHXNI-3e5f7a9b1c2d4e6f",
          *           "created_at": "2026-08-15T08:12:00+08:00",
          *           "updated_at": "2026-09-04T11:02:00+08:00",
          *           "last_used_at": "2026-08-15T08:12:00+08:00",
@@ -9265,7 +9235,6 @@ export interface components {
          *       "items": [
          *         {
          *           "id": 1,
-         *           "plan_no": "PLAN-20260805-001",
          *           "plan_date": "2026-08-05",
          *           "material_code": "E011-00237",
          *           "category": "备品备件",
@@ -9291,7 +9260,6 @@ export interface components {
          *         },
          *         {
          *           "id": 2,
-         *           "plan_no": "PLAN-20260805-002",
          *           "plan_date": "2026-08-05",
          *           "material_code": "E011-00402",
          *           "category": "消耗物资",
@@ -9317,7 +9285,6 @@ export interface components {
          *         },
          *         {
          *           "id": 3,
-         *           "plan_no": "PLAN-20260812-001",
          *           "plan_date": "2026-08-12",
          *           "material_code": "E013-00019",
          *           "category": "备品备件",
@@ -9343,7 +9310,6 @@ export interface components {
          *         },
          *         {
          *           "id": 4,
-         *           "plan_no": "PLAN-20260820-001",
          *           "plan_date": "2026-08-20",
          *           "material_code": "E012-00071",
          *           "category": "备品备件",
@@ -9369,7 +9335,6 @@ export interface components {
          *         },
          *         {
          *           "id": 5,
-         *           "plan_no": "PLAN-20260905-001",
          *           "plan_date": "2026-09-05",
          *           "material_code": "E011-00631",
          *           "category": "备品备件",
@@ -9395,7 +9360,6 @@ export interface components {
          *         },
          *         {
          *           "id": 6,
-         *           "plan_no": "PLAN-20260820-002",
          *           "plan_date": "2026-08-20",
          *           "material_code": "E011-00644",
          *           "category": "消耗物资",
@@ -9421,7 +9385,6 @@ export interface components {
          *         },
          *         {
          *           "id": 7,
-         *           "plan_no": "PLAN-20260828-001",
          *           "plan_date": "2026-08-28",
          *           "material_code": null,
          *           "category": "消耗物资",
@@ -9447,7 +9410,6 @@ export interface components {
          *         },
          *         {
          *           "id": 8,
-         *           "plan_no": "PLAN-20260902-001",
          *           "plan_date": "2026-09-02",
          *           "material_code": "E011-00335",
          *           "category": "备品备件",
@@ -9473,7 +9435,6 @@ export interface components {
          *         },
          *         {
          *           "id": 9,
-         *           "plan_no": "PLAN-20260905-002",
          *           "plan_date": "2026-09-05",
          *           "material_code": "E011-00521",
          *           "category": "消耗物资",
@@ -9499,7 +9460,6 @@ export interface components {
          *         },
          *         {
          *           "id": 10,
-         *           "plan_no": "PLAN-20260905-003",
          *           "plan_date": "2026-09-05",
          *           "material_code": "E011-00540",
          *           "category": "备品备件",
@@ -9525,7 +9485,6 @@ export interface components {
          *         },
          *         {
          *           "id": 11,
-         *           "plan_no": "PLAN-20260908-001",
          *           "plan_date": "2026-09-08",
          *           "material_code": "E021-00006",
          *           "category": "备品备件",
@@ -9551,7 +9510,6 @@ export interface components {
          *         },
          *         {
          *           "id": 12,
-         *           "plan_no": "PLAN-20260911-001",
          *           "plan_date": "2026-09-11",
          *           "material_code": null,
          *           "category": "消耗物资",
@@ -9577,7 +9535,6 @@ export interface components {
          *         },
          *         {
          *           "id": 13,
-         *           "plan_no": "PLAN-20260912-001",
          *           "plan_date": "2026-09-12",
          *           "material_code": "E011-00308",
          *           "category": "备品备件",
@@ -9603,7 +9560,6 @@ export interface components {
          *         },
          *         {
          *           "id": 14,
-         *           "plan_no": "PLAN-20260615-001",
          *           "plan_date": "2026-06-15",
          *           "material_code": "E011-00241",
          *           "category": "备品备件",
@@ -9629,7 +9585,6 @@ export interface components {
          *         },
          *         {
          *           "id": 15,
-         *           "plan_no": "PLAN-20260615-002",
          *           "plan_date": "2026-06-15",
          *           "material_code": "E012-00083",
          *           "category": "消耗物资",
@@ -9655,7 +9610,6 @@ export interface components {
          *         },
          *         {
          *           "id": 16,
-         *           "plan_no": "PLAN-20260913-001",
          *           "plan_date": "2026-09-13",
          *           "material_code": "E011-00518",
          *           "category": "消耗物资",
@@ -9811,7 +9765,6 @@ export interface components {
          *           "line_id": 1,
          *           "purchase_request_id": 1,
          *           "purchase_material_id": 1,
-         *           "plan_no": "PLAN-20260805-001",
          *           "plan_date": "2026-08-05",
          *           "purchase_order_no": "申购 2026/8/20",
          *           "trace_no": "HX20260820001",
@@ -9848,7 +9801,6 @@ export interface components {
          *           "line_id": 2,
          *           "purchase_request_id": 1,
          *           "purchase_material_id": 2,
-         *           "plan_no": "PLAN-20260805-002",
          *           "plan_date": "2026-08-05",
          *           "purchase_order_no": "申购 2026/8/20",
          *           "trace_no": "HX20260820001",
@@ -9885,7 +9837,6 @@ export interface components {
          *           "line_id": 3,
          *           "purchase_request_id": 2,
          *           "purchase_material_id": 3,
-         *           "plan_no": "PLAN-20260812-001",
          *           "plan_date": "2026-08-12",
          *           "purchase_order_no": "申购 2026/9/2",
          *           "trace_no": "HX20260902001",
@@ -9922,7 +9873,6 @@ export interface components {
          *           "line_id": 4,
          *           "purchase_request_id": 3,
          *           "purchase_material_id": 4,
-         *           "plan_no": "PLAN-20260820-001",
          *           "plan_date": "2026-08-20",
          *           "purchase_order_no": "申购 2026/9/9",
          *           "trace_no": "HX20260909001",
@@ -9959,7 +9909,6 @@ export interface components {
          *           "line_id": 5,
          *           "purchase_request_id": 3,
          *           "purchase_material_id": 5,
-         *           "plan_no": "PLAN-20260905-001",
          *           "plan_date": "2026-09-05",
          *           "purchase_order_no": "申购 2026/9/9",
          *           "trace_no": "HX20260909001",
@@ -10019,7 +9968,6 @@ export interface components {
          *           "expires_at": "2026-10-13T10:30:00+08:00",
          *           "created_at": "2026-09-13T09:40:00+08:00",
          *           "columns": [
-         *             "plan_no",
          *             "material_code",
          *             "material_name",
          *             "model_spec",
@@ -12086,7 +12034,6 @@ export interface components {
          * PurchaseMaterialRead
          * @example {
          *       "id": 1,
-         *       "plan_no": "PLAN-20260805-001",
          *       "plan_date": "2026-08-05",
          *       "material_code": "E011-00237",
          *       "category": "备品备件",
@@ -12112,8 +12059,6 @@ export interface components {
         PurchaseMaterialRead: {
             /** Id */
             id: number;
-            /** Plan No */
-            plan_no: string;
             /**
              * Plan Date
              * Format: date
@@ -12248,7 +12193,6 @@ export interface components {
          * PurchasePlanResultExportRequest
          * @example {
          *       "columns": [
-         *         "plan_no",
          *         "material_code",
          *         "name",
          *         "planned_qty"
@@ -12261,7 +12205,7 @@ export interface components {
          */
         PurchasePlanResultExportRequest: {
             /** Columns */
-            columns: ("plan_no" | "plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images")[];
+            columns: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images")[];
             /** Name */
             name?: string | null;
             /** Model Spec */
@@ -12285,7 +12229,7 @@ export interface components {
             /** Category */
             category?: string | null;
             /** Sort By */
-            sort_by?: ("plan_no" | "plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
+            sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
             /**
              * Sort Order
              * @default asc
@@ -12573,7 +12517,6 @@ export interface components {
          *       "line_id": 1,
          *       "purchase_request_id": 1,
          *       "purchase_material_id": 1,
-         *       "plan_no": "PLAN-20260805-001",
          *       "plan_date": "2026-08-05",
          *       "purchase_order_no": "申购 2026/8/20",
          *       "trace_no": "HX20260820001",
@@ -12613,8 +12556,6 @@ export interface components {
             purchase_request_id: number;
             /** Purchase Material Id */
             purchase_material_id: number | null;
-            /** Plan No */
-            plan_no: string;
             /**
              * Plan Date
              * Format: date
@@ -13146,7 +13087,6 @@ export interface components {
          *       ],
          *       "expires_in": "7d",
          *       "columns": [
-         *         "plan_no",
          *         "material_code",
          *         "material_name",
          *         "model_spec",
@@ -13179,7 +13119,6 @@ export interface components {
          *       "expires_at": "2026-10-13T10:30:00+08:00",
          *       "created_at": "2026-09-13T09:40:00+08:00",
          *       "columns": [
-         *         "plan_no",
          *         "material_code",
          *         "material_name",
          *         "model_spec",
@@ -13222,7 +13161,6 @@ export interface components {
          *       "expires_at": "2026-10-13T10:30:00+08:00",
          *       "created_at": "2026-09-13T09:40:00+08:00",
          *       "columns": [
-         *         "plan_no",
          *         "material_code",
          *         "material_name",
          *         "model_spec",
@@ -13232,7 +13170,6 @@ export interface components {
          *       "items": [
          *         {
          *           "id": 1,
-         *           "plan_no": "PLAN-20260805-001",
          *           "material_code": "E011-00237",
          *           "material_name": "交流接触器",
          *           "model_spec": "CJX2-2510 AC220V",
@@ -13241,7 +13178,6 @@ export interface components {
          *         },
          *         {
          *           "id": 8,
-         *           "plan_no": "PLAN-20260902-001",
          *           "material_code": "E011-00335",
          *           "material_name": "中间继电器",
          *           "model_spec": "MY4N-GS DC24V",
@@ -13278,7 +13214,6 @@ export interface components {
          *       "expires_at": "2026-10-13T10:30:00+08:00",
          *       "created_at": "2026-09-13T09:40:00+08:00",
          *       "columns": [
-         *         "plan_no",
          *         "material_code",
          *         "material_name",
          *         "model_spec",
@@ -13314,7 +13249,6 @@ export interface components {
          * @description 更新分享链接：展示列 + 到期时间。缺省/为 None 表示对应项不修改。
          * @example {
          *       "columns": [
-         *         "plan_no",
          *         "material_name",
          *         "planned_qty"
          *       ],
@@ -13722,11 +13656,6 @@ export interface components {
              */
             organization_name?: string;
             /**
-             * Wechat Openid
-             * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）
-             */
-            wechat_openid?: string | null;
-            /**
              * Created At
              * Format: date-time
              * @description 账号创建时间（小程序用户即首次登录建档时间）
@@ -13847,7 +13776,6 @@ export interface components {
          *         "id": 1,
          *         "username": "warehouse",
          *         "display_name": "孙浩宇",
-         *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
          *         "created_at": "2026-09-13T10:30:00+08:00",
          *         "last_used_at": "2026-09-13T10:30:00+08:00",
          *         "permissions": [
@@ -13919,11 +13847,6 @@ export interface components {
              * @description 所属组织名称（用户读取接口填充）
              */
             organization_name?: string;
-            /**
-             * Wechat Openid
-             * @description 微信 OpenID（仅小程序来源用户；管理端用户为 null）
-             */
-            wechat_openid?: string | null;
             /**
              * Created At
              * Format: date-time
@@ -15191,7 +15114,6 @@ export interface operations {
                      *         "permissions": [
                      *           "system:admin"
                      *         ],
-                     *         "wechat_openid": null,
                      *         "created_at": "2026-01-02T03:04:05+00:00",
                      *         "last_used_at": "2026-09-12T02:30:00+00:00",
                      *         "version": 1,
@@ -23349,7 +23271,6 @@ export interface operations {
                      *       "user": {
                      *         "id": 1,
                      *         "display_name": "孙浩宇",
-                     *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *         "created_at": "2026-08-14T10:20:00+08:00",
                      *         "updated_at": "2026-09-02T09:35:00+08:00",
                      *         "last_used_at": "2026-09-13T09:12:00+08:00",
@@ -23478,7 +23399,6 @@ export interface operations {
                      * @example {
                      *       "id": 1,
                      *       "display_name": "孙浩宇",
-                     *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *       "created_at": "2026-08-14T10:20:00+08:00",
                      *       "updated_at": "2026-09-02T09:35:00+08:00",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
@@ -23910,7 +23830,6 @@ export interface operations {
                      *       "user": {
                      *         "id": 1,
                      *         "display_name": "孙浩宇",
-                     *         "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *         "created_at": "2026-08-14T10:20:00+08:00",
                      *         "updated_at": "2026-09-02T09:35:00+08:00",
                      *         "last_used_at": "2026-09-13T09:12:00+08:00",
@@ -25281,7 +25200,6 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 1,
-                     *           "plan_no": "PLAN-20260805-001",
                      *           "plan_date": "2026-08-05",
                      *           "name": "交流接触器",
                      *           "model_spec": "CJX2-2510 AC220V",
@@ -25293,7 +25211,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 2,
-                     *           "plan_no": "PLAN-20260805-002",
                      *           "plan_date": "2026-08-05",
                      *           "name": "熔断器芯",
                      *           "model_spec": "RT18-32 10A",
@@ -25305,7 +25222,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 3,
-                     *           "plan_no": "PLAN-20260812-001",
                      *           "plan_date": "2026-08-12",
                      *           "name": "变频器",
                      *           "model_spec": "ATV310HU22N4A 2.2kW",
@@ -25317,7 +25233,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 4,
-                     *           "plan_no": "PLAN-20260820-001",
                      *           "plan_date": "2026-08-20",
                      *           "name": "铜芯电力电缆",
                      *           "model_spec": "YJV 3×25+1×16mm²",
@@ -25329,7 +25244,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 5,
-                     *           "plan_no": "PLAN-20260905-001",
                      *           "plan_date": "2026-09-05",
                      *           "name": "防爆挠性连接管",
                      *           "model_spec": "DN20×500mm",
@@ -25341,7 +25255,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 6,
-                     *           "plan_no": "PLAN-20260820-002",
                      *           "plan_date": "2026-08-20",
                      *           "name": "万用表保险管",
                      *           "model_spec": "DMM-11A 10A",
@@ -25637,7 +25550,6 @@ export interface operations {
                      *           "subitem_no": "201",
                      *           "material_code": "E011-00237",
                      *           "category": "备品备件",
-                     *           "plan_no": "PLAN-20260805-001",
                      *           "demand_department": "检修维护部电气自动化车间",
                      *           "actual_demand_person": "李建军",
                      *           "purchase_responsible": "吴德海",
@@ -25667,7 +25579,6 @@ export interface operations {
                      *           "subitem_no": "305",
                      *           "material_code": "E011-00402",
                      *           "category": "消耗物资",
-                     *           "plan_no": "PLAN-20260805-002",
                      *           "demand_department": "检修维护部电气自动化车间",
                      *           "actual_demand_person": "王海涛",
                      *           "purchase_responsible": "吴德海",
@@ -25697,7 +25608,6 @@ export interface operations {
                      *           "subitem_no": "202",
                      *           "material_code": "E013-00019",
                      *           "category": "备品备件",
-                     *           "plan_no": "PLAN-20260812-001",
                      *           "demand_department": "检修维护部电气自动化车间",
                      *           "actual_demand_person": "陈志远",
                      *           "purchase_responsible": "郑文斌",
@@ -25727,7 +25637,6 @@ export interface operations {
                      *           "subitem_no": "202",
                      *           "material_code": "E012-00071",
                      *           "category": "备品备件",
-                     *           "plan_no": "PLAN-20260820-001",
                      *           "demand_department": "检修维护部电气自动化车间",
                      *           "actual_demand_person": "陈志远",
                      *           "purchase_responsible": "郑文斌",
@@ -25757,7 +25666,6 @@ export interface operations {
                      *           "subitem_no": "305",
                      *           "material_code": "E011-00631",
                      *           "category": "备品备件",
-                     *           "plan_no": "PLAN-20260905-001",
                      *           "demand_department": "检修维护部电气自动化车间",
                      *           "actual_demand_person": "李建军",
                      *           "purchase_responsible": "吴德海",
@@ -26044,7 +25952,6 @@ export interface operations {
                      *       "subitem_no": "201",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "demand_department": "检修维护部电气自动化车间",
                      *       "actual_demand_person": "李建军",
                      *       "purchase_responsible": "吴德海",
@@ -27557,7 +27464,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "name": "交流接触器",
                      *       "model_spec": "CJX2-2510 AC220V",
@@ -30442,7 +30348,7 @@ export interface operations {
                 page_size?: number;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 keyword?: string | null;
-                search_field?: ("plan_no" | "plan_date" | "material_code" | "category" | "name" | "model_spec" | "unit_name" | "planned_qty" | "usage" | "subitem_no" | "remark") | null;
+                search_field?: ("plan_date" | "material_code" | "category" | "name" | "model_spec" | "unit_name" | "planned_qty" | "usage" | "subitem_no" | "remark") | null;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 search_value?: string | null;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
@@ -30460,7 +30366,7 @@ export interface operations {
                 status?: components["schemas"]["PurchasePlanStatus"][] | null;
                 coded?: boolean | null;
                 moved?: boolean | null;
-                sort_by?: ("plan_no" | "plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
+                sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
                 sort_order?: "asc" | "desc";
                 project_id?: number | null;
             };
@@ -30481,7 +30387,6 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 1,
-                     *           "plan_no": "PLAN-20260805-001",
                      *           "plan_date": "2026-08-05",
                      *           "material_code": "E011-00237",
                      *           "category": "备品备件",
@@ -30507,7 +30412,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 2,
-                     *           "plan_no": "PLAN-20260805-002",
                      *           "plan_date": "2026-08-05",
                      *           "material_code": "E011-00402",
                      *           "category": "消耗物资",
@@ -30533,7 +30437,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 3,
-                     *           "plan_no": "PLAN-20260812-001",
                      *           "plan_date": "2026-08-12",
                      *           "material_code": "E013-00019",
                      *           "category": "备品备件",
@@ -30559,7 +30462,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 4,
-                     *           "plan_no": "PLAN-20260820-001",
                      *           "plan_date": "2026-08-20",
                      *           "material_code": "E012-00071",
                      *           "category": "备品备件",
@@ -30585,7 +30487,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 5,
-                     *           "plan_no": "PLAN-20260905-001",
                      *           "plan_date": "2026-09-05",
                      *           "material_code": "E011-00631",
                      *           "category": "备品备件",
@@ -30611,7 +30512,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 6,
-                     *           "plan_no": "PLAN-20260820-002",
                      *           "plan_date": "2026-08-20",
                      *           "material_code": "E011-00644",
                      *           "category": "消耗物资",
@@ -30637,7 +30537,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 7,
-                     *           "plan_no": "PLAN-20260828-001",
                      *           "plan_date": "2026-08-28",
                      *           "material_code": null,
                      *           "category": "消耗物资",
@@ -30663,7 +30562,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 8,
-                     *           "plan_no": "PLAN-20260902-001",
                      *           "plan_date": "2026-09-02",
                      *           "material_code": "E011-00335",
                      *           "category": "备品备件",
@@ -30689,7 +30587,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 9,
-                     *           "plan_no": "PLAN-20260905-002",
                      *           "plan_date": "2026-09-05",
                      *           "material_code": "E011-00521",
                      *           "category": "消耗物资",
@@ -30715,7 +30612,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 10,
-                     *           "plan_no": "PLAN-20260905-003",
                      *           "plan_date": "2026-09-05",
                      *           "material_code": "E011-00540",
                      *           "category": "备品备件",
@@ -30741,7 +30637,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 11,
-                     *           "plan_no": "PLAN-20260908-001",
                      *           "plan_date": "2026-09-08",
                      *           "material_code": "E021-00006",
                      *           "category": "备品备件",
@@ -30767,7 +30662,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 12,
-                     *           "plan_no": "PLAN-20260911-001",
                      *           "plan_date": "2026-09-11",
                      *           "material_code": null,
                      *           "category": "消耗物资",
@@ -30793,7 +30687,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 13,
-                     *           "plan_no": "PLAN-20260912-001",
                      *           "plan_date": "2026-09-12",
                      *           "material_code": "E011-00308",
                      *           "category": "备品备件",
@@ -30819,7 +30712,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 14,
-                     *           "plan_no": "PLAN-20260615-001",
                      *           "plan_date": "2026-06-15",
                      *           "material_code": "E011-00241",
                      *           "category": "备品备件",
@@ -30845,7 +30737,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 15,
-                     *           "plan_no": "PLAN-20260615-002",
                      *           "plan_date": "2026-06-15",
                      *           "material_code": "E012-00083",
                      *           "category": "消耗物资",
@@ -30871,7 +30762,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 16,
-                     *           "plan_no": "PLAN-20260913-001",
                      *           "plan_date": "2026-09-13",
                      *           "material_code": "E011-00518",
                      *           "category": "消耗物资",
@@ -31015,7 +30905,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
@@ -31779,7 +31668,6 @@ export interface operations {
                      *         "line_id": 1,
                      *         "purchase_request_id": 1,
                      *         "purchase_material_id": 1,
-                     *         "plan_no": "PLAN-20260805-001",
                      *         "plan_date": "2026-08-05",
                      *         "purchase_order_no": "申购 2026/8/20",
                      *         "trace_no": "HX20260820001",
@@ -31929,7 +31817,6 @@ export interface operations {
                      * @example [
                      *       {
                      *         "id": 1,
-                     *         "plan_no": "PLAN-20260805-001",
                      *         "plan_date": "2026-08-05",
                      *         "material_code": "E011-00237",
                      *         "category": "备品备件",
@@ -32067,7 +31954,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
@@ -32317,7 +32203,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
@@ -32460,7 +32345,6 @@ export interface operations {
                      *       "line_id": 1,
                      *       "purchase_request_id": 1,
                      *       "purchase_material_id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "purchase_order_no": "申购 2026/8/20",
                      *       "trace_no": "HX20260820001",
@@ -33464,7 +33348,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
@@ -34086,7 +33969,7 @@ export interface operations {
                 empty_status?: boolean;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 keyword?: string | null;
-                search_field?: ("plan_no" | "plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "material_code" | "material_name" | "model_spec" | "unit_name" | "purchase_qty" | "salesperson" | "status" | "purchase_date" | "usage" | "subitem_no" | "plan_remark" | "record_remark") | null;
+                search_field?: ("plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "material_code" | "material_name" | "model_spec" | "unit_name" | "purchase_qty" | "salesperson" | "status" | "purchase_date" | "usage" | "subitem_no" | "plan_remark" | "record_remark") | null;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
                 search_value?: string | null;
                 /** @description 可使用 | 或 ｜ 分隔多个关键词，同一参数内匹配任意关键词 */
@@ -34131,7 +34014,6 @@ export interface operations {
                      *           "line_id": 1,
                      *           "purchase_request_id": 1,
                      *           "purchase_material_id": 1,
-                     *           "plan_no": "PLAN-20260805-001",
                      *           "plan_date": "2026-08-05",
                      *           "purchase_order_no": "申购 2026/8/20",
                      *           "trace_no": "HX20260820001",
@@ -34168,7 +34050,6 @@ export interface operations {
                      *           "line_id": 2,
                      *           "purchase_request_id": 1,
                      *           "purchase_material_id": 2,
-                     *           "plan_no": "PLAN-20260805-002",
                      *           "plan_date": "2026-08-05",
                      *           "purchase_order_no": "申购 2026/8/20",
                      *           "trace_no": "HX20260820001",
@@ -34205,7 +34086,6 @@ export interface operations {
                      *           "line_id": 3,
                      *           "purchase_request_id": 2,
                      *           "purchase_material_id": 3,
-                     *           "plan_no": "PLAN-20260812-001",
                      *           "plan_date": "2026-08-12",
                      *           "purchase_order_no": "申购 2026/9/2",
                      *           "trace_no": "HX20260902001",
@@ -34242,7 +34122,6 @@ export interface operations {
                      *           "line_id": 4,
                      *           "purchase_request_id": 3,
                      *           "purchase_material_id": 4,
-                     *           "plan_no": "PLAN-20260820-001",
                      *           "plan_date": "2026-08-20",
                      *           "purchase_order_no": "申购 2026/9/9",
                      *           "trace_no": "HX20260909001",
@@ -34279,7 +34158,6 @@ export interface operations {
                      *           "line_id": 5,
                      *           "purchase_request_id": 3,
                      *           "purchase_material_id": 5,
-                     *           "plan_no": "PLAN-20260905-001",
                      *           "plan_date": "2026-09-05",
                      *           "purchase_order_no": "申购 2026/9/9",
                      *           "trace_no": "HX20260909001",
@@ -34708,7 +34586,6 @@ export interface operations {
                      *         "line_id": 1,
                      *         "purchase_request_id": 1,
                      *         "purchase_material_id": 1,
-                     *         "plan_no": "PLAN-20260805-001",
                      *         "plan_date": "2026-08-05",
                      *         "purchase_order_no": "申购 2026/8/20",
                      *         "trace_no": "HX20260820001",
@@ -34857,7 +34734,6 @@ export interface operations {
                      *       "line_id": 1,
                      *       "purchase_request_id": 1,
                      *       "purchase_material_id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "purchase_order_no": "申购 2026/8/20",
                      *       "trace_no": "HX20260820001",
@@ -35009,7 +34885,6 @@ export interface operations {
                      *       "line_id": 1,
                      *       "purchase_request_id": 1,
                      *       "purchase_material_id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "purchase_order_no": "申购 2026/8/20",
                      *       "trace_no": "HX20260820001",
@@ -35157,7 +35032,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "plan_no": "PLAN-20260805-001",
                      *       "plan_date": "2026-08-05",
                      *       "material_code": "E011-00237",
                      *       "category": "备品备件",
@@ -35300,7 +35174,6 @@ export interface operations {
                      *           "expires_at": "2026-10-13T10:30:00+08:00",
                      *           "created_at": "2026-09-13T09:40:00+08:00",
                      *           "columns": [
-                     *             "plan_no",
                      *             "material_code",
                      *             "material_name",
                      *             "model_spec",
@@ -35433,7 +35306,6 @@ export interface operations {
                      *       "expires_at": "2026-10-13T10:30:00+08:00",
                      *       "created_at": "2026-09-13T09:40:00+08:00",
                      *       "columns": [
-                     *         "plan_no",
                      *         "material_code",
                      *         "material_name",
                      *         "model_spec",
@@ -35556,7 +35428,6 @@ export interface operations {
                      *       "expires_at": "2026-10-13T10:30:00+08:00",
                      *       "created_at": "2026-09-13T09:40:00+08:00",
                      *       "columns": [
-                     *         "plan_no",
                      *         "material_code",
                      *         "material_name",
                      *         "model_spec",
@@ -35566,7 +35437,6 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 1,
-                     *           "plan_no": "PLAN-20260805-001",
                      *           "material_code": "E011-00237",
                      *           "material_name": "交流接触器",
                      *           "model_spec": "CJX2-2510 AC220V",
@@ -35575,7 +35445,6 @@ export interface operations {
                      *         },
                      *         {
                      *           "id": 8,
-                     *           "plan_no": "PLAN-20260902-001",
                      *           "material_code": "E011-00335",
                      *           "material_name": "中间继电器",
                      *           "model_spec": "MY4N-GS DC24V",
@@ -35809,7 +35678,6 @@ export interface operations {
                      *       "expires_at": "2026-10-13T10:30:00+08:00",
                      *       "created_at": "2026-09-13T09:40:00+08:00",
                      *       "columns": [
-                     *         "plan_no",
                      *         "material_code",
                      *         "material_name",
                      *         "model_spec",
@@ -36440,7 +36308,6 @@ export interface operations {
                      *         "hazard:read",
                      *         "hazard:write"
                      *       ],
-                     *       "wechat_openid": "oHXNI-9f3c1d2a8b7e4f5c",
                      *       "version": 5,
                      *       "api_token": "2b7e9d10-3f4a-4c8b-9e12-6a5d3f1c08b7",
                      *       "organization_id": 2,

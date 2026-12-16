@@ -1,6 +1,5 @@
 package material
 
-// 对应 server/tests/unit/test_material_service.py（Python 版 monkeypatch next_purchase_plan_no 模拟并发撞号）。
 //
 // 需要一个已按 init.sql 建好表的 PostgreSQL 库：默认连 tools/run_contract_tests.sh 用过的 em_go_test，
 // 可用 GO_TEST_DATABASE_URL 覆盖；连不上时跳过。
@@ -63,59 +62,36 @@ func newPlan(planDate jtype.Date, name, model, qty, person string) schema.Purcha
 	return data
 }
 
-func TestCreatePurchaseRetriesPlanNoOnCollision(t *testing.T) {
+func TestCreatePurchaseSameDateMultiplePlans(t *testing.T) {
 	openTestDB(t)
 	ctx := context.Background()
 	planDate := jtype.NewDate(2026, 8, 1)
 	cleanupPlans(t, planDate)
 	t.Cleanup(func() { cleanupPlans(t, planDate) })
 
-	s1 := db.ProjectSession(ctx, testProjectID)
-	first, err := CreatePurchase(s1, newPlan(planDate, "重试测试物资", "RETRY-1", "1", "张三"))
+	s := db.ProjectSession(ctx, testProjectID)
+	first, err := CreatePurchase(s, newPlan(planDate, "同日测试物资1", "RETRY-1", "1", "张三"))
 	if err != nil {
 		t.Fatalf("create first: %v", err)
 	}
-	if err := s1.Commit(); err != nil {
-		t.Fatalf("commit first: %v", err)
-	}
-	s1.Close()
-
-	// 模拟并发：第二次创建先拿到与 first 相同的序号（MAX+1 竞态），撞唯一约束后保存点重试。
-	real := nextPlanNo
-	calls := 0
-	nextPlanNo = func(s *db.Session, d jtype.Date) (string, error) {
-		calls++
-		if calls == 1 {
-			return first.PlanNo, nil
-		}
-		return real(s, d)
-	}
-	defer func() { nextPlanNo = real }()
-
-	s2 := db.ProjectSession(ctx, testProjectID)
-	defer s2.Close()
-	second, err := CreatePurchase(s2, newPlan(planDate, "重试测试物资2", "RETRY-2", "2", "李四"))
+	second, err := CreatePurchase(s, newPlan(planDate, "同日测试物资2", "RETRY-2", "2", "李四"))
 	if err != nil {
 		t.Fatalf("create second: %v", err)
 	}
-	if err := s2.Commit(); err != nil {
-		t.Fatalf("commit second: %v", err)
+	if err := s.Commit(); err != nil {
+		t.Fatalf("commit: %v", err)
 	}
-	if second.PlanNo == first.PlanNo {
-		t.Fatalf("plan_no not regenerated: %s", second.PlanNo)
+	s.Close()
+
+	if first.ID == second.ID {
+		t.Fatalf("same id %d", first.ID)
 	}
-	if second.ID == first.ID {
-		t.Fatalf("same id %d", second.ID)
-	}
-	if calls < 2 {
-		t.Fatalf("expected a retry, calls=%d", calls)
-	}
-	var stored []string
-	if err := db.DB.Select(&stored, db.Translate("SELECT plan_no FROM purchase_material WHERE plan_date = ? AND project_id = ? ORDER BY id"), planDate, testProjectID); err != nil {
+	var stored int
+	if err := db.DB.Get(&stored, db.Translate("SELECT COUNT(*) FROM purchase_material WHERE plan_date = ? AND project_id = ?"), planDate, testProjectID); err != nil {
 		t.Fatalf("query: %v", err)
 	}
-	if len(stored) != 2 || stored[0] != first.PlanNo || stored[1] != second.PlanNo {
-		t.Fatalf("stored plan_nos = %v, want [%s %s]", stored, first.PlanNo, second.PlanNo)
+	if stored != 2 {
+		t.Fatalf("stored rows = %d, want 2", stored)
 	}
 }
 

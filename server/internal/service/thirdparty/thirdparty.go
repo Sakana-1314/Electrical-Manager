@@ -252,25 +252,6 @@ func CountByUserIDs(s *db.Session, userIDs []int64) (map[int64]int64, error) {
 	return out, nil
 }
 
-// FirstOpenIDByUserIDs 取每个用户最早绑定的微信 openid（过渡期回显 wechat_openid）。
-func FirstOpenIDByUserIDs(s *db.Session, userIDs []int64) (map[int64]string, error) {
-	out := map[int64]string{}
-	if len(userIDs) == 0 {
-		return out, nil
-	}
-	var rows []struct {
-		UserID int64  `db:"user_id"`
-		OpenID string `db:"openid"`
-	}
-	if err := s.SelectIn(&rows, "SELECT DISTINCT ON (user_id) user_id, openid FROM third_party_account WHERE user_id IN (?) AND provider = ? ORDER BY user_id, id", userIDs, ProviderWechatMiniProgram); err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		out[r.UserID] = r.OpenID
-	}
-	return out, nil
-}
-
 func loadAccount(s *db.Session, id int64) (*Account, error) {
 	var row struct {
 		model.ThirdPartyAccount

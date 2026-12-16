@@ -12,7 +12,7 @@ import (
 // 申购计划本身的读写模型见 purchase_material.go。
 
 // PurchasePlanResultColumns 对应 PurchasePlanResultColumn（申购计划结果导出 / 排序列）。
-const PurchasePlanResultColumns = "plan_no|plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"
+const PurchasePlanResultColumns = "plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"
 
 // PurchaseRecordResultColumns 对应 PurchaseRecordResultColumn（申购记录结果导出 / 排序列）。
 const PurchaseRecordResultColumns = "purchase_qty|plan_date|purchase_order_no|trace_no|contract_no|vessel_no|consolidation_date|consolidation_port|sailing_date|contract_sign_date|unit_price|category|demand_department|material_name|model_spec|material_code|actual_demand_person|usage|purchase_responsible|salesperson|status|purchase_date|images|subitem_no"
@@ -130,7 +130,6 @@ type PurchaseRecordRead struct {
 	LineID              int64            `json:"line_id"`
 	PurchaseRequestID   int64            `json:"purchase_request_id"`
 	PurchaseMaterialID  *int64           `json:"purchase_material_id"`
-	PlanNo              string           `json:"plan_no"`
 	PlanDate            jtype.Date       `json:"plan_date"`
 	PurchaseOrderNo     *string          `json:"purchase_order_no"`
 	TraceNo             *string          `json:"trace_no"`
@@ -281,7 +280,7 @@ func (r *PurchasePlanExportRequest) Validate(loc []any) []web.FieldError {
 // PurchasePlanResultExportRequest 对应 PurchasePlanResultExportRequest。
 // status 可以是单个状态、状态列表或 null（PurchasePlanStatus | list[PurchasePlanStatus] | None），原样保存在 Status。
 type PurchasePlanResultExportRequest struct {
-	Columns                 []string        `json:"columns" v:"required,min=1,max=15,itemoneof=plan_no|plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"`
+	Columns                 []string        `json:"columns" v:"required,min=1,max=14,itemoneof=plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"`
 	Name                    *string         `json:"name" v:"max=128"`
 	ModelSpec               *string         `json:"model_spec" v:"max=255"`
 	ActualDemandPerson      *string         `json:"actual_demand_person" v:"max=128"`
@@ -290,7 +289,7 @@ type PurchasePlanResultExportRequest struct {
 	EmptySubitemNo          bool            `json:"empty_subitem_no"`
 	Status                  json.RawMessage `json:"status"`
 	Category                *string         `json:"category" v:"max=64"`
-	SortBy                  *string         `json:"sort_by" v:"oneof=plan_no|plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"`
+	SortBy                  *string         `json:"sort_by" v:"oneof=plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"`
 	SortOrder               string          `json:"sort_order" v:"oneof=asc|desc"`
 
 	statuses []string

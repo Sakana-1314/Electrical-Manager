@@ -53,7 +53,7 @@ describe('SortableHeader', () => {
 
   it('is inactive when another column is sorted', () => {
     const wrapper = mount(SortableHeader, {
-      props: { ...baseProps, sortBy: 'plan_no', sortOrder: 'desc' },
+      props: { ...baseProps, sortBy: 'material_code', sortOrder: 'desc' },
     })
 
     expect(wrapper.find('.sortable-header').classes()).not.toContain('sortable-header--active')

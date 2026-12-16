@@ -202,7 +202,7 @@ func ListPurchasePlanFilterOptions(s *db.Session) (PlanFilterOptions, error) {
 // PurchasePlanItemRead 对应 purchase_plan_item_read。
 func PurchasePlanItemRead(item *model.PurchaseMaterial) schema.MiniProgramPurchasePlanItemRead {
 	return schema.MiniProgramPurchasePlanItemRead{
-		ID: item.ID, PlanNo: item.PlanNo, PlanDate: item.PlanDate, Name: item.Name, ModelSpec: item.ModelSpec,
+		ID: item.ID, PlanDate: item.PlanDate, Name: item.Name, ModelSpec: item.ModelSpec,
 		UnitName: item.UnitName, PlannedQty: item.PlannedQty, ActualDemandPerson: item.ActualDemandPerson,
 		PurchaseResponsible: item.PurchaseResponsible, Urgency: item.Urgency,
 	}
@@ -318,7 +318,7 @@ func purchaseRecordItemReads(lines []*purchaserequest.Line) []schema.MiniProgram
 			LineID: l.ID, MaterialName: l.MaterialNameSnapshot, ModelSpec: l.ModelSpecSnapshot,
 			PurchaseOrderNo: r.PurchaseOrderNo, TraceNo: l.TraceNo, Status: l.Status, UnitName: l.UnitNameSnapshot,
 			PurchaseQty: l.PurchaseQty, PlanDate: l.PlanDateSnapshot, SubitemNo: l.SubitemNo,
-			MaterialCode: l.MaterialCodeSnapshot, Category: l.CategorySnapshot, PlanNo: l.PlanNoSnapshot,
+			MaterialCode: l.MaterialCodeSnapshot, Category: l.CategorySnapshot,
 			DemandDepartment: l.DemandDepartmentSnapshot, ActualDemandPerson: l.ActualDemandPersonSnapshot,
 			PurchaseResponsible: l.PurchaseResponsibleSnapshot, Usage: l.Usage, Remark: r.Remark,
 			PurchaseDate: r.PurchaseDate, Salesperson: l.Salesperson, ContractNo: r.ContractNo, VesselNo: vesselNo,

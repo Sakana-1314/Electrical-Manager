@@ -65,9 +65,7 @@
 | `CANNOT_MERGE_SELF` | 400 | 不能将账号合并到自身 | `service/dictionary` |
 | `USER_HAS_REFERENCES` | 409 | 该账号存在业务数据引用（导出任务 / 分享链接 / 备忘录等），无法合并或删除 | `service/dictionary` |
 | `THIRD_PARTY_ACCOUNT_ALREADY_BOUND` | 409 | 该三方账号已绑定其他用户 | `service/thirdparty` |
-| `PLAN_NO_CONFLICT` | 409 | 计划号生成冲突，请稍后重试 | `service/material` |
 | `PLAN_ALREADY_MOVED` | 409 | 部分申购计划已转入申购记录 | `service/purchaserequest` |
-| `PLAN_DAILY_LIMIT_EXCEEDED` | 409 | 同一计划日期最多创建 999 条申购计划 | `service/material` |
 | `PURCHASE_PLAN_IN_USE` | 409 | 已转入申购记录的计划不能删除 | `service/material` |
 | `STOCK_MATERIAL_IN_USE` | 409 | 该物资已有出入库操作记录，仅支持编辑，不能删除 | `service/material` |
 | `MATERIAL_CODE_REQUIRED` | 409 | 未编码物资不能转入申购记录 | `service/purchaserequest` |

@@ -61,7 +61,6 @@ const naiveComponents = Object.fromEntries(
 const plan = (overrides: Partial<PurchaseMaterial> = {}): PurchaseMaterial =>
   ({
     id: 1,
-    plan_no: 'PLAN-20260925-001',
     plan_date: '2026-09-25',
     material_code: 'E011-00237',
     category: '备品备件',
@@ -91,7 +90,6 @@ const record = (overrides: Partial<PurchaseRecord> = {}): PurchaseRecord =>
     line_id: 7,
     purchase_request_id: 5,
     purchase_material_id: 1,
-    plan_no: 'PLAN-20260925-001',
     plan_date: '2026-09-25',
     purchase_order_no: 'SG20260925001',
     trace_no: '',

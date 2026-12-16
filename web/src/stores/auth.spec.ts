@@ -17,7 +17,6 @@ const miniUser = {
   display_name: '小程序用户',
   organization_id: 2,
   organization_name: '检修维护部',
-  wechat_openid: null,
   permissions: ['warehouse:read'],
   created_at: '2026-11-27T00:00:00+00:00',
   updated_at: '2026-11-27T00:00:00+00:00',

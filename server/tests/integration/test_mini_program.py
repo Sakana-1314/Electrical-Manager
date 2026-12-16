@@ -78,7 +78,6 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
     assert profile.json()["requires_profile"] is False
     assert profile.json()["registration_token"] is None
     created_user = profile.json()["user"]
-    assert created_user["wechat_openid"] == "openid-for-scan-user"
     assert created_user["display_name"] == "扫码出库员"
     assert created_user["organization_id"] == DEFAULT_ORGANIZATION_ID
     assert created_user["organization_name"] == "检修维护部"
@@ -375,7 +374,6 @@ async def test_wechat_profile_registration_scan_and_outbound_flow(
     )
     assert rebound.status_code == 200, rebound.text
     assert rebound.json()["user"]["display_name"] == "重新绑定姓名"
-    assert rebound.json()["user"]["wechat_openid"] == "openid-for-scan-user"
 
 
 @pytest.mark.asyncio
@@ -476,8 +474,6 @@ async def test_admin_can_merge_accounts_from_different_mini_programs(
     )
     assert merged.status_code == 200, merged.text
     assert merged.json()["id"] == target_user["id"]
-    # 一个小程序只有一个 openid：合并保留目标账号的 openid（来源微信号随后解绑）
-    assert merged.json()["wechat_openid"] == target_user["wechat_openid"]
 
     users = await client.get("/api/v1/users", params={"keyword": "同一人员"}, headers=admin)
     assert users.status_code == 200
@@ -976,7 +972,6 @@ async def test_mini_program_purchase_records_search_status_and_pagination(
         "subitem_no",
         "material_code",
         "category",
-        "plan_no",
         "demand_department",
         "actual_demand_person",
         "purchase_responsible",
@@ -1002,7 +997,6 @@ async def test_mini_program_purchase_records_search_status_and_pagination(
     assert item["purchase_responsible"] == "李工"
     assert item["material_code"] == "DQ-REC-B"
     assert item["category"] == "备品备件"
-    assert item["plan_no"]
     assert item["demand_department"] == "HXNI 检修维护部"
     assert item["usage"] == "检修备用"
     assert item["remark"] == "申购记录测试"

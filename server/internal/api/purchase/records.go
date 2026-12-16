@@ -19,7 +19,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-const recordSearchFields = "plan_no|plan_date|purchase_order_no|trace_no|contract_no|vessel_no|consolidation_date|consolidation_port|sailing_date|contract_sign_date|unit_price|category|material_code|material_name|model_spec|unit_name|purchase_qty|salesperson|status|purchase_date|usage|subitem_no|plan_remark|record_remark"
+const recordSearchFields = "plan_date|purchase_order_no|trace_no|contract_no|vessel_no|consolidation_date|consolidation_port|sailing_date|contract_sign_date|unit_price|category|material_code|material_name|model_spec|unit_name|purchase_qty|salesperson|status|purchase_date|usage|subitem_no|plan_remark|record_remark"
 
 // recordResultHeaders 申购记录结果导出列 → 表头。
 var recordResultHeaders = map[string]string{

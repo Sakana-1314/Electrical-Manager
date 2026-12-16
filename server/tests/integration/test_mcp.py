@@ -131,7 +131,6 @@ async def test_mcp_tools_list_project_resolution_and_purchase_writes(
         )
         assert created["isError"] is False, created
         plan = created["structuredContent"]["item"]
-        assert plan["plan_no"].startswith("PLAN-")
         assert plan["status"] == "正常"
 
         found = await _mcp_call(
