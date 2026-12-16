@@ -155,13 +155,15 @@ async def test_ledger_list_is_global(client: AsyncClient) -> None:
     item = await create_ledger_item(client, admin, name="全局台账")
 
     headers = await mini_headers()
-    headers_other = {**headers, "X-Project-Id": str(SECOND_PROJECT_ID)}
-    other_list = await client.get("/api/v1/mini-program/ledger-items", headers=headers_other)
+    other_params = {"project_id": SECOND_PROJECT_ID}
+    other_list = await client.get(
+        "/api/v1/mini-program/ledger-items", headers=headers, params=other_params
+    )
     assert other_list.status_code == 200, other_list.text
     assert [row["id"] for row in other_list.json()["items"]] == [item["id"]]
 
     other_detail = await client.get(
-        f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers_other
+        f"/api/v1/mini-program/ledger-items/{item['id']}", headers=headers, params=other_params
     )
     assert other_detail.status_code == 200, other_detail.text
 async def test_ledger_endpoints_accept_unified_token(client: AsyncClient) -> None:

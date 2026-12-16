@@ -343,7 +343,7 @@ func beginIdempotency(c *Ctx) (replay bool, err error) {
 		return false, nil
 	}
 	path := c.Request.URL.Path
-	// 登录 / 刷新 / 扫码 / 票据都会下发或交换令牌：不落 Redis、不重放。
+	// 登录 / 刷新 / 扫码 / 授权都会下发或交换令牌：不落 Redis、不重放。
 	if strings.HasPrefix(path, "/api/v1/auth/") {
 		return false, nil
 	}
@@ -359,9 +359,6 @@ func beginIdempotency(c *Ctx) (replay bool, err error) {
 		return false, nil
 	}
 	rawKey := c.GetHeader("Idempotency-Key")
-	if rawKey == "" {
-		rawKey = c.GetHeader("X-Request-ID")
-	}
 	if rawKey == "" {
 		return false, nil
 	}

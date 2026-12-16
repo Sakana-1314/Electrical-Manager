@@ -56,7 +56,7 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 	return schema.PurchaseRecordRead{
 		LineID: line.ID, PurchaseRequestID: req.ID,
 		PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
-		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: lineText(line.VesselNo, req.VesselNo),
+		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: line.VesselNo,
 		ConsolidationDate: req.ConsolidationDate, ConsolidationPort: req.ConsolidationPort, SailingDate: req.SailingDate,
 		ContractSignDate: line.ContractSignDate, UnitPrice: line.UnitPrice, Status: line.Status,
 		MaterialCode: line.MaterialCodeSnapshot, Category: line.CategorySnapshot,
@@ -77,14 +77,6 @@ func PurchaseRecordReads(lines []*Line) []schema.PurchaseRecordRead {
 		out[i] = PurchaseRecordRead(l)
 	}
 	return out
-}
-
-// lineText 优先返回明细行上的非空文本；明细为空时回落到单据头（迁移前旧数据 / 人工只填单头）。
-func lineText(primary, fallback *string) *string {
-	if primary != nil && pyStrip(*primary) != "" {
-		return primary
-	}
-	return fallback
 }
 
 // ---------------- 关系加载 ----------------
@@ -278,8 +270,8 @@ func emptyToNil(p *string) *string {
 
 func saveRequest(s *db.Session, r *model.PurchaseRequest) error {
 	r.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_request SET purchase_order_no = ?, contract_no = ?, vessel_no = ?, consolidation_date = ?, consolidation_port = ?, sailing_date = ?, remark = ?, purchase_date = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		r.PurchaseOrderNo, r.ContractNo, r.VesselNo, r.ConsolidationDate, r.ConsolidationPort, r.SailingDate, r.Remark,
+	_, err := s.Exec("UPDATE purchase_request SET purchase_order_no = ?, contract_no = ?, consolidation_date = ?, consolidation_port = ?, sailing_date = ?, remark = ?, purchase_date = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+		r.PurchaseOrderNo, r.ContractNo, r.ConsolidationDate, r.ConsolidationPort, r.SailingDate, r.Remark,
 		r.PurchaseDate, r.Version, r.UpdatedAt, r.ID, r.ProjectID)
 	return err
 }
@@ -424,13 +416,13 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 		orderNo = &v
 	}
 	req := &model.PurchaseRequest{
-		PurchaseOrderNo: orderNo, ContractNo: emptyToNil(data.ContractNo), VesselNo: emptyToNil(data.VesselNo),
+		PurchaseOrderNo: orderNo, ContractNo: emptyToNil(data.ContractNo),
 		ConsolidationDate: data.ConsolidationDate, ConsolidationPort: emptyToNil(data.ConsolidationPort),
 		SailingDate: data.SailingDate, Remark: data.RecordRemark, PurchaseDate: &data.PurchaseDate,
 		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	reqID, err := s.Insert("INSERT INTO purchase_request (purchase_order_no, contract_no, vessel_no, consolidation_date, consolidation_port, sailing_date, remark, purchase_date, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		req.PurchaseOrderNo, req.ContractNo, req.VesselNo, req.ConsolidationDate, req.ConsolidationPort, req.SailingDate,
+	reqID, err := s.Insert("INSERT INTO purchase_request (purchase_order_no, contract_no, consolidation_date, consolidation_port, sailing_date, remark, purchase_date, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		req.PurchaseOrderNo, req.ContractNo, req.ConsolidationDate, req.ConsolidationPort, req.SailingDate,
 		req.Remark, req.PurchaseDate, req.ProjectID, req.CreatedAt, req.UpdatedAt, req.Version)
 	if err != nil {
 		return nil, err
@@ -502,7 +494,6 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 	req.PurchaseOrderNo = emptyToNil(data.PurchaseOrderNo)
 	line.TraceNo = emptyToNil(data.TraceNo)
 	req.ContractNo = emptyToNil(data.ContractNo)
-	req.VesselNo = emptyToNil(data.VesselNo)
 	line.VesselNo = emptyToNil(data.VesselNo)
 	req.ConsolidationDate = data.ConsolidationDate
 	req.ConsolidationPort = emptyToNil(data.ConsolidationPort)
@@ -605,9 +596,6 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 		}
 		if data.ContractNo.Set {
 			r.ContractNo = emptyToNil(data.ContractNo.Ptr())
-		}
-		if data.VesselNo.Set {
-			r.VesselNo = emptyToNil(data.VesselNo.Ptr())
 		}
 		if data.ConsolidationDate.Set {
 			r.ConsolidationDate = data.ConsolidationDate.Ptr()
@@ -783,7 +771,7 @@ var PurchaseRecordSortColumns = map[string]string{
 	"purchase_date":        "r.purchase_date",
 	"purchase_order_no":    "r.purchase_order_no",
 	"contract_no":          "r.contract_no",
-	"vessel_no":            "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)",
+	"vessel_no":            "l.vessel_no",
 	"consolidation_date":   "r.consolidation_date",
 	"consolidation_port":   "r.consolidation_port",
 	"sailing_date":         "r.sailing_date",
@@ -805,7 +793,7 @@ var PurchaseRecordSearchColumns = map[string]string{
 	"purchase_order_no":  "r.purchase_order_no",
 	"trace_no":           "l.trace_no",
 	"contract_no":        "r.contract_no",
-	"vessel_no":          "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)",
+	"vessel_no":          "l.vessel_no",
 	"consolidation_date": castText("r.consolidation_date"),
 	"consolidation_port": "r.consolidation_port",
 	"sailing_date":       castText("r.sailing_date"),
@@ -827,7 +815,7 @@ var PurchaseRecordSearchColumns = map[string]string{
 }
 
 var recordKeywordColumns = []string{
-	"r.purchase_order_no", "l.trace_no", "r.contract_no", "COALESCE(NULLIF(TRIM(l.vessel_no), ''), r.vessel_no)", castText("r.consolidation_date"),
+	"r.purchase_order_no", "l.trace_no", "r.contract_no", "l.vessel_no", castText("r.consolidation_date"),
 	"r.consolidation_port", castText("r.sailing_date"), castText("l.contract_sign_date"), castText("l.unit_price"),
 	"l.salesperson", "r.remark", castText("l.plan_date_snapshot"), "l.status",
 	"l.material_code_snapshot", "l.category_snapshot", "l.material_name_snapshot", "l.model_spec_snapshot",

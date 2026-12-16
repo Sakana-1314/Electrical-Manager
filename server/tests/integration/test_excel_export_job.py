@@ -233,7 +233,7 @@ async def test_run_job_unexpected_error_marks_failed_and_unlinks(
 async def test_enqueue_export_returns_pending_job_and_job_runs_to_completion(
     client: AsyncClient,
 ) -> None:
-    # 入队从请求上下文取项目（测试钩子的请求带 X-Project-Id）。
+    # 入队从请求上下文取项目（测试钩子的请求带 project_id 查询参数）。
     enqueued = await _test_hook(
         client,
         "enqueue",

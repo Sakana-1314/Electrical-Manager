@@ -132,7 +132,7 @@ func (c *Client) Set(ctx context.Context, key, value string, ttl time.Duration) 
 	return c.rdb.Set(ctx, key, value, ttl).Err()
 }
 
-// GetDel 原子读取并删除（一次性票据 / 一次性会话）。
+// GetDel 原子读取并删除（一次性会话 / 一次性凭证）。
 func (c *Client) GetDel(ctx context.Context, key string) (string, bool, error) {
 	if c == nil {
 		return "", false, ErrUnavailable

@@ -38,7 +38,6 @@ func Register(r *web.Router) {
 
 // identity 是一次 MCP 请求的令牌身份与项目上下文。
 type identity struct {
-	Token         string
 	ID            int64
 	Username      string
 	DisplayName   string
@@ -93,10 +92,6 @@ func authenticate(c *gin.Context) (*identity, bool) {
 	s := db.NewSession(c.Request.Context())
 	defer s.Close()
 	user, err := auth.FindUserByAPIToken(s, token)
-	if err == nil {
-		// 持久化懒迁移回写的令牌密文
-		err = s.Commit()
-	}
 	if err != nil {
 		web.WriteError(c, err)
 		return nil, false
@@ -111,7 +106,7 @@ func authenticate(c *gin.Context) (*identity, bool) {
 		return nil, false
 	}
 	return &identity{
-		Token: token, ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
+		ID: user.ID, Username: user.Username, DisplayName: user.DisplayName,
 		Perms: domain.Permission(user.Permissions).Normalize(), ProjectID: pid, ProjectSource: source,
 	}, true
 }

@@ -21,8 +21,6 @@ ATTACHMENT_UNREFERENCED_MIN_AGE_DAYS = 7
 # 免重复上传二次校验的片段窗口大小
 PROBE_WINDOW_BYTES = 64 * 1024
 
-# 已转入申购记录的计划清理任务每批最多删除的条数
-
 
 def utcnow() -> datetime:
     """数据库口径的当前时间：UTC、无时区（TIMESTAMP 列）。"""

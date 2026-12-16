@@ -19,15 +19,10 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
 
+const settingKey = "runtime_settings"
+
 // AdvancedSettingsCacheScope 是高级设置读缓存的版本作用域。
 const AdvancedSettingsCacheScope = "platform:advanced-settings"
-
-const (
-	settingKey = "runtime_settings"
-	// legacyKey 是旧版本把「AI 配置 + 小程序开关 + 图片加速 + 可见性」混存一行时的键。
-	// 键名沿用旧值只为读老库（AI 搜索已移除），新数据一律写 runtime_settings。
-	legacyKey = "ai_search_config"
-)
 
 // Config 是管理端高级设置（不含 Webhook / 图片加速）。
 type Config struct {
@@ -95,18 +90,10 @@ func fromData(data map[string]any, version int64, updatedAt *jtype.UTCTime) *Con
 	return c
 }
 
-// Get 读取高级设置；runtime_settings 不存在时回退旧 ai_search_config，再不存在用默认值。
+// Get 读取高级设置；runtime_settings 不存在时用默认值。
 func Get(s *db.Session) (*Config, error) {
 	var row model.SystemSetting
 	found, err := s.Find(&row, "SELECT "+model.ColsSystemSetting+" FROM system_setting WHERE setting_key = ?", settingKey)
-	if err != nil {
-		return nil, err
-	}
-	if found {
-		updated := jtype.NewUTC(row.UpdatedAt)
-		return fromData(jsonObject(row.SettingValue), row.Version, &updated), nil
-	}
-	found, err = s.Find(&row, "SELECT "+model.ColsSystemSetting+" FROM system_setting WHERE setting_key = ?", legacyKey)
 	if err != nil {
 		return nil, err
 	}

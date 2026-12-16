@@ -74,268 +74,264 @@ async def _mcp_call(
 
 async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> None:
     token = await _issue_api_token(client, "admin")
-    client.headers.pop("X-Project-Id", None)
-    try:
-        listed = await client.post(
-            "/api/v1/mcp/",
-            headers={**MCP_HEADERS, "X-API-Token": token},
-            json=mcp_request("tools/list"),
-        )
-        assert listed.status_code == 200, listed.text
-        tools = listed.json()["result"]["tools"]
-        names = {item["name"] for item in tools}
-        assert {
-            "purchase_get_workbench",
-            "purchase_search_plans",
-            "purchase_get_plan",
-            "purchase_lookup_material_code",
-            "purchase_create_plan",
-            "purchase_update_plan",
-            "purchase_transfer_plans",
-            "purchase_search_records",
-            "purchase_get_record",
-            "purchase_update_record",
-            "purchase_search_templates",
-        } == names
-        assert "get_current_user" not in names
-        assert "call_api_operation" not in names
-        search_tool = next(item for item in tools if item["name"] == "purchase_search_plans")
-        assert search_tool["annotations"]["readOnlyHint"] is True
-        assert search_tool["annotations"]["idempotentHint"] is True
-        assert search_tool["inputSchema"]["type"] == "object"
+    listed = await client.post(
+        "/api/v1/mcp/",
+        headers={**MCP_HEADERS, "X-API-Token": token},
+        json=mcp_request("tools/list"),
+    )
+    assert listed.status_code == 200, listed.text
+    tools = listed.json()["result"]["tools"]
+    names = {item["name"] for item in tools}
+    assert {
+        "purchase_get_workbench",
+        "purchase_search_plans",
+        "purchase_get_plan",
+        "purchase_lookup_material_code",
+        "purchase_create_plan",
+        "purchase_update_plan",
+        "purchase_transfer_plans",
+        "purchase_search_records",
+        "purchase_get_record",
+        "purchase_update_record",
+        "purchase_search_templates",
+    } == names
+    assert "get_current_user" not in names
+    assert "call_api_operation" not in names
+    search_tool = next(item for item in tools if item["name"] == "purchase_search_plans")
+    assert search_tool["annotations"]["readOnlyHint"] is True
+    assert search_tool["annotations"]["idempotentHint"] is True
+    assert search_tool["inputSchema"]["type"] == "object"
 
-        # 工作台：项目解析按「链接 ?project_id= → 默认项目」并回显在上下文里。
-        default = await _mcp_call(client, token, "purchase_get_workbench", {})
-        assert default["isError"] is False, default
-        workbench = default["structuredContent"]
-        assert workbench["context"]["project"]["id"] == 1
-        assert workbench["context"]["project"]["name"] == "华星现有项目"
-        assert workbench["context"]["project"]["source"] == "default"
-        assert workbench["counts"]["active"] == 0
+    # 工作台：项目解析按「链接 ?project_id= → 默认项目」并回显在上下文里。
+    default = await _mcp_call(client, token, "purchase_get_workbench", {})
+    assert default["isError"] is False, default
+    workbench = default["structuredContent"]
+    assert workbench["context"]["project"]["id"] == 1
+    assert workbench["context"]["project"]["name"] == "华星现有项目"
+    assert workbench["context"]["project"]["source"] == "default"
+    assert workbench["counts"]["active"] == 0
 
-        from_link = await _mcp_call(
-            client, token, "purchase_get_workbench", {}, url="/api/v1/mcp/?project_id=2"
-        )
-        assert from_link["structuredContent"]["context"]["project"]["id"] == 2
-        assert from_link["structuredContent"]["context"]["project"]["source"] == "link"
+    from_link = await _mcp_call(
+        client, token, "purchase_get_workbench", {}, url="/api/v1/mcp/?project_id=2"
+    )
+    assert from_link["structuredContent"]["context"]["project"]["id"] == 2
+    assert from_link["structuredContent"]["context"]["project"]["source"] == "link"
 
-        # 新建申购计划（无物料编码）→ 按 query 查看 → 待编码阶段。
-        created = await _mcp_call(
-            client,
-            token,
-            "purchase_create_plan",
-            {
-                "name": "MCP 测试保险丝",
-                "model_spec": "RT18-32",
-                "unit_name": "只",
-                "planned_qty": "2.5",
-                "usage": "测试",
-            },
-        )
-        assert created["isError"] is False, created
-        plan = created["structuredContent"]["item"]
-        assert plan["status"] == "正常"
-        assert plan["workflow_stage"] == "uncoded"
-        assert "purchase_lookup_material_code" in plan["available_actions"]
+    # 新建申购计划（无物料编码）→ 按 query 查看 → 待编码阶段。
+    created = await _mcp_call(
+        client,
+        token,
+        "purchase_create_plan",
+        {
+            "name": "MCP 测试保险丝",
+            "model_spec": "RT18-32",
+            "unit_name": "只",
+            "planned_qty": "2.5",
+            "usage": "测试",
+        },
+    )
+    assert created["isError"] is False, created
+    plan = created["structuredContent"]["item"]
+    assert plan["status"] == "正常"
+    assert plan["workflow_stage"] == "uncoded"
+    assert "purchase_lookup_material_code" in plan["available_actions"]
 
-        found_uncoded = await _mcp_call(
-            client,
-            token,
-            "purchase_search_plans",
-            {"bucket": "uncoded", "query": "MCP 测试保险丝"},
-        )
-        assert found_uncoded["isError"] is False, found_uncoded
-        body = found_uncoded["structuredContent"]
-        assert body["total"] == 1
-        assert body["items"][0]["id"] == plan["id"]
-        assert body["items"][0]["workflow_stage"] == "uncoded"
-        assert body["items"][0]["blocking_reasons"]
+    found_uncoded = await _mcp_call(
+        client,
+        token,
+        "purchase_search_plans",
+        {"bucket": "uncoded", "query": "MCP 测试保险丝"},
+    )
+    assert found_uncoded["isError"] is False, found_uncoded
+    body = found_uncoded["structuredContent"]
+    assert body["total"] == 1
+    assert body["items"][0]["id"] == plan["id"]
+    assert body["items"][0]["workflow_stage"] == "uncoded"
+    assert body["items"][0]["blocking_reasons"]
 
-        looked_up = await _mcp_call(
-            client, token, "purchase_lookup_material_code", {"query": "MCP 测试保险丝"}
-        )
-        assert looked_up["isError"] is False, looked_up
-        assert looked_up["structuredContent"]["items"] == []
+    looked_up = await _mcp_call(
+        client, token, "purchase_lookup_material_code", {"query": "MCP 测试保险丝"}
+    )
+    assert looked_up["isError"] is False, looked_up
+    assert looked_up["structuredContent"]["items"] == []
 
-        # 预检转入：未编码计划必须被阻塞且不写库。
-        precheck = await _mcp_call(
-            client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
-        )
-        assert precheck["isError"] is False, precheck
-        assert precheck["structuredContent"]["can_execute"] is False
-        assert precheck["structuredContent"]["blocked"][0]["codes"] == ["MATERIAL_CODE_REQUIRED"]
+    # 预检转入：未编码计划必须被阻塞且不写库。
+    precheck = await _mcp_call(
+        client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
+    )
+    assert precheck["isError"] is False, precheck
+    assert precheck["structuredContent"]["can_execute"] is False
+    assert precheck["structuredContent"]["blocked"][0]["codes"] == ["MATERIAL_CODE_REQUIRED"]
 
-        # 补编码：版本冲突返回 current_version 与下一步建议。
-        updated = await _mcp_call(
-            client,
-            token,
-            "purchase_update_plan",
-            {"id": plan["id"], "version": plan["version"], "material_code": "MCP-CODE-001"},
-        )
-        assert updated["isError"] is False, updated
-        plan_v2 = updated["structuredContent"]["item"]
-        assert updated["structuredContent"]["changed_fields"] == ["material_code"]
-        assert plan_v2["workflow_stage"] == "ready_to_transfer"
-        assert plan_v2["version"] == plan["version"] + 1
+    # 补编码：版本冲突返回 current_version 与下一步建议。
+    updated = await _mcp_call(
+        client,
+        token,
+        "purchase_update_plan",
+        {"id": plan["id"], "version": plan["version"], "material_code": "MCP-CODE-001"},
+    )
+    assert updated["isError"] is False, updated
+    plan_v2 = updated["structuredContent"]["item"]
+    assert updated["structuredContent"]["changed_fields"] == ["material_code"]
+    assert plan_v2["workflow_stage"] == "ready_to_transfer"
+    assert plan_v2["version"] == plan["version"] + 1
 
-        conflict = await _mcp_call(
-            client,
-            token,
-            "purchase_update_plan",
-            {"id": plan["id"], "version": plan["version"], "remark": "过期版本"},
-        )
-        payload = error_payload(conflict)
-        assert payload["code"] == "VERSION_CONFLICT"
-        assert payload["details"]["current_version"] == plan_v2["version"]
-        assert payload["suggested_next"][0]["tool"] == "purchase_get_plan"
+    conflict = await _mcp_call(
+        client,
+        token,
+        "purchase_update_plan",
+        {"id": plan["id"], "version": plan["version"], "remark": "过期版本"},
+    )
+    payload = error_payload(conflict)
+    assert payload["code"] == "VERSION_CONFLICT"
+    assert payload["details"]["current_version"] == plan_v2["version"]
+    assert payload["suggested_next"][0]["tool"] == "purchase_get_plan"
 
-        # 按名称查详情：唯一时返回计划详情；
-        detail = await _mcp_call(
-            client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
-        )
-        assert detail["isError"] is False, detail
-        assert detail["structuredContent"]["item"]["id"] == plan["id"]
-        assert "related_records" not in detail["structuredContent"]
-        assert detail["structuredContent"]["suggested_next"][0]["tool"] == "purchase_transfer_plans"
+    # 按名称查详情：唯一时返回计划详情；
+    detail = await _mcp_call(
+        client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
+    )
+    assert detail["isError"] is False, detail
+    assert detail["structuredContent"]["item"]["id"] == plan["id"]
+    assert "related_records" not in detail["structuredContent"]
+    assert detail["structuredContent"]["suggested_next"][0]["tool"] == "purchase_transfer_plans"
 
-        # 再次预检通过 → 正式转入（dry_run=false 才写库）。
-        precheck_ok = await _mcp_call(
-            client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
-        )
-        assert precheck_ok["structuredContent"]["can_execute"] is True
-        assert precheck_ok["structuredContent"]["ready"][0]["id"] == plan["id"]
-        still_ready = await _mcp_call(
-            client, token, "purchase_search_plans", {"bucket": "ready_to_transfer", "query": "MCP 测试保险丝"}
-        )
-        assert still_ready["structuredContent"]["total"] == 1
+    # 再次预检通过 → 正式转入（dry_run=false 才写库）。
+    precheck_ok = await _mcp_call(
+        client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
+    )
+    assert precheck_ok["structuredContent"]["can_execute"] is True
+    assert precheck_ok["structuredContent"]["ready"][0]["id"] == plan["id"]
+    still_ready = await _mcp_call(
+        client, token, "purchase_search_plans", {"bucket": "ready_to_transfer", "query": "MCP 测试保险丝"}
+    )
+    assert still_ready["structuredContent"]["total"] == 1
 
-        moved = await _mcp_call(
-            client,
-            token,
-            "purchase_transfer_plans",
-            {"plan_ids": [plan["id"]], "dry_run": False},
-        )
-        assert moved["isError"] is False, moved
-        moved_body = moved["structuredContent"]
-        assert moved_body["count"] == 1
-        assert moved_body["records"][0]["status"] == "已申购"
-        record_line_id = moved_body["records"][0]["line_id"]
+    moved = await _mcp_call(
+        client,
+        token,
+        "purchase_transfer_plans",
+        {"plan_ids": [plan["id"]], "dry_run": False},
+    )
+    assert moved["isError"] is False, moved
+    moved_body = moved["structuredContent"]
+    assert moved_body["count"] == 1
+    assert moved_body["records"][0]["status"] == "已申购"
+    record_line_id = moved_body["records"][0]["line_id"]
 
-        # 转入后计划立即删除，再按 id 查看返回不存在。
-        detail_after = await _mcp_call(
-            client, token, "purchase_get_plan", {"id": plan["id"]}
-        )
-        assert detail_after["isError"] is True
-        assert error_payload(detail_after)["code"] == "PLAN_NOT_FOUND"
+    # 转入后计划立即删除，再按 id 查看返回不存在。
+    detail_after = await _mcp_call(
+        client, token, "purchase_get_plan", {"id": plan["id"]}
+    )
+    assert detail_after["isError"] is True
+    assert error_payload(detail_after)["code"] == "PLAN_NOT_FOUND"
 
-        # 查询记录：按 query 唯一命中 → 详情 → 编辑记录（乐观锁冲突也有可行动信息）。
-        records = await _mcp_call(
-            client, token, "purchase_search_records", {"query": "MCP 测试保险丝"}
-        )
-        assert records["isError"] is False, records
-        record_body = records["structuredContent"]
-        assert record_body["total"] == 1
-        record = record_body["items"][0]
-        assert record["line_id"] == record_line_id
-        assert record["status"] == "已申购"
+    # 查询记录：按 query 唯一命中 → 详情 → 编辑记录（乐观锁冲突也有可行动信息）。
+    records = await _mcp_call(
+        client, token, "purchase_search_records", {"query": "MCP 测试保险丝"}
+    )
+    assert records["isError"] is False, records
+    record_body = records["structuredContent"]
+    assert record_body["total"] == 1
+    record = record_body["items"][0]
+    assert record["line_id"] == record_line_id
+    assert record["status"] == "已申购"
 
-        record_detail = await _mcp_call(
-            client, token, "purchase_get_record", {"query": "MCP 测试保险丝"}
-        )
-        assert record_detail["isError"] is False, record_detail
-        assert "plan_id" not in record_detail["structuredContent"]["item"]
+    record_detail = await _mcp_call(
+        client, token, "purchase_get_record", {"query": "MCP 测试保险丝"}
+    )
+    assert record_detail["isError"] is False, record_detail
+    assert "plan_id" not in record_detail["structuredContent"]["item"]
 
-        record_updated = await _mcp_call(
-            client,
-            token,
-            "purchase_update_record",
-            {"line_id": record_line_id, "version": record["version"], "status": "已采购"},
-        )
-        assert record_updated["isError"] is False, record_updated
-        assert record_updated["structuredContent"]["item"]["status"] == "已采购"
-        assert record_updated["structuredContent"]["changed_fields"] == ["status"]
+    record_updated = await _mcp_call(
+        client,
+        token,
+        "purchase_update_record",
+        {"line_id": record_line_id, "version": record["version"], "status": "已采购"},
+    )
+    assert record_updated["isError"] is False, record_updated
+    assert record_updated["structuredContent"]["item"]["status"] == "已采购"
+    assert record_updated["structuredContent"]["changed_fields"] == ["status"]
 
-        record_conflict = await _mcp_call(
-            client,
-            token,
-            "purchase_update_record",
-            {"line_id": record_line_id, "version": record["version"], "status": "已入库"},
-        )
-        conflict_payload = error_payload(record_conflict)
-        assert conflict_payload["code"] == "VERSION_CONFLICT"
-        assert conflict_payload["suggested_next"][0]["tool"] == "purchase_get_record"
+    record_conflict = await _mcp_call(
+        client,
+        token,
+        "purchase_update_record",
+        {"line_id": record_line_id, "version": record["version"], "status": "已入库"},
+    )
+    conflict_payload = error_payload(record_conflict)
+    assert conflict_payload["code"] == "VERSION_CONFLICT"
+    assert conflict_payload["suggested_next"][0]["tool"] == "purchase_get_record"
 
-        # 已转入计划已删除，再次转入会被预检阻塞为不存在。
-        again = await _mcp_call(
-            client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
-        )
-        assert again["structuredContent"]["can_execute"] is False
-        assert again["structuredContent"]["blocked"][0]["codes"] == ["PLAN_NOT_FOUND"]
+    # 已转入计划已删除，再次转入会被预检阻塞为不存在。
+    again = await _mcp_call(
+        client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
+    )
+    assert again["structuredContent"]["can_execute"] is False
+    assert again["structuredContent"]["blocked"][0]["codes"] == ["PLAN_NOT_FOUND"]
 
-        # 已转入计划立即删除，同名新计划只有一条时按 query 直接返回详情。
-        second = await _mcp_call(
-            client,
-            token,
-            "purchase_create_plan",
-            {
-                "name": "MCP 测试保险丝",
-                "model_spec": "RT18-63",
-                "unit_name": "只",
-                "planned_qty": "1",
-                "usage": "测试",
-                "material_code": "MCP-CODE-002",
-            },
-        )
-        assert second["isError"] is False, second
-        unique = await _mcp_call(
-            client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
-        )
-        assert unique["isError"] is False, unique
-        assert unique["structuredContent"]["item"]["id"] == second["structuredContent"]["item"]["id"]
+    # 已转入计划立即删除，同名新计划只有一条时按 query 直接返回详情。
+    second = await _mcp_call(
+        client,
+        token,
+        "purchase_create_plan",
+        {
+            "name": "MCP 测试保险丝",
+            "model_spec": "RT18-63",
+            "unit_name": "只",
+            "planned_qty": "1",
+            "usage": "测试",
+            "material_code": "MCP-CODE-002",
+        },
+    )
+    assert second["isError"] is False, second
+    unique = await _mcp_call(
+        client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
+    )
+    assert unique["isError"] is False, unique
+    assert unique["structuredContent"]["item"]["id"] == second["structuredContent"]["item"]["id"]
 
-        # 当前仍存在两条同名计划时，按 query 查找返回候选而不是猜测。
-        third = await _mcp_call(
-            client,
-            token,
-            "purchase_create_plan",
-            {
-                "name": "MCP 测试保险丝",
-                "model_spec": "RT18-63B",
-                "unit_name": "只",
-                "planned_qty": "1",
-                "usage": "测试",
-                "material_code": "MCP-CODE-003",
-            },
-        )
-        assert third["isError"] is False, third
-        ambiguous = await _mcp_call(
-            client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
-        )
-        ambiguous_payload = error_payload(ambiguous)
-        assert ambiguous_payload["code"] == "PLAN_AMBIGUOUS"
-        assert len(ambiguous_payload["details"]["candidates"]) == 2
+    # 当前仍存在两条同名计划时，按 query 查找返回候选而不是猜测。
+    third = await _mcp_call(
+        client,
+        token,
+        "purchase_create_plan",
+        {
+            "name": "MCP 测试保险丝",
+            "model_spec": "RT18-63B",
+            "unit_name": "只",
+            "planned_qty": "1",
+            "usage": "测试",
+            "material_code": "MCP-CODE-003",
+        },
+    )
+    assert third["isError"] is False, third
+    ambiguous = await _mcp_call(
+        client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
+    )
+    ambiguous_payload = error_payload(ambiguous)
+    assert ambiguous_payload["code"] == "PLAN_AMBIGUOUS"
+    assert len(ambiguous_payload["details"]["candidates"]) == 2
 
-        # 项目隔离：在二期项目新建的计划不会出现在默认项目查询里。
-        created2 = await _mcp_call(
-            client,
-            token,
-            "purchase_create_plan",
-            {
-                "name": "MCP 二期物资",
-                "model_spec": "P2",
-                "unit_name": "个",
-                "planned_qty": "1",
-                "usage": "测试",
-            },
-            url="/api/v1/mcp/?project_id=2",
-        )
-        assert created2["isError"] is False, created2
-        default_search = await _mcp_call(
-            client, token, "purchase_search_plans", {"query": "MCP 二期物资", "bucket": "all"}
-        )
-        assert default_search["structuredContent"]["total"] == 0
-    finally:
-        client.headers["X-Project-Id"] = "1"
+    # 项目隔离：在二期项目新建的计划不会出现在默认项目查询里。
+    created2 = await _mcp_call(
+        client,
+        token,
+        "purchase_create_plan",
+        {
+            "name": "MCP 二期物资",
+            "model_spec": "P2",
+            "unit_name": "个",
+            "planned_qty": "1",
+            "usage": "测试",
+        },
+        url="/api/v1/mcp/?project_id=2",
+    )
+    assert created2["isError"] is False, created2
+    default_search = await _mcp_call(
+        client, token, "purchase_search_plans", {"query": "MCP 二期物资", "bucket": "all"}
+    )
+    assert default_search["structuredContent"]["total"] == 0
 
 
 async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> None:

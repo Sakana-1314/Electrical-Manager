@@ -65,9 +65,9 @@ stateDiagram-v2
 stateDiagram-v2
     direction LR
     [*] --> 待转记录 : 新建计划
-    待转记录 --> 已转记录 : 转入申购记录（单条或批量，同事务删除计划）
-    已转记录 --> 待转记录 : 从申购记录按快照重建计划
-    note right of 已转记录
+    待转记录 --> 申购记录 : 转入申购记录（单条或批量，同事务删除计划）
+    申购记录 --> 待转记录 : 从申购记录按快照重建计划
+    note right of 申购记录
         未编码的计划不能转入：MATERIAL_CODE_REQUIRED
         同一批重复提交按 source_plan_id 返回已生成的记录
         只包含部分已转入 id 时返回 PLAN_ALREADY_MOVED

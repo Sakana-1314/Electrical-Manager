@@ -40,7 +40,7 @@ type MiniProgramLoginResponse struct {
 	User              *MiniProgramUserRead `json:"user"`
 	RequiresProfile   bool                 `json:"requires_profile"`
 	// WebBaseURL 是网页端站点地址（APP_WEB_BASE_URL）：小程序拼 `/web-open?token=<AccessToken>` 用。
-	// 为空时小程序回退到一次性票据。
+	// 为空时小程序无法进入网页版。
 	WebBaseURL string `json:"web_base_url"`
 }
 

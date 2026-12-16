@@ -4,7 +4,6 @@ import pytest
 from httpx import AsyncClient
 
 from tests.conftest import auth_headers, project_session
-from tests.testkit.models import SystemSetting
 
 
 @pytest.mark.asyncio
@@ -53,49 +52,6 @@ async def test_advanced_settings_permissions_and_round_trip(client: AsyncClient)
     assert invalid.status_code == 422
     # version 是必填的乐观锁字段
     assert invalid.json()["code"] == "VALIDATION_ERROR"
-
-
-@pytest.mark.asyncio
-async def test_advanced_settings_reads_legacy_ai_search_config(client: AsyncClient) -> None:
-    """旧库升级前的字段仍能读到；首次保存写入新的 runtime_settings。"""
-    admin = await auth_headers(client, "admin")
-    async with project_session() as session:
-        session.add(
-            SystemSetting(
-                setting_key="ai_search_config",
-                setting_value={
-                    "mini_program_registration_enabled": False,
-                    "endpoint": "https://legacy.test/v1",
-                    "web_features": {"work": False},
-                },
-                version=4,
-            )
-        )
-        await session.commit()
-
-    loaded = await client.get(
-        "/api/v1/system-settings/advanced-settings", headers=admin
-    )
-    assert loaded.status_code == 200, loaded.text
-    assert loaded.json()["mini_program_registration_enabled"] is False
-    assert loaded.json()["version"] == 4
-
-    saved = await client.put(
-        "/api/v1/system-settings/advanced-settings",
-        headers=admin,
-        json={
-            "mini_program_registration_enabled": True,
-            "version": 4,
-        },
-    )
-    assert saved.status_code == 200, saved.text
-    assert saved.json()["version"] == 5
-
-    async with project_session() as session:
-        row = await session.get(SystemSetting, "runtime_settings")
-        assert row is not None
-        assert row.setting_value["mini_program_registration_enabled"] is True
-        assert row.version == 5
 
 
 @pytest.mark.asyncio

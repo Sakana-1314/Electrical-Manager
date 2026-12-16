@@ -787,7 +787,7 @@ async def test_mini_program_purchase_plans_only_show_normal_items_with_images_an
 
 
 @pytest.mark.asyncio
-async def test_mini_program_purchase_plans_exclude_plans_moved_to_record(
+async def test_mini_program_purchase_plans_exclude_converted_plans(
     client: AsyncClient, go_wechat: StartWechat
 ) -> None:
     async def fake_exchange_wechat_code(

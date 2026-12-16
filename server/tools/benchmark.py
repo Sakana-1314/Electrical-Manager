@@ -22,18 +22,18 @@ from datetime import UTC, datetime
 
 import httpx
 
-HEADERS = {"X-Project-Id": "1"}
+PARAMS = {"project_id": "1"}
 
 
 def login(base: str) -> dict[str, str]:
     response = httpx.post(f"{base}/api/v1/auth/login", json={"username": "admin", "password": "123456"}, timeout=30)
     response.raise_for_status()
-    return {**HEADERS, "Authorization": f"Bearer {response.json()['access_token']}"}
+    return {"Authorization": f"Bearer {response.json()['access_token']}"}
 
 
 def seed(base: str, materials: int) -> None:
     headers = login(base)
-    with httpx.Client(base_url=base, headers=headers, timeout=60) as client:
+    with httpx.Client(base_url=base, headers=headers, params=PARAMS, timeout=60) as client:
         ids = []
         for i in range(materials):
             r = client.post("/api/v1/stock-materials", json={

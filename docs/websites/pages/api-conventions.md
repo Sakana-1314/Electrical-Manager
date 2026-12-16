@@ -131,8 +131,8 @@
 
 ## 写接口幂等（`Idempotency-Key`）
 
-除 `GET / HEAD / OPTIONS` 外的请求都可以带 `Idempotency-Key: <字符串>`（最长 256，缺省回退
-`X-Request-ID`）。服务端在 Redis 里按键去重，键的作用域是
+除 `GET / HEAD / OPTIONS` 外的请求都可以带 `Idempotency-Key: <字符串>`（最长 256）。
+服务端在 Redis 里按键去重，键的作用域是
 `项目 + 用户 + 方法 + 路径 + 客户端键`，并记录请求体 SHA-256：
 
 | 情况 | 行为 |
@@ -143,9 +143,9 @@
 | 同 key 不同请求体 | 409 `IDEMPOTENCY_KEY_REUSED`，避免把上一次结果错误地当成这一次 |
 | 处理失败 / 回滚 / 非 2xx | 删除占位，修正后可用同一个键重试 |
 
-不参与幂等：登录 / 刷新 / 扫码 / 网页票据等 `/auth/*` 路径、用户管理 `/users*`（响应会回显长期接口令牌）、MCP `/mcp/`（JSON-RPC 长协议，不按 HTTP 写接口处理）、流式接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（见下文「流式响应」）、`multipart/form-data` 上传、文件响应。
+不参与幂等：登录 / 刷新 / 扫码等 `/auth/*` 路径、用户管理 `/users*`（响应会回显长期接口令牌）、MCP `/mcp/`（JSON-RPC 长协议，不按 HTTP 写接口处理）、流式接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（见下文「流式响应」）、`multipart/form-data` 上传、文件响应。
 Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` 会返回 503 `CACHE_UNAVAILABLE`。
-库存流水与小程序隐患另有请求体 `client_request_id` + 数据库唯一键的旧幂等机制，两者可同时使用。
+库存流水与小程序隐患另有请求体 `client_request_id` + 数据库唯一键的业务幂等键，两者可同时使用。
 
 客户端行为：`web/src/api/client.ts` 给每个写请求自动生成幂等键（自动重试复用同一份 config，
 键不变）；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用同一个键，用户手动重试
@@ -171,7 +171,7 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 
 只有**申购管理**按项目隔离：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务必须带
 `?project_id=<项目 id>`；仓库、华星总库存、二级库 Lite、隐患、台账、工作管理是全局数据，不读取该参数。
-旧客户端的 `X-Project-Id` 请求头仅作兼容兜底，新客户端不再发送。
+项目只由查询参数传递，请求头不参与项目解析。
 
 | 场景 | 行为 |
 | --- | --- |

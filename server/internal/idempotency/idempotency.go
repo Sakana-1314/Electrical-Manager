@@ -1,7 +1,7 @@
 // Package idempotency 用 Redis 记录「写请求的幂等键 → 已提交响应」。
 //
 // 协议：
-//   - 客户端在写请求上带 Idempotency-Key（缺省回退 X-Request-ID）；
+//   - 客户端在写请求上带 Idempotency-Key；
 //   - 服务端在依赖执行后、处理函数前 BEGIN：SET NX PX 占位（值里带请求体哈希）；
 //   - 事务提交成功后 COMPLETE：把状态码 / Content-Type / 响应体写回 Redis；
 //   - 处理失败 / 回滚 / 非 2xx 时 ABORT：删掉占位，允许修正后重试；
