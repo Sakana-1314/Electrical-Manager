@@ -310,6 +310,10 @@ func purchaseRecordItemReads(lines []*purchaserequest.Line) []schema.MiniProgram
 		if r == nil {
 			r = &model.PurchaseRequest{}
 		}
+		vesselNo := l.VesselNo
+		if vesselNo == nil || pyStrip(*vesselNo) == "" {
+			vesselNo = r.VesselNo
+		}
 		out = append(out, schema.MiniProgramPurchaseRecordItemRead{
 			LineID: l.ID, MaterialName: l.MaterialNameSnapshot, ModelSpec: l.ModelSpecSnapshot,
 			PurchaseOrderNo: r.PurchaseOrderNo, TraceNo: l.TraceNo, Status: l.Status, UnitName: l.UnitNameSnapshot,
@@ -317,7 +321,7 @@ func purchaseRecordItemReads(lines []*purchaserequest.Line) []schema.MiniProgram
 			MaterialCode: l.MaterialCodeSnapshot, Category: l.CategorySnapshot, PlanNo: l.PlanNoSnapshot,
 			DemandDepartment: l.DemandDepartmentSnapshot, ActualDemandPerson: l.ActualDemandPersonSnapshot,
 			PurchaseResponsible: l.PurchaseResponsibleSnapshot, Usage: l.Usage, Remark: r.Remark,
-			PurchaseDate: r.PurchaseDate, Salesperson: l.Salesperson, ContractNo: r.ContractNo, VesselNo: r.VesselNo,
+			PurchaseDate: r.PurchaseDate, Salesperson: l.Salesperson, ContractNo: r.ContractNo, VesselNo: vesselNo,
 			ConsolidationDate: r.ConsolidationDate, ConsolidationPort: r.ConsolidationPort, SailingDate: r.SailingDate,
 			ContractSignDate: l.ContractSignDate, UnitPrice: l.UnitPrice, Images: material.FileReads(line.Images),
 		})
