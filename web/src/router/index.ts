@@ -70,6 +70,18 @@ const router = createRouter({
           meta: { title: '备忘录' },
         },
         {
+          path: 'agent-tools',
+          name: 'agent-tools',
+          component: () => import('@/views/agent/ToolCapabilitiesView.vue'),
+          meta: { title: '工具能力', parent: '智能体', keepAlive: true },
+        },
+        {
+          path: 'agents',
+          name: 'agents',
+          component: () => import('@/views/agent/AgentsView.vue'),
+          meta: { title: '内置智能体', parent: '智能体', keepAlive: true },
+        },
+        {
           path: 'warehouse/materials',
           name: 'stock-materials',
           component: () => import('@/views/warehouse/StockMaterialsView.vue'),

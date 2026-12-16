@@ -76,7 +76,7 @@
 | 422 | 请求参数校验失败 | `VALIDATION_ERROR` |
 | 429 | 登录失败次数过多（按客户端 IP 临时锁定，响应头 `Retry-After` 为剩余秒数） | `TOO_MANY_LOGIN_ATTEMPTS` |
 | 500 | 服务内部错误 | `INTERNAL_SERVER_ERROR`、`DATABASE_ERROR`、`DATABASE_QUERY_ERROR` |
-| 502 / 503 | 上游不可用 / 服务不可用 | `WECHAT_ACCESS_TOKEN_FAILED`、`WECHAT_AUTH_UNAVAILABLE`、`DATABASE_UNAVAILABLE` |
+| 502 / 503 | 上游不可用 / 服务不可用 | `WECHAT_ACCESS_TOKEN_FAILED`、`WECHAT_AUTH_UNAVAILABLE`、`DATABASE_UNAVAILABLE`、`AGENT_NOT_CONFIGURED` |
 
 `HTTP_ERROR` 只用于方法不匹配（405），状态码由 `NoMethod` 处理器直接指定，因此不出现在默认状态码映射里。
 
@@ -99,7 +99,7 @@
 ## 更新接口的可选字段语义
 
 更新（PATCH）里「整体替换」的字段（`image_ids`、`before_image_ids` / `after_image_ids` 等）必须区分
-「没传」和「传空」，否则脚本 / MCP 只改一个字段就会顺手清掉附件：
+「没传」和「传空」，否则脚本 / 客户端只改一个字段就会顺手清掉附件：
 
 | 请求里的写法 | 服务端行为 |
 | --- | --- |
@@ -109,7 +109,7 @@
 
 实现约定：更新用的请求结构体里这些字段写成指针切片 `*[]string`（省略与 `null` 都解码为 `nil`），服务层只在
 `data.ImageIDs != nil` 时才替换；只有「新建」的结构体才用普通切片并预填空列表。
-网页端表单每次都显式带上图片列表，所以这条差异只影响脚本 / MCP 调用方。
+网页端表单每次都显式带上图片列表，所以这条差异只影响直接调用接口的脚本 / 客户端。
 
 ## 附件（图片）删除的三道闸
 
@@ -143,7 +143,7 @@
 | 同 key 不同请求体 | 409 `IDEMPOTENCY_KEY_REUSED`，避免把上一次结果错误地当成这一次 |
 | 处理失败 / 回滚 / 非 2xx | 删除占位，修正后可用同一个键重试 |
 
-不参与幂等：登录 / 刷新 / 扫码 / 网页票据等 `/auth/*` 路径、用户管理 `/users*`（响应会回显长期接口令牌）、MCP `/mcp/`（JSON-RPC 长协议，键可能透传给内部接口）、`multipart/form-data` 上传、文件响应。
+不参与幂等：登录 / 刷新 / 扫码 / 网页票据等 `/auth/*` 路径、用户管理 `/users*`（响应会回显长期接口令牌）、MCP `/mcp/`（JSON-RPC 长协议，不按 HTTP 写接口处理）、流式接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（见下文「流式响应」）、`multipart/form-data` 上传、文件响应。
 Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` 会返回 503 `CACHE_UNAVAILABLE`。
 库存流水与小程序隐患另有请求体 `client_request_id` + 数据库唯一键的旧幂等机制，两者可同时使用。
 
@@ -154,6 +154,18 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 
 新增写接口时：不要依赖「每次请求都一定执行」（可能被重放），副作用要么可重复执行，要么放在
 事务内；上传类接口只能保证单次执行，不能靠幂等键重传大文件。
+
+## 流式响应（SSE）
+
+内置智能体的发消息接口 `POST /api/v1/agent-conversations/{conversation_id}/messages`（必须带
+`?project_id=` 作为申购类工具的项目上下文）走 `web.HStream`：
+
+| 阶段 | 行为 |
+| --- | --- |
+| 建立流之前 | 依赖（登录 / 项目）先执行，失败返回普通 JSON 错误；参数校验、会话归属、权限、工具可用性、冲突等也在开始流之前完成，错误按常规 JSON + 状态码返回（如缺失项目 400 `PROJECT_REQUIRED`、他人会话 400 `NOT_FOUND`、权限不足 403、同消息处理中 409 `REQUEST_IN_PROGRESS`、模型未配置 503 `AGENT_NOT_CONFIGURED`） |
+| 流式响应 | 校验通过后返回 `200` + `text/event-stream`；事件为 `event: <名称>\ndata: <JSON>`，依次可能为 `delta`（`{text}` 文本增量）、`tool`（工具调用轨迹，`status` 为 `running` / `done` / `error`）、`error`（`{code, message}` 生成失败）、`done`（`{conversation_id, message_id, status}`，`status` 为 `COMPLETE` / `FAILED` / `INTERRUPTED`） |
+| 幂等 | 不使用通用 `Idempotency-Key`；请求体 `client_message_id` 作为本轮 `turn_id`：同键已完成 / 已失败时重放已保存事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
+| 断连 / 停止 | 客户端断开请求会取消生成并落库 `INTERRUPTED`；流开始后的错误只能以 SSE `error` 事件返回 |
 
 ## 项目上下文（`project_id` 查询参数）
 
@@ -169,7 +181,8 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 | 匿名分享页 `GET /shares/{token}` | 不带项目参数，服务端按分享记录所属项目读取数据 |
 | 匿名导出下载 `GET /excel-export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
 | 小程序 | 申购接口自动带 `?project_id=` 切换项目，缺省时落默认项目；仓库 / 隐患 / 台账等全局接口忽略该参数 |
-| MCP | 连接链接 `?project_id=` 决定项目，缺省用默认项目；`call_api_operation` 把项目作为查询参数注入申购接口，全局接口忽略 |
+| MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；工具调用使用该项目的项目上下文，`get_current_user` / `list_projects` 等全局工具不要求项目 |
+| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；`POST /agent-conversations/{conversation_id}/messages` 必须带 `?project_id=`，作为本轮申购类工具的项目上下文 |
 | 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 
 ## 前端如何消费

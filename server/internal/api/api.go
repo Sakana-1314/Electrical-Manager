@@ -2,6 +2,7 @@
 package api
 
 import (
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/agent"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/codelib"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/eventhooks"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/api/exportjob"
@@ -25,6 +26,7 @@ import (
 
 func Register(r *web.Router) {
 	system.Register(r)      // auth / users / memos / version
+	agent.Register(r)       // agent tools / built-in agents / conversations
 	settings.Register(r)    // system_settings
 	stock.Register(r)       // stock_materials + inventory
 	codelib.Register(r)     // material_code_library

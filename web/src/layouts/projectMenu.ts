@@ -25,13 +25,14 @@ export const PROJECT_ITEM_KEY_PREFIX = 'project:'
 export const PROJECT_NONE_KEY = 'project:none'
 export const PROJECT_NONE_LABEL = '暂无可用项目'
 
-/** 只有申购域页面展示项目切换；仓库 / 隐患 / 台账 / 工作等全局页面不展示。 */
+/** 只有申购域页面与内置智能体页展示项目切换；仓库 / 隐患 / 台账 / 工作等全局页面不展示。 */
 export const PROJECT_SCOPED_ROUTE_NAMES = [
   'purchase-materials',
   'purchase-plan-templates',
   'uncoded-materials',
   'material-code-library',
   'purchase-records',
+  'agents',
 ] as const
 
 /** 路由名是否属于申购域（未知 / 非申购路由返回 false）。 */

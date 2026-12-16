@@ -873,6 +873,659 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agent-tools:
+    get:
+      tags:
+      - 智能体
+      summary: 智能体工具能力列表
+      description: 列出全部内置工具能力及管理员启停状态；`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
+      operationId: list_agent_tools_api_v1_agent_tools_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentToolListRead'
+              example:
+                items:
+                - name: search_purchase_plans
+                  title: 查询申购计划
+                  description: 按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=["正常"],
+                    moved=false）；查历史可显式传 status 和 moved=true。
+                  module: 申购管理
+                  module_key: purchase
+                  permission: purchase:read
+                  permission_label: 申购计划 / 申购记录 / 物料编码库查看
+                  requires_project: true
+                  read_only: true
+                  destructive: false
+                  enabled: true
+                  allowed: true
+                  input_schema:
+                    type: object
+                    properties:
+                      keyword:
+                        type: string
+                        description: 跨单号、物资名称、型号规格等模糊匹配
+                      name:
+                        type: string
+                        description: 物资名称模糊匹配
+                      model_spec:
+                        type: string
+                        description: 型号规格模糊匹配
+                      category:
+                        type: string
+                        description: 物资类别，如 工具 / 消耗物资 / 备品备件
+                      moved:
+                        type: boolean
+                        description: 是否已转入申购记录，缺省 false
+                      coded:
+                        type: boolean
+                        description: 是否已有物料编码
+                      page:
+                        type: integer
+                        minimum: 1
+                        description: 页码，缺省 1
+                      page_size:
+                        type: integer
+                        minimum: 1
+                        maximum: 50
+                        description: 每页条数，缺省 20，最大 50
+                    additionalProperties: false
+                  output_schema:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        description: 申购计划列表
+                      total:
+                        type: integer
+                        description: 总条数
+                      page:
+                        type: integer
+                        description: 当前页码
+                      page_size:
+                        type: integer
+                        description: 每页条数
+                      has_more:
+                        type: boolean
+                        description: 是否还有下一页
+                    required:
+                    - items
+                    - total
+                    - page
+                    - page_size
+                    - has_more
+                    additionalProperties: false
+                version: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+  /api/v1/agent-tools/{tool_name}:
+    patch:
+      tags:
+      - 智能体
+      summary: 启用或停用工具能力
+      description: 系统管理员启停指定工具能力；`enabled` 必填，`version` 为当前工具配置版本（乐观锁），版本不匹配返回 409
+        VERSION_CONFLICT。
+      operationId: update_agent_tool_api_v1_agent_tools__tool_name__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: tool_name
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 64
+          title: Tool Name
+        description: 工具名称（来自 GET /api/v1/agent-tools 的 items[].name）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentToolUpdateRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentToolUpdateRead'
+              example:
+                name: search_purchase_plans
+                enabled: false
+                version: 2
+        '400':
+          description: 业务校验失败（工具不存在时返回 400 NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（仅系统管理员可操作）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突（版本不匹配时返回 VERSION_CONFLICT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agents:
+    get:
+      tags:
+      - 智能体
+      summary: 内置智能体列表
+      description: 列出内置智能体、当前账号是否可用、可用工具数量与模型接口配置状态。
+      operationId: list_agents_api_v1_agents_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentListRead'
+              example:
+                items:
+                - id: purchase-assistant
+                  name: 申购助手
+                  description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
+                  suggested_prompts:
+                  - 查一下最近未转入申购记录的计划
+                  - 有哪些还没有物料编码的物资？
+                  - 查看最近的申购记录采购进度
+                  permission: purchase:read
+                  permission_label: 申购计划 / 申购记录 / 物料编码库查看
+                  available: true
+                  unavailable_reason: ''
+                  tool_count: 13
+                llm_configured: true
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+  /api/v1/agent-conversations:
+    get:
+      tags:
+      - 智能体
+      summary: 我的会话列表
+      description: 分页列出当前登录用户自己的会话，按最近更新倒序；可按 `agent_id` 过滤。
+      operationId: list_conversations_api_v1_agent_conversations_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          default: 1
+          title: Page
+      - name: page_size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 20
+          title: Page Size
+      - name: agent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Agent Id
+        description: 按内置智能体 id 过滤（如 purchase-assistant）
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConversationPage'
+              example:
+                items:
+                - id: 1
+                  agent_id: purchase-assistant
+                  title: 查一下最近未转入申购记录的计划
+                  created_at: '2026-09-13T10:25:00+08:00'
+                  updated_at: '2026-09-13T10:25:04+08:00'
+                page: 1
+                page_size: 20
+                total: 1
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    post:
+      tags:
+      - 智能体
+      summary: 新建智能体会话
+      description: 在当前登录用户名下创建与指定内置智能体的会话；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
+      operationId: create_conversation_api_v1_agent_conversations_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConversationCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConversationRead'
+              example:
+                id: 1
+                agent_id: purchase-assistant
+                title: 查一下最近未转入申购记录的计划
+                created_at: '2026-09-13T10:25:00+08:00'
+                updated_at: '2026-09-13T10:25:04+08:00'
+        '400':
+          description: 业务校验失败（智能体不存在时返回 400 NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（没有使用该智能体的权限）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '503':
+          description: 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: AGENT_NOT_CONFIGURED
+                message: 内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+  /api/v1/agent-conversations/{conversation_id}:
+    get:
+      tags:
+      - 智能体
+      summary: 会话详情与消息
+      description: 读取当前登录用户自己的会话详情与全部消息（按顺序排列，包含工具调用轨迹）；不存在或不属于当前用户返回 400 NOT_FOUND。
+      operationId: get_conversation_api_v1_agent_conversations__conversation_id__get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Conversation Id
+        description: 会话 id（仅可访问当前登录用户自己的会话）
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConversationDetail'
+              example:
+                id: 1
+                agent_id: purchase-assistant
+                title: 查一下最近未转入申购记录的计划
+                created_at: '2026-09-13T10:25:00+08:00'
+                updated_at: '2026-09-13T10:25:04+08:00'
+                messages:
+                - id: 1
+                  role: user
+                  content: 查一下最近未转入申购记录的计划
+                  status: COMPLETE
+                  error_message: null
+                  tool_trace: []
+                  created_at: '2026-09-13T10:25:00+08:00'
+                - id: 2
+                  role: assistant
+                  content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+                  status: COMPLETE
+                  error_message: null
+                  tool_trace:
+                  - id: call_0a3f2c1b
+                    name: search_purchase_plans
+                    title: 查询申购计划
+                    status: done
+                    duration_ms: 86
+                  created_at: '2026-09-13T10:25:04+08:00'
+        '400':
+          description: 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    delete:
+      tags:
+      - 智能体
+      summary: 删除会话
+      description: 删除当前登录用户自己的会话，消息随会话级联删除；不存在或不属于当前用户返回 400 NOT_FOUND。
+      operationId: delete_conversation_api_v1_agent_conversations__conversation_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Conversation Id
+        description: 会话 id（仅可访问当前登录用户自己的会话）
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agent-conversations/{conversation_id}/messages:
+    post:
+      tags:
+      - 智能体
+      summary: 发送消息（流式 SSE）
+      description: 向会话发送一条用户消息，并以 SSE 流式返回模型回复与工具调用事件。`project_id` 必填，作为申购类工具的当前项目上下文；`client_message_id`
+        作为本轮消息的幂等键，同一键仍在生成中返回 409 REQUEST_IN_PROGRESS。流式响应开始前的校验 / 认证 / 权限 / 冲突 /
+        模型未配置错误仍以 JSON 返回。
+      operationId: stream_message_api_v1_agent_conversations__conversation_id__messages_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Conversation Id
+        description: 会话 id（仅可访问当前登录用户自己的会话）
+      - name: project_id
+        in: query
+        required: true
+        schema:
+          type: integer
+          title: Project Id
+        description: 当前申购项目 id（申购类工具需要项目上下文；缺失返回 400 PROJECT_REQUIRED，项目不存在 / 停用返回
+          400 PROJECT_NOT_FOUND / PROJECT_DISABLED）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentMessageCreate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/event-stream:
+              schema:
+                type: string
+                description: 'Server-Sent Events 事件流，每个事件格式为 `event: <事件名>\ndata:
+                  <JSON>\n\n`。事件类型：
+
+                  - `delta`：`{"text": "增量文本"}` 文本增量；
+
+                  - `tool`：`{"id": "调用 id", "name": "工具名", "title": "工具标题", "status":
+                  "running|done|error", "duration_ms": 86, "error": "错误信息"}` 工具调用状态（`duration_ms`
+                  / `error` 视状态可省略）；
+
+                  - `error`：`{"code": "错误码", "message": "错误信息"}` 生成失败；
+
+                  - `done`：`{"conversation_id": 1, "message_id": 2, "status": "COMPLETE|FAILED|INTERRUPTED"}`
+                  本轮结束。'
+        '400':
+          description: 业务校验失败（缺少 project_id 返回 400 PROJECT_REQUIRED；会话或项目不存在返回 400
+            NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（没有使用该智能体的权限或当前账号没有可用工具）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 同一 client_message_id 的消息仍在生成中（REQUEST_IN_PROGRESS），请稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '503':
+          description: 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: AGENT_NOT_CONFIGURED
+                message: 内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
   /api/v1/stock-materials:
     get:
       tags:
@@ -24930,6 +25583,638 @@ components:
         - lite:read
         - purchase:read
         - huaxing:read
+    AgentConversationCreate:
+      properties:
+        agent_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Agent Id
+          description: 内置智能体 id（来自 GET /api/v1/agents 的 items[].id）
+      additionalProperties: false
+      type: object
+      required:
+      - agent_id
+      title: AgentConversationCreate
+      examples:
+      - agent_id: purchase-assistant
+    AgentConversationDetail:
+      properties:
+        id:
+          type: integer
+          title: Id
+        agent_id:
+          type: string
+          title: Agent Id
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+        messages:
+          items:
+            $ref: '#/components/schemas/AgentMessageRead'
+          type: array
+          title: Messages
+      type: object
+      required:
+      - id
+      - agent_id
+      - title
+      - created_at
+      - updated_at
+      - messages
+      title: AgentConversationDetail
+      description: 会话详情：当前登录用户自己的会话字段 + 按顺序排列的全部消息。
+      examples:
+      - id: 1
+        agent_id: purchase-assistant
+        title: 查一下最近未转入申购记录的计划
+        created_at: '2026-09-13T10:25:00+08:00'
+        updated_at: '2026-09-13T10:25:04+08:00'
+        messages:
+        - id: 1
+          role: user
+          content: 查一下最近未转入申购记录的计划
+          status: COMPLETE
+          error_message: null
+          tool_trace: []
+          created_at: '2026-09-13T10:25:00+08:00'
+        - id: 2
+          role: assistant
+          content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+          status: COMPLETE
+          error_message: null
+          tool_trace:
+          - id: call_0a3f2c1b
+            name: search_purchase_plans
+            title: 查询申购计划
+            status: done
+            duration_ms: 86
+          created_at: '2026-09-13T10:25:04+08:00'
+    AgentConversationPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgentConversationRead'
+          type: array
+          title: Items
+        page:
+          type: integer
+          title: Page
+        page_size:
+          type: integer
+          title: Page Size
+        total:
+          type: integer
+          title: Total
+      type: object
+      required:
+      - items
+      - page
+      - page_size
+      - total
+      title: AgentConversationPage
+      examples:
+      - items:
+        - id: 1
+          agent_id: purchase-assistant
+          title: 查一下最近未转入申购记录的计划
+          created_at: '2026-09-13T10:25:00+08:00'
+          updated_at: '2026-09-13T10:25:04+08:00'
+        page: 1
+        page_size: 20
+        total: 1
+    AgentConversationRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        agent_id:
+          type: string
+          title: Agent Id
+        title:
+          type: string
+          title: Title
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - agent_id
+      - title
+      - created_at
+      - updated_at
+      title: AgentConversationRead
+      description: 智能体会话（归属当前登录用户；title 由首条用户消息生成，未发送消息时为空串）。
+      examples:
+      - id: 1
+        agent_id: purchase-assistant
+        title: 查一下最近未转入申购记录的计划
+        created_at: '2026-09-13T10:25:00+08:00'
+        updated_at: '2026-09-13T10:25:04+08:00'
+    AgentListRead:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgentRead'
+          type: array
+          title: Items
+        llm_configured:
+          type: boolean
+          title: Llm Configured
+          description: 服务端是否已配置模型接口（APP_AGENT_LLM_*）
+      type: object
+      required:
+      - items
+      - llm_configured
+      title: AgentListRead
+      examples:
+      - items:
+        - id: purchase-assistant
+          name: 申购助手
+          description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
+          suggested_prompts:
+          - 查一下最近未转入申购记录的计划
+          - 有哪些还没有物料编码的物资？
+          - 查看最近的申购记录采购进度
+          permission: purchase:read
+          permission_label: 申购计划 / 申购记录 / 物料编码库查看
+          available: true
+          unavailable_reason: ''
+          tool_count: 13
+        llm_configured: true
+    AgentMessageCreate:
+      properties:
+        content:
+          type: string
+          maxLength: 8000
+          minLength: 1
+          title: Content
+          description: 用户消息内容（去掉首尾空白后不能为空）
+        client_message_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Client Message Id
+          description: 客户端生成的一轮对话幂等键（同一会话内重复提交同一键不会重复发起）
+      additionalProperties: false
+      type: object
+      required:
+      - content
+      - client_message_id
+      title: AgentMessageCreate
+      examples:
+      - content: 查一下最近未转入申购记录的计划
+        client_message_id: 0198f3a7-2c10-7000-8000-000000000001
+    AgentMessageRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+          title: Role
+          description: 消息角色：user 用户 / assistant 助手
+        content:
+          type: string
+          title: Content
+          description: 消息正文（助手为最终回答，流式增量不落库）
+        status:
+          type: string
+          enum:
+          - COMPLETE
+          - FAILED
+          - INTERRUPTED
+          title: Status
+          description: 消息状态：COMPLETE 完成 / FAILED 失败 / INTERRUPTED 被中断
+        error_message:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error Message
+          description: 失败或中断时的错误说明；正常完成为 null
+        tool_trace:
+          items:
+            $ref: '#/components/schemas/AgentToolTraceEntry'
+          type: array
+          title: Tool Trace
+          description: 本轮工具调用轨迹（用户消息为空数组）
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+      type: object
+      required:
+      - id
+      - role
+      - content
+      - status
+      - tool_trace
+      - created_at
+      title: AgentMessageRead
+      examples:
+      - id: 2
+        role: assistant
+        content: 最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？
+        status: COMPLETE
+        error_message: null
+        tool_trace:
+        - id: call_0a3f2c1b
+          name: search_purchase_plans
+          title: 查询申购计划
+          status: done
+          duration_ms: 86
+        created_at: '2026-09-13T10:25:04+08:00'
+    AgentRead:
+      properties:
+        id:
+          type: string
+          title: Id
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        suggested_prompts:
+          items:
+            type: string
+          type: array
+          title: Suggested Prompts
+        permission:
+          type: string
+          title: Permission
+        permission_label:
+          type: string
+          title: Permission Label
+        available:
+          type: boolean
+          title: Available
+          description: 当前账号是否可用（模型已配置、有权限且有可用工具）
+        unavailable_reason:
+          type: string
+          title: Unavailable Reason
+          description: 不可用原因；可用时为空串
+        tool_count:
+          type: integer
+          title: Tool Count
+          description: 当前账号可用的工具数量
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - suggested_prompts
+      - permission
+      - permission_label
+      - available
+      - unavailable_reason
+      - tool_count
+      title: AgentRead
+      examples:
+      - id: purchase-assistant
+        name: 申购助手
+        description: 查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。
+        suggested_prompts:
+        - 查一下最近未转入申购记录的计划
+        - 有哪些还没有物料编码的物资？
+        - 查看最近的申购记录采购进度
+        permission: purchase:read
+        permission_label: 申购计划 / 申购记录 / 物料编码库查看
+        available: true
+        unavailable_reason: ''
+        tool_count: 13
+    AgentToolListRead:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgentToolRead'
+          type: array
+          title: Items
+        version:
+          type: integer
+          title: Version
+          description: 工具启停配置版本（保存时用于乐观锁）
+      type: object
+      required:
+      - items
+      - version
+      title: AgentToolListRead
+      examples:
+      - items:
+        - name: search_purchase_plans
+          title: 查询申购计划
+          description: 按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=["正常"],
+            moved=false）；查历史可显式传 status 和 moved=true。
+          module: 申购管理
+          module_key: purchase
+          permission: purchase:read
+          permission_label: 申购计划 / 申购记录 / 物料编码库查看
+          requires_project: true
+          read_only: true
+          destructive: false
+          enabled: true
+          allowed: true
+          input_schema:
+            type: object
+            properties:
+              keyword:
+                type: string
+                description: 跨单号、物资名称、型号规格等模糊匹配
+              name:
+                type: string
+                description: 物资名称模糊匹配
+              model_spec:
+                type: string
+                description: 型号规格模糊匹配
+              category:
+                type: string
+                description: 物资类别，如 工具 / 消耗物资 / 备品备件
+              moved:
+                type: boolean
+                description: 是否已转入申购记录，缺省 false
+              coded:
+                type: boolean
+                description: 是否已有物料编码
+              page:
+                type: integer
+                minimum: 1
+                description: 页码，缺省 1
+              page_size:
+                type: integer
+                minimum: 1
+                maximum: 50
+                description: 每页条数，缺省 20，最大 50
+            additionalProperties: false
+          output_schema:
+            type: object
+            properties:
+              items:
+                type: array
+                description: 申购计划列表
+              total:
+                type: integer
+                description: 总条数
+              page:
+                type: integer
+                description: 当前页码
+              page_size:
+                type: integer
+                description: 每页条数
+              has_more:
+                type: boolean
+                description: 是否还有下一页
+            required:
+            - items
+            - total
+            - page
+            - page_size
+            - has_more
+            additionalProperties: false
+        version: 1
+    AgentToolRead:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: 工具名称（英文标识）
+        title:
+          type: string
+          title: Title
+          description: 工具中文标题
+        description:
+          type: string
+          title: Description
+        module:
+          type: string
+          title: Module
+          description: 所属业务模块名称
+        module_key:
+          type: string
+          title: Module Key
+          description: 所属业务模块键
+        permission:
+          type: string
+          title: Permission
+          description: 执行工具所需权限键（空串表示登录即可）
+        permission_label:
+          type: string
+          title: Permission Label
+          description: 权限中文说明（空串表示无需权限）
+        requires_project:
+          type: boolean
+          title: Requires Project
+          description: 是否需要当前申购项目上下文
+        read_only:
+          type: boolean
+          title: Read Only
+        destructive:
+          type: boolean
+          title: Destructive
+        enabled:
+          type: boolean
+          title: Enabled
+          description: 管理员是否已启用该工具
+        allowed:
+          type: boolean
+          title: Allowed
+          description: 当前登录账号是否具备该工具所需权限
+        input_schema:
+          additionalProperties: true
+          type: object
+          title: Input Schema
+          description: 工具入参的 JSON Schema
+        output_schema:
+          additionalProperties: true
+          type: object
+          title: Output Schema
+          description: 工具返回值的 JSON Schema
+      type: object
+      required:
+      - name
+      - title
+      - description
+      - module
+      - module_key
+      - permission
+      - permission_label
+      - requires_project
+      - read_only
+      - destructive
+      - enabled
+      - allowed
+      - input_schema
+      - output_schema
+      title: AgentToolRead
+      examples:
+      - name: search_purchase_plans
+        title: 查询申购计划
+        description: 按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=["正常"],
+          moved=false）；查历史可显式传 status 和 moved=true。
+        module: 申购管理
+        module_key: purchase
+        permission: purchase:read
+        permission_label: 申购计划 / 申购记录 / 物料编码库查看
+        requires_project: true
+        read_only: true
+        destructive: false
+        enabled: true
+        allowed: true
+        input_schema:
+          type: object
+          properties:
+            keyword:
+              type: string
+              description: 跨单号、物资名称、型号规格等模糊匹配
+            name:
+              type: string
+              description: 物资名称模糊匹配
+            model_spec:
+              type: string
+              description: 型号规格模糊匹配
+            category:
+              type: string
+              description: 物资类别，如 工具 / 消耗物资 / 备品备件
+            moved:
+              type: boolean
+              description: 是否已转入申购记录，缺省 false
+            coded:
+              type: boolean
+              description: 是否已有物料编码
+            page:
+              type: integer
+              minimum: 1
+              description: 页码，缺省 1
+            page_size:
+              type: integer
+              minimum: 1
+              maximum: 50
+              description: 每页条数，缺省 20，最大 50
+          additionalProperties: false
+        output_schema:
+          type: object
+          properties:
+            items:
+              type: array
+              description: 申购计划列表
+            total:
+              type: integer
+              description: 总条数
+            page:
+              type: integer
+              description: 当前页码
+            page_size:
+              type: integer
+              description: 每页条数
+            has_more:
+              type: boolean
+              description: 是否还有下一页
+          required:
+          - items
+          - total
+          - page
+          - page_size
+          - has_more
+          additionalProperties: false
+    AgentToolTraceEntry:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: 模型返回的工具调用 id
+        name:
+          type: string
+          title: Name
+          description: 工具名称
+        title:
+          type: string
+          title: Title
+          description: 工具中文标题
+        status:
+          type: string
+          enum:
+          - running
+          - done
+          - error
+          title: Status
+          description: 工具调用状态：running 执行中 / done 完成 / error 失败
+        duration_ms:
+          type: integer
+          title: Duration Ms
+          description: 调用耗时（毫秒）
+        error:
+          type: string
+          title: Error
+          description: 调用失败时的错误信息
+      type: object
+      required:
+      - name
+      - title
+      - status
+      title: AgentToolTraceEntry
+      examples:
+      - id: call_0a3f2c1b
+        name: search_purchase_plans
+        title: 查询申购计划
+        status: done
+        duration_ms: 86
+    AgentToolUpdateRead:
+      properties:
+        name:
+          type: string
+          title: Name
+        enabled:
+          type: boolean
+          title: Enabled
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - name
+      - enabled
+      - version
+      title: AgentToolUpdateRead
+      examples:
+      - name: search_purchase_plans
+        enabled: false
+        version: 2
+    AgentToolUpdateRequest:
+      properties:
+        enabled:
+          type: boolean
+          title: Enabled
+          description: 是否启用该工具
+        version:
+          type: integer
+          minimum: 0
+          title: Version
+          description: 工具配置当前版本号（乐观锁）
+      additionalProperties: false
+      type: object
+      required:
+      - enabled
+      title: AgentToolUpdateRequest
+      description: 启停指定工具能力；`enabled` 必填，`version` 用于乐观锁校验。
+      examples:
+      - enabled: false
+        version: 1
     ApiError:
       properties:
         code:

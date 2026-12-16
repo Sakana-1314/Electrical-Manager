@@ -199,3 +199,32 @@ func TestEnvironmentIsTrimmedAndLowercased(t *testing.T) {
 		t.Fatalf("Environment = %q, want production", s.Environment)
 	}
 }
+
+func TestAgentLLMEnvValidation(t *testing.T) {
+	preparePreviewEnv(t)
+	t.Setenv("APP_AGENT_LLM_ENABLED", "false")
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.AgentLLM.Configured() {
+		t.Fatal("disabled agent LLM should not be configured")
+	}
+
+	t.Setenv("APP_AGENT_LLM_ENABLED", "true")
+	t.Setenv("APP_AGENT_LLM_BASE_URL", "https://example.com/v1")
+	t.Setenv("APP_AGENT_LLM_API_KEY", "")
+	t.Setenv("APP_AGENT_LLM_MODEL", "test-model")
+	if _, err := Load(); err == nil {
+		t.Fatal("enabled agent LLM without API key should fail startup")
+	}
+
+	t.Setenv("APP_AGENT_LLM_API_KEY", "secret")
+	s, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.AgentLLM.Configured() || s.AgentLLM.Model != "test-model" {
+		t.Fatalf("unexpected agent LLM config: %+v", s.AgentLLM)
+	}
+}

@@ -6,11 +6,12 @@
 flowchart LR
     Web["网页端<br/>Vue 3 + Naive UI"] --> API["服务端<br/>Go + Gin"]
     MP["微信小程序"] --> API
-    Agent["AI Agent / MCP"] --> API
+    Agent["MCP 客户端 / AI Agent"] --> API
     API --> DB[("PostgreSQL 16+")]
     API --> WeChat["微信接口<br/>登录 / 小程序码"]
     API --> Ext["外部物资平台<br/>采购进度"]
     API --> Hook["飞书 / 钉钉<br/>Webhook"]
+    API --> LLM["OpenAI 兼容模型接口<br/>内置智能体（仅环境变量配置）"]
 ```
 
 ## 技术栈与版本
@@ -19,7 +20,7 @@ flowchart LR
 | --- | --- | --- |
 | 服务端语言与框架 | Go + Gin + pgx（经 `database/sql` 驱动，查询用 sqlx）；单个静态二进制（构建镜像 `golang:1.26-alpine`，运行镜像 `alpine:3.22`） | Go `1.26`；Gin `v1.12.0`；pgx `v5.11.0`；sqlx `v1.4.0`（`server/go.mod`、`server/Dockerfile`） |
 | 服务端依赖与数据库 | 配置读 `APP_` 前缀环境变量 + `server/.env`（`internal/config`）；golang-jwt（JWT）+ `golang.org/x/crypto/argon2`（argon2id 密码哈希）；fernet-go（凭证加密）；excelize（xlsx 读写与导出渲染）+ mscfb（`.xls` 复合文档解析）；`golang.org/x/image` + gen2brain/webp（图片解码与预览）；shopspring/decimal（数量与金额）；google/uuid；yaml.v3（内嵌接口契约）；go-redis（会话 / 限流 / 幂等 / 缓存）；Redis 7+；PostgreSQL 16+ | golang-jwt `v5.3.1`；`golang.org/x/crypto v0.58.0`；fernet-go `v0.0.0-20240119011108-303da6aec611`；excelize `v2.11.0`、mscfb `v1.0.9`；`golang.org/x/image v0.47.0`、webp `v0.6.4`；decimal `v1.6.0`；uuid `v1.6.0`；yaml.v3 `v3.0.1`；go-redis `v9.24.1`；Redis 7+；PostgreSQL 16+（`server/go.mod`） |
-| 网页端 | Vue、Vue Router、Pinia、Naive UI、Axios、VueUse | `^3.5.17`、`^4.5.1`、`^3.0.3`、`^2.42.0`、`^1.10.0`、`^13.5.0` |
+| 网页端 | Vue、Vue Router、Pinia、Naive UI、Axios、VueUse、markdown-it | `^3.5.17`、`^4.5.1`、`^3.0.3`、`^2.42.0`、`^1.10.0`、`^13.5.0`、`^15.1.0` |
 | 网页端构建与测试 | Vite、TypeScript、vue-tsc；Vitest、Vue Test Utils、jsdom；openapi-typescript（契约生成） | Vite `^7.0.4`、TypeScript `~5.8.3`、vue-tsc `^3.0.3`；Vitest `^3.2.4`、Vue Test Utils `^2.4.6`、jsdom `^26.1.0`；openapi-typescript `^7.8.0`（`web/package.json`） |
 | 小程序与站点 | 微信小程序原生（WXML/WXSS/JS）+ tdesign-miniprogram、miniprogram-ci；VitePress 站点（`srcDir: pages`、`base: /Electrical-Manager/`） | tdesign `^1.15.3`、miniprogram-ci `2.1.31`；VitePress `^1.6.4`（`miniprogram/package.json`、`docs/websites/package.json`、`docs/websites/.vitepress/config.ts`） |
 | 部署 | Docker Compose；镜像 `ghcr.io/sakana-1314/electrical-manager:server` / `:web`；replica `nginx:1.27-alpine`（`docker-compose.yml`、`web/Dockerfile`） | — |
@@ -48,7 +49,7 @@ Electrical-Manager/
 ## 技术栈与命令
 | 类别 | 依赖 | 版本（`web/package.json`） |
 | --- | --- | --- |
-| 框架与运行时 | `vue`、`vue-router`、`pinia`、`naive-ui`、`axios`、`@vueuse/core`、`@vicons/ionicons5`、`vue3-tree-org` | `^3.5.17`、`^4.5.1`、`^3.0.3`、`^2.42.0`、`^1.10.0`、`^13.5.0`、`^0.13.0`、`^4.2.2` |
+| 框架与运行时 | `vue`、`vue-router`、`pinia`、`naive-ui`、`axios`、`@vueuse/core`、`@vicons/ionicons5`、`vue3-tree-org`、`markdown-it` | `^3.5.17`、`^4.5.1`、`^3.0.3`、`^2.42.0`、`^1.10.0`、`^13.5.0`、`^0.13.0`、`^4.2.2`、`^15.1.0` |
 | 构建与类型 | `vite`、`@vitejs/plugin-vue`、`unplugin-vue-components`、`typescript`、`vue-tsc` | `^7.0.4`、`^6.0.0`、`^28.8.0`、`~5.8.3`、`^3.0.3` |
 | 测试与契约 | `vitest`、`jsdom`、`@vue/test-utils`、`openapi-typescript` | `^3.2.4`、`^26.1.0`、`^2.4.6`、`^7.8.0` |
 
@@ -60,7 +61,7 @@ Electrical-Manager/
 | `npm run test` / `npm run test:watch` | `vitest run` / 监听模式单测 |
 | `npm run lint` / `npm run format` | `eslint . --max-warnings 0` / `prettier --write .` |
 | `npm run generate:api` | `openapi-typescript ../docs/openapi.yaml -o src/api/generated.raw.ts` |
-测试文件为 `*.spec.ts`，共 87 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
+测试文件为 `*.spec.ts`，共 91 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
 
 > **`NODE_ENV` 必须是 `test`**：Vue 的 `package.json` exports 在 `require` 条件下按 `NODE_ENV` 选构建产物，`production` 会解析到 `vue.cjs.prod.js`，而 prod 构建**移除了 devtools hook**——`@vue/test-utils` 的 `wrapper.emitted()` 正是靠这个 hook 捕获自定义事件。外部若是 `NODE_ENV=production`（CI / 生产 shell / Docker），所有断 `emit` 的用例都会静默失败、看起来像代码 bug。`vitest.config.ts` 已在加载 Vue 前强制改回 `test`，因此本地与 CI 结果一致；改动该文件时不要去掉这行。
 
@@ -80,7 +81,7 @@ web/src/
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
 ├── layouts/tableModeMenu.ts 用户菜单「表格」二级菜单与模式判定（纯逻辑，有单测）
 ├── layouts/backendMenu.ts  用户菜单「线路」二级菜单：多后端地址切换、线路显示名与 key 解析（纯逻辑，有单测）
-├── layouts/mainMenu.ts     侧边菜单一级项拼装：按权限位与二级库模式过滤（纯逻辑，有单测）
+├── layouts/mainMenu.ts     侧边菜单一级项拼装：按权限位过滤（智能体分组不设权限门禁，始终显示）（纯逻辑，有单测）
 ├── layouts/menuAccordion.ts 侧边菜单手风琴：最多展开一个分组，进入页面时自动展开当前页所在组（纯逻辑，有单测）
 ├── router/index.ts         路由表 + beforeEach 守卫
 ├── test/setup.ts           vitest setup
@@ -104,6 +105,8 @@ web/src/
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
+| `/agent-tools` | `agent-tools` | `views/agent/ToolCapabilitiesView.vue`（`keepAlive`，`meta.parent: 智能体`） | 需登录 | 工具能力目录：搜索 + 按模块分组的工具卡片（名称 / 标题 / 说明 / 只读可写 / 破坏性 / 启用状态 / 权限 / 当前账号是否有权限 / 是否需要申购项目、入参 / 出参 Schema 折叠）；系统管理员可按工具启停（乐观锁版本号，失败回滚并提示），非管理员只读查看 |
+| `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`，`meta.parent: 智能体`） | 需登录 | 内置智能体：左侧智能体与当前用户会话列表（新建 / 删除、`?conversation=` 深链回填当前会话）+ 右侧对话区（首期「申购助手」）；支持建议提问、流式回答与 Markdown 渲染、工具调用进度与耗时 / 失败状态、停止生成、失败 / 中断消息标记；顶部显示当前申购项目与可用工具数，模型未配置或智能体不可用时显示提示；对话使用当前申购项目上下文并持久化历史 |
 | `/warehouse/materials` | `stock-materials` | `views/warehouse/StockMaterialsView.vue` | 需登录 | 物资档案列表；行点击/编辑/新建都打开 `StockMaterialFormModal`（详情、档案与安全库存策略、出库小程序码、删除） |
 | `/warehouse/materials/:id` | — | 无组件，`redirect` 到 `stock-materials` + `?detail=<id>` | — | 旧详情链接兼容：回列表并自动打开该物资的详情弹窗 |
 | `/warehouse/inbound` | `inbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'INBOUND' }`） | `warehouse:write` | 入库登记（行编辑与校验） |
@@ -162,7 +165,7 @@ web/src/
 
 **落地页**：`/`、登录成功（`LoginView`，无 `?redirect=` 时）与上面第 4、5 条都落到「当前权限下可见的第一个主 tab」——
 由 `utils/navigation.ts` 的 `resolveLandingRouteName(auth.can)` 推导，默认 `dashboard`
-（工作台与备忘录不设权限门禁，始终可见）。
+（工作台、备忘录与智能体不设权限门禁，始终可见）。
 
 
 | 项 | 实现 | 位置 |
@@ -178,7 +181,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`，只有申购页面在左下角用户菜单显示切换；全局接口忽略该参数 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`，只有申购页面与内置智能体页在左下角用户菜单显示切换；全局接口忽略该参数 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -204,7 +207,7 @@ web/src/
 - `X-API-Token`：**前端业务请求不发该头**；接口令牌在「用户管理」与左下角「用户设置」里展示/复制，并用于拼 MCP 链接。用户设置读取自己的令牌时，后端在从未生成过的情况下自动补齐一次（不轮换已有令牌）。
 - 401 处理：仅当 `status === 401 && data.code === 'INVALID_TOKEN' && 未重试过 && localStorage 有 refresh_token`
   时，调用 `renewAccessToken()`（`POST /auth/refresh`，`timeout: 30_000`）并重放原请求；并发请求共用模块级
-  `refreshRequest` promise，避免刷新风暴。刷新失败或其余 401：`clearSession()` 后跳登录页。
+  `refreshRequest` promise，避免刷新风暴。刷新失败或其余 401：`clearSession()` 后跳登录页。流式请求由 `api/agent.ts` 用 `fetch` 发送，401 时调用导出的 `refreshAccessToken()` 复用同一份刷新逻辑后重放一次。
 - 错误归一化：响应体带 `code` 时抛 `AppError`（保留 `code` / `message` / `details` / `request_id`）；否则按有无 `response` 构造 `SERVER_ERROR`（`服务请求失败（HTTP <status>），请稍后重试`）或 `NETWORK_ERROR`（`无法连接服务器，请检查网络后重试`），`request_id` 取自本次请求的 `X-Request-ID`。已归一化的 `AppError` 会被后续拦截器直接透传，不会因重放被再次包装。
 - 未消费响应头：**前端当前不读取任何响应头**（无 `X-Response-Time` / 服务端 `X-Request-ID` 的读取逻辑；`web/src/utils/download.ts` 的 `filenameFromContentDisposition` / `downloadBlobWithDisposition` 已实现但当前无调用点，导出下载走 `exportDownloadUrl` 拼地址）。
 - 超时覆盖：默认 30s；`systemSettings.imageAcceleration`、`systemSettings.miniProgramFeatures` 为 3000ms 且 `retry: false`（都在启动路径上、带各自回退值，弱网下宁可快速失败也不拖住首屏）；`procurement.importMaterialCodes`、`secondaryWarehouse.import`、`huaXingInventory.import` 为 120s；`files.uploadImage`（图片上传）为 30 分钟——单张最大 10MB，慢上行光传输就可能超过 30s，而 XHR 的 `timeout` 是请求总时长，超时即中止、重传只能从头再来，故一次给足时间，把「传得慢」与「连接真断了」区分开（后者由浏览器/系统报错）。
@@ -260,6 +263,7 @@ web/src/
 | `share.ts` | `/shares*` | 创建/读取/列取/更新/撤回匿名分享链接 |
 | `memos.ts` | `/memos*` | 个人备忘录 CRUD |
 | `hazards.ts` | `/hazards*`、`/hazard-types*`、`/hazard-units*` | 隐患台账 CRUD、概览统计与筛选项（整改员工）、隐患类型与责任单位字典维护 |
+| `agent.ts` | `/agent-tools*`、`/agents`、`/agent-conversations*`（含流式 SSE 消息） | 工具能力目录与管理员启停、内置智能体列表、当前用户会话 CRUD 与读取消息；`streamAgentMessage` 不走 axios，直接 `fetch` + `SseParser` 消费 `text/event-stream`（401 刷新令牌后重放一次，不做自动重试），解析为 `delta` / `tool` / `done` / `error` 事件 |
 | `ledger.ts` | `/ledger-items*`、`/ledger-tags*` | 台账记录 CRUD 与分层标签维护（含孤立 / 树标签筛选、标签多选） |
 | `work.ts` | `/work-tasks*`、`/work-task-tags` | 工作任务 CRUD（一行一个任务）与项目内标签清单（筛选下拉与标签输入辅助共用） |
 | `repairs.ts` | `/repairs*` | 检修作业列表 / 详情 / 概览、报修登记与编辑、接单 / 完成 / 验收 / 撤销 |
@@ -360,7 +364,9 @@ web/src/
 | `routeQuery.ts` | 路由 query 读写辅助：`routeQueryString`、`routeQueryPositiveInteger`、`compactRouteQuery`（压缩空值） |
 | `appTabs.ts` | 顶部标签页纯逻辑（无 Vue 依赖）：`upsertTab`（按路由名去重、超限 FIFO 淘汰）、`closeTab`、`activeKeyAfterClose`（优先右邻居）、`evictedKeys`；`MAX_APP_TABS` 上限 8 |
 | `staleChunk.ts` | 发版后旧代码块 404 自愈：`isStaleChunkError` 识别动态 import / 预加载 CSS 失败，`installStaleChunkRecovery` 记住目标路由后整页刷新、`resumePendingRoute` 刷新后继续跳转；15s 闸门防循环刷新，被拦下时广播 `STALE_CHUNK_BLOCKED_EVENT` |
-| `navigation.ts` | 后台侧栏主 tab 可见性纯逻辑：`NAV_FEATURES`（10 个主 tab 的 key / 标签 / 代表路由，数组顺序即侧栏顺序；二级库 Pro 与二级库 Lite 是两个独立一级项；系统管理不参与）、`visibleNavFeatureKeys(can)`、`resolveLandingRouteName(can)`（落地页推导） |
+| `sse.ts` | 纯增量 SSE 解析器（不依赖 fetch / DOM）：`SseParser` 的 `feed(chunk)` 按任意网络分片还原事件（支持 LF / CRLF / CR 与跨分片行尾、多条 `data:` 合并），`finish()` 处理流末尾残行；`parseSseText` 供测试 / 完整文本使用；供 `api/agent.ts` 消费智能体流式响应 |
+| `markdown.ts` | 助手消息的安全 Markdown 渲染：`renderMarkdown(source)` 用 `markdown-it`（`html: false`、`breaks`、`linkify`）解析 token 后直接生成 Vue VNode，不使用 `v-html`；文本由 Vue 转义，链接统一新窗口打开并带 `rel="noopener noreferrer"`，图片懒加载且不带 referrer |
+| `navigation.ts` | 后台侧栏主 tab 可见性纯逻辑：`NAV_FEATURES`（11 个主 tab 的 key / 标签 / 代表路由，数组顺序即侧栏顺序；工作台 / 备忘录 / 智能体不设权限门禁；二级库 Pro 与二级库 Lite 是两个独立一级项；系统管理不参与）、`visibleNavFeatureKeys(can)`、`resolveLandingRouteName(can)`（落地页推导） |
 | `mobileCards.ts` | 移动端表格折叠逻辑：`buildMobileCards(columns, rows, rowKey?)` 把列定义与行数据折成「标题 + 字段 + 操作」卡片（选择列 / 展开列 / 无标题列跳过，空值显示 `—`，标题含「操作」的列进底部操作区） |
 | `userscriptHandoff.ts` | 油猴脚本的「弹窗登录 → 授权 → 回传登录态」协议，两条通道：**会话通道（主）** `sessionHandoffRequest(query)` 从 `?userscript=1&session=<UUID>` 读出会话，授权时网页只调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户、由脚本轮询取令牌，**不依赖 `window.opener`**（发起窗口被刷新/回收也能送达）；**postMessage 通道（快速，兼容旧脚本）** `handoffRequest(query)` 要求 `window.opener` + nonce，`deliverSession(request, session, apiBase)` 按 targetOrigin 回传令牌与权限。`hasHandoffIntent(query)` 只校验参数形态（白名单纯 origin + 合法 nonce 或会话 id），供路由守卫放行——已登录用户打开授权弹窗时不能被送去落地页 |
 | `tableRowNavigation.ts` | `createTableRowClickGuard()`：区分行点击与行内按钮/选择交互，避免误跳转 |
@@ -382,7 +388,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（工具能力 / 内置智能体，不设权限门禁）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致，旧 `/settings/*` 重定向到 `/admin/*`。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，只在申购域路由与内置智能体页显示，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
@@ -460,7 +466,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
   { id: 'be-errors', title: '错误与响应头' },
   { id: 'be-data', title: '项目隔离与数据库' },
   { id: 'be-ops', title: '日志、配置与后台任务' },
-  { id: 'be-mcp', title: 'MCP、契约、测试与部署' }
+  { id: 'be-mcp', title: '智能体、MCP、契约与部署' }
 ]">
 
 <TabsContent id="be-layers">
@@ -478,12 +484,13 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 ## 业务模块与数据所有权
 
-后端按业务能力划成 7 个模块 + 适配层；**每张表只有一个归属模块**，跨模块只允许三种方式：同事务门面调用、事务内 `domain_event` outbox、提交后 `AfterCommit` 副作用。`internal/archtest` 守住「API 层零 SQL」与「service 只访问本模块拥有的表」，新越界会让 `go test ./...` 直接失败。
+后端按业务能力划成 9 个模块 + 适配层；**每张表只有一个归属模块**，跨模块只允许三种方式：同事务门面调用、事务内 `domain_event` outbox、提交后 `AfterCommit` 副作用。`internal/archtest` 守住「API 层零 SQL」与「service 只访问本模块拥有的表」，新越界会让 `go test ./...` 直接失败。
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
 | **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、webopen、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
+| **agent**（工具能力 / 内置智能体） | agent（`server/internal/service/agent`：工具能力注册表、内置智能体、LLM 运行时） | `agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
 | **procurement**（申购） | purchaserequest、plantemplate、plancleanup、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
 | **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
@@ -496,7 +503,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 1. **写入口唯一**：每张表的 INSERT / UPDATE / DELETE 只允许出现在归属模块；其它模块通过该模块的 service / 门面函数读写，不直接拼 SQL。
 2. **共享表**：`file_object`（附件池）、`business_event_log`（审计）、`project` / `app_user`（身份只读）可以跨模块读，但写入仍回到归属模块。
-3. **API 层零 SQL**：路由包只做参数校验、调用 service、组装响应；`api/purchase`、`api/system`、`api/mcp` 里原有的 3 处 SQL 已下沉。
+3. **API 层零 SQL**：路由包只做参数校验、调用 service、组装响应；`api/purchase`、`api/system`、`api/mcp` 里原有的 3 处 SQL 已下沉，`api/agent` 与 `api/mcp` 只做传输 / 流式适配，工具能力执行与业务读写都在 `service/agent` 与各业务 service 中。
 4. **适配层可以跨模块读**：`miniprogram`（小程序读模型）、`dashboard`（工作台聚合）允许直接读多模块表，但必须在本节登记，不能写。
 5. **集成方式**：同步读 / 命令走 service 门面（同一 `*db.Session`，共享事务）；异步副作用 / 通知走 `events.Publish` 写 `domain_event` outbox；提交后缓存失效走 `db.AfterCommit`。
 
@@ -521,20 +528,20 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 - `file` 的引用计数通过 `ReferenceTables` 硬编码业务图片表（后续改为模块注册）。
 
 ## 后端目录结构
-`server/` 下 `cmd/` 与 `internal/` 共 158 个非测试 Go 文件：
+`server/` 下 `cmd/` 与 `internal/` 共 167 个非测试 Go 文件：
 
 ```text
 server/
 ├── cmd/server/main.go  # 入口：读配置 → 连 Redis（失败退出）→ 建上传目录 → 初始化日志 → 打开连接池 → 启动清理 → 后台任务 → HTTP 服务；`server healthcheck` 子命令
-├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由与 MCP 绑定；路由一致性测试
-├── internal/api/       # 18 个路由包：codelib、deps、exportjob、files、hazard、huaxing、ledger、mcp、
+├── internal/app/       # app.New()：中间件、NoRoute/NoMethod、/health（DB + Redis）、/api/v1/openapi.json、/api/docs、业务路由；路由一致性测试
+├── internal/api/       # 20 个路由包：agent、codelib、deps、eventhooks、exportjob、files、hazard、huaxing、ledger、mcp、
 │                       #   miniprogram、organization、purchase、repair、secondary、settings、share、stock、system、work
-├── internal/service/   # 35 个业务包：appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
-│                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、
-│                       #   memo、miniprogram、organization、plancleanup、plantemplate、price、project、purchaserequest、repair、
-│                       #   qrlogin、recordsync、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
+├── internal/service/   # 37 个业务包：agent、appsettings、attachment、codelib、common、dashboard、dictionary、excelexport、
+│                       #   exportjob、file、hazard、huaxing、importfile、importjob、inventory、ledger、lite、material、memo、
+│                       #   miniprogram、organization、plancleanup、plantemplate、price、project、purchaserequest、pushchannel、
+│                       #   qrlogin、recordsync、repair、replenishment、share、thirdparty、userscriptauth、webhook、webopen、work
 ├── internal/events/    # 领域事件 outbox：Publish、dispatcher、事件目录与失败退避
-├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体
+├── internal/web/       # Router（依赖链）、Ctx、Params（参数校验 → 422）、先提交再写响应、统一错误体、HStream 流式响应
 ├── internal/db/        # 连接池、请求级事务会话、项目 / 系统上下文、`?` → `$n` 方言转换、语句耗时统计、SQLSTATE 错误分类
 ├── internal/auth/      # 管理端 / 小程序鉴权、权限位依赖、RequireProject / SystemScope、默认项目解析；登录失败限流（Redis）
 ├── internal/redisx/    # Redis 连接、键前缀、分布式锁、固定窗口计数、按前缀清理（仅测试钩子）
@@ -545,7 +552,7 @@ server/
 ├── internal/config/    # Settings（APP_ 前缀环境变量 + server/.env）
 ├── internal/logx/      # 控制台 + 按天轮转、按月归档的文件日志（log/slog）
 ├── internal/lifecycle/ # 启动任务 / 常驻任务 / 退出收尾的登记与调度
-├── internal/openapi/   # 内嵌契约副本 openapi.yaml（make sync-openapi 同步）及 JSON、Swagger UI、操作清单
+├── internal/openapi/   # 内嵌契约副本 openapi.yaml（make sync-openapi 同步）及 JSON、Swagger UI
 ├── internal/schema/    # 请求 / 响应结构体
 ├── internal/model/     # 表结构体（models_gen.go）、列清单、ProjectScopedTables
 ├── internal/domain/    # 领域枚举
@@ -577,7 +584,8 @@ server/
 | `api/ledger` | `/ledger-items`、`/ledger-tags` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
 | `api/work` | `/work-tasks`、`/work-task-tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/repair` | `/repairs*` | `auth.RepairReader`、`auth.RepairWriter`、`auth.RepairReaderAll`、`auth.RepairWriterAll`（全局数据；自己 / 全局范围在 service 统一判定） |
-| `api/mcp` | `/mcp/` | 自带令牌认证（见 MCP 小节） |
+| `api/agent` | `/agent-tools`、`/agents`、`/agent-conversations*` | 目录 / 智能体 / 会话：`auth.CurrentUser`；工具启停：`auth.SystemAdmin`；流式消息：`auth.CurrentUser` + `auth.RequireProject`（`web.Router.Stream`） |
+| `api/mcp` | `/mcp/` | 自带接口令牌认证（见 MCP 小节） |
 
 路由注册顺序集中在 `internal/api/api.go` 的 `Register`。`/__test__/*` 钩子只在 `APP_TEST_HOOKS=1` 时注册，供契约测试驱动后台任务与上游桩服务，生产环境不存在。
 
@@ -585,7 +593,7 @@ server/
 
 ## 请求处理链
 
-中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → CORS；之后进入 `web.H` 包装的处理函数。项目查询参数只在申购路由的 `auth.RequireProject` 依赖里解析。
+中间件在 `internal/app` 里按 **由外到内** 注册：真实 IP → 请求上下文（request_id / 耗时头 / 访问日志）→ panic 兜底 → CORS；之后进入 `web.H` 包装的处理函数（流式接口使用 `web.Router.Stream` → `web.HStream`）。项目查询参数只在申购域路由的 `auth.RequireProject` 依赖里解析。
 
 ```mermaid
 sequenceDiagram
@@ -619,6 +627,7 @@ sequenceDiagram
 | 依赖顺序 | `web.Router.Group(prefix, deps...)` 的分组依赖先于路由依赖；习惯顺序为项目（`auth.RequireProject`）→ 鉴权（`auth.CurrentUser`）→ 权限位（`auth.WarehouseReader` / `auth.WarehouseWriter` 等，内部会先确保已鉴权）→ 其它（`deps.RequireFullSecondaryWarehouse`）；任一依赖返回错误立即中止，参数尚未校验 |
 | 参数校验与 422 | 依赖全部通过后，处理函数用 `c.Params()` 读取路径（`PathInt`）、查询（`QueryStr` / `QueryInt` / `Page` …）、请求头（`IfMatch`）、JSON 请求体（`Body`），每处的错误都追加进同一个列表，最后 `p.Err()` 一次性返回 `*web.ValidationError` → 422 `VALIDATION_ERROR`，`details.errors` 为 `type` / `loc` / `msg` / `input` 结构（与 Pydantic 兼容） |
 | 先提交再写响应 | 处理函数通过 `c.OK` / `c.Created` / `c.NoContent` / `c.File` 等只是**登记**响应；`web.H` 在函数返回后先 `c.DB.Commit()` 再写出响应，所以客户端拿到 2xx 时写库已可见；提交失败按数据库错误返回错误体。出错则 `Rollback()`。处理函数不手动提交，提交后才做的事登记 `c.DB.AfterCommit`（回滚后的补偿用 `AfterRollback`） |
+| 流式响应（`web.HStream`） | 用于 SSE（如 `POST /api/v1/agent-conversations/{conversation_id}/messages`）：依赖链先执行，失败则回滚、关闭会话并返回普通 JSON 错误；依赖成功后立即提交并关闭请求会话（`c.DB` 置空），再调用流式处理函数直接写 `ResponseWriter`。因此模型生成与工具调用不占用长事务：校验 / 写入用户消息、每次工具执行、保存助手消息各自使用独立短事务；流开始前的认证 / 权限 / 项目 / 冲突 / 参数错误仍以 JSON 返回，流开始后的错误写入 SSE `error` 事件。`HStream` 不进入通用 `Idempotency-Key` 幂等流程（该端点用 `client_message_id` / `turn_id` 幂等，见「写接口幂等」） |
 | panic | 处理函数里的 panic 由 `web.H` 转成 500 `INTERNAL_SERVER_ERROR`；中间件层的 panic 由 `middleware.Recovery()` 兜底 |
 | 路由细节 | Gin 关闭 `RedirectFixedPath`、开启 `RedirectTrailingSlash` 与 `HandleMethodNotAllowed`；路由定义沿用契约里的 `{item_id}` 写法，由 `web.Router` 转成 Gin 的 `:item_id`；multipart 内存上限 32 MB（超出部分落临时文件） |
 
@@ -853,10 +862,11 @@ flowchart LR
 
 | 入口 | 项目从哪来 |
 | --- | --- |
-| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；左下角用户菜单只在申购页面显示项目切换，切换后整页刷新） |
+| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；左下角用户菜单只在申购页面与内置智能体页显示项目切换，切换后整页刷新） |
 | 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
 | 小程序申购接口 | `?project_id=`；不带时落默认项目（`auth.MiniProgramUser` 内统一解析） |
-| MCP | 连接链接上的 `?project_id=`，缺省时用默认项目；`call_api_operation` 把项目作为查询参数注入，仓库 / 隐患等全局操作忽略项目 |
+| MCP | 连接链接上的 `?project_id=`（须为存在且启用的项目，否则回退默认项目），缺省时用默认项目；工具调用使用该项目的项目上下文，`get_current_user` / `list_projects` 与仓库 / 隐患等全局数据不要求项目 |
+| 内置智能体 | 会话与消息全局按用户归属、不随项目切换；`POST /agent-conversations/{conversation_id}/messages` 必须带 `?project_id=`（`auth.RequireProject`），本轮申购类工具在该项目上下文执行 |
 | 匿名分享页 | 先在系统上下文里按 token 取 `share_link`，再 `s.WithProject(link.ProjectID)` 读数据 |
 | 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务归属与去重 |
 | 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
@@ -904,7 +914,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 约束：
 
-- **进程内不再保存跨请求业务状态**；保留的只有纯函数派生缓存（SQL 方言转换、校验反射规则）、不可变目录（OpenAPI / MCP，`sync.Once`）与本地磁盘缩略图缓存，迁移到 Redis 只会增加延迟。
+- **进程内不再保存跨请求业务状态**；保留的只有纯函数派生缓存（SQL 方言转换、校验反射规则）、不可变目录（内嵌 OpenAPI JSON / 工具能力注册表，`sync.Once`）与本地磁盘缩略图缓存，迁移到 Redis 只会增加延迟。
 - 会话类键都自带 TTL，删除三个 30s 清理 goroutine（`qrlogin` / `userscriptauth` / `webopen`）；一次性消费用 Lua 保证「读取 + 删除」原子。
 - 锁只保护短临界区（导入登记、微信 token 换取、同摘要上传）：TTL 到期自动释放，释放前比对令牌，不会误删别人的锁。
 - compose 的 Redis 用 AOF + `volatile-lru` + 256MB：只有带 TTL 的键会被淘汰，不会把无 TTL 的长期键清掉。
@@ -920,9 +930,10 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 已完成且请求体相同 | 重放原响应 + `Idempotent-Replay: true`，不执行处理函数 |
 | 同 key 不同请求体 | 409 `IDEMPOTENCY_KEY_REUSED` |
 
-- 跳过 `/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、`multipart/*` 与 GET/HEAD/OPTIONS；请求体 >4MB 不做幂等；响应体 >512KB 不存（删占位并记日志）。
+- 跳过 `/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议，不按 HTTP 写接口去重）、流式接口（`web.HStream`，如智能体消息端点）、`multipart/*` 与 GET/HEAD/OPTIONS；请求体 >4MB 不做幂等；响应体 >512KB 不存（删占位并记日志）。
 - Redis 故障时 fail-open：照常执行业务，只记错误日志；库存流水 / 小程序隐患的 `client_request_id` + 唯一键仍是最后防线（并发撞键时回滚到保存点再回查，不向客户端抛 `DATA_CONFLICT`）。
-- 客户端侧见 [接口约定](/api-conventions) 的「写接口幂等」；`docs/openapi.yaml` 在 `components.parameters` 里登记了 `IdempotencyKey` 头，MCP `call_api_operation` 可通过 `headers` 传入。
+- 智能体流式消息端点不走通用幂等中间件：请求体 `client_message_id` 作为该轮 `turn_id`，由 `agent_message` 唯一约束 `(conversation_id, turn_id, role)` 保证每轮只有一条用户消息与一条助手消息；同一 `turn_id` 已完成 / 失败时重放已保存的事件，处理中返回 409 `REQUEST_IN_PROGRESS`。
+- 客户端侧见 [接口约定](/api-conventions) 的「写接口幂等」；`docs/openapi.yaml` 在 `components.parameters` 里登记了 `IdempotencyKey` 头；工具能力的写操作通过参数里的 `version` 走业务乐观锁，不经过 HTTP `Idempotency-Key`。
 
 #### 热点只读缓存（`server/internal/cache`）
 
@@ -1001,6 +1012,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `WechatMiniProgramCodeEnv` | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | `string` | `release` | 小程序码环境：`trial` / `release` |
 | `FeishuWebhook` | `APP_FEISHU_WEBHOOK_ENABLED` / `_URL` / `_SECRET` / `_EVENTS` | `struct` | 关闭 | 飞书机器人推送；事件逗号分隔 |
 | `DingTalkWebhook` | `APP_DINGTALK_WEBHOOK_ENABLED` / `_URL` / `_SECRET` / `_EVENTS` | `struct` | 关闭 | 钉钉机器人推送；事件逗号分隔 |
+| `AgentLLM` | `APP_AGENT_LLM_ENABLED` / `_BASE_URL` / `_API_KEY` / `_MODEL` | `struct` | 关闭 | 内置智能体使用的 OpenAI 兼容模型接口（仅环境变量、管理端不可改）；启用时三项必填，否则启动失败 |
 | `WechatAPIBase` | `APP_WECHAT_API_BASE` | `string` | `https://api.weixin.qq.com` | 微信接口根地址（去掉末尾 `/`），测试可指向本地桩服务 |
 | `UploadDir` | `APP_UPLOAD_DIR` | `string` | `<server>/data/uploads` | 启动时自动创建；图片、导入临时文件（`imports/`）与导出文件（`exports/`）根目录 |
 | `PreviewCacheDir` | `APP_PREVIEW_CACHE_DIR` | `string` | `<server>/data/preview-cache` | 缩略图缓存目录，独立于上传目录（可单独清理）；读写失败只告警，预览退化为每次渲染 |
@@ -1037,6 +1049,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 多个小程序按相同顺序逗号分隔 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | `trial` / `release`，默认 `release` |
 | `APP_FEISHU_WEBHOOK_*` / `APP_DINGTALK_WEBHOOK_*` | 地址 / 密钥 / 订阅事件 |
+| `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 内置智能体模型接口（OpenAI 兼容）；默认 `false`，未开启时内置智能体不可用、MCP 工具能力不受影响 |
 | `APP_LOG_DIR` / `APP_LOG_BACKUP_COUNT` | `./data/logs` / `90` |
 | `APP_PREVIEW_CONCURRENCY` / `APP_PREVIEW_CACHE_DIR` | `6` / `./data/preview-cache` |
 模板未列出但代码支持的变量：`APP_FERNET_KEY`、`APP_CORS_ORIGINS`、`APP_UPLOAD_DIR`、`APP_TEMPLATE_DIR`、`APP_MAX_IMAGE_BYTES`、`APP_PURCHASE_PLAN_CLEANUP_ENABLED`、`APP_ATTACHMENT_CLEANUP_ENABLED`、`APP_APP_NAME`、`APP_JWT_ALGORITHM`、`APP_WECHAT_API_BASE`、`APP_HOST`、`APP_PORT`、`APP_BASE_DIR`、`APP_BUILD_TIME`、`APP_GIT_SHA`。
@@ -1051,6 +1064,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_ACCESS_TOKEN_MINUTES` | 默认 `480` |
 | `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `20` / `15` |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 默认空 |
+| `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 默认关闭；启用时由 compose 从宿主环境变量透传 |
 | `APP_UPLOAD_DIR` | `/app/data/uploads` |
 | `APP_PREVIEW_CACHE_DIR` | `/app/data/preview-cache` |
 | `APP_LOG_DIR` | `/app/data/logs` |
@@ -1103,20 +1117,33 @@ flowchart LR
 <TabsContent id="be-mcp">
 
 ### 其它
+#### 工具能力与内置智能体（`server/internal/service/agent`、`server/internal/api/agent`）
+| 项 | 内容 |
+| --- | --- |
+| 工具能力注册表 | `service/agent` 按代码定义注册 13 个工具能力（固定顺序，`registry.go` / `tools_purchase.go` / `tools_system.go`）：每项声明名称、标题、说明、模块、权限键、是否需要项目、只读 / 破坏性标记、输入 / 输出 JSON Schema 与处理函数；处理函数直接调用各业务模块 service 门面（如 `material`、`purchaserequest`、`codelib`、`plantemplate`、`project`），不转发 HTTP 接口、不依赖 OpenAPI 契约。MCP 与内置智能体共用同一份注册表。 |
+| 通用工具 | `get_current_user`（当前令牌 / 登录用户、权限键、当前项目与项目来源）、`list_projects`（全部项目）；不要求权限位与项目上下文。 |
+| 申购工具（读） | `search_purchase_plans`、`get_purchase_plan`、`list_uncoded_purchase_plans`、`search_purchase_records`、`get_purchase_record`、`search_material_codes`、`search_purchase_templates`；要求权限 `purchase:read` 与项目上下文，均为只读。 |
+| 申购工具（写） | `create_purchase_plan`、`update_purchase_plan`、`move_purchase_plans_to_record`、`update_purchase_record`；要求权限 `purchase:write` 与项目上下文；修改类工具必须传 `id` / `line_id` 与最新 `version`（由业务 service 校验乐观锁）。 |
+| 权限与启停 | `ListVisibleTools` 只返回调用者有权限且未被管理员停用的工具；`ExecuteTool` 依次校验工具存在（`TOOL_NOT_FOUND`）、权限（`PERMISSION_DENIED`）、启停（`TOOL_DISABLED`）、项目（`PROJECT_REQUIRED`），失败翻译为 `ToolError`（业务错误保留原错误码，未预期错误隐藏细节为 `TOOL_EXECUTION_FAILED`）。停用配置存 `system_setting` 的 `agent_tool_settings`（JSON `disabled_tools`、`version`），默认全部启用，只有系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 带版本号启停（乐观锁冲突 409 `VERSION_CONFLICT`）；停用后 MCP `tools/list` 隐藏该工具、`tools/call` 拒绝，内置智能体也不再把它交给模型。 |
+| 默认值与边界 | 申购工具默认口径与网页端一致：`search_purchase_plans` 缺省 `status=["正常"]`、`moved=false`；`list_uncoded_purchase_plans` 固定 `coded=false`、默认 `status=["正常"]`；`create_purchase_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`、`demand_department=HXNI 检修维护部`；`move_purchase_plans_to_record` 缺省 `purchase_date=今天`、`status=已申购`、`material_ids` 1~200 条；非系统管理员不能查询 / 查看已归档计划（`ARCHIVED_PURCHASE_PLAN_FORBIDDEN`）。列表工具缺省 `page=1`、`page_size=20`（上限 50），返回 `items` / `total` / `page` / `page_size` / `has_more`。 |
+| 内置智能体 | 代码内置定义在 `service/agent/builtin.go`（v1 不支持自定义智能体）：首期 `purchase-assistant`「申购助手」，要求 `purchase:read`，可用工具为全部 13 个工具，附建议提问；可用性需同时满足模型接口已配置、调用者有权限、至少有一个可见工具。`GET /api/v1/agents` 返回智能体列表、`llm_configured`、可用的 `tool_count` 与不可用原因。 |
+| 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_id`、`title`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。 |
+| 管理接口 | `GET /api/v1/agent-tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent-tools/{tool_name}`（系统管理员，`{enabled, version}`）；`GET /api/v1/agents`；`GET/POST /api/v1/agent-conversations`（分页 / 按 `agent_id` 过滤、新建需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`）；`GET/DELETE /api/v1/agent-conversations/{conversation_id}`；`POST /api/v1/agent-conversations/{conversation_id}/messages`（SSE，必填 `?project_id=`，`auth.CurrentUser` + `auth.RequireProject`，`web.Router.Stream` 注册）。 |
+| 流式对话（SSE） | 请求体 `{content, client_message_id}`（长度上限 8000 / 64）；通过 `web.HStream` 在依赖执行并提交 / 关闭请求事务后开始流式响应（`text/event-stream`，`Cache-Control: no-cache`、`X-Accel-Buffering: no`）。流开始前的校验 / 认证 / 权限 / 项目 / 会话 / 冲突 / 模型未配置仍返回普通 JSON 错误；开始后依次推送事件：`delta`（`{text}` 文本增量）、`tool`（工具调用轨迹 `{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}` 生成失败）、`done`（`{conversation_id,message_id,status}` 本轮结束）。客户端断开 / 主动停止会取消上下文并停止模型请求，助手消息落库为 `INTERRUPTED`。 |
+| 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 4000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`client_message_id` 即 `turn_id`：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 409 `REQUEST_IN_PROGRESS`。 |
+| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接 `project_id` 参数在 `token` 之前；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 内置智能体只引用已注册工具；黑盒测试 `tests/integration/test_agent.py` 用本地模型桩验证流式文本、工具调用、持久化、重放与用户隔离。 |
+
 #### MCP 服务（`server/internal/api/mcp`）
 | 项 | 内容 |
 | --- | --- |
-| 挂载 | `mcp.Register` 在 `/api/v1/mcp/` 上接收全部方法；传输为 Streamable HTTP 的**无状态 JSON** 模式：只接受 `POST`（`GET` / `DELETE` 返回 405，不提供 SSE 流与会话），`Content-Type` 必须是 `application/json`，响应为 JSON（支持 JSON-RPC 批量请求，纯通知返回 202）；请求体上限 16 MB；协议版本支持 `2024-11-05` / `2025-03-26` / `2025-06-18` / `2025-11-25`；`serverInfo.name` 为 `spare-parts-management` |
-| 工具（业务） | 业务工具一跳完成常见查询与写入，参数默认值与网页端一致，按业务模块分组：`get_dashboard_summary`（工作台概览）、`list_inventory_balances`（库存余额）、`list_low_stock_materials`（低库存）、`list_inventory_operations`（出入库流水）、`list_stock_materials`（物资档案）、`create_inventory_inbound` / `create_inventory_outbound`（入库 / 出库）、`list_purchase_plans`（申购计划，默认「正常 + 未转入」）、`list_purchase_records`（申购记录）、`list_purchase_templates`（周期性计划）、`list_uncoded_materials`（未编码物资，固定 `coded=false`）、`create_purchase_plan`（新增申购计划）、`move_purchase_plans_to_record`（转入申购记录）、`batch_update_purchase_plans` / `batch_update_purchase_records`（批量编辑，`materials` / `records` 每项带 id 与 version）、`list_material_codes`（物料编码库）、`list_huaxing_inventory`（华星总库存）、`list_lite_inventory`（二级库 Lite）、`list_hazards` / `create_hazard` / `update_hazard`（隐患查询 / 登记 / 整改闭环）、`list_ledger_items`（台账）、`list_work_tasks` / `create_work_task` / `update_work_task`（工作任务查询 / 新增 / 更新）、`list_memos` / `create_memo`（备忘录） |
-| 工具（基础 / 高级） | `get_current_user`（返回令牌对应用户、权限键、当前项目与项目来源）、`list_projects`（列出全部项目）、`find_api_operations`（业务工具不覆盖时按标签/关键字查管理端接口）、`describe_api_operation`（返回某接口的参数、请求体、响应契约与参数落位提示 `call_arguments`）、`call_api_operation`（以 `X-API-Token` 调用任意管理端接口；`path_params` / `query` / `headers` / `body` / `file` 分别对应路径参数、查询参数、请求头、JSON 请求体与附件，附件用 `file.content_base64` 上传，二进制响应超过 25 MB 报错） |
-| 默认值对齐 | 业务工具按网页端默认值补齐条件：`list_purchase_plans` 缺省 `status=["正常"]`、`moved=false`（网页端申购计划页只看正常且未转入的计划）；`list_work_tasks` 按开始时间倒序、`tags` 命中任意一个即可；`create_inventory_inbound` / `create_inventory_outbound` 自动补 `client_request_id`、`occurred_at`（当前时间）与 `source_type=MANUAL`；`create_purchase_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`；`move_purchase_plans_to_record` 缺省 `purchase_date=今天`、`status=已申购`；`create_hazard` 缺省 `inspection_date=今天`、`level=一般隐患`、`status=待整改`；`create_work_task` 缺省 `progress=0`。列表工具缺省 `page=1`、`page_size=20`（与网页端 `usePagedTable` 同一默认值，上限 200），所有分页型工具都要求接口确实声明了 `page` / `page_size`（由 Go 测试 `TestBusinessToolPagingMatchesContract` 守住）。查询条件与网页端一一对应：`list_inventory_balances` 带 `low_stock` 开关、`list_inventory_operations` 可按 `source_type` 过滤、申购计划 / 记录支持 `search_field` + `search_value` 按字段搜索、`empty_*` 空值过滤与 `sort_by` / `sort_order` 排序、`list_work_tasks` 支持 `tags` / `status`。高级接口 `call_api_operation` 不注入任何默认值，参数原样转发 |
-| 操作目录 | 由内嵌契约（`server/internal/openapi` 的 `openapi.Operations()`，按契约文件顺序）生成，按 `operationId` 索引；`ExcludedPaths` 排除 `/api/v1/auth/login`、`/api/v1/auth/refresh`，`ExcludedPrefixes` 排除小程序专用前缀 `/api/v1/mini-program/`、扫码登录会话前缀 `/api/v1/auth/qr-sessions` 与油猴脚本弹窗授权会话前缀 `/api/v1/auth/userscript-sessions`，其余管理端接口全部可调用。小程序专用接口的能力都由管理端接口覆盖（库存与流水 → `/inventory/*`、隐患 → `/hazards*`、检修 → `/repairs*`、Lite 库存 → `/secondary-warehouse`、物料编码库 → `/material-code-library`、项目 → `/projects`），所以「完整操作所有功能」不依赖小程序端点 |
-| 参数映射 | `describe_api_operation` 的 `call_arguments` 由契约派生：`path_params` / `query` 是名字列表，`headers` 是 `{name, note}` 列表（如 `if-match` 说明「乐观锁版本号（String(version)）；不传则不校验版本」），`body` 是请求体 content-type 列表（multipart 时为 `null`，改用 `file`），`file` 是上传表单字段名（固定 `file`）。`headers` 只接受契约里该操作声明的请求头；令牌头由 `ManagedHeaders` 统一设置，`project_id` 由 MCP 连接上下文作为查询参数注入，均不接受调用方覆盖 |
-| 字段中文名 | `describe_api_operation` 的 `parameters[].schema.title` 与 `schemas[].properties[].title` 按网页端 / 小程序端界面文案显示（`field_labels.go`），字段键名与 `operationId` 不变：默认按字段名取中文名，同名字段按接口标签与 schema 名消歧（`actual_demand_person` = 提报员工、`purchase_responsible` = 实际需求人；`name` 在二级库是物资名称、华星总库存是货品名称、工作管理是工作任务）。中文名只写入 MCP 的深拷贝目录，契约与 `/api/v1/openapi.json` / Swagger 的英文 title 保持原样；新增参数与请求体字段必须补中文名（Go 测试校验） |
-| 上限 | 请求体上限 16 MB（附件 base64 编码后约 12MB 原文）；单次返回二进制不超过 25 MB，超出报错 |
-| 调用方式 | 业务工具与 `call_api_operation` 都用 `httptest.ResponseRecorder` 把请求在进程内交给应用自身的 Gin 引擎（`mcp.SetHandler`），仍完整经过中间件、参数校验、权限位、乐观锁与事务；最多跟随 5 次重定向。带乐观锁的写操作把版本号放进 `headers`（如 `{"If-Match": "3"}`），与网页端同一个入口（`If-Match` 头） |
-| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户后解析项目（`?project_id=` → 默认项目），失败返回 `401` + `{"code":"INVALID_TOKEN", ...}` |
-| 一致性测试 | `internal/api/mcp` 的 Go 测试校验：业务工具名唯一且绑定的 `operation_id` 与参数落位仍在契约里（路径 / 查询 / 请求体字段存在）、默认值与网页端一致、目录不含排除项、排除项仍能命中存活路由、目录 + 排除项覆盖契约里的全部操作；改排除清单或业务工具时同步本小节 |
+| 职责与传输 | `api/mcp` 只负责 Streamable HTTP 传输、接口令牌认证与项目解析；`tools/list` / `tools/call` 直接使用 `service/agent` 的工具能力注册表（不再维护 OpenAPI 操作目录、字段中文名或通用接口调用层）。传输为**无状态 JSON** 模式：只接受 `POST`（`GET` / `DELETE` 返回 405，不提供 SSE 流与会话），`Content-Type` 必须是 `application/json`，`Accept` 需含 `application/json` 或 `*/*`；响应为 JSON，支持 JSON-RPC 批量请求，纯通知返回 202；请求体上限 16 MB；协议版本 `2024-11-05` / `2025-03-26` / `2025-06-18` / `2025-11-25`；`serverInfo.name` 为 `spare-parts-management`、version `2.0.0`。 |
+| 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户并提交令牌懒迁移密文；无效时返回 `401` + `{"code":"INVALID_TOKEN", ...}`。 |
+| 项目上下文 | 链接上的 `?project_id=` 优先（须为存在且启用的项目），缺省或无效时回退默认项目；工具调用使用该项目的项目上下文（仅 `RequiresProject` 工具要求项目，`get_current_user` / `list_projects` 等全局工具忽略项目）；`get_current_user` 返回当前用户、权限键、当前项目与项目来源。 |
+| 工具（通用） | `get_current_user`、`list_projects`——无需权限位 / 项目上下文。 |
+| 工具（申购读） | `search_purchase_plans`（缺省 `status=["正常"]`、`moved=false`）、`get_purchase_plan`、`list_uncoded_purchase_plans`（固定 `coded=false`）、`search_purchase_records`、`get_purchase_record`、`search_material_codes`、`search_purchase_templates`；要求 `purchase:read`。 |
+| 工具（申购写） | `create_purchase_plan`、`update_purchase_plan`、`move_purchase_plans_to_record`、`update_purchase_record`；要求 `purchase:write`；修改类工具用参数里的 `version` 做乐观锁。 |
+| 调用行为 | 工具直接调用业务 service（不经过 HTTP / Gin 中间件）；分页工具返回 `items` / `total` / `page` / `page_size` / `has_more`；工具成功时返回文本化 JSON 与 `structuredContent`，失败时返回 `isError: true` 与含错误码的说明；权限不足或管理员停用的工具不会出现在 `tools/list`，直接调用也会被拒绝。 |
+| 一致性测试 | `internal/api/mcp` 的 Go 测试校验注册表与 `toolDefinition`（名称 / 标题 / 描述 / `inputSchema` / `annotations` / `outputSchema`）一致；`docs_test.go` 校验本节列出注册表全部 13 个工具名、含「工具能力」与 `service` 说明、不描述已移除的通用接口调用工具，并校验链接 `project_id` 在 `token` 之前；改工具或启停配置时同步本小节。 |
 #### 健康检查与接口文档
 | 项 | 内容 |
 | --- | --- |
@@ -1130,7 +1157,7 @@ flowchart LR
 | 层次 | 内容 |
 | --- | --- |
 | 静态检查 | `gofmt -l .`（应无输出）、`go vet ./...` |
-| Go 单元测试 | `go test ./...`：中间件、健康检查与未知路由、契约 / 路由一致性、MCP 目录、各 service 的纯逻辑（Excel 渲染、导入解析、图片重编码、附件保留期、Webhook 等）；少数需要 PostgreSQL 的用例默认连本机 `em_go_test` 库（可用 `GO_TEST_DATABASE_URL` 覆盖，CI 指向服务容器），连不上时跳过 |
+| Go 单元测试 | `go test ./...`：中间件、健康检查与未知路由、契约 / 路由一致性、MCP / 工具能力注册表与文档一致性、各 service 的纯逻辑（Excel 渲染、导入解析、图片重编码、附件保留期、Webhook 等）；少数需要 PostgreSQL 的用例默认连本机 `em_go_test` 库（可用 `GO_TEST_DATABASE_URL` 覆盖，CI 指向服务容器），连不上时跳过 |
 | 黑盒契约测试 | `server/tools/run_contract_tests.sh`：重建本地 PostgreSQL 测试库（导入 `init.sql`）→ 清空独立 Redis 库（`APP_REDIS_URL` 默认 `redis://127.0.0.1:6379/1`）→ 编译并启动 Go 服务（独立上传 / 日志目录，`APP_DISABLE_WORKERS=1`、`APP_TEST_HOOKS=1`）→ 运行 `server/tests/` 下的 pytest 用例，通过 HTTP 调用服务并直连同一数据库校验落库结果；`PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 可覆盖连接 |
 | CI | `.github/workflows/api-test.yml`：PostgreSQL 16 + Redis 7 服务容器 + 静态检查 + `go test ./...` + 黑盒契约测试；`contract-check.yml`：契约与内嵌副本、路由一致，前端生成类型未漂移；`e2e-simulation.yml`：编译后端连真实 PostgreSQL + Redis 跑 `server/scripts/e2e_simulation.py` 模拟用户操作 |
 #### Docker 与部署

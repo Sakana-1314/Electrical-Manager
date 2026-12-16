@@ -97,6 +97,7 @@ describe('projectMenu（用户菜单的项目二级菜单）', () => {
       'uncoded-materials',
       'material-code-library',
       'purchase-records',
+      'agents',
     ]) {
       expect(isProjectScopedRoute(name), name).toBe(true)
     }

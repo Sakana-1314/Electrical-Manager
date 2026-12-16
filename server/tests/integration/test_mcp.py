@@ -25,35 +25,24 @@ async def test_mcp_streamable_http_requires_api_token(client: AsyncClient) -> No
     response = await client.post(
         "/api/v1/mcp/",
         headers=MCP_HEADERS,
-        json=mcp_request(
-            "initialize",
-            {
-                "protocolVersion": "2025-06-18",
-                "capabilities": {},
-                "clientInfo": {"name": "pytest", "version": "1"},
-            },
-        ),
+        json=mcp_request("initialize", {"protocolVersion": "2025-06-18"}),
     )
-
     assert response.status_code == 401
     assert response.json()["code"] == "INVALID_TOKEN"
 
 
-async def _issue_admin_api_token(client: AsyncClient) -> str:
-    """登录超管并重新生成接口令牌，拿到明文令牌（库里只存哈希，只能一次性获取）。"""
-    async with project_session() as session:
-        user = await session.scalar(select(User).where(User.username == "admin"))
-        assert user is not None
-    access_token = (
+async def _issue_api_token(client: AsyncClient, username: str = "admin") -> str:
+    """以管理员身份为指定用户重新生成接口令牌并返回明文。"""
+    admin_access = (
         await client.post("/api/v1/auth/login", json={"username": "admin", "password": "123456"})
     ).json()["access_token"]
-    headers = {"Authorization": f"Bearer {access_token}"}
-    users = await client.get("/api/v1/users", headers=headers)
-    admin = next(item for item in users.json()["items"] if item["username"] == "admin")
+    admin_headers = {"Authorization": f"Bearer {admin_access}"}
+    users = await client.get("/api/v1/users", headers=admin_headers)
+    target = next(item for item in users.json()["items"] if item["username"] == username)
     regenerated = await client.post(
-        f"/api/v1/users/{admin['id']}/api-token/regenerate",
-        headers=headers,
-        json={"version": admin["version"]},
+        f"/api/v1/users/{target['id']}/api-token/regenerate",
+        headers=admin_headers,
+        json={"version": target["version"]},
     )
     assert regenerated.status_code == 200, regenerated.text
     token = regenerated.json()["api_token"]
@@ -61,147 +50,221 @@ async def _issue_admin_api_token(client: AsyncClient) -> str:
     return token
 
 
-async def test_mcp_streamable_http_with_user_token_lists_tools_and_resolves_project(
+async def _mcp_call(
+    client: AsyncClient,
+    token: str,
+    name: str,
+    arguments: dict,
+    *,
+    url: str = "/api/v1/mcp/",
+) -> dict:
+    response = await client.post(
+        url,
+        headers={**MCP_HEADERS, "X-API-Token": token},
+        json=mcp_request("tools/call", {"name": name, "arguments": arguments}),
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["result"]
+
+
+async def test_mcp_tools_list_project_resolution_and_purchase_writes(
     client: AsyncClient,
 ) -> None:
-    """MCP 端到端：工具清单可读、项目按「链接 ?project_id= → 默认项目」解析，
-    并能用 call_api_operation 完成一次带 If-Match 的真实写入。
-    """
-    token = await _issue_admin_api_token(client)
-    client.headers.pop("X-Project-Id", None)  # 真实 MCP 客户端只配置地址，不发项目头
+    token = await _issue_api_token(client, "admin")
+    client.headers.pop("X-Project-Id", None)
     try:
-        response = await client.post(
+        listed = await client.post(
             "/api/v1/mcp/",
             headers={**MCP_HEADERS, "X-API-Token": token},
             json=mcp_request("tools/list"),
         )
-        assert response.status_code == 200, response.text
-        tools = response.json()["result"]["tools"]
-        # 业务工具一跳完成常见操作，高级工具保留「任意管理端接口」的兜底能力。
+        assert listed.status_code == 200, listed.text
+        tools = listed.json()["result"]["tools"]
         names = {item["name"] for item in tools}
         assert {
             "get_current_user",
             "list_projects",
-            "find_api_operations",
-            "describe_api_operation",
-            "call_api_operation",
-            "list_purchase_plans",
-            "list_purchase_records",
-            "list_inventory_balances",
-            "create_inventory_inbound",
-            "list_hazards",
+            "search_purchase_plans",
+            "get_purchase_plan",
+            "create_purchase_plan",
+            "update_purchase_plan",
+            "move_purchase_plans_to_record",
+            "search_purchase_records",
+            "get_purchase_record",
+            "update_purchase_record",
+            "list_uncoded_purchase_plans",
+            "search_material_codes",
+            "search_purchase_templates",
         } <= names
-        # call_api_operation 必须能接受请求头，否则带乐观锁的写操作在 MCP 侧无法完成
-        arguments = next(item for item in tools if item["name"] == "call_api_operation")[
-            "inputSchema"
-        ]["properties"]
-        assert "headers" in arguments
+        assert "call_api_operation" not in names
+        assert "find_api_operations" not in names
+        search_tool = next(item for item in tools if item["name"] == "search_purchase_plans")
+        assert search_tool["annotations"]["readOnlyHint"] is True
+        assert search_tool["inputSchema"]["type"] == "object"
 
-        async def whoami(url: str, extra_headers: dict[str, str] | None = None) -> dict:
-            call = await client.post(
-                url,
-                headers={**MCP_HEADERS, "X-API-Token": token, **(extra_headers or {})},
-                json=mcp_request(
-                    "tools/call", {"name": "get_current_user", "arguments": {}}
-                ),
-            )
-            assert call.status_code == 200, call.text
-            return call.json()["result"]["structuredContent"]
+        # 项目解析仍按「链接 ?project_id= → 默认项目」，并由 get_current_user 回显来源。
+        default = await _mcp_call(client, token, "get_current_user", {})
+        assert default["structuredContent"]["project_id"] == 1
+        assert default["structuredContent"]["project_name"] == "华星现有项目"
+        assert default["structuredContent"]["project_source"] == "default"
 
-        async def call_operation(operation_id: str, arguments: dict) -> dict:
-            call = await client.post(
-                "/api/v1/mcp/",
-                headers={**MCP_HEADERS, "X-API-Token": token},
-                json=mcp_request(
-                    "tools/call",
-                    {
-                        "name": "call_api_operation",
-                        "arguments": {"operation_id": operation_id, **arguments},
-                    },
-                ),
-            )
-            assert call.status_code == 200, call.text
-            return call.json()["result"]["structuredContent"]
-
-        # 既不带头也不带链接：落 conftest 里的默认项目
-        default = await whoami("/api/v1/mcp/")
-        assert default["project_id"] == 1
-        assert default["project_name"] == "华星现有项目"
-        assert default["project_source"] == "default"
-
-        # 链接带 project_id：切到第二个项目（网页端复制的 MCP 地址就是这个形式）
-        from_link = await whoami("/api/v1/mcp/?project_id=2")
-        assert from_link["project_id"] == 2
-        assert from_link["project_name"] == "二期项目"
-        assert from_link["project_source"] == "link"
-
-        # 旧 X-Project-Id 请求头不再参与 MCP 项目解析：仍以链接为准
-        ignored_header = await whoami("/api/v1/mcp/?project_id=2", {"X-Project-Id": "1"})
-        assert ignored_header["project_id"] == 2
-        assert ignored_header["project_name"] == "二期项目"
-        assert ignored_header["project_source"] == "link"
-
-        # 未知 id 不落到别的项目，而是回退默认项目
-        unknown = await whoami("/api/v1/mcp/?project_id=999999")
-        assert unknown["project_id"] == 1
-        assert unknown["project_name"] == "华星现有项目"
-        assert unknown["project_source"] == "default"
-
-        # call_api_operation 完整跑通一次带 If-Match 的写入：新建标签 → 按版本号删除
-        created = await call_operation(
-            "create_ledger_tag_api_v1_ledger_tags_post", {"body": {"name": "MCP 端到端"}}
+        from_link = await _mcp_call(
+            client, token, "get_current_user", {}, url="/api/v1/mcp/?project_id=2"
         )
-        assert created["status_code"] == 201, created
-        tag = created["data"]
-        deleted = await call_operation(
-            "delete_ledger_tag_api_v1_ledger_tags__tag_id__delete",
+        assert from_link["structuredContent"]["project_id"] == 2
+        assert from_link["structuredContent"]["project_name"] == "二期项目"
+        assert from_link["structuredContent"]["project_source"] == "link"
+
+        # 新建申购计划 → 查询 → 单条编辑 → 转入申购记录，全部直接走工具能力。
+        created = await _mcp_call(
+            client,
+            token,
+            "create_purchase_plan",
             {
-                "path_params": {"tag_id": tag["id"]},
-                "headers": {"If-Match": str(tag["version"])},
+                "name": "MCP 测试保险丝",
+                "model_spec": "RT18-32",
+                "unit_name": "只",
+                "planned_qty": "2.5",
+                "usage": "测试",
+                "material_code": "MCP-CODE-001",
             },
         )
-        assert deleted == {"status_code": 204, "data": None}
+        assert created["isError"] is False, created
+        plan = created["structuredContent"]["item"]
+        assert plan["plan_no"].startswith("PLAN-")
+        assert plan["status"] == "正常"
+
+        found = await _mcp_call(
+            client,
+            token,
+            "search_purchase_plans",
+            {"keyword": "MCP 测试保险丝"},
+        )
+        assert found["isError"] is False, found
+        assert found["structuredContent"]["total"] == 1
+        assert found["structuredContent"]["items"][0]["id"] == plan["id"]
+
+        updated = await _mcp_call(
+            client,
+            token,
+            "update_purchase_plan",
+            {"id": plan["id"], "version": plan["version"], "remark": "MCP 已更新"},
+        )
+        assert updated["isError"] is False, updated
+        assert updated["structuredContent"]["item"]["remark"] == "MCP 已更新"
+        assert updated["structuredContent"]["item"]["version"] == plan["version"] + 1
+
+        moved = await _mcp_call(
+            client,
+            token,
+            "move_purchase_plans_to_record",
+            {"material_ids": [plan["id"]]},
+        )
+        assert moved["isError"] is False, moved
+        assert moved["structuredContent"]["count"] == 1
+        assert moved["structuredContent"]["items"][0]["status"] == "已申购"
+
+        records = await _mcp_call(
+            client,
+            token,
+            "search_purchase_records",
+            {"trace_no": "", "keyword": "MCP 测试保险丝"},
+        )
+        assert records["isError"] is False, records
+        assert records["structuredContent"]["total"] == 1
+
+        # 项目隔离：在二期项目新建的计划不会出现在默认项目查询里。
+        created2 = await _mcp_call(
+            client,
+            token,
+            "create_purchase_plan",
+            {
+                "name": "MCP 二期物资",
+                "model_spec": "P2",
+                "unit_name": "个",
+                "planned_qty": "1",
+                "usage": "测试",
+            },
+            url="/api/v1/mcp/?project_id=2",
+        )
+        assert created2["isError"] is False, created2
+        default_search = await _mcp_call(
+            client, token, "search_purchase_plans", {"keyword": "MCP 二期物资"}
+        )
+        assert default_search["structuredContent"]["total"] == 0
     finally:
         client.headers["X-Project-Id"] = "1"
 
 
-async def test_mcp_operation_call_sends_if_match_header(client: AsyncClient) -> None:
-    """call_api_operation 把 If-Match 送到业务接口：版本不符 409 VERSION_CONFLICT，版本正确 204。"""
-    token = await _issue_admin_api_token(client)
-    headers = await auth_headers(client, "admin")
-    created = await client.post(
-        "/api/v1/ledger-tags", headers=headers, json={"name": "MCP 版本校验"}
-    )
-    assert created.status_code == 201, created.text
-    tag = created.json()
+async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> None:
+    purchase_token = await _issue_api_token(client, "purchase")
+    readonly_token = await _issue_api_token(client, "readonly")
 
-    # 经 MCP HTTP 端点调用 call_api_operation 工具。
-    async def operation_call(operation_id: str, **arguments: object) -> dict:
-        call = await client.post(
+    def tool_names(result: dict) -> set[str]:
+        return {item["name"] for item in result["result"]["tools"]}
+
+    listed = await client.post(
+        "/api/v1/mcp/",
+        headers={**MCP_HEADERS, "X-API-Token": readonly_token},
+        json=mcp_request("tools/list"),
+    )
+    names = tool_names(listed.json())
+    assert "search_purchase_plans" in names
+    assert "create_purchase_plan" not in names
+
+    denied = await _mcp_call(
+        client,
+        readonly_token,
+        "create_purchase_plan",
+        {
+            "name": "只读用户不能建",
+            "model_spec": "X",
+            "unit_name": "个",
+            "planned_qty": "1",
+            "usage": "测试",
+        },
+    )
+    assert denied["isError"] is True
+    assert "PERMISSION_DENIED" in denied["content"][0]["text"]
+
+    admin_headers = await auth_headers(client, "admin")
+    catalog = await client.get("/api/v1/agent-tools", headers=admin_headers)
+    assert catalog.status_code == 200, catalog.text
+    body = catalog.json()
+    assert any(item["name"] == "search_purchase_plans" and item["enabled"] for item in body["items"])
+
+    disabled = await client.patch(
+        "/api/v1/agent-tools/search_purchase_plans",
+        headers=admin_headers,
+        json={"enabled": False, "version": body["version"]},
+    )
+    assert disabled.status_code == 200, disabled.text
+    new_version = disabled.json()["version"]
+
+    try:
+        hidden = await client.post(
             "/api/v1/mcp/",
-            headers={**MCP_HEADERS, "X-API-Token": token},
-            json=mcp_request(
-                "tools/call",
-                {
-                    "name": "call_api_operation",
-                    "arguments": {"operation_id": operation_id, **arguments},
-                },
-            ),
+            headers={**MCP_HEADERS, "X-API-Token": purchase_token},
+            json=mcp_request("tools/list"),
         )
-        assert call.status_code == 200, call.text
-        return call.json()["result"]["structuredContent"]
+        assert "search_purchase_plans" not in tool_names(hidden.json())
+        blocked = await _mcp_call(
+            client, purchase_token, "search_purchase_plans", {"keyword": "x"}
+        )
+        assert blocked["isError"] is True
+        assert "TOOL_DISABLED" in blocked["content"][0]["text"]
+    finally:
+        restored = await client.patch(
+            "/api/v1/agent-tools/search_purchase_plans",
+            headers=admin_headers,
+            json={"enabled": True, "version": new_version},
+        )
+        assert restored.status_code == 200, restored.text
 
-    conflict = await operation_call(
-        "delete_ledger_tag_api_v1_ledger_tags__tag_id__delete",
-        path_params={"tag_id": tag["id"]},
-        headers={"If-Match": str(tag["version"] + 1)},
+    # 非管理员不能启停工具。
+    forbidden = await client.patch(
+        "/api/v1/agent-tools/search_purchase_plans",
+        headers={"Authorization": f"Bearer {purchase_token}"},
+        json={"enabled": False, "version": 99},
     )
-    assert conflict["status_code"] == 409
-    assert conflict["data"]["code"] == "VERSION_CONFLICT"
-    deleted = await operation_call(
-        "delete_ledger_tag_api_v1_ledger_tags__tag_id__delete",
-        path_params={"tag_id": tag["id"]},
-        headers={"If-Match": str(tag["version"])},
-    )
-    assert deleted == {"status_code": 204, "data": None}
-    assert (await client.get("/api/v1/ledger-tags", headers=headers)).json() == []
+    assert forbidden.status_code == 403

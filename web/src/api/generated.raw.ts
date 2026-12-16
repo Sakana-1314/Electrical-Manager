@@ -264,6 +264,134 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent-tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 智能体工具能力列表
+         * @description 列出全部内置工具能力及管理员启停状态；`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
+         */
+        get: operations["list_agent_tools_api_v1_agent_tools_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-tools/{tool_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 启用或停用工具能力
+         * @description 系统管理员启停指定工具能力；`enabled` 必填，`version` 为当前工具配置版本（乐观锁），版本不匹配返回 409 VERSION_CONFLICT。
+         */
+        patch: operations["update_agent_tool_api_v1_agent_tools__tool_name__patch"];
+        trace?: never;
+    };
+    "/api/v1/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 内置智能体列表
+         * @description 列出内置智能体、当前账号是否可用、可用工具数量与模型接口配置状态。
+         */
+        get: operations["list_agents_api_v1_agents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 我的会话列表
+         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；可按 `agent_id` 过滤。
+         */
+        get: operations["list_conversations_api_v1_agent_conversations_get"];
+        put?: never;
+        /**
+         * 新建智能体会话
+         * @description 在当前登录用户名下创建与指定内置智能体的会话；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
+         */
+        post: operations["create_conversation_api_v1_agent_conversations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-conversations/{conversation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 会话详情与消息
+         * @description 读取当前登录用户自己的会话详情与全部消息（按顺序排列，包含工具调用轨迹）；不存在或不属于当前用户返回 400 NOT_FOUND。
+         */
+        get: operations["get_conversation_api_v1_agent_conversations__conversation_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * 删除会话
+         * @description 删除当前登录用户自己的会话，消息随会话级联删除；不存在或不属于当前用户返回 400 NOT_FOUND。
+         */
+        delete: operations["delete_conversation_api_v1_agent_conversations__conversation_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent-conversations/{conversation_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 发送消息（流式 SSE）
+         * @description 向会话发送一条用户消息，并以 SSE 流式返回模型回复与工具调用事件。`project_id` 必填，作为申购类工具的当前项目上下文；`client_message_id` 作为本轮消息的幂等键，同一键仍在生成中返回 409 REQUEST_IN_PROGRESS。流式响应开始前的校验 / 认证 / 权限 / 冲突 / 模型未配置错误仍以 JSON 返回。
+         */
+        post: operations["stream_message_api_v1_agent_conversations__conversation_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-materials": {
         parameters: {
             query?: never;
@@ -3061,6 +3189,630 @@ export interface components {
              * @description 默认用户权限键；缺省 / null 表示保持现状，空数组表示不授予任何权限
              */
             default_permissions?: string[] | null;
+        };
+        /**
+         * AgentConversationCreate
+         * @example {
+         *       "agent_id": "purchase-assistant"
+         *     }
+         */
+        AgentConversationCreate: {
+            /**
+             * Agent Id
+             * @description 内置智能体 id（来自 GET /api/v1/agents 的 items[].id）
+             */
+            agent_id: string;
+        };
+        /**
+         * AgentConversationDetail
+         * @description 会话详情：当前登录用户自己的会话字段 + 按顺序排列的全部消息。
+         * @example {
+         *       "id": 1,
+         *       "agent_id": "purchase-assistant",
+         *       "title": "查一下最近未转入申购记录的计划",
+         *       "created_at": "2026-09-13T10:25:00+08:00",
+         *       "updated_at": "2026-09-13T10:25:04+08:00",
+         *       "messages": [
+         *         {
+         *           "id": 1,
+         *           "role": "user",
+         *           "content": "查一下最近未转入申购记录的计划",
+         *           "status": "COMPLETE",
+         *           "error_message": null,
+         *           "tool_trace": [],
+         *           "created_at": "2026-09-13T10:25:00+08:00"
+         *         },
+         *         {
+         *           "id": 2,
+         *           "role": "assistant",
+         *           "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+         *           "status": "COMPLETE",
+         *           "error_message": null,
+         *           "tool_trace": [
+         *             {
+         *               "id": "call_0a3f2c1b",
+         *               "name": "search_purchase_plans",
+         *               "title": "查询申购计划",
+         *               "status": "done",
+         *               "duration_ms": 86
+         *             }
+         *           ],
+         *           "created_at": "2026-09-13T10:25:04+08:00"
+         *         }
+         *       ]
+         *     }
+         */
+        AgentConversationDetail: {
+            /** Id */
+            id: number;
+            /** Agent Id */
+            agent_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Messages */
+            messages: components["schemas"]["AgentMessageRead"][];
+        };
+        /**
+         * AgentConversationPage
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "agent_id": "purchase-assistant",
+         *           "title": "查一下最近未转入申购记录的计划",
+         *           "created_at": "2026-09-13T10:25:00+08:00",
+         *           "updated_at": "2026-09-13T10:25:04+08:00"
+         *         }
+         *       ],
+         *       "page": 1,
+         *       "page_size": 20,
+         *       "total": 1
+         *     }
+         */
+        AgentConversationPage: {
+            /** Items */
+            items: components["schemas"]["AgentConversationRead"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /** Total */
+            total: number;
+        };
+        /**
+         * AgentConversationRead
+         * @description 智能体会话（归属当前登录用户；title 由首条用户消息生成，未发送消息时为空串）。
+         * @example {
+         *       "id": 1,
+         *       "agent_id": "purchase-assistant",
+         *       "title": "查一下最近未转入申购记录的计划",
+         *       "created_at": "2026-09-13T10:25:00+08:00",
+         *       "updated_at": "2026-09-13T10:25:04+08:00"
+         *     }
+         */
+        AgentConversationRead: {
+            /** Id */
+            id: number;
+            /** Agent Id */
+            agent_id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AgentListRead
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": "purchase-assistant",
+         *           "name": "申购助手",
+         *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
+         *           "suggested_prompts": [
+         *             "查一下最近未转入申购记录的计划",
+         *             "有哪些还没有物料编码的物资？",
+         *             "查看最近的申购记录采购进度"
+         *           ],
+         *           "permission": "purchase:read",
+         *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *           "available": true,
+         *           "unavailable_reason": "",
+         *           "tool_count": 13
+         *         }
+         *       ],
+         *       "llm_configured": true
+         *     }
+         */
+        AgentListRead: {
+            /** Items */
+            items: components["schemas"]["AgentRead"][];
+            /**
+             * Llm Configured
+             * @description 服务端是否已配置模型接口（APP_AGENT_LLM_*）
+             */
+            llm_configured: boolean;
+        };
+        /**
+         * AgentMessageCreate
+         * @example {
+         *       "content": "查一下最近未转入申购记录的计划",
+         *       "client_message_id": "0198f3a7-2c10-7000-8000-000000000001"
+         *     }
+         */
+        AgentMessageCreate: {
+            /**
+             * Content
+             * @description 用户消息内容（去掉首尾空白后不能为空）
+             */
+            content: string;
+            /**
+             * Client Message Id
+             * @description 客户端生成的一轮对话幂等键（同一会话内重复提交同一键不会重复发起）
+             */
+            client_message_id: string;
+        };
+        /**
+         * AgentMessageRead
+         * @example {
+         *       "id": 2,
+         *       "role": "assistant",
+         *       "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+         *       "status": "COMPLETE",
+         *       "error_message": null,
+         *       "tool_trace": [
+         *         {
+         *           "id": "call_0a3f2c1b",
+         *           "name": "search_purchase_plans",
+         *           "title": "查询申购计划",
+         *           "status": "done",
+         *           "duration_ms": 86
+         *         }
+         *       ],
+         *       "created_at": "2026-09-13T10:25:04+08:00"
+         *     }
+         */
+        AgentMessageRead: {
+            /** Id */
+            id: number;
+            /**
+             * Role
+             * @description 消息角色：user 用户 / assistant 助手
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /**
+             * Content
+             * @description 消息正文（助手为最终回答，流式增量不落库）
+             */
+            content: string;
+            /**
+             * Status
+             * @description 消息状态：COMPLETE 完成 / FAILED 失败 / INTERRUPTED 被中断
+             * @enum {string}
+             */
+            status: "COMPLETE" | "FAILED" | "INTERRUPTED";
+            /**
+             * Error Message
+             * @description 失败或中断时的错误说明；正常完成为 null
+             */
+            error_message?: string | null;
+            /**
+             * Tool Trace
+             * @description 本轮工具调用轨迹（用户消息为空数组）
+             */
+            tool_trace: components["schemas"]["AgentToolTraceEntry"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AgentRead
+         * @example {
+         *       "id": "purchase-assistant",
+         *       "name": "申购助手",
+         *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
+         *       "suggested_prompts": [
+         *         "查一下最近未转入申购记录的计划",
+         *         "有哪些还没有物料编码的物资？",
+         *         "查看最近的申购记录采购进度"
+         *       ],
+         *       "permission": "purchase:read",
+         *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *       "available": true,
+         *       "unavailable_reason": "",
+         *       "tool_count": 13
+         *     }
+         */
+        AgentRead: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Suggested Prompts */
+            suggested_prompts: string[];
+            /** Permission */
+            permission: string;
+            /** Permission Label */
+            permission_label: string;
+            /**
+             * Available
+             * @description 当前账号是否可用（模型已配置、有权限且有可用工具）
+             */
+            available: boolean;
+            /**
+             * Unavailable Reason
+             * @description 不可用原因；可用时为空串
+             */
+            unavailable_reason: string;
+            /**
+             * Tool Count
+             * @description 当前账号可用的工具数量
+             */
+            tool_count: number;
+        };
+        /**
+         * AgentToolListRead
+         * @example {
+         *       "items": [
+         *         {
+         *           "name": "search_purchase_plans",
+         *           "title": "查询申购计划",
+         *           "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+         *           "module": "申购管理",
+         *           "module_key": "purchase",
+         *           "permission": "purchase:read",
+         *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *           "requires_project": true,
+         *           "read_only": true,
+         *           "destructive": false,
+         *           "enabled": true,
+         *           "allowed": true,
+         *           "input_schema": {
+         *             "type": "object",
+         *             "properties": {
+         *               "keyword": {
+         *                 "type": "string",
+         *                 "description": "跨单号、物资名称、型号规格等模糊匹配"
+         *               },
+         *               "name": {
+         *                 "type": "string",
+         *                 "description": "物资名称模糊匹配"
+         *               },
+         *               "model_spec": {
+         *                 "type": "string",
+         *                 "description": "型号规格模糊匹配"
+         *               },
+         *               "category": {
+         *                 "type": "string",
+         *                 "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+         *               },
+         *               "moved": {
+         *                 "type": "boolean",
+         *                 "description": "是否已转入申购记录，缺省 false"
+         *               },
+         *               "coded": {
+         *                 "type": "boolean",
+         *                 "description": "是否已有物料编码"
+         *               },
+         *               "page": {
+         *                 "type": "integer",
+         *                 "minimum": 1,
+         *                 "description": "页码，缺省 1"
+         *               },
+         *               "page_size": {
+         *                 "type": "integer",
+         *                 "minimum": 1,
+         *                 "maximum": 50,
+         *                 "description": "每页条数，缺省 20，最大 50"
+         *               }
+         *             },
+         *             "additionalProperties": false
+         *           },
+         *           "output_schema": {
+         *             "type": "object",
+         *             "properties": {
+         *               "items": {
+         *                 "type": "array",
+         *                 "description": "申购计划列表"
+         *               },
+         *               "total": {
+         *                 "type": "integer",
+         *                 "description": "总条数"
+         *               },
+         *               "page": {
+         *                 "type": "integer",
+         *                 "description": "当前页码"
+         *               },
+         *               "page_size": {
+         *                 "type": "integer",
+         *                 "description": "每页条数"
+         *               },
+         *               "has_more": {
+         *                 "type": "boolean",
+         *                 "description": "是否还有下一页"
+         *               }
+         *             },
+         *             "required": [
+         *               "items",
+         *               "total",
+         *               "page",
+         *               "page_size",
+         *               "has_more"
+         *             ],
+         *             "additionalProperties": false
+         *           }
+         *         }
+         *       ],
+         *       "version": 1
+         *     }
+         */
+        AgentToolListRead: {
+            /** Items */
+            items: components["schemas"]["AgentToolRead"][];
+            /**
+             * Version
+             * @description 工具启停配置版本（保存时用于乐观锁）
+             */
+            version: number;
+        };
+        /**
+         * AgentToolRead
+         * @example {
+         *       "name": "search_purchase_plans",
+         *       "title": "查询申购计划",
+         *       "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+         *       "module": "申购管理",
+         *       "module_key": "purchase",
+         *       "permission": "purchase:read",
+         *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *       "requires_project": true,
+         *       "read_only": true,
+         *       "destructive": false,
+         *       "enabled": true,
+         *       "allowed": true,
+         *       "input_schema": {
+         *         "type": "object",
+         *         "properties": {
+         *           "keyword": {
+         *             "type": "string",
+         *             "description": "跨单号、物资名称、型号规格等模糊匹配"
+         *           },
+         *           "name": {
+         *             "type": "string",
+         *             "description": "物资名称模糊匹配"
+         *           },
+         *           "model_spec": {
+         *             "type": "string",
+         *             "description": "型号规格模糊匹配"
+         *           },
+         *           "category": {
+         *             "type": "string",
+         *             "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+         *           },
+         *           "moved": {
+         *             "type": "boolean",
+         *             "description": "是否已转入申购记录，缺省 false"
+         *           },
+         *           "coded": {
+         *             "type": "boolean",
+         *             "description": "是否已有物料编码"
+         *           },
+         *           "page": {
+         *             "type": "integer",
+         *             "minimum": 1,
+         *             "description": "页码，缺省 1"
+         *           },
+         *           "page_size": {
+         *             "type": "integer",
+         *             "minimum": 1,
+         *             "maximum": 50,
+         *             "description": "每页条数，缺省 20，最大 50"
+         *           }
+         *         },
+         *         "additionalProperties": false
+         *       },
+         *       "output_schema": {
+         *         "type": "object",
+         *         "properties": {
+         *           "items": {
+         *             "type": "array",
+         *             "description": "申购计划列表"
+         *           },
+         *           "total": {
+         *             "type": "integer",
+         *             "description": "总条数"
+         *           },
+         *           "page": {
+         *             "type": "integer",
+         *             "description": "当前页码"
+         *           },
+         *           "page_size": {
+         *             "type": "integer",
+         *             "description": "每页条数"
+         *           },
+         *           "has_more": {
+         *             "type": "boolean",
+         *             "description": "是否还有下一页"
+         *           }
+         *         },
+         *         "required": [
+         *           "items",
+         *           "total",
+         *           "page",
+         *           "page_size",
+         *           "has_more"
+         *         ],
+         *         "additionalProperties": false
+         *       }
+         *     }
+         */
+        AgentToolRead: {
+            /**
+             * Name
+             * @description 工具名称（英文标识）
+             */
+            name: string;
+            /**
+             * Title
+             * @description 工具中文标题
+             */
+            title: string;
+            /** Description */
+            description: string;
+            /**
+             * Module
+             * @description 所属业务模块名称
+             */
+            module: string;
+            /**
+             * Module Key
+             * @description 所属业务模块键
+             */
+            module_key: string;
+            /**
+             * Permission
+             * @description 执行工具所需权限键（空串表示登录即可）
+             */
+            permission: string;
+            /**
+             * Permission Label
+             * @description 权限中文说明（空串表示无需权限）
+             */
+            permission_label: string;
+            /**
+             * Requires Project
+             * @description 是否需要当前申购项目上下文
+             */
+            requires_project: boolean;
+            /** Read Only */
+            read_only: boolean;
+            /** Destructive */
+            destructive: boolean;
+            /**
+             * Enabled
+             * @description 管理员是否已启用该工具
+             */
+            enabled: boolean;
+            /**
+             * Allowed
+             * @description 当前登录账号是否具备该工具所需权限
+             */
+            allowed: boolean;
+            /**
+             * Input Schema
+             * @description 工具入参的 JSON Schema
+             */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * Output Schema
+             * @description 工具返回值的 JSON Schema
+             */
+            output_schema: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * AgentToolTraceEntry
+         * @example {
+         *       "id": "call_0a3f2c1b",
+         *       "name": "search_purchase_plans",
+         *       "title": "查询申购计划",
+         *       "status": "done",
+         *       "duration_ms": 86
+         *     }
+         */
+        AgentToolTraceEntry: {
+            /**
+             * Id
+             * @description 模型返回的工具调用 id
+             */
+            id?: string;
+            /**
+             * Name
+             * @description 工具名称
+             */
+            name: string;
+            /**
+             * Title
+             * @description 工具中文标题
+             */
+            title: string;
+            /**
+             * Status
+             * @description 工具调用状态：running 执行中 / done 完成 / error 失败
+             * @enum {string}
+             */
+            status: "running" | "done" | "error";
+            /**
+             * Duration Ms
+             * @description 调用耗时（毫秒）
+             */
+            duration_ms?: number;
+            /**
+             * Error
+             * @description 调用失败时的错误信息
+             */
+            error?: string;
+        };
+        /**
+         * AgentToolUpdateRead
+         * @example {
+         *       "name": "search_purchase_plans",
+         *       "enabled": false,
+         *       "version": 2
+         *     }
+         */
+        AgentToolUpdateRead: {
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * AgentToolUpdateRequest
+         * @description 启停指定工具能力；`enabled` 必填，`version` 用于乐观锁校验。
+         * @example {
+         *       "enabled": false,
+         *       "version": 1
+         *     }
+         */
+        AgentToolUpdateRequest: {
+            /**
+             * Enabled
+             * @description 是否启用该工具
+             */
+            enabled: boolean;
+            /**
+             * Version
+             * @description 工具配置当前版本号（乐观锁）
+             */
+            version?: number;
         };
         /**
          * ApiError
@@ -14977,6 +15729,824 @@ export interface operations {
                      *       "message": "请求字段或筛选参数不合法",
                      *       "details": {},
                      *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_agent_tools_api_v1_agent_tools_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "name": "search_purchase_plans",
+                     *           "title": "查询申购计划",
+                     *           "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+                     *           "module": "申购管理",
+                     *           "module_key": "purchase",
+                     *           "permission": "purchase:read",
+                     *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *           "requires_project": true,
+                     *           "read_only": true,
+                     *           "destructive": false,
+                     *           "enabled": true,
+                     *           "allowed": true,
+                     *           "input_schema": {
+                     *             "type": "object",
+                     *             "properties": {
+                     *               "keyword": {
+                     *                 "type": "string",
+                     *                 "description": "跨单号、物资名称、型号规格等模糊匹配"
+                     *               },
+                     *               "name": {
+                     *                 "type": "string",
+                     *                 "description": "物资名称模糊匹配"
+                     *               },
+                     *               "model_spec": {
+                     *                 "type": "string",
+                     *                 "description": "型号规格模糊匹配"
+                     *               },
+                     *               "category": {
+                     *                 "type": "string",
+                     *                 "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+                     *               },
+                     *               "moved": {
+                     *                 "type": "boolean",
+                     *                 "description": "是否已转入申购记录，缺省 false"
+                     *               },
+                     *               "coded": {
+                     *                 "type": "boolean",
+                     *                 "description": "是否已有物料编码"
+                     *               },
+                     *               "page": {
+                     *                 "type": "integer",
+                     *                 "minimum": 1,
+                     *                 "description": "页码，缺省 1"
+                     *               },
+                     *               "page_size": {
+                     *                 "type": "integer",
+                     *                 "minimum": 1,
+                     *                 "maximum": 50,
+                     *                 "description": "每页条数，缺省 20，最大 50"
+                     *               }
+                     *             },
+                     *             "additionalProperties": false
+                     *           },
+                     *           "output_schema": {
+                     *             "type": "object",
+                     *             "properties": {
+                     *               "items": {
+                     *                 "type": "array",
+                     *                 "description": "申购计划列表"
+                     *               },
+                     *               "total": {
+                     *                 "type": "integer",
+                     *                 "description": "总条数"
+                     *               },
+                     *               "page": {
+                     *                 "type": "integer",
+                     *                 "description": "当前页码"
+                     *               },
+                     *               "page_size": {
+                     *                 "type": "integer",
+                     *                 "description": "每页条数"
+                     *               },
+                     *               "has_more": {
+                     *                 "type": "boolean",
+                     *                 "description": "是否还有下一页"
+                     *               }
+                     *             },
+                     *             "required": [
+                     *               "items",
+                     *               "total",
+                     *               "page",
+                     *               "page_size",
+                     *               "has_more"
+                     *             ],
+                     *             "additionalProperties": false
+                     *           }
+                     *         }
+                     *       ],
+                     *       "version": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentToolListRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_agent_tool_api_v1_agent_tools__tool_name__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 工具名称（来自 GET /api/v1/agent-tools 的 items[].name） */
+                tool_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentToolUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "search_purchase_plans",
+                     *       "enabled": false,
+                     *       "version": 2
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentToolUpdateRead"];
+                };
+            };
+            /** @description 业务校验失败（工具不存在时返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突（版本不匹配时返回 VERSION_CONFLICT） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_agents_api_v1_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "purchase-assistant",
+                     *           "name": "申购助手",
+                     *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
+                     *           "suggested_prompts": [
+                     *             "查一下最近未转入申购记录的计划",
+                     *             "有哪些还没有物料编码的物资？",
+                     *             "查看最近的申购记录采购进度"
+                     *           ],
+                     *           "permission": "purchase:read",
+                     *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *           "available": true,
+                     *           "unavailable_reason": "",
+                     *           "tool_count": 13
+                     *         }
+                     *       ],
+                     *       "llm_configured": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentListRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_conversations_api_v1_agent_conversations_get: {
+        parameters: {
+            query?: {
+                page?: number;
+                page_size?: number;
+                /** @description 按内置智能体 id 过滤（如 purchase-assistant） */
+                agent_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "agent_id": "purchase-assistant",
+                     *           "title": "查一下最近未转入申购记录的计划",
+                     *           "created_at": "2026-09-13T10:25:00+08:00",
+                     *           "updated_at": "2026-09-13T10:25:04+08:00"
+                     *         }
+                     *       ],
+                     *       "page": 1,
+                     *       "page_size": 20,
+                     *       "total": 1
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentConversationPage"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_conversation_api_v1_agent_conversations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentConversationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "agent_id": "purchase-assistant",
+                     *       "title": "查一下最近未转入申购记录的计划",
+                     *       "created_at": "2026-09-13T10:25:00+08:00",
+                     *       "updated_at": "2026-09-13T10:25:04+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentConversationRead"];
+                };
+            };
+            /** @description 业务校验失败（智能体不存在时返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（没有使用该智能体的权限） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AGENT_NOT_CONFIGURED",
+                     *       "message": "内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_conversation_api_v1_agent_conversations__conversation_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 会话 id（仅可访问当前登录用户自己的会话） */
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "agent_id": "purchase-assistant",
+                     *       "title": "查一下最近未转入申购记录的计划",
+                     *       "created_at": "2026-09-13T10:25:00+08:00",
+                     *       "updated_at": "2026-09-13T10:25:04+08:00",
+                     *       "messages": [
+                     *         {
+                     *           "id": 1,
+                     *           "role": "user",
+                     *           "content": "查一下最近未转入申购记录的计划",
+                     *           "status": "COMPLETE",
+                     *           "error_message": null,
+                     *           "tool_trace": [],
+                     *           "created_at": "2026-09-13T10:25:00+08:00"
+                     *         },
+                     *         {
+                     *           "id": 2,
+                     *           "role": "assistant",
+                     *           "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+                     *           "status": "COMPLETE",
+                     *           "error_message": null,
+                     *           "tool_trace": [
+                     *             {
+                     *               "id": "call_0a3f2c1b",
+                     *               "name": "search_purchase_plans",
+                     *               "title": "查询申购计划",
+                     *               "status": "done",
+                     *               "duration_ms": 86
+                     *             }
+                     *           ],
+                     *           "created_at": "2026-09-13T10:25:04+08:00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentConversationDetail"];
+                };
+            };
+            /** @description 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_conversation_api_v1_agent_conversations__conversation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 会话 id（仅可访问当前登录用户自己的会话） */
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    stream_message_api_v1_agent_conversations__conversation_id__messages_post: {
+        parameters: {
+            query: {
+                /** @description 当前申购项目 id（申购类工具需要项目上下文；缺失返回 400 PROJECT_REQUIRED，项目不存在 / 停用返回 400 PROJECT_NOT_FOUND / PROJECT_DISABLED） */
+                project_id: number;
+            };
+            header?: never;
+            path: {
+                /** @description 会话 id（仅可访问当前登录用户自己的会话） */
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentMessageCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description 业务校验失败（缺少 project_id 返回 400 PROJECT_REQUIRED；会话或项目不存在返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（没有使用该智能体的权限或当前账号没有可用工具） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 同一 client_message_id 的消息仍在生成中（REQUEST_IN_PROGRESS），请稍后重试 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED） */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "AGENT_NOT_CONFIGURED",
+                     *       "message": "内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

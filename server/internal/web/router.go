@@ -44,5 +44,11 @@ func (r *Router) PUT(path string, fn HandlerFunc, deps ...Dep)    { r.handle("PU
 func (r *Router) PATCH(path string, fn HandlerFunc, deps ...Dep)  { r.handle("PATCH", path, fn, deps) }
 func (r *Router) DELETE(path string, fn HandlerFunc, deps ...Dep) { r.handle("DELETE", path, fn, deps) }
 
+// Stream 注册流式响应处理器（SSE 等）：依赖先提交并关闭请求事务，处理函数直接写 ResponseWriter。
+func (r *Router) Stream(method, path string, fn StreamHandlerFunc, deps ...Dep) {
+	all := append(append([]Dep{}, r.deps...), deps...)
+	r.g.Handle(method, ginPath(path), HStream(fn, all...))
+}
+
 // Raw 暴露底层 gin 分组（挂载非标准处理器，如 MCP）。
 func (r *Router) Raw() *gin.RouterGroup { return r.g }
