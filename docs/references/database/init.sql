@@ -195,8 +195,6 @@ CREATE TABLE IF NOT EXISTS business_event_log (
   business_type VARCHAR(64) NOT NULL,
   business_id BIGINT NOT NULL,
   action VARCHAR(64) NOT NULL,
-  old_status VARCHAR(32) NULL,
-  new_status VARCHAR(32) NULL,
   occurred_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   remark VARCHAR(1000) NULL,
   before_data JSON NULL,
@@ -1359,13 +1357,11 @@ COMMENT ON COLUMN third_party_account."app_id" IS '三方应用实例（微信�
 COMMENT ON COLUMN third_party_account."openid" IS '三方平台内用户标识';
 COMMENT ON COLUMN third_party_account."display_name" IS '三方昵称 / 备注，不替代用户真实姓名';
 COMMENT ON COLUMN third_party_account."last_used_at" IS '该账号最近登录时间（不递增 version）';
-COMMENT ON TABLE business_event_log IS '业务事件日志（状态流转与数据快照）';
+COMMENT ON TABLE business_event_log IS '业务事件日志（操作与数据快照）';
 COMMENT ON COLUMN business_event_log."id" IS '主键';
 COMMENT ON COLUMN business_event_log."business_type" IS '业务类型标识';
 COMMENT ON COLUMN business_event_log."business_id" IS '业务主键（弱关联，无外键）';
 COMMENT ON COLUMN business_event_log."action" IS '动作标识';
-COMMENT ON COLUMN business_event_log."old_status" IS '变更前状态';
-COMMENT ON COLUMN business_event_log."new_status" IS '变更后状态';
 COMMENT ON COLUMN business_event_log."occurred_at" IS '事件发生时间';
 COMMENT ON COLUMN business_event_log."remark" IS '备注';
 COMMENT ON COLUMN business_event_log."before_data" IS '变更前数据快照';

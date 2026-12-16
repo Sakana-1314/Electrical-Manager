@@ -102,8 +102,6 @@ class BusinessEventLog(Base):
     business_type: Mapped[str] = mapped_column(String(64))
     business_id: Mapped[int] = mapped_column(BigInteger)
     action: Mapped[str] = mapped_column(String(64))
-    old_status: Mapped[str | None] = mapped_column(String(32))
-    new_status: Mapped[str | None] = mapped_column(String(32))
     occurred_at: Mapped[datetime] = mapped_column(server_default=NOW)
     remark: Mapped[str | None] = mapped_column(String(1000))
     before_data: Mapped[dict[str, Any] | None] = mapped_column(JSON)

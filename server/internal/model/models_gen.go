@@ -17,8 +17,6 @@ type BusinessEventLog struct {
 	BusinessType string     `db:"business_type" json:"business_type"`
 	BusinessID   int64      `db:"business_id" json:"business_id"`
 	Action       string     `db:"action" json:"action"`
-	OldStatus    *string    `db:"old_status" json:"old_status"`
-	NewStatus    *string    `db:"new_status" json:"new_status"`
 	OccurredAt   time.Time  `db:"occurred_at" json:"occurred_at"`
 	Remark       *string    `db:"remark" json:"remark"`
 	BeforeData   jtype.JSON `db:"before_data" json:"before_data"`
@@ -26,7 +24,7 @@ type BusinessEventLog struct {
 }
 
 const TableBusinessEventLog = "business_event_log"
-const ColsBusinessEventLog = `"id", "business_type", "business_id", "action", "old_status", "new_status", "occurred_at", "remark", "before_data", "after_data"`
+const ColsBusinessEventLog = `"id", "business_type", "business_id", "action", "occurred_at", "remark", "before_data", "after_data"`
 
 // DomainEvent ↔ 表 `domain_event`（全局）：领域事件 outbox。
 type DomainEvent struct {
