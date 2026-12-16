@@ -6,7 +6,6 @@ import (
 	"sync/atomic"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/plancleanup"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
@@ -15,7 +14,6 @@ var fakeRecordExportTotal atomic.Int64
 
 // 仅 APP_TEST_HOOKS=1 时注册的测试钩子：契约测试里原本直接调用 / monkeypatch Python 内部的用例改为调用这些路由。
 //
-//	POST /__test__/purchase/plan-cleanup-once                         → {"count": n}
 //	POST /__test__/purchase/fake-record-export-total {"total": n}     → {"ok": true}（下一次记录导出查询总数为 n）
 //	POST /__test__/purchase/template-dir {"template_dir": "..."}      → {"previous": "..."}
 func registerTestHooks(r *web.Router) {
@@ -23,13 +21,6 @@ func registerTestHooks(r *web.Router) {
 		return
 	}
 	g := r.Group("/__test__/purchase")
-	g.POST("/plan-cleanup-once", func(c *web.Ctx) error {
-		n, err := plancleanup.CleanupMovedPlansOnce(c.Std())
-		if err != nil {
-			return err
-		}
-		return c.OK(map[string]any{"count": n})
-	})
 	g.POST("/fake-record-export-total", func(c *web.Ctx) error {
 		var body struct {
 			Total int64 `json:"total"`

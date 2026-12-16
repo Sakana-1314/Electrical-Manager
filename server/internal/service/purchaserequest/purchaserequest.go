@@ -5,15 +5,18 @@ package purchaserequest
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/redisx"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
@@ -52,7 +55,7 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 		updated = line.UpdatedAt
 	}
 	return schema.PurchaseRecordRead{
-		LineID: line.ID, PurchaseRequestID: req.ID, PurchaseMaterialID: line.PurchaseMaterialID,
+		LineID: line.ID, PurchaseRequestID: req.ID,
 		PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
 		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: lineText(line.VesselNo, req.VesselNo),
 		ConsolidationDate: req.ConsolidationDate, ConsolidationPort: req.ConsolidationPort, SailingDate: req.SailingDate,
@@ -207,6 +210,28 @@ func LinesByIDs(s *db.Session, ids []int64) ([]*Line, error) {
 	return lines, nil
 }
 
+// linesBySourcePlanIDs 按来源计划 id 查找当前项目已有记录行，用于转换幂等重放。
+func linesBySourcePlanIDs(s *db.Session, projectID int64, ids []int64) (map[int64]*Line, error) {
+	out := map[int64]*Line{}
+	if len(ids) == 0 {
+		return out, nil
+	}
+	var rows []model.PurchaseRequestLine
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE project_id = ? AND source_plan_id IN (?)", append([]any{projectID}, ids)...); err != nil {
+		return nil, err
+	}
+	lines := wrapLines(rows)
+	if err := LoadLineRelations(s, lines); err != nil {
+		return nil, err
+	}
+	for _, l := range lines {
+		if l.SourcePlanID != nil {
+			out[*l.SourcePlanID] = l
+		}
+	}
+	return out, nil
+}
+
 // ---------------- 读取单条 ----------------
 
 // FindPurchaseRecord 对应 repository.get_purchase_record：不存在返回 nil。
@@ -264,14 +289,26 @@ func saveRequest(s *db.Session, r *model.PurchaseRequest) error {
 func SaveRequest(s *db.Session, r *model.PurchaseRequest) error { return saveRequest(s, r) }
 
 func saveLine(s *db.Session, l *model.PurchaseRequestLine) error {
+	prev := l.Version - 1
 	l.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_request_line SET purchase_material_id = ?, plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, subitem_no = ?, trace_no = ?, vessel_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		l.PurchaseMaterialID, l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
+	res, err := s.Exec("UPDATE purchase_request_line SET plan_date_snapshot = ?, material_code_snapshot = ?, category_snapshot = ?, demand_department_snapshot = ?, material_name_snapshot = ?, model_spec_snapshot = ?, unit_name_snapshot = ?, actual_demand_person_snapshot = ?, purchase_responsible_snapshot = ?, plan_remark_snapshot = ?, purchase_qty = ?, status = ?, `usage` = ?, subitem_no = ?, trace_no = ?, vessel_no = ?, salesperson = ?, contract_sign_date = ?, unit_price = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
+		l.PlanDateSnapshot, l.MaterialCodeSnapshot, l.CategorySnapshot,
 		l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 		l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
 		l.PurchaseQty, l.Status, l.Usage, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
-		l.UnitPrice, l.Version, l.UpdatedAt, l.ID, l.ProjectID)
-	return err
+		l.UnitPrice, l.Version, l.UpdatedAt, l.ID, l.ProjectID, prev)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return apperr.New("VERSION_CONFLICT", "数据已被其他用户修改，请刷新后重试").WithStatus(409).
+			WithDetails(apperr.D{"expected": prev})
+	}
+	return nil
 }
 
 // SaveLine 写回申购记录行（updated_at 置当前时间）。
@@ -315,7 +352,8 @@ func BatchMovePlansToRecord(s *db.Session, data schema.BatchMovePurchasePlansReq
 	return MovePlansToRecord(s, data.MaterialIDs, data.MovePurchasePlanRequest)
 }
 
-// MovePlansToRecord 对应 move_plans_to_record：锁定计划 → 校验已编码、未转入 → 新建一张申购单与对应行（快照 + 图片镜像）。
+// MovePlansToRecord 实时把计划转成记录：加项目级互斥锁后，校验/幂等判断 → 锁定计划 → 新建记录与快照 →
+// 同事务删除计划。同一批次重试会按 source_plan_id 返回已生成的记录。
 func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurchasePlanRequest) ([]*Line, error) {
 	seen := map[int64]bool{}
 	ids := []int64{}
@@ -329,6 +367,29 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	pid, err := s.ProjectID()
 	if err != nil {
 		return nil, err
+	}
+	if _, err := common.AcquireRequiredLock(s, redisx.Key("lock", "purchase-convert", strconv.FormatInt(pid, 10)), 30*time.Second); err != nil {
+		return nil, err
+	}
+	existing, err := linesBySourcePlanIDs(s, pid, ids)
+	if err != nil {
+		return nil, err
+	}
+	if len(existing) > 0 {
+		if len(existing) == len(ids) {
+			out := make([]*Line, len(ids))
+			for i, id := range ids {
+				out[i] = existing[id]
+			}
+			return out, nil
+		}
+		moved := make([]int64, 0, len(existing))
+		for id := range existing {
+			moved = append(moved, id)
+		}
+		sort.Slice(moved, func(i, j int) bool { return moved[i] < moved[j] })
+		return nil, apperr.New("PLAN_ALREADY_MOVED", "部分申购计划已转入申购记录").WithStatus(409).
+			WithDetails(apperr.D{"material_ids": moved})
 	}
 	var rows []model.PurchaseMaterial
 	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?) AND project_id = ? ORDER BY id FOR UPDATE", ids, pid); err != nil {
@@ -353,25 +414,6 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	if len(uncoded) > 0 {
 		return nil, apperr.New("MATERIAL_CODE_REQUIRED", "未编码物资不能转入申购记录").WithStatus(409).
 			WithDetails(apperr.D{"material_ids": uncoded})
-	}
-	var movedRows []*int64
-	if err := s.SelectIn(&movedRows, "SELECT purchase_material_id FROM purchase_request_line WHERE purchase_material_id IN (?) AND project_id = ? FOR UPDATE", ids, pid); err != nil {
-		return nil, err
-	}
-	movedSet := map[int64]bool{}
-	for _, v := range movedRows {
-		if v != nil {
-			movedSet[*v] = true
-		}
-	}
-	if len(movedSet) > 0 {
-		moved := make([]int64, 0, len(movedSet))
-		for id := range movedSet {
-			moved = append(moved, id)
-		}
-		sort.Slice(moved, func(i, j int) bool { return moved[i] < moved[j] })
-		return nil, apperr.New("PLAN_ALREADY_MOVED", "部分申购计划已转入申购记录").WithStatus(409).
-			WithDetails(apperr.D{"material_ids": moved})
 	}
 
 	now := common.UTCNow()
@@ -399,7 +441,7 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	for _, m := range materials {
 		mid := m.ID
 		l := model.PurchaseRequestLine{
-			PurchaseRequestID: reqID, PurchaseMaterialID: &mid, PlanDateSnapshot: m.PlanDate,
+			PurchaseRequestID: reqID, SourcePlanID: &mid, PlanDateSnapshot: m.PlanDate,
 			MaterialCodeSnapshot: m.MaterialCode, CategorySnapshot: m.Category, DemandDepartmentSnapshot: m.DemandDepartment,
 			MaterialNameSnapshot: m.Name, ModelSpecSnapshot: m.ModelSpec, UnitNameSnapshot: m.UnitName,
 			ActualDemandPersonSnapshot: m.ActualDemandPerson, PurchaseResponsibleSnapshot: m.PurchaseResponsible,
@@ -409,8 +451,8 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 			Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
 			ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 		}
-		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, purchase_material_id, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-			l.PurchaseRequestID, l.PurchaseMaterialID, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
+		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, source_plan_id, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+			l.PurchaseRequestID, l.SourcePlanID, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
 			l.CategorySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
 			l.PurchaseQty, l.Status, l.Usage, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
@@ -429,12 +471,16 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 		}
 		lines = append(lines, &Line{PurchaseRequestLine: l, Request: req, Images: images})
 	}
+	if _, err := s.ExecIn("DELETE FROM purchase_material WHERE id IN (?) AND project_id = ?", ids, pid); err != nil {
+		return nil, err
+	}
 	if err := events.Publish(s, domain.EventPurchaseRecordCreated, "purchase_request", reqID, map[string]any{
 		"id": reqID, "purchase_order_no": req.PurchaseOrderNo, "line_count": len(lines),
 		"plan_ids": ids,
 	}); err != nil {
 		return nil, err
 	}
+	cache.BumpAfterCommit(s, cache.Scope("purchase", "options", strconv.FormatInt(pid, 10)))
 	return lines, nil
 }
 
@@ -590,50 +636,42 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 		dirty := false
 		if data.PlanDate.Set && !data.PlanDate.V.Equal(line.PlanDateSnapshot.Time) {
 			line.PlanDateSnapshot = data.PlanDate.V
-			line.Version++
 			dirty = true
 		}
 		if data.ActualDemandPerson.Set {
 			line.ActualDemandPersonSnapshot = data.ActualDemandPerson.V
-			line.Version++
 			dirty = true
 		}
 		if data.PurchaseResponsible.Set {
 			line.PurchaseResponsibleSnapshot = data.PurchaseResponsible.V
-			line.Version++
 			dirty = true
 		}
 		if data.Status.Set {
 			line.Status = data.Status.V
-			line.Version++
 			dirty = true
 		}
 		if data.TraceNo.Set {
 			line.TraceNo = emptyToNil(data.TraceNo.Ptr())
-			line.Version++
 			dirty = true
 		}
 		if data.Salesperson.Set {
 			line.Salesperson = data.Salesperson.Ptr()
-			line.Version++
 			dirty = true
 		}
 		if data.VesselNo.Set {
 			line.VesselNo = emptyToNil(data.VesselNo.Ptr())
-			line.Version++
 			dirty = true
 		}
 		if data.ContractSignDate.Set {
 			line.ContractSignDate = data.ContractSignDate.Ptr()
-			line.Version++
 			dirty = true
 		}
 		if data.UnitPrice.Set {
 			line.UnitPrice = data.UnitPrice.Ptr()
-			line.Version++
 			dirty = true
 		}
 		if dirty {
+			line.Version++
 			if err := saveLine(s, &line.PurchaseRequestLine); err != nil {
 				return nil, err
 			}
@@ -686,7 +724,7 @@ func insertPlanFromLine(s *db.Session, line *Line) (int64, error) {
 	return id, nil
 }
 
-// RestorePurchaseRecordToPlan 对应 restore_purchase_record_to_plan：计划恢复为「正常」（已被清理则从快照重建），
+// RestorePurchaseRecordToPlan 对应 restore_purchase_record_to_plan：始终从记录快照重建新计划；
 // 申购单只剩这一行时整单删除，否则删除该行并 version + 1。
 func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*material.Purchase, error) {
 	requests, err := loadRequests(s, []int64{line.PurchaseRequestID}, true)
@@ -700,23 +738,9 @@ func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*ma
 	if err := apperr.ValidateVersion(version, req.Version); err != nil {
 		return nil, err
 	}
-	var existing *material.Purchase
-	if line.PurchaseMaterialID != nil {
-		if existing, err = material.FindPurchase(s, *line.PurchaseMaterialID); err != nil {
-			return nil, err
-		}
-	}
-	var materialID int64
-	if existing == nil {
-		if materialID, err = insertPlanFromLine(s, line); err != nil {
-			return nil, err
-		}
-	} else {
-		materialID = existing.ID
-		if _, err := s.Exec("UPDATE purchase_material SET status = ?, version = version + 1, updated_at = ? WHERE id = ? AND project_id = ?",
-			domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal), common.UTCNow(), existing.ID, existing.ProjectID); err != nil {
-			return nil, err
-		}
+	materialID, err := insertPlanFromLine(s, line)
+	if err != nil {
+		return nil, err
 	}
 	var otherID int64
 	other, err := s.Find(&otherID, "SELECT id FROM purchase_request_line WHERE purchase_request_id = ? AND id != ? AND project_id = ? LIMIT 1", req.ID, line.ID, req.ProjectID)
@@ -828,7 +852,6 @@ func recordScope(s *db.Session) (*common.Where, error) {
 type RecordSearch struct {
 	Status              *string
 	EmptyStatus         bool
-	PurchaseMaterialID  *int64
 	Keyword             *string
 	SearchField         *string
 	SearchValue         *string
@@ -880,9 +903,6 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 	}
 	w.ContainsAny([]string{"r.purchase_order_no"}, q.PurchaseOrderNo)
 	w.ContainsAny([]string{"l.trace_no"}, q.TraceNo)
-	if q.PurchaseMaterialID != nil {
-		w.Add("l.purchase_material_id = ?", *q.PurchaseMaterialID)
-	}
 	w.ContainsAny([]string{"l.material_name_snapshot"}, q.Name)
 	w.ContainsAny([]string{"l.model_spec_snapshot"}, q.ModelSpec)
 	w.ContainsAny([]string{"l.`usage`"}, q.Usage)

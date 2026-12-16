@@ -24,7 +24,7 @@ import (
 const maxRequestBodyBytes = 16 * 1024 * 1024
 
 const instructions = "先用 purchase_get_workbench 了解当前用户、当前申购项目、待办数量与建议动作。" +
-	"查询申购计划用 purchase_search_plans（bucket 表示业务阶段：uncoded 待编码、ready_to_transfer 可转记录、deferred 暂不申购、moved 已转记录；query 搜名称/型号/编码等）；" +
+	"查询申购计划用 purchase_search_plans（bucket 表示业务阶段：uncoded 待编码、ready_to_transfer 可转记录、deferred 暂不申购、archived 已归档；query 搜名称/型号/编码等）；" +
 	"查询结果带 id、version、workflow_stage、blocking_reasons、available_actions 与 suggested_next。" +
 	"按 id 查看详情用 purchase_get_plan / purchase_get_record，按名称或单号查找时如果返回 AMBIGUOUS 请从候选中选择 id。" +
 	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检。" +

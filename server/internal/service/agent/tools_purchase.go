@@ -22,7 +22,6 @@ const (
 
 	planStageUncoded = "uncoded"
 	planStageReady   = "ready_to_transfer"
-	planStageMoved   = "moved"
 	planStageDefer   = "deferred"
 	planStageArchive = "archived"
 )
@@ -82,9 +81,6 @@ func planStageOf(r schema.PurchaseMaterialRead) planStageInfo {
 	case domain.PlanStatusArchived:
 		return planStageInfo{Stage: planStageArchive, Label: "已归档", Blockers: []string{"计划已归档"}}
 	}
-	if r.MovedToRecord {
-		return planStageInfo{Stage: planStageMoved, Label: "已转记录", Blockers: []string{"已转入申购记录"}}
-	}
 	if r.Status == domain.PlanStatusDeferred {
 		return planStageInfo{Stage: planStageDefer, Label: "暂不申购", Blockers: []string{"计划状态为暂不申购"}}
 	}
@@ -108,14 +104,11 @@ func planActions(r schema.PurchaseMaterialRead, caller Caller) []string {
 	if stage == planStageUncoded && canUseTool(caller, "purchase_lookup_material_code") {
 		actions = append(actions, "purchase_lookup_material_code")
 	}
-	if stage != planStageMoved && stage != planStageArchive && canUseTool(caller, "purchase_update_plan") {
+	if stage != planStageArchive && canUseTool(caller, "purchase_update_plan") {
 		actions = append(actions, "purchase_update_plan")
 	}
 	if stage == planStageReady && canUseTool(caller, "purchase_transfer_plans") {
 		actions = append(actions, "purchase_transfer_plans")
-	}
-	if stage == planStageMoved && canUseTool(caller, "purchase_search_records") {
-		actions = append(actions, "purchase_search_records")
 	}
 	return actions
 }
@@ -133,7 +126,6 @@ func compactPlan(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
 		"status":            r.Status,
 		"workflow_stage":    stage.Stage,
 		"stage_label":       stage.Label,
-		"moved_to_record":   r.MovedToRecord,
 		"blocking_reasons":  stage.Blockers,
 		"available_actions": planActions(r, caller),
 	}
@@ -194,9 +186,6 @@ func compactRecord(r schema.PurchaseRecordRead, caller Caller) map[string]any {
 
 func recordDetailMap(r schema.PurchaseRecordRead, caller Caller) map[string]any {
 	out := compactRecord(r, caller)
-	if r.PurchaseMaterialID != nil {
-		out["plan_id"] = *r.PurchaseMaterialID
-	}
 	out["purchase_request_id"] = r.PurchaseRequestID
 	out["plan_date"] = r.PlanDate
 	putString(out, "demand_department", r.DemandDepartment)
@@ -259,10 +248,9 @@ func compactPlanSchema() map[string]any {
 		"planned_qty":       propString("计划数量"),
 		"plan_date":         propString("需求日期"),
 		"status":            propString("状态值：正常 / 暂不申购 / 已归档"),
-		"workflow_stage": propEnum("流程阶段", planStageUncoded, planStageReady, planStageMoved,
+		"workflow_stage": propEnum("流程阶段", planStageUncoded, planStageReady,
 			planStageDefer, planStageArchive),
 		"stage_label":          propString("流程阶段中文说明"),
-		"moved_to_record":      propBool("是否已转入申购记录"),
 		"blocking_reasons":     propStringArray("当前不能继续流转的原因（空数组表示可转记录）"),
 		"available_actions":    propStringArray("当前账号可对此计划调用的工具名"),
 		"actual_demand_person": propString("提报员工"),
@@ -303,7 +291,6 @@ func compactRecordSchema() map[string]any {
 func detailRecordSchema() map[string]any {
 	props := compactRecordSchema()["properties"].(map[string]any)
 	for k, v := range map[string]any{
-		"plan_id":              propInt("来源申购计划 id"),
 		"purchase_request_id":  propInt("申购单头 id"),
 		"plan_date":            propString("计划日期快照"),
 		"demand_department":    propString("需求部门快照"),
@@ -354,7 +341,7 @@ func purchaseTools() []*Tool {
 		{
 			Name: "purchase_get_workbench", Title: "申购工作台概览",
 			Description: "推荐作为第一步调用：返回当前用户 / 当前申购项目上下文、审核可用的操作权限、申购计划各阶段数量" +
-				"（待编码 / 可转记录 / 暂不申购 / 已转记录）、关注事项示例与推荐的下一步工具调用。" +
+				"（待编码 / 可转记录 / 暂不申购）、关注事项示例与推荐的下一步工具调用。" +
 				"回答“现在有什么要处理”“还有哪些未编码/可转记录”前先调用本工具。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -371,9 +358,9 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_search_plans", Title: "按阶段查询申购计划",
-			Description: "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：" +
-				"uncoded=待编码（正常未转且无物料编码）；ready_to_transfer=可转记录（正常未转且已编码）；" +
-				"deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。" +
+			Description: "按业务意图查询申购计划。bucket 缺省 active（正常）：" +
+				"uncoded=待编码（正常且无物料编码）；ready_to_transfer=可转记录（正常且已编码）；" +
+				"deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。" +
 				"query 可搜物资名称、型号、编码、提报人、用途等；category 精确匹配类别。" +
 				"返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页；" +
 				"不要用本工具翻页做统计，数量请看 purchase_get_workbench。",
@@ -382,7 +369,7 @@ func purchaseTools() []*Tool {
 			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
 				"query": p("物资名称、型号、物料编码、提报人、用途等模糊匹配"),
 				"bucket": propEnum("业务阶段筛选，缺省 active",
-					"active", planStageUncoded, planStageReady, planStageDefer, planStageMoved, planStageArchive, "all"),
+					"active", planStageUncoded, planStageReady, planStageDefer, planStageArchive, "all"),
 				"category": p("物资类别精确匹配"),
 			})),
 			OutputSchema: outputObject(map[string]any{
@@ -399,7 +386,7 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_get_plan", Title: "查看申购计划详情",
-			Description: "查看一条申购计划详情、关联申购记录、当前流程阶段、阻塞原因与可执行动作。" +
+			Description: "查看一条申购计划详情、当前流程阶段、阻塞原因与可执行动作。" +
 				"传 id 精确查询；或传 query（名称 / 型号 / 编码等）按关键字查找：" +
 				"匹配唯一时返回详情，匹配多条时返回 PLAN_AMBIGUOUS 和候选列表（需从候选中选择 id）。" +
 				"修改计划前用本工具或查询结果获取最新 version。",
@@ -410,11 +397,10 @@ func purchaseTools() []*Tool {
 				"query": p("按名称 / 型号 / 物料编码 / 提报人 / 用途等模糊查找（与 id 二选一）"),
 			}),
 			OutputSchema: outputObject(map[string]any{
-				"item":            detailPlanSchema(),
-				"related_records": propArray("已转入时关联的申购记录精简要列表", compactRecordSchema()),
-				"summary":         p("结果摘要"),
-				"suggested_next":  propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
-			}, "item", "related_records"),
+				"item":           detailPlanSchema(),
+				"summary":        p("结果摘要"),
+				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+			}, "item"),
 			handler: purchaseGetPlan,
 		},
 		{
@@ -508,8 +494,8 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_transfer_plans", Title: "转入申购记录",
-			Description: "把 1~200 条状态正常、已编码且尚未转入的申购计划转入申购记录（生成申购单与记录行）。" +
-				"建议先用 dry_run=true 预检：逐条返回 ready 与 blocked（缺编码、已转入、不存在等），不写库；" +
+			Description: "把 1~200 条状态正常、已编码的申购计划转入申购记录（生成申购单与记录行）。" +
+				"建议先用 dry_run=true 预检：逐条返回 ready 与 blocked（缺编码、状态不可转入、不存在等），不写库；" +
 				"确认后用 dry_run=false 执行。存在任何阻塞项时整批不执行，错误详情包含 blocked 与修复建议。" +
 				"purchase_date 缺省今天，status 缺省「已申购」。仅在用户明确要求转入时执行。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
@@ -566,7 +552,7 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_get_record", Title: "查看申购记录详情",
-			Description: "查看一条申购记录详情（含关联计划 id、快照、采购与到货信息、可执行动作与最新 version）。" +
+			Description: "查看一条申购记录详情（含快照、采购与到货信息、可执行动作与最新 version）。" +
 				"传 line_id 精确查询；或传 query（采购单号 / 追溯号 / 物资名称等）查找：匹配唯一时返回详情，" +
 				"多条时返回 RECORD_AMBIGUOUS 和候选列表。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,

@@ -89,77 +89,25 @@ func GetPurchase(s *db.Session, materialID int64) (*Purchase, error) {
 	return item, nil
 }
 
-// PurchaseIDsMovedToRecord 对应 purchase_material_ids_moved_to_record：已转入申购记录的计划 id 集合。
-func PurchaseIDsMovedToRecord(s *db.Session, ids []int64) (map[int64]bool, error) {
-	out := map[int64]bool{}
-	if len(ids) == 0 {
-		return out, nil
-	}
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return nil, err
-	}
-	var rows []*int64
-	if err := s.SelectIn(&rows, "SELECT DISTINCT purchase_material_id FROM purchase_request_line WHERE purchase_material_id IN (?)"+scope, append([]any{ids}, sargs...)...); err != nil {
-		return nil, err
-	}
-	for _, v := range rows {
-		if v != nil {
-			out[*v] = true
-		}
-	}
-	return out, nil
-}
-
-func purchaseReferenced(s *db.Session, materialID int64) (bool, error) {
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return false, err
-	}
-	var id int64
-	return s.Find(&id, "SELECT id FROM purchase_request_line WHERE purchase_material_id = ?"+scope+" LIMIT 1", append([]any{materialID}, sargs...)...)
-}
-
-// PurchaseRead 对应 purchase_read。movedIDs 为 nil 时单条内联查询「是否已转入申购记录」；
-// 批量场景先用 PurchaseIDsMovedToRecord 预算再传入。
-func PurchaseRead(s *db.Session, item *Purchase, movedIDs map[int64]bool) (schema.PurchaseMaterialRead, error) {
-	var moved bool
-	if movedIDs == nil {
-		var err error
-		if moved, err = purchaseReferenced(s, item.ID); err != nil {
-			return schema.PurchaseMaterialRead{}, err
-		}
-	} else {
-		moved = movedIDs[item.ID]
-	}
+// PurchaseRead 把计划行转成接口结构。
+func PurchaseRead(item *Purchase) schema.PurchaseMaterialRead {
 	return schema.PurchaseMaterialRead{
 		ID: item.ID, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
 		Urgency: item.Urgency, DemandDepartment: item.DemandDepartment, Name: item.Name, ModelSpec: item.ModelSpec,
 		UnitName: item.UnitName, ActualDemandPerson: item.ActualDemandPerson, PurchaseResponsible: item.PurchaseResponsible,
 		PlannedQty: item.PlannedQty, Usage: item.Usage, SubitemNo: item.SubitemNo, Remark: item.Remark,
-		Status:        item.StatusValue(),
-		MovedToRecord: moved, Images: FileReads(item.Images),
+		Status: item.StatusValue(), Images: FileReads(item.Images),
 		CreatedAt: schema.NewAwareTime(item.CreatedAt), UpdatedAt: schema.NewAwareTime(item.UpdatedAt), Version: item.Version,
-	}, nil
+	}
 }
 
-// PurchaseReads 批量组装（一次查询 moved 集合）。
-func PurchaseReads(s *db.Session, items []*Purchase) ([]schema.PurchaseMaterialRead, error) {
-	ids := make([]int64, len(items))
-	for i, it := range items {
-		ids[i] = it.ID
-	}
-	moved, err := PurchaseIDsMovedToRecord(s, ids)
-	if err != nil {
-		return nil, err
-	}
+// PurchaseReads 批量组装。
+func PurchaseReads(items []*Purchase) []schema.PurchaseMaterialRead {
 	out := make([]schema.PurchaseMaterialRead, len(items))
 	for i, it := range items {
-		if out[i], err = PurchaseRead(s, it, moved); err != nil {
-			return nil, err
-		}
+		out[i] = PurchaseRead(it)
 	}
-	return out, nil
+	return out
 }
 
 // castText 对应 SQLAlchemy cast(col, String)（PostgreSQL 的 CHAR 是 char(1)，必须写 VARCHAR）。
@@ -235,18 +183,55 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 	return &Purchase{PurchaseMaterial: m, Images: imagesFromFiles(files)}, nil
 }
 
-func savePurchase(s *db.Session, item *Purchase) error {
-	item.Version++
-	item.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_material SET plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
-		item.ModelSpec, item.UnitName, item.ActualDemandPerson, item.PurchaseResponsible, item.PlannedQty, item.Usage,
-		item.SubitemNo, item.Remark, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID)
-	return err
+func lockPurchase(s *db.Session, materialID int64) (*Purchase, error) {
+	scope, sargs, err := scopeAnd(s, "")
+	if err != nil {
+		return nil, err
+	}
+	var m model.PurchaseMaterial
+	found, err := s.Find(&m, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id = ?"+scope+" FOR UPDATE", append([]any{materialID}, sargs...)...)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, apperr.NotFound("申购计划")
+	}
+	item := &Purchase{PurchaseMaterial: m}
+	if err := LoadPurchaseRelations(s, []*Purchase{item}); err != nil {
+		return nil, err
+	}
+	return item, nil
 }
 
-// UpdatePurchase 对应 update_purchase_material：image_ids 为 nil 时不动图片；status 只有显式传入才修改。
+func savePurchase(s *db.Session, item *Purchase) error {
+	prev := item.Version
+	item.Version = prev + 1
+	item.UpdatedAt = common.UTCNow()
+	res, err := s.Exec("UPDATE purchase_material SET plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
+		item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
+		item.ModelSpec, item.UnitName, item.ActualDemandPerson, item.PurchaseResponsible, item.PlannedQty, item.Usage,
+		item.SubitemNo, item.Remark, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID, prev)
+	if err != nil {
+		return err
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return apperr.New("VERSION_CONFLICT", "数据已被其他用户修改，请刷新后重试").WithStatus(409).
+			WithDetails(apperr.D{"expected": prev})
+	}
+	return nil
+}
+
+// UpdatePurchase 对应 update_purchase_material：先锁定计划行，image_ids 为 nil 时不动图片；status 只有显式传入才修改。
 func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialUpdate) (*Purchase, error) {
+	locked, err := lockPurchase(s, item.ID)
+	if err != nil {
+		return nil, err
+	}
+	item = locked
 	if err := apperr.ValidateVersion(&data.Version, item.Version); err != nil {
 		return nil, err
 	}
@@ -255,7 +240,6 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		return nil, err
 	}
 	var files []model.FileObject
-	var err error
 	if data.ImageIDs != nil {
 		if files, err = Files(s, *data.ImageIDs); err != nil {
 			return nil, err
@@ -372,26 +356,23 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 	return updated, nil
 }
 
-// DeletePurchase 对应 delete_purchase_material：已转入申购记录的计划不能删除。
+// DeletePurchase 对应 delete_purchase_material：锁定计划行校验版本后直接删除。
 func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
-	if err := apperr.ValidateVersion(version, item.Version); err != nil {
-		return err
-	}
-	referenced, err := purchaseReferenced(s, item.ID)
+	locked, err := lockPurchase(s, item.ID)
 	if err != nil {
 		return err
 	}
-	if referenced {
-		return apperr.New("PURCHASE_PLAN_IN_USE", "已转入申购记录的计划不能删除").WithStatus(409)
-	}
-	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ? AND project_id = ?", item.ID, item.ProjectID); err != nil {
+	if err := apperr.ValidateVersion(version, locked.Version); err != nil {
 		return err
 	}
-	if _, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", item.ID, item.ProjectID); err != nil {
+	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
 		return err
 	}
-	return events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
-		"id": item.ID, "name": item.Name, "deleted": true,
+	if _, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
+		return err
+	}
+	return events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", locked.ID, map[string]any{
+		"id": locked.ID, "name": locked.Name, "deleted": true,
 	})
 }
 
@@ -443,25 +424,10 @@ type PurchaseSearch struct {
 	Category                *string
 	Status                  []string
 	Coded                   *bool
-	Moved                   *bool
 	Page                    int64
 	PageSize                int64
 	SortBy                  *string
 	SortOrder               string // "asc"（默认）/ "desc"
-}
-
-const movedExists = "EXISTS (SELECT prl.id FROM purchase_request_line prl WHERE prl.purchase_material_id = purchase_material.id%s)"
-
-func movedCondition(s *db.Session, moved bool) (string, []any, error) {
-	scope, sargs, err := scopeAnd(s, "prl.")
-	if err != nil {
-		return "", nil, err
-	}
-	cond := fmt.Sprintf(movedExists, scope)
-	if !moved {
-		cond = "NOT " + cond
-	}
-	return cond, sargs, nil
 }
 
 func pyStrip(v string) string { return strings.TrimFunc(v, common.PyIsSpace) }
@@ -517,13 +483,6 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 			w.Add("material_code IS NULL")
 		}
 	}
-	if q.Moved != nil {
-		cond, args, err := movedCondition(s, *q.Moved)
-		if err != nil {
-			return nil, 0, err
-		}
-		w.Add(cond, args...)
-	}
 	var total int64
 	if err := s.Get(&total, "SELECT COUNT(*) FROM purchase_material"+w.SQL(), w.Args...); err != nil {
 		return nil, 0, err
@@ -552,21 +511,13 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 
 // PurchaseFilterOptions 对应 purchase_filter_options：返回（实际需求人, 采购负责人, 子项号, 分类）去重排序列表。
 // status 为状态**值**（nil 表示不过滤）。
-func PurchaseFilterOptions(s *db.Session, moved *bool, status *string) (actualDemandPersons, purchaseResponsibles, subitemNos, categories []string, err error) {
+func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, purchaseResponsibles, subitemNos, categories []string, err error) {
 	extra := common.Where{}
 	if err = extra.Scope(s, ""); err != nil {
 		return
 	}
 	if status != nil {
 		extra.Add("status = ?", domain.PurchasePlanStatus.ToDB(*status))
-	}
-	if moved != nil {
-		cond, args, e := movedCondition(s, *moved)
-		if e != nil {
-			err = e
-			return
-		}
-		extra.Add(cond, args...)
 	}
 	query := func(col, cond string, condArgs ...any) ([]string, error) {
 		w := common.Where{}
@@ -605,7 +556,6 @@ type PurchaseExportFilter struct {
 	MaterialIDs []int64
 	Keyword     *string
 	Coded       *bool
-	Moved       *bool
 	Status      *string
 }
 
@@ -634,13 +584,6 @@ func PurchasesForExport(s *db.Session, f PurchaseExportFilter) ([]*Purchase, err
 	}
 	if f.Status != nil {
 		w.Add("status = ?", domain.PurchasePlanStatus.ToDB(*f.Status))
-	}
-	if f.Moved != nil {
-		cond, args, err := movedCondition(s, *f.Moved)
-		if err != nil {
-			return nil, err
-		}
-		w.Add(cond, args...)
 	}
 	var rows []model.PurchaseMaterial
 	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material"+w.SQL()+" ORDER BY id", w.Args...); err != nil {

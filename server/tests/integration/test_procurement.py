@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
@@ -27,13 +28,6 @@ from tests.testkit.models import (
     PurchaseRequest,
     PurchaseRequestLine,
 )
-
-
-async def cleanup_moved_plans_once(client: AsyncClient) -> int:
-    """手动触发一次凌晨的申购计划清理（测试钩子，APP_TEST_HOOKS=1 时注册），返回删除条数。"""
-    response = await client.post("/api/v1/__test__/purchase/plan-cleanup-once")
-    assert response.status_code == 200, response.text
-    return int(response.json()["count"])
 
 
 async def create_purchase_plan(
@@ -197,7 +191,7 @@ async def test_empty_purchase_people_use_backslash_placeholder(client: AsyncClie
     empty_people = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"empty_actual_demand_person": True, "moved": False},
+        params={"empty_actual_demand_person": True},
     )
     assert empty_people.status_code == 200, empty_people.text
     assert [item["id"] for item in empty_people.json()["items"]] == [result["id"]]
@@ -205,7 +199,6 @@ async def test_empty_purchase_people_use_backslash_placeholder(client: AsyncClie
     filter_options = await client.get(
         "/api/v1/purchase-materials/filter-options",
         headers=headers,
-        params={"moved": False},
     )
     assert filter_options.status_code == 200, filter_options.text
     assert "\\" not in filter_options.json()["actual_demand_persons"]
@@ -223,7 +216,6 @@ async def test_purchase_plan_subitem_filters_support_all_exact_and_empty(
     options = await client.get(
         "/api/v1/purchase-materials/filter-options",
         headers=headers,
-        params={"moved": False},
     )
     assert options.status_code == 200, options.text
     assert options.json()["subitem_nos"] == ["01-01", "02-02"]
@@ -231,19 +223,19 @@ async def test_purchase_plan_subitem_filters_support_all_exact_and_empty(
     exact = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"moved": False, "subitem_no": "02-02"},
+        params={"subitem_no": "02-02"},
     )
     assert [item["id"] for item in exact.json()["items"]] == [second["id"]]
 
     empty_result = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"moved": False, "empty_subitem_no": True},
+        params={"empty_subitem_no": True},
     )
     assert [item["id"] for item in empty_result.json()["items"]] == [empty["id"]]
 
     all_result = await client.get(
-        "/api/v1/purchase-materials", headers=headers, params={"moved": False}
+        "/api/v1/purchase-materials", headers=headers
     )
     assert {item["id"] for item in all_result.json()["items"]} == {
         first["id"],
@@ -380,7 +372,7 @@ async def test_purchase_lists_support_field_like_and_person_filters(
     plan_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"search_field": "name", "search_value": "断路", "moved": False},
+        params={"search_field": "name", "search_value": "断路"},
     )
     assert plan_search.status_code == 200, plan_search.text
     assert [item["id"] for item in plan_search.json()["items"]] == [first["id"]]
@@ -388,7 +380,7 @@ async def test_purchase_lists_support_field_like_and_person_filters(
     person_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"purchase_responsible": "王", "moved": False},
+        params={"purchase_responsible": "王"},
     )
     assert person_search.status_code == 200, person_search.text
     assert [item["id"] for item in person_search.json()["items"]] == [second["id"]]
@@ -400,7 +392,6 @@ async def test_purchase_lists_support_field_like_and_person_filters(
             "name": "断路",
             "model_spec": "2P",
             "purchase_responsible": "李",
-            "moved": False,
         },
     )
     assert combined_plan_search.status_code == 200, combined_plan_search.text
@@ -409,7 +400,7 @@ async def test_purchase_lists_support_field_like_and_person_filters(
     mismatched_plan_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"name": "断路", "purchase_responsible": "王", "moved": False},
+        params={"name": "断路", "purchase_responsible": "王"},
     )
     assert mismatched_plan_search.status_code == 200, mismatched_plan_search.text
     assert mismatched_plan_search.json()["items"] == []
@@ -417,7 +408,6 @@ async def test_purchase_lists_support_field_like_and_person_filters(
     plan_options = await client.get(
         "/api/v1/purchase-materials/filter-options",
         headers=headers,
-        params={"moved": False},
     )
     assert plan_options.status_code == 200, plan_options.text
     assert set(plan_options.json()["actual_demand_persons"]) == {"张三", "李四"}
@@ -451,7 +441,7 @@ async def test_purchase_lists_support_field_like_and_person_filters(
     )
     assert record_search.status_code == 200, record_search.text
     assert record_search.json()["page_size"] == 10
-    assert [item["purchase_material_id"] for item in record_search.json()["items"]] == [first["id"]]
+    assert [item["line_id"] for item in record_search.json()["items"]] == [first_record["line_id"]]
 
     combined_record_search = await client.get(
         "/api/v1/purchase-records",
@@ -464,8 +454,8 @@ async def test_purchase_lists_support_field_like_and_person_filters(
         },
     )
     assert combined_record_search.status_code == 200, combined_record_search.text
-    assert [item["purchase_material_id"] for item in combined_record_search.json()["items"]] == [
-        second["id"]
+    assert [item["line_id"] for item in combined_record_search.json()["items"]] == [
+        second_record["line_id"]
     ]
 
     salesperson_search = await client.get(
@@ -487,8 +477,8 @@ async def test_purchase_lists_support_field_like_and_person_filters(
         },
     )
     assert number_search.status_code == 200, number_search.text
-    assert [item["purchase_material_id"] for item in number_search.json()["items"]] == [
-        second["id"]
+    assert [item["line_id"] for item in number_search.json()["items"]] == [
+        second_record["line_id"]
     ]
 
     mismatched_number_search = await client.get(
@@ -632,7 +622,7 @@ async def test_purchase_plan_list_supports_arbitrary_column_sorting(
     asc_response = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"sort_by": "name", "sort_order": "asc", "moved": False},
+        params={"sort_by": "name", "sort_order": "asc"},
     )
     assert asc_response.status_code == 200, asc_response.text
     assert [item["name"] for item in asc_response.json()["items"]] == [
@@ -644,7 +634,7 @@ async def test_purchase_plan_list_supports_arbitrary_column_sorting(
     desc_response = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"sort_by": "name", "sort_order": "desc", "moved": False},
+        params={"sort_by": "name", "sort_order": "desc"},
     )
     assert desc_response.status_code == 200, desc_response.text
     assert [item["name"] for item in desc_response.json()["items"]] == [
@@ -656,7 +646,6 @@ async def test_purchase_plan_list_supports_arbitrary_column_sorting(
     default_response = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"moved": False},
     )
     assert default_response.status_code == 200, default_response.text
     # 未传 sort_by 时保持默认 id 倒序
@@ -761,7 +750,7 @@ async def test_purchase_list_sort_by_whitelist_rejects_unknown_column(
     plan_response = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"sort_by": "not_a_column", "moved": False},
+        params={"sort_by": "not_a_column"},
     )
     assert plan_response.status_code == 422, plan_response.text
 
@@ -806,7 +795,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
     plan_field_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"search_field": "name", "search_value": "断路||接触器|", "moved": False},
+        params={"search_field": "name", "search_value": "断路||接触器|"},
     )
     assert plan_field_search.status_code == 200, plan_field_search.text
     assert {item["id"] for item in plan_field_search.json()["items"]} == {
@@ -817,7 +806,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
     plan_fullwidth_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"name": "断路｜接触器", "moved": False},
+        params={"name": "断路｜接触器"},
     )
     assert plan_fullwidth_search.status_code == 200, plan_fullwidth_search.text
     assert {item["id"] for item in plan_fullwidth_search.json()["items"]} == {
@@ -828,7 +817,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
     plan_global_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"keyword": "DQ-OR-001|王工", "moved": False},
+        params={"keyword": "DQ-OR-001|王工"},
     )
     assert plan_global_search.status_code == 200, plan_global_search.text
     assert {item["id"] for item in plan_global_search.json()["items"]} == {
@@ -839,7 +828,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
     plan_anded_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"name": "断路|接触器", "purchase_responsible": "李", "moved": False},
+        params={"name": "断路|接触器", "purchase_responsible": "李"},
     )
     assert plan_anded_search.status_code == 200, plan_anded_search.text
     assert [item["id"] for item in plan_anded_search.json()["items"]] == [first["id"]]
@@ -847,7 +836,7 @@ async def test_purchase_search_supports_or_delimiters_and_keeps_filters_anded(
     literal_search = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"name": "%", "moved": False},
+        params={"name": "%"},
     )
     assert literal_search.status_code == 200, literal_search.text
     assert [item["id"] for item in literal_search.json()["items"]] == [literal["id"]]
@@ -958,8 +947,8 @@ async def test_record_keeps_purchase_plan_attachments(client: AsyncClient) -> No
     assert detail.status_code == 200, detail.text
     assert [image["id"] for image in detail.json()["images"]] == [file_id]
 
-    deleted = await cleanup_moved_plans_once(client)
-    assert deleted == 1
+    async with project_session() as session:
+        assert await session.get(PurchaseMaterial, int(plan["id"])) is None
     detail = await client.get(f"/api/v1/purchase-records/{record['line_id']}", headers=headers)
     assert detail.status_code == 200, detail.text
     assert [image["id"] for image in detail.json()["images"]] == [file_id]
@@ -1178,7 +1167,7 @@ async def test_plan_allows_optional_subitem(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_plan_can_be_deleted_until_moved_to_record(client: AsyncClient) -> None:
+async def test_moved_plan_is_deleted_immediately(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     deletable = await create_purchase_plan(client, headers, "待删除计划")
     deleted = await client.delete(
@@ -1191,12 +1180,52 @@ async def test_plan_can_be_deleted_until_moved_to_record(client: AsyncClient) ->
 
     moved = await create_purchase_plan(client, headers, "已转入计划", code="DQ-MOVED")
     await move_to_record(client, headers, int(moved["id"]))
-    rejected = await client.delete(
-        f"/api/v1/purchase-materials/{moved['id']}",
-        headers={**headers, "If-Match": str(moved["version"])},
-    )
-    assert rejected.status_code == 409
-    assert rejected.json()["code"] == "PURCHASE_PLAN_IN_USE"
+    assert (
+        await client.get(f"/api/v1/purchase-materials/{moved['id']}", headers=headers)
+    ).status_code == 400
+    async with project_session() as session:
+        assert await session.get(PurchaseMaterial, int(moved["id"])) is None
+
+
+@pytest.mark.asyncio
+async def test_concurrent_plan_conversion_creates_single_record_and_retry_is_idempotent(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    plan = await create_purchase_plan(client, headers, "并发转入计划", code="DQ-CONCURRENT")
+
+    async def convert():
+        return await client.post(
+            f"/api/v1/purchase-materials/{plan['id']}/move-to-record",
+            headers=headers,
+            json={"purchase_date": "2026-07-18", "status": "已申购"},
+        )
+
+    responses = await asyncio.gather(convert(), convert())
+    assert any(r.status_code == 200 for r in responses), [r.text for r in responses]
+    for response in responses:
+        assert response.status_code in (200, 409), response.text
+        if response.status_code == 409:
+            assert response.json()["code"] == "RESOURCE_BUSY"
+
+    successes = [r.json() for r in responses if r.status_code == 200]
+    line_ids = {item["line_id"] for item in successes}
+    assert len(line_ids) == 1
+
+    retry = await convert()
+    assert retry.status_code == 200, retry.text
+    assert retry.json()["line_id"] == successes[0]["line_id"]
+
+    async with project_session() as session:
+        rows = (
+            await session.execute(
+                select(PurchaseRequestLine).where(
+                    PurchaseRequestLine.source_plan_id == int(plan["id"])
+                )
+            )
+        ).scalars().all()
+        assert len(rows) == 1
+        assert await session.get(PurchaseMaterial, int(plan["id"])) is None
 
 
 @pytest.mark.asyncio
@@ -1217,10 +1246,9 @@ async def test_purchase_record_can_restore_to_purchase_plan(client: AsyncClient)
     )
     assert restored.status_code == 200, restored.text
     restored_plan = restored.json()
-    assert restored_plan["id"] == plan["id"]
+    assert restored_plan["id"] != plan["id"]
     assert restored_plan["category"] == "工具"
     assert restored_plan["status"] == "正常"
-    assert restored_plan["moved_to_record"] is False
     assert "contract_no" not in restored_plan
     assert "purchase_date" not in restored_plan
 
@@ -1235,21 +1263,17 @@ async def test_purchase_record_can_restore_to_purchase_plan(client: AsyncClient)
 
 
 @pytest.mark.asyncio
-async def test_restore_rebuilds_plan_after_cleanup(client: AsyncClient) -> None:
-    """计划被定时清理后，恢复为申购计划从快照重建新计划。"""
+async def test_restore_rebuilds_plan_from_snapshot(client: AsyncClient) -> None:
+    """转记录后原计划已删除，恢复为申购计划时从快照重建新计划。"""
     headers = await auth_headers(client, "purchase")
     plan = await create_purchase_plan(
-        client, headers, "已清理后恢复", code="DQ-RESTORE-CLEANED", category="工具"
+        client, headers, "已转入后恢复", code="DQ-RESTORE-CLEANED", category="工具"
     )
     record = await move_to_record(client, headers, int(plan["id"]))
-
-    deleted = await cleanup_moved_plans_once(client)
-    assert deleted == 1
     async with project_session() as session:
-        # 清理后记录行已解绑外键（指向已删计划）
         line = await session.get(PurchaseRequestLine, int(record["line_id"]))
         assert line is not None
-        assert line.purchase_material_id is None
+        assert line.source_plan_id == plan["id"]
 
     restored = await client.post(
         f"/api/v1/purchase-records/{record['line_id']}/restore-to-plan",
@@ -1260,7 +1284,6 @@ async def test_restore_rebuilds_plan_after_cleanup(client: AsyncClient) -> None:
     assert restored_plan["id"] != plan["id"]
     assert restored_plan["category"] == "工具"
     assert restored_plan["status"] == "正常"
-    assert restored_plan["moved_to_record"] is False
     async with project_session() as session:
         # 恢复后重建出独立存在的计划
         rebuilt = await session.get(PurchaseMaterial, int(restored_plan["id"]))
@@ -1295,10 +1318,7 @@ async def test_multiple_plans_can_move_to_one_purchase_record_batch(client: Asyn
     assert response.status_code == 200, response.text
     records = response.json()
     assert len(records) == 2
-    assert {record["purchase_material_id"] for record in records} == {
-        first["id"],
-        second["id"],
-    }
+    assert {record["material_name"] for record in records} == {"批量计划一", "批量计划二"}
     assert len({record["purchase_request_id"] for record in records}) == 1
     assert {record["trace_no"] for record in records} == {"ZS-BATCH-001"}
     assert {record["purchase_order_no"] for record in records} == {"SG-BATCH-001"}
@@ -1309,7 +1329,6 @@ async def test_multiple_plans_can_move_to_one_purchase_record_batch(client: Asyn
         headers={**headers, "If-Match": str(records[0]["version"])},
     )
     assert restored.status_code == 200, restored.text
-    assert restored.json()["moved_to_record"] is False
 
     remaining = await client.get(
         f"/api/v1/purchase-records/{records[1]['line_id']}", headers=headers
@@ -1578,7 +1597,7 @@ async def test_batch_update_purchase_plans(client: AsyncClient) -> None:
     listed = await client.get(
         "/api/v1/purchase-materials",
         headers=headers,
-        params={"moved": False, "actual_demand_person": "统一需求人"},
+        params={"actual_demand_person": "统一需求人"},
     )
     assert listed.status_code == 200, listed.text
     assert {item["id"] for item in listed.json()["items"]} == {first["id"], second["id"]}
@@ -1730,7 +1749,7 @@ async def test_purchase_record_supports_full_edit_and_free_text_status(
     first_record = await move_to_record(client, headers, int(first["id"]), "正式申购-A")
     await move_to_record(client, headers, int(second["id"]), "正式申购-B")
 
-    remaining_plans = await client.get("/api/v1/purchase-materials?moved=false", headers=headers)
+    remaining_plans = await client.get("/api/v1/purchase-materials", headers=headers)
     assert remaining_plans.json()["total"] == 0
 
     records = await client.get("/api/v1/purchase-records", headers=headers)
@@ -1785,12 +1804,8 @@ async def test_purchase_record_supports_full_edit_and_free_text_status(
     assert "remaining_qty" not in changed.json()
 
     async with project_session() as session:
-        material = await session.get(PurchaseMaterial, int(first["id"]))
-        assert material is not None
-        # 编辑记录不再回写计划：计划的名称/型号/数量保持转入时原样
-        assert material.name == "负责人一"
-        assert material.model_spec == "M60-2P 5A"
-        assert str(material.planned_qty) == "5.0"
+        # 转记录会立即删除计划，编辑记录只作用于记录快照
+        assert await session.get(PurchaseMaterial, int(first["id"])) is None
 
     filtered = await client.get(
         "/api/v1/purchase-records",
@@ -1809,8 +1824,8 @@ async def test_purchase_record_supports_full_edit_and_free_text_status(
             "purchase_date": "2026-07-18",
         },
     )
-    assert duplicate.status_code == 409
-    assert duplicate.json()["code"] == "PLAN_ALREADY_MOVED"
+    assert duplicate.status_code == 200, duplicate.text
+    assert duplicate.json()["line_id"] == first_record["line_id"]
 
 
 @pytest.mark.asyncio

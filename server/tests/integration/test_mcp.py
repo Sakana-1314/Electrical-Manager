@@ -189,13 +189,13 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         assert payload["details"]["current_version"] == plan_v2["version"]
         assert payload["suggested_next"][0]["tool"] == "purchase_get_plan"
 
-        # 按名称查详情：唯一时返回详情与关联记录；
+        # 按名称查详情：唯一时返回计划详情；
         detail = await _mcp_call(
             client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
         )
         assert detail["isError"] is False, detail
         assert detail["structuredContent"]["item"]["id"] == plan["id"]
-        assert detail["structuredContent"]["related_records"] == []
+        assert "related_records" not in detail["structuredContent"]
         assert detail["structuredContent"]["suggested_next"][0]["tool"] == "purchase_transfer_plans"
 
         # 再次预检通过 → 正式转入（dry_run=false 才写库）。
@@ -221,11 +221,12 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         assert moved_body["records"][0]["status"] == "已申购"
         record_line_id = moved_body["records"][0]["line_id"]
 
+        # 转入后计划立即删除，再按 id 查看返回不存在。
         detail_after = await _mcp_call(
             client, token, "purchase_get_plan", {"id": plan["id"]}
         )
-        assert detail_after["structuredContent"]["item"]["workflow_stage"] == "moved"
-        assert len(detail_after["structuredContent"]["related_records"]) == 1
+        assert detail_after["isError"] is True
+        assert error_payload(detail_after)["code"] == "PLAN_NOT_FOUND"
 
         # 查询记录：按 query 唯一命中 → 详情 → 编辑记录（乐观锁冲突也有可行动信息）。
         records = await _mcp_call(
@@ -242,7 +243,7 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
             client, token, "purchase_get_record", {"query": "MCP 测试保险丝"}
         )
         assert record_detail["isError"] is False, record_detail
-        assert record_detail["structuredContent"]["item"]["plan_id"] == plan["id"]
+        assert "plan_id" not in record_detail["structuredContent"]["item"]
 
         record_updated = await _mcp_call(
             client,
@@ -264,14 +265,14 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         assert conflict_payload["code"] == "VERSION_CONFLICT"
         assert conflict_payload["suggested_next"][0]["tool"] == "purchase_get_record"
 
-        # 已转入计划再次转入会被预检阻塞。
+        # 已转入计划已删除，再次转入会被预检阻塞为不存在。
         again = await _mcp_call(
             client, token, "purchase_transfer_plans", {"plan_ids": [plan["id"]], "dry_run": True}
         )
         assert again["structuredContent"]["can_execute"] is False
-        assert again["structuredContent"]["blocked"][0]["codes"] == ["PLAN_ALREADY_MOVED"]
+        assert again["structuredContent"]["blocked"][0]["codes"] == ["PLAN_NOT_FOUND"]
 
-        # 重名时按 query 查找返回候选而不是猜测。
+        # 已转入计划立即删除，同名新计划只有一条时按 query 直接返回详情。
         second = await _mcp_call(
             client,
             token,
@@ -286,6 +287,27 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
             },
         )
         assert second["isError"] is False, second
+        unique = await _mcp_call(
+            client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
+        )
+        assert unique["isError"] is False, unique
+        assert unique["structuredContent"]["item"]["id"] == second["structuredContent"]["item"]["id"]
+
+        # 当前仍存在两条同名计划时，按 query 查找返回候选而不是猜测。
+        third = await _mcp_call(
+            client,
+            token,
+            "purchase_create_plan",
+            {
+                "name": "MCP 测试保险丝",
+                "model_spec": "RT18-63B",
+                "unit_name": "只",
+                "planned_qty": "1",
+                "usage": "测试",
+                "material_code": "MCP-CODE-003",
+            },
+        )
+        assert third["isError"] is False, third
         ambiguous = await _mcp_call(
             client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
         )

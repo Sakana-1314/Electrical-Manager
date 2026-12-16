@@ -58,18 +58,13 @@ func imagesOf(images map[int64][]schema.FileObjectRead, id int64) []schema.FileO
 
 // ---------------- 申购计划 ----------------
 
-// activePlanWhere 是「正常且尚未转为申购记录」的申购计划条件（alias 形如 "pm."）。
+// activePlanWhere 是「正常」申购计划条件（alias 形如 "pm."）。转记录会立即删除计划，不再按记录回链排除。
 func activePlanWhere(s *db.Session) (*common.Where, error) {
-	lineScope, largs, err := scopeAnd(s, "l.")
-	if err != nil {
-		return nil, err
-	}
 	w := &common.Where{}
 	if err := w.Scope(s, "pm."); err != nil {
 		return nil, err
 	}
 	w.Add("pm.status = ?", domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal))
-	w.Add("NOT (EXISTS (SELECT l.id FROM purchase_request_line l WHERE l.purchase_material_id = pm.id"+lineScope+"))", largs...)
 	return w, nil
 }
 

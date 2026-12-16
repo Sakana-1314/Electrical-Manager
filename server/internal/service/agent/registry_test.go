@@ -80,23 +80,23 @@ func TestToolPermissionChecks(t *testing.T) {
 
 func TestPlanBucketFiltersAndArchivedRestriction(t *testing.T) {
 	readonly := Caller{Permissions: domain.PermPurchaseRead}
-	if _, _, _, err := planBucketFilter(readonly, planStageArchive); err == nil {
+	if _, _, err := planBucketFilter(readonly, planStageArchive); err == nil {
 		t.Fatal("non-admin should not be able to query archived plans")
 	} else if te, ok := err.(*ToolError); !ok || te.Code != "ARCHIVED_PURCHASE_PLAN_FORBIDDEN" {
 		t.Fatalf("unexpected error: %#v", err)
 	}
 	admin := Caller{Permissions: domain.PermPurchaseRead | domain.PermSystemAdmin}
-	statuses, moved, coded, err := planBucketFilter(admin, planStageArchive)
-	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusArchived || moved != nil || coded != nil {
-		t.Fatalf("admin archived filter = %v %v %v %v", statuses, moved, coded, err)
+	statuses, coded, err := planBucketFilter(admin, planStageArchive)
+	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusArchived || coded != nil {
+		t.Fatalf("admin archived filter = %v %v %v", statuses, coded, err)
 	}
-	statuses, moved, coded, err = planBucketFilter(readonly, planStageUncoded)
-	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusNormal || moved == nil || *moved || coded == nil || *coded {
-		t.Fatalf("uncoded filter = %v %v %v %v", statuses, moved, coded, err)
+	statuses, coded, err = planBucketFilter(readonly, planStageUncoded)
+	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusNormal || coded == nil || *coded {
+		t.Fatalf("uncoded filter = %v %v %v", statuses, coded, err)
 	}
-	statuses, moved, coded, err = planBucketFilter(readonly, "all")
-	if err != nil || len(statuses) != 2 || moved != nil || coded != nil {
-		t.Fatalf("all filter = %v %v %v %v", statuses, moved, coded, err)
+	statuses, coded, err = planBucketFilter(readonly, "all")
+	if err != nil || len(statuses) != 2 || coded != nil {
+		t.Fatalf("all filter = %v %v %v", statuses, coded, err)
 	}
 }
 
@@ -148,11 +148,6 @@ func TestPlanStageAndActions(t *testing.T) {
 	uncoded := schema.PurchaseMaterialRead{ID: 2, Version: 1, Name: "保险丝", Status: domain.PlanStatusNormal}
 	if stage := planStageOf(uncoded); stage.Stage != planStageUncoded || len(stage.Blockers) == 0 {
 		t.Fatalf("uncoded stage = %+v", stage)
-	}
-	moved := ready
-	moved.MovedToRecord = true
-	if stage := planStageOf(moved); stage.Stage != planStageMoved {
-		t.Fatalf("moved stage = %+v", stage)
 	}
 	writer := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite}
 	actions := planActions(ready, writer)

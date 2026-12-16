@@ -281,7 +281,6 @@ Lite 库存是独立表，与完整模式的物资、余额、流水没有外键
 ```mermaid
 erDiagram
     purchase_material ||--o{ purchase_material_image : "计划图片"
-    purchase_material ||--o{ purchase_request_line : "转入申购记录（计划清理后置空）"
     purchase_plan_template ||--o{ purchase_plan_template_image : "模板图片"
     purchase_request ||--o{ purchase_request_line : "记录物料行"
     purchase_request_line ||--o{ purchase_request_line_image : "行图片"
@@ -290,7 +289,7 @@ erDiagram
     file_object ||--o{ purchase_request_line_image : "被图片引用"
 ```
 
-记录行保存计划快照，因此计划被每日清理任务删除后，采购跟踪字段仍然完整。
+记录行保存计划快照，并保留不设外键的 `source_plan_id` 用于追溯与防重复转换；计划在转入成功的同一事务内立即删除，采购跟踪字段全部来自快照。
 
 ### 导入、文件与分享
 
@@ -625,7 +624,7 @@ erDiagram
 | --- | --- | --- | --- | --- | --- |
 | `purchase_request_line` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_request_line` | `purchase_request_id` | BIGINT UNSIGNED | 否 | 无 | 所属申购记录头 |
-| `purchase_request_line` | `purchase_material_id` | BIGINT UNSIGNED | 是 | NULL | 来源申购计划（计划删除后置空） |
+| `purchase_request_line` | `source_plan_id` | BIGINT UNSIGNED | 是 | NULL | 来源申购计划 id（仅追溯/防重复转换，不设外键，计划转换后立即删除） |
 | `purchase_request_line` | `plan_date_snapshot` | DATE | 否 | 无 | 计划日期快照 |
 | `purchase_request_line` | `material_code_snapshot` | VARCHAR(64) | 是 | NULL | 物资编码快照；NULL 即未编码 |
 | `purchase_request_line` | `category_snapshot` | VARCHAR(64) | 是 | NULL | 分类快照 |
@@ -645,7 +644,7 @@ erDiagram
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |
-| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`；`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_purchase_material_id(purchase_material_id)`、`ix_purchase_request_line_project_status(project_id, status)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`）、`purchase_material_id → purchase_material.id`（`ON DELETE SET NULL`） |
+| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`、`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_project_id(project_id)`、`ix_purchase_request_line_project_status(project_id, status)`；唯一约束 `uq_purchase_request_line_project_source_plan(project_id, source_plan_id)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`） |
 | `purchase_request_line_image` | `line_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联申购记录行 |
 | `purchase_request_line_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |
 | `purchase_request_line_image` | `sort_order` | TINYINT UNSIGNED | 否 | 0 | 展示排序 |

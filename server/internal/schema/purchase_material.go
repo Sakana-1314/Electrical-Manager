@@ -178,7 +178,6 @@ type PurchaseMaterialRead struct {
 	SubitemNo           *string          `json:"subitem_no"`
 	Remark              *string          `json:"remark"`
 	Status              string           `json:"status"`
-	MovedToRecord       bool             `json:"moved_to_record"`
 	Images              []FileObjectRead `json:"images"`
 	CreatedAt           AwareTime        `json:"created_at"`
 	UpdatedAt           AwareTime        `json:"updated_at"`

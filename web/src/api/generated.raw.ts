@@ -3209,14 +3209,14 @@ export interface components {
          * @example {
          *       "id": 1,
          *       "agent_id": "purchase-assistant",
-         *       "title": "查一下最近未转入申购记录的计划",
+         *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00",
          *       "messages": [
          *         {
          *           "id": 1,
          *           "role": "user",
-         *           "content": "查一下最近未转入申购记录的计划",
+         *           "content": "查一下最近的申购计划",
          *           "status": "COMPLETE",
          *           "error_message": null,
          *           "tool_trace": [],
@@ -3225,7 +3225,7 @@ export interface components {
          *         {
          *           "id": 2,
          *           "role": "assistant",
-         *           "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+         *           "content": "最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
          *           "status": "COMPLETE",
          *           "error_message": null,
          *           "tool_trace": [
@@ -3269,7 +3269,7 @@ export interface components {
          *         {
          *           "id": 1,
          *           "agent_id": "purchase-assistant",
-         *           "title": "查一下最近未转入申购记录的计划",
+         *           "title": "查一下最近的申购计划",
          *           "created_at": "2026-09-13T10:25:00+08:00",
          *           "updated_at": "2026-09-13T10:25:04+08:00"
          *         }
@@ -3295,7 +3295,7 @@ export interface components {
          * @example {
          *       "id": 1,
          *       "agent_id": "purchase-assistant",
-         *       "title": "查一下最近未转入申购记录的计划",
+         *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00"
          *     }
@@ -3327,7 +3327,7 @@ export interface components {
          *           "name": "申购助手",
          *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
          *           "suggested_prompts": [
-         *             "查一下最近未转入申购记录的计划",
+         *             "查一下最近的申购计划",
          *             "有哪些还没有物料编码的物资？",
          *             "查看最近的申购记录采购进度"
          *           ],
@@ -3353,7 +3353,7 @@ export interface components {
         /**
          * AgentMessageCreate
          * @example {
-         *       "content": "查一下最近未转入申购记录的计划",
+         *       "content": "查一下最近的申购计划",
          *       "client_message_id": "0198f3a7-2c10-7000-8000-000000000001"
          *     }
          */
@@ -3374,7 +3374,7 @@ export interface components {
          * @example {
          *       "id": 2,
          *       "role": "assistant",
-         *       "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+         *       "content": "最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
          *       "status": "COMPLETE",
          *       "error_message": null,
          *       "tool_trace": [
@@ -3432,7 +3432,7 @@ export interface components {
          *       "name": "申购助手",
          *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
          *       "suggested_prompts": [
-         *         "查一下最近未转入申购记录的计划",
+         *         "查一下最近的申购计划",
          *         "有哪些还没有物料编码的物资？",
          *         "查看最近的申购记录采购进度"
          *       ],
@@ -3479,7 +3479,7 @@ export interface components {
          *         {
          *           "name": "purchase_search_plans",
          *           "title": "按阶段查询申购计划",
-         *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
+         *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
          *           "module": "申购管理",
          *           "module_key": "purchase",
          *           "permission": "purchase:read",
@@ -3504,7 +3504,6 @@ export interface components {
          *                   "uncoded",
          *                   "ready_to_transfer",
          *                   "deferred",
-         *                   "moved",
          *                   "archived",
          *                   "all"
          *                 ]
@@ -3596,7 +3595,7 @@ export interface components {
          * @example {
          *       "name": "purchase_search_plans",
          *       "title": "按阶段查询申购计划",
-         *       "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
+         *       "description": "按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
          *       "module": "申购管理",
          *       "module_key": "purchase",
          *       "permission": "purchase:read",
@@ -3621,7 +3620,6 @@ export interface components {
          *               "uncoded",
          *               "ready_to_transfer",
          *               "deferred",
-         *               "moved",
          *               "archived",
          *               "all"
          *             ]
@@ -4202,7 +4200,7 @@ export interface components {
             purchase_record_count: number;
             /**
              * Pending Purchase Plan Count
-             * @description 状态为「正常」且尚未转入申购记录的申购计划数（等待请购）。
+             * @description 状态为「正常」的申购计划数（等待请购）。
              */
             pending_purchase_plan_count: number;
             /**
@@ -15707,7 +15705,7 @@ export interface operations {
                      *         {
                      *           "name": "purchase_search_plans",
                      *           "title": "按阶段查询申购计划",
-                     *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
+                     *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
                      *           "module": "申购管理",
                      *           "module_key": "purchase",
                      *           "permission": "purchase:read",
@@ -15732,7 +15730,6 @@ export interface operations {
                      *                   "uncoded",
                      *                   "ready_to_transfer",
                      *                   "deferred",
-                     *                   "moved",
                      *                   "archived",
                      *                   "all"
                      *                 ]
@@ -15974,7 +15971,7 @@ export interface operations {
                      *           "name": "申购助手",
                      *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
                      *           "suggested_prompts": [
-                     *             "查一下最近未转入申购记录的计划",
+                     *             "查一下最近的申购计划",
                      *             "有哪些还没有物料编码的物资？",
                      *             "查看最近的申购记录采购进度"
                      *           ],
@@ -16036,7 +16033,7 @@ export interface operations {
                      *         {
                      *           "id": 1,
                      *           "agent_id": "purchase-assistant",
-                     *           "title": "查一下最近未转入申购记录的计划",
+                     *           "title": "查一下最近的申购计划",
                      *           "created_at": "2026-09-13T10:25:00+08:00",
                      *           "updated_at": "2026-09-13T10:25:04+08:00"
                      *         }
@@ -16108,7 +16105,7 @@ export interface operations {
                      * @example {
                      *       "id": 1,
                      *       "agent_id": "purchase-assistant",
-                     *       "title": "查一下最近未转入申购记录的计划",
+                     *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00"
                      *     }
@@ -16225,14 +16222,14 @@ export interface operations {
                      * @example {
                      *       "id": 1,
                      *       "agent_id": "purchase-assistant",
-                     *       "title": "查一下最近未转入申购记录的计划",
+                     *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00",
                      *       "messages": [
                      *         {
                      *           "id": 1,
                      *           "role": "user",
-                     *           "content": "查一下最近未转入申购记录的计划",
+                     *           "content": "查一下最近的申购计划",
                      *           "status": "COMPLETE",
                      *           "error_message": null,
                      *           "tool_trace": [],
@@ -16241,7 +16238,7 @@ export interface operations {
                      *         {
                      *           "id": 2,
                      *           "role": "assistant",
-                     *           "content": "最近有 4 条状态为「正常」且尚未转入申购记录的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
+                     *           "content": "最近有 4 条状态为「正常」的申购计划，包含交流接触器、中间继电器、指示灯等备件；需要我按需求日期列出明细吗？",
                      *           "status": "COMPLETE",
                      *           "error_message": null,
                      *           "tool_trace": [
@@ -30407,7 +30404,6 @@ export interface operations {
                 category?: string | null;
                 status?: components["schemas"]["PurchasePlanStatus"][] | null;
                 coded?: boolean | null;
-                moved?: boolean | null;
                 sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
                 sort_order?: "asc" | "desc";
                 project_id?: number | null;
@@ -31064,7 +31060,6 @@ export interface operations {
     filter_options_api_v1_purchase_materials_filter_options_get: {
         parameters: {
             query?: {
-                moved?: boolean | null;
                 project_id?: number | null;
             };
             header?: never;
