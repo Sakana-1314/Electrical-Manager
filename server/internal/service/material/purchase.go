@@ -150,6 +150,7 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 	if err != nil {
 		return nil, err
 	}
+	common.BumpPurchaseOptions(s)
 	return item, nil
 }
 
@@ -286,6 +287,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	}); err != nil {
 		return nil, err
 	}
+	common.BumpPurchaseOptions(s)
 	return item, nil
 }
 
@@ -353,6 +355,7 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		}
 		updated = append(updated, item)
 	}
+	common.BumpPurchaseOptions(s)
 	return updated, nil
 }
 
@@ -371,9 +374,13 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 	if _, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
 		return err
 	}
-	return events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", locked.ID, map[string]any{
+	if err := events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", locked.ID, map[string]any{
 		"id": locked.ID, "name": locked.Name, "deleted": true,
-	})
+	}); err != nil {
+		return err
+	}
+	common.BumpPurchaseOptions(s)
+	return nil
 }
 
 // ---------------- 查询 ----------------

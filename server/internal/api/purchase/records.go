@@ -215,7 +215,6 @@ func batchEditPurchaseRecords(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
@@ -247,7 +246,6 @@ func restorePurchaseRecordToPlan(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(material.PurchaseRead(item))
 }
 
@@ -266,6 +264,5 @@ func editPurchaseRecord(c *web.Ctx) error {
 	if line, err = purchaserequest.UpdatePurchaseRecord(c.DB, line, data); err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(purchaserequest.PurchaseRecordRead(line))
 }

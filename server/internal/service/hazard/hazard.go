@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
@@ -25,6 +26,11 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
+
+// OptionsCacheScope 是隐患筛选项（类型 / 单位 / 整改人）的缓存版本作用域。
+const OptionsCacheScope = "hazard:options:global"
+
+func bumpOptions(s *db.Session) { cache.BumpAfterCommit(s, OptionsCacheScope) }
 
 const (
 	DefaultArea      = "华星现场"
@@ -431,6 +437,7 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 	}); err != nil {
 		return schema.HazardRead{}, err
 	}
+	bumpOptions(s)
 	return readWith(&item, unit, hazardType, beforeFiles, afterFiles), nil
 }
 
@@ -551,6 +558,7 @@ func UpdateHazard(s *db.Session, id int64, data schema.HazardUpdate) (schema.Haz
 	}); err != nil {
 		return schema.HazardRead{}, err
 	}
+	bumpOptions(s)
 	return HazardRead(s, item)
 }
 
@@ -581,9 +589,13 @@ func DeleteHazard(s *db.Session, id int64, expectedVersion *int64) error {
 	if _, err = s.Exec("DELETE FROM hazard"+w.SQL(), w.Args...); err != nil {
 		return err
 	}
-	return events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
+	if err := events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
 		"id": item.ID, "description": item.Description, "deleted": true,
-	})
+	}); err != nil {
+		return err
+	}
+	bumpOptions(s)
+	return nil
 }
 
 // HazardStats 工作台隐患概览：一次扫描同时得到三状态计数与逾期数（原来 GROUP BY + 逾期 COUNT 两次扫描）。
@@ -715,6 +727,7 @@ func CreateUnit(s *db.Session, data schema.HazardUnitCreate) (*model.HazardUnit,
 		return nil, err
 	}
 	u.ID = id
+	bumpOptions(s)
 	return u, nil
 }
 
@@ -753,9 +766,12 @@ func UpdateUnit(s *db.Session, id int64, data schema.HazardUnitUpdate) (*model.H
 		return nil, err
 	}
 	w.Add("id = ?", u.ID)
-	_, err = s.Exec("UPDATE hazard_unit SET name = ?, person = ?, remark = ?, enabled = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{u.Name, u.Person, u.Remark, u.Enabled, u.Version, u.UpdatedAt}, w.Args...)...)
-	return u, err
+	if _, err = s.Exec("UPDATE hazard_unit SET name = ?, person = ?, remark = ?, enabled = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{u.Name, u.Person, u.Remark, u.Enabled, u.Version, u.UpdatedAt}, w.Args...)...); err != nil {
+		return nil, err
+	}
+	bumpOptions(s)
+	return u, nil
 }
 
 func DeleteUnit(s *db.Session, id int64, expectedVersion *int64) error {
@@ -778,8 +794,11 @@ func DeleteUnit(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", u.ID)
-	_, err = s.Exec("DELETE FROM hazard_unit"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM hazard_unit"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	bumpOptions(s)
+	return nil
 }
 
 // ===== 隐患类型 =====
@@ -855,6 +874,7 @@ func CreateType(s *db.Session, data schema.HazardTypeCreate) (*model.HazardType,
 		return nil, err
 	}
 	t.ID = id
+	bumpOptions(s)
 	return t, nil
 }
 
@@ -891,9 +911,12 @@ func UpdateType(s *db.Session, id int64, data schema.HazardTypeUpdate) (*model.H
 		return nil, err
 	}
 	w.Add("id = ?", t.ID)
-	_, err = s.Exec("UPDATE hazard_type SET major = ?, minor = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{t.Major, t.Minor, t.Version, t.UpdatedAt}, w.Args...)...)
-	return t, err
+	if _, err = s.Exec("UPDATE hazard_type SET major = ?, minor = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{t.Major, t.Minor, t.Version, t.UpdatedAt}, w.Args...)...); err != nil {
+		return nil, err
+	}
+	bumpOptions(s)
+	return t, nil
 }
 
 func DeleteType(s *db.Session, id int64, expectedVersion *int64) error {
@@ -916,8 +939,11 @@ func DeleteType(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", t.ID)
-	_, err = s.Exec("DELETE FROM hazard_type"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM hazard_type"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	bumpOptions(s)
+	return nil
 }
 
 // ===== 小程序端（也被网页端筛选下拉复用） =====

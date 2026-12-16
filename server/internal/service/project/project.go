@@ -4,11 +4,15 @@ package project
 import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
+
+// ProjectsCacheScope 是项目列表读缓存的版本作用域。
+const ProjectsCacheScope = "platform:projects"
 
 // List 全部项目（含停用）：默认项目排最前，其余按创建顺序。
 func List(s *db.Session) ([]model.Project, error) {
@@ -76,6 +80,7 @@ func Create(s *db.Session, data schema.ProjectCreate) (*model.Project, error) {
 			return nil, err
 		}
 	}
+	cache.BumpAfterCommit(s, ProjectsCacheScope)
 	return p, nil
 }
 
@@ -132,6 +137,7 @@ func Update(s *db.Session, id int64, data schema.ProjectUpdate) (*model.Project,
 			return nil, err
 		}
 	}
+	cache.BumpAfterCommit(s, ProjectsCacheScope)
 	return p, nil
 }
 
@@ -162,5 +168,6 @@ func Delete(s *db.Session, id int64, ifMatch *int64) error {
 		}
 		return err
 	}
+	cache.BumpAfterCommit(s, ProjectsCacheScope)
 	return nil
 }

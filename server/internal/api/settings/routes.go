@@ -35,10 +35,8 @@ func Register(r *web.Router) {
 	}
 }
 
-const advancedSettingsScope = "platform:advanced-settings"
-
 func getAdvancedSettings(c *web.Ctx) error {
-	out, err := cache.GetOrLoad(c.Std(), advancedSettingsScope, 5*time.Minute,
+	out, err := cache.GetOrLoad(c.Std(), appsettings.AdvancedSettingsCacheScope, 5*time.Minute,
 		func(context.Context) (schema.AdvancedSettingsRead, error) {
 			setting, err := appsettings.Get(c.DB)
 			if err != nil {
@@ -63,7 +61,6 @@ func updateAdvancedSettings(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	cache.BumpAfterCommit(c.DB, advancedSettingsScope)
 	return c.OK(appsettings.Read(setting))
 }
 

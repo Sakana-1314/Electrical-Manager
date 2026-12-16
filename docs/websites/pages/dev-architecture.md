@@ -888,7 +888,7 @@ flowchart LR
 | `service/file` 上传 | 上传是独立提交，只有数据库记录真正提交后才返回成功；提交失败回收已写磁盘文件。软删除 / 撤销删除 / 清理悬空文件同样自行提交 |
 | `service/importjob.EnqueueImport`、`service/exportjob` 登记任务 | 在独立的 `db.ProjectSession` 里登记任务并立即提交，再启动后台 goroutine |
 | 后台任务（常驻任务、导入 / 导出子任务、Webhook 投递） | 不使用请求会话，而是 `db.SystemSession` / `db.ProjectSession` 自建会话并自行 `Commit()` |
-| 并发控制 | 行锁写在 service 的 SQL 里：库存余额 / 物资按 id 升序 `FOR UPDATE`（固定加锁顺序避免死锁），申购计划 / 记录批量操作同样按 id 加锁；Webhook 投递认领、附件清理用 `FOR UPDATE SKIP LOCKED` 逐批抢锁 |
+| 并发控制 | 关键互斥写路径（申购计划转记录、导入登记、智能体会话轮次）先取 Redis 锁（fail-closed），锁覆盖到事务提交或整轮流式结束；数据库内库存余额 / 物资按 id 升序 `FOR UPDATE`，申购计划 / 记录批量操作按 id 加锁，Webhook 投递认领、附件清理用 `FOR UPDATE SKIP LOCKED` |
 #### DB 计时实现（`server/internal/db` 的 `Timing`）
 | 阶段 | 行为 |
 | --- | --- |
@@ -936,7 +936,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 #### 热点只读缓存（`server/internal/cache`）
 
-按「作用域 + 版本号」缓存 JSON：数据键 `cache:v<version>:<scope>`（TTL 5 分钟 + 0~20% 抖动），版本键 `cache:ver:<versionScope>` 长期存在；写操作提交后、写响应前 `BumpAfterCommit` 递增版本（Redis 慢时最多等 1 秒），旧键自然过期，保证「写完立刻读」不读到旧值。同一组筛选项的不同参数变体共用一个版本作用域，一次写入即可全部失效。
+按「作用域 + 版本号」缓存 JSON：数据键 `cache:v<version>:<scope>`（TTL 5 分钟 + 0~20% 抖动），版本键 `cache:ver:<versionScope>` 长期存在；写操作提交后、写响应前 `BumpAfterCommit` 递增版本（Redis 慢时最多等 1 秒），旧键自然过期，保证「写完立刻读」不读到旧值。失效调用统一下沉在 service 写入口，覆盖网页、小程序与智能体 / MCP 所有入口；同一组筛选项的不同参数变体共用一个版本作用域，一次写入即可全部失效。
 
 | 缓存项 | 作用域（含项目） | 失效时机 |
 | --- | --- | --- |
@@ -948,6 +948,8 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 台账标签树（含使用数量） | `ledger:tags:global:<keyword>:<scope>` | 台账记录 / 标签的增删改 |
 | 项目列表 | `platform:projects` | 项目增删改 |
 | 高级设置 | `platform:advanced-settings` | 高级设置保存 |
+| 组织架构 | `platform:organizations` | 组织增删改 |
+| 智能体工具启停 | `platform:agent-tool-settings` | 管理员保存工具启停配置 |
 
 约束：
 
@@ -1122,12 +1124,12 @@ flowchart LR
 | 申购工具（读） | `purchase_get_workbench`（当前用户 / 项目上下文、各阶段计划数量、待编码与可转记录示例、建议动作）、`purchase_search_plans`（按 `bucket` 业务阶段 + `query` 查询，游标分页）、`purchase_get_plan`（按 `id` 或 `query` 查看详情，重名返回候选）、`purchase_lookup_material_code`（按编码 / 名称 / 型号查找候选并给出匹配理由）、`purchase_search_records`、`purchase_get_record`、`purchase_search_templates`。 |
 | 申购工具（写） | `purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`（支持 `dry_run` 预检，返回 ready / blocked，存在阻塞项时整批不执行）、`purchase_update_record`；要求权限 `purchase:write`，修改类工具必须传 `id` / `line_id` 与最新 `version`（乐观锁）。 |
 | AI 输出约定 | 列表默认 `limit=10`（上限 50），用不透明 `cursor` / `next_cursor` 翻页；计划与记录返回精简视图及 `workflow_stage`、`blocking_reasons`、`available_actions`、`version`；结果含 `summary` 与 `suggested_next`。工具错误返回脱离外层包装的 JSON `{code, message, details, suggested_next}`：`PLAN_AMBIGUOUS` / `RECORD_AMBIGUOUS` 带候选列表，`VERSION_CONFLICT` 带 `current_version`，`TRANSFER_BLOCKED` 带 `blocked` 列表与修复动作。 |
-| 权限与启停 | `ListVisibleTools` 只返回调用者有权限且未被管理员停用的工具；`ExecuteTool` 依次校验工具存在（`TOOL_NOT_FOUND`）、权限（`PERMISSION_DENIED`）、启停（`TOOL_DISABLED`）、项目（`PROJECT_REQUIRED`），失败统一翻译为 `ToolError`（业务错误保留原错误码，未预期错误隐藏细节为 `TOOL_EXECUTION_FAILED`）。停用配置存 `system_setting` 的 `agent_tool_settings`（JSON `disabled_tools`、`version`），默认全部启用，只有系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 带版本号启停（乐观锁冲突 409 `VERSION_CONFLICT`）；停用后 MCP `tools/list` 隐藏该工具、`tools/call` 拒绝，内置智能体也不再把它交给模型。 |
+| 权限与启停 | `ListVisibleTools` 只返回调用者有权限且未被管理员停用的工具；`ExecuteTool` 依次校验工具存在（`TOOL_NOT_FOUND`）、权限（`PERMISSION_DENIED`）、启停（`TOOL_DISABLED`）、项目（`PROJECT_REQUIRED`），失败统一翻译为 `ToolError`（业务错误保留原错误码，未预期错误隐藏细节为 `TOOL_EXECUTION_FAILED`）。停用配置存 `system_setting` 的 `agent_tool_settings`（JSON `disabled_tools`、`version`），默认全部启用，只有系统管理员可通过 `PATCH /api/v1/agent-tools/{tool_name}` 带版本号启停（乐观锁冲突 409 `VERSION_CONFLICT`）；停用配置通过 Redis 版本化缓存读取，保存提交后立即失效；停用后 MCP `tools/list` 隐藏该工具、`tools/call` 拒绝，内置智能体也不再把它交给模型。 |
 | 默认值与边界 | `purchase_search_plans` 的 bucket 口径：`active` 正常（缺省）、`uncoded` 正常且无编码、`ready_to_transfer` 正常且已编码、`deferred` 暂不申购、`archived` 已归档（仅系统管理员）、`all` 全部可见状态；非系统管理员不能查询 / 查看已归档计划（`ARCHIVED_PURCHASE_PLAN_FORBIDDEN`）。`purchase_create_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`、`demand_department=HXNI 检修维护部`；`purchase_transfer_plans` 缺省 `purchase_date=今天`、`status=已申购`、`plan_ids` 1~200 条；仅状态正常且已编码的计划可转入，阻塞码包括 `MATERIAL_CODE_REQUIRED`、`PLAN_NOT_TRANSFERABLE`、`PLAN_NOT_FOUND`。 |
 | 内置智能体 | 代码内置定义在 `service/agent/builtin.go`（v1 不支持自定义智能体）：首期 `purchase-assistant`「申购助手」，要求 `purchase:read`，可用工具为全部 11 个工具，附建议提问；可用性需同时满足模型接口已配置、调用者有权限、至少有一个可见工具。`GET /api/v1/agents` 返回智能体列表、`llm_configured`、可用的 `tool_count` 与不可用原因。 |
 | 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_id`、`title`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。 |
 | 管理接口 | `GET /api/v1/agent-tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent-tools/{tool_name}`（系统管理员，`{enabled, version}`）；`GET /api/v1/agents`；`GET/POST /api/v1/agent-conversations`（分页 / 按 `agent_id` 过滤、新建需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`）；`GET/DELETE /api/v1/agent-conversations/{conversation_id}`；`POST /api/v1/agent-conversations/{conversation_id}/messages`（SSE，必填 `?project_id=`，`auth.CurrentUser` + `auth.RequireProject`，`web.Router.Stream` 注册）。 |
-| 流式对话（SSE） | 请求体 `{content, client_message_id}`（长度上限 8000 / 64）；通过 `web.HStream` 在依赖执行并提交 / 关闭请求事务后开始流式响应（`text/event-stream`，`Cache-Control: no-cache`、`X-Accel-Buffering: no`）。流开始前的校验 / 认证 / 权限 / 项目 / 会话 / 冲突 / 模型未配置仍返回普通 JSON 错误；开始后依次推送事件：`delta`（`{text}` 文本增量）、`tool`（工具调用轨迹 `{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}` 生成失败）、`done`（`{conversation_id,message_id,status}` 本轮结束）。客户端断开 / 主动停止会取消上下文并停止模型请求，助手消息落库为 `INTERRUPTED`。 |
+| 流式对话（SSE） | 请求体 `{content, client_message_id}`（长度上限 8000 / 64）；通过 `web.HStream` 在依赖执行并提交 / 关闭请求事务后开始流式响应（`text/event-stream`，`Cache-Control: no-cache`、`X-Accel-Buffering: no`）。流开始前的校验 / 认证 / 权限 / 项目 / 会话 / 冲突 / 模型未配置仍返回普通 JSON 错误；处理前先获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮），并发轮次返回 409 `RESOURCE_BUSY`；开始后依次推送事件：`delta`（`{text}` 文本增量）、`tool`（工具调用轨迹 `{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}` 生成失败）、`done`（`{conversation_id,message_id,status}` 本轮结束）。客户端断开 / 主动停止会取消上下文并停止模型请求，助手消息落库为 `INTERRUPTED`。 |
 | 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`client_message_id` 即 `turn_id`：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 409 `REQUEST_IN_PROGRESS`。 |
 | 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（11 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接 `project_id` 参数在 `token` 之前；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 内置智能体只引用已注册工具；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩验证流式文本、工具调用、持久化、重放与用户隔离。 |
 

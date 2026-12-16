@@ -4,7 +4,11 @@
 package organization
 
 import (
+	"context"
+	"time"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	svc "github.com/Sakana-1314/Electrical-Manager/server/internal/service/organization"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
@@ -20,7 +24,10 @@ func Register(r *web.Router) {
 }
 
 func listOrganizations(c *web.Ctx) error {
-	out, err := svc.ListRead(c.DB)
+	out, err := cache.GetOrLoad(c.Std(), svc.CacheScope, 5*time.Minute,
+		func(context.Context) ([]schema.OrganizationRead, error) {
+			return svc.ListRead(c.DB)
+		})
 	if err != nil {
 		return err
 	}

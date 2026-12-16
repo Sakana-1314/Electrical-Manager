@@ -70,7 +70,6 @@ func createTemplate(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.Created(plantemplate.TemplateRead(t))
 }
 
@@ -102,7 +101,6 @@ func updateTemplate(c *web.Ctx) error {
 	if t, err = plantemplate.UpdateTemplate(c.DB, t, data); err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(plantemplate.TemplateRead(t))
 }
 
@@ -120,7 +118,6 @@ func deleteTemplate(c *web.Ctx) error {
 	if err := plantemplate.DeleteTemplate(c.DB, t, ifMatch); err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.NoContent()
 }
 
@@ -139,6 +136,5 @@ func generatePurchasePlan(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(material.PurchaseRead(item))
 }

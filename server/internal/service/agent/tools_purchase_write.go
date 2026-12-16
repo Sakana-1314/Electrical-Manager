@@ -3,10 +3,8 @@ package agent
 import (
 	"encoding/json"
 	"fmt"
-	"strconv"
 	"strings"
 
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -16,14 +14,6 @@ import (
 )
 
 func strPtr(v string) *string { return &v }
-
-func bumpPurchaseOptions(s *db.Session) {
-	pid := s.ProjectIDOrZero()
-	if pid <= 0 {
-		return
-	}
-	cache.BumpAfterCommit(s, cache.Scope("purchase", "options", strconv.FormatInt(pid, 10)))
-}
 
 func versionConflictError(tool string, id int64, currentVersion int64, idArg string) *ToolError {
 	details := map[string]any{"current_version": currentVersion}
@@ -87,7 +77,6 @@ func purchaseCreatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	bumpPurchaseOptions(s)
 	read := material.PurchaseRead(item)
 	stage := planStageOf(read)
 	summary := fmt.Sprintf("已创建申购计划 #%d「%s」，当前阶段：%s", read.ID, read.Name, stage.Label)
@@ -245,7 +234,6 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	bumpPurchaseOptions(s)
 	read := material.PurchaseRead(updated)
 	stage := planStageOf(read)
 	summary := fmt.Sprintf("已更新申购计划 #%d「%s」，修改字段：%s；当前阶段：%s",
@@ -456,7 +444,6 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 	if err != nil {
 		return nil, err
 	}
-	bumpPurchaseOptions(s)
 	reads := purchaserequest.PurchaseRecordReads(lines)
 	records := make([]map[string]any, len(reads))
 	for i, r := range reads {
@@ -651,7 +638,6 @@ func purchaseUpdateRecord(s *db.Session, caller Caller, raw json.RawMessage) (an
 	if err != nil {
 		return nil, err
 	}
-	bumpPurchaseOptions(s)
 	read := purchaserequest.PurchaseRecordRead(updated)
 	summary := fmt.Sprintf("已更新申购记录 #%d「%s」，修改字段：%s；当前状态：%s",
 		read.LineID, read.MaterialName, strings.Join(changed, "、"), read.Status)

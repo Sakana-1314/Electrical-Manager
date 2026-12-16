@@ -58,7 +58,7 @@ func ToolEnabled(settings *appsettings.ToolSettings, name string) bool {
 
 // VisibleTools 返回调用者可用且已启用的工具。
 func VisibleTools(s *db.Session, caller Caller) ([]*Tool, *appsettings.ToolSettings, error) {
-	settings, err := appsettings.GetToolSettings(s)
+	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -95,7 +95,7 @@ func ExecuteTool(ctx context.Context, caller Caller, name string, args json.RawM
 	}
 	s := db.NewSession(ctx)
 	defer s.Close()
-	settings, err := appsettings.GetToolSettings(s)
+	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
 	if err != nil {
 		return nil, normalizeToolError(err)
 	}
@@ -162,7 +162,7 @@ func catalogEntry(t *Tool, settings *appsettings.ToolSettings, caller Caller) Ca
 
 // ToolCatalog 返回工具能力页面所需的完整目录。
 func ToolCatalog(s *db.Session, caller Caller) ([]CatalogEntry, int64, error) {
-	settings, err := appsettings.GetToolSettings(s)
+	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
 	if err != nil {
 		return nil, 0, err
 	}

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
@@ -21,6 +22,9 @@ import (
 
 // MaxLevel 组织树最大层级（一级组织 = 1）。
 const MaxLevel = 3
+
+// CacheScope 是组织架构列表读缓存的版本作用域。
+const CacheScope = "platform:organizations"
 
 func trim(v *string) *string {
 	if v == nil {
@@ -274,6 +278,7 @@ func Create(s *db.Session, data schema.OrganizationCreate) (schema.OrganizationR
 	if err != nil {
 		return schema.OrganizationRead{}, err
 	}
+	cache.BumpAfterCommit(s, CacheScope)
 	return Read(items, item), nil
 }
 
@@ -346,6 +351,7 @@ func Update(s *db.Session, id int64, data schema.OrganizationUpdate) (schema.Org
 		}
 		return schema.OrganizationRead{}, err
 	}
+	cache.BumpAfterCommit(s, CacheScope)
 	return Read(items, item), nil
 }
 
@@ -378,6 +384,9 @@ func Delete(s *db.Session, id int64, expectedVersion *int64) error {
 	if users > 0 {
 		return apperr.New("ORGANIZATION_IN_USE", fmt.Sprintf("组织「%s」下还有 %d 个用户，请先把用户移到其他组织", item.Name, users)).WithStatus(409)
 	}
-	_, err = s.Exec("DELETE FROM organization WHERE id = ?", item.ID)
-	return err
+	if _, err = s.Exec("DELETE FROM organization WHERE id = ?", item.ID); err != nil {
+		return err
+	}
+	cache.BumpAfterCommit(s, CacheScope)
+	return nil
 }

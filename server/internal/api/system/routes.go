@@ -303,10 +303,8 @@ func removeUser(c *web.Ctx) error {
 
 // ---------------- 项目 ----------------
 
-const projectsCacheScope = "platform:projects"
-
 func listProjects(c *web.Ctx) error {
-	out, err := cache.GetOrLoad(c.Std(), projectsCacheScope, 5*time.Minute,
+	out, err := cache.GetOrLoad(c.Std(), project.ProjectsCacheScope, 5*time.Minute,
 		func(context.Context) ([]schema.ProjectRead, error) {
 			items, err := project.List(c.DB)
 			if err != nil {
@@ -335,7 +333,6 @@ func addProject(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	cache.BumpAfterCommit(c.DB, projectsCacheScope)
 	return c.Created(schema.NewProjectRead(item))
 }
 
@@ -351,7 +348,6 @@ func editProject(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	cache.BumpAfterCommit(c.DB, projectsCacheScope)
 	return c.OK(schema.NewProjectRead(item))
 }
 
@@ -365,7 +361,6 @@ func removeProject(c *web.Ctx) error {
 	if err := project.Delete(c.DB, id, ifMatch); err != nil {
 		return err
 	}
-	cache.BumpAfterCommit(c.DB, projectsCacheScope)
 	return c.NoContent()
 }
 

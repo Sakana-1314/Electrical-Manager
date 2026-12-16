@@ -18,6 +18,7 @@ import (
 	"strings"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
@@ -28,6 +29,11 @@ import (
 
 // MaxTagLevel 标签最多 3 层：根节点为第 1 层。
 const MaxTagLevel = 3
+
+// TagsCacheVersionScope 是标签树（含使用数量）的缓存版本作用域。
+const TagsCacheVersionScope = "ledger:tags:global"
+
+func bumpTags(s *db.Session) { cache.BumpAfterCommit(s, TagsCacheVersionScope) }
 
 const (
 	tableTagImage  = "ledger_tag_image"
@@ -551,6 +557,7 @@ func CreateTag(s *db.Session, data schema.LedgerTagCreate) (schema.LedgerTagRead
 	if err := insertImages(s, tableTagImage, "tag_id", id, fs); err != nil {
 		return schema.LedgerTagRead{}, err
 	}
+	bumpTags(s)
 	return GetTagRead(s, id)
 }
 
@@ -638,6 +645,7 @@ func UpdateTag(s *db.Session, tagID int64, data schema.LedgerTagUpdate) (schema.
 		append([]any{tag.ParentID, tag.Name, tag.Remark, tag.Version, tag.UpdatedAt}, w.Args...)...); err != nil {
 		return schema.LedgerTagRead{}, err
 	}
+	bumpTags(s)
 	return GetTagRead(s, tagID)
 }
 
@@ -692,8 +700,11 @@ func DeleteTag(s *db.Session, tagID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", tag.ID)
-	_, err = s.Exec("DELETE FROM ledger_tag"+w.SQL(), w.Args...)
-	return err
+	if _, err = s.Exec("DELETE FROM ledger_tag"+w.SQL(), w.Args...); err != nil {
+		return err
+	}
+	bumpTags(s)
+	return nil
 }
 
 // ===== 台账记录 =====
@@ -854,6 +865,7 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	}); err != nil {
 		return schema.LedgerItemRead{}, err
 	}
+	bumpTags(s)
 	return rows[0], nil
 }
 
@@ -925,6 +937,7 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 	}); err != nil {
 		return schema.LedgerItemRead{}, err
 	}
+	bumpTags(s)
 	return itemRead(s, it)
 }
 
@@ -955,7 +968,11 @@ func DeleteItem(s *db.Session, itemID int64, expectedVersion *int64) error {
 	if _, err = s.Exec("DELETE FROM ledger"+w.SQL(), w.Args...); err != nil {
 		return err
 	}
-	return events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
+	if err := events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
 		"id": it.ID, "name": it.Name, "deleted": true,
-	})
+	}); err != nil {
+		return err
+	}
+	bumpTags(s)
+	return nil
 }

@@ -14,15 +14,6 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// ledgerTagsVersion 是标签树（含使用数量）的缓存版本作用域；台账 / 标签写操作后递增。
-func ledgerTagsVersion(*web.Ctx) string {
-	return cache.Scope("ledger", "tags", "global")
-}
-
-func bumpLedgerTags(c *web.Ctx) {
-	cache.BumpAfterCommit(c.DB, ledgerTagsVersion(c))
-}
-
 func Register(r *web.Router) {
 	g := r.Group("")
 
@@ -56,7 +47,7 @@ func listTags(c *web.Ctx) error {
 	}
 	out, err := cache.GetOrLoadVersioned(c.Std(),
 		cache.Scope("ledger", "tags", "global", keywordKey, scopeKey),
-		ledgerTagsVersion(c), 5*time.Minute,
+		svc.TagsCacheVersionScope, 5*time.Minute,
 		func(context.Context) ([]schema.LedgerTagRead, error) {
 			return svc.ListTags(c.DB, keyword, scope)
 		})
@@ -77,7 +68,6 @@ func createTag(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.Created(out)
 }
 
@@ -93,7 +83,6 @@ func updateTag(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.OK(out)
 }
 
@@ -107,7 +96,6 @@ func deleteTag(c *web.Ctx) error {
 	if err := svc.DeleteTag(c.DB, id, ifMatch); err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.NoContent()
 }
 
@@ -152,7 +140,6 @@ func createItem(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.Created(out)
 }
 
@@ -168,7 +155,6 @@ func updateItem(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.OK(out)
 }
 
@@ -182,6 +168,5 @@ func deleteItem(c *web.Ctx) error {
 	if err := svc.DeleteItem(c.DB, id, ifMatch); err != nil {
 		return err
 	}
-	bumpLedgerTags(c)
 	return c.NoContent()
 }

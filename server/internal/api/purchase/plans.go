@@ -68,14 +68,9 @@ func normalStatusFor(c *web.Ctx) *string {
 }
 
 // purchaseOptionsVersion 是申购筛选项（计划 / 记录 / 模板）的缓存版本作用域；
-// 任一申购写操作后递增一次，三个接口的所有参数变体一起失效。
+// 写操作在 service 提交后递增版本，三个接口的所有参数变体一起失效。
 func purchaseOptionsVersion(c *web.Ctx) string {
-	return cache.Scope("purchase", "options", strconv.FormatInt(c.ProjectID, 10))
-}
-
-// bumpPurchaseOptions 在申购写操作提交后递增筛选项版本（计划 / 记录 / 模板共用）。
-func bumpPurchaseOptions(c *web.Ctx) {
-	cache.BumpAfterCommit(c.DB, purchaseOptionsVersion(c))
+	return common.PurchaseOptionsScope(c.ProjectID)
 }
 
 // imagePaths 计划 / 记录附带的、磁盘上真实存在的原图路径（缺失的跳过）。
@@ -175,7 +170,6 @@ func createMaterial(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.Created(material.PurchaseRead(item))
 }
 
@@ -396,7 +390,6 @@ func batchUpdateMaterials(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(material.PurchaseReads(items))
 }
 
@@ -431,7 +424,6 @@ func updateMaterial(c *web.Ctx) error {
 	if item, err = material.UpdatePurchase(c.DB, item, data); err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.OK(material.PurchaseRead(item))
 }
 
@@ -449,7 +441,6 @@ func deleteMaterial(c *web.Ctx) error {
 	if err := material.DeletePurchase(c.DB, item, ifMatch); err != nil {
 		return err
 	}
-	bumpPurchaseOptions(c)
 	return c.NoContent()
 }
 
