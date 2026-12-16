@@ -260,18 +260,14 @@ func RunTurn(ctx context.Context, turn *PreparedTurn, emit func(event string, da
 			}
 			entry.DurationMS = time.Since(start).Milliseconds()
 			if execErr != nil {
-				errCode := "TOOL_EXECUTION_FAILED"
-				message := "工具执行失败"
-				var te *ToolError
-				if errors.As(execErr, &te) {
-					errCode, message = te.Code, te.Message
-				}
+				payload := ToolErrorPayload(execErr)
+				message, _ := payload["message"].(string)
 				entry.Status = "error"
 				entry.Error = message
 				trace = append(trace, entry)
 				safeEmit("tool", entry)
-				payload, _ := json.Marshal(map[string]any{"error": map[string]any{"code": errCode, "message": message}})
-				resultJSON = string(payload)
+				resultBytes, _ := json.Marshal(map[string]any{"error": payload})
+				resultJSON = string(resultBytes)
 			} else {
 				entry.Status = "done"
 				trace = append(trace, entry)

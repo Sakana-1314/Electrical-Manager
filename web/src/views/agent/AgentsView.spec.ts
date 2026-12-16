@@ -48,7 +48,7 @@ const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
   permission_label: '申购计划 / 申购记录查看',
   available: true,
   unavailable_reason: '',
-  tool_count: 13,
+  tool_count: 11,
   ...overrides,
 })
 
@@ -224,7 +224,7 @@ describe('AgentsView', () => {
           tool_trace: [
             {
               id: 'call_1',
-              name: 'search_purchase_plans',
+              name: 'purchase_search_plans',
               title: '查询申购计划',
               status: 'done',
               duration_ms: 86,
@@ -241,14 +241,14 @@ describe('AgentsView', () => {
       options.onEvent({
         type: 'tool',
         id: 'call_1',
-        name: 'search_purchase_plans',
+        name: 'purchase_search_plans',
         title: '查询申购计划',
         status: 'running',
       })
       options.onEvent({
         type: 'tool',
         id: 'call_1',
-        name: 'search_purchase_plans',
+        name: 'purchase_search_plans',
         title: '查询申购计划',
         status: 'done',
         duration_ms: 86,

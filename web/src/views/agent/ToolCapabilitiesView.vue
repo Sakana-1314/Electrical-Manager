@@ -77,14 +77,6 @@ function permissionText(tool: AgentToolRead): string {
   return tool.permission_label || tool.permission || '登录即可'
 }
 
-function formatSchema(value: unknown): string {
-  try {
-    return JSON.stringify(value ?? {}, null, 2)
-  } catch {
-    return String(value)
-  }
-}
-
 async function toggleTool(tool: AgentToolRead, enabled: boolean): Promise<void> {
   if (!isAdmin.value || updatingName.value) return
   if (tool.enabled === enabled) return
@@ -194,15 +186,6 @@ onMounted(loadTools)
                   需申购项目
                 </n-tag>
               </div>
-
-              <n-collapse class="tool-schemas" :default-expanded-names="[]">
-                <n-collapse-item title="入参 Schema" name="input">
-                  <pre class="schema-json">{{ formatSchema(tool.input_schema) }}</pre>
-                </n-collapse-item>
-                <n-collapse-item title="出参 Schema" name="output">
-                  <pre class="schema-json">{{ formatSchema(tool.output_schema) }}</pre>
-                </n-collapse-item>
-              </n-collapse>
             </article>
           </div>
         </n-card>
@@ -309,37 +292,6 @@ onMounted(loadTools)
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-}
-
-.tool-schemas {
-  margin-top: 2px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 9px;
-  background: var(--color-surface-soft);
-}
-
-.tool-schemas :deep(.n-collapse-item__header) {
-  padding: 9px 0;
-  font-size: 13px;
-}
-
-.tool-schemas :deep(.n-collapse-item__content-inner) {
-  padding-top: 2px;
-}
-
-.schema-json {
-  max-height: 320px;
-  margin: 0 0 10px;
-  padding: 10px 12px;
-  overflow: auto;
-  border-radius: 7px;
-  background: var(--color-panel);
-  color: var(--color-text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
-  white-space: pre;
 }
 
 .tool-unavailable-extra {

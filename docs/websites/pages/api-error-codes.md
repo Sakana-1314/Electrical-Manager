@@ -28,6 +28,8 @@
 | --- | --- | --- | --- |
 | `AGENT_NOT_CONFIGURED` | 503 | 内置智能体模型接口尚未配置（需设置 `APP_AGENT_LLM_*` 环境变量） | `service/agent` |
 
+工具能力（MCP 与内置智能体）的可预期失败以工具结果 `isError: true` 的 JSON 返回，不占用上表的 HTTP 错误码：`TOOL_NOT_FOUND`、`TOOL_DISABLED`、`PERMISSION_DENIED`、`PROJECT_REQUIRED`、`PLAN_NOT_FOUND`、`PLAN_AMBIGUOUS`、`RECORD_NOT_FOUND`、`RECORD_AMBIGUOUS`、`TRANSFER_BLOCKED`、`TOOL_EXECUTION_FAILED`；错误对象包含 `code` / `message` / `details` / `suggested_next`，其中歧义错误带 `candidates`，版本冲突带 `current_version`。
+
 ## 申购项目（数据隔离）
 
 > 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。旧 `X-Project-Id` 请求头仅作兼容兜底。

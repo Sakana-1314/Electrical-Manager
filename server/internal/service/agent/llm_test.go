@@ -36,7 +36,7 @@ func TestStreamLLMParsesTextAndToolCalls(t *testing.T) {
 		chunks := []string{
 			`{"choices":[{"delta":{"content":"正在查询"},"finish_reason":null}]}`,
 			`{"choices":[{"delta":{"content":"。"},"finish_reason":null}]}`,
-			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"search_purchase_plans","arguments":"{\"keyword\":"}}]},"finish_reason":null}]}`,
+			`{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"purchase_search_plans","arguments":"{\"keyword\":"}}]},"finish_reason":null}]}`,
 			`{"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"保险丝\"}"}}]},"finish_reason":"tool_calls"}]}`,
 		}
 		for _, c := range chunks {
@@ -57,7 +57,7 @@ func TestStreamLLMParsesTextAndToolCalls(t *testing.T) {
 	if res.Content != "正在查询。" {
 		t.Fatalf("content = %q", res.Content)
 	}
-	if len(res.ToolCalls) != 1 || res.ToolCalls[0].ID != "call_1" || res.ToolCalls[0].Function.Name != "search_purchase_plans" {
+	if len(res.ToolCalls) != 1 || res.ToolCalls[0].ID != "call_1" || res.ToolCalls[0].Function.Name != "purchase_search_plans" {
 		t.Fatalf("tool calls = %+v", res.ToolCalls)
 	}
 	if res.ToolCalls[0].Function.Arguments != `{"keyword":"保险丝"}` {

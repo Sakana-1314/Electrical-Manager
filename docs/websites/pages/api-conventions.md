@@ -181,7 +181,7 @@ Redis 不可用时 **fail-open**（照常执行，只记日志），`/health` �
 | 匿名分享页 `GET /shares/{token}` | 不带项目参数，服务端按分享记录所属项目读取数据 |
 | 匿名导出下载 `GET /excel-export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
 | 小程序 | 申购接口自动带 `?project_id=` 切换项目，缺省时落默认项目；仓库 / 隐患 / 台账等全局接口忽略该参数 |
-| MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；工具调用使用该项目的项目上下文，`get_current_user` / `list_projects` 等全局工具不要求项目 |
+| MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；`POST /agent-conversations/{conversation_id}/messages` 必须带 `?project_id=`，作为本轮申购类工具的项目上下文 |
 | 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 

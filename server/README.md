@@ -22,13 +22,17 @@ https://<服务域名>/api/v1/mcp/?token=<接口令牌>
 上下文（缺省用默认项目）。
 
 MCP 工具不再转发网页接口，而是来自 `internal/service/agent` 的专用「工具能力」注册表：工具直接调用
-业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内内置智能体使用。首批提供通用工具
-`get_current_user`、`list_projects`，以及申购模块能力：
+业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内内置智能体使用。首批 11 个工具按 AI
+任务而不是网页接口设计：
 
-- 查询：`search_purchase_plans`、`get_purchase_plan`、`search_purchase_records`、`get_purchase_record`、
-  `list_uncoded_purchase_plans`、`search_material_codes`、`search_purchase_templates`。
-- 常用写入：`create_purchase_plan`、`update_purchase_plan`、`move_purchase_plans_to_record`、
-  `update_purchase_record`（单条更新带 `version` 乐观锁）。
+- 工作台与查询：`purchase_get_workbench`（上下文、待办数量与示例）、`purchase_search_plans`（按
+  `bucket` 业务阶段查询与游标分页）、`purchase_get_plan`、`purchase_lookup_material_code`、
+  `purchase_search_records`、`purchase_get_record`、`purchase_search_templates`。
+- 写入：`purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`（支持 `dry_run`
+  预检，存在阻塞时整批不执行）、`purchase_update_record`（修改类工具带 `version` 乐观锁）。
+- 返回面向模型精简：计划 / 记录带 `workflow_stage`、`blocking_reasons`、`available_actions`，结果带
+  `summary` 与 `suggested_next`；错误返回 JSON `{code, message, details, suggested_next}`，歧义给候选、
+  版本冲突给当前版本。
 
 MCP 不接受 SQL、数据库表名或任意 URL，也不再提供 `find_api_operations` / `describe_api_operation` /
 `call_api_operation`。只读用户不能借助 MCP 执行写操作；MCP 地址本身包含永久令牌，应视为密码保存并仅通过

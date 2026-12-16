@@ -2,16 +2,20 @@ package agent
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 )
+
+func containsText(items []string, target string) bool { return slices.Contains(items, target) }
 
 func TestToolRegistryIsConsistent(t *testing.T) {
 	tools := ListTools()
-	if len(tools) != 13 {
-		t.Fatalf("expected 13 tools, got %d", len(tools))
+	if len(tools) != 11 {
+		t.Fatalf("expected 11 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, tool := range tools {
@@ -39,15 +43,28 @@ func TestToolRegistryIsConsistent(t *testing.T) {
 				t.Errorf("tool %s permission not resolved", tool.Name)
 			}
 		}
+		if tool.ReadOnly && !tool.Idempotent {
+			t.Errorf("read-only tool %s should be idempotent", tool.Name)
+		}
 	}
-	if ToolByName("search_purchase_plans") == nil || ToolByName("missing") != nil {
+	expected := []string{
+		"purchase_get_workbench", "purchase_search_plans", "purchase_get_plan", "purchase_lookup_material_code",
+		"purchase_create_plan", "purchase_update_plan", "purchase_transfer_plans",
+		"purchase_search_records", "purchase_get_record", "purchase_update_record", "purchase_search_templates",
+	}
+	for _, name := range expected {
+		if !seen[name] {
+			t.Errorf("missing tool %s", name)
+		}
+	}
+	if ToolByName("purchase_search_plans") == nil || ToolByName("missing") != nil {
 		t.Fatal("ToolByName lookup failed")
 	}
 }
 
 func TestToolPermissionChecks(t *testing.T) {
-	readTool := ToolByName("search_purchase_plans")
-	writeTool := ToolByName("create_purchase_plan")
+	readTool := ToolByName("purchase_search_plans")
+	writeTool := ToolByName("purchase_create_plan")
 	readonly := Caller{Permissions: domain.PermPurchaseRead}
 	if !ToolAllowed(readonly, readTool) || ToolAllowed(readonly, writeTool) {
 		t.Fatal("readonly purchase caller should only see read tools")
@@ -56,26 +73,30 @@ func TestToolPermissionChecks(t *testing.T) {
 	if !ToolAllowed(writer, writeTool) {
 		t.Fatal("purchase writer should see write tools")
 	}
-	if !ToolAllowed(Caller{}, ToolByName("get_current_user")) {
-		t.Fatal("general tools should not require a permission")
+	if ToolAllowed(Caller{}, readTool) {
+		t.Fatal("caller without purchase:read should not see purchase tools")
 	}
 }
 
-func TestSearchPlansRejectsArchivedForNonAdmin(t *testing.T) {
-	caller := Caller{Permissions: domain.PermPurchaseRead}
-	args, _ := json.Marshal(map[string]any{"status": []string{"已归档"}})
-	if _, err := searchPurchasePlans(nil, caller, args); err == nil {
-		t.Fatal("non-admin should not be able to search archived plans")
+func TestPlanBucketFiltersAndArchivedRestriction(t *testing.T) {
+	readonly := Caller{Permissions: domain.PermPurchaseRead}
+	if _, _, _, err := planBucketFilter(readonly, planStageArchive); err == nil {
+		t.Fatal("non-admin should not be able to query archived plans")
 	} else if te, ok := err.(*ToolError); !ok || te.Code != "ARCHIVED_PURCHASE_PLAN_FORBIDDEN" {
 		t.Fatalf("unexpected error: %#v", err)
 	}
-	status, err := checkPlanStatusFilter(caller, nil)
-	if err != nil || len(status) != 1 || status[0] != domain.PlanStatusNormal {
-		t.Fatalf("default status = %v, err = %v", status, err)
+	admin := Caller{Permissions: domain.PermPurchaseRead | domain.PermSystemAdmin}
+	statuses, moved, coded, err := planBucketFilter(admin, planStageArchive)
+	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusArchived || moved != nil || coded != nil {
+		t.Fatalf("admin archived filter = %v %v %v %v", statuses, moved, coded, err)
 	}
-	admin := Caller{Permissions: domain.PermSystemAdmin}
-	if status, err := checkPlanStatusFilter(admin, []string{"已归档"}); err != nil || status[0] != "已归档" {
-		t.Fatalf("admin should be allowed to query archived plans: %v %v", status, err)
+	statuses, moved, coded, err = planBucketFilter(readonly, planStageUncoded)
+	if err != nil || len(statuses) != 1 || statuses[0] != domain.PlanStatusNormal || moved == nil || *moved || coded == nil || *coded {
+		t.Fatalf("uncoded filter = %v %v %v %v", statuses, moved, coded, err)
+	}
+	statuses, moved, coded, err = planBucketFilter(readonly, "all")
+	if err != nil || len(statuses) != 2 || moved != nil || coded != nil {
+		t.Fatalf("all filter = %v %v %v %v", statuses, moved, coded, err)
 	}
 }
 
@@ -105,6 +126,73 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 	if err := decodeToolArgs(json.RawMessage(`{"line_id":1,"version":1,"unit_price":"12.50"}`), &priceArgs); err != nil {
 		t.Fatalf("decimal unit_price rejected: %v", err)
 	}
+	var searchArgs searchPlansArgs
+	if err := decodeToolArgs(json.RawMessage(`{"bucket":"bogus"}`), &searchArgs); err == nil {
+		t.Fatal("invalid bucket should fail validation")
+	}
+	var clearArgs updatePurchasePlanArgs
+	if err := decodeToolArgs(json.RawMessage(`{"id":1,"version":1,"material_code":""}`), &clearArgs); err != nil {
+		t.Fatalf("blank material_code should decode for clearing: %v", err)
+	}
+	if clearArgs.MaterialCode == nil || len(clearArgs.changedFields()) != 1 || clearArgs.changedFields()[0] != "material_code" {
+		t.Fatalf("blank material_code should count as a change: %+v", clearArgs)
+	}
+}
+
+func TestPlanStageAndActions(t *testing.T) {
+	code := "M-1"
+	ready := schema.PurchaseMaterialRead{ID: 1, Version: 1, Name: "保险丝", Status: domain.PlanStatusNormal, MaterialCode: &code}
+	if stage := planStageOf(ready); stage.Stage != planStageReady || len(stage.Blockers) != 0 {
+		t.Fatalf("ready stage = %+v", stage)
+	}
+	uncoded := schema.PurchaseMaterialRead{ID: 2, Version: 1, Name: "保险丝", Status: domain.PlanStatusNormal}
+	if stage := planStageOf(uncoded); stage.Stage != planStageUncoded || len(stage.Blockers) == 0 {
+		t.Fatalf("uncoded stage = %+v", stage)
+	}
+	moved := ready
+	moved.MovedToRecord = true
+	if stage := planStageOf(moved); stage.Stage != planStageMoved {
+		t.Fatalf("moved stage = %+v", stage)
+	}
+	writer := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite}
+	actions := planActions(ready, writer)
+	if !containsText(actions, "purchase_transfer_plans") || !containsText(actions, "purchase_get_plan") {
+		t.Fatalf("ready actions = %v", actions)
+	}
+	readonlyActions := planActions(ready, Caller{Permissions: domain.PermPurchaseRead})
+	if containsText(readonlyActions, "purchase_transfer_plans") {
+		t.Fatalf("readonly actions should not include write tool: %v", readonlyActions)
+	}
+}
+
+func TestCursorRoundTripAndValidation(t *testing.T) {
+	cursor := encodeCursor(3)
+	page, size, err := paging(0, cursor)
+	if err != nil || page != 3 || size != defaultLimit {
+		t.Fatalf("paging = %d %d %v", page, size, err)
+	}
+	if _, _, err := paging(10, "not-a-cursor"); err == nil {
+		t.Fatal("invalid cursor should fail")
+	}
+	if page, size, err := paging(100, ""); err != nil || page != 1 || size != maxLimit {
+		t.Fatalf("limit clamp = %d %d %v", page, size, err)
+	}
+}
+
+func TestMaterialLookupScoring(t *testing.T) {
+	name := "交流接触器"
+	model := "LC1D32"
+	code := "M-001"
+	row := schema.MaterialCodeLibraryRead{MaterialCode: code, Name: &name, ModelSpec: &model, UnitName: "个"}
+	if score, _, exact := scoreMaterial(code, row); score != 100 || !exact {
+		t.Fatalf("exact code score = %d %v", score, exact)
+	}
+	if score, _, _ := scoreMaterial("交流接触器 LC1D32", row); score != 40 {
+		t.Fatalf("multi-term score = %d", score)
+	}
+	if score, _, exact := scoreMaterial("不存在", row); score != 0 || exact {
+		t.Fatalf("no match score = %d %v", score, exact)
+	}
 }
 
 func TestBuiltinAgentsUseRegisteredTools(t *testing.T) {
@@ -117,6 +205,9 @@ func TestBuiltinAgentsUseRegisteredTools(t *testing.T) {
 	}
 	if BuiltinAgentByID("purchase-assistant") == nil || BuiltinAgentByID("nope") != nil {
 		t.Fatal("BuiltinAgentByID failed")
+	}
+	if len(BuiltinAgentByID("purchase-assistant").ToolNames) != 11 {
+		t.Fatalf("builtin agent tool count = %d", len(BuiltinAgentByID("purchase-assistant").ToolNames))
 	}
 	caller := Caller{Permissions: domain.PermPurchaseRead}
 	if !AgentAllowed(caller, BuiltinAgentByID("purchase-assistant")) {
@@ -168,7 +259,7 @@ func TestConversationTitle(t *testing.T) {
 }
 
 func TestReplayTurnEmitsStoredContent(t *testing.T) {
-	trace, _ := json.Marshal([]MessageTraceEntry{{Name: "search_purchase_plans", Title: "查询申购计划", Status: "done"}})
+	trace, _ := json.Marshal([]MessageTraceEntry{{Name: "purchase_search_plans", Title: "按阶段查询申购计划", Status: "done"}})
 	msg := &model.AgentMessage{ID: 9, ConversationID: 3, Content: "结果", Status: MessageComplete, ToolTrace: trace}
 	var events []string
 	err := replayTurn(msg, func(event string, data any) error {
@@ -180,5 +271,14 @@ func TestReplayTurnEmitsStoredContent(t *testing.T) {
 	}
 	if len(events) != 3 || events[0] != "tool" || events[1] != "delta" || events[2] != "done" {
 		t.Fatalf("events = %v", events)
+	}
+}
+
+func TestToolErrorPayloadIncludesNext(t *testing.T) {
+	err := toolErrorWithNext("PLAN_AMBIGUOUS", "匹配到多条", map[string]any{"candidates": []int{1, 2}},
+		nextAction("purchase_get_plan", "使用候选 id", nil))
+	payload := ToolErrorPayload(err)
+	if payload["code"] != "PLAN_AMBIGUOUS" || payload["details"] == nil || payload["suggested_next"] == nil {
+		t.Fatalf("payload = %#v", payload)
 	}
 }

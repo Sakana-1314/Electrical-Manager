@@ -1,16 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import {
-  NAlert,
-  NButton,
-  NCard,
-  NCollapse,
-  NCollapseItem,
-  NEmpty,
-  NInput,
-  NMessageProvider,
-  NSwitch,
-  NTag,
-} from 'naive-ui'
+import { NAlert, NButton, NCard, NEmpty, NInput, NMessageProvider, NSwitch, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -29,9 +18,9 @@ vi.mock('@/api/agent', () => ({
 const api = vi.mocked(agentApi)
 
 const tool = (overrides: Partial<AgentToolRead> = {}): AgentToolRead => ({
-  name: 'search_purchase_plans',
-  title: '查询申购计划',
-  description: '按关键字、物资名称查询申购计划',
+  name: 'purchase_search_plans',
+  title: '按阶段查询申购计划',
+  description: '按业务阶段查询申购计划',
   module: '申购管理',
   module_key: 'purchase',
   permission: 'purchase:read',
@@ -61,8 +50,6 @@ const naiveComponents = {
   NAlert,
   NButton,
   NCard,
-  NCollapse,
-  NCollapseItem,
   NEmpty,
   NInput,
   NMessageProvider,
@@ -111,7 +98,7 @@ afterEach(() => {
 describe('ToolCapabilitiesView', () => {
   it('系统管理员切换启停：提交当前版本并在成功后更新版本', async () => {
     api.updateTool.mockResolvedValue({
-      name: 'search_purchase_plans',
+      name: 'purchase_search_plans',
       enabled: false,
       version: 2,
     })
@@ -123,7 +110,7 @@ describe('ToolCapabilitiesView', () => {
     switches[0].vm.$emit('update:value', false)
     await flushPromises()
 
-    expect(api.updateTool).toHaveBeenCalledWith('search_purchase_plans', {
+    expect(api.updateTool).toHaveBeenCalledWith('purchase_search_plans', {
       enabled: false,
       version: 1,
     })
@@ -132,13 +119,13 @@ describe('ToolCapabilitiesView', () => {
 
     // 第二次切换应使用更新后的全局版本号 2
     api.updateTool.mockResolvedValue({
-      name: 'search_purchase_plans',
+      name: 'purchase_search_plans',
       enabled: true,
       version: 3,
     })
     view.findAllComponents(NSwitch)[0].vm.$emit('update:value', true)
     await flushPromises()
-    expect(api.updateTool).toHaveBeenLastCalledWith('search_purchase_plans', {
+    expect(api.updateTool).toHaveBeenLastCalledWith('purchase_search_plans', {
       enabled: true,
       version: 2,
     })
@@ -164,6 +151,8 @@ describe('ToolCapabilitiesView', () => {
     expect(view.text()).toContain('已启用')
     expect(view.text()).toContain('申购计划 / 申购记录查看')
     expect(view.text()).toContain('需申购项目')
+    expect(view.text()).not.toContain('入参 Schema')
+    expect(view.text()).not.toContain('出参 Schema')
   })
 
   it('旧后端或接口失败时展示不可用空态并可重试', async () => {
@@ -173,7 +162,7 @@ describe('ToolCapabilitiesView', () => {
     expect(view.text()).toContain('当前后端暂不支持该功能（HTTP 404）')
 
     api.listTools.mockResolvedValueOnce(
-      listPayload([tool({ title: '查询申购记录', name: 'search_purchase_records' })]),
+      listPayload([tool({ title: '查询申购记录', name: 'purchase_search_records' })]),
     )
     const retry = view.findAllComponents(NButton).find((button) => button.text().includes('重试'))
     expect(retry).toBeTruthy()

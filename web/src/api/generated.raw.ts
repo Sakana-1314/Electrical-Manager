@@ -3231,8 +3231,8 @@ export interface components {
          *           "tool_trace": [
          *             {
          *               "id": "call_0a3f2c1b",
-         *               "name": "search_purchase_plans",
-         *               "title": "查询申购计划",
+         *               "name": "purchase_search_plans",
+         *               "title": "按阶段查询申购计划",
          *               "status": "done",
          *               "duration_ms": 86
          *             }
@@ -3335,7 +3335,7 @@ export interface components {
          *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
          *           "available": true,
          *           "unavailable_reason": "",
-         *           "tool_count": 13
+         *           "tool_count": 11
          *         }
          *       ],
          *       "llm_configured": true
@@ -3380,8 +3380,8 @@ export interface components {
          *       "tool_trace": [
          *         {
          *           "id": "call_0a3f2c1b",
-         *           "name": "search_purchase_plans",
-         *           "title": "查询申购计划",
+         *           "name": "purchase_search_plans",
+         *           "title": "按阶段查询申购计划",
          *           "status": "done",
          *           "duration_ms": 86
          *         }
@@ -3440,7 +3440,7 @@ export interface components {
          *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
          *       "available": true,
          *       "unavailable_reason": "",
-         *       "tool_count": 13
+         *       "tool_count": 11
          *     }
          */
         AgentRead: {
@@ -3477,9 +3477,9 @@ export interface components {
          * @example {
          *       "items": [
          *         {
-         *           "name": "search_purchase_plans",
-         *           "title": "查询申购计划",
-         *           "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+         *           "name": "purchase_search_plans",
+         *           "title": "按阶段查询申购计划",
+         *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
          *           "module": "申购管理",
          *           "module_key": "purchase",
          *           "permission": "purchase:read",
@@ -3492,40 +3492,36 @@ export interface components {
          *           "input_schema": {
          *             "type": "object",
          *             "properties": {
-         *               "keyword": {
+         *               "query": {
          *                 "type": "string",
-         *                 "description": "跨单号、物资名称、型号规格等模糊匹配"
+         *                 "description": "物资名称、型号、物料编码、提报人、用途等模糊匹配"
          *               },
-         *               "name": {
+         *               "bucket": {
          *                 "type": "string",
-         *                 "description": "物资名称模糊匹配"
-         *               },
-         *               "model_spec": {
-         *                 "type": "string",
-         *                 "description": "型号规格模糊匹配"
+         *                 "description": "业务阶段筛选，缺省 active",
+         *                 "enum": [
+         *                   "active",
+         *                   "uncoded",
+         *                   "ready_to_transfer",
+         *                   "deferred",
+         *                   "moved",
+         *                   "archived",
+         *                   "all"
+         *                 ]
          *               },
          *               "category": {
          *                 "type": "string",
-         *                 "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+         *                 "description": "物资类别精确匹配"
          *               },
-         *               "moved": {
-         *                 "type": "boolean",
-         *                 "description": "是否已转入申购记录，缺省 false"
-         *               },
-         *               "coded": {
-         *                 "type": "boolean",
-         *                 "description": "是否已有物料编码"
-         *               },
-         *               "page": {
-         *                 "type": "integer",
-         *                 "minimum": 1,
-         *                 "description": "页码，缺省 1"
-         *               },
-         *               "page_size": {
+         *               "limit": {
          *                 "type": "integer",
          *                 "minimum": 1,
          *                 "maximum": 50,
-         *                 "description": "每页条数，缺省 20，最大 50"
+         *                 "description": "每页条数，缺省 10，上限 50"
+         *               },
+         *               "cursor": {
+         *                 "type": "string",
+         *                 "description": "翻页游标，传上一次返回的 next_cursor；首次查询省略"
          *               }
          *             },
          *             "additionalProperties": false
@@ -3533,32 +3529,50 @@ export interface components {
          *           "output_schema": {
          *             "type": "object",
          *             "properties": {
+         *               "summary": {
+         *                 "type": "string",
+         *                 "description": "结果摘要（含当前 bucket 与总条数）"
+         *               },
+         *               "bucket": {
+         *                 "type": "string",
+         *                 "description": "本次使用的业务阶段"
+         *               },
          *               "items": {
          *                 "type": "array",
-         *                 "description": "申购计划列表"
+         *                 "description": "申购计划精简列表",
+         *                 "items": {
+         *                   "type": "object"
+         *                 }
          *               },
          *               "total": {
          *                 "type": "integer",
          *                 "description": "总条数"
          *               },
-         *               "page": {
+         *               "limit": {
          *                 "type": "integer",
-         *                 "description": "当前页码"
-         *               },
-         *               "page_size": {
-         *                 "type": "integer",
-         *                 "description": "每页条数"
+         *                 "description": "本次返回上限"
          *               },
          *               "has_more": {
          *                 "type": "boolean",
          *                 "description": "是否还有下一页"
+         *               },
+         *               "next_cursor": {
+         *                 "type": "string",
+         *                 "description": "下一页游标"
+         *               },
+         *               "suggested_next": {
+         *                 "type": "array",
+         *                 "description": "推荐的下一步工具调用",
+         *                 "items": {
+         *                   "type": "object"
+         *                 }
          *               }
          *             },
          *             "required": [
+         *               "summary",
+         *               "bucket",
          *               "items",
          *               "total",
-         *               "page",
-         *               "page_size",
          *               "has_more"
          *             ],
          *             "additionalProperties": false
@@ -3580,9 +3594,9 @@ export interface components {
         /**
          * AgentToolRead
          * @example {
-         *       "name": "search_purchase_plans",
-         *       "title": "查询申购计划",
-         *       "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+         *       "name": "purchase_search_plans",
+         *       "title": "按阶段查询申购计划",
+         *       "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
          *       "module": "申购管理",
          *       "module_key": "purchase",
          *       "permission": "purchase:read",
@@ -3595,40 +3609,36 @@ export interface components {
          *       "input_schema": {
          *         "type": "object",
          *         "properties": {
-         *           "keyword": {
+         *           "query": {
          *             "type": "string",
-         *             "description": "跨单号、物资名称、型号规格等模糊匹配"
+         *             "description": "物资名称、型号、物料编码、提报人、用途等模糊匹配"
          *           },
-         *           "name": {
+         *           "bucket": {
          *             "type": "string",
-         *             "description": "物资名称模糊匹配"
-         *           },
-         *           "model_spec": {
-         *             "type": "string",
-         *             "description": "型号规格模糊匹配"
+         *             "description": "业务阶段筛选，缺省 active",
+         *             "enum": [
+         *               "active",
+         *               "uncoded",
+         *               "ready_to_transfer",
+         *               "deferred",
+         *               "moved",
+         *               "archived",
+         *               "all"
+         *             ]
          *           },
          *           "category": {
          *             "type": "string",
-         *             "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+         *             "description": "物资类别精确匹配"
          *           },
-         *           "moved": {
-         *             "type": "boolean",
-         *             "description": "是否已转入申购记录，缺省 false"
-         *           },
-         *           "coded": {
-         *             "type": "boolean",
-         *             "description": "是否已有物料编码"
-         *           },
-         *           "page": {
-         *             "type": "integer",
-         *             "minimum": 1,
-         *             "description": "页码，缺省 1"
-         *           },
-         *           "page_size": {
+         *           "limit": {
          *             "type": "integer",
          *             "minimum": 1,
          *             "maximum": 50,
-         *             "description": "每页条数，缺省 20，最大 50"
+         *             "description": "每页条数，缺省 10，上限 50"
+         *           },
+         *           "cursor": {
+         *             "type": "string",
+         *             "description": "翻页游标，传上一次返回的 next_cursor；首次查询省略"
          *           }
          *         },
          *         "additionalProperties": false
@@ -3636,32 +3646,50 @@ export interface components {
          *       "output_schema": {
          *         "type": "object",
          *         "properties": {
+         *           "summary": {
+         *             "type": "string",
+         *             "description": "结果摘要（含当前 bucket 与总条数）"
+         *           },
+         *           "bucket": {
+         *             "type": "string",
+         *             "description": "本次使用的业务阶段"
+         *           },
          *           "items": {
          *             "type": "array",
-         *             "description": "申购计划列表"
+         *             "description": "申购计划精简列表",
+         *             "items": {
+         *               "type": "object"
+         *             }
          *           },
          *           "total": {
          *             "type": "integer",
          *             "description": "总条数"
          *           },
-         *           "page": {
+         *           "limit": {
          *             "type": "integer",
-         *             "description": "当前页码"
-         *           },
-         *           "page_size": {
-         *             "type": "integer",
-         *             "description": "每页条数"
+         *             "description": "本次返回上限"
          *           },
          *           "has_more": {
          *             "type": "boolean",
          *             "description": "是否还有下一页"
+         *           },
+         *           "next_cursor": {
+         *             "type": "string",
+         *             "description": "下一页游标"
+         *           },
+         *           "suggested_next": {
+         *             "type": "array",
+         *             "description": "推荐的下一步工具调用",
+         *             "items": {
+         *               "type": "object"
+         *             }
          *           }
          *         },
          *         "required": [
+         *           "summary",
+         *           "bucket",
          *           "items",
          *           "total",
-         *           "page",
-         *           "page_size",
          *           "has_more"
          *         ],
          *         "additionalProperties": false
@@ -3739,8 +3767,8 @@ export interface components {
          * AgentToolTraceEntry
          * @example {
          *       "id": "call_0a3f2c1b",
-         *       "name": "search_purchase_plans",
-         *       "title": "查询申购计划",
+         *       "name": "purchase_search_plans",
+         *       "title": "按阶段查询申购计划",
          *       "status": "done",
          *       "duration_ms": 86
          *     }
@@ -3781,7 +3809,7 @@ export interface components {
         /**
          * AgentToolUpdateRead
          * @example {
-         *       "name": "search_purchase_plans",
+         *       "name": "purchase_search_plans",
          *       "enabled": false,
          *       "version": 2
          *     }
@@ -15677,9 +15705,9 @@ export interface operations {
                      * @example {
                      *       "items": [
                      *         {
-                     *           "name": "search_purchase_plans",
-                     *           "title": "查询申购计划",
-                     *           "description": "按关键字、物资名称、型号、类别、状态等查询申购计划，返回精简列表与分页信息。缺省只看「正常」且尚未转入申购记录的计划（status=[\"正常\"], moved=false）；查历史可显式传 status 和 moved=true。",
+                     *           "name": "purchase_search_plans",
+                     *           "title": "按阶段查询申购计划",
+                     *           "description": "按业务意图查询申购计划。bucket 缺省 active（正常且未转记录）：uncoded=待编码；ready_to_transfer=可转记录；deferred=暂不申购；moved=已转记录；archived=已归档（仅管理员）；all=全部可见状态。query 可搜物资名称、型号、编码、提报人、用途等。返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页。",
                      *           "module": "申购管理",
                      *           "module_key": "purchase",
                      *           "permission": "purchase:read",
@@ -15692,40 +15720,36 @@ export interface operations {
                      *           "input_schema": {
                      *             "type": "object",
                      *             "properties": {
-                     *               "keyword": {
+                     *               "query": {
                      *                 "type": "string",
-                     *                 "description": "跨单号、物资名称、型号规格等模糊匹配"
+                     *                 "description": "物资名称、型号、物料编码、提报人、用途等模糊匹配"
                      *               },
-                     *               "name": {
+                     *               "bucket": {
                      *                 "type": "string",
-                     *                 "description": "物资名称模糊匹配"
-                     *               },
-                     *               "model_spec": {
-                     *                 "type": "string",
-                     *                 "description": "型号规格模糊匹配"
+                     *                 "description": "业务阶段筛选，缺省 active",
+                     *                 "enum": [
+                     *                   "active",
+                     *                   "uncoded",
+                     *                   "ready_to_transfer",
+                     *                   "deferred",
+                     *                   "moved",
+                     *                   "archived",
+                     *                   "all"
+                     *                 ]
                      *               },
                      *               "category": {
                      *                 "type": "string",
-                     *                 "description": "物资类别，如 工具 / 消耗物资 / 备品备件"
+                     *                 "description": "物资类别精确匹配"
                      *               },
-                     *               "moved": {
-                     *                 "type": "boolean",
-                     *                 "description": "是否已转入申购记录，缺省 false"
-                     *               },
-                     *               "coded": {
-                     *                 "type": "boolean",
-                     *                 "description": "是否已有物料编码"
-                     *               },
-                     *               "page": {
-                     *                 "type": "integer",
-                     *                 "minimum": 1,
-                     *                 "description": "页码，缺省 1"
-                     *               },
-                     *               "page_size": {
+                     *               "limit": {
                      *                 "type": "integer",
                      *                 "minimum": 1,
                      *                 "maximum": 50,
-                     *                 "description": "每页条数，缺省 20，最大 50"
+                     *                 "description": "每页条数，缺省 10，上限 50"
+                     *               },
+                     *               "cursor": {
+                     *                 "type": "string",
+                     *                 "description": "翻页游标，传上一次返回的 next_cursor；首次查询省略"
                      *               }
                      *             },
                      *             "additionalProperties": false
@@ -15733,32 +15757,50 @@ export interface operations {
                      *           "output_schema": {
                      *             "type": "object",
                      *             "properties": {
+                     *               "summary": {
+                     *                 "type": "string",
+                     *                 "description": "结果摘要（含当前 bucket 与总条数）"
+                     *               },
+                     *               "bucket": {
+                     *                 "type": "string",
+                     *                 "description": "本次使用的业务阶段"
+                     *               },
                      *               "items": {
                      *                 "type": "array",
-                     *                 "description": "申购计划列表"
+                     *                 "description": "申购计划精简列表",
+                     *                 "items": {
+                     *                   "type": "object"
+                     *                 }
                      *               },
                      *               "total": {
                      *                 "type": "integer",
                      *                 "description": "总条数"
                      *               },
-                     *               "page": {
+                     *               "limit": {
                      *                 "type": "integer",
-                     *                 "description": "当前页码"
-                     *               },
-                     *               "page_size": {
-                     *                 "type": "integer",
-                     *                 "description": "每页条数"
+                     *                 "description": "本次返回上限"
                      *               },
                      *               "has_more": {
                      *                 "type": "boolean",
                      *                 "description": "是否还有下一页"
+                     *               },
+                     *               "next_cursor": {
+                     *                 "type": "string",
+                     *                 "description": "下一页游标"
+                     *               },
+                     *               "suggested_next": {
+                     *                 "type": "array",
+                     *                 "description": "推荐的下一步工具调用",
+                     *                 "items": {
+                     *                   "type": "object"
+                     *                 }
                      *               }
                      *             },
                      *             "required": [
+                     *               "summary",
+                     *               "bucket",
                      *               "items",
                      *               "total",
-                     *               "page",
-                     *               "page_size",
                      *               "has_more"
                      *             ],
                      *             "additionalProperties": false
@@ -15814,7 +15856,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "name": "search_purchase_plans",
+                     *       "name": "purchase_search_plans",
                      *       "enabled": false,
                      *       "version": 2
                      *     }
@@ -15940,7 +15982,7 @@ export interface operations {
                      *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
                      *           "available": true,
                      *           "unavailable_reason": "",
-                     *           "tool_count": 13
+                     *           "tool_count": 11
                      *         }
                      *       ],
                      *       "llm_configured": true
@@ -16205,8 +16247,8 @@ export interface operations {
                      *           "tool_trace": [
                      *             {
                      *               "id": "call_0a3f2c1b",
-                     *               "name": "search_purchase_plans",
-                     *               "title": "查询申购计划",
+                     *               "name": "purchase_search_plans",
+                     *               "title": "按阶段查询申购计划",
                      *               "status": "done",
                      *               "duration_ms": 86
                      *             }

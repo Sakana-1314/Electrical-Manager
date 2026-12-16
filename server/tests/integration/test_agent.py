@@ -114,7 +114,7 @@ async def _point_llm_at_stub(client: AsyncClient, base_url: str) -> None:
 async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncClient) -> None:
     stub = LLMStub()
     stub.responses.append(
-        tool_call_chunks("search_purchase_plans", {"keyword": "SSE 测试物资"})
+        tool_call_chunks("purchase_search_plans", {"query": "SSE 测试物资"})
     )
     stub.responses.append(content_chunks("查询完成。"))
     await _point_llm_at_stub(client, stub.base_url)
@@ -126,7 +126,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert payload["llm_configured"] is True
         assistant = next(item for item in payload["items"] if item["id"] == "purchase-assistant")
         assert assistant["available"] is True
-        assert assistant["tool_count"] == 13
+        assert assistant["tool_count"] == 11
 
         created_plan = await client.post(
             "/api/v1/purchase-materials",
@@ -169,7 +169,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
 
         assert len(stub.requests) == 2
         first_request = stub.requests[0]
-        assert any(tool["function"]["name"] == "search_purchase_plans" for tool in first_request["tools"])
+        assert any(tool["function"]["name"] == "purchase_search_plans" for tool in first_request["tools"])
         second_messages = stub.requests[1]["messages"]
         assert any(msg.get("role") == "tool" and "items" in msg.get("content", "") for msg in second_messages)
 
@@ -182,7 +182,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         answer = data["messages"][1]
         assert answer["content"] == "查询完成。"
         assert answer["status"] == "COMPLETE"
-        assert answer["tool_trace"][0]["name"] == "search_purchase_plans"
+        assert answer["tool_trace"][0]["name"] == "purchase_search_plans"
         assert answer["tool_trace"][0]["status"] == "done"
         assert answer["error_message"] is None
 
