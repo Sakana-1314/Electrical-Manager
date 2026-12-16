@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
@@ -480,7 +479,7 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	}); err != nil {
 		return nil, err
 	}
-	cache.BumpAfterCommit(s, cache.Scope("purchase", "options", strconv.FormatInt(pid, 10)))
+	common.BumpPurchaseOptions(s)
 	return lines, nil
 }
 
@@ -553,6 +552,7 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 		}
 		line.Images = imagesFromFiles(files)
 	}
+	common.BumpPurchaseOptions(s)
 	return line, nil
 }
 
@@ -693,6 +693,7 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 			l.Images = []material.Image{}
 		}
 	}
+	common.BumpPurchaseOptions(s)
 	return updated, nil
 }
 
@@ -763,6 +764,7 @@ func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*ma
 			return nil, err
 		}
 	}
+	common.BumpPurchaseOptions(s)
 	return material.GetPurchase(s, materialID)
 }
 

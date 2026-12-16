@@ -429,6 +429,9 @@ func ApplyTraceSync(s *db.Session, traceNo string, data schema.PurchaseRecordSyn
 	if err != nil {
 		return schema.PurchaseRecordSyncResultRead{}, err
 	}
+	if headers > 0 || changed > 0 {
+		common.BumpPurchaseOptions(s)
+	}
 	return schema.PurchaseRecordSyncResultRead{AffectedHeaders: headers, AffectedLines: changed}, nil
 }
 
@@ -483,6 +486,9 @@ func ApplyOrderSync(s *db.Session, purchaseOrderNo string, data schema.PurchaseR
 		}
 		out.AffectedHeaders += h
 		out.AffectedLines += c
+	}
+	if out.AffectedHeaders > 0 || out.AffectedLines > 0 {
+		common.BumpPurchaseOptions(s)
 	}
 	return out, nil
 }

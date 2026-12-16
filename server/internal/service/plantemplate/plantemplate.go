@@ -181,6 +181,7 @@ func CreateTemplate(s *db.Session, data schema.PurchasePlanTemplateCreate) (*Tem
 	if err := insertImages(s, "purchase_plan_template_image", "plan_id", pid, id, images); err != nil {
 		return nil, err
 	}
+	common.BumpPurchaseOptions(s)
 	return &Template{PurchasePlanTemplate: t, Images: images}, nil
 }
 
@@ -239,6 +240,7 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 		}
 		t.Images = images
 	}
+	common.BumpPurchaseOptions(s)
 	return t, nil
 }
 
@@ -250,8 +252,11 @@ func DeleteTemplate(s *db.Session, t *Template, version *int64) error {
 	if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
 		return err
 	}
-	_, err := s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID)
-	return err
+	if _, err := s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+		return err
+	}
+	common.BumpPurchaseOptions(s)
+	return nil
 }
 
 // GeneratePurchasePlan 对应 generate_purchase_plan：把模板完整复制为一条今天（上海时区）的申购计划。模板不改动、不删除。
@@ -283,6 +288,7 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 	if err := insertImages(s, "purchase_material_image", "material_id", pid, id, images); err != nil {
 		return nil, err
 	}
+	common.BumpPurchaseOptions(s)
 	return &material.Purchase{PurchaseMaterial: m, Images: images}, nil
 }
 

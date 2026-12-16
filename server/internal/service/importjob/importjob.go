@@ -164,19 +164,14 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 		return schema.ExcelImportJobRead{}, err
 	}
 	// 用 Redis 锁把「检查进行中 + 登记」串行化，保证多实例下 409 判断原子；
-	// Redis 不可用时退回单实例语义（只靠下面的 DB 查询），不阻断导入。
-	var lock *redisx.Lock
-	if redisx.Ready() {
-		lockKey := redisx.Key("lock", "import", strconv.FormatInt(pid, 10), importType)
-		l, ok, lockErr := redisx.Default.TryLock(s.Ctx(), lockKey, 15*time.Second)
-		if lockErr != nil {
-			slog.Warn("import lock unavailable, falling back to db check", "error", lockErr)
-		} else if !ok {
+	// Redis 不可用时 fail-closed，绝不退回可能重复登记的单实例语义。
+	lockKey := redisx.Key("lock", "import", strconv.FormatInt(pid, 10), importType)
+	if _, err := common.AcquireRequiredLock(s, lockKey, 15*time.Second); err != nil {
+		var ae *apperr.Error
+		if errors.As(err, &ae) && ae.Code == "RESOURCE_BUSY" {
 			return schema.ExcelImportJobRead{}, apperr.New("IMPORT_IN_PROGRESS", "同类导入任务正在进行中，请稍后再试").WithStatus(409)
-		} else {
-			lock = l
-			defer func() { _ = lock.Release(context.WithoutCancel(s.Ctx())) }()
 		}
+		return schema.ExcelImportJobRead{}, err
 	}
 	job, err := func() (*model.ExcelImportJob, error) {
 		ss := db.ProjectSession(context.Background(), pid)

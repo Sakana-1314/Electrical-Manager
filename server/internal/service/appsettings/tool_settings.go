@@ -1,10 +1,13 @@
 package appsettings
 
 import (
+	"context"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
@@ -15,15 +18,17 @@ import (
 // 工具清单本身由代码定义；这里只保存被管理员停用的工具名。
 const toolSettingsKey = "agent_tool_settings"
 
+const toolSettingsCacheScope = "platform:agent-tool-settings"
+
 type toolSettingsPayload struct {
 	DisabledTools []string `json:"disabled_tools"`
 }
 
 // ToolSettings 是工具能力的全局启停配置。
 type ToolSettings struct {
-	DisabledTools []string
-	UpdatedAt     *jtype.UTCTime
-	Version       int64
+	DisabledTools []string       `json:"disabled_tools"`
+	UpdatedAt     *jtype.UTCTime `json:"updated_at"`
+	Version       int64          `json:"version"`
 }
 
 // DisabledSet 返回便于查询的集合。
@@ -86,6 +91,16 @@ func GetToolSettings(s *db.Session) (*ToolSettings, error) {
 	return toolSettingsFromData(jsonObject(row.SettingValue), row.Version, &updated), nil
 }
 
+// GetToolSettingsCached 读取工具启停配置（Redis 版本化缓存；未命中时用独立短会话查库）。
+func GetToolSettingsCached(ctx context.Context) (*ToolSettings, error) {
+	return cache.GetOrLoad(ctx, toolSettingsCacheScope, 5*time.Minute,
+		func(loadCtx context.Context) (*ToolSettings, error) {
+			s := db.NewSession(loadCtx)
+			defer s.Close()
+			return GetToolSettings(s)
+		})
+}
+
 // UpdateToolSettings 保存被停用的工具名（乐观锁 + upsert）。
 func UpdateToolSettings(s *db.Session, disabled []string, version int64) (*ToolSettings, error) {
 	current, err := GetToolSettings(s)
@@ -121,5 +136,6 @@ func UpdateToolSettings(s *db.Session, disabled []string, version int64) (*ToolS
 	if err != nil {
 		return nil, err
 	}
+	cache.BumpAfterCommit(s, toolSettingsCacheScope)
 	return next, nil
 }

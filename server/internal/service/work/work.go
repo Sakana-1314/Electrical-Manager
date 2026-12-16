@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
@@ -25,6 +26,9 @@ import (
 )
 
 const tableTaskImage = "work_task_image"
+
+// TaskTagsCacheScope 是「项目内出现过的标签」的缓存版本作用域。
+const TaskTagsCacheScope = "work:tags:global"
 
 // 关键字搜索覆盖任务名 / 事项或步骤 / 责任人 / 备注 / 标签。
 var taskKeywordColumns = []string{"name", "steps", "owner", "remark", "tags"}
@@ -243,6 +247,7 @@ func CreateTask(s *db.Session, data schema.WorkTaskCreate) (schema.WorkTaskRead,
 	}); err != nil {
 		return schema.WorkTaskRead{}, err
 	}
+	cache.BumpAfterCommit(s, TaskTagsCacheScope)
 	return taskRead(&t, fileReads(fs)), nil
 }
 
@@ -314,6 +319,7 @@ func UpdateTask(s *db.Session, taskID int64, data schema.WorkTaskUpdate) (schema
 	}); err != nil {
 		return schema.WorkTaskRead{}, err
 	}
+	cache.BumpAfterCommit(s, TaskTagsCacheScope)
 	return taskReadFresh(s, taskID)
 }
 
@@ -344,9 +350,13 @@ func DeleteTask(s *db.Session, taskID int64, expectedVersion *int64) error {
 	if _, err = s.Exec("DELETE FROM work_task"+w.SQL(), w.Args...); err != nil {
 		return err
 	}
-	return events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
+	if err := events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
 		"id": t.ID, "name": t.Name, "deleted": true,
-	})
+	}); err != nil {
+		return err
+	}
+	cache.BumpAfterCommit(s, TaskTagsCacheScope)
+	return nil
 }
 
 // ListTags 项目内出现过的标签（去重升序），供筛选下拉与输入辅助使用。

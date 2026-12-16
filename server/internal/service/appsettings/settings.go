@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
@@ -17,6 +18,9 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
+
+// AdvancedSettingsCacheScope 是高级设置读缓存的版本作用域。
+const AdvancedSettingsCacheScope = "platform:advanced-settings"
 
 const (
 	settingKey = "runtime_settings"
@@ -168,6 +172,7 @@ func Update(s *db.Session, data schema.AdvancedSettingsUpdate) (*Config, error) 
 	if err != nil {
 		return nil, err
 	}
+	cache.BumpAfterCommit(s, AdvancedSettingsCacheScope)
 	return next, nil
 }
 

@@ -314,7 +314,12 @@ func streamMessage(c *web.Ctx, w gin.ResponseWriter) error {
 	if clientID == "" {
 		return &web.ValidationError{Errors: []web.FieldError{web.ValueError([]any{"body", "client_message_id"}, "client_message_id 不能为空", data.ClientMessageID)}}
 	}
-	prepared, err := agent.PrepareTurn(c.Std(), callerOf(c), conversationID, clientID, content)
+	leaseCtx, release, err := agent.AcquireConversationLease(c.Std(), conversationID)
+	if err != nil {
+		return err
+	}
+	defer release()
+	prepared, err := agent.PrepareTurn(leaseCtx, callerOf(c), conversationID, clientID, content)
 	if err != nil {
 		return err
 	}
@@ -324,7 +329,7 @@ func streamMessage(c *web.Ctx, w gin.ResponseWriter) error {
 	w.Header().Set("X-Accel-Buffering", "no")
 	w.WriteHeader(http.StatusOK)
 	w.Flush()
-	_ = agent.RunTurn(c.Std(), prepared, func(event string, payload any) error {
+	_ = agent.RunTurn(leaseCtx, prepared, func(event string, payload any) error {
 		return writeSSE(w, event, payload)
 	})
 	return nil
