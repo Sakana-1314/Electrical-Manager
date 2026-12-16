@@ -46,13 +46,10 @@ export const HANDOFF_MESSAGE_TYPE = 'hxni-userscript-session'
 /**
  * 允许接收登录态的页面白名单。
  *
- * 脚本只跑在华友的两个平台上（与脚本头 `@match` 一致），不在白名单里的 origin 一律拒绝：
+ * 脚本只跑在华友印尼数据平台（与脚本头 `@match` 一致），不在白名单里的 origin 一律拒绝：
  * 否则任何站点都能弹这个窗口、诱导一次「授权」就拿到系统登录态。脚本的匹配地址变了要同步改这里。
  */
-export const ALLOWED_ORIGINS = new Set([
-  'http://43.154.152.157:8080',
-  'https://quick-hejia.qcloud.19890605.xyz',
-])
+export const ALLOWED_ORIGINS = new Set(['http://43.154.152.157:8080'])
 
 /** 一次合法的交接请求：发起方 origin + 脚本生成的随机串。 */
 export interface HandoffRequest {
