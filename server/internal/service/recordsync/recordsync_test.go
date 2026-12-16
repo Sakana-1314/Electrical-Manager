@@ -53,6 +53,16 @@ func TestTargetConditions(t *testing.T) {
 	}
 }
 
+func TestGroupCursorHaving(t *testing.T) {
+	if sql, args := groupCursorHaving(TargetQuery{}); sql != "" || len(args) != 0 {
+		t.Fatalf("zero cursor = %q %v", sql, args)
+	}
+	sql, args := groupCursorHaving(TargetQuery{Cursor: 42})
+	if sql != " HAVING MAX(l.id) < ?" || len(args) != 1 || args[0] != int64(42) {
+		t.Fatalf("cursor having = %q %v", sql, args)
+	}
+}
+
 func TestCanSyncStatus(t *testing.T) {
 	// 平台状态之间允许双向更新：入库时间被撤销后可以从已入库退回已采购/部分入库。
 	for _, pair := range [][2]string{

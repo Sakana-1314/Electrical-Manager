@@ -144,9 +144,6 @@ func baseWhere(s *db.Session, q TargetQuery, orderGroup bool) (*common.Where, er
 	if maxCut != nil {
 		w.Add(orderExpr+" < ?", *maxCut)
 	}
-	if q.Cursor != 0 {
-		w.Add("l.id < ?", q.Cursor)
-	}
 	if err := w.Scope(s, "l."); err != nil {
 		return nil, err
 	}
@@ -154,6 +151,15 @@ func baseWhere(s *db.Session, q TargetQuery, orderGroup bool) (*common.Where, er
 		return nil, err
 	}
 	return w, nil
+}
+
+// groupCursorHaving 生成分组翻页游标条件：按分组聚合后的 MAX(l.id) 翻页。
+// 游标不能当行级条件过滤明细行，否则同一申购单 / 追溯号可能被拆到多页重复返回。
+func groupCursorHaving(q TargetQuery) (string, []any) {
+	if q.Cursor == 0 {
+		return "", nil
+	}
+	return " HAVING MAX(l.id) < ?", []any{q.Cursor}
 }
 
 // ListSyncTargets 对应 list_sync_targets：按追溯号分组的待同步目标。
@@ -168,9 +174,12 @@ func ListSyncTargets(s *db.Session, q TargetQuery) (schema.PurchaseRecordSyncTar
 		CursorID    int64  `db:"cursor_id"`
 	}
 	var rows []row
-	args := append(append([]any{}, w.Args...), q.Limit+1)
+	having, hargs := groupCursorHaving(q)
+	args := append([]any{}, w.Args...)
+	args = append(args, hargs...)
+	args = append(args, q.Limit+1)
 	if err := s.Select(&rows, "SELECT l.trace_no AS trace_no, COUNT(*) AS target_count, MAX(l.id) AS cursor_id"+syncFrom+w.SQL()+
-		" GROUP BY l.trace_no ORDER BY MAX(l.id) DESC, l.trace_no LIMIT ?", args...); err != nil {
+		" GROUP BY l.trace_no"+having+" ORDER BY MAX(l.id) DESC, l.trace_no LIMIT ?", args...); err != nil {
 		return schema.PurchaseRecordSyncTargetsRead{}, err
 	}
 	hasMore := int64(len(rows)) > q.Limit
@@ -199,13 +208,21 @@ func ListSyncOrderTargets(s *db.Session, q TargetQuery) (schema.PurchaseRecordSy
 		CursorID int64   `db:"cursor_id"`
 	}
 	var groups []group
-	args := append(append([]any{}, w.Args...), q.Limit+1)
+	having, hargs := groupCursorHaving(q)
+	args := append([]any{}, w.Args...)
+	args = append(args, hargs...)
+	args = append(args, q.Limit+1)
 	if err := s.Select(&groups, "SELECT r.purchase_order_no AS purchase_order_no, MAX(l.id) AS cursor_id"+syncFrom+w.SQL()+
-		" GROUP BY r.purchase_order_no ORDER BY MAX(l.id) DESC, r.purchase_order_no LIMIT ?", args...); err != nil {
+		" GROUP BY r.purchase_order_no"+having+" ORDER BY MAX(l.id) DESC, r.purchase_order_no LIMIT ?", args...); err != nil {
 		return schema.PurchaseRecordSyncOrderTargetsRead{}, err
+	}
+	hasMore := int64(len(groups)) > q.Limit
+	if hasMore {
+		groups = groups[:q.Limit]
 	}
 	out := schema.PurchaseRecordSyncOrderTargetsRead{Items: []schema.PurchaseRecordSyncOrderTargetRead{}}
 	if len(groups) == 0 {
+		out.HasMore = hasMore
 		return out, nil
 	}
 	orderNos := make([]any, 0, len(groups))
@@ -232,10 +249,6 @@ func ListSyncOrderTargets(s *db.Session, q TargetQuery) (schema.PurchaseRecordSy
 			continue
 		}
 		traces[key] = append(traces[key], trace)
-	}
-	hasMore := int64(len(groups)) > q.Limit
-	if hasMore {
-		groups = groups[:q.Limit]
 	}
 	for _, g := range groups {
 		key := derefStr(g.OrderNo)
