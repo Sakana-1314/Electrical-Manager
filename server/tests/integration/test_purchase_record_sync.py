@@ -296,6 +296,33 @@ async def test_sync_order_targets_cursor_pagination(client) -> None:
     assert order_nos == {"PO-P1", "PO-P2", "PO-P3"}
 
 
+async def test_sync_order_targets_cursor_pagination_keeps_multi_line_orders(client) -> None:
+    headers = await auth_headers(client, "purchase")
+    # 第一单两行、中间夹着其他申购单：按订单聚合后的 MAX(l.id) 翻页，
+    # 不能把第一单的较早一行拆到第二页导致同一申购单重复出现或丢失追溯号。
+    for name, code, trace, po in [
+        ("整单多行M1", "ORD-M1A", "TR-MULTI-1A", "PO-MULTI-1"),
+        ("整单多行M2", "ORD-M2", "TR-MULTI-2", "PO-MULTI-2"),
+        ("整单多行M3", "ORD-M3", "TR-MULTI-3", "PO-MULTI-3"),
+        ("整单多行M1B", "ORD-M1B", "TR-MULTI-1B", "PO-MULTI-1"),
+    ]:
+        motor = await create_purchase_plan(client, headers, name, code=code)
+        await _move_plan(client, headers, int(motor["id"]), trace, purchase_order_no=po)
+
+    first = await _order_targets(client, headers, limit=2)
+    assert [item["purchase_order_no"] for item in first["items"]] == [
+        "PO-MULTI-1",
+        "PO-MULTI-3",
+    ]
+    assert first["items"][0]["trace_nos"] == ["TR-MULTI-1A", "TR-MULTI-1B"]
+    assert first["has_more"] is True
+
+    second = await _order_targets(client, headers, limit=2, cursor=first["next_cursor"])
+    assert second["has_more"] is False
+    assert [item["purchase_order_no"] for item in second["items"]] == ["PO-MULTI-2"]
+    assert second["items"][0]["trace_nos"] == ["TR-MULTI-2"]
+
+
 async def test_sync_order_targets_min_purchase_order_no(client) -> None:
     headers = await auth_headers(client, "purchase")
     for name, code, po in [

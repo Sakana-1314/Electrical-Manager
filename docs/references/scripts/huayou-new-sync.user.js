@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.2.0
+// @version      4.2.1
 // @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名：按申购单号整单查询、整单批量回写（平台每 10 秒至多查询 1 次）。登录态通过网页弹窗授权获取，无需手工粘贴令牌。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -1089,7 +1089,24 @@
       writeCursor(0);
       return orderTargets();
     }
-    return rows;
+    const hasMore = result.has_more === true;
+    const nextCursorValue = Number(result.next_cursor);
+    const pageCursorIds = rows
+      .map((order) => Number(order.cursor_id))
+      .filter(Number.isFinite);
+    const fallbackNextCursor = pageCursorIds.length
+      ? Math.min(...pageCursorIds)
+      : 0;
+    return {
+      orders: rows,
+      // 最后一页处理完后游标归零，下一次从最新目标重新开始；否则游标会卡在这页最小 id 上，
+      // 后续同步只会反复拉到最老的那一个申购单。
+      nextCursor: hasMore
+        ? Number.isFinite(nextCursorValue) && nextCursorValue > 0
+          ? nextCursorValue
+          : fallbackNextCursor
+        : 0,
+    };
   };
   // 回写只补空值、状态只进不退，天然幂等：瞬时网络错误可安全重试一次。
   const applyOrder = async (orderNo, items, attempt = 1) => {
@@ -1303,7 +1320,7 @@
       const project = await resolveProject();
       if (project) log(`项目：${clean(project.name)}`);
       log(`${trigger === "auto" ? "自动" : "手动"}同步开始（按申购单号整单同步）`);
-      const orders = await orderTargets();
+      const { orders, nextCursor } = await orderTargets();
       // 只处理申购单号以 P 开头的申购单（如 P05SG0398），其余一律跳过，不发起平台查询。
       const pOrders = orders.filter((order) =>
         /^P/i.test(clean(order.purchase_order_no)),
@@ -1325,13 +1342,8 @@
       if (!pOrders.length) {
         status("无需同步", "success");
         if (skippedNonP) {
-          // 本批全为非 P 申购单：推进游标，避免反复拉取同一批
-          const pageCursorIds = orders
-            .map((order) => Number(order.cursor_id))
-            .filter(Number.isFinite);
-          if (pageCursorIds.length) {
-            writeCursor(Math.min(...pageCursorIds));
-          }
+          // 本批全为非 P 申购单：推进游标（已是最后一页则归零），避免反复拉取同一批
+          writeCursor(nextCursor);
           log("本批申购单均非 P 开头，已跳过并推进批次，本次未请求平台", "warn");
         } else {
           log("没有需要补齐的申购单");
@@ -1365,16 +1377,11 @@
         renderStats();
       }
       if (!pendingOrders.length) {
-        // 本页全部在冷却期内：不请求平台，但把游标推进到本页末尾，让后续批次继续处理更早的申购单。
-        const pageCursorIds = orders
-          .map((order) => Number(order.cursor_id))
-          .filter(Number.isFinite);
-        if (pageCursorIds.length) {
-          writeCursor(Math.min(...pageCursorIds));
-        }
+        // 本页全部在冷却期内：不请求平台，但按分页结果推进或重置游标。
+        writeCursor(nextCursor);
         status("全部在冷却期内", "success");
         log(
-          `本批 ${pOrders.length} 个 P 开头申购单均在 ${ORDER_COOLDOWN_DAYS} 天冷却期内，已跳过并推进批次，本次未请求平台`,
+          `本批 ${pOrders.length} 个 P 开头申购单均在 ${ORDER_COOLDOWN_DAYS} 天冷却期内，已跳过，本次未请求平台`,
           "warn",
         );
         return;
@@ -1502,10 +1509,7 @@
           "error",
         );
       } else {
-        const cursorIds = orders
-          .map((order) => Number(order.cursor_id))
-          .filter(Number.isFinite);
-        if (cursorIds.length) writeCursor(Math.min(...cursorIds));
+        writeCursor(nextCursor);
         status(stats.failed ? "完成（有失败）" : "同步完成", stats.failed ? "warn" : "success");
         log(
           `同步完成：申购单 ${stats.scanned}，追溯号命中 ${stats.found}，更新 ${stats.updated}，失败 ${stats.failed}`,
