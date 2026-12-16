@@ -57,7 +57,7 @@
       </view>
     </view>
 
-    <!-- 进入网页版：用当前登录态换一次性票据，半屏 web-view 打开网页版（所有登录用户可用）。 -->
+    <!-- 进入网页版：把当前登录令牌交给半屏 web-view 打开网页版（所有登录用户可用）。 -->
     <view
       class="records-entry"
       hover-class="records-entry-active"

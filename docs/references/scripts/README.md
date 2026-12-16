@@ -38,12 +38,10 @@
 3. 脚本每 2 秒轮询同一会话，`confirmed` 时服务端签发 JWT 并**立即删除会话**（只能取一次），
    脚本把它存进脚本管理器私有存储（`GM_setValue`），后续接口用 `Authorization: Bearer <JWT>` 调用。
 
-**为什么不靠窗口回传**：早期实现只靠 `window.opener.postMessage`，一旦发起窗口在点「授权」前
-被刷新、关闭或被浏览器回收，opener 关系就断了，界面会报「发起窗口已关闭，授权未送达」。
-现在会话通道是主路径，`postMessage` 只作为快速通道（opener 还在时省掉一次轮询）。
-脚本建会话失败（旧版后端）时才退回纯窗口回传。
+授权只走服务端一次性会话，不依赖 `window.opener`：发起窗口在点「授权」前被刷新、关闭或被
+浏览器回收，也不影响脚本轮询取到登录态。
 
-授权不经过任何第三方服务：会话只存在本系统后端进程内存、5 分钟过期、取一次即删除，
+授权不经过任何第三方服务：会话只存在本系统 Redis、5 分钟过期、取一次即删除，
 不落数据库；JWT 只落在脚本的私有存储里。相关代码见 `web/src/utils/userscriptHandoff.ts`
 （网页侧）、`server/internal/service/userscriptauth`（会话存储）与脚本里的 `openWebAuth`。
 

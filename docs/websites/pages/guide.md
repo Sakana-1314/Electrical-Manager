@@ -45,7 +45,7 @@ docker compose up -d
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` | HXNI 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | 小程序码环境：`trial` / `release`（默认 `release`）；AppID 取上面第一个已配置项。 |
-| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」直接拼 `/web-open?token=…`，留空则回退一次性票据。 |
+| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」直接拼 `/web-open?token=…`，留空时小程序无法进入网页版。 |
 | `APP_FEISHU_WEBHOOK_ENABLED` / `APP_FEISHU_WEBHOOK_URL` / `APP_FEISHU_WEBHOOK_SECRET` / `APP_FEISHU_WEBHOOK_EVENTS` | 飞书机器人推送开关、地址、签名密钥与订阅事件（英文逗号分隔：`stock.outbound.created,stock.inbound.created,mini_program.user.bound`）。 |
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 内置智能体模型接口（OpenAI 兼容 `/chat/completions`，支持流式与工具调用）；默认关闭，启用时后三项必填。未配置时内置智能体不可用，MCP 工具能力不受影响。 |
@@ -83,8 +83,7 @@ docker compose up -d
 
 | 变量 | 必填 | 示例 | 说明 |
 | --- | --- | --- | --- |
-| `VITE_API_BASE_URLS` | 否 | `https://api-a.example.com,https://api-b.example.com` | 多后端线路，英文逗号分隔；配置后优先于 `VITE_API_BASE_URL`，首次进入并发探测并选延迟更低的一条，见[双后端线路](#双后端线路) |
-| `VITE_API_BASE_URL` | 单后端时必填 | `https://api.example.com` | 后端地址（兼容旧配置）；只填域名会自动补 `/api/v1`，也可填完整 API 根地址 |
+| `VITE_API_BASE_URLS` | 否 | `https://api.example.com` 或 `https://api-a.example.com,https://api-b.example.com` | 后端线路，英文逗号分隔，缺省 `/api/v1`；只填域名会自动补 `/api/v1`，也可填完整 API 根地址；配置多条时首次进入并发探测并选延迟更低的一条，见[双后端线路](#双后端线路) |
 | `VITE_API_PROXY` | 否 | `http://localhost:8000` | 仅 `npm run dev` 的本地代理 |
 | `VITE_BASE_PATH` | 否 | `/Electrical-Manager/demo/` | 部署到子路径时用，默认 `/` |
 
@@ -94,14 +93,14 @@ docker compose up -d
 
 | 平台 | 命令 |
 | --- | --- |
-| Linux | `cd web && npm ci && VITE_API_BASE_URL=https://api.example.com npm run build` |
-| PowerShell | `Set-Location web; npm ci; $env:VITE_API_BASE_URL='https://api.example.com'; npm run build` |
+| Linux | `cd web && npm ci && VITE_API_BASE_URLS=https://api.example.com npm run build` |
+| PowerShell | `Set-Location web; npm ci; $env:VITE_API_BASE_URLS='https://api.example.com'; npm run build` |
 
 产物在 `web/dist/`，CD 阶段把它发布到静态站点、对象存储或 CDN 即可。
 
 ### 双后端线路
 
-`VITE_API_BASE_URLS` 用英文逗号配置多条后端地址后，网页首次进入会并发请求每条线路的 `GET /api/v1/version`，选耗时最低的一条；结果存在浏览器 `sessionStorage`，同一标签页刷新不重复探测。请求遇到连接失败、超时或网关 `502 / 503 / 504` 时自动切到下一条并记入会话，后续请求都走新线路；左下角用户菜单的「线路」子菜单也可手动切换（切换后整页刷新）。只配置一条地址时不发探测请求，行为与旧版一致。
+`VITE_API_BASE_URLS` 用英文逗号配置多条后端地址后，网页首次进入会并发请求每条线路的 `GET /api/v1/version`，选耗时最低的一条；结果存在浏览器 `sessionStorage`，同一标签页刷新不重复探测。请求遇到连接失败、超时或网关 `502 / 503 / 504` 时自动切到下一条并记入会话，后续请求都走新线路；左下角用户菜单的「线路」子菜单也可手动切换（切换后整页刷新）。只配置一条地址时不发探测请求。
 
 | 项 | 要求 |
 | --- | --- |
@@ -112,7 +111,7 @@ docker compose up -d
 
 ### 环境划分
 
-| 环境 | `VITE_API_BASE_URL` |
+| 环境 | `VITE_API_BASE_URLS` |
 | --- | --- |
 | 测试 | `https://api-test.example.com` |
 | 生产 | `https://api.example.com` |
@@ -174,7 +173,7 @@ frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 | `script-src 'self'` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval` |
 | `style-src 'self' 'unsafe-inline'` | Naive UI / css-render 在运行时插入 `<style>`，且没有 nonce；这是当前唯一保留的 `unsafe-inline` |
 | `img-src 'self' data: blob: https:` | 图片预览使用 data/blob，后端附件可能来自另一个域名的 https |
-| `connect-src 'self' https:` | 接口可部署在独立域名（`VITE_API_BASE_URL`），需要跨域 https 请求 |
+| `connect-src 'self' https:` | 接口可部署在独立域名（`VITE_API_BASE_URLS`），需要跨域 https 请求 |
 | `frame-ancestors 'none'` | 与 `X-Frame-Options: DENY` 双重禁止页面被 iframe 嵌入 |
 
 接口侧的 CSP 与静态站不同：普通 API 响应是 `default-src 'none'; frame-ancestors 'none'`，并把 `Cache-Control` 默认设为 `no-store`；`/api/docs`（Swagger UI）单独放宽，允许 `cdn.jsdelivr.net`、`fastapi.tiangolo.com` 与内联样式/脚本。因此 `web/nginx.conf` 的 `/api/` 反代只继承基础安全头，不套静态站的 SPA CSP。

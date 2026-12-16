@@ -110,7 +110,7 @@ describe('详情弹窗的关闭接线', () => {
     }
   })
 
-  it('路由表里这 4 个路径只作为重定向保留（不再指向详情页组件）', () => {
+  it('路由表不再保留旧详情路径或详情页组件', () => {
     const router = readFileSync(ROUTER_PATH, 'utf8')
     for (const name of REMOVED_DETAIL_ROUTES) {
       expect(router, `router 仍定义详情路由 ${name}`).not.toContain(name)
@@ -121,7 +121,7 @@ describe('详情弹窗的关闭接线', () => {
       'procurement/materials/:id',
       'procurement/records/:id',
     ]) {
-      expect(router, `router 缺少旧详情路径 ${path} 的兼容重定向`).toContain(path)
+      expect(router, `router 仍保留旧详情路径 ${path}`).not.toContain(path)
     }
     expect(router).not.toContain('DetailView.vue')
   })

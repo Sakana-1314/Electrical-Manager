@@ -49,11 +49,6 @@ export type QrLoginPoll = components['schemas']['QrLoginPollRead']
 export type UserScriptAuthSessionConfirmRead =
   components['schemas']['UserScriptAuthSessionConfirmRead']
 export type TokenPairResponse = components['schemas']['TokenPairResponse']
-/** 小程序「进入网页版」的一次性票据（签发与兑换）。 */
-export type WebOpenTicketCreate = components['schemas']['WebOpenTicketCreate']
-export type WebOpenTicketRead = components['schemas']['WebOpenTicketRead']
-export type WebOpenTicketRedeemRequest = components['schemas']['WebOpenTicketRedeemRequest']
-export type WebOpenTicketRedeemRead = components['schemas']['WebOpenTicketRedeemRead']
 export type MiniProgramLoginResponse = components['schemas']['MiniProgramLoginResponse']
 export type AdvancedSettings = components['schemas']['AdvancedSettingsRead']
 export type AdvancedSettingsWrite = components['schemas']['AdvancedSettingsUpdate']
@@ -83,7 +78,8 @@ export type ImageDigestMatch = components['schemas']['ImageDigestMatchRead']
 export type Attachment = components['schemas']['AttachmentRead']
 export type AttachmentDelete = components['schemas']['AttachmentDeleteRead']
 export type AttachmentBulkDelete = components['schemas']['AttachmentBulkDeleteRead']
-export type UnreferencedDeletionPreview = components['schemas']['UnreferencedDeletionPreviewRead']
+export type UnreferencedDeletionPreview =
+  components['schemas']['UnreferencedDeletionPreviewRead']
 export type ReplenishmentPolicy = components['schemas']['ReplenishmentPolicyRead']
 export type StockMaterial = components['schemas']['StockMaterialRead']
 export type InventoryBalance = components['schemas']['InventoryBalanceRead']
@@ -184,8 +180,9 @@ export interface Page<T> {
   total: number
 }
 
-/** 用户 + 接口令牌（后端 UserApiTokenRead；令牌加密入库，读取接口每次解密回显，旧数据可能为 null） */
+/** 用户 + 接口令牌（后端 UserApiTokenRead；令牌加密入库，读取接口每次解密回显） */
 export type ManagedUser = UserApiTokenRead
+
 
 /** 物资档案导入结果 */
 export interface MaterialCodeLibraryImportResult {
@@ -323,7 +320,6 @@ export interface PurchaseMaterialWrite {
   usage: string
   subitem_no?: string
   remark?: string
-  stock_material_id?: number
   image_ids: string[]
   status?: PurchasePlanStatus
   version?: number
@@ -344,7 +340,6 @@ export interface PurchaseRecordWrite {
   usage: string
   subitem_no?: string
   plan_remark?: string
-  stock_material_id?: number
   image_ids: string[]
   purchase_order_no?: string | null
   trace_no?: string | null
@@ -360,49 +355,6 @@ export interface PurchaseRecordWrite {
   status: string
   record_remark?: string
   version: number
-}
-
-/** 申购记录行（前端从 PurchaseRequest 展开的视图模型） */
-export interface PurchaseRequestLine {
-  id: number
-  plan_date_snapshot: string
-  material_code_snapshot?: string | null
-  category_snapshot?: string | null
-  demand_department_snapshot: string
-  material_name_snapshot: string
-  model_spec_snapshot: string
-  unit_name_snapshot: string
-  actual_demand_person_snapshot: string
-  purchase_responsible_snapshot: string
-  plan_remark_snapshot?: string | null
-  stock_material_id_snapshot?: number | null
-  purchase_qty: string
-  status: string
-  usage: string
-  subitem_no?: string | null
-  trace_no?: string | null
-  salesperson?: string | null
-  contract_sign_date?: string | null
-  images: FileObject[]
-}
-
-/** 申购记录单头（前端视图模型，聚合多条行） */
-export interface PurchaseRequest {
-  id: number
-  purchase_order_no?: string | null
-  trace_no?: string | null
-  contract_no?: string | null
-  vessel_no?: string | null
-  consolidation_date?: string
-  consolidation_port?: string | null
-  sailing_date?: string
-  salesperson?: string
-  record_remark?: string
-  purchase_date?: string
-  created_at: string
-  updated_at: string
-  version: number
-  lines: PurchaseRequestLine[]
 }
 
 /** 计划批量转入记录 */

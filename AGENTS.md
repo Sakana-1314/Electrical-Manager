@@ -61,7 +61,7 @@
   `404.html` 不生效，已实测），所以回传脚本由 `docs/websites/scripts/inject_demo_fallback.py`
   注入到站点 404 产物；演示入口的还原脚本在 `web/index.html`，只在带
   `data-demo-base` 标记的演示产物里生效（业务构建直接 return）。演示后端直连 Apifox Mock
-  （`web/.env.demo` 的 `VITE_API_BASE_URL`），**不使用 service worker 转发**；改这条链路时两边要一起改。
+  （`web/.env.demo` 的 `VITE_API_BASE_URLS`），**不使用 service worker 转发**；改这条链路时两边要一起改。
 
 ## 验证命令（提交前必须通过）
 
@@ -100,14 +100,14 @@ npm run build             # 类型检查 + 生产构建
 
 - **存储**：接口令牌、API Key 等敏感凭证不得明文落库，须加密（如 Fernet 对称加密，参考 `server/internal/security` 的 `EncryptSecret` / `DecryptSecret` 与 `server/internal/service/aisearch`，密文存 `*_encrypted` 字段）或哈希后存储；需要界面回显的凭证必须**加密**（可逆）入库，哈希仅用于纯认证查找。
 - **回显**：读取接口必须解密回显明文凭证，前端每次进入页面都能看到已保存的值（如用户接口令牌读取时 `api_token` 字段始终回显，用户无需每次重新生成）。**禁止**让界面出现「库中只存哈希，请重新生成后再复制」之类需要用户每次重新生成 / 输入的提示。
-- **用户接口令牌（已按约定改造）**：`user` 表双列存储——`api_token_hash`（SHA-256，认证快速查找）+ `api_token_enc`（Fernet 密文，可逆回显）；`/users` 读取与 PATCH 每次解密回显（见 `server/internal/service/dictionary` 的 `echoAPIToken`）。仅存哈希的历史数据在令牌下次成功用于接口调用时由认证路径自动加密回写（见 `server/internal/auth` 的 `FindUserByAPIToken`），此后持续回显，无需用户重新生成。
+- **用户接口令牌**：`app_user` 表双列存储——`api_token_hash`（SHA-256，认证快速查找）+ `api_token_enc`（Fernet 密文，可逆回显）；生成时同时写入两列，`/users` 读取与 PATCH 及 `/auth/me/api-token` 每次解密回显（见 `server/internal/service/dictionary` 的 `echoAPIToken`）。
 - **涉及此类存储 / 回显改动时**：同步更新 `docs/openapi.yaml` 契约并重新生成前端类型（在 `web/` 目录执行 `npm run generate:api`），在 PR 描述中说明加解密与回显方案。
 
 ## 申购项目隔离约定（必须遵守）
 
 只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；
 仓库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。实现集中在 `server/internal/db`（会话上的项目上下文）
-与 `server/internal/auth`（`RequireProject` 依赖）：业务查询参数 `?project_id=` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。项目不是请求头；旧客户端的 `X-Project-Id` 头仅作兼容兜底。改代码时遵守以下约定：
+与 `server/internal/auth`（`RequireProject` 依赖）：业务查询参数 `?project_id=` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。项目只认查询参数 `?project_id=`。改代码时遵守以下约定：
 
 - **新增申购表才带 `project_id` 并登记到 `server/internal/model` 的 `ProjectScopedTables`**（同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。新增仓库 / 隐患 / 台账 / 工作表**不要**带 `project_id`，也不要登记。
 - **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目参数时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
@@ -141,7 +141,7 @@ npm run build             # 类型检查 + 生产构建
 
 ## 写接口幂等约定（必须遵守）
 
-- **写请求必须可安全重放**：服务端在 `web.H` 用 Redis 对 `Idempotency-Key`（缺省回退 `X-Request-ID`）去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，并记录请求体哈希；已完成重放原响应（`Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同请求体 409 `IDEMPOTENCY_KEY_REUSED`。
+- **写请求必须可安全重放**：服务端在 `web.H` 用 Redis 对 `Idempotency-Key` 去重，键作用域为「项目 + 用户 + 方法 + 路径 + 客户端键」，并记录请求体哈希；已完成重放原响应（`Idempotent-Replay: true`），处理中 409 `REQUEST_IN_PROGRESS`，同键不同请求体 409 `IDEMPOTENCY_KEY_REUSED`。
 - **不参与幂等**：`/api/v1/auth/*`（下发令牌）、`/api/v1/users*`（响应回显长期接口令牌）、`/api/v1/mcp/`（JSON-RPC 长协议）、流式 SSE 接口（`web.HStream`，自行用请求体 `client_message_id` / `turn_id` 幂等）、`multipart/form-data` 上传、GET/HEAD/OPTIONS、文件响应；请求体 >4MB 不做幂等，响应体 >512KB 不存。
 - **新增写接口时**：不要依赖「一次请求只执行一次」；同一事务内的副作用必须可重复执行，事务外副作用走 `AfterCommit` / 事务内 outbox；不要用幂等键重传大文件。
 - **客户端幂等键**：`web/src/api/client.ts` 自动给写请求生成键；表单用 `useSubmitKey()` 在一次「打开 → 保存成功」周期内复用；小程序 `utils/request.js` 同样跨重试复用。
