@@ -206,8 +206,6 @@ func (w *Where) Empty() bool { return len(w.parts) == 0 }
 
 // EventOptions 是 LogEvent 的可选字段。
 type EventOptions struct {
-	OldStatus  *string
-	NewStatus  *string
 	Remark     *string
 	BeforeData any
 	AfterData  any
@@ -224,8 +222,8 @@ func LogEvent(s *db.Session, businessType string, businessID int64, action strin
 		return err
 	}
 	_, err = s.Exec(
-		"INSERT INTO business_event_log (business_type, business_id, action, old_status, new_status, occurred_at, remark, before_data, after_data) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		businessType, businessID, action, opt.OldStatus, opt.NewStatus, UTCNow(), opt.Remark, before, after,
+		"INSERT INTO business_event_log (business_type, business_id, action, occurred_at, remark, before_data, after_data) VALUES (?, ?, ?, ?, ?, ?, ?)",
+		businessType, businessID, action, UTCNow(), opt.Remark, before, after,
 	)
 	return err
 }

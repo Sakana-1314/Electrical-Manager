@@ -201,7 +201,7 @@ flowchart TD
 | `organization` | `Organization` | 组织架构树（一级组织 + 二级单位，至多 3 层；`is_default` 标记新用户默认归属） | 用户 |
 | `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
-| `business_event_log` | `BusinessEventLog` | 业务事件日志（状态流转与数据快照） | 系统配置 |
+| `business_event_log` | `BusinessEventLog` | 业务事件日志（操作与数据快照） | 系统配置 |
 | `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、聚合、可空项目、载荷、投递状态） | 平台 |
 | `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（环境变量渠道或 `push_channel`） | Webhook |
 | `push_channel` | `PushChannel` | 管理端自定义推送渠道（加密凭证、启用状态、订阅事件） | Webhook |
@@ -408,8 +408,6 @@ erDiagram
 | `business_event_log` | `business_type` | VARCHAR(64) | 否 | 无 | 业务类型标识 |
 | `business_event_log` | `business_id` | BIGINT UNSIGNED | 否 | 无 | 业务主键（弱关联，无外键） |
 | `business_event_log` | `action` | VARCHAR(64) | 否 | 无 | 动作标识 |
-| `business_event_log` | `old_status` | VARCHAR(32) | 是 | NULL | 变更前状态 |
-| `business_event_log` | `new_status` | VARCHAR(32) | 是 | NULL | 变更后状态 |
 | `business_event_log` | `occurred_at` | DATETIME(6) | 否 | CURRENT_TIMESTAMP(6) | 事件发生时间 |
 | `business_event_log` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `business_event_log` | `before_data` | JSON | 是 | NULL | 变更前数据快照 |
