@@ -43,6 +43,11 @@
 | 页面底色光晕 | `--page-glow` | 主色 7% 径向光晕 | 主色 8% 径向光晕 |
 | 流水详情 Hero 底 | `--color-hero` | 白→浅蓝渐变 | 深灰→深蓝灰渐变 |
 | 加载遮罩底 / 卡片 | `--color-mask-surface` / `--color-overlay-surface` | 半透明浅灰 / `#ffffff` | 半透明深灰 / `#1e242d` |
+| 登录页品牌面板底色 / 强调色 | `--login-brand-bg` / `--login-brand-accent` | `#0a1020` / `#7dd3fc` | 同左（固定深色科技风，不随外观档位切换） |
+| 登录页品牌面板边框 / 浅表面 | `--login-brand-border` / `--login-brand-surface` | `rgb(255 255 255 / 10%)` / `rgb(255 255 255 / 4%)` | 同左 |
+| 登录页品牌面板次级文字 / 弱文字 | `--login-brand-muted` / `--login-brand-faint` | `rgb(255 255 255 / 56%)` / `rgb(255 255 255 / 34%)` | 同左 |
+| 登录页品牌面板网格 / 极光光晕 | `--login-brand-grid` / `--login-brand-aurora-a` / `--login-brand-aurora-b` | 亮蓝 6% / 天蓝 22% / 品牌蓝 20% | 同左 |
+| 登录页品牌面板等宽字体 | `--login-brand-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | 同左 |
 
 | 项 | 值 |
 | --- | --- |
@@ -71,6 +76,15 @@
 | 首屏 | `index.html` 在入口脚本前用同一规则预置 `data-theme`，避免刷新时先浅后深的闪烁；app 启动后再由 store 校正 |
 | 不设快捷按钮 | 用户菜单之外不放独立的明暗切换图标，外观只从「外观」二级菜单切换（避免同一功能两个入口） |
 | 新增样式 | 只引用上文令牌，不写死颜色；确需新颜色时先在设计令牌表里加一组浅 / 深值，再引用变量 |
+
+### 登录页
+
+| 项 | 要求 |
+| --- | --- |
+| 布局 | 桌面端左右分栏：左侧深色科技风品牌区（固定深色，不随外观档位切换），右侧表单卡片跟随明暗主题；窄屏（≤980px）隐藏左侧品牌区，由右侧顶部精简品牌头替代 |
+| 左侧品牌区 | 深色底 + 细网格底纹（径向遮罩）+ 两片缓慢漂移的极光光晕 + 品牌行 + 等宽 eyebrow / 标语 + 三条能力点（`NIcon` 图标）+ 底部自动轮播的 AI 终端卡片（`LoginTerminal.vue`，逐字打字与 Thinking 动效，`prefers-reduced-motion` 时停用）+ 页脚；颜色一律引用 `--login-brand-*` 令牌 |
+| 右侧表单区 | 卡片含等宽 badge + 标题 + 页签（默认「小程序扫码」，另一页签「账号密码」）；扫码页签通过 SSE 长连接接收 `confirmed` / `expired` 事件（服务端 15 秒心跳防 CDN 超时，前端断线自动重连），二维码图片白底保持可扫描；油猴脚本授权模式沿用同一卡片 |
+| 动效 | 装饰动画仅限左侧品牌区的进度入场、极光漂移与终端打字；`prefers-reduced-motion` 时全部停用 |
 
 小程序端**不提供手动档位**，直接使用 TDesign 官方主题文件 `miniprogram/theme.wxss`，靠 `prefers-color-scheme` 自动跟随设备深色模式：
 

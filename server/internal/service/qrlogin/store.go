@@ -1,8 +1,9 @@
 // Package qrlogin 网页端「小程序扫码登录」的临时会话存储。
 //
-// 会话存在 Redis（5 分钟 TTL）：session id 为 UUID，网页创建后展示小程序码；
-// 小程序确认时写入用户 id，网页轮询取走一次性登录结果后立即删除。
-// 不落数据库、不写审计；多副本共享同一份状态，进程重启后已发起的会话仍可继续。
+// 会话存在 Redis（5 分钟 TTL）：session id 为 UUID，网页创建后展示小程序码，
+// 并通过 SSE 长连接等待结果；小程序确认时写入用户 id 并经 Redis Pub/Sub 通知等待方，
+// SSE 取走一次性登录结果后立即删除。不落数据库、不写审计；多副本共享同一份状态，
+// 进程重启后已发起的会话仍可继续。
 package qrlogin
 
 import (
@@ -23,6 +24,10 @@ const (
 	// SessionTTL 二维码有效期：足够用户扫码、打开小程序并确认。
 	SessionTTL = 5 * time.Minute
 )
+
+// HeartbeatInterval SSE 心跳注释间隔：远小于常见 CDN / 反向代理的空闲超时（60 秒），
+// 保证扫码等待期间长连接不会被判定为挂死而中断。变量形式便于单测缩短间隔。
+var HeartbeatInterval = 15 * time.Second
 
 // Status 扫码登录会话状态。
 type Status string
@@ -61,6 +66,7 @@ func Scene(id string) string {
 
 func sessionKey(id string) string { return redisx.Key("qr", "sess", id) }
 func codeKey(id string) string    { return redisx.Key("qr", "code", id) }
+func eventsKey(id string) string  { return redisx.Key("qr", "sess", id, "events") }
 
 func cacheUnavailable() error {
 	return apperr.New("CACHE_UNAVAILABLE", "缓存服务暂不可用，请稍后重试")
@@ -187,11 +193,91 @@ func Confirm(ctx context.Context, rawID string, userID int64) error {
 	}
 	switch result {
 	case 1, 0:
+		// 通知正在等待该会话的 SSE 长连接；没有订阅者时 PUBLISH 返回 0，不影响确认结果。
+		// 发送失败也不回滚确认：SSE 等待方会按心跳周期复查状态兜底。
+		_ = redisx.Default.RDB().Publish(ctx, eventsKey(id), "confirmed").Err()
 		return nil
 	case -2:
 		return sessionConflict()
 	default:
 		return sessionExpired()
+	}
+}
+
+// Wait 等待扫码会话结果，供 SSE 长连接使用：
+//   - 先订阅确认通知再读取当前状态，避免订阅建立前已完成的确认被漏掉；
+//   - 会话仍为 pending 时才调用 onStart（此时连接已确认可用，可以写 SSE 响应头）；
+//   - pending 期间每隔 heartbeat 调用 onHeartbeat 写心跳注释并 flush，同时顺带复查状态，
+//     防止确认通知丢失时一直等下去；
+//   - confirmed 时消费会话（一次性）并返回；过期 / 客户端取消返回 expired / ctx.Err()。
+func Wait(ctx context.Context, rawID string, heartbeat time.Duration, onStart, onHeartbeat func() error) (*Session, Status, error) {
+	id, ok := CanonicalID(rawID)
+	if !ok {
+		return nil, StatusExpired, nil
+	}
+	if !redisx.Ready() {
+		return nil, StatusExpired, cacheUnavailable()
+	}
+	if heartbeat <= 0 {
+		heartbeat = HeartbeatInterval
+	}
+	pubsub := redisx.Default.RDB().Subscribe(ctx, eventsKey(id))
+	defer func() { _ = pubsub.Close() }()
+	// 等待订阅确认建立后再读取状态 / 等待消息，否则订阅建立前的 PUBLISH 会丢失。
+	if _, err := pubsub.Receive(ctx); err != nil {
+		return nil, StatusExpired, cacheUnavailable()
+	}
+	messages := pubsub.Channel()
+
+	session, status, err := Take(ctx, id)
+	if err != nil {
+		return nil, status, err
+	}
+	if status != StatusPending || session == nil {
+		return session, status, nil
+	}
+	if onStart != nil {
+		if err := onStart(); err != nil {
+			return nil, StatusExpired, err
+		}
+	}
+
+	expireTimer := time.NewTimer(time.Until(session.ExpiresAt))
+	defer expireTimer.Stop()
+	heartbeatTicker := time.NewTicker(heartbeat)
+	defer heartbeatTicker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, StatusExpired, ctx.Err()
+		case <-expireTimer.C:
+			return nil, StatusExpired, nil
+		case <-heartbeatTicker.C:
+			if onHeartbeat != nil {
+				if err := onHeartbeat(); err != nil {
+					return nil, StatusExpired, err
+				}
+			}
+			// 兜底复查：确认通知丢失或 PUBLISH 失败时仍能拿到结果。
+			session, status, err := Take(ctx, id)
+			if err != nil {
+				return nil, status, err
+			}
+			if status != StatusPending {
+				return session, status, nil
+			}
+		case _, open := <-messages:
+			if !open {
+				return nil, StatusExpired, cacheUnavailable()
+			}
+			session, status, err := Take(ctx, id)
+			if err != nil {
+				return nil, status, err
+			}
+			if status != StatusPending {
+				return session, status, nil
+			}
+		}
 	}
 }
 

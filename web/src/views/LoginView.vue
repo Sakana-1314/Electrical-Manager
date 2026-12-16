@@ -1,11 +1,13 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { NIcon, useMessage, type FormInst, type FormRules } from 'naive-ui'
+import { CubeOutline, GitNetworkOutline, ShieldCheckmarkOutline } from '@vicons/ionicons5'
 import { useAuthStore } from '@/stores/auth'
 import { authApi } from '@/api/auth'
 import { resolveLandingRouteName } from '@/utils/navigation'
 import { LOGO_URL } from '@/constants/branding'
+import LoginTerminal, { type TerminalScene } from '@/components/LoginTerminal.vue'
 import {
   hasHandoffIntent,
   sessionHandoffRequest,
@@ -63,14 +65,42 @@ const rules: FormRules = {
   password: { required: true, message: '请输入密码', trigger: 'blur' },
 }
 
+const points: Array<{ icon: Component; title: string; desc: string }> = [
+  {
+    icon: CubeOutline,
+    title: '清晰',
+    desc: '库存、申购、台账与隐患集中呈现，数字自己说话。',
+  },
+  {
+    icon: GitNetworkOutline,
+    title: '有序',
+    desc: '申购按项目隔离，计划、编码与到货环环相扣。',
+  },
+  {
+    icon: ShieldCheckmarkOutline,
+    title: '守护',
+    desc: '权限按岗收好，扫码即办，现场也能从容响应。',
+  },
+]
+
+const terminalScenes: TerminalScene[] = [
+  { ask: '交流接触器还剩多少库存？', answer: '二级库当前 18 个，高于安全库存 8 个。' },
+  { ask: '帮我查下这周的申购计划。', answer: '本周有 4 条待处理计划，其中 2 条待补物料编码。' },
+  { ask: '三号皮带机的隐患整改了吗？', answer: '已整改并验收，现场照片与记录都已归档。' },
+  { ask: '汇总本月二级库出入库。', answer: '已按物资与班组汇总，共 86 笔流水。' },
+]
+
 type QrStatus = 'idle' | 'loading' | 'ready' | 'expired' | 'error'
 const activeTab = ref<'password' | 'qr'>('qr')
 const qrStatus = ref<QrStatus>('idle')
 const qrImageUrl = ref('')
 const qrImageFailed = ref(false)
 const qrSessionId = ref('')
-let qrPollTimer: number | undefined
+let qrStreamAbort: AbortController | undefined
+let qrReconnectTimer: number | undefined
 let disposed = false
+/** 每次重建 / 停止扫码会话都递增，用来丢弃旧会话迟到的响应与 SSE 事件。 */
+let qrGeneration = 0
 
 /** 登录成功后的落地页：有回跳目标就回跳，否则落到当前权限下第一个可见主 tab。 */
 async function afterLogin() {
@@ -96,66 +126,93 @@ async function submit() {
   }
 }
 
-function stopQrPolling() {
-  if (qrPollTimer === undefined) return
-  window.clearTimeout(qrPollTimer)
-  qrPollTimer = undefined
+function stopQrStream() {
+  qrGeneration += 1
+  qrStreamAbort?.abort()
+  qrStreamAbort = undefined
+  if (qrReconnectTimer !== undefined) {
+    window.clearTimeout(qrReconnectTimer)
+    qrReconnectTimer = undefined
+  }
 }
 
-/** 创建扫码会话并开始轮询；同一时间只保留一个会话。 */
+/** 创建扫码会话并建立 SSE 长连接；同一时间只保留一个会话。 */
 async function startQrLogin() {
-  stopQrPolling()
+  stopQrStream()
+  const generation = qrGeneration
   qrSessionId.value = ''
   qrImageUrl.value = ''
   qrImageFailed.value = false
   qrStatus.value = 'loading'
   try {
     const session = await authApi.createQrSession()
-    if (disposed || activeTab.value !== 'qr') return
+    if (disposed || generation !== qrGeneration || activeTab.value !== 'qr') return
     qrSessionId.value = session.session_id
     qrImageUrl.value = authApi.qrCodeUrl(session.session_id)
     qrStatus.value = 'ready'
-    void pollQrLogin()
+    void watchQrSession(session.session_id, generation)
   } catch {
+    if (disposed || generation !== qrGeneration) return
     qrStatus.value = 'error'
   }
 }
 
-/** 轮询扫码结果；confirmed 时写入登录态并跳转。网络抖动只等下一轮。 */
-async function pollQrLogin() {
-  const sessionId = qrSessionId.value
-  if (!sessionId || disposed || activeTab.value !== 'qr') return
+/**
+ * 通过 SSE 接收扫码结果（服务端带心跳，客户端不再轮询）。
+ * confirmed 写入登录态并跳转；expired 提示刷新；长连接意外断开时自动重连（会话状态仍在 Redis）。
+ */
+async function watchQrSession(sessionId: string, generation: number) {
+  const controller = new AbortController()
+  qrStreamAbort = controller
+  const active = () =>
+    !disposed &&
+    generation === qrGeneration &&
+    qrSessionId.value === sessionId &&
+    activeTab.value === 'qr'
+
+  let terminal = false
+  const scheduleReconnect = () => {
+    if (!active() || terminal || controller.signal.aborted) return
+    if (qrReconnectTimer !== undefined) return
+    qrReconnectTimer = window.setTimeout(() => {
+      qrReconnectTimer = undefined
+      if (active() && !terminal) void watchQrSession(sessionId, generation)
+    }, 1500)
+  }
+
   try {
-    const result = await authApi.qrSession(sessionId)
-    if (result.status === 'confirmed') {
-      if (result.access_token && result.refresh_token && result.user) {
-        auth.adoptSession({
-          access_token: result.access_token,
-          refresh_token: result.refresh_token,
-          user: result.user,
-        })
-        stopQrPolling()
-        await finishLogin(result.access_token)
-        return
-      }
-    }
-    if (result.status === 'expired') {
-      qrStatus.value = 'expired'
-      return
-    }
+    await authApi.streamQrSession(sessionId, {
+      signal: controller.signal,
+      onEvent: (event) => {
+        if (!active()) return
+        if (event.type === 'confirmed') {
+          terminal = true
+          stopQrStream()
+          auth.adoptSession({
+            access_token: event.access_token,
+            refresh_token: event.refresh_token,
+            user: event.user,
+          })
+          void finishLogin(event.access_token)
+        } else if (event.type === 'expired') {
+          terminal = true
+          stopQrStream()
+          qrStatus.value = 'expired'
+        }
+      },
+    })
   } catch {
-    // 会话创建后偶发网络失败不终止轮询，下一轮继续。
+    // 连接失败 / 被中止：由下方统一决定是否重连，不在这里改页签状态。
   }
-  if (!disposed && activeTab.value === 'qr') {
-    qrPollTimer = window.setTimeout(() => void pollQrLogin(), 1500)
-  }
+  if (terminal || controller.signal.aborted) return
+  scheduleReconnect()
 }
 
 watch(activeTab, (tab) => {
   if (tab === 'qr') {
     void startQrLogin()
   } else {
-    stopQrPolling()
+    stopQrStream()
     qrStatus.value = 'idle'
   }
 })
@@ -194,70 +251,146 @@ function closeHandoffWindow() {
 
 onBeforeUnmount(() => {
   disposed = true
-  stopQrPolling()
+  stopQrStream()
 })
 </script>
 
 <template>
-  <main class="login-page">
-    <section class="login-intro">
-      <div class="intro-content">
-        <img class="login-logo" :src="LOGO_URL" alt="系统 Logo" />
-        <span class="eyebrow">ELECTRICAL WORKSHOP</span>
-        <h1>HXNI<br />电气无忧</h1>
-      </div>
-    </section>
-    <section class="login-panel">
-      <n-card class="login-card" :bordered="false">
-        <!-- 油猴脚本的授权模式：登录后停在本页，等用户点一次授权把登录态交回脚本窗口。 -->
-        <template v-if="handoff">
-          <h2>{{ handoffDelivered ? '已授权' : '授权登录' }}</h2>
-          <p class="handoff-hint">
-            油猴脚本正在请求使用你的登录态来同步采购数据。登录成功后点「授权」即可，登录态只交给这次授权会话。
+  <main class="auth">
+    <!-- 左侧品牌区：网格 / 极光光晕 / 终端卡片的纯 CSS 科技风，窄屏隐藏并由右侧移动端品牌头替代 -->
+    <aside class="brand" aria-label="HXNI 电气无忧">
+      <div class="brand__grid" aria-hidden="true"></div>
+      <div class="brand__aurora brand__aurora--a" aria-hidden="true"></div>
+      <div class="brand__aurora brand__aurora--b" aria-hidden="true"></div>
+
+      <div class="brand__inner">
+        <div class="brand__top">
+          <img class="brand__logo" :src="LOGO_URL" alt="系统 Logo" />
+          <div class="brand__name">
+            <strong>HXNI 电气无忧</strong>
+            <span>ELECTRICAL WORKSHOP</span>
+          </div>
+        </div>
+
+        <div class="brand__copy">
+          <p class="brand__eyebrow">HXNI ELECTRICAL · SMART WORKSHOP</p>
+          <h1>把复杂留给系统，<br /><em>把从容留给现场。</em></h1>
+          <p class="brand__lead">
+            二级库、申购、台账、隐患与智能体在同一处协同，让检修与备件管理的每一步都清晰可循。
           </p>
-          <div v-if="handoffDelivered" class="handoff-result">
-            <n-alert type="success" :show-icon="true">已授权，可以关闭本窗口。</n-alert>
-            <n-button block size="large" type="primary" @click="closeHandoffWindow"
-              >关闭窗口</n-button
-            >
+
+          <ul class="brand__points">
+            <li v-for="point in points" :key="point.title">
+              <span class="brand__point-icon">
+                <n-icon :size="18"><component :is="point.icon" /></n-icon>
+              </span>
+              <div>
+                <strong>{{ point.title }}</strong>
+                <p>{{ point.desc }}</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <LoginTerminal :scenes="terminalScenes" />
+
+        <p class="brand__foot">© 2026 HXNI 电气无忧 · 检修维护部电气自动化车间</p>
+      </div>
+    </aside>
+
+    <section class="panel">
+      <div class="panel__inner">
+        <div class="mobile-brand">
+          <img class="mobile-brand__logo" :src="LOGO_URL" alt="系统 Logo" />
+          <div>
+            <strong>HXNI 电气无忧</strong>
+            <span>ELECTRICAL WORKSHOP</span>
           </div>
-          <div v-else-if="pendingSession" class="handoff-result">
-            <n-alert v-if="handoffFailed" type="error" :show-icon="true">{{
-              handoffFailed
-            }}</n-alert>
-            <n-button
-              block
-              size="large"
-              type="primary"
-              :loading="authorizing"
-              @click="authorizeUserscript"
-            >
-              授权脚本使用我的登录态
-            </n-button>
+        </div>
+
+        <n-card class="login-card" :bordered="false">
+          <div class="card__head">
+            <span class="card__badge">HXNI ELECTRICAL</span>
+            <h2 v-if="handoff">{{ handoffDelivered ? '已授权' : '授权登录' }}</h2>
+            <h2 v-else>欢迎登录</h2>
           </div>
+          <!-- 油猴脚本的授权模式：登录后停在本页，等用户点一次授权把登录态交回脚本窗口。 -->
+          <template v-if="handoff">
+            <p class="handoff-hint">
+              油猴脚本正在请求使用你的登录态来同步采购数据。登录成功后点「授权」即可，登录态只交给这次授权会话。
+            </p>
+            <div v-if="handoffDelivered" class="handoff-result">
+              <n-alert type="success" :show-icon="true">已授权，可以关闭本窗口。</n-alert>
+              <n-button block size="large" type="primary" @click="closeHandoffWindow"
+                >关闭窗口</n-button
+              >
+            </div>
+            <div v-else-if="pendingSession" class="handoff-result">
+              <n-alert v-if="handoffFailed" type="error" :show-icon="true">{{
+                handoffFailed
+              }}</n-alert>
+              <n-button
+                block
+                size="large"
+                type="primary"
+                :loading="authorizing"
+                @click="authorizeUserscript"
+              >
+                授权脚本使用我的登录态
+              </n-button>
+            </div>
+            <template v-else>
+              <n-tabs v-model:value="activeTab" type="segment" animated>
+                <n-tab-pane name="qr" tab="小程序扫码">
+                  <div class="qr-login">
+                    <div v-if="qrStatus === 'loading'" class="qr-state">
+                      <n-spin size="small" />
+                      <span>正在生成二维码…</span>
+                    </div>
+                    <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
+                      <img
+                        class="qr-image"
+                        :src="qrImageUrl"
+                        alt="小程序扫码登录二维码"
+                        @error="qrImageFailed = true"
+                      />
+                      <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
+                    </template>
+                    <div v-else class="qr-state qr-error">
+                      <p>二维码暂时不可用，请使用账号密码登录。</p>
+                      <n-button size="small" @click="startQrLogin">重试</n-button>
+                    </div>
+                  </div>
+                </n-tab-pane>
+                <n-tab-pane name="password" tab="账号密码">
+                  <n-form
+                    ref="formRef"
+                    :model="model"
+                    :rules="rules"
+                    size="large"
+                    @submit.prevent="submit"
+                  >
+                    <n-form-item label="用户名" path="username"
+                      ><n-input v-model:value="model.username" placeholder="用户名"
+                    /></n-form-item>
+                    <n-form-item label="密码" path="password"
+                      ><n-input
+                        v-model:value="model.password"
+                        type="password"
+                        show-password-on="click"
+                        placeholder="密码"
+                        @keyup.enter="submit"
+                    /></n-form-item>
+                    <n-button type="primary" block size="large" :loading="loading" @click="submit"
+                      >登录</n-button
+                    >
+                  </n-form>
+                </n-tab-pane>
+              </n-tabs>
+            </template>
+          </template>
           <template v-else>
             <n-tabs v-model:value="activeTab" type="segment" animated>
-              <n-tab-pane name="qr" tab="小程序扫码">
-                <div class="qr-login">
-                  <div v-if="qrStatus === 'loading'" class="qr-state">
-                    <n-spin size="small" />
-                    <span>正在生成二维码…</span>
-                  </div>
-                  <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
-                    <img
-                      class="qr-image"
-                      :src="qrImageUrl"
-                      alt="小程序扫码登录二维码"
-                      @error="qrImageFailed = true"
-                    />
-                    <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
-                  </template>
-                  <div v-else class="qr-state qr-error">
-                    <p>二维码暂时不可用，请使用账号密码登录。</p>
-                    <n-button size="small" @click="startQrLogin">重试</n-button>
-                  </div>
-                </div>
-              </n-tab-pane>
               <n-tab-pane name="password" tab="账号密码">
                 <n-form
                   ref="formRef"
@@ -282,142 +415,257 @@ onBeforeUnmount(() => {
                   >
                 </n-form>
               </n-tab-pane>
+              <n-tab-pane name="qr" tab="小程序扫码">
+                <div class="qr-login">
+                  <div v-if="qrStatus === 'loading'" class="qr-state">
+                    <n-spin size="small" />
+                    <span>正在生成二维码…</span>
+                  </div>
+                  <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
+                    <img
+                      class="qr-image"
+                      :src="qrImageUrl"
+                      alt="小程序扫码登录二维码"
+                      @error="qrImageFailed = true"
+                    />
+                    <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
+                    <p class="qr-subhint">二维码 5 分钟内有效</p>
+                  </template>
+                  <div v-else-if="qrStatus === 'ready'" class="qr-state qr-error">
+                    <p>二维码生成失败，请重试或使用账号密码登录。</p>
+                    <n-button size="small" @click="startQrLogin">重新生成</n-button>
+                  </div>
+                  <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
+                    <p>二维码已过期</p>
+                    <n-button size="small" type="primary" secondary @click="startQrLogin"
+                      >刷新二维码</n-button
+                    >
+                  </div>
+                  <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
+                    <p>扫码登录暂时不可用，请使用账号密码登录。</p>
+                    <n-button size="small" @click="startQrLogin">重试</n-button>
+                  </div>
+                </div>
+              </n-tab-pane>
             </n-tabs>
           </template>
-        </template>
-        <template v-else>
-          <h2>欢迎登录</h2>
-          <n-tabs v-model:value="activeTab" type="segment" animated>
-            <n-tab-pane name="password" tab="账号密码">
-              <n-form
-                ref="formRef"
-                :model="model"
-                :rules="rules"
-                size="large"
-                @submit.prevent="submit"
-              >
-                <n-form-item label="用户名" path="username"
-                  ><n-input v-model:value="model.username" placeholder="用户名"
-                /></n-form-item>
-                <n-form-item label="密码" path="password"
-                  ><n-input
-                    v-model:value="model.password"
-                    type="password"
-                    show-password-on="click"
-                    placeholder="密码"
-                    @keyup.enter="submit"
-                /></n-form-item>
-                <n-button type="primary" block size="large" :loading="loading" @click="submit"
-                  >登录</n-button
-                >
-              </n-form>
-            </n-tab-pane>
-            <n-tab-pane name="qr" tab="小程序扫码">
-              <div class="qr-login">
-                <div v-if="qrStatus === 'loading'" class="qr-state">
-                  <n-spin size="small" />
-                  <span>正在生成二维码…</span>
-                </div>
-                <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
-                  <img
-                    class="qr-image"
-                    :src="qrImageUrl"
-                    alt="小程序扫码登录二维码"
-                    @error="qrImageFailed = true"
-                  />
-                  <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
-                  <p class="qr-subhint">二维码 5 分钟内有效</p>
-                </template>
-                <div v-else-if="qrStatus === 'ready'" class="qr-state qr-error">
-                  <p>二维码生成失败，请重试或使用账号密码登录。</p>
-                  <n-button size="small" @click="startQrLogin">重新生成</n-button>
-                </div>
-                <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
-                  <p>二维码已过期</p>
-                  <n-button size="small" type="primary" secondary @click="startQrLogin"
-                    >刷新二维码</n-button
-                  >
-                </div>
-                <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
-                  <p>扫码登录暂时不可用，请使用账号密码登录。</p>
-                  <n-button size="small" @click="startQrLogin">重试</n-button>
-                </div>
-              </div>
-            </n-tab-pane>
-          </n-tabs>
-        </template>
-      </n-card>
+        </n-card>
+
+        <p class="panel__foot">HXNI 电气无忧 · 检修维护部电气自动化车间</p>
+      </div>
     </section>
   </main>
 </template>
 
 <style scoped>
-.login-page {
+.auth {
+  display: flex;
   min-height: 100vh;
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
+  min-height: 100dvh;
   background: var(--color-bg);
 }
-.login-intro {
-  background:
-    radial-gradient(circle at 18% 20%, rgb(255 255 255 / 14%), transparent 24%),
-    var(--gradient-brand);
-  color: white;
-  display: grid;
-  place-items: center;
+
+/* ===== 左侧品牌区（固定深色科技风） ===== */
+.brand {
   position: relative;
+  flex: 1 1 56%;
+  max-width: 860px;
+  min-height: 100%;
   overflow: hidden;
+  background: var(--login-brand-bg);
+  color: var(--login-brand-text);
 }
-.login-intro::after {
-  content: '';
+.brand__grid {
   position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--login-brand-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--login-brand-grid) 1px, transparent 1px);
+  background-size: 46px 46px;
+  mask-image: radial-gradient(ellipse at 40% 30%, #000 20%, transparent 72%);
+  pointer-events: none;
+}
+.brand__aurora {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  pointer-events: none;
+}
+.brand__aurora--a {
+  top: -140px;
+  left: -80px;
   width: 480px;
   height: 480px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 50%;
-  right: -120px;
-  bottom: -160px;
-  box-shadow:
-    0 0 0 80px rgba(255, 255, 255, 0.04),
-    0 0 0 160px rgba(255, 255, 255, 0.03);
+  background: var(--login-brand-aurora-a);
+  animation: aurora-float 14s ease-in-out infinite alternate;
 }
-.intro-content {
+.brand__aurora--b {
+  right: -160px;
+  bottom: 6%;
+  width: 420px;
+  height: 420px;
+  background: var(--login-brand-aurora-b);
+  animation: aurora-float 18s ease-in-out infinite alternate-reverse;
+}
+.brand__inner {
+  position: relative;
   z-index: 1;
-  max-width: 500px;
-  padding: 48px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 100dvh;
+  padding: 42px 64px 34px;
 }
-.eyebrow {
-  letter-spacing: 3px;
-  opacity: 0.75;
+.brand__top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
 }
-.login-logo {
-  display: block;
-  width: 88px;
-  height: 88px;
-  margin-bottom: 24px;
+.brand__logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
   object-fit: contain;
+  box-shadow: 0 10px 30px rgb(56 189 248 / 20%);
 }
-h1 {
-  font-size: 48px;
+.brand__name {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.35;
+}
+.brand__name strong {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+.brand__name span {
+  color: var(--login-brand-faint);
+  font-family: var(--login-brand-mono);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+.brand__copy {
+  margin-top: 62px;
+  max-width: 520px;
+  animation: rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.brand__eyebrow {
+  margin: 0;
+  color: var(--login-brand-accent);
+  font-family: var(--login-brand-mono);
+  font-size: 12px;
+  letter-spacing: 0.22em;
+}
+.brand__copy h1 {
+  margin: 28px 0 22px;
+  font-size: clamp(34px, 3.4vw, 46px);
+  font-weight: 650;
   line-height: 1.25;
-  margin: 20px 0 0;
+  letter-spacing: -0.01em;
 }
-.login-panel {
+.brand__copy h1 em {
+  font-style: normal;
+  color: var(--login-brand-accent);
+}
+.brand__lead {
+  margin: 0;
+  max-width: 440px;
+  color: var(--login-brand-muted);
+  font-size: 16px;
+  line-height: 1.85;
+}
+.brand__points {
   display: grid;
+  gap: 28px;
+  margin: 34px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.brand__points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.brand__point-icon {
+  display: grid;
+  flex: none;
   place-items: center;
-  padding: 48px;
-  /* 与业务页共用一个页面底色光晕令牌（浅色几乎不可见，深色下是氛围底色） */
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgb(125 211 252 / 22%);
+  border-radius: 10px;
+  background: rgb(125 211 252 / 8%);
+  color: var(--login-brand-accent);
+}
+.brand__points strong {
+  display: block;
+  margin-bottom: 3px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.brand__points p {
+  margin: 0;
+  color: var(--login-brand-faint);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.brand__foot {
+  margin: 22px 0 0;
+  color: rgb(255 255 255 / 26%);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+}
+
+/* ===== 右侧表单区 ===== */
+.panel {
+  display: flex;
+  flex: 1 1 44%;
+  align-items: center;
+  justify-content: center;
+  padding: 64px;
   background: var(--page-glow), var(--color-bg);
 }
+.panel__inner {
+  width: 100%;
+  max-width: 420px;
+}
+.mobile-brand {
+  display: none;
+}
 .login-card {
-  width: 420px;
+  width: 100%;
   border: 1px solid var(--color-border-subtle);
   box-shadow: var(--shadow-card-strong);
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.card__head {
+  margin-bottom: 22px;
+}
+.card__badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-family: var(--login-brand-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
 }
 h2 {
+  margin: 0;
   font-size: 28px;
-  margin: 0 0 22px;
+  font-weight: 650;
 }
+.panel__foot {
+  margin: 18px 0 0;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
 .qr-login {
   display: flex;
   min-height: 292px;
@@ -434,7 +682,7 @@ h2 {
   border: 1px solid var(--color-border-subtle);
   border-radius: 12px;
   /* 小程序码是白底图片，深色模式下也保持白底以保证可扫描 */
-  background: #fff;
+  background: var(--color-scan-surface);
 }
 .qr-state {
   display: flex;
@@ -462,37 +710,86 @@ h2 {
   color: var(--color-text-muted);
   font-size: 12px;
 }
-@media (max-width: 768px) {
-  .login-page {
-    grid-template-columns: minmax(0, 1fr);
+.handoff-hint {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.handoff-result {
+  display: grid;
+  gap: 14px;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
   }
-  .login-intro {
-    min-height: 220px;
-    place-items: center;
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
-  .login-intro::after {
+}
+
+@keyframes aurora-float {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(24px, 18px, 0) scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand__copy,
+  .login-card,
+  .brand__aurora {
+    animation: none;
+  }
+}
+
+@media (max-width: 980px) {
+  .brand {
     display: none;
   }
-  .intro-content {
-    max-width: 100%;
-    padding: 28px 24px;
-    text-align: center;
+  .panel {
+    padding: 56px 20px 40px;
   }
-  .login-logo {
-    width: 60px;
-    height: 60px;
-    margin: 0 auto 16px;
+  .mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 22px;
+    color: var(--color-text-strong);
   }
-  h1 {
-    font-size: 28px;
-    margin: 12px 0 0;
+  .mobile-brand__logo {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    object-fit: contain;
   }
-  .login-panel {
-    padding: 28px 16px 40px;
+  .mobile-brand strong {
+    display: block;
+    font-size: 16px;
   }
-  .login-card {
-    width: 100%;
-    max-width: 420px;
+  .mobile-brand span {
+    color: var(--color-text-muted);
+    font-family: var(--login-brand-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (max-width: 480px) {
+  .panel {
+    padding: 36px 16px 32px;
+  }
+  h2 {
+    font-size: 24px;
   }
 }
 </style>

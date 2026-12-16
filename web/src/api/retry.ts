@@ -6,7 +6,7 @@ declare module 'axios' {
      * 重试策略（缺省按「服务端幂等」判定）：
      * - 不传：所有方法都允许重放（写请求由 client.ts 统一带 Idempotency-Key，服务端按键去重）；
      * - `true`：语义显式声明可重放；
-     * - `false`：关闭重试（上传、登录、扫码轮询、启动探针等）。
+     * - `false`：关闭重试（上传、登录、启动探针等）。
      */
     retry?: boolean
   }
