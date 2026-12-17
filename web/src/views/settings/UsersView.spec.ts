@@ -302,6 +302,19 @@ describe('用户详情弹窗的字段分组', () => {
   })
 })
 
+describe('用户列表筛选区布局', () => {
+  it('组织筛选、统计标签与新建用户独立放在筛选卡片，不再贴进表格卡片', async () => {
+    await mountView([user()])
+    const filterCard = wrapper!.find('.filter-card')
+    expect(filterCard.exists()).toBe(true)
+    expect(filterCard.find('.filter-field').text()).toContain('组织')
+    expect(filterCard.find('.filter-action-buttons').text()).toContain('新建用户')
+    expect(filterCard.text()).toContain('1 位')
+    expect(filterCard.text()).toContain('已绑定小程序 1 位')
+    expect(wrapper!.find('.test-user-row').exists()).toBe(true)
+  })
+})
+
 describe('用户详情弹窗的保存校验', () => {
   it('缺用户名 / 显示名称时自动切回「基本信息」并提示，不调保存接口', async () => {
     await mountView([user({ display_name: '' })])

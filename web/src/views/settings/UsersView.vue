@@ -403,23 +403,38 @@ function remove(row: ManagedUser) {
 
 <template>
   <div class="page">
-    <div class="page-header">
-      <div>
-        <div class="title-row">
-          <n-tag round size="small" type="info">{{ items.length }} 位</n-tag>
-          <n-tag
-            round
-            size="small"
-            :type="items.length > 0 && boundCount === items.length ? 'success' : 'default'"
-          >
-            已绑定小程序 {{ boundCount }} 位
-          </n-tag>
+    <n-card class="filter-card" :bordered="false">
+      <div class="filter-panel">
+        <div class="filter-grid">
+          <label class="filter-field">
+            <span>组织</span>
+            <pinyin-tree-select
+              v-model:value="filters.organization_id"
+              filterable
+              clearable
+              placeholder="全部组织"
+              :options="organizationOptions"
+              @update:value="query"
+            />
+          </label>
+        </div>
+        <div class="filter-actions">
+          <div class="title-row">
+            <n-tag round size="small" type="info">{{ items.length }} 位</n-tag>
+            <n-tag
+              round
+              size="small"
+              :type="items.length > 0 && boundCount === items.length ? 'success' : 'default'"
+            >
+              已绑定小程序 {{ boundCount }} 位
+            </n-tag>
+          </div>
+          <div class="filter-action-buttons">
+            <n-button type="primary" @click="open()">新建用户</n-button>
+          </div>
         </div>
       </div>
-      <div class="page-actions">
-        <n-button type="primary" @click="open()">新建用户</n-button>
-      </div>
-    </div>
+    </n-card>
     <DataTable
       storage-key="settings/users"
       :columns="columns"
@@ -427,22 +442,7 @@ function remove(row: ManagedUser) {
       :loading="loading"
       :row-key="(r: ManagedUser) => r.id"
       :row-props="rowProps"
-    >
-      <template #filters>
-        <label class="filter-field">
-          <span>组织</span>
-          <pinyin-tree-select
-            v-model:value="filters.organization_id"
-            filterable
-            clearable
-            placeholder="全部组织"
-            :options="organizationOptions"
-            style="width: 220px"
-            @update:value="query"
-          />
-        </label>
-      </template>
-    </DataTable>
+    />
     <FormSurface
       :show="show"
       :title="editing ? '用户详情' : '新建用户'"
