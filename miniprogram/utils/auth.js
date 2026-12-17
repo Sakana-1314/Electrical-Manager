@@ -99,8 +99,49 @@ function storeSession(session) {
   return normalized;
 }
 
+/** 本机缓存的登录用户（离线时用于渲染入口与权限；不存在返回 null）。 */
+function cachedUser() {
+  try {
+    const user = wx.getStorageSync('miniProgramUser');
+    return user && typeof user === 'object' ? user : null;
+  } catch (_error) {
+    return null;
+  }
+}
+
+/** 离线会话：没有网络时沿用本机缓存的用户信息，只用于读取本地快照等离线页面。 */
+function offlineSession(user) {
+  return {
+    user,
+    requires_profile: false,
+    registration_disabled: false,
+    offline: true,
+  };
+}
+
+/** 设备当前是否无网络（未提供 networkType 接口 / 查询失败时按在线处理）。 */
+function networkIsOffline() {
+  return new Promise((resolve) => {
+    if (typeof wx === 'undefined' || !wx || typeof wx.getNetworkType !== 'function') {
+      resolve(false);
+      return;
+    }
+    try {
+      wx.getNetworkType({
+        success: (result) => resolve(!!result && result.networkType === 'none'),
+        fail: () => resolve(false),
+      });
+    } catch (_error) {
+      resolve(false);
+    }
+  });
+}
+
 module.exports = {
+  cachedUser,
   loginSilently,
+  networkIsOffline,
+  offlineSession,
   refreshAccessToken,
   storeSession,
 };

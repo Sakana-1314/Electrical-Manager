@@ -47,6 +47,11 @@ global.wx = {
   navigateTo: () => {},
   scanCode: () => {},
   showModal: () => {},
+  pageScrollTo: () => {},
+  stopPullDownRefresh: () => {},
+  getNetworkType: (options = {}) => {
+    if (options.success) options.success({ networkType: global.__networkType || 'wifi' });
+  },
 };
 
 const i18n = require(path.join(root, 'utils/i18n.js'));
@@ -788,34 +793,110 @@ async function run() {
   );
   global.wx.navigateTo = originalInventoryNavigate;
 
-  // ===== 华星页 =====
-  global.__cachedResponse = { purchase_departments: ['设备管理部'], purchasers: ['吴冰'] };
+  // ===== 华星页：全量本地快照 + 本地筛选 + 离线读取 =====
+  const huaxing = require(path.join(root, 'utils/huaxing.js'));
+  huaxing.clearSnapshot();
+  const huaxingItems = [
+    {
+      id: 1,
+      first_inbound_date: '2026-01-05',
+      warehouse: 'P03电气仓',
+      material_code: 'E011-001',
+      name: '交流接触器',
+      model_spec: 'CJX2-2510',
+      quantity: '10',
+      unit_name: '个',
+      purchaser: '吴冰',
+      purchase_department: '设备管理部',
+      subitem_no_name: '305-硫酸厂',
+    },
+    {
+      id: 2,
+      first_inbound_date: '2026-02-10',
+      warehouse: 'P05综合仓',
+      material_code: 'L012-002',
+      name: '内丝三通',
+      model_spec: 'DN15',
+      quantity: '25',
+      unit_name: '个',
+      purchaser: '夏军',
+      purchase_department: '生产调度中心',
+      subitem_no_name: '201-冶炼主厂房',
+    },
+    {
+      id: 3,
+      first_inbound_date: '2025-12-20',
+      warehouse: 'P03电气仓',
+      material_code: 'E011-003',
+      name: '熔断器芯',
+      model_spec: 'RT18-32',
+      quantity: '5',
+      unit_name: '个',
+      purchaser: '吴冰',
+      purchase_department: '设备管理部',
+      subitem_no_name: '305-硫酸厂',
+    },
+  ];
+  global.__responses = {
+    '/warehouse/huaxing-inventory': { items: huaxingItems, total: huaxingItems.length },
+    '/warehouse/huaxing-inventory/last-import': { last_import_at: '2026-12-17T02:00:00Z' },
+  };
+  global.__cachedResponse = {};
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
   assertSections(page, 'huaxing');
+  assert(page.data.items.length === 3 && page.data.total === 3, 'huaxing must render local snapshot');
+  assert(
+    page.data.lastImportAtLabel && page.data.cacheSyncedAtLabel,
+    'huaxing must show import time and local sync time',
+  );
+  const huaxingSyncRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory');
+  assert(
+    huaxingSyncRequest && huaxingSyncRequest.data.page_size === 200,
+    'huaxing sync must pull full pages from the API',
+  );
+  const departmentOptions = page.data.filterSections.find((section) => section.key === 'purchaseDepartment');
+  assert(
+    departmentOptions.options.some((option) => option.value === '设备管理部') &&
+      departmentOptions.options.some((option) => option.value === '生产调度中心'),
+    'filter options must be derived from the local snapshot',
+  );
+
+  // 多选 / 日期筛选在本地快照上完成，不再发网络请求。
   requests.length = 0;
-  // 多选：部门 / 申购人各选一项，用 | 连接发给后端。
   page.onFilterChange({
-    detail: { values: { purchaseDepartment: ['设备管理部'], purchaser: ['吴冰'], firstInboundDate: { from: '2026-01-01', to: '' } } },
+    detail: {
+      values: {
+        purchaseDepartment: ['设备管理部'],
+        purchaser: ['吴冰'],
+        firstInboundDate: { from: '2026-01-01', to: '' },
+      },
+    },
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
-  const huaxingRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory');
-  assert(huaxingRequest.data.purchase_department === '设备管理部', 'department must be sent');
-  assert(huaxingRequest.data.purchaser === '吴冰', 'purchaser must be sent');
-  assert(huaxingRequest.data.date_from === '2026-01-01', 'inbound date from must be sent');
-  assert(huaxingRequest.data.date_to === undefined, 'empty date to must be omitted');
+  assert(
+    page.data.items.length === 1 && page.data.items[0].id === 1,
+    'local multi / date filter must narrow the snapshot',
+  );
+  assert(requests.length === 0, 'local filtering must not request the network');
+  // 分字段搜索同样在本地过滤（AND 组合）。
+  page.onFilterChange({ detail: { values: {}, fields: { name: '内丝' } } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  assert(
+    page.data.items.length === 1 && page.data.items[0].id === 2,
+    'local field search must narrow the snapshot',
+  );
+  page.setData({ keyword: '熔断', fieldValues: {}, filters: {} });
+  await page.loadInventory(true);
+  assert(
+    page.data.items.length === 1 && page.data.items[0].id === 3,
+    'local keyword search must narrow the snapshot',
+  );
+  page.setData({ keyword: '' });
+  await page.loadInventory(true);
+  assert(page.data.items.length === 3, 'clearing search must restore the snapshot list');
 
   // 华星库存行 → 打开独立库存详情页
-  page.data.items = [
-    {
-      id: 1,
-      name: '内丝三通',
-      model_spec: 'DN15',
-      material_code: 'L012-05048',
-      quantity: '25',
-      quantity_unit: '个',
-    },
-  ];
   let huaxingDetailUrl = '';
   let originalNavigateTo = global.wx.navigateTo;
   global.wx.navigateTo = (options) => {
@@ -827,6 +908,31 @@ async function run() {
     huaxingDetailUrl.includes('/packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail?id=1'),
     'huaxing inventory row must open its detail page',
   );
+
+  // 详情页离线优先读本地快照，不发网络请求。
+  requests.length = 0;
+  const huaxingDetailPage = loadPage(
+    'packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail.js',
+  );
+  void huaxingDetailPage.onLoad({ id: '2' });
+  await waitFor(() => huaxingDetailPage.data.loading === false, 'huaxing detail from snapshot');
+  assert(
+    huaxingDetailPage.data.detail && huaxingDetailPage.data.detail.name === '内丝三通',
+    'huaxing detail must read the local snapshot',
+  );
+  assert(requests.length === 0, 'huaxing detail must not request the network when cached');
+
+  // 离线 + 快照过期：继续展示本地数据，后台同步识别到无网络后静默跳过。
+  const staleMeta = storage.get('huaxingInventorySnapshotMeta');
+  storage.set('huaxingInventorySnapshotMeta', { ...staleMeta, syncedAt: 0 });
+  global.__networkType = 'none';
+  requests.length = 0;
+  page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert(page.data.items.length === 3, 'offline mode must keep serving the cached snapshot');
+  assert(requests.length === 0, 'offline mode must skip the network sync');
+  global.__networkType = 'wifi';
+  global.__responses = {};
 
   // 物料编码行 → 打开独立编码详情页
   page = await mountPage('packages/procurement/pages/material-codes/material-codes.js');
@@ -899,14 +1005,15 @@ async function run() {
     'retry must reload the option values',
   );
 
-  // 华星：接口失败时部门 / 申购人只剩「全部」，但仍可用
-  global.__cachedFail = { '/warehouse/huaxing-inventory/filter-options': true };
+  // 华星：没有本机快照且无网络时进入失败态（不会误读缓存）。
+  huaxing.clearSnapshot();
+  global.__networkType = 'none';
+  global.__responses = {};
   global.__cachedResponse = {};
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
-  assert(page.data.optionsFailed === true, 'huaxing option failure must set optionsFailed');
-  assertSections(page, 'huaxing(failed options)');
-  delete global.__cachedFail;
+  assert(page.data.items.length === 0, 'offline without cache must not fabricate inventory rows');
+  global.__networkType = 'wifi';
 
   // 台账：标签候选失败时列表照常
   global.__cachedFail = { '/ledger/tag-options': true };

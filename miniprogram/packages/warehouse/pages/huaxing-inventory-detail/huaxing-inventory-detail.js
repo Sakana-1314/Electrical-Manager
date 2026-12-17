@@ -1,8 +1,15 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
+const { findSnapshotItem } = require('../../../../utils/huaxing');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const Toast = toastModule.default || toastModule;
+
+/** 有 huaxing:read 权限才允许读本机快照（没权限时走接口由后端拒绝）。 */
+function canReadHuaxing(user) {
+  if (!user || !Array.isArray(user.permissions)) return true;
+  return user.permissions.indexOf('huaxing:read') >= 0;
+}
 
 /** 数量 + 单位：数量为空时留空（不拼孤立单位，也不写占位文案）。 */
 function quantityLabel(item) {
@@ -39,6 +46,7 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
+      this.useCache = canReadHuaxing(session.user);
       await this.loadDetail(this.detailId);
     } catch (error) {
       this.setData({ loading: false, failed: true });
@@ -53,22 +61,34 @@ Page({
       return;
     }
     this.setData({ loading: true, failed: false });
+    // 详情字段与列表快照相同：优先读本机快照，离线也能打开；没有快照再走接口。
+    const cached = this.useCache === false ? null : findSnapshotItem(id);
+    if (cached) {
+      this.applyDetail(cached);
+      return;
+    }
     try {
       const result = await request({ url: `/warehouse/huaxing-inventory/${id}` });
-      this.setData({
-        detail: {
-          ...result,
-          quantity_label: quantityLabel(result),
-          first_inbound_date_label: dateLabel(result.first_inbound_date),
-        },
-      });
-      wx.pageScrollTo({ scrollTop: 0, duration: 0 });
+      this.applyDetail(result);
     } catch (error) {
       this.setData({ failed: true });
       this.showError(error);
     } finally {
       this.setData({ loading: false });
     }
+  },
+
+  applyDetail(result) {
+    this.setData({
+      detail: {
+        ...result,
+        quantity_label: quantityLabel(result),
+        first_inbound_date_label: dateLabel(result.first_inbound_date),
+      },
+      loading: false,
+      failed: false,
+    });
+    wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
   retry() {
