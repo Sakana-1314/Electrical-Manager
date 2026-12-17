@@ -1,9 +1,9 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
-const { request, requestCached } = require('../../../../utils/request');
+const { syncInventory, loadSnapshot, isSnapshotStale, querySnapshot } = require('../../../../utils/huaxing');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
-const { importTimeLabel } = require('../../../../utils/time');
+const { formatDateTime, importTimeLabel } = require('../../../../utils/time');
 const {
   buildFieldQuery,
   buildFilterQuery,
@@ -72,6 +72,12 @@ function toFieldDefs() {
   }));
 }
 
+/** 有 huaxing:read 权限才允许读本机缓存（没权限走接口由后端按旧逻辑返回 403）。 */
+function canReadHuaxing(user) {
+  if (!user || !Array.isArray(user.permissions)) return true;
+  return user.permissions.indexOf('huaxing:read') >= 0;
+}
+
 Page({
   data: {
     items: [],
@@ -98,6 +104,7 @@ Page({
     resultCount: '',
     backTopVisible: false,
     lastImportAtLabel: '',
+    cacheSyncedAtLabel: '',
     i18n: getMessages(),
   },
 
@@ -116,13 +123,34 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
-      await this.loadFilterOptions(shared);
+      if (!canReadHuaxing(session.user)) {
+        this.setData({ loading: false });
+        this.showError(new Error(t('forbidden')));
+        return;
+      }
       this.applyShared(shared);
-      this.loadLastImport();
-      await this.loadInventory(true);
+      // 先读本机全量快照：有网没网都能立刻出列表；快照过期再后台更新。
+      const snapshot = loadSnapshot();
+      if (snapshot) {
+        this.applySnapshot(snapshot, shared);
+        await this.loadInventory(true);
+        if (isSnapshotStale(snapshot)) {
+          void this.refreshSnapshot(false).catch(() => {});
+        }
+      } else {
+        // 首次进入没有快照：等一次全量同步完成再渲染列表。
+        await this.refreshSnapshot(true);
+      }
     } catch (error) {
       this.setData({ loading: false });
       this.showError(error);
+    }
+  },
+
+  onShow() {
+    if (this.data.loading || this.syncing) return;
+    if (this.snapshot && isSnapshotStale(this.snapshot)) {
+      void this.refreshSnapshot(false).catch(() => {});
     }
   },
 
@@ -150,27 +178,42 @@ Page({
     this.setData(patch);
   },
 
-  /** 申购部门 / 申购人选项来自库中已有值；加载失败不阻塞列表。 */
-  /** 面板上的「重新加载」：重拉筛选项（不重新登录、不重查列表）。 */
-  onRetryOptions() {
-    void this.loadFilterOptions(this.lastShared || {});
+  /** 应用一份快照：保存为当前数据源，并刷新筛选项 / 导入时间 / 同步时间。 */
+  applySnapshot(snapshot, shared = {}) {
+    this.snapshot = snapshot;
+    this.loadFilterOptions(snapshot, shared);
+    this.setData({
+      lastImportAtLabel: importTimeLabel(snapshot.lastImportAt || ''),
+      cacheSyncedAtLabel: snapshot.syncedAt ? formatDateTime(snapshot.syncedAt) : '',
+    });
   },
 
-  async loadFilterOptions(shared = {}) {
-    let departments = [];
-    let purchasers = [];
-    let optionsFailed = false;
-    try {
-      const result = await requestCached({ url: '/warehouse/huaxing-inventory/filter-options' });
-      departments = (result.purchase_departments || []).filter(Boolean);
-      purchasers = (result.purchasers || []).filter(Boolean);
-    } catch (_error) {
-      // 选项拉不到时列表照常可用：不弹打断式提示（会让人以为页面坏了），
-      // 把状态传给筛选面板，由面板里的一行「重新加载」兜底。
-      optionsFailed = true;
-    }
+  /** 同步（force=true 忽略有效期）：拉全量数据并刷新当前筛选结果。 */
+  refreshSnapshot(force) {
+    if (this.syncing) return this.syncing;
+    this.syncing = syncInventory({ force: !!force })
+      .then((snapshot) => {
+        this.applySnapshot(snapshot, this.lastShared || {});
+        return this.loadInventory(true).then(() => snapshot);
+      })
+      .finally(() => {
+        this.syncing = null;
+      });
+    return this.syncing;
+  },
+
+  /** 面板上的「重新加载」：强制同步一次全量快照（离线时提示错误，保留旧缓存）。 */
+  onRetryOptions() {
+    void this.refreshSnapshot(true).catch((error) => this.showError(error));
+  },
+
+  /** 申购部门 / 申购人选项直接由本机快照去重得到，离线同样完整可用。 */
+  loadFilterOptions(snapshot, shared = {}) {
+    const options = (snapshot && snapshot.filterOptions) || {};
+    const departments = (options.purchase_departments || []).filter(Boolean);
+    const purchasers = (options.purchasers || []).filter(Boolean);
     this.setData({
-      optionsFailed,
+      optionsFailed: false,
       filterSections: [
         this.buildSection(
           'purchaseDepartment',
@@ -211,7 +254,11 @@ Page({
   },
 
   async onPullDownRefresh() {
-    await this.loadInventory(true);
+    try {
+      await this.refreshSnapshot(true);
+    } catch (error) {
+      this.showError(error);
+    }
     wx.stopPullDownRefresh();
   },
 
@@ -244,7 +291,7 @@ Page({
     const detail = event.detail || {};
     const filters = normalizeFilters(detail.values || {}, FILTER_SECTIONS, ['purchaseDepartment', 'purchaser'], ['firstInboundDate']);
     const fieldValues = detail.fields || {};
-    // 面板点「确定」但条件没变（含「全部」原地确认）：不重复请求。
+    // 面板点「确定」但条件没变（含「全部」原地确认）：不重复查询。
     if (
       sameFilters(this.data.filters, filters, FILTER_SECTIONS) &&
       JSON.stringify(this.data.fieldValues) === JSON.stringify(fieldValues)
@@ -259,45 +306,32 @@ Page({
     void this.loadInventory(true);
   },
 
+  /** 本地快照筛选 + 分页（与后端 Search 同语义，不发网络请求）。 */
   async loadInventory(reset) {
     if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
+    if (!this.snapshot) return;
     const requestId = (this.requestId || 0) + 1;
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
-    try {
-      const data = {
-        page,
-        page_size: this.data.pageSize,
-        ...buildSearchQuery(this.data.keyword),
-        ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
-        ...buildFilterQuery(this.data.filters, FILTER_SPEC),
-      };
-      const result = await request({ url: '/warehouse/huaxing-inventory', data });
-      if (requestId !== this.requestId) return;
-      const incoming = (result.items || []).map(decorateItem);
-      const items = reset ? incoming : [...this.data.items, ...incoming];
-      this.setData({
-        items,
-        page,
-        total: result.total || 0,
-        resultCount: t('huaxingInventoryResultCount', { count: result.total || 0 }),
-        hasMore: items.length < (result.total || 0),
-      });
-    } catch (error) {
-      if (requestId === this.requestId) this.showError(error);
-    } finally {
-      if (requestId === this.requestId) this.setData({ loading: false, loadingMore: false });
-    }
-  },
-
-  async loadLastImport() {
-    try {
-      const result = await request({ url: '/warehouse/huaxing-inventory/last-import' });
-      this.setData({ lastImportAtLabel: importTimeLabel(result.last_import_at) });
-    } catch (error) {
-      // 导入时间非关键，加载失败静默
-    }
+    const query = {
+      ...buildSearchQuery(this.data.keyword),
+      ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
+      ...buildFilterQuery(this.data.filters, FILTER_SPEC),
+    };
+    const result = querySnapshot(this.snapshot, query, page, this.data.pageSize);
+    if (requestId !== this.requestId) return;
+    const incoming = result.items.map(decorateItem);
+    const items = reset ? incoming : [...this.data.items, ...incoming];
+    this.setData({
+      items,
+      page,
+      total: result.total,
+      resultCount: t('huaxingInventoryResultCount', { count: result.total }),
+      hasMore: items.length < result.total,
+      loading: false,
+      loadingMore: false,
+    });
   },
 
   openDetail(event) {

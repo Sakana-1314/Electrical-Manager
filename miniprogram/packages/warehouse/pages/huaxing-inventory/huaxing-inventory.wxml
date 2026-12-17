@@ -1,6 +1,7 @@
 <app-navbar title="{{i18n.huaxingInventoryTitle}}" />
 <view class="page-shell list-page">
   <view wx:if="{{lastImportAtLabel}}" class="import-time">{{i18n.importTimeLabel}}：{{lastImportAtLabel}}</view>
+  <view wx:if="{{cacheSyncedAtLabel}}" class="import-time">{{i18n.huaxingInventoryCachedLabel}}：{{cacheSyncedAtLabel}}</view>
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"

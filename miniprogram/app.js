@@ -1,5 +1,10 @@
-const { loginSilently } = require('./utils/auth');
-const { getMessages, initializeI18n } = require('./utils/i18n');
+const {
+  loginSilently,
+  cachedUser,
+  networkIsOffline,
+  offlineSession,
+} = require('./utils/auth');
+const { getMessages, initializeI18n, t } = require('./utils/i18n');
 
 App({
   globalData: {
@@ -51,22 +56,52 @@ App({
   },
 
   startLogin() {
-    return loginSilently()
-      .then((session) => {
-        this.globalData.user = session.user;
-        return session;
-      })
-      .catch((error) => {
-        if (error.code !== 'MINI_PROGRAM_REGISTRATION_DISABLED') {
-          throw error;
+    return networkIsOffline().then((offline) => {
+      const cached = cachedUser();
+      if (offline) {
+        // 明确无网络：有缓存用户时直接进入离线会话（不等待必然失败的网络登录），否则照常报错。
+        if (cached) {
+          this.globalData.user = cached;
+          return offlineSession(cached);
         }
-        wx.removeStorageSync('miniProgramAccessToken');
-        wx.removeStorageSync('miniProgramRefreshToken');
-        wx.removeStorageSync('miniProgramRegistrationToken');
-        wx.removeStorageSync('miniProgramUser');
-        wx.reLaunch({ url: '/pages/registration-closed/registration-closed' });
-        return { registration_disabled: true, user: null, requires_profile: false };
-      });
+        throw new Error(t('networkFailed'));
+      }
+      return loginSilently()
+        .then((session) => {
+          this.globalData.user = session.user;
+          this.syncHuaxingCache(session);
+          return session;
+        })
+        .catch((error) => {
+          if (error.code === 'MINI_PROGRAM_REGISTRATION_DISABLED') {
+            wx.removeStorageSync('miniProgramAccessToken');
+            wx.removeStorageSync('miniProgramRefreshToken');
+            wx.removeStorageSync('miniProgramRegistrationToken');
+            wx.removeStorageSync('miniProgramUser');
+            wx.reLaunch({ url: '/pages/registration-closed/registration-closed' });
+            return { registration_disabled: true, user: null, requires_profile: false };
+          }
+          // 连接层失败（没有 HTTP 状态码）且本机有缓存用户：降级为离线会话，保证本地快照可读。
+          if (!error.statusCode && cached) {
+            this.globalData.user = cached;
+            return offlineSession(cached);
+          }
+          throw error;
+        });
+    });
+  },
+
+  /** 登录成功后后台更新华星库存全量快照（过期才真正请求，失败静默，不阻塞启动）。 */
+  syncHuaxingCache(session) {
+    const user = session && session.user;
+    const permissions = (user && Array.isArray(user.permissions) && user.permissions) || [];
+    if (permissions.indexOf('huaxing:read') === -1) return;
+    try {
+      const { syncInventory } = require('./utils/huaxing');
+      syncInventory({ force: false }).catch(() => {});
+    } catch (_error) {
+      // 后台同步失败不影响启动。
+    }
   },
 
   onPageNotFound() {

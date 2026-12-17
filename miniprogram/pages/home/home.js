@@ -136,6 +136,8 @@ Page({
     ) {
       return;
     }
+    // 离线会话只读本机快照：不发起必然失败的项目解析请求。
+    if (session && session.offline) return;
     await ensureProject();
     // 切换项目是整页重启，提示由重启前的标记带过来；此时页面已渲染，toast 组件可用。
     if (takeProjectSwitchNotice()) {
