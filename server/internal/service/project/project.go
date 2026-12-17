@@ -2,6 +2,8 @@
 package project
 
 import (
+	"database/sql"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
@@ -122,14 +124,18 @@ func Update(s *db.Session, id int64, data schema.ProjectUpdate) (*model.Project,
 	if data.Remark != nil {
 		p.Remark = data.Remark
 	}
+	prevVersion := p.Version
 	p.Version++
 	p.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE project SET name = ?, enabled = ?, is_default = ?, remark = ?, version = ?, updated_at = ? WHERE id = ?",
-		p.Name, p.Enabled, p.IsDefault, p.Remark, p.Version, p.UpdatedAt, p.ID)
+	res, err := s.Exec("UPDATE project SET name = ?, enabled = ?, is_default = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		p.Name, p.Enabled, p.IsDefault, p.Remark, p.Version, p.UpdatedAt, p.ID, prevVersion)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateName()
 		}
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM project WHERE id = ?", p.ID); err != nil {
 		return nil, err
 	}
 	if p.IsDefault {
@@ -162,11 +168,22 @@ func Delete(s *db.Session, id int64, ifMatch *int64) error {
 	if n > 0 {
 		return apperr.New("PROJECT_IN_USE", "该项目下已有业务数据，不能删除；如需停用请改为「停用」").WithStatus(409)
 	}
-	if _, err := s.Exec("DELETE FROM project WHERE id = ?", p.ID); err != nil {
+	var res sql.Result
+	if ifMatch != nil {
+		res, err = s.Exec("DELETE FROM project WHERE id = ? AND version = ?", p.ID, *ifMatch)
+	} else {
+		res, err = s.Exec("DELETE FROM project WHERE id = ?", p.ID)
+	}
+	if err != nil {
 		if db.IsIntegrity(err) {
 			return apperr.New("PROJECT_IN_USE", "该项目下已有业务数据，不能删除").WithStatus(409)
 		}
 		return err
+	}
+	if ifMatch != nil {
+		if err := common.RequireVersionWrite(s, res, *ifMatch, "SELECT version FROM project WHERE id = ?", p.ID); err != nil {
+			return err
+		}
 	}
 	cache.BumpAfterCommit(s, ProjectsCacheScope)
 	return nil

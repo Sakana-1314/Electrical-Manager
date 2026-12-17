@@ -76,6 +76,14 @@ async def test_push_channel_crud_echoes_credentials(client: AsyncClient) -> None
     assert updated.json()["enabled"] is False
     assert updated.json()["events"] == ["hazard.created"]
 
+    stale = await client.patch(
+        f"/api/v1/system/push-channels/{body['id']}",
+        headers=admin,
+        json={"enabled": True, "version": body["version"]},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
     removed = await client.delete(f"/api/v1/system/push-channels/{body['id']}", headers=admin)
     assert removed.status_code == 204, removed.text
 

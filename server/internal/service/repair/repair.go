@@ -108,7 +108,6 @@ func read(m *model.RepairOrder, reportImages, completionImages []schema.FileObje
 		Status:                     domain.RepairStatus.FromDB(m.Status),
 		MaintenanceDepartment:      m.MaintenanceDepartment,
 		MaintenanceWorkshop:        m.MaintenanceWorkshop,
-		MaintenanceLeaderID:        m.MaintenanceLeaderID,
 		MaintenanceLeaderName:      m.MaintenanceLeaderName,
 		MaintenanceLeaderPhone:     m.MaintenanceLeaderPhone,
 		AcceptedAt:                 utcPtr(m.AcceptedAt),
@@ -129,7 +128,6 @@ func read(m *model.RepairOrder, reportImages, completionImages []schema.FileObje
 		FinishedAt:                 utcPtr(m.FinishedAt),
 		AcceptanceResult:           m.AcceptanceResult,
 		ServiceQuality:             m.ServiceQuality,
-		AcceptorID:                 m.AcceptorID,
 		AcceptorSignature:          m.AcceptorSignature,
 		VerifiedAt:                 utcPtr(m.VerifiedAt),
 		CancelReason:               m.CancelReason,
@@ -575,19 +573,23 @@ func Update(s *db.Session, id int64, data schema.RepairUpdate, actor Actor) (sch
 }
 
 func updateOrder(s *db.Session, item *model.RepairOrder) error {
-	_, err := s.Exec("UPDATE repair_order SET sub_item_no = ?, sub_item_name = ?, equipment_no = ?, equipment_name = ?, organization_id = ?, organization_name = ?, reporter_phone = ?, report_department = ?, reported_at = ?, fault_description = ?, risk_control = ?, status = ?, maintenance_department = ?, maintenance_workshop = ?, maintenance_leader_id = ?, maintenance_leader_name = ?, maintenance_leader_phone = ?, accepted_at = ?, maintenance_participants = ?, workshop_support = ?, fault_phenomenon = ?, fault_cause = ?, handling_method = ?, maintenance_result = ?, fault_category = ?, personnel_evacuated = ?, materials_checked = ?, temporary_facilities_removed = ?, site_cleaned = ?, trial_run = ?, delivered = ?, leader_signature = ?, finished_at = ?, acceptance_result = ?, service_quality = ?, acceptor_id = ?, acceptor_signature = ?, verified_at = ?, cancel_reason = ?, cancelled_at = ?, version = ?, updated_at = ? WHERE id = ?",
+	prevVersion := item.Version - 1
+	res, err := s.Exec("UPDATE repair_order SET sub_item_no = ?, sub_item_name = ?, equipment_no = ?, equipment_name = ?, organization_id = ?, organization_name = ?, reporter_phone = ?, report_department = ?, reported_at = ?, fault_description = ?, risk_control = ?, status = ?, maintenance_department = ?, maintenance_workshop = ?, maintenance_leader_name = ?, maintenance_leader_phone = ?, accepted_at = ?, maintenance_participants = ?, workshop_support = ?, fault_phenomenon = ?, fault_cause = ?, handling_method = ?, maintenance_result = ?, fault_category = ?, personnel_evacuated = ?, materials_checked = ?, temporary_facilities_removed = ?, site_cleaned = ?, trial_run = ?, delivered = ?, leader_signature = ?, finished_at = ?, acceptance_result = ?, service_quality = ?, acceptor_signature = ?, verified_at = ?, cancel_reason = ?, cancelled_at = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
 		item.SubItemNo, item.SubItemName, item.EquipmentNo, item.EquipmentName,
 		item.OrganizationID, item.OrganizationName, item.ReporterPhone, item.ReportDepartment,
 		item.ReportedAt, item.FaultDescription, item.RiskControl, item.Status,
-		item.MaintenanceDepartment, item.MaintenanceWorkshop, item.MaintenanceLeaderID,
-		item.MaintenanceLeaderName, item.MaintenanceLeaderPhone, item.AcceptedAt,
+		item.MaintenanceDepartment, item.MaintenanceWorkshop, item.MaintenanceLeaderName,
+		item.MaintenanceLeaderPhone, item.AcceptedAt,
 		item.MaintenanceParticipants, item.WorkshopSupport, item.FaultPhenomenon, item.FaultCause,
 		item.HandlingMethod, item.MaintenanceResult, item.FaultCategory,
 		item.PersonnelEvacuated, item.MaterialsChecked, item.TemporaryFacilitiesRemoved,
 		item.SiteCleaned, item.TrialRun, item.Delivered, item.LeaderSignature, item.FinishedAt,
-		item.AcceptanceResult, item.ServiceQuality, item.AcceptorID, item.AcceptorSignature,
-		item.VerifiedAt, item.CancelReason, item.CancelledAt, item.Version, item.UpdatedAt, item.ID)
-	return err
+		item.AcceptanceResult, item.ServiceQuality, item.AcceptorSignature,
+		item.VerifiedAt, item.CancelReason, item.CancelledAt, item.Version, item.UpdatedAt, item.ID, prevVersion)
+	if err != nil {
+		return err
+	}
+	return common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM repair_order WHERE id = ?", item.ID)
 }
 
 // Accept 接单：待接单 → 维修中，检修负责人 = 当前用户，接修时间 = 当前时间。
@@ -610,7 +612,6 @@ func Accept(s *db.Session, id int64, data schema.RepairAcceptRequest, actor Acto
 	}
 	now := common.UTCNow()
 	item.Status = domain.RepairStatus.ToDB(domain.RepairStatusProcessing)
-	item.MaintenanceLeaderID = &actor.ID
 	name := actor.Name
 	item.MaintenanceLeaderName = &name
 	item.AcceptedAt = &now
@@ -743,7 +744,6 @@ func Verify(s *db.Session, id int64, data schema.RepairVerifyRequest, actor Acto
 	result := trimValue(data.AcceptanceResult)
 	item.AcceptanceResult = &result
 	item.ServiceQuality = trim(data.ServiceQuality)
-	item.AcceptorID = &actor.ID
 	signature := trim(data.AcceptorSignature)
 	if signature == nil {
 		name := actor.Name

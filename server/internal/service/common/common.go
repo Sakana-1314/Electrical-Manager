@@ -4,7 +4,6 @@ package common
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"regexp"
 	"strings"
 	"time"
@@ -201,90 +200,6 @@ func (w *Where) SQL() string {
 
 // Empty 是否没有条件。
 func (w *Where) Empty() bool { return len(w.parts) == 0 }
-
-// ---------------- 业务事件日志 ----------------
-
-// EventOptions 是 LogEvent 的可选字段。
-type EventOptions struct {
-	Remark     *string
-	BeforeData any
-	AfterData  any
-}
-
-// LogEvent 写一条业务事件日志。
-func LogEvent(s *db.Session, businessType string, businessID int64, action string, opt EventOptions) error {
-	before, err := jtype.ToJSON(opt.BeforeData)
-	if err != nil {
-		return err
-	}
-	after, err := jtype.ToJSON(opt.AfterData)
-	if err != nil {
-		return err
-	}
-	_, err = s.Exec(
-		"INSERT INTO business_event_log (business_type, business_id, action, occurred_at, remark, before_data, after_data) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		businessType, businessID, action, UTCNow(), opt.Remark, before, after,
-	)
-	return err
-}
-
-// LogImageChange 图片集合真的变化时记一条 IMAGES_CHANGED 事件。
-func LogImageChange(s *db.Session, businessType string, businessID int64, beforeIDs, afterIDs []string, label string) error {
-	before := append([]string{}, beforeIDs...)
-	after := append([]string{}, afterIDs...)
-	if equalStrings(before, after) {
-		return nil
-	}
-	removed := []string{}
-	for _, id := range before {
-		if !containsStr(after, id) {
-			removed = append(removed, id)
-		}
-	}
-	added := []string{}
-	for _, id := range after {
-		if !containsStr(before, id) {
-			added = append(added, id)
-		}
-	}
-	prefix := ""
-	if label != "" {
-		prefix = label + "："
-	}
-	remark := TruncateRunes(fmt.Sprintf("%s附件 %d → %d（新增 %d、移除 %d）", prefix, len(before), len(after), len(added), len(removed)), 1000)
-	return LogEvent(s, businessType, businessID, "IMAGES_CHANGED", EventOptions{
-		Remark:     &remark,
-		BeforeData: map[string]any{"image_ids": before},
-		AfterData:  orderedImageChange{ImageIDs: after, Added: added, Removed: removed},
-	})
-}
-
-type orderedImageChange struct {
-	ImageIDs []string `json:"image_ids"`
-	Added    []string `json:"added"`
-	Removed  []string `json:"removed"`
-}
-
-func equalStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
-func containsStr(items []string, s string) bool {
-	for _, item := range items {
-		if item == s {
-			return true
-		}
-	}
-	return false
-}
 
 // TruncateRunes 按字符截断（Python 切片 s[:n]）。
 func TruncateRunes(s string, n int) string {

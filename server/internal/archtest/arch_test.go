@@ -20,7 +20,6 @@ var tableOwner = map[string]string{
 	"app_user":            "platform",
 	"third_party_account": "platform",
 	"system_setting":      "platform",
-	"business_event_log":  "platform",
 	"domain_event":        "platform",
 	"push_channel":        "platform",
 	"webhook_delivery":    "platform",
@@ -88,12 +87,11 @@ var packageModule = map[string]string{
 	"exportjob": "adapters", "excelexport": "adapters", "importfile": "adapters",
 }
 
-// sharedTables 是不属于单一业务模块的共享表：附件池、审计、身份与项目（只读）。
+// sharedTables 是不属于单一业务模块的共享表：附件池、身份与项目（只读）。
 var sharedTables = map[string]bool{
-	"file_object":        true,
-	"business_event_log": true,
-	"project":            true,
-	"app_user":           true,
+	"file_object": true,
+	"project":     true,
+	"app_user":    true,
 }
 
 // allowedForeign 是已知的历史越界（按 service 子包 + 表名登记）：新增一条就要在

@@ -30,10 +30,22 @@ func SetPolicy(s *db.Session, stock *material.Stock, data schema.ReplenishmentPo
 	if err := apperr.ValidateVersion(data.Version, p.Version); err != nil {
 		return nil, err
 	}
+	prevVersion := p.Version
 	p.MinimumQty = data.MinimumQty
 	p.Enabled = data.Enabled
 	p.Version++
 	p.UpdatedAt = now
+	if data.Version != nil {
+		res, err := s.Exec("UPDATE stock_replenishment_policy SET minimum_qty = ?, enabled = ?, version = ?, updated_at = ? WHERE stock_material_id = ? AND version = ?",
+			p.MinimumQty, p.Enabled, p.Version, p.UpdatedAt, p.StockMaterialID, prevVersion)
+		if err != nil {
+			return nil, err
+		}
+		if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM stock_replenishment_policy WHERE stock_material_id = ?", p.StockMaterialID); err != nil {
+			return nil, err
+		}
+		return stock, nil
+	}
 	if _, err := s.Exec("UPDATE stock_replenishment_policy SET minimum_qty = ?, enabled = ?, version = ?, updated_at = ? WHERE stock_material_id = ?",
 		p.MinimumQty, p.Enabled, p.Version, p.UpdatedAt, p.StockMaterialID); err != nil {
 		return nil, err

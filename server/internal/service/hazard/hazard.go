@@ -425,7 +425,7 @@ func CreateHazard(s *db.Session, data schema.HazardCreate, clientRequestID *stri
 	if err := insertImages(s, tableAfter, "hazard_id", id, afterFiles); err != nil {
 		return schema.HazardRead{}, err
 	}
-	if err := events.Publish(s, domain.EventHazardCreated, "hazard", id, map[string]any{
+	if err := events.Publish(s, domain.EventHazardCreated, map[string]any{
 		"id": item.ID, "inspection_area": item.InspectionArea, "description": item.Description,
 		"status": domain.HazardStatus.FromDB(item.Status), "level": domain.HazardLevel.FromDB(item.Level),
 	}); err != nil {
@@ -533,20 +533,25 @@ func UpdateHazard(s *db.Session, id int64, data schema.HazardUpdate) (schema.Haz
 			return schema.HazardRead{}, err
 		}
 	}
+	prevVersion := item.Version
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return schema.HazardRead{}, err
 	}
-	w.Add("id = ?", item.ID)
+	w.Add("id = ?", item.ID).Add("version = ?", prevVersion)
 	args := append([]any{item.InspectionArea, item.InspectionDate, item.Inspector, item.Description, item.Suggestion,
 		item.HazardUnitID, item.Person, item.DueDate, item.RecheckPerson, item.RectifyPerson, item.Status, item.HazardTypeID,
 		item.Level, item.Remark, item.Version, item.UpdatedAt}, w.Args...)
-	if _, err := s.Exec("UPDATE hazard SET inspection_area = ?, inspection_date = ?, inspector = ?, description = ?, suggestion = ?, hazard_unit_id = ?, person = ?, due_date = ?, recheck_person = ?, rectify_person = ?, status = ?, hazard_type_id = ?, level = ?, remark = ?, version = ?, updated_at = ?"+w.SQL(), args...); err != nil {
+	res, err := s.Exec("UPDATE hazard SET inspection_area = ?, inspection_date = ?, inspector = ?, description = ?, suggestion = ?, hazard_unit_id = ?, person = ?, due_date = ?, recheck_person = ?, rectify_person = ?, status = ?, hazard_type_id = ?, level = ?, remark = ?, version = ?, updated_at = ?"+w.SQL(), args...)
+	if err != nil {
 		return schema.HazardRead{}, err
 	}
-	if err := events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM hazard WHERE id = ?", item.ID); err != nil {
+		return schema.HazardRead{}, err
+	}
+	if err := events.Publish(s, domain.EventHazardUpdated, map[string]any{
 		"id": item.ID, "inspection_area": item.InspectionArea, "description": item.Description,
 		"status": domain.HazardStatus.FromDB(item.Status), "level": domain.HazardLevel.FromDB(item.Level),
 	}); err != nil {
@@ -580,10 +585,19 @@ func DeleteHazard(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", item.ID)
-	if _, err = s.Exec("DELETE FROM hazard"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM hazard"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
 	}
-	if err := events.Publish(s, domain.EventHazardUpdated, "hazard", item.ID, map[string]any{
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM hazard WHERE id = ?", item.ID); err != nil {
+			return err
+		}
+	}
+	if err := events.Publish(s, domain.EventHazardUpdated, map[string]any{
 		"id": item.ID, "description": item.Description, "deleted": true,
 	}); err != nil {
 		return err
@@ -753,15 +767,20 @@ func UpdateUnit(s *db.Session, id int64, data schema.HazardUnitUpdate) (*model.H
 	if data.Enabled != nil {
 		u.Enabled = *data.Enabled
 	}
+	prevVersion := u.Version
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return nil, err
 	}
-	w.Add("id = ?", u.ID)
-	if _, err = s.Exec("UPDATE hazard_unit SET name = ?, person = ?, remark = ?, enabled = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{u.Name, u.Person, u.Remark, u.Enabled, u.Version, u.UpdatedAt}, w.Args...)...); err != nil {
+	w.Add("id = ?", u.ID).Add("version = ?", prevVersion)
+	res, err := s.Exec("UPDATE hazard_unit SET name = ?, person = ?, remark = ?, enabled = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{u.Name, u.Person, u.Remark, u.Enabled, u.Version, u.UpdatedAt}, w.Args...)...)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM hazard_unit WHERE id = ?", u.ID); err != nil {
 		return nil, err
 	}
 	bumpOptions(s)
@@ -788,8 +807,17 @@ func DeleteUnit(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", u.ID)
-	if _, err = s.Exec("DELETE FROM hazard_unit"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM hazard_unit"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
+	}
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM hazard_unit WHERE id = ?", u.ID); err != nil {
+			return err
+		}
 	}
 	bumpOptions(s)
 	return nil
@@ -898,15 +926,20 @@ func UpdateType(s *db.Session, id int64, data schema.HazardTypeUpdate) (*model.H
 	}
 	// 已被隐患引用的类型允许改名：隐患按 id 引用，不做级联校验。
 	t.Major, t.Minor = major, minor
+	prevVersion := t.Version
 	t.Version++
 	t.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return nil, err
 	}
-	w.Add("id = ?", t.ID)
-	if _, err = s.Exec("UPDATE hazard_type SET major = ?, minor = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{t.Major, t.Minor, t.Version, t.UpdatedAt}, w.Args...)...); err != nil {
+	w.Add("id = ?", t.ID).Add("version = ?", prevVersion)
+	res, err := s.Exec("UPDATE hazard_type SET major = ?, minor = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{t.Major, t.Minor, t.Version, t.UpdatedAt}, w.Args...)...)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM hazard_type WHERE id = ?", t.ID); err != nil {
 		return nil, err
 	}
 	bumpOptions(s)
@@ -933,8 +966,17 @@ func DeleteType(s *db.Session, id int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", t.ID)
-	if _, err = s.Exec("DELETE FROM hazard_type"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM hazard_type"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
+	}
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM hazard_type WHERE id = ?", t.ID); err != nil {
+			return err
+		}
 	}
 	bumpOptions(s)
 	return nil

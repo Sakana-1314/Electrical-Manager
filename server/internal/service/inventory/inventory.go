@@ -51,15 +51,6 @@ func pyDecStr(d jtype.Decimal) string {
 	return d.Decimal.String()
 }
 
-// pyISO 等价 naive datetime.isoformat()。
-func pyISO(t time.Time) string {
-	base := t.Format("2006-01-02T15:04:05")
-	if us := t.Nanosecond() / 1000; us != 0 {
-		base += fmt.Sprintf(".%06d", us)
-	}
-	return base
-}
-
 func strPtrEmpty(p *string) bool { return p == nil || *p == "" }
 
 // ---------------- 读取 ----------------
@@ -150,35 +141,6 @@ func OperationRead(op *Operation) schema.StockOperationRead {
 		SourceType: SourceTypeOf(&op.StockOperation), ReversalOfID: op.ReversalOfID, IsReversed: op.ReversalOfID != nil,
 		ClientRequestID: op.ClientRequestID, MiniProgramUserName: op.MiniProgramUserNameSnapshot,
 		Lines: lines, CreatedAt: schema.NewAwareTime(op.CreatedAt), Version: op.Version,
-	}
-}
-
-type snapshotLine struct {
-	StockMaterialID int64  `json:"stock_material_id"`
-	Quantity        string `json:"quantity"`
-}
-
-type operationSnapshot struct {
-	OperationType       string         `json:"operation_type"`
-	OccurredAt          string         `json:"occurred_at"`
-	SourceType          string         `json:"source_type"`
-	BusinessReason      string         `json:"business_reason"`
-	ReceiverUnit        *string        `json:"receiver_unit"`
-	ReceiverName        *string        `json:"receiver_name"`
-	SubitemNo           *string        `json:"subitem_no"`
-	MiniProgramUserName *string        `json:"mini_program_user_name"`
-	Lines               []snapshotLine `json:"lines"`
-}
-
-func snapshot(op *Operation) operationSnapshot {
-	lines := make([]snapshotLine, len(op.Lines))
-	for i, l := range op.Lines {
-		lines[i] = snapshotLine{StockMaterialID: l.StockMaterialID, Quantity: pyDecStr(l.Quantity)}
-	}
-	return operationSnapshot{
-		OperationType: op.OperationType, OccurredAt: pyISO(op.OccurredAt), SourceType: SourceTypeOf(&op.StockOperation),
-		BusinessReason: op.BusinessReason, ReceiverUnit: op.ReceiverUnit, ReceiverName: op.ReceiverName,
-		SubitemNo: op.SubitemNo, MiniProgramUserName: op.MiniProgramUserNameSnapshot, Lines: lines,
 	}
 }
 
@@ -477,13 +439,6 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 	if err := replayMaterials(s, materialIDs, inMemory); err != nil {
 		return nil, err
 	}
-	action := "CREATED"
-	if opt.ReversalOfID != nil {
-		action = "REVERSED"
-	}
-	if err := common.LogEvent(s, "STOCK_OPERATION", op.ID, action, common.EventOptions{AfterData: snapshot(op)}); err != nil {
-		return nil, err
-	}
 	if opt.ReversalOfID == nil {
 		eventType := domain.EventStockOutboundCreated
 		if operationType == domain.OperationInbound {
@@ -500,7 +455,7 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 				"after_qty":  pyDecStr(l.AfterQty),
 			}
 		}
-		if err := events.Publish(s, eventType, "stock_operation", op.ID, map[string]any{
+		if err := events.Publish(s, eventType, map[string]any{
 			"occurred_at":     op.OccurredAt.Format("2006-01-02T15:04:05") + "Z",
 			"source_type":     SourceTypeOf(&op.StockOperation),
 			"business_reason": op.BusinessReason,
@@ -533,7 +488,6 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	if err := validateSemantics(data.OperationType, data.SourceType, data.ReceiverUnit, data.ReceiverName); err != nil {
 		return nil, err
 	}
-	before := snapshot(op)
 	oldIDs := make([]int64, 0, len(op.Lines))
 	for _, l := range op.Lines {
 		oldIDs = append(oldIDs, l.StockMaterialID)
@@ -552,11 +506,16 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	op.ReceiverUnit = data.ReceiverUnit
 	op.ReceiverName = data.ReceiverName
 	op.SubitemNo = data.SubitemNo
+	prevVersion := op.Version
 	op.Version++
 	now := common.UTCNow()
 	op.UpdatedAt = now
-	if _, err := s.Exec("UPDATE stock_operation SET operation_type = ?, occurred_at = ?, source_type = ?, business_reason = ?, receiver_unit = ?, receiver_name = ?, subitem_no = ?, version = ?, updated_at = ? WHERE id = ?",
-		op.OperationType, op.OccurredAt, op.SourceType, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo, op.Version, op.UpdatedAt, op.ID); err != nil {
+	res, err := s.Exec("UPDATE stock_operation SET operation_type = ?, occurred_at = ?, source_type = ?, business_reason = ?, receiver_unit = ?, receiver_name = ?, subitem_no = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		op.OperationType, op.OccurredAt, op.SourceType, op.BusinessReason, op.ReceiverUnit, op.ReceiverName, op.SubitemNo, op.Version, op.UpdatedAt, op.ID, prevVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM stock_operation WHERE id = ?", op.ID); err != nil {
 		return nil, err
 	}
 	existing := map[int64]*model.StockOperationLine{}
@@ -613,9 +572,6 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	}
 	op.Lines = updated
 	if err := replayMaterials(s, materialIDs, inMemory); err != nil {
-		return nil, err
-	}
-	if err := common.LogEvent(s, "STOCK_OPERATION", op.ID, "UPDATED", common.EventOptions{BeforeData: before, AfterData: snapshot(op)}); err != nil {
 		return nil, err
 	}
 	return op, nil

@@ -6,6 +6,7 @@
 package plantemplate
 
 import (
+	"database/sql"
 	"strings"
 	"time"
 
@@ -217,17 +218,17 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 		t.ActualDemandPerson = *data.ActualDemandPerson
 	}
 	t.PurchaseResponsible = responsible
-	if data.ImageIDs != nil {
-		if err := common.LogImageChange(s, "PURCHASE_PLAN_TEMPLATE", t.ID, material.ImageIDs(t.Images), *data.ImageIDs, "申购计划模板"); err != nil {
-			return nil, err
-		}
-	}
+	prevVersion := t.Version
 	t.Version++
 	t.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	res, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
 		t.MaterialCode, t.Category, t.Urgency, t.DemandDepartment, t.Name, t.ModelSpec, t.UnitName, t.ActualDemandPerson,
 		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.Version, t.UpdatedAt,
-		t.ID, t.ProjectID); err != nil {
+		t.ID, t.ProjectID, prevVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
 		return nil, err
 	}
 	if data.ImageIDs != nil {
@@ -252,8 +253,20 @@ func DeleteTemplate(s *db.Session, t *Template, version *int64) error {
 	if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
 		return err
 	}
-	if _, err := s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+	var res sql.Result
+	var err error
+	if version != nil {
+		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ? AND version = ?", t.ID, t.ProjectID, *version)
+	} else {
+		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID)
+	}
+	if err != nil {
 		return err
+	}
+	if version != nil {
+		if err := common.RequireVersionWrite(s, res, *version, "SELECT version FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+			return err
+		}
 	}
 	common.BumpPurchaseOptions(s)
 	return nil

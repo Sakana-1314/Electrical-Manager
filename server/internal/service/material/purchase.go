@@ -1,6 +1,7 @@
 package material
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -175,7 +176,7 @@ func insertPurchase(s *db.Session, pid int64, planDate jtype.Date, responsible, 
 	if err := insertImages(s, "purchase_material_image", "material_id", id, files); err != nil {
 		return nil, err
 	}
-	if err := events.Publish(s, domain.EventPurchasePlanCreated, "purchase_material", id, map[string]any{
+	if err := events.Publish(s, domain.EventPurchasePlanCreated, map[string]any{
 		"id": id, "name": m.Name, "model_spec": m.ModelSpec,
 		"planned_qty": m.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(m.Status),
 	}); err != nil {
@@ -267,11 +268,6 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		item.Status = domain.PurchasePlanStatus.ToDB(status)
 	}
 	item.PurchaseResponsible = responsible
-	if data.ImageIDs != nil {
-		if err := common.LogImageChange(s, "PURCHASE_PLAN", item.ID, ImageIDs(item.Images), *data.ImageIDs, "申购计划 "+item.Name); err != nil {
-			return nil, err
-		}
-	}
 	if err := savePurchase(s, item); err != nil {
 		return nil, err
 	}
@@ -281,7 +277,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		}
 		item.Images = imagesFromFiles(files)
 	}
-	if err := events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", item.ID, map[string]any{
+	if err := events.Publish(s, domain.EventPurchasePlanUpdated, map[string]any{
 		"id": item.ID, "name": item.Name, "model_spec": item.ModelSpec,
 		"planned_qty": item.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(item.Status),
 	}); err != nil {
@@ -371,10 +367,21 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
 		return err
 	}
-	if _, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
+	var res sql.Result
+	if version != nil {
+		res, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ? AND version = ?", locked.ID, locked.ProjectID, *version)
+	} else {
+		res, err = s.Exec("DELETE FROM purchase_material WHERE id = ? AND project_id = ?", locked.ID, locked.ProjectID)
+	}
+	if err != nil {
 		return err
 	}
-	if err := events.Publish(s, domain.EventPurchasePlanUpdated, "purchase_material", locked.ID, map[string]any{
+	if version != nil {
+		if err := common.RequireVersionWrite(s, res, *version, "SELECT version FROM purchase_material WHERE id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
+			return err
+		}
+	}
+	if err := events.Publish(s, domain.EventPurchasePlanUpdated, map[string]any{
 		"id": locked.ID, "name": locked.Name, "deleted": true,
 	}); err != nil {
 		return err

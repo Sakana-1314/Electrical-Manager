@@ -44,6 +44,17 @@ async def test_advanced_settings_permissions_and_round_trip(client: AsyncClient)
     assert saved.json()["version"] == 1
     assert saved.json()["updated_at"] is not None
 
+    stale = await client.put(
+        "/api/v1/system/settings/advanced",
+        headers=admin,
+        json={
+            "mini_program_registration_enabled": True,
+            "version": 0,
+        },
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
     invalid = await client.put(
         "/api/v1/system/settings/advanced",
         headers=admin,

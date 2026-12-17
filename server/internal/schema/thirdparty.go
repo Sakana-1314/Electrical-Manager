@@ -14,7 +14,6 @@ type ThirdPartyAccountRead struct {
 	Provider        string         `json:"provider"`
 	AppID           string         `json:"app_id"`
 	OpenID          string         `json:"openid"`
-	UnionID         *string        `json:"unionid"`
 	DisplayName     string         `json:"display_name"`
 	LastUsedAt      *jtype.UTCTime `json:"last_used_at"`
 	CreatedAt       jtype.UTCTime  `json:"created_at"`
@@ -28,7 +27,6 @@ type ThirdPartyAccountCreate struct {
 	Provider    string  `json:"provider" v:"required,min=1,max=32"`
 	AppID       *string `json:"app_id" v:"max=64"`
 	OpenID      string  `json:"openid" v:"required,min=1,max=128"`
-	UnionID     *string `json:"unionid" v:"max=128"`
 	DisplayName *string `json:"display_name" v:"max=128"`
 }
 
@@ -37,7 +35,6 @@ type ThirdPartyAccountCreate struct {
 type ThirdPartyAccountUpdate struct {
 	UserID      *int64  `json:"user_id"`
 	AppID       *string `json:"app_id" v:"max=64"`
-	UnionID     *string `json:"unionid" v:"max=128"`
 	DisplayName *string `json:"display_name" v:"max=128"`
 	Version     int64   `json:"version" v:"required"`
 }

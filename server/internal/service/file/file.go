@@ -122,7 +122,7 @@ func unreferencedExpr(s *db.Session, alias string) (string, []any, error) {
 	return "(" + strings.Join(parts, " AND ") + ")", args, nil
 }
 
-const fileCols = "f.id, f.original_name, f.mime_type, f.size_bytes, f.width, f.height, f.sha256, f.source_sha256, f.source_probes, f.deleted_at, f.created_at, f.updated_at, f.version"
+const fileCols = "f.id, f.original_name, f.mime_type, f.size_bytes, f.width, f.height, f.sha256, f.source_sha256, f.source_probes, f.deleted_at, f.created_at, f.updated_at"
 
 // ---------------- 时间规则 ----------------
 
@@ -366,7 +366,6 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 		SHA256:       digest,
 		CreatedAt:    now,
 		UpdatedAt:    now,
-		Version:      1,
 	}
 	var probes any
 	if fingerprint != nil {
@@ -379,8 +378,8 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 		item.SourceProbes = j
 		probes = j
 	}
-	_, err = s.Exec("INSERT INTO file_object (id, original_name, mime_type, size_bytes, width, height, sha256, source_sha256, source_probes, deleted_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)",
-		item.ID, item.OriginalName, item.MimeType, item.SizeBytes, item.Width, item.Height, item.SHA256, item.SourceSHA256, probes, item.CreatedAt, item.UpdatedAt, item.Version)
+	_, err = s.Exec("INSERT INTO file_object (id, original_name, mime_type, size_bytes, width, height, sha256, source_sha256, source_probes, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
+		item.ID, item.OriginalName, item.MimeType, item.SizeBytes, item.Width, item.Height, item.SHA256, item.SourceSHA256, probes, item.CreatedAt, item.UpdatedAt)
 	if err == nil {
 		// 上传是独立事务：只有数据库记录真正提交后才向客户端返回成功。
 		err = s.Commit()

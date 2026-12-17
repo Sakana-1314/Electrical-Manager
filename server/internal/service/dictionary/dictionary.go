@@ -81,12 +81,16 @@ func ChangeOwnPassword(s *db.Session, userID int64, next string) error {
 	if err != nil {
 		return err
 	}
+	prevVersion := u.Version
 	u.PasswordHash = security.HashPassword(next)
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE app_user SET password_hash = ?, version = ?, updated_at = ? WHERE id = ?",
-		u.PasswordHash, u.Version, u.UpdatedAt, u.ID)
-	return err
+	res, err := s.Exec("UPDATE app_user SET password_hash = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		u.PasswordHash, u.Version, u.UpdatedAt, u.ID, prevVersion)
+	if err != nil {
+		return err
+	}
+	return common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM app_user WHERE id = ?", u.ID)
 }
 
 func duplicateUsername() error {
@@ -211,7 +215,7 @@ func CreateUser(s *db.Session, data schema.UserCreate) (*UserWithToken, error) {
 		return nil, err
 	}
 	u.ID = id
-	if err := events.Publish(s, domain.EventUserCreated, "app_user", id, map[string]any{
+	if err := events.Publish(s, domain.EventUserCreated, map[string]any{
 		"id": id, "username": u.Username, "display_name": u.DisplayName,
 		"organization_id": u.OrganizationID, "organization_name": u.OrganizationName,
 		"permissions": domain.Permission(u.Permissions).Keys(),
@@ -283,14 +287,18 @@ func UpdateUser(s *db.Session, id int64, data schema.UserUpdate) (*UserWithToken
 		}
 		u.Permissions = int64(bits)
 	}
+	prevVersion := u.Version
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE app_user SET username = ?, display_name = ?, organization_id = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
-		u.Username, u.DisplayName, u.OrganizationID, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID)
+	res, err := s.Exec("UPDATE app_user SET username = ?, display_name = ?, organization_id = ?, password_hash = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		u.Username, u.DisplayName, u.OrganizationID, u.PasswordHash, u.Permissions, u.Version, u.UpdatedAt, u.ID, prevVersion)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateUsername()
 		}
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM app_user WHERE id = ?", u.ID); err != nil {
 		return nil, err
 	}
 	return getUser(s, id)
@@ -305,10 +313,15 @@ func RegenerateAPIToken(s *db.Session, id, version int64) (*UserWithToken, error
 		return nil, err
 	}
 	issueAPIToken(u)
+	prevVersion := u.Version
 	u.Version++
 	u.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE app_user SET api_token_hash = ?, api_token_enc = ?, version = ?, updated_at = ? WHERE id = ?",
-		u.APITokenHash, u.APITokenEnc, u.Version, u.UpdatedAt, u.ID); err != nil {
+	res, err := s.Exec("UPDATE app_user SET api_token_hash = ?, api_token_enc = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		u.APITokenHash, u.APITokenEnc, u.Version, u.UpdatedAt, u.ID, prevVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM app_user WHERE id = ?", u.ID); err != nil {
 		return nil, err
 	}
 	return getUser(s, id)
@@ -365,10 +378,15 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 		latest = &t
 	}
 	target.LastUsedAt = latest
+	targetPrevVersion := target.Version
 	target.Version++
 	target.UpdatedAt = now
-	if _, err := s.Exec("UPDATE app_user SET last_used_at = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ?",
-		target.LastUsedAt, target.Permissions, target.Version, target.UpdatedAt, target.ID); err != nil {
+	res, err := s.Exec("UPDATE app_user SET last_used_at = ?, permissions = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		target.LastUsedAt, target.Permissions, target.Version, target.UpdatedAt, target.ID, targetPrevVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, targetPrevVersion, "SELECT version FROM app_user WHERE id = ?", target.ID); err != nil {
 		return nil, err
 	}
 	// 来源用户的全部三方账号转移到目标用户；user_id 不在账号唯一键里，不会产生冲突。
@@ -376,13 +394,17 @@ func MergeUsers(s *db.Session, targetID int64, data schema.UserMergeRequest) (*U
 		return nil, err
 	}
 	// 删除来源账号（业务数据引用以 409 提示）
-	if _, err := s.Exec("DELETE FROM app_user WHERE id = ?", source.ID); err != nil {
+	delRes, err := s.Exec("DELETE FROM app_user WHERE id = ? AND version = ?", source.ID, source.Version)
+	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, apperr.New("USER_HAS_REFERENCES", "该账号存在业务数据引用（导出任务 / 分享链接 / 备忘录等），无法合并").WithStatus(409)
 		}
 		return nil, err
 	}
-	if err := events.Publish(s, domain.EventUserMerged, "app_user", target.ID, map[string]any{
+	if err := common.RequireVersionWrite(s, delRes, source.Version, "SELECT version FROM app_user WHERE id = ?", source.ID); err != nil {
+		return nil, err
+	}
+	if err := events.Publish(s, domain.EventUserMerged, map[string]any{
 		"target_user_id": target.ID, "source_user_id": source.ID,
 		"target_username": target.Username, "source_username": source.Username,
 	}); err != nil {

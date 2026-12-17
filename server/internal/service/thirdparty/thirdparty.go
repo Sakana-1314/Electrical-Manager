@@ -33,30 +33,14 @@ type Filter struct {
 	PageSize int64
 }
 
-// FindByOpenID 按 provider + app_id + openid 查账号；兼容旧库 app_id 为空的记录并回填。
+// FindByOpenID 按 provider + app_id + openid 查账号。
 func FindByOpenID(s *db.Session, provider, appID, openid string) (*model.ThirdPartyAccount, error) {
 	var row model.ThirdPartyAccount
 	found, err := s.Find(&row, "SELECT "+model.ColsThirdPartyAccount+" FROM third_party_account WHERE provider = ? AND app_id = ? AND openid = ?",
 		provider, appID, openid)
-	if err != nil {
-		return nil, err
-	}
-	if found {
-		return &row, nil
-	}
-	if appID == "" {
-		return nil, nil
-	}
-	found, err = s.Find(&row, "SELECT "+model.ColsThirdPartyAccount+" FROM third_party_account WHERE provider = ? AND app_id = '' AND openid = ?",
-		provider, openid)
 	if err != nil || !found {
 		return nil, err
 	}
-	// 旧库迁移数据没有 app_id：登录成功后顺手补上，后续按精确键命中。
-	if _, err := s.Exec("UPDATE third_party_account SET app_id = ?, updated_at = ? WHERE id = ?", appID, common.UTCNow(), row.ID); err != nil {
-		return nil, err
-	}
-	row.AppID = appID
 	return &row, nil
 }
 
@@ -111,7 +95,7 @@ func List(s *db.Session, f Filter) ([]Account, int64, error) {
 		Username        string `db:"username"`
 		UserDisplayName string `db:"user_display_name"`
 	}
-	if err := s.Select(&rows, "SELECT a.id, a.user_id, a.provider, a.app_id, a.openid, a.unionid, a.display_name, a.last_used_at, a.created_at, a.updated_at, a.version, u.username, u.display_name AS user_display_name"+
+	if err := s.Select(&rows, "SELECT a.id, a.user_id, a.provider, a.app_id, a.openid, a.display_name, a.last_used_at, a.created_at, a.updated_at, a.version, u.username, u.display_name AS user_display_name"+
 		from+w.SQL()+" ORDER BY a.id DESC LIMIT ? OFFSET ?", args...); err != nil {
 		return nil, 0, err
 	}
@@ -152,8 +136,8 @@ func Create(s *db.Session, data schema.ThirdPartyAccountCreate) (*Account, error
 	if data.DisplayName != nil {
 		display = strings.TrimSpace(*data.DisplayName)
 	}
-	id, err := s.Insert("INSERT INTO third_party_account (user_id, provider, app_id, openid, unionid, display_name, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, 1)",
-		data.UserID, provider, appID, openid, data.UnionID, display, now, now)
+	id, err := s.Insert("INSERT INTO third_party_account (user_id, provider, app_id, openid, display_name, last_used_at, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, 1)",
+		data.UserID, provider, appID, openid, display, now, now)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, apperr.New("THIRD_PARTY_ACCOUNT_ALREADY_BOUND", "该三方账号已绑定其他用户").WithStatus(409)
@@ -161,7 +145,7 @@ func Create(s *db.Session, data schema.ThirdPartyAccountCreate) (*Account, error
 		return nil, err
 	}
 	acc := model.ThirdPartyAccount{ID: id, UserID: data.UserID, Provider: provider, AppID: appID, OpenID: openid,
-		UnionID: data.UnionID, DisplayName: display, CreatedAt: now, UpdatedAt: now, Version: 1}
+		DisplayName: display, CreatedAt: now, UpdatedAt: now, Version: 1}
 	return &Account{ThirdPartyAccount: acc, Username: user.Username, UserDisplayName: user.DisplayName}, nil
 }
 
@@ -191,19 +175,21 @@ func Update(s *db.Session, id int64, data schema.ThirdPartyAccountUpdate) (*Acco
 	if data.AppID != nil {
 		row.AppID = strings.TrimSpace(*data.AppID)
 	}
-	if data.UnionID != nil {
-		row.UnionID = data.UnionID
-	}
 	if data.DisplayName != nil {
 		row.DisplayName = strings.TrimSpace(*data.DisplayName)
 	}
+	prevVersion := row.Version
 	row.Version++
 	row.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE third_party_account SET user_id = ?, app_id = ?, unionid = ?, display_name = ?, version = ?, updated_at = ? WHERE id = ?",
-		row.UserID, row.AppID, row.UnionID, row.DisplayName, row.Version, row.UpdatedAt, row.ID); err != nil {
+	res, err := s.Exec("UPDATE third_party_account SET user_id = ?, app_id = ?, display_name = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		row.UserID, row.AppID, row.DisplayName, row.Version, row.UpdatedAt, row.ID, prevVersion)
+	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, apperr.New("THIRD_PARTY_ACCOUNT_ALREADY_BOUND", "该三方账号已绑定其他用户").WithStatus(409)
 		}
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM third_party_account WHERE id = ?", row.ID); err != nil {
 		return nil, err
 	}
 	acc, err := loadAccount(s, row.ID)
@@ -258,7 +244,7 @@ func loadAccount(s *db.Session, id int64) (*Account, error) {
 		Username        string `db:"username"`
 		UserDisplayName string `db:"user_display_name"`
 	}
-	ok, err := s.Find(&row, "SELECT a.id, a.user_id, a.provider, a.app_id, a.openid, a.unionid, a.display_name, a.last_used_at, a.created_at, a.updated_at, a.version, u.username, u.display_name AS user_display_name FROM third_party_account a JOIN app_user u ON u.id = a.user_id WHERE a.id = ?", id)
+	ok, err := s.Find(&row, "SELECT a.id, a.user_id, a.provider, a.app_id, a.openid, a.display_name, a.last_used_at, a.created_at, a.updated_at, a.version, u.username, u.display_name AS user_display_name FROM third_party_account a JOIN app_user u ON u.id = a.user_id WHERE a.id = ?", id)
 	if err != nil {
 		return nil, err
 	}
@@ -276,7 +262,7 @@ func Read(a *Account) schema.ThirdPartyAccountRead {
 	}
 	return schema.ThirdPartyAccountRead{
 		ID: a.ID, UserID: a.UserID, Username: a.Username, UserDisplayName: a.UserDisplayName,
-		Provider: a.Provider, AppID: a.AppID, OpenID: a.OpenID, UnionID: a.UnionID,
+		Provider: a.Provider, AppID: a.AppID, OpenID: a.OpenID,
 		DisplayName: a.DisplayName, LastUsedAt: lastUsed,
 		CreatedAt: jtype.NewUTC(a.CreatedAt), UpdatedAt: jtype.NewUTC(a.UpdatedAt), Version: a.Version,
 	}

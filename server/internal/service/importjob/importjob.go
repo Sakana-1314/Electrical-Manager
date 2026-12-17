@@ -158,7 +158,7 @@ func jobProjectID(s *db.Session) (int64, error) {
 
 // EnqueueImport 登记 PENDING 任务并启动后台执行；同项目同类任务进行中时报 409 IMPORT_IN_PROGRESS。
 // s 只用于取当前请求的项目上下文；登记在独立会话里立即提交。
-func EnqueueImport(s *db.Session, importType, originalFilename, filePath string, processor Processor, createdBy *int64) (schema.ExcelImportJobRead, error) {
+func EnqueueImport(s *db.Session, importType, originalFilename, filePath string, processor Processor) (schema.ExcelImportJobRead, error) {
 	pid, err := jobProjectID(s)
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
@@ -192,14 +192,13 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 			Status:           domain.JobPending,
 			OriginalFilename: common.TruncateRunes(originalFilename, 255),
 			FilePath:         filePath,
-			CreatedBy:        createdBy,
 			CreatedAt:        now,
 			UpdatedAt:        now,
 			ProjectID:        pid,
 		}
 		id, err := ss.Insert(
-			"INSERT INTO excel_import_job (project_id, import_type, status, original_filename, file_path, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-			pid, job.ImportType, job.Status, job.OriginalFilename, job.FilePath, job.CreatedBy, now, now)
+			"INSERT INTO excel_import_job (project_id, import_type, status, original_filename, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+			pid, job.ImportType, job.Status, job.OriginalFilename, job.FilePath, now, now)
 		if err != nil {
 			return nil, err
 		}

@@ -269,11 +269,15 @@ func emptyToNil(p *string) *string {
 }
 
 func saveRequest(s *db.Session, r *model.PurchaseRequest) error {
+	prev := r.Version - 1
 	r.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE purchase_request SET purchase_order_no = ?, contract_no = ?, consolidation_date = ?, consolidation_port = ?, sailing_date = ?, remark = ?, purchase_date = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ?",
+	res, err := s.Exec("UPDATE purchase_request SET purchase_order_no = ?, contract_no = ?, consolidation_date = ?, consolidation_port = ?, sailing_date = ?, remark = ?, purchase_date = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
 		r.PurchaseOrderNo, r.ContractNo, r.ConsolidationDate, r.ConsolidationPort, r.SailingDate, r.Remark,
-		r.PurchaseDate, r.Version, r.UpdatedAt, r.ID, r.ProjectID)
-	return err
+		r.PurchaseDate, r.Version, r.UpdatedAt, r.ID, r.ProjectID, prev)
+	if err != nil {
+		return err
+	}
+	return common.RequireVersionWrite(s, res, prev, "SELECT version FROM purchase_request WHERE id = ? AND project_id = ?", r.ID, r.ProjectID)
 }
 
 // SaveRequest 写回申购单头（updated_at 置当前时间）。
@@ -465,7 +469,7 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	if _, err := s.ExecIn("DELETE FROM purchase_material WHERE id IN (?) AND project_id = ?", ids, pid); err != nil {
 		return nil, err
 	}
-	if err := events.Publish(s, domain.EventPurchaseRecordCreated, "purchase_request", reqID, map[string]any{
+	if err := events.Publish(s, domain.EventPurchaseRecordCreated, map[string]any{
 		"id": reqID, "purchase_order_no": req.PurchaseOrderNo, "line_count": len(lines),
 		"plan_ids": ids,
 	}); err != nil {
@@ -518,15 +522,6 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 	line.Status = data.Status
 	line.Usage = data.Usage
 	line.SubitemNo = data.SubitemNo
-	if data.ImageIDs != nil {
-		label := fmt.Sprintf("申购记录 %d", line.ID)
-		if req.PurchaseOrderNo != nil && *req.PurchaseOrderNo != "" {
-			label = "申购记录 " + *req.PurchaseOrderNo
-		}
-		if err := common.LogImageChange(s, "PURCHASE_RECORD", line.ID, material.ImageIDs(line.Images), *data.ImageIDs, label); err != nil {
-			return nil, err
-		}
-	}
 	line.Version++
 	if err := saveRequest(s, req); err != nil {
 		return nil, err
@@ -743,7 +738,7 @@ func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*ma
 		return nil, err
 	}
 	if !other {
-		if _, err := s.Exec("DELETE FROM purchase_request WHERE id = ? AND project_id = ?", req.ID, req.ProjectID); err != nil {
+		if _, err := s.Exec("DELETE FROM purchase_request WHERE id = ? AND project_id = ? AND version = ?", req.ID, req.ProjectID, req.Version); err != nil {
 			return nil, err
 		}
 	} else {

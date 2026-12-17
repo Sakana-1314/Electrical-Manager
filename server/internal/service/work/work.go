@@ -242,7 +242,7 @@ func CreateTask(s *db.Session, data schema.WorkTaskCreate) (schema.WorkTaskRead,
 	if err := insertImages(s, tableTaskImage, "task_id", id, fs); err != nil {
 		return schema.WorkTaskRead{}, err
 	}
-	if err := events.Publish(s, domain.EventWorkTaskCreated, "work_task", id, map[string]any{
+	if err := events.Publish(s, domain.EventWorkTaskCreated, map[string]any{
 		"id": id, "name": t.Name, "owner": t.Owner, "progress": t.Progress,
 	}); err != nil {
 		return schema.WorkTaskRead{}, err
@@ -303,18 +303,23 @@ func UpdateTask(s *db.Session, taskID int64, data schema.WorkTaskUpdate) (schema
 			return schema.WorkTaskRead{}, err
 		}
 	}
+	prevVersion := t.Version
 	t.Version++
 	t.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return schema.WorkTaskRead{}, err
 	}
-	w.Add("id = ?", t.ID)
-	if _, err := s.Exec("UPDATE work_task SET name = ?, steps = ?, start_date = ?, end_date = ?, owner = ?, progress = ?, remark = ?, tags = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{t.Name, t.Steps, t.StartDate, t.EndDate, t.Owner, t.Progress, t.Remark, t.Tags, t.Version, t.UpdatedAt}, w.Args...)...); err != nil {
+	w.Add("id = ?", t.ID).Add("version = ?", prevVersion)
+	res, err := s.Exec("UPDATE work_task SET name = ?, steps = ?, start_date = ?, end_date = ?, owner = ?, progress = ?, remark = ?, tags = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{t.Name, t.Steps, t.StartDate, t.EndDate, t.Owner, t.Progress, t.Remark, t.Tags, t.Version, t.UpdatedAt}, w.Args...)...)
+	if err != nil {
 		return schema.WorkTaskRead{}, err
 	}
-	if err := events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM work_task WHERE id = ?", t.ID); err != nil {
+		return schema.WorkTaskRead{}, err
+	}
+	if err := events.Publish(s, domain.EventWorkTaskUpdated, map[string]any{
 		"id": t.ID, "name": t.Name, "owner": t.Owner, "progress": t.Progress,
 	}); err != nil {
 		return schema.WorkTaskRead{}, err
@@ -347,10 +352,19 @@ func DeleteTask(s *db.Session, taskID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", t.ID)
-	if _, err = s.Exec("DELETE FROM work_task"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM work_task"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
 	}
-	if err := events.Publish(s, domain.EventWorkTaskUpdated, "work_task", t.ID, map[string]any{
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM work_task WHERE id = ?", t.ID); err != nil {
+			return err
+		}
+	}
+	if err := events.Publish(s, domain.EventWorkTaskUpdated, map[string]any{
 		"id": t.ID, "name": t.Name, "deleted": true,
 	}); err != nil {
 		return err

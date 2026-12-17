@@ -54,8 +54,7 @@ func importInventory(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	user := auth.User(c)
-	job, err := importjob.Submit(c.DB, fh, lite.JobType, lite.MaxImportBytes, lite.ProcessImportFile, &user.ID)
+	job, err := importjob.Submit(c.DB, fh, lite.JobType, lite.MaxImportBytes, lite.ProcessImportFile)
 	if err != nil {
 		return err
 	}

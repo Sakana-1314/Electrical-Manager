@@ -9,6 +9,7 @@
 package organization
 
 import (
+	"database/sql"
 	"fmt"
 	"strings"
 
@@ -342,13 +343,18 @@ func Update(s *db.Session, id int64, data schema.OrganizationUpdate) (schema.Org
 	if data.Remark != nil {
 		item.Remark = trim(data.Remark)
 	}
+	prevVersion := item.Version
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec("UPDATE organization SET parent_id = ?, name = ?, sort_order = ?, is_default = ?, remark = ?, version = ?, updated_at = ? WHERE id = ?",
-		item.ParentID, item.Name, item.SortOrder, item.IsDefault, item.Remark, item.Version, item.UpdatedAt, item.ID); err != nil {
+	res, err := s.Exec("UPDATE organization SET parent_id = ?, name = ?, sort_order = ?, is_default = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		item.ParentID, item.Name, item.SortOrder, item.IsDefault, item.Remark, item.Version, item.UpdatedAt, item.ID, prevVersion)
+	if err != nil {
 		if db.IsDuplicate(err) {
 			return schema.OrganizationRead{}, duplicateName(name)
 		}
+		return schema.OrganizationRead{}, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM organization WHERE id = ?", item.ID); err != nil {
 		return schema.OrganizationRead{}, err
 	}
 	cache.BumpAfterCommit(s, CacheScope)
@@ -384,8 +390,19 @@ func Delete(s *db.Session, id int64, expectedVersion *int64) error {
 	if users > 0 {
 		return apperr.New("ORGANIZATION_IN_USE", fmt.Sprintf("组织「%s」下还有 %d 个用户，请先把用户移到其他组织", item.Name, users)).WithStatus(409)
 	}
-	if _, err = s.Exec("DELETE FROM organization WHERE id = ?", item.ID); err != nil {
+	var res sql.Result
+	if expectedVersion != nil {
+		res, err = s.Exec("DELETE FROM organization WHERE id = ? AND version = ?", item.ID, *expectedVersion)
+	} else {
+		res, err = s.Exec("DELETE FROM organization WHERE id = ?", item.ID)
+	}
+	if err != nil {
 		return err
+	}
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM organization WHERE id = ?", item.ID); err != nil {
+			return err
+		}
 	}
 	cache.BumpAfterCommit(s, CacheScope)
 	return nil

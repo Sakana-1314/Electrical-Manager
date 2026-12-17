@@ -466,7 +466,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | 层 | 目录 | 职责 |
 | --- | --- | --- |
 | 路由层 | `server/internal/api/<模块>`、`server/internal/api/deps` | 用 `web.Router` 注册路由并列出依赖；经 `c.Params()` 解析与校验路径 / 查询 / 请求头 / 请求体（`ge=1`、`le=200`、`max=128`、`oneof=asc\|desc` 等规则写在参数调用或结构体 `v` 标签上）；把 service 结果组装成 `schema.Page[T]` 等响应；参数类业务错误用 `apperr.New` 返回 |
-| 服务层 | `server/internal/service/<模块>` | 业务规则与状态流转校验、乐观锁校验（`apperr.ValidateVersion`）、SQL（`?` 占位符；申购表显式带 `project_id` 过滤，全局表不带）、行锁（`FOR UPDATE` / `FOR UPDATE SKIP LOCKED`）、审计事件（`common.LogEvent`）、read 模型组装、后台任务编排 |
+| 服务层 | `server/internal/service/<模块>` | 业务规则与状态流转校验、原子乐观锁（`WHERE id = ? AND version = ?` 条件更新，0 行返回 409 `VERSION_CONFLICT`，`common.RequireVersionWrite` 统一回查当前版本）、SQL（`?` 占位符；申购表显式带 `project_id` 过滤，全局表不带）、行锁（`FOR UPDATE` / `FOR UPDATE SKIP LOCKED`）、read 模型组装、后台任务编排 |
 | 契约层 | `server/internal/schema`、`server/internal/domain` | 请求 / 响应结构体（与 `docs/openapi.yaml` 字段与格式逐一对应，`v` 标签声明校验规则）、`Page[T]`；领域枚举（`OperationType`、`SourceType`、`PurchasePlanStatus` 等）及名称 ↔ 值转换（`domain.<Enum>.ToDB` / `FromDB`） |
 | 模型层 | `server/internal/model` | 表结构体与列清单常量（`models_gen.go`，与 `docs/references/database/init.sql` 一致），项目域表清单 `ProjectScopedTables` |
 | 基础层 | `server/internal/{web,db,auth,middleware,config,logx,lifecycle,openapi,apperr,jtype,security,events}`、`server/internal/app` | 请求处理框架、事务会话与项目上下文、鉴权依赖、中间件、配置、日志、启动清理与后台任务登记、内嵌契约、错误体、JSON 类型（`jtype.UTCTime` / `jtype.Date` / `jtype.Decimal`）、密码哈希 / JWT / Fernet / UUIDv7；`app.New()` 组装 Gin 引擎 |
@@ -477,7 +477,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 | 模块 | service 子包 | 拥有的表 |
 | --- | --- | --- |
-| **platform**（身份 / 项目 / 配置 / 审计 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`business_event_log`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
+| **platform**（身份 / 项目 / 配置 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **agent**（工具能力 / 内置智能体） | agent（`server/internal/service/agent`：工具能力注册表、内置智能体、LLM 运行时） | `agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
@@ -491,7 +491,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 规则：
 
 1. **写入口唯一**：每张表的 INSERT / UPDATE / DELETE 只允许出现在归属模块；其它模块通过该模块的 service / 门面函数读写，不直接拼 SQL。
-2. **共享表**：`file_object`（附件池）、`business_event_log`（审计）、`project` / `app_user`（身份只读）可以跨模块读，但写入仍回到归属模块。
+2. **共享表**：`file_object`（附件池）、`project` / `app_user`（身份只读）可以跨模块读，但写入仍回到归属模块。
 3. **API 层零 SQL**：路由包只做参数校验、调用 service、组装响应；`api/purchase`、`api/system`、`api/mcp` 里原有的 3 处 SQL 已下沉，`api/agent` 与 `api/mcp` 只做传输 / 流式适配，工具能力执行与业务读写都在 `service/agent` 与各业务 service 中。
 4. **适配层可以跨模块读**：`dashboard`（工作台聚合）允许直接读多模块表，但必须在本节登记，不能写；`miniprogram` 仅保留微信登录 / 注册适配，只通过共享表与各模块 service 读写。
 5. **集成方式**：同步读 / 命令走 service 门面（同一 `*db.Session`，共享事务）；异步副作用 / 通知走 `events.Publish` 写 `domain_event` outbox；提交后缓存失效走 `db.AfterCommit`。
@@ -500,7 +500,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 
 | 项 | 实现 |
 | --- | --- |
-| 发布 | `events.Publish(s, eventType, aggregateType, aggregateID, data)` 在业务事务内写 `domain_event`；事务回滚时事件不落库 |
+| 发布 | `events.Publish(s, eventType, data)` 在业务事务内写 `domain_event`；事务回滚时事件不落库 |
 | 事件目录 | `server/internal/domain/events.go` 的 `EventCatalog`：事件值、中文名、所属模块、说明；管理端自定义推送按目录勾选 |
 | 投递 | `domain-event-dispatcher` 用 `FOR UPDATE SKIP LOCKED` 认领 `PENDING` 事件，交给订阅者（环境变量 Webhook、管理端自定义推送），成功后标 `DONE`，失败按 1/5/15/60/180 分钟退避，最多 5 次 |
 | 幂等 | `domain_event.event_id` 唯一；`webhook_delivery` 以 `(event_id, platform)` 唯一，重复投递不会重复发送 |
@@ -710,7 +710,7 @@ sequenceDiagram
 - 登录成功后服务端签发统一的 `access` / `refresh` 令牌对（与密码登录、微信登录、交接码兑换完全相同），网页共享同一套权限位与项目选择逻辑。
 
 #### 乐观锁版本（`If-Match`）
-所有带乐观锁的写操作（PATCH/PUT/DELETE/restore）版本号放 `If-Match` 头而非 query 参数，**避免版本号进入访问日志**（`web.Params.IfMatch`，允许带引号）；缺失或非整数时返回 `nil`，由 service 决定是否强制（`apperr.ValidateVersion` → `VERSION_CONFLICT`，`details` 带 `expected`/`actual`）。
+所有带乐观锁的写操作（PATCH/PUT/DELETE/restore）版本号放 `If-Match` 头而非 query 参数，**避免版本号进入访问日志**（`web.Params.IfMatch`，允许带引号）；缺失或非整数时返回 `nil`，由 service 决定是否强制。服务层把版本校验落进写语句：`UPDATE ... WHERE id = ? [AND project_id = ?] AND version = ?` 或 `DELETE ... WHERE ... AND version = ?`，0 行时回查当前版本返回 409 `VERSION_CONFLICT`（`details` 带 `expected`/`actual`）；Redis 锁只用于跨步骤互斥（申购转记录、导入登记、智能体会话租约），不替代版本号。
 
 #### 权限位、能力与前端门禁
 

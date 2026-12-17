@@ -114,7 +114,7 @@ npm run build             # 类型检查 + 生产构建
 - **申购表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
 - **后台任务与匿名入口必须显式声明上下文**：按行记录恢复用 `db.ProjectSession(ctx, job.ProjectID)` / `s.WithProject(pid)`；系统级（清理、附件引用统计、匿名导出下载）用 `db.SystemSession(ctx)` / `s.System()`。
 - **申购唯一键要带 `project_id`**（如 `(project_id, material_code)`）：编码按项目独立维护，跨项目必须允许同码；仓库 / 隐患的编号是全局唯一。
-- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`business_event_log`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
+- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
 - **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。
 
@@ -123,7 +123,7 @@ npm run build             # 类型检查 + 生产构建
 跨模块沟通有三种方式，按一致性要求选择：
 
 - **同事务强一致**：调用归属模块的 service 门面（同一 `*db.Session`，共享事务），例如申购读取编码库。
-- **异步副作用 / 通知**：业务事务内 `events.Publish(s, eventType, aggregateType, aggregateID, data)` 写 `domain_event` outbox；
+- **异步副作用 / 通知**：业务事务内 `events.Publish(s, eventType, data)` 写 `domain_event` outbox；
   后台 dispatcher 认领后投递给订阅者（环境变量 Webhook、管理端自定义推送）。事件目录在 `server/internal/domain/events.go`，
   新增事件必须同时登记目录并更新 `docs/websites/pages/dev-architecture.md` 的事件小节。
 - **对外客户端**：仍走 HTTP API；**禁止**模块间在进程内互发 HTTP。
@@ -174,7 +174,7 @@ npm run build             # 类型检查 + 生产构建
 - **每张表只有一个归属模块**：模块划分与表所有权见 `docs/websites/pages/dev-architecture.md` 的「业务模块与数据所有权」；`server/internal/archtest` 的 `tableOwner` 是代码侧同一份清单。
 - **写入口唯一**：表的 INSERT / UPDATE / DELETE 只能出现在归属模块的 service；其它模块通过该模块的 service 门面（同一 `*db.Session`，共享事务）读写，禁止跨模块拼 SQL。
 - **API 层零 SQL**：`internal/api/**` 只做参数校验、调用 service、组装响应；`internal/archtest` 会扫描并失败。
-- **共享表**：`file_object`、`business_event_log`、`project`、`app_user` 可以跨模块读，写入仍回归属模块；`miniprogram` / `dashboard` 作为读模型 / 适配层可以跨模块读，但必须登记在 `allowedForeign` 与文档里，且不能写。
+- **共享表**：`file_object`、`project`、`app_user` 可以跨模块读，写入仍回归属模块；`miniprogram` / `dashboard` 作为读模型 / 适配层可以跨模块读，但必须登记在 `allowedForeign` 与文档里，且不能写。
 - **新增表 / 新越界**：新增表同时改 `init.sql`、Go 模型、`archtest/tableOwner` 与文档；确需临时越界时在 `allowedForeign` 登记原因，清理后删除条目。
 - **验证**：`cd server && go test ./internal/archtest`（`go test ./...` 已包含）。
 

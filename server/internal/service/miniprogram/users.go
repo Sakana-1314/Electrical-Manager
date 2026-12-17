@@ -155,7 +155,7 @@ func RegisterUser(s *db.Session, appID, openid, displayName string, organization
 	}); err != nil {
 		return nil, err
 	}
-	if err := events.Publish(s.System(), domain.EventMiniProgramUserBound, "app_user", user.ID, map[string]any{
+	if err := events.Publish(s.System(), domain.EventMiniProgramUserBound, map[string]any{
 		"display_name":      user.DisplayName,
 		"organization_id":   user.OrganizationID,
 		"organization_name": org.Name,

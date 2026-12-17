@@ -5385,7 +5385,6 @@ export interface components {
          *           "status": "已关闭",
          *           "maintenance_department": "检修维护部",
          *           "maintenance_workshop": "电气车间",
-         *           "maintenance_leader_id": 4,
          *           "maintenance_leader_name": "李成",
          *           "maintenance_leader_phone": "13900000000",
          *           "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -5406,7 +5405,6 @@ export interface components {
          *           "finished_at": "2026-09-20T06:05:00+00:00",
          *           "acceptance_result": "检修完成，验收合格",
          *           "service_quality": "非常满意",
-         *           "acceptor_id": 2,
          *           "acceptor_signature": "李成",
          *           "verified_at": "2026-09-20T06:10:00+00:00",
          *           "cancel_reason": null,
@@ -8937,7 +8935,6 @@ export interface components {
          *       "status": "已关闭",
          *       "maintenance_department": "检修维护部",
          *       "maintenance_workshop": "电气车间",
-         *       "maintenance_leader_id": 4,
          *       "maintenance_leader_name": "李成",
          *       "maintenance_leader_phone": "13900000000",
          *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -8958,7 +8955,6 @@ export interface components {
          *       "finished_at": "2026-09-20T06:05:00+00:00",
          *       "acceptance_result": "检修完成，验收合格",
          *       "service_quality": "非常满意",
-         *       "acceptor_id": 2,
          *       "acceptor_signature": "李成",
          *       "verified_at": "2026-09-20T06:10:00+00:00",
          *       "cancel_reason": null,
@@ -9037,8 +9033,6 @@ export interface components {
             maintenance_department?: string | null;
             /** Maintenance Workshop */
             maintenance_workshop?: string | null;
-            /** Maintenance Leader Id */
-            maintenance_leader_id?: number | null;
             /** Maintenance Leader Name */
             maintenance_leader_name?: string | null;
             /** Maintenance Leader Phone */
@@ -9079,8 +9073,6 @@ export interface components {
             acceptance_result?: string | null;
             /** Service Quality */
             service_quality?: string | null;
-            /** Acceptor Id */
-            acceptor_id?: number | null;
             /** Acceptor Signature */
             acceptor_signature?: string | null;
             /** Verified At */
@@ -11332,7 +11324,6 @@ export interface components {
          *       "provider": "wechat_miniprogram",
          *       "app_id": "wx-hxni-mini",
          *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-         *       "unionid": null,
          *       "display_name": "张三（微信）",
          *       "last_used_at": "2026-09-13T09:12:00+08:00",
          *       "created_at": "2026-08-14T10:20:00+08:00",
@@ -11355,8 +11346,6 @@ export interface components {
             app_id: string;
             /** Openid */
             openid: string;
-            /** Unionid */
-            unionid?: string | null;
             /** Display Name */
             display_name: string;
             /** Last Used At */
@@ -11381,7 +11370,6 @@ export interface components {
          *       "provider": "wechat_miniprogram",
          *       "app_id": "wx-hxni-mini",
          *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-         *       "unionid": null,
          *       "display_name": "张三（微信）"
          *     }
          */
@@ -11394,8 +11382,6 @@ export interface components {
             app_id?: string | null;
             /** Openid */
             openid: string;
-            /** Unionid */
-            unionid?: string | null;
             /** Display Name */
             display_name?: string | null;
         };
@@ -11404,7 +11390,6 @@ export interface components {
          * @example {
          *       "user_id": 7,
          *       "app_id": "wx-hxni-mini",
-         *       "unionid": null,
          *       "display_name": "张三（微信）",
          *       "version": 1
          *     }
@@ -11414,8 +11399,6 @@ export interface components {
             user_id?: number | null;
             /** App Id */
             app_id?: string | null;
-            /** Unionid */
-            unionid?: string | null;
             /** Display Name */
             display_name?: string | null;
             /** Version */
@@ -11619,7 +11602,6 @@ export interface components {
          *           "provider": "wechat_miniprogram",
          *           "app_id": "wx-hxni-mini",
          *           "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-         *           "unionid": null,
          *           "display_name": "张三（微信）",
          *           "last_used_at": "2026-09-13T09:12:00+08:00",
          *           "created_at": "2026-08-14T10:20:00+08:00",
@@ -32410,7 +32392,6 @@ export interface operations {
                      *           "status": "已关闭",
                      *           "maintenance_department": "检修维护部",
                      *           "maintenance_workshop": "电气车间",
-                     *           "maintenance_leader_id": 4,
                      *           "maintenance_leader_name": "李成",
                      *           "maintenance_leader_phone": "13900000000",
                      *           "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -32431,7 +32412,6 @@ export interface operations {
                      *           "finished_at": "2026-09-20T06:05:00+00:00",
                      *           "acceptance_result": "检修完成，验收合格",
                      *           "service_quality": "非常满意",
-                     *           "acceptor_id": 2,
                      *           "acceptor_signature": "李成",
                      *           "verified_at": "2026-09-20T06:10:00+00:00",
                      *           "cancel_reason": null,
@@ -32581,7 +32561,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -32602,7 +32581,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -32856,7 +32834,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -32877,7 +32854,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -33024,7 +33000,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -33045,7 +33020,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -33209,7 +33183,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -33230,7 +33203,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -33394,7 +33366,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -33415,7 +33386,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -33579,7 +33549,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -33600,7 +33569,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -33764,7 +33732,6 @@ export interface operations {
                      *       "status": "已关闭",
                      *       "maintenance_department": "检修维护部",
                      *       "maintenance_workshop": "电气车间",
-                     *       "maintenance_leader_id": 4,
                      *       "maintenance_leader_name": "李成",
                      *       "maintenance_leader_phone": "13900000000",
                      *       "accepted_at": "2026-09-20T06:02:11+00:00",
@@ -33785,7 +33752,6 @@ export interface operations {
                      *       "finished_at": "2026-09-20T06:05:00+00:00",
                      *       "acceptance_result": "检修完成，验收合格",
                      *       "service_quality": "非常满意",
-                     *       "acceptor_id": 2,
                      *       "acceptor_signature": "李成",
                      *       "verified_at": "2026-09-20T06:10:00+00:00",
                      *       "cancel_reason": null,
@@ -35729,7 +35695,6 @@ export interface operations {
                      *           "provider": "wechat_miniprogram",
                      *           "app_id": "wx-hxni-mini",
                      *           "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-                     *           "unionid": null,
                      *           "display_name": "张三（微信）",
                      *           "last_used_at": "2026-09-13T09:12:00+08:00",
                      *           "created_at": "2026-08-14T10:20:00+08:00",
@@ -35812,7 +35777,6 @@ export interface operations {
                      *       "provider": "wechat_miniprogram",
                      *       "app_id": "wx-hxni-mini",
                      *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-                     *       "unionid": null,
                      *       "display_name": "张三（微信）",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "created_at": "2026-08-14T10:20:00+08:00",
@@ -36066,7 +36030,6 @@ export interface operations {
                      *       "provider": "wechat_miniprogram",
                      *       "app_id": "wx-hxni-mini",
                      *       "openid": "oHXNI-9f3c1d2a8b7e4f5c",
-                     *       "unionid": null,
                      *       "display_name": "张三（微信）",
                      *       "last_used_at": "2026-09-13T09:12:00+08:00",
                      *       "created_at": "2026-08-14T10:20:00+08:00",

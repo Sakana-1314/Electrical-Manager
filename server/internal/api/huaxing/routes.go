@@ -94,8 +94,7 @@ func importInventory(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	user := auth.User(c)
-	job, err := importjob.Submit(c.DB, fh, huaxing.JobType, huaxing.MaxImportBytes, huaxing.ProcessImportFile, &user.ID)
+	job, err := importjob.Submit(c.DB, fh, huaxing.JobType, huaxing.MaxImportBytes, huaxing.ProcessImportFile)
 	if err != nil {
 		return err
 	}
