@@ -33,13 +33,13 @@
       <view class="section-divider"></view>
       <view class="detail-list">
         <view class="detail-row"><view class="detail-label">{{i18n.materialCode}}</view><view class="detail-value"><copy-text value="{{plan.material_code_label}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.category}}</view><view class="detail-value"><copy-text value="{{plan.category_label}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.urgency}}</view><view class="detail-value"><copy-text value="{{plan.urgency}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.demandDepartment}}</view><view class="detail-value"><copy-text value="{{plan.demand_department}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.actualDemandPerson}}</view><view class="detail-value"><copy-text value="{{plan.actual_demand_person}}" /></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.category}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.category_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.urgency}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.urgency}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.demandDepartment}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.demand_department}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.actualDemandPerson}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.actual_demand_person}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{plan.subitem_no_label}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><copy-text value="{{plan.usage}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><copy-text value="{{plan.remark_label}}" /></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.usage}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><text user-select="{{true}}">{{plan.remark_label}}</text></view></view>
       </view>
     </view>
 

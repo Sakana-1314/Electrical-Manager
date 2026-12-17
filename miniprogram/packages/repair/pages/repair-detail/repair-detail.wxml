@@ -31,19 +31,19 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairReportedAt}}</view>
-          <view class="detail-value"><copy-text value="{{repair.reported_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.reported_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairOrganization}}</view>
-          <view class="detail-value"><copy-text value="{{repair.organization_name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.organization_name}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairReportDepartment}}</view>
-          <view class="detail-value"><copy-text value="{{repair.report_department_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.report_department_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairReporter}}</view>
-          <view class="detail-value"><copy-text value="{{repair.reporter_name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.reporter_name}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairReporterPhone}}</view>
@@ -55,7 +55,7 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairSubItemName}}</view>
-          <view class="detail-value"><copy-text value="{{repair.sub_item_name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.sub_item_name}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairEquipmentNo}}</view>
@@ -63,15 +63,15 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairEquipmentName}}</view>
-          <view class="detail-value"><copy-text value="{{repair.equipment_name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.equipment_name}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairFaultDescription}}</view>
-          <view class="detail-value"><copy-text value="{{repair.fault_description}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.fault_description}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairRiskControl}}</view>
-          <view class="detail-value"><copy-text value="{{repair.risk_control_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.risk_control_label}}</text></view>
         </view>
       </view>
     </view>
@@ -101,15 +101,15 @@
         <view class="detail-list">
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairMaintenanceDepartment}}</view>
-            <view class="detail-value"><copy-text value="{{repair.maintenance_department_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.maintenance_department_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairMaintenanceWorkshop}}</view>
-            <view class="detail-value"><copy-text value="{{repair.maintenance_workshop_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.maintenance_workshop_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairMaintenanceLeader}}</view>
-            <view class="detail-value"><copy-text value="{{repair.leader_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.leader_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairLeaderPhone}}</view>
@@ -117,43 +117,43 @@
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairAcceptedAt}}</view>
-            <view class="detail-value"><copy-text value="{{repair.accepted_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.accepted_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairParticipants}}</view>
-            <view class="detail-value"><copy-text value="{{repair.maintenance_participants_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.maintenance_participants_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairWorkshopSupport}}</view>
-            <view class="detail-value"><copy-text value="{{repair.workshop_support_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.workshop_support_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairFaultPhenomenon}}</view>
-            <view class="detail-value"><copy-text value="{{repair.fault_phenomenon_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.fault_phenomenon_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairFaultCause}}</view>
-            <view class="detail-value"><copy-text value="{{repair.fault_cause_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.fault_cause_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairHandlingMethod}}</view>
-            <view class="detail-value"><copy-text value="{{repair.handling_method_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.handling_method_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairMaintenanceResult}}</view>
-            <view class="detail-value"><copy-text value="{{repair.maintenance_result_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.maintenance_result_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairFaultCategory}}</view>
-            <view class="detail-value"><copy-text value="{{repair.fault_category_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.fault_category_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairLeaderSignature}}</view>
-            <view class="detail-value"><copy-text value="{{repair.leader_signature_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.leader_signature_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairFinishedAt}}</view>
-            <view class="detail-value"><copy-text value="{{repair.finished_label}}" /></view>
+            <view class="detail-value"><text user-select="{{true}}">{{repair.finished_label}}</text></view>
           </view>
           <view class="detail-row">
             <view class="detail-label">{{i18n.repairSafetyChecks}}</view>
@@ -196,19 +196,19 @@
       <view class="detail-list">
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairAcceptanceResult}}</view>
-          <view class="detail-value"><copy-text value="{{repair.acceptance_result_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.acceptance_result_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairServiceQuality}}</view>
-          <view class="detail-value"><copy-text value="{{repair.service_quality_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.service_quality_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairAcceptorSignature}}</view>
-          <view class="detail-value"><copy-text value="{{repair.acceptor_signature_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.acceptor_signature_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairVerifiedAt}}</view>
-          <view class="detail-value"><copy-text value="{{repair.verified_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.verified_label}}</text></view>
         </view>
       </view>
     </view>
@@ -220,11 +220,11 @@
       <view class="detail-list">
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairCancelReason}}</view>
-          <view class="detail-value"><copy-text value="{{repair.cancel_reason_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.cancel_reason_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.repairCancelledAt}}</view>
-          <view class="detail-value"><copy-text value="{{repair.cancelled_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{repair.cancelled_label}}</text></view>
         </view>
       </view>
     </view>

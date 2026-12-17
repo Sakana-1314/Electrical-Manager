@@ -13,8 +13,8 @@
       <view class="web-login-title">{{i18n.webLoginConfirmTitle}}</view>
       <view class="web-login-desc">{{i18n.webLoginConfirmHint}}</view>
       <view wx:if="{{user}}" class="web-login-user">
-        <copy-text value="{{user.display_name}}" />
-        <text wx:if="{{user.organization_name}}" class="web-login-organization"><copy-text value="{{user.organization_name}}" /></text>
+        <text user-select="{{true}}">{{user.display_name}}</text>
+        <text wx:if="{{user.organization_name}}" class="web-login-organization"><text user-select="{{true}}">{{user.organization_name}}</text></text>
       </view>
       <t-button
         theme="primary"

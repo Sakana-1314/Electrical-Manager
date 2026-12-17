@@ -34,19 +34,19 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.warehouseLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.warehouse}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.warehouse}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.firstInboundDateLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.first_inbound_date_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.first_inbound_date_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.purchaserLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.purchaser}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.purchaser}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.purchaseDepartmentLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.purchase_department}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.purchase_department}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.subitemNoNameLabel}}</view>

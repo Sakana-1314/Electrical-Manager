@@ -28,27 +28,27 @@
       <view class="detail-list">
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardAreaLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.inspection_area}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.inspection_area}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardPersonLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.person_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.person_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardRectifyPersonLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.rectify_person_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.rectify_person_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardDueLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.due_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.due_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardSuggestionLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.suggestion_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.suggestion_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.hazardRemarkLabel}}</view>
-          <view class="detail-value"><copy-text value="{{hazard.remark_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{hazard.remark_label}}</text></view>
         </view>
       </view>
     </view>

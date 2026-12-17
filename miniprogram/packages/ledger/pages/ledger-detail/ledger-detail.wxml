@@ -29,9 +29,9 @@
       <view class="detail-list">
         <view class="detail-row"><view class="detail-label">{{i18n.modelSpecLabel}}</view><view class="detail-value"><copy-text value="{{record.model_spec}}" /></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{record.subitem_no_label}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.quantityLabel}}</view><view class="detail-value"><copy-text value="{{record.quantity_label}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><copy-text value="{{record.usage}}" /></view></view>
-        <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><copy-text value="{{record.remark_label}}" /></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.quantityLabel}}</view><view class="detail-value"><text user-select="{{true}}">{{record.quantity_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><text user-select="{{true}}">{{record.usage}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><text user-select="{{true}}">{{record.remark_label}}</text></view></view>
       </view>
     </view>
 

@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../utils/request');
 const { buildRedirectQuery } = require('../../utils/navigation');
 const { getMessages, t } = require('../../utils/i18n');
+const { cleanStringFields } = require('../../utils/display');
 const Toast = toastModule.default || toastModule;
 
 /** 小程序码 scene / 链接参数里的 session 值：可能是 URL 编码的紧凑 UUID。 */
@@ -44,9 +45,10 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
+      const rawUser = session.user || app.globalData.user;
       this.setData({
         loading: false,
-        user: session.user || app.globalData.user,
+        user: rawUser ? cleanStringFields(rawUser) : null,
       });
     } catch (error) {
       this.setData({ loading: false, invalid: true });

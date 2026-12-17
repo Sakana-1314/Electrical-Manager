@@ -3,13 +3,8 @@ const { request } = require('../../../../utils/request');
 const { imageUrl } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields, present } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
-
-/** 详情字段未填写时留空（不显示「未填写 / 暂无备注」占位）。 */
-function present(value) {
-  const text = String(value ?? '').trim();
-  return text && !['\\', '/', '-', '—'].includes(text) ? text : '';
-}
 
 Page({
   data: {
@@ -47,7 +42,7 @@ Page({
     this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/procurement/plans/${id}` });
-      const plan = {
+      const plan = cleanStringFields({
         ...result,
         plan_date_label: String(result.plan_date || '').replace(/-/g, '/'),
         quantity_label: `${result.planned_qty} ${result.unit_name}`,
@@ -62,7 +57,7 @@ Page({
           preview_url: imageUrl(image.id, 192),
           original_url: imageUrl(image.id),
         })),
-      };
+      });
       this.planId = id;
       this.setData({ plan });
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });

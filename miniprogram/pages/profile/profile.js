@@ -1,6 +1,7 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../utils/request');
 const { getMessages, t } = require('../../utils/i18n');
+const { cleanStringFields } = require('../../utils/display');
 const {
   ensureProject,
   getEnabledProjects,
@@ -80,10 +81,10 @@ Page({
       // 权限位数量展示在账号信息里（管理端与小程序端共用同一套权限位）。
       const permissionCountLabel = t('permissionCount', { count: (user.permissions || []).length });
       this.setData({
-        user: {
+        user: cleanStringFields({
           ...user,
           registered_at: formatDateTime(user.created_at),
-        },
+        }),
         permissionCountLabel,
         loading: false,
       });

@@ -3,14 +3,9 @@ const { request } = require('../../../../utils/request');
 const { imageUrl } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields, present } = require('../../../../utils/display');
 const { purchaseStatusTheme } = require('../../../../utils/purchase');
 const Toast = toastModule.default || toastModule;
-
-/** 详情字段未填写时留空（不显示「未填写」占位）。 */
-function present(value) {
-  const text = String(value ?? '').trim();
-  return text && !['\\', '/', '-', '—'].includes(text) ? text : '';
-}
 
 /** 日期标签：后端给 YYYY-MM-DD，页面统一显示 YYYY/MM/DD（与申购日期一致）；空值留空。 */
 function dateLabel(value) {
@@ -65,14 +60,13 @@ Page({
     this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/procurement/records/${id}` });
-      const record = {
+      const record = cleanStringFields({
         ...result,
         plan_date_label: dateLabel(result.plan_date),
         purchase_date_label: dateLabel(result.purchase_date),
         quantity_label: `${result.purchase_qty} ${result.unit_name}`,
         purchase_order_no_label: present(result.purchase_order_no),
         material_code_label: present(result.material_code),
-        material_code_copyable: Boolean(present(result.material_code)),
         demand_department_label: present(result.demand_department),
         actual_demand_person_label: present(result.actual_demand_person),
         usage_label: present(result.usage),
@@ -95,7 +89,7 @@ Page({
           preview_url: imageUrl(image.id, 192),
           original_url: imageUrl(image.id),
         })),
-      };
+      });
       this.recordId = id;
       this.setData({ record });
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
@@ -135,23 +129,6 @@ Page({
   previewImage(event) {
     const urls = this.data.record.images.map((image) => image.original_url);
     wx.previewImage({ current: urls[event.currentTarget.dataset.index], urls });
-  },
-
-  copyMaterialCode(event) {
-    const code = String(event.currentTarget.dataset.code || '').trim();
-    if (!code) return;
-    wx.setClipboardData({
-      data: code,
-      success: () => {
-        Toast({
-          context: this,
-          selector: '#purchase-record-detail-toast',
-          message: t('copied'),
-          theme: 'success',
-          direction: 'column',
-        });
-      },
-    });
   },
 
   onShareAppMessage() {

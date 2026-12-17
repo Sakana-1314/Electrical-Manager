@@ -237,6 +237,33 @@ function loadFilterPanel() {
   return component;
 }
 
+function loadCopyText() {
+  componentConfig = null;
+  const file = path.join(root, 'components/copy-text/copy-text.js');
+  delete require.cache[require.resolve(file)];
+  require(file);
+  assert(componentConfig, 'copy-text component not captured');
+  const component = { data: JSON.parse(JSON.stringify(componentConfig.data || {})) };
+  Object.keys(componentConfig.properties || {}).forEach((name) => {
+    component.data[name] = componentConfig.properties[name].value;
+  });
+  component.setData = function setData(patch) {
+    Object.assign(this.data, patch);
+  };
+  Object.keys(componentConfig.methods || {}).forEach((name) => {
+    component[name] = componentConfig.methods[name].bind(component);
+  });
+  component.setValue = function setValue(value) {
+    this.data.value = value;
+    const property = componentConfig.properties.value;
+    if (property && property.observer) property.observer.call(this, value);
+  };
+  if (componentConfig.lifetimes && componentConfig.lifetimes.attached) {
+    componentConfig.lifetimes.attached.call(component);
+  }
+  return component;
+}
+
 // 各页筛选分区：选项类分区必须带「全部」首项且 value 唯一；区间类分区没有 options。
 function assertSections(page, label) {
   const sections = page.data.filterSections;
@@ -263,6 +290,28 @@ function todayString() {
 }
 
 async function run() {
+  // ===== 展示值清洗：单一占位符（- / \ 等）视为空值 =====
+  const display = require(path.join(root, 'utils/display.js'));
+  ['-', '\\', '/', '—', '–', '－', '  -  '].forEach((placeholder) => {
+    assert(display.present(placeholder) === '', `placeholder ${JSON.stringify(placeholder)} must be empty`);
+  });
+  assert(display.present(' E011 ') === 'E011', 'real values are trimmed but kept');
+  const cleaned = display.cleanStringFields({ material_code: 'E011', name: '-', remark: '\\', qty: 3, tags: ['-'] });
+  assert(cleaned.name === '' && cleaned.remark === '', 'cleanStringFields drops placeholder strings');
+  assert(cleaned.material_code === 'E011' && cleaned.qty === 3, 'cleanStringFields keeps real strings and numbers');
+  assert(cleaned.tags.length === 1 && cleaned.tags[0] === '-', 'cleanStringFields leaves arrays untouched');
+
+  // copy-text 对占位符不渲染、不提供下划线复制。
+  const copyText = loadCopyText();
+  copyText.setValue('E011');
+  assert(copyText.data.text === 'E011', 'copy-text renders real values');
+  copyText.setValue('-');
+  assert(copyText.data.text === '', 'copy-text hides hyphen placeholder');
+  copyText.setValue('\\');
+  assert(copyText.data.text === '', 'copy-text hides backslash placeholder');
+  copyText.setValue('—');
+  assert(copyText.data.text === '', 'copy-text hides dash placeholder');
+
   // ===== filter-panel 组件 =====
   const panel = loadFilterPanel();
   panel.data.sections = [
@@ -1027,6 +1076,23 @@ async function run() {
     codeDetailUrl.includes('/packages/procurement/pages/material-code-detail/material-code-detail?id=7'),
     'material code row must open its detail page',
   );
+
+  // 详情页占位符清洗：单一连字符 / 反斜杠不显示成字段值。
+  global.__responses = {
+    '/procurement/material-codes/7': {
+      id: 7,
+      material_code: 'E011',
+      name: '-',
+      model_spec: '\\',
+      unit_name: '个',
+    },
+  };
+  const codeDetailPage = await mountPage('packages/procurement/pages/material-code-detail/material-code-detail.js', { id: '7' });
+  assert(codeDetailPage.data.detail.material_code === 'E011', 'real detail values must be kept');
+  assert(codeDetailPage.data.detail.name === '', 'hyphen placeholder must be cleaned');
+  assert(codeDetailPage.data.detail.model_spec === '', 'backslash placeholder must be cleaned');
+  assert(codeDetailPage.data.detail.unit_name === '个', 'normal detail values must be kept');
+  global.__responses = {};
 
   // ===== 重置后角标归零并重查（页面侧） =====
   requests.length = 0;
