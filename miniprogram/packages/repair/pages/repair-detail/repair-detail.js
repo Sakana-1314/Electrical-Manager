@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields } = require('../../../../utils/display');
 const {
   canWriteAllRepairs,
   canWriteRepairs,
@@ -97,7 +98,7 @@ Page({
     if (!options.silent) this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/repairs/${id}` });
-      const repair = decorateRepair(result);
+      const repair = cleanStringFields(decorateRepair(result));
       const user = this.user || {};
       const isOwner = Boolean(repair.reporter_id && repair.reporter_id === user.id);
       const canWrite = this.data.canWrite;

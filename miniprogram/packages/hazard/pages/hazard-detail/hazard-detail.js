@@ -4,6 +4,7 @@ const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { canWriteHazards } = require('../../../../utils/features');
 const { decorateHazard, decorateImage } = require('../../../../utils/hazard');
+const { cleanStringFields } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
 const HAZARD_STATUSES = ['待整改', '整改受阻', '已整改'];
@@ -56,7 +57,7 @@ Page({
 
   async loadHazard() {
     const result = await request({ url: `/hazards/${this.data.hazardId}` });
-    const hazard = decorateHazard(result);
+    const hazard = cleanStringFields(decorateHazard(result));
     this.setData({
       hazard,
       form: {
@@ -150,7 +151,7 @@ Page({
         },
       });
       clearRequestCache('/hazards');
-      const decorated = decorateHazard(updated);
+      const decorated = cleanStringFields(decorateHazard(updated));
       this.setData({
         hazard: decorated,
         form: {

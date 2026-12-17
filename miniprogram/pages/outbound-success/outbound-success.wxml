@@ -41,11 +41,11 @@
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.outboundQuantity}}</view>
-        <view class="detail-value"><copy-text value="{{result.quantity}} {{result.unit_name}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.quantity}} {{result.unit_name}}</text></view>
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.stockChange}}</view>
-        <view class="detail-value"><copy-text value="{{result.before_qty}} → {{result.after_qty}} {{result.unit_name}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.before_qty}} → {{result.after_qty}} {{result.unit_name}}</text></view>
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.subitemNo}}</view>
@@ -53,19 +53,19 @@
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.outboundPurpose}}</view>
-        <view class="detail-value"><copy-text value="{{result.business_reason}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.business_reason}}</text></view>
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.receiverName}}</view>
-        <view class="detail-value"><copy-text value="{{result.receiver_name_label}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.receiver_name_label}}</text></view>
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.executedBy}}</view>
-        <view class="detail-value"><copy-text value="{{result.executed_by}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.executed_by}}</text></view>
       </view>
       <view class="detail-row">
         <view class="detail-label">{{i18n.outboundTime}}</view>
-        <view class="detail-value"><copy-text value="{{result.occurred_at_label}}" /></view>
+        <view class="detail-value"><text user-select="{{true}}">{{result.occurred_at_label}}</text></view>
       </view>
     </view>
   </view>

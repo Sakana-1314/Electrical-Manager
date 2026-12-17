@@ -30,7 +30,7 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.nameLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.name}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.modelSpecLabel}}</view>
@@ -38,7 +38,7 @@
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.unitLabel}}</view>
-          <view class="detail-value"><copy-text value="{{detail.unit_name}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.unit_name}}</text></view>
         </view>
       </view>
     </view>

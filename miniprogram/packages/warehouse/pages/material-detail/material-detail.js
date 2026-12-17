@@ -4,6 +4,7 @@ const { imageUrl, normalizeMaterial } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { canOutbound } = require('../../../../utils/features');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
 Page({
@@ -58,7 +59,7 @@ Page({
           original_url: imageUrl(image.id),
         })),
       };
-      this.setData({ material });
+      this.setData({ material: cleanStringFields(material) });
     } catch (error) {
       this.setData({ failed: true });
       this.showError(error);

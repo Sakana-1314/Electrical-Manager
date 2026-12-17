@@ -15,26 +15,26 @@
       <view class="profile-name">{{user.display_name}}</view>
     </view>
 
-    <!-- 账号信息：字段值可长按复制（与详情页同一约定）。 -->
+    <!-- 账号信息：字段值支持长按选中复制（普通文本，不提供点击复制下划线）。 -->
     <view class="section-card">
       <view class="section-heading"><view class="section-title">{{i18n.personalInfo}}</view></view>
       <view class="section-divider"></view>
       <view class="info-list">
         <view wx:if="{{user.organization_name}}" class="info-row">
           <view class="info-label">{{i18n.organizationLabel}}</view>
-          <view class="info-value"><copy-text value="{{user.organization_name}}" /></view>
+          <view class="info-value"><text user-select="{{true}}">{{user.organization_name}}</text></view>
         </view>
         <view class="info-row">
           <view class="info-label">{{i18n.permissions}}</view>
-          <view class="info-value"><copy-text value="{{permissionCountLabel}}" /></view>
+          <view class="info-value"><text user-select="{{true}}">{{permissionCountLabel}}</text></view>
         </view>
         <view class="info-row">
           <view class="info-label">{{i18n.registeredAt}}</view>
-          <view class="info-value"><copy-text value="{{user.registered_at}}" /></view>
+          <view class="info-value"><text user-select="{{true}}">{{user.registered_at}}</text></view>
         </view>
         <view class="info-row">
           <view class="info-label">{{i18n.miniProgramUpdatedAt}}</view>
-          <view class="info-value"><copy-text value="{{miniProgramUpdatedAt}}" /></view>
+          <view class="info-value"><text user-select="{{true}}">{{miniProgramUpdatedAt}}</text></view>
         </view>
       </view>
     </view>
@@ -51,7 +51,7 @@
         bind:tap="openProjectPicker"
       >
         <view class="project-trigger-text {{currentProjectId ? '' : 'project-trigger-empty'}}">
-          <copy-text value="{{currentProjectLabel}}" />
+          <text user-select="{{true}}">{{currentProjectLabel}}</text>
         </view>
         <t-icon class="project-arrow" name="chevron-right" size="28rpx" />
       </view>

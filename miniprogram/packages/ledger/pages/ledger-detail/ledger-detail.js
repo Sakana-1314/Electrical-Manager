@@ -3,13 +3,8 @@ const { request } = require('../../../../utils/request');
 const { imageUrl } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields, present } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
-
-/** 详情字段未填写时留空（不显示「未填写 / 暂无备注」占位）。 */
-function present(value) {
-  const text = String(value ?? '').trim();
-  return text && !['\\', '/', '-', '—'].includes(text) ? text : '';
-}
 
 Page({
   data: {
@@ -50,7 +45,7 @@ Page({
       const tags = result.tags || [];
       const images = result.images || [];
       this.setData({
-        record: {
+        record: cleanStringFields({
           ...result,
           quantity_label: `${result.quantity} ${result.unit_name}`,
           subitem_no_label: present(result.subitem_no),
@@ -64,7 +59,7 @@ Page({
             preview_url: imageUrl(image.id, 192),
             original_url: imageUrl(image.id),
           })),
-        },
+        }),
       });
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {

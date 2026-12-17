@@ -63,7 +63,7 @@
   box-sizing: border-box;
   max-height: 76vh;
   flex-direction: column;
-  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(80rpx + env(safe-area-inset-bottom));
   border-top-left-radius: 32rpx;
   border-top-right-radius: 32rpx;
   background: var(--app-surface);
@@ -224,11 +224,11 @@
   white-space: nowrap;
 }
 
+/* 操作区与上方内容靠留白分隔，不画分割线（克制使用分割线）。 */
 .filter-sheet-actions {
   display: flex;
   gap: 20rpx;
-  padding-top: 22rpx;
-  border-top: 2rpx solid var(--app-divider);
+  padding-top: 60rpx;
 }
 
 .filter-action {

@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../utils/request');
 const { buildRedirectQuery } = require('../../utils/navigation');
 const { getMessages, t } = require('../../utils/i18n');
+const { cleanStringFields } = require('../../utils/display');
 const { extractMaterialUuid } = require('../../utils/material');
 const { flattenOperation } = require('../../utils/inventory');
 const Toast = toastModule.default || toastModule;
@@ -17,13 +18,13 @@ function formatDateTime(value) {
 
 function decorate(raw) {
   const result = flattenOperation(raw);
-  return {
+  return cleanStringFields({
     ...result,
     // 详情字段为空时留空，不写「未填写」占位。
     subitem_no_label: result.subitem_no || '',
     receiver_name_label: result.receiver_name || '',
     occurred_at_label: formatDateTime(result.occurred_at),
-  };
+  });
 }
 
 Page({

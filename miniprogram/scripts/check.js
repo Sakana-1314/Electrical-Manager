@@ -569,6 +569,26 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   if (!panelMarkup.includes('bind:close="onDatePickerClose"') || !panelMarkup.includes('auto-close="{{true}}"')) {
     throw new Error('Date picker must close and reset its visible state on cancel / overlay / confirm.');
   }
+  const panelStyles = read('components/filter-panel/filter-panel.wxss');
+  if (!panelStyles.includes('calc(80rpx + env(safe-area-inset-bottom))')) {
+    throw new Error('Filter sheet needs at least 80rpx bottom spacing above the safe area.');
+  }
+  if (!panelStyles.includes('padding-top: 60rpx')) {
+    throw new Error('Filter actions need at least 60rpx spacing from the fields above.');
+  }
+  const actionsStyle = panelStyles.match(/\.filter-sheet-actions\s*\{[^}]*\}/);
+  if (!actionsStyle || /border-top/.test(actionsStyle[0])) {
+    throw new Error('Filter actions must use spacing instead of a divider line.');
+  }
+  // 字段值清洗：copy-text 与详情页共用 utils/display，占位符不渲染、不复制。
+  const displaySource = read('utils/display.js');
+  if (!displaySource.includes('PLACEHOLDER_VALUES') || !displaySource.includes('function present(')) {
+    throw new Error('utils/display.js must centralize placeholder cleanup.');
+  }
+  const copyTextSource = read('components/copy-text/copy-text.js');
+  if (!copyTextSource.includes("require('../../utils/display')")) {
+    throw new Error('copy-text must reuse utils/display placeholder cleanup.');
+  }
   if (!panelMarkup.includes('filter-field-list') || !panelMarkup.includes('onFieldInput')) {
     throw new Error('components/filter-panel/filter-panel.wxml must render one input per search field.');
   }

@@ -3,6 +3,7 @@ const { request } = require('../../../../utils/request');
 const { findSnapshotItem } = require('../../../../utils/huaxing');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
 /** 有 huaxing:read 权限才允许读本机快照（没权限时走接口由后端拒绝）。 */
@@ -80,11 +81,11 @@ Page({
 
   applyDetail(result) {
     this.setData({
-      detail: {
+      detail: cleanStringFields({
         ...result,
         quantity_label: quantityLabel(result),
         first_inbound_date_label: dateLabel(result.first_inbound_date),
-      },
+      }),
       loading: false,
       failed: false,
     });

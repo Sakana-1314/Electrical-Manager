@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { cleanStringFields } = require('../../../../utils/display');
 const { canWriteWorkTasks } = require('../../../../utils/features');
 const { decorateWorkTask } = require('../../../../utils/work');
 const { imageUrl } = require('../../../../utils/inventory');
@@ -61,7 +62,11 @@ Page({
     if (!options.silent) this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/work/tasks/${id}` });
-      this.setData({ task: decorateWorkTask(result, imageUrl), loading: false, failed: false });
+      this.setData({
+        task: cleanStringFields(decorateWorkTask(result, imageUrl)),
+        loading: false,
+        failed: false,
+      });
     } catch (error) {
       if (!options.silent) this.setData({ loading: false, failed: true });
       this.showError(error);

@@ -37,23 +37,23 @@
       <view class="detail-list">
         <view class="detail-row">
           <view class="detail-label">{{i18n.workStepsLabel}}</view>
-          <view class="detail-value"><copy-text value="{{task.steps_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{task.steps_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.workStartDateLabel}}</view>
-          <view class="detail-value"><copy-text value="{{task.start_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{task.start_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.workEndDateLabel}}</view>
-          <view class="detail-value"><copy-text value="{{task.end_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{task.end_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.workOwnerLabel}}</view>
-          <view class="detail-value"><copy-text value="{{task.owner_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{task.owner_label}}</text></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.workRemarkLabel}}</view>
-          <view class="detail-value"><copy-text value="{{task.remark_label}}" /></view>
+          <view class="detail-value"><text user-select="{{true}}">{{task.remark_label}}</text></view>
         </view>
       </view>
     </view>
