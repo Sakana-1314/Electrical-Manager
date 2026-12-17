@@ -9,8 +9,10 @@ from io import BytesIO, StringIO
 import pytest
 from httpx import AsyncClient
 from openpyxl import Workbook
+from sqlalchemy import delete
 
-from tests.conftest import auth_headers
+from tests.conftest import auth_headers, project_session
+from tests.testkit.models import ExcelImportJob
 
 MATERIAL_HEADERS = ["状态", "编码", "名称", "记账单位名称", "型号", "其他列"]
 PRICE_HEADERS = ["货品分类", "货品编码", "货品名称", "全成本单价-人民币", "备注"]
@@ -540,6 +542,27 @@ async def test_import_table_argument_is_validated_and_last_import_is_per_table(
         "/api/v1/procurement/material-codes/last-import", headers=headers, params={"table": "price"}
     )
     assert price_after.json()["last_import_at"] is not None
+
+
+@pytest.mark.asyncio
+async def test_last_import_survives_import_job_cleanup(client: AsyncClient) -> None:
+    """导入时间取自物料表行的 created_at，任务记录被清理后仍能回显。"""
+    headers = await auth_headers(client, "purchase")
+    await _import(
+        client,
+        headers,
+        "materials.xlsx",
+        build_material_workbook([["生效", "Y001", "交流接触器", "个", "CJX2", ""]]),
+    )
+    before = await client.get("/api/v1/procurement/material-codes/last-import", headers=headers)
+    assert before.json()["last_import_at"] is not None
+
+    async with project_session() as session:
+        await session.execute(delete(ExcelImportJob))
+        await session.commit()
+
+    after = await client.get("/api/v1/procurement/material-codes/last-import", headers=headers)
+    assert after.json() == before.json()
 
 
 @pytest.mark.asyncio

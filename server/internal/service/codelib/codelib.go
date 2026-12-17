@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
@@ -178,6 +179,21 @@ func MaterialCodeExists(s *db.Session, materialCode string) (bool, error) {
 	}
 	var id int64
 	return s.Find(&id, "SELECT id FROM material_code_library WHERE project_id = ? AND material_code = ? LIMIT 1", pid, materialCode)
+}
+
+// LastImportAt 返回当前项目最近一次物料编码库导入时间。
+// 导入是整表替换且每次写入都会把 created_at 设为导入时刻，因此直接取数据表里最新的
+// created_at，即使 excel_import_job 历史任务被定期清理也不会丢失导入时间；从未导入返回 nil。
+func LastImportAt(s *db.Session) (*time.Time, error) {
+	pid, err := s.ProjectID()
+	if err != nil {
+		return nil, err
+	}
+	var at *time.Time
+	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_code_library WHERE project_id = ?", pid); err != nil {
+		return nil, err
+	}
+	return at, nil
 }
 
 // SearchParams 是 Search 的筛选条件。
