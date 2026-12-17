@@ -2,7 +2,7 @@
  * 列表页筛选面板：搜索框 + 「筛选」按钮 + 已选条件 + 底部筛选面板。
  *
  * 小程序列表页的筛选维度一多，常驻一行下拉就会把首屏挤满。这里把筛选收进底部弹层：
- * 收起态只占一行「搜索 + 筛选按钮（带已选数量）」，已选条件用一行可单删的胶囊回显。
+ * 收起态只占一行「搜索 + 筛选按钮（带已选数量）」。
  *
  * 分字段搜索 = **多个字段组合搜索**（与网页端「每个字段一个输入框」完全一致）：
  * 面板顶部把该页的每个字段都列成一个输入框，填哪几个就同时满足哪几个（AND），
@@ -13,13 +13,12 @@
  *
  * 组件只管交互，取数仍由页面负责：
  * - `sections` 由页面按自己的维度组装，见 buildSection；
- * - 面板里改的值都进草稿，点「确定」才发 `change`；
- *   已选条件胶囊上的 × 与「清除筛选」立即发 `change`。
+ * - 面板里改的值都进草稿，点「确定」才发 `change`；「重置」清空并立即发 `change`。
  * - 搜索框的输入 / 回车发 `search`，页面自己做防抖后取数。
  */
 const { getMessages } = require('../../utils/i18n');
 
-/** 分区类型：单选胶囊 / 多选胶囊 / 数值区间 / 日期区间。 */
+/** 分区类型：单选胶囊 / 多选下拉 / 数值区间 / 日期区间。 */
 const KIND_SINGLE = 'single';
 const KIND_MULTI = 'multi';
 const KIND_RANGE = 'range';
@@ -89,6 +88,8 @@ Component({
     visible: false,
     /** 面板内的草稿值，点「确定」才回传给页面。 */
     draft: {},
+    /** 当前展开的多选下拉分区 key（同一时间只展开一个）。 */
+    expandedSection: '',
     /** 面板内的分字段草稿：`{ [fieldKey]: value }`。 */
     draftFields: {},
     /** 字段清单 + 当前值（WXML 里直接读）。 */
@@ -117,10 +118,31 @@ Component({
       const draftFields = this.data.draftFields || {};
       const defs = this.data.fieldDefs || [];
 
+      const allLabel = (this.data.i18n && this.data.i18n.all) || '';
+      const expandedSection = this.data.expandedSection || '';
       const sectionsView = sections.map((section) => {
         const kind = section.kind || KIND_SINGLE;
         const current = draft[section.key];
-        const selectedValues = kind === KIND_MULTI ? current || [] : [];
+        const selectedValues = kind === KIND_MULTI
+          ? (Array.isArray(current) ? current : current ? [current] : [])
+          : [];
+        const options = (section.options || []).map((option) => {
+          let selected;
+          if (kind === KIND_MULTI) {
+            // 多选的「全部」（value: ''）在未选任何值时选中；点它清空已选。
+            selected = option.value === ''
+              ? selectedValues.length === 0
+              : selectedValues.indexOf(option.value) >= 0;
+          } else {
+            selected = (current || '') === option.value;
+          }
+          return { label: option.label, value: option.value, selected };
+        });
+        const selectedLabels = kind === KIND_MULTI
+          ? options
+            .filter((option) => option.value !== '' && option.selected)
+            .map((option) => option.label)
+          : [];
         return {
           key: section.key,
           title: section.title,
@@ -129,13 +151,10 @@ Component({
           toLabel: section.toLabel || '',
           rangeFrom: current && current.from !== undefined ? current.from : '',
           rangeTo: current && current.to !== undefined ? current.to : '',
-          options: (section.options || []).map((option) => ({
-            label: option.label,
-            value: option.value,
-            selected: kind === KIND_MULTI
-              ? selectedValues.indexOf(option.value) >= 0
-              : (current || '') === option.value,
-          })),
+          options,
+          selectedSummary: selectedLabels.length ? selectedLabels.join('、') : allLabel,
+          hasSelection: selectedLabels.length > 0,
+          expanded: kind === KIND_MULTI && expandedSection === section.key,
         };
       });
 
@@ -196,6 +215,7 @@ Component({
     openSheet() {
       this.setData({
         visible: true,
+        expandedSection: '',
         draft: cloneFilters(this.data.active || {}),
         draftFields: { ...(this.data.fieldValues || {}) },
       });
@@ -203,11 +223,26 @@ Component({
     },
 
     closeSheet() {
-      this.setData({ visible: false });
+      this.setData({ visible: false, expandedSection: '', datePickerVisible: false });
     },
 
     onVisibleChange(event) {
-      this.setData({ visible: !!event.detail.visible });
+      const visible = !!(event.detail && event.detail.visible);
+      this.setData(
+        visible
+          ? { visible: true }
+          : { visible: false, expandedSection: '', datePickerVisible: false },
+      );
+    },
+
+    /** 多选分区：点击下拉框展开 / 收起复选列表。 */
+    toggleMultiSection(event) {
+      const { section } = event.currentTarget.dataset;
+      if (!section) return;
+      this.setData({
+        expandedSection: this.data.expandedSection === section ? '' : section,
+      });
+      this.refresh();
     },
 
     // ---------------- 单选项 ----------------
@@ -222,16 +257,20 @@ Component({
       this.refresh();
     },
 
-    /** 多选：点一下加入 / 移出。 */
+    /** 多选：点选项加入 / 移出；点「全部」（value: ''）清空已选。 */
     toggleOption(event) {
       const { section, value } = event.currentTarget.dataset;
-      if (!section || !value) return;
+      if (!section || value === undefined) return;
       const draft = { ...this.data.draft };
-      const current = Array.isArray(draft[section]) ? draft[section].slice() : [];
-      const index = current.indexOf(value);
-      if (index >= 0) current.splice(index, 1);
-      else current.push(value);
-      draft[section] = current;
+      if (value === '') {
+        draft[section] = [];
+      } else {
+        const current = Array.isArray(draft[section]) ? draft[section].slice() : [];
+        const index = current.indexOf(value);
+        if (index >= 0) current.splice(index, 1);
+        else current.push(value);
+        draft[section] = current;
+      }
       this.setData({ draft });
       this.refresh();
     },
@@ -278,8 +317,9 @@ Component({
       this.refresh();
     },
 
-    onDatePickerVisibleChange(event) {
-      this.setData({ datePickerVisible: !!event.detail.visible });
+    /** 取消 / 点遮罩 / 确认后组件都会触发 close：必须复位，否则日期选择器无法再次打开。 */
+    onDatePickerClose() {
+      this.setData({ datePickerVisible: false });
     },
 
     // ---------------- 确认 / 重置 / 胶囊 ----------------
@@ -292,7 +332,13 @@ Component({
      * 发一次 `change` 让页面重查，面板同时收起。
      */
     resetDraft() {
-      this.setData({ draft: {}, draftFields: {}, visible: false });
+      this.setData({
+        draft: {},
+        draftFields: {},
+        visible: false,
+        expandedSection: '',
+        datePickerVisible: false,
+      });
       this.triggerEvent('change', { values: {}, fields: {} });
       this.refresh();
     },
@@ -300,7 +346,7 @@ Component({
     confirmSheet() {
       const values = normalizeDraft(this.data.draft, this.data.sections || []);
       const fields = trimFields(this.data.draftFields, this.data.fieldDefs || []);
-      this.setData({ visible: false });
+      this.setData({ visible: false, expandedSection: '', datePickerVisible: false });
       this.triggerEvent('change', { values, fields });
     },
 

@@ -237,7 +237,7 @@ function loadFilterPanel() {
   return component;
 }
 
-// 各页筛选分区：胶囊类分区必须带「全部」首项且 value 唯一；区间类分区没有 options。
+// 各页筛选分区：选项类分区必须带「全部」首项且 value 唯一；区间类分区没有 options。
 function assertSections(page, label) {
   const sections = page.data.filterSections;
   assert(sections.length > 0, `${label}: filterSections must not be empty`);
@@ -253,6 +253,13 @@ function assertSections(page, label) {
     const values = section.options.map((option) => option.value);
     assert.strictEqual(new Set(values).size, values.length, `${label}: duplicate option values`);
   });
+}
+
+/** 与组件 toDateString 相同的本地日期格式，用于日期选择器默认值断言。 */
+function todayString() {
+  const now = new Date();
+  const pad = (part) => String(part).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 async function run() {
@@ -368,6 +375,78 @@ async function run() {
   fieldPanel.openSheet();
   fieldPanel.clearField({ currentTarget: { dataset: { field: 'modelSpec' } } });
   assert(fieldPanel.data.draftFields.modelSpec === undefined, 'clearField drops that field only');
+
+  // ===== 多选：下拉框 + 复选列表（不再用 tag / 胶囊选中代替） =====
+  const multiPanel = loadFilterPanel();
+  multiPanel.setProperty('sections', [
+    {
+      key: 'tags',
+      title: '标签',
+      kind: 'multi',
+      options: [
+        { label: '全部', value: '' },
+        { label: '电气', value: '电气' },
+        { label: '机械', value: '机械' },
+      ],
+    },
+  ]);
+  multiPanel.setProperty('active', { tags: ['电气', '机械'] });
+  multiPanel.refresh();
+  let multiView = multiPanel.data.sectionsView[0];
+  assert(multiView.kind === 'multi', 'multi section must keep its kind');
+  assert(!multiView.expanded, 'multi dropdown starts collapsed');
+  assert(
+    multiView.selectedSummary.indexOf('电气') >= 0 && multiView.selectedSummary.indexOf('机械') >= 0,
+    'multi trigger must echo selected labels as text',
+  );
+  assert(
+    !multiView.options.find((option) => option.value === '').selected,
+    '全部 must not stay checked while values are selected',
+  );
+  multiPanel.openSheet();
+  multiPanel.toggleMultiSection({ currentTarget: { dataset: { section: 'tags' } } });
+  assert(multiPanel.data.sectionsView[0].expanded, 'tapping trigger expands the multi dropdown');
+  multiPanel.toggleOption({ currentTarget: { dataset: { section: 'tags', value: '电气' } } });
+  assert.deepStrictEqual(multiPanel.data.draft.tags, ['机械'], 'toggling removes one value');
+  multiPanel.refresh();
+  multiView = multiPanel.data.sectionsView[0];
+  assert(multiView.options.find((option) => option.value === '电气').selected === false, 'unselected option unchecked');
+  assert(multiView.options.find((option) => option.value === '机械').selected === true, 'selected option checked');
+  multiPanel.toggleOption({ currentTarget: { dataset: { section: 'tags', value: '' } } });
+  assert.deepStrictEqual(multiPanel.data.draft.tags, [], '全部 clears every multi value');
+  multiPanel.refresh();
+  multiView = multiPanel.data.sectionsView[0];
+  assert(multiView.options.find((option) => option.value === '').selected, '全部 checked when nothing selected');
+  assert(multiView.selectedSummary === '全部', 'empty selection shows 全部 in the trigger');
+  assert(multiView.hasSelection === false, 'empty selection marked as placeholder state');
+  multiPanel.toggleMultiSection({ currentTarget: { dataset: { section: 'tags' } } });
+  assert(!multiPanel.data.sectionsView[0].expanded, 'tapping trigger again collapses the dropdown');
+
+  // ===== 日期区间：选择器关闭 / 取消后必须复位，才能再次打开 =====
+  const datePanel = loadFilterPanel();
+  datePanel.setProperty('sections', [
+    {
+      key: 'planDate',
+      title: '计划日期',
+      kind: 'dateRange',
+      fromLabel: '开始日期',
+      toLabel: '结束日期',
+    },
+  ]);
+  datePanel.setProperty('active', { planDate: { from: '2026-01-01', to: '' } });
+  datePanel.openSheet();
+  datePanel.openDatePicker({ currentTarget: { dataset: { section: 'planDate', bound: 'to' } } });
+  assert(datePanel.data.datePickerVisible === true, 'date picker opens');
+  assert(datePanel.data.datePickerValue === todayString(), 'empty endpoint defaults to today');
+  datePanel.onDatePickerClose();
+  assert(datePanel.data.datePickerVisible === false, 'closing date picker resets visible state');
+  datePanel.openDatePicker({ currentTarget: { dataset: { section: 'planDate', bound: 'to' } } });
+  assert(datePanel.data.datePickerVisible === true, 'date picker can reopen after cancel / overlay close');
+  datePanel.onDatePickerConfirm({ detail: { value: '2026-02-03' } });
+  assert(datePanel.data.datePickerVisible === false, 'confirm closes date picker');
+  assert(datePanel.data.draft.planDate.to === '2026-02-03', 'confirm writes picked date into draft');
+  datePanel.openDatePicker({ currentTarget: { dataset: { section: 'planDate', bound: 'from' } } });
+  assert(datePanel.data.datePickerValue === '2026-01-01', 'opening from endpoint uses existing draft value');
 
   // ===== 重置：清空并立即生效（不留角标） =====
   const resetPanel = loadFilterPanel();
