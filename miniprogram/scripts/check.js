@@ -544,10 +544,30 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
     throw new Error('The filter panel must keep a draft and apply it on confirm.');
   }
   // 分字段搜索 = 多字段组合搜索：每个字段一个输入框，填多个即 AND。
-  for (const snippet of ['fieldDefs', 'fieldValues', 'onFieldInput', 'clearField', 'toggleOption', 'openDatePicker']) {
+  for (const snippet of [
+    'fieldDefs',
+    'fieldValues',
+    'onFieldInput',
+    'clearField',
+    'toggleOption',
+    'toggleMultiSection',
+    'openDatePicker',
+    'onDatePickerClose',
+  ]) {
     if (!panelScript.includes(snippet)) {
       throw new Error(`components/filter-panel must support combined field search / multi / range: ${snippet}`);
     }
+  }
+  // 弹出面板里不放辅助小字提示（tips）：分字段搜索的说明文案已移除。
+  if (panelMarkup.includes('filter-field-hint') || panelScript.includes('filterFieldCombineHint')) {
+    throw new Error('The filter panel must not render helper tips.');
+  }
+  // 多选分区必须是下拉框 + 复选列表，不能用 tag / 胶囊代替选中。
+  if (!panelMarkup.includes('filter-multi-trigger') || !panelMarkup.includes('filter-multi-option')) {
+    throw new Error('Multi filter sections must render a dropdown trigger with a checkbox list.');
+  }
+  if (!panelMarkup.includes('bind:close="onDatePickerClose"') || !panelMarkup.includes('auto-close="{{true}}"')) {
+    throw new Error('Date picker must close and reset its visible state on cancel / overlay / confirm.');
   }
   if (!panelMarkup.includes('filter-field-list') || !panelMarkup.includes('onFieldInput')) {
     throw new Error('components/filter-panel/filter-panel.wxml must render one input per search field.');

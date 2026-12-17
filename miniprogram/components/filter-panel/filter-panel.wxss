@@ -63,7 +63,7 @@
   box-sizing: border-box;
   max-height: 76vh;
   flex-direction: column;
-  padding: 12rpx 32rpx calc(28rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 32rpx calc(48rpx + env(safe-area-inset-bottom));
   border-top-left-radius: 32rpx;
   border-top-right-radius: 32rpx;
   background: var(--app-surface);
@@ -141,6 +141,89 @@
   font-weight: 600;
 }
 
+/* ---- 多选下拉框 ---- */
+
+/* 多选不再铺 tag / 胶囊：一个下拉触发框回显已选值，展开后是带勾选的选项列表。 */
+.filter-multi {
+  display: flex;
+  flex-direction: column;
+}
+
+.filter-multi-trigger {
+  display: flex;
+  box-sizing: border-box;
+  height: 72rpx;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 18rpx;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 16rpx;
+  background: var(--app-form-surface);
+}
+
+.filter-multi-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--app-text-strong);
+  font-size: 25rpx;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filter-multi-placeholder {
+  color: var(--app-text-placeholder);
+}
+
+.filter-multi-arrow {
+  flex: none;
+  color: var(--app-text-muted);
+}
+
+.filter-multi-panel {
+  margin-top: 12rpx;
+  overflow: hidden;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 16rpx;
+  background: var(--app-form-surface);
+}
+
+.filter-multi-option {
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  padding: 18rpx;
+  color: var(--app-text);
+  font-size: 25rpx;
+  line-height: 1.35;
+}
+
+.filter-multi-option-hover {
+  background: var(--app-brand-soft-active);
+}
+
+.filter-multi-option-selected {
+  color: var(--app-brand-text);
+  font-weight: 600;
+}
+
+.filter-multi-check {
+  flex: none;
+  color: var(--app-text-placeholder);
+}
+
+.filter-multi-check-selected {
+  color: var(--app-brand);
+}
+
+.filter-multi-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .filter-sheet-actions {
   display: flex;
   gap: 20rpx;
@@ -206,14 +289,6 @@
   justify-content: center;
   color: var(--app-text-placeholder);
   transform: translateY(-50%);
-}
-
-/* 一行小字说明「填多个会同时生效」，避免用户以为是 OR。 */
-.filter-field-hint {
-  margin-top: 12rpx;
-  color: var(--app-text-placeholder);
-  font-size: 21rpx;
-  line-height: 1.45;
 }
 
 /* ---- 数值 / 日期区间 ---- */

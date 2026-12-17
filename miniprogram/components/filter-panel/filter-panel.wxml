@@ -77,7 +77,6 @@
             </view>
           </view>
         </view>
-        <view class="filter-field-hint">{{i18n.filterFieldCombineHint}}</view>
       </view>
 
       <view wx:for="{{sectionsView}}" wx:key="key" class="filter-section">
@@ -125,7 +124,43 @@
           >{{item.rangeTo || item.toLabel}}</view>
         </view>
 
-        <!-- 单选 / 多选胶囊 -->
+        <!-- 多选：下拉框 + 展开的复选列表；已选值只在触发框内用文字回显，不铺 tag 胶囊 -->
+        <view wx:elif="{{item.kind === 'multi'}}" class="filter-multi">
+          <view
+            class="filter-multi-trigger"
+            hover-class="filter-chip-hover"
+            data-section="{{item.key}}"
+            aria-role="button"
+            aria-expanded="{{item.expanded}}"
+            bind:tap="toggleMultiSection"
+          >
+            <text class="filter-multi-value {{item.hasSelection ? '' : 'filter-multi-placeholder'}}">{{item.selectedSummary}}</text>
+            <t-icon class="filter-multi-arrow" name="{{item.expanded ? 'chevron-up' : 'chevron-down'}}" size="32rpx" />
+          </view>
+          <view wx:if="{{item.expanded}}" class="filter-multi-panel">
+            <view
+              wx:for="{{item.options}}"
+              wx:for-item="option"
+              wx:key="value"
+              class="filter-multi-option {{option.selected ? 'filter-multi-option-selected' : ''}}"
+              hover-class="filter-multi-option-hover"
+              aria-role="checkbox"
+              aria-checked="{{option.selected}}"
+              data-section="{{item.key}}"
+              data-value="{{option.value}}"
+              bind:tap="toggleOption"
+            >
+              <t-icon
+                class="filter-multi-check {{option.selected ? 'filter-multi-check-selected' : ''}}"
+                name="{{option.selected ? 'check-circle-filled' : 'circle'}}"
+                size="34rpx"
+              />
+              <text class="filter-multi-label">{{option.label}}</text>
+            </view>
+          </view>
+        </view>
+
+        <!-- 单选胶囊 -->
         <view wx:else class="filter-options">
           <view
             wx:for="{{item.options}}"
@@ -135,7 +170,7 @@
             hover-class="filter-option-hover"
             data-section="{{item.key}}"
             data-value="{{option.value}}"
-            bind:tap="{{item.kind === 'multi' ? 'toggleOption' : 'selectOption'}}"
+            bind:tap="selectOption"
           >{{option.label}}</view>
         </view>
       </view>
@@ -166,7 +201,9 @@
   format="YYYY-MM-DD"
   cancel-btn="{{i18n.cancel}}"
   confirm-btn="{{i18n.confirm}}"
+  auto-close="{{true}}"
   popup-props="{{pickerPopupProps}}"
   bind:confirm="onDatePickerConfirm"
-  bind:visible-change="onDatePickerVisibleChange"
+  bind:cancel="onDatePickerClose"
+  bind:close="onDatePickerClose"
 />

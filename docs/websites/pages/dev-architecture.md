@@ -1199,13 +1199,13 @@ flowchart LR
 
 ### 列表页筛选面板（`components/filter-panel`）
 
-筛选维度一多，常驻的 `t-dropdown-menu` 会把首屏挤满，所以列表页统一改用共享组件：收起态只有一行「字段选择 + 搜索 + 筛选按钮（带已选数量）」，点开是底部弹层，分区平铺选项。
+筛选维度一多，常驻的 `t-dropdown-menu` 会把首屏挤满，所以列表页统一改用共享组件：收起态只有一行「搜索 + 筛选按钮（带已选数量）」，点开是底部弹层；单选分区平铺胶囊，多选分区是下拉框（展开为带勾选的选项列表，触发框内文字回显已选值）。
 
 | 项 | 实现 |
 | --- | --- |
 | 组件契约 | props：`keyword` / `placeholder` / `fieldDefs`（`[{ key, label, placeholder }]`）/ `fieldValues`（`{ [fieldKey]: value }`）/ `sections` / `active`；events：`search`（`{ value }`）、`change`（`{ values, fields }`） |
-| 分区类型 | `kind` 取 `single` / `multi` / `range` / `dateRange`：单选用 `selectOption`（再点一次取消），多选用 `toggleOption`，数值区间与日期区间写进 `{ from, to }` |
-| 分字段搜索 | **多字段组合（AND）**：`fieldDefs` 里的每个字段渲染成一个输入框，页面把已填的字段放进 `fieldValues`。`buildFieldQuery` 把每个非空字段映射到它自己的请求参数，多个字段同时发；收起态搜索框只发 `keyword`（综合搜索），两条通道独立叠加 |
+| 分区类型 | `kind` 取 `single` / `multi` / `range` / `dateRange`：单选用 `selectOption`（再点一次取消）；多选为下拉框 + 复选列表（`toggleMultiSection` 展开 / 收起，`toggleOption` 切换，点「全部」清空，触发框内文字回显已选值，不用 tag / 胶囊代替选中）；数值区间与日期区间写进 `{ from, to }` |
+| 分字段搜索 | **多字段组合（AND）**：`fieldDefs` 里的每个字段渲染成一个输入框，页面把已填的字段放进 `fieldValues`。`buildFieldQuery` 把每个非空字段映射到它自己的请求参数，多个字段同时发；收起态搜索框只发 `keyword`（综合搜索），两条通道独立叠加；面板内不放辅助说明小字（tips） |
 | 草稿与生效 | 面板里改的值只进草稿，点「确定」才发 `change`；「重置」则清空草稿**并立即发 `change`**（清空即生效，否则收起后角标还挂着已清掉的条件）。`visible` 为真时外部 `active` / `fieldValues` 变化不覆盖草稿 |
 | 收起态 | 只有「搜索 + 筛选按钮」，**不渲染已选条件胶囊**（重复信息，且吃掉一行高度）；`activeCount` 只用于按钮角标，具体条件在面板里看与改 |
 | 角标计数 | 由 `countValue()` 按「值里真有内容」判断：空串 / 空数组 / 空区间都是 0。**不按分区 `kind` 分支**——`kind` 是页面传入的元数据，漏传会退化成单选，而多选默认值 `[]` 在 JS 里是 truthy，会让没有任何筛选时也显示徽标 |
@@ -1213,6 +1213,7 @@ flowchart LR
 | 选项加载失败 | 页面把 `optionsFailed` 传给组件，面板顶部显示一行可点重试的提示并发 `retryoptions`；页面只需重拉选项（`onRetryOptions` → `loadFilterOptions`），不重新登录、不重查列表。**不弹 toast**：列表可用，弹错误提示会让人以为整页坏了且无重试入口。`check.js` 会拦住对这一行为的回退 |
 | 页面侧 | 各页维护 `filters` / `fieldConditions` / `filtered`，`onFilterChange` 用 `utils/filters.js` 的 `normalizeFilters` / `hasActiveFilter` 归一；`sameFilters` 为真时直接返回，不重复请求 |
 | 请求拼装 | `utils/filters.js` 统一把状态换算成参数：`buildSearchQuery`（综合 → `keyword`）、`buildFieldQuery`（每个非空字段落到自己的参数，多字段 AND）、`buildFilterQuery`（多选 `\|` 连接、区间拆 `from` / `to`）、`buildFieldShare` / `readFieldShare`（分享往返） |
+| 日期区间 | 用 `t-date-time-picker`（`mode="date"`、`auto-close`），取消 / 点遮罩 / 确认都绑定 `close` 复位 `datePickerVisible`（兜底也监听 `cancel`），避免 picker 关闭后状态仍为可见、再次点按打不开；`popup-props` 抬高选择器面板与遮罩层级 |
 | Lite 数据源 | 入口带 `source=lite`（或只有 `lite:read` 的旧链接按权限兜底）时库存页走 Lite 接口：`filterSections` 为空，组件退化为纯搜索栏（不显示筛选按钮与已选条件）；同时持有 Pro 权限时也能从「二级库 Lite」入口进入该数据源 |
 
 ### 分享带搜索 / 筛选（`utils/share.js`）
