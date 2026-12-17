@@ -1116,7 +1116,7 @@ async function run() {
   assert(!storage.get('bindRedirect'), 'launch at home must not store a redirect');
   delete global.wx.getLaunchOptionsSync;
 
-  // ===== 绑定页：所属组织来自组织架构（默认组织预选，提交 organization_id） =====
+  // ===== 绑定页：组织架构用级联选择器（默认组织预选，提交 organization_id） =====
   const originalAuthPromise = appGlobalData.authPromise;
   const originalResponses = global.__responses;
   appGlobalData.authPromise = Promise.resolve({
@@ -1147,16 +1147,30 @@ async function run() {
   await waitFor(() => bindOrgPage.data.organizations.length > 0, 'bind organizations loaded');
   assert(bindOrgPage.data.organizationId === 3, 'bind must preselect default organization');
   assert(bindOrgPage.data.organizationLabel === '游客', 'bind must show default organization label');
+  assert(bindOrgPage.data.i18n.organizationLabel === '组织架构', 'bind must label the field 组织架构');
+  const orgTree = bindOrgPage.data.organizationTree;
+  assert(
+    orgTree.length === 2 &&
+      orgTree[0].value === 1 &&
+      Array.isArray(orgTree[0].children) &&
+      orgTree[0].children[0].value === 2 &&
+      orgTree[0].children[0].label === '检修维护部',
+    'bind must build the organization cascader tree',
+  );
+  assert(
+    !Object.prototype.hasOwnProperty.call(orgTree[1], 'children'),
+    'leaf organization nodes must not carry an empty children array',
+  );
   const orgRequest = requests.filter((item) => item.url === '/organizations').pop();
   assert(
     orgRequest && orgRequest.token === 'registration-token',
     'bind must request organizations with registration token',
   );
   bindOrgPage.onNameChange({ detail: { value: ' 绑定用户 ' } });
-  bindOrgPage.onOrganizationPickerConfirm({ detail: { value: [2] } });
+  bindOrgPage.onOrganizationChange({ detail: { value: 2 } });
   assert(
     bindOrgPage.data.organizationId === 2 && bindOrgPage.data.organizationLabel === '检修维护部',
-    'bind organization picker must update selection',
+    'bind organization cascader must update selection',
   );
   await bindOrgPage.submitProfile();
   const profileRequest = requests.filter((item) => item.url === '/auth/registration').pop();

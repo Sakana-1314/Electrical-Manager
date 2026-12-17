@@ -46,17 +46,13 @@
     bind:tap="submitProfile"
   >{{i18n[buttonLabel]}}</t-button>
   <view class="binding-warning">{{i18n.bindingWarning}}</view>
-  <t-picker
+  <t-cascader
     visible="{{organizationPickerVisible}}"
     title="{{i18n.organizationLabel}}"
-    cancel-btn="{{i18n.cancel}}"
-    confirm-btn="{{i18n.confirm}}"
     value="{{organizationPickerValue}}"
-    bind:confirm="onOrganizationPickerConfirm"
-    bind:cancel="closeOrganizationPicker"
-    bind:visible-change="onOrganizationPickerVisibleChange"
-  >
-    <t-picker-item options="{{organizationOptions}}" />
-  </t-picker>
+    options="{{organizationTree}}"
+    bind:change="onOrganizationChange"
+    bind:close="closeOrganizationPicker"
+  />
   <t-toast id="profile-toast" />
 </view>

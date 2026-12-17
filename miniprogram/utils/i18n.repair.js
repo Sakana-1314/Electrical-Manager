@@ -139,7 +139,7 @@ const ZH_CN = {
   repairStatusClosed: '已关闭',
   repairStatusCancelled: '已取消',
 
-  organizationLabel: '所属组织',
+  organizationLabel: '组织架构',
 };
 
 const ID_ID = {
@@ -277,7 +277,7 @@ const ID_ID = {
   repairStatusClosed: 'Ditutup',
   repairStatusCancelled: 'Dibatalkan',
 
-  organizationLabel: 'Organisasi',
+  organizationLabel: 'Struktur Organisasi',
 };
 
 module.exports = { ID_ID, ZH_CN };

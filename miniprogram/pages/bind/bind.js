@@ -5,13 +5,46 @@ const { REDIRECT_KEY, extractRedirect, takeRedirect } = require('../../utils/nav
 const { getMessages, t } = require('../../utils/i18n');
 const Toast = toastModule.default || toastModule;
 
+/**
+ * 组织架构 → 级联选择器选项树（{ label, value, children }）。
+ * 叶子节点不带 children：TDesign cascader 以 children 是否存在判断是否继续展开。
+ */
+function buildOrganizationTree(organizations) {
+  const nodes = new Map();
+  organizations.forEach((item) => {
+    nodes.set(item.id, {
+      label: item.name || '',
+      value: item.id,
+      parentId: item.parent_id != null ? Number(item.parent_id) : 0,
+    });
+  });
+  const roots = [];
+  organizations.forEach((item) => {
+    const node = nodes.get(item.id);
+    const parent = node.parentId ? nodes.get(node.parentId) : null;
+    if (parent && parent !== node) {
+      if (!parent.children) parent.children = [];
+      parent.children.push(node);
+    } else {
+      roots.push(node);
+    }
+  });
+  const prune = (list) =>
+    list.map((node) => {
+      const out = { label: node.label, value: node.value };
+      if (node.children && node.children.length) out.children = prune(node.children);
+      return out;
+    });
+  return prune(roots);
+}
+
 Page({
   data: {
     displayName: '',
     organizations: [],
-    organizationOptions: [],
+    organizationTree: [],
     organizationPickerVisible: false,
-    organizationPickerValue: [],
+    organizationPickerValue: '',
     organizationId: 0,
     organizationLabel: '',
     loading: false,
@@ -63,13 +96,10 @@ Page({
     const defaultOrganization = organizations.find((item) => item.is_default);
     this.setData({
       organizations,
-      organizationOptions: organizations.map((item) => ({
-        label: `${'　'.repeat(Math.max(0, Number(item.level || 1) - 1))}${item.name}`,
-        value: item.id,
-      })),
+      organizationTree: buildOrganizationTree(organizations),
       organizationId: defaultOrganization ? defaultOrganization.id : 0,
       organizationLabel: defaultOrganization ? defaultOrganization.name : '',
-      organizationPickerValue: defaultOrganization ? [defaultOrganization.id] : [],
+      organizationPickerValue: defaultOrganization ? defaultOrganization.id : '',
     });
   },
 
@@ -115,7 +145,7 @@ Page({
   },
 
   openOrganizationPicker() {
-    if (!this.data.organizationOptions.length) {
+    if (!this.data.organizationTree.length) {
       Toast({
         context: this,
         selector: '#profile-toast',
@@ -132,20 +162,19 @@ Page({
     this.setData({ organizationPickerVisible: false });
   },
 
-  /** 点遮罩或自动收起也会走 visible-change，必须同步回 data，否则下次点开不再弹出。 */
-  onOrganizationPickerVisibleChange(event) {
-    this.setData({ organizationPickerVisible: event.detail.visible });
-  },
-
-  onOrganizationPickerConfirm(event) {
-    const [organizationId] = event.detail.value || [];
-    const targetId = Number(organizationId || 0);
+  /** 级联选择器选定末级组织后回传 value（组织 id）。 */
+  onOrganizationChange(event) {
+    const detail = event.detail || {};
+    const selectedOptions = Array.isArray(detail.selectedOptions) ? detail.selectedOptions : [];
+    const selected = selectedOptions[selectedOptions.length - 1];
+    const rawValue = detail.value !== undefined && detail.value !== '' ? detail.value : selected && selected.value;
+    const targetId = Number(rawValue || 0);
     const organization = (this.data.organizations || []).find((item) => item.id === targetId);
     this.setData({
       organizationPickerVisible: false,
       organizationId: organization ? organization.id : 0,
       organizationLabel: organization ? organization.name : '',
-      organizationPickerValue: organization ? [organization.id] : [],
+      organizationPickerValue: organization ? organization.id : '',
     });
   },
 
@@ -156,7 +185,7 @@ Page({
       return;
     }
     // 组织列表加载失败时允许留空提交，由后端落到默认组织。
-    if (!this.data.organizationId && this.data.organizationOptions.length) {
+    if (!this.data.organizationId && this.data.organizationTree.length) {
       this.showError(new Error(t('organizationRequired')));
       return;
     }
