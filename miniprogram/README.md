@@ -163,11 +163,11 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 - `WECHAT_MINIPROGRAM_APPID`：正式小程序 AppID。
 - `WECHAT_MINIPROGRAM_PRIVATE_KEY`：微信公众平台“小程序代码上传”中生成的上传私钥完整内容。
-- `WECHAT_MINIPROGRAM_APPID_2`：第二个小程序 AppID。
-- `WECHAT_MINIPROGRAM_PRIVATE_KEY_2`：第二个小程序的上传私钥完整内容。
+- `WECHAT_MINIPROGRAM_APPID_2`：可选，第二个小程序 AppID（与下一项成对配置时才会上传到第二个小程序）。
+- `WECHAT_MINIPROGRAM_PRIVATE_KEY_2`：可选，第二个小程序的上传私钥完整内容。
 - `MINIPROGRAM_API_BASE_URL`：后端接口域名，形如 `https://<域名>`（不要带 `/api/v1`，代码会追加）。工作流用它生成 `config/index.js`，不写进仓库。
 
-工作流会先完成一次依赖安装、接口域名配置生成和代码检查，再将同一版本依次上传到两个小程序。运行时，小程序
+工作流会先完成一次依赖安装、接口域名配置生成和代码检查，再依次上传到已配置的小程序。运行时，小程序
 会通过 `wx.getAccountInfoSync()` 上报自身 AppID，后端据此选择对应 AppSecret；不要把 AppSecret
 或上传私钥写入小程序代码。
 
