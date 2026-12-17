@@ -198,7 +198,7 @@ function onExport(key: string) {
     </div>
 
     <div v-if="selectable && selected.length" class="data-table-bulk">
-      <span class="data-table-bulk-count">已选 {{ selected.length }} 项</span>
+      <span class="data-table-bulk-count" aria-live="polite">已选 {{ selected.length }} 项</span>
       <slot name="bulk-actions" :selected="selected" />
       <n-button text size="small" @click="clearSelection">取消选择</n-button>
     </div>
@@ -267,19 +267,30 @@ function onExport(key: string) {
   margin-bottom: 8px;
 }
 
+/* 选中后的批量操作条固定在视口底部，不占文档流，避免表格与分页被推来推去。 */
 .data-table-bulk {
+  position: fixed;
+  bottom: max(20px, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 100;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--list-inline-gap, 8px);
-  padding: 6px 10px;
-  margin-bottom: 8px;
-  border-radius: var(--border-radius-small, 4px);
-  background: var(--color-fill-2, rgba(0, 0, 0, 0.04));
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card-strong);
+  transform: translateX(-50%);
 }
 
 .data-table-bulk-count {
   color: var(--color-text-muted, #666);
   font-size: var(--list-caption-size, 12px);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 紧凑模式：降低行列内边距，保持可读性。 */

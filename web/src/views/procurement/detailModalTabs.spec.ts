@@ -271,6 +271,31 @@ describe('申购计划详情弹窗的字段分组', () => {
     expect(activeTabLabel()).toBe('物资信息')
   })
 
+  it('未激活 tab 保持挂载并标记占位，切换后占位类跟着交换', async () => {
+    api.materials.mockResolvedValue({ items: [plan()], page: 1, page_size: 20, total: 1 } as never)
+    api.materialFilterOptions.mockResolvedValue(PLAN_FILTER_OPTIONS as never)
+    api.material.mockResolvedValue(plan() as never)
+    api.materialCodeExists.mockResolvedValue({ exists: true } as never)
+    await mountList(PurchaseMaterialsView, '/procurement/materials?detail=1')
+
+    const panes = () =>
+      Array.from(document.body.querySelectorAll<HTMLElement>('[data-detail-modal] .n-tab-pane'))
+    const inactive = () =>
+      panes()
+        .map((pane) => pane.classList.contains('equal-height-tabs__pane--inactive'))
+        .filter(Boolean).length
+
+    expect(document.body.querySelector('.n-tabs.equal-height-tabs')).not.toBeNull()
+    expect(panes()).toHaveLength(3)
+    expect(inactive()).toBe(2)
+
+    await clickTab('申购信息')
+    expect(panes()).toHaveLength(3)
+    expect(inactive()).toBe(2)
+    expect(panes()[1].classList.contains('equal-height-tabs__pane--inactive')).toBe(false)
+    expect(panes()[0].classList.contains('equal-height-tabs__pane--inactive')).toBe(true)
+  })
+
   it('物资信息字段顺序：类别排在最后，用途与子项号相邻同排', async () => {
     api.materials.mockResolvedValue({ items: [plan()], page: 1, page_size: 20, total: 1 } as never)
     api.materialFilterOptions.mockResolvedValue(PLAN_FILTER_OPTIONS as never)

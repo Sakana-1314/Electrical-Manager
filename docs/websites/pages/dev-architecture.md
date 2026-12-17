@@ -75,9 +75,10 @@ web/src/
 ├── index.html              含两段入口脚本：首屏预置界面外观（读 theme.mode → html[data-theme] + color-scheme）、演示站深链回退
 ├── api/client.ts           axios 实例、拦截器、AppError
 ├── layouts/AppLayout.vue   业务布局：顶部标签栏（即导航条）+ 侧边菜单/移动端抽屉 + 左下角用户菜单
-├── layouts/adminMenu.ts     管理端侧栏菜单：用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统（纯逻辑）
+├── layouts/adminMenu.ts     管理端侧栏菜单：用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于（纯逻辑）
 ├── layouts/AppTabs.vue     顶部标签栏：等宽标签切换 / 关闭 / 中键关闭，非标签页补不可关闭的当前页签
-├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 项目切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
+├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 项目切换 / 系统切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
+├── layouts/consoleSwitchMenu.ts 用户菜单的系统切换入口：业务端「管理控制台」/ 管理端「返回业务系统」（纯逻辑，有单测）
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
 ├── layouts/tableModeMenu.ts 用户菜单「表格」二级菜单与模式判定（纯逻辑，有单测）
 ├── layouts/backendMenu.ts  用户菜单「线路」二级菜单：多后端地址切换、线路显示名与 key 解析（纯逻辑，有单测）
@@ -128,7 +129,7 @@ web/src/
 | `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗（登记需 `repair:create`），整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
 | `/repairs/accept` | `repair-accept` | `views/repair/RepairAcceptView.vue` | `repair:read_all` | 检修作业 · 接单：全部待接单 / 维修中 / 待验收队列（默认待接单、报修时间正序）；`repair:write_all` 可行内接单并在详情里完成检修 |
 | `/repairs/stats` | `repair-stats` | `views/repair/RepairStatsView.vue` | `repair:read_all` | 检修作业 · 统计：待接单 / 维修中 / 待验收 / 本月报修 / 本月关闭概览 + 《日常检修记录台账》全量明细（模板列逐列对应 + 报修 / 完工图片，列显隐、日期 / 单位 / 状态 / 关键字筛选、行点击只读详情） |
-| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于 + 返回业务系统）；默认重定向到 `users` |
+| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于）；「返回业务系统」放在左下角用户菜单（与业务端「管理控制台」入口对称）；默认重定向到 `users` |
 | `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
 | `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
@@ -377,7 +378,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（工具能力 / 内置智能体，不设权限门禁）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于 + 返回业务系统），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，只在申购域路由与内置智能体页显示，切换后整页刷新），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（工具能力 / 内置智能体，不设权限门禁）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新）、「项目：<当前项目名>」二级菜单（由 `layouts/projectMenu.ts` 的 `buildProjectMenuSubmenu()` 生成、`projectIdFromMenuKey()` 解析选中项，只在申购域路由与内置智能体页显示，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 

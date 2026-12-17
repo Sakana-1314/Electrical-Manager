@@ -62,12 +62,20 @@ describe('DataTable', () => {
     const wrapper = mountTable()
     const checkboxes = wrapper.findAll('.n-checkbox')
     expect(checkboxes.length).toBeGreaterThan(1)
+    expect(wrapper.find('.data-table-bulk').exists()).toBe(false)
 
     await checkboxes[1].trigger('click')
     await nextTick()
 
     expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
+    expect(wrapper.find('.data-table-bulk').exists()).toBe(true)
     expect(wrapper.text()).toContain('已选 1 项')
+
+    const clear = wrapper.findAll('button').find((button) => button.text().includes('取消选择'))
+    await clear!.trigger('click')
+    await nextTick()
+    expect(wrapper.find('.data-table-bulk').exists()).toBe(false)
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[]])
   })
 
   it('导出带当前选中行；没有选中时为空', async () => {

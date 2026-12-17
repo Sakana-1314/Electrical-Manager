@@ -2,7 +2,6 @@ import { h, type Component as VueComponent } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NIcon, type MenuOption } from 'naive-ui'
 import {
-  ArrowBackOutline,
   AttachOutline,
   FolderOpenOutline,
   GitNetworkOutline,
@@ -47,7 +46,5 @@ export function buildAdminMenu(context: AdminMenuContext = {}): MenuOption[] {
     link(context, '附件管理', 'attachments', AttachOutline),
     link(context, '分享链接', 'share-links', ShareSocialOutline),
     link(context, '关于', 'about', InformationCircleOutline),
-    { type: 'divider', key: 'admin-divider' },
-    link(context, '返回业务系统', 'dashboard', ArrowBackOutline),
   ]
 }
