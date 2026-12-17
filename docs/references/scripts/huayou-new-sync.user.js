@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.3.0
-// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名：按申购单号整单查询、整单批量回写（平台每 10 秒至多查询 1 次）。登录态通过网页弹窗授权获取，无需手工粘贴令牌。
+// @version      4.4.0
+// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -14,7 +14,6 @@
 // @grant        GM_setValue
 // @grant        GM_deleteValue
 // @grant        GM_openInTab
-// @grant        GM_cookie
 // @grant        GM_registerMenuCommand
 // @run-at       document-idle
 // ==/UserScript==
@@ -78,24 +77,31 @@
     "%252F%25E4%25BB%2593%25E5%2582%25A8%25E7%25AE%25A1%25E7%2590%2586" +
     "%252F%25E7%2589%25A9%25E6%2596%2599%25E7%2594%25B3%25E8%25B4%25AD" +
     "%252F%25E7%2589%25A9%25E6%2596%2599%25E7%2594%25B3%25E8%25B4%25AD%25E8%25B7%259F%25E8%25B8%25AA.cpt";
+  // “物料编码”报表模板路径（数据分析/仓储管理/库存查询/物料编码.cpt），同样按双层 URL 编码传给平台。
+  const MATERIAL_CODE_VIEWLET = encodeURIComponent(
+    encodeURIComponent("/数据分析/仓储管理/库存查询/物料编码.cpt"),
+  );
   const PREFIX = "huaxing_tracking_sync_";
   const TASK_KEY = `${PREFIX}task`;
   const RESPONSE_PREFIX = `${PREFIX}response_`;
+  const PROGRESS_SUFFIX = "_progress";
   const WORKER_PARAM = "huaxingSyncTask";
-  // 平台限频：任意两次报表查询（每个申购单号一次）之间至少间隔 10 秒；登录不计入。
-  const MIN_PLATFORM_GAP_MS = 10000;
+  // 平台限频：任意两次报表查询（每个申购单号一次）之间固定间隔 1 秒。
+  const MIN_PLATFORM_GAP_MS = 1000;
+  // 自动模式在凌晨窗口内重复触发的最小间隔（不再提供设置项）。
+  const AUTO_RUN_INTERVAL_MS = 10 * 60 * 1000;
   const REPORT_LOAD_DEADLINE_MS = 60000;
   const ORDER_QUERY_DEADLINE_MS = 120000;
+  // 物料编码整表导出 + 上传导入的等待上限；平台同一 IP 导出限流约 60 秒，失败会等待后重试一次。
+  const MATERIAL_EXPORT_DEADLINE_MS = 5 * 60 * 1000;
+  const EXPORT_RATE_LIMIT_WAIT_MS = 65 * 1000;
+  const ORDER_TARGETS_PAGE_SIZE = 200;
   const defaults = {
-    platformUsername: "huaxing_jianxiu",
-    platformPassword: "",
     // 网页弹窗授权拿到的会话（JWT）：只存脚本管理器私有存储，不写页面 localStorage。
     sessionToken: "",
     sessionUsername: "",
     // 当前项目 id（0 = 未选择）：后端按项目隔离申购数据，业务接口都要带 ?project_id=。
     projectId: 0,
-    intervalMinutes: 10,
-    batchSize: 30,
     minPurchaseOrderNo: "P05SG0300",
     autoEnabled: false,
     dryRun: false,
@@ -633,16 +639,16 @@
         await sleep(800);
         return;
       }
-      // 页面呈现登录表单（无报表画布）→ 明确未登录，快速失败，便于主面板补登一次
+      // 页面呈现登录表单（无报表画布）→ 明确未登录，提示用户自行登录平台
       if (!hasCanvas && document.querySelector('input[type="password"]')) {
-        throw new Error("【未登录】物资平台未登录：报表被重定向到登录页");
+        throw new Error("【未登录】物资平台未登录：请先在浏览器登录印尼数据平台后重试");
       }
       if (
         !hasCanvas &&
         Date.now() - startedAt > 5000 &&
         /(登\s*录|用户名|密\s*码)/.test(text)
       ) {
-        throw new Error("【未登录】物资平台未登录：报表未加载（检测到登录页特征）");
+        throw new Error("【未登录】物资平台未登录：请先在浏览器登录印尼数据平台后重试");
       }
       await sleep(300);
     }
@@ -652,9 +658,176 @@
     }
     throw new Error("【未登录】物资平台未登录或报表加载失败（未取得报表会话）");
   };
+  const cookieValue = (name) => {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const match = document.cookie.match(
+      new RegExp(`(?:^|;\\s*)${escaped}=([^;]*)`),
+    );
+    if (!match) return "";
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
+  };
+  /** 写请求的统一幂等键（所有非 GET 请求都要带 Idempotency-Key）。 */
+  const newIdempotencyKey = () =>
+    globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
+      ? globalThis.crypto.randomUUID()
+      : `sync-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const progressKey = (taskId) =>
+    `${RESPONSE_PREFIX}${taskId}${PROGRESS_SUFFIX}`;
+  const setTaskProgress = (taskId, text) => {
+    try {
+      GM_setValue(progressKey(taskId), String(text ?? ""));
+    } catch {}
+  };
+  const MATERIAL_NOT_LOGGED_IN =
+    "【未登录】物资平台未登录：请先在浏览器登录印尼数据平台后重试";
+  const waitForMaterialCodeSession = async () => {
+    const startedAt = Date.now();
+    const deadline = startedAt + REPORT_LOAD_DEADLINE_MS;
+    while (Date.now() < deadline) {
+      const sid = sessionId();
+      if (sid) return sid;
+      const text = document.body?.innerText || "";
+      if (document.querySelector('input[type="password"]')) {
+        throw new Error(MATERIAL_NOT_LOGGED_IN);
+      }
+      if (/(无权限|无权访问|没有权限|权限不足)/.test(text)) {
+        throw new Error("【无权限】当前账号无权访问“物料编码”报表");
+      }
+      if (
+        Date.now() - startedAt > 5000 &&
+        /(登\s*录|用户名|密\s*码)/.test(text)
+      ) {
+        throw new Error(MATERIAL_NOT_LOGGED_IN);
+      }
+      await sleep(200);
+    }
+    throw new Error("【未登录】物资平台未登录或物料编码报表加载失败（未取得报表会话）");
+  };
+  const exportMaterialCodeWorkbook = async (taskId, sid) => {
+    const url = `${PLATFORM_BASE}/url/report/v10/export`;
+    const body = new URLSearchParams({
+      sessionID: sid,
+      format: "excel",
+      extype: "simple",
+    }).toString();
+    const headers = { "Content-Type": "application/x-www-form-urlencoded" };
+    const authToken = cookieValue("fine_auth_token");
+    if (authToken) headers.Authorization = `Bearer ${authToken}`;
+    let lastError;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      if (attempt > 1) {
+        setTaskProgress(taskId, "平台导出限流，等待 65 秒后重试…");
+        await sleep(EXPORT_RATE_LIMIT_WAIT_MS);
+        setTaskProgress(taskId, "正在重试导出物料编码表…");
+      } else {
+        setTaskProgress(taskId, "正在从平台导出物料编码表…");
+      }
+      try {
+        const response = await fetch(url, {
+          method: "POST",
+          credentials: "include",
+          headers,
+          body,
+        });
+        if (!response.ok) {
+          throw Object.assign(new Error(`导出接口 HTTP ${response.status}`), {
+            noRetry: response.status >= 400 && response.status < 500,
+          });
+        }
+        const blob = await response.blob();
+        const head = new Uint8Array(await blob.slice(0, 2).arrayBuffer());
+        if (blob.size < 1000 || head[0] !== 0x50 || head[1] !== 0x4b) {
+          let preview = "";
+          try {
+            preview = (await blob.slice(0, 200).text())
+              .replace(/\s+/g, " ")
+              .trim();
+          } catch {}
+          throw Object.assign(
+            new Error(`平台导出不是有效的 Excel 文件${preview ? `：${preview}` : ""}`),
+            { noRetry: true },
+          );
+        }
+        return blob;
+      } catch (error) {
+        lastError = error;
+        if (attempt >= 2 || error?.noRetry) break;
+        setTaskProgress(
+          taskId,
+          `平台导出失败（${error.message || error}），准备重试…`,
+        );
+      }
+    }
+    throw new Error(
+      `平台导出物料编码失败（已重试）：${lastError?.message || lastError}`,
+    );
+  };
+  const uploadMaterialCodeWorkbook = async (task, blob) => {
+    setTaskProgress(task.id, "正在上传物料编码表到本系统…");
+    const form = new FormData();
+    const stamp = new Date().toISOString().slice(0, 10);
+    form.append(
+      "file",
+      new File([blob], `物料编码-${stamp}.xlsx`, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      }),
+    );
+    const projectId = Number(task.projectId) || 0;
+    const url = `${API_BASE}/procurement/material-codes/import?table=material${
+      projectId > 0 ? `&project_id=${encodeURIComponent(String(projectId))}` : ""
+    }`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${task.token}`,
+        "Idempotency-Key": newIdempotencyKey(),
+      },
+      body: form,
+    });
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {}
+    if (!response.ok) {
+      const detail =
+        payload?.message || payload?.errorMsg || `HTTP ${response.status}`;
+      const code = payload?.code ? `[${payload.code}] ` : "";
+      throw new Error(`上传物料编码表失败：${code}${detail}`);
+    }
+    if (!payload || typeof payload !== "object" || payload.id == null) {
+      throw new Error("上传物料编码表失败：接口未返回导入任务");
+    }
+    return payload;
+  };
+  const runMaterialCodeWorker = async (task) => {
+    const responseKey = `${RESPONSE_PREFIX}${task.id}`;
+    try {
+      const sid = await waitForMaterialCodeSession();
+      const blob = await exportMaterialCodeWorkbook(task.id, sid);
+      const job = await uploadMaterialCodeWorkbook(task, blob);
+      GM_setValue(responseKey, { id: task.id, ok: true, job });
+    } catch (error) {
+      GM_setValue(responseKey, {
+        id: task.id,
+        ok: false,
+        error: error?.message || String(error),
+      });
+    } finally {
+      GM_deleteValue(progressKey(task.id));
+      setTimeout(() => window.close(), 150);
+    }
+  };
   const runWorker = async (taskId) => {
     const task = GM_getValue(TASK_KEY, null);
     if (!task || task.id !== taskId) return;
+    if (task.kind === "material-code") {
+      await runMaterialCodeWorker(task);
+      return;
+    }
     const responseKey = `${RESPONSE_PREFIX}${taskId}`;
     try {
       await waitForReport();
@@ -735,11 +908,6 @@
   const logs = [];
   let stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
 
-  /** 写请求的统一幂等键（所有非 GET 请求都要带 Idempotency-Key）。 */
-  const newIdempotencyKey = () =>
-    globalThis.crypto && typeof globalThis.crypto.randomUUID === "function"
-      ? globalThis.crypto.randomUUID()
-      : `sync-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
   const apiRequest = async (options) => {
@@ -1008,9 +1176,9 @@
     Number(GM_getValue(`${key("cursor")}_${projectStateId()}`, 0)) || 0;
   const writeCursor = (value) =>
     GM_setValue(`${key("cursor")}_${projectStateId()}`, Number(value) || 0);
-  const orderTargets = async () => {
-    const limit = int(config.batchSize, 30, 1, 200);
-    const cursor = readCursor();
+  const orderTargets = async (cursorValue = readCursor()) => {
+    const limit = ORDER_TARGETS_PAGE_SIZE;
+    const cursor = Math.max(0, Number(cursorValue) || 0);
     const minPo = clean(config.minPurchaseOrderNo);
     const targetsUrl = (fieldList) => {
       const base = `${API_BASE}/procurement/record-sync/order-targets?limit=${limit}&cursor=${cursor}&fields=${encodeURIComponent(fieldList)}`;
@@ -1054,10 +1222,6 @@
         throw structuralError("整单目标缺少追溯号列表");
     }
     const rows = result.items;
-    if (!rows.length && cursor > 0) {
-      writeCursor(0);
-      return orderTargets();
-    }
     const hasMore = result.has_more === true;
     const nextCursorValue = Number(result.next_cursor);
     const pageCursorIds = rows
@@ -1068,8 +1232,8 @@
       : 0;
     return {
       orders: rows,
-      // 最后一页处理完后游标归零，下一次从最新目标重新开始；否则游标会卡在这页最小 id 上，
-      // 后续同步只会反复拉到最老的那一个申购单。
+      hasMore,
+      // 最后一页处理完后调用方把游标归零，下一次从最新目标重新开始。
       nextCursor: hasMore
         ? Number.isFinite(nextCursorValue) && nextCursorValue > 0
           ? nextCursorValue
@@ -1104,42 +1268,7 @@
       throw error;
     }
   };
-  const loginPlatform = async () => {
-    const result = requireShape(
-      await json({
-        method: "POST",
-        url: `${PLATFORM_BASE}/login`,
-        headers: { "Content-Type": "application/json" },
-        data: JSON.stringify({
-          username: config.platformUsername,
-          password: config.platformPassword,
-          validity: -1,
-          encrypted: false,
-        }),
-      }),
-      "物资平台登录接口",
-    );
-    const token = result?.data?.accessToken;
-    if (!token) throw new Error(result?.errorMsg || "印尼数据平台登录失败");
-    console.info("[华友印尼] 平台登录成功，写入 fine_auth_token cookie", {
-      username: config.platformUsername,
-      token,
-    });
-    await new Promise((resolve, reject) =>
-      GM_cookie.set(
-        {
-          url: PLATFORM_BASE,
-          name: "fine_auth_token",
-          value: token,
-          path: "/",
-          expirationDate: Math.floor(Date.now() / 1000) + 7200,
-        },
-        (error) => (error ? reject(new Error(String(error))) : resolve()),
-      ),
-    );
-    return token;
-  };
-  // 平台限频：相邻两次报表查询至少间隔 10 秒。每个申购单号只发起一次平台查询。
+  // 平台限频：相邻两次报表查询固定间隔 1 秒。每个申购单号只发起一次平台查询。
   const pacer = (() => {
     let last = 0;
     return async () => {
@@ -1151,11 +1280,11 @@
       last = Date.now();
     };
   })();
-  // 每个申购单号只发起一次平台查询；复用浏览器会话，仅在 worker 明确报【未登录】时补登一次并重试。
-  const queryOrder = async (orderNo, allowRelogin = true) => {
+  // 每个申购单号只发起一次平台查询；复用浏览器现有平台登录态，未登录时由用户自行登录。
+  const queryOrder = async (orderNo) => {
     await pacer();
     const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
-    const task = { id, orderNo };
+    const task = { id, kind: "order", orderNo };
     const responseKey = `${RESPONSE_PREFIX}${id}`;
     GM_deleteValue(responseKey);
     GM_setValue(TASK_KEY, task);
@@ -1170,28 +1299,11 @@
         const response = GM_getValue(responseKey, null);
         if (response?.id === id) {
           if (!response.ok) {
-            const error = Object.assign(
-              new Error(response.error || "报表查询失败"),
-              { structural: /【结构异常】/.test(response.error || "") },
-            );
-            if (allowRelogin && /未登录/.test(response.error || "")) {
-              GM_deleteValue(responseKey);
-              GM_deleteValue(TASK_KEY);
-              try {
-                tab?.close();
-              } catch {}
-              if (!config.platformPassword) {
-                throw new Error(
-                  "物资平台未登录，且未填写平台密码无法自动补登；请先在浏览器登录印尼数据平台，或在悬浮窗的“设置”里填写平台密码",
-                );
-              }
-              await loginPlatform();
-              log(
-                `检测到平台未登录，已用 ${config.platformUsername} 补登并重试 ${orderNo}`,
-              );
-              return queryOrder(orderNo, false);
-            }
-            throw error;
+            const detail = response.error || "报表查询失败";
+            throw Object.assign(new Error(detail), {
+              structural: /【结构异常】/.test(detail),
+              auth: /【未登录】/.test(detail),
+            });
           }
           // 返回完整响应：result（追溯号 → 结果）+ contractSignDateColumn（命中的平台列名）
           return response;
@@ -1237,11 +1349,9 @@
     ui.status.dataset.kind = kind;
   };
   const credentials = () => {
-    // 平台查询优先复用浏览器现有平台会话，因此不强制要求平台密码；
-    // 仅在 worker 报告未登录而需自动补登时才会用到平台账号密码。
-    const missing = [];
-    if (!hasSession()) missing.push("网页授权登录");
-    if (missing.length) throw new Error(`请先填写并保存：${missing.join("、")}`);
+    if (!hasSession()) {
+      throw new Error("请先点「网页授权登录」完成本系统授权");
+    }
   };
   const summarize = (result) =>
     [
@@ -1284,43 +1394,14 @@
     stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
     renderStats();
     ui.run.disabled = true;
+    ui.syncCodes.disabled = true;
     ui.run.textContent = "同步中…";
     status("连接中", "running");
     try {
       credentials();
       const project = await resolveProject();
       if (project) log(`项目：${clean(project.name)}`);
-      log(`${trigger === "auto" ? "自动" : "手动"}同步开始（按申购单号整单同步）`);
-      const { orders, nextCursor } = await orderTargets();
-      // 只处理申购单号以 P 开头的申购单（如 P05SG0398），其余一律跳过，不发起平台查询。
-      const pOrders = orders.filter((order) =>
-        /^P/i.test(clean(order.purchase_order_no)),
-      );
-      const skippedNonP = orders.length - pOrders.length;
-      const skippedExamples = orders
-        .filter((order) => !/^P/i.test(clean(order.purchase_order_no)))
-        .slice(0, 3)
-        .map((order) => clean(order.purchase_order_no))
-        .join("、");
-      if (skippedNonP) {
-        log(
-          `跳过 ${skippedNonP} 个非 P 开头申购单${skippedExamples ? `（如 ${skippedExamples}）` : ""}，不查询平台`,
-          "warn",
-        );
-      }
-      stats.scanned = pOrders.length;
-      renderStats();
-      if (!pOrders.length) {
-        status("无需同步", "success");
-        if (skippedNonP) {
-          // 本批全为非 P 申购单：推进游标（已是最后一页则归零），避免反复拉取同一批
-          writeCursor(nextCursor);
-          log("本批申购单均非 P 开头，已跳过并推进批次，本次未请求平台", "warn");
-        } else {
-          log("没有需要补齐的申购单");
-        }
-        return;
-      }
+      log(`${trigger === "auto" ? "自动" : "手动"}同步开始（按申购单号整单同步，不设单次数量上限）`);
       // 3 天冷却去重：最近一次成功同步过的申购单本次跳过，避免频繁请求平台。
       let recentOrderNos = new Set();
       let idbAvailable = true;
@@ -1330,157 +1411,229 @@
         idbAvailable = false;
         log(`本地更新记录不可用（${error.message}），本次不做 3 天去重`, "warn");
       }
-      const pendingOrders = idbAvailable
-        ? pOrders.filter((order) => {
+      // 复用浏览器现有平台登录态；未登录时由用户自行在浏览器登录平台。
+      log("查询将复用浏览器平台登录态；如提示未登录，请先在浏览器登录印尼数据平台");
+      let cursor = readCursor();
+      let pageCount = 0;
+      let orderIndex = 0;
+      let processedAny = 0;
+      let cooldownSkipped = 0;
+      let nonPTotal = 0;
+      const nonPExamples = [];
+      let aborted = false;
+      let missingColumnsWarned = false;
+      for (;;) {
+        const page = await orderTargets(cursor);
+        if (!page.orders.length && cursor > 0) {
+          writeCursor(0);
+          cursor = 0;
+          continue;
+        }
+        pageCount += 1;
+        if (pageCount > 10000) {
+          aborted = true;
+          log("分页超过 10000 页，已停止本轮同步（请检查整单目标接口游标）", "error");
+          break;
+        }
+        // 只处理申购单号以 P 开头的申购单（如 P05SG0398），其余一律跳过，不发起平台查询。
+        const pOrders = page.orders.filter((order) =>
+          /^P/i.test(clean(order.purchase_order_no)),
+        );
+        const nonP = page.orders.filter(
+          (order) => !/^P/i.test(clean(order.purchase_order_no)),
+        );
+        if (nonP.length) {
+          nonPTotal += nonP.length;
+          for (const order of nonP) {
+            const orderNo = clean(order.purchase_order_no);
+            if (orderNo && nonPExamples.length < 3 && !nonPExamples.includes(orderNo)) {
+              nonPExamples.push(orderNo);
+            }
+          }
+        }
+        stats.scanned += pOrders.length;
+        renderStats();
+        let pendingOrders = pOrders;
+        if (idbAvailable) {
+          pendingOrders = pOrders.filter((order) => {
             const orderNo = clean(order.purchase_order_no);
             if (recentOrderNos.has(orderNo)) {
+              cooldownSkipped += 1;
               stats.skipped += 1;
               return false;
             }
             return true;
-          })
-        : pOrders;
-      if (pendingOrders.length !== pOrders.length) {
-        log(
-          `跳过 ${pOrders.length - pendingOrders.length} 个 ${ORDER_COOLDOWN_DAYS} 天内已更新的申购单（避免重复请求）`,
-          "warn",
-        );
-        renderStats();
-      }
-      if (!pendingOrders.length) {
-        // 本页全部在冷却期内：不请求平台，但按分页结果推进或重置游标。
-        writeCursor(nextCursor);
-        status("全部在冷却期内", "success");
-        log(
-          `本批 ${pOrders.length} 个 P 开头申购单均在 ${ORDER_COOLDOWN_DAYS} 天冷却期内，已跳过，本次未请求平台`,
-          "warn",
-        );
-        return;
-      }
-      // 复用浏览器现有平台会话查询；若 worker 报告未登录，queryOrder 内部会自动补登一次。
-      log("查询将复用浏览器平台会话；如需补登会使用脚本账号自动登录");
-      let orderIndex = 0;
-      let aborted = false;
-      let missingColumnsWarned = false;
-      for (const order of pendingOrders) {
-        orderIndex += 1;
-        const orderNo = clean(order.purchase_order_no);
-        const traceNos = (order.trace_nos || []).map(clean).filter(Boolean);
-        const orderTargetsCount = traceNos.length;
-        status(`${orderIndex}/${pendingOrders.length} ${orderNo}`, "running");
-        try {
-          const queryResult = await queryOrder(orderNo);
-          const perTrace = queryResult.result || {};
-          if (!missingColumnsWarned) {
-            const syncColumns = queryResult.syncColumns || {};
-            const missing = [
-              ["合同签订日期", CONTRACT_SIGN_DATE_COLUMNS, syncColumns.contractSignDate],
-              ["采购单价", UNIT_PRICE_COLUMNS, syncColumns.unitPrice],
-              ["集港日期", CONSOLIDATION_DATE_COLUMNS, syncColumns.consolidationDate],
-              ["集港港口", CONSOLIDATION_PORT_COLUMNS, syncColumns.consolidationPort],
-              ["入库时间（状态判定）", INBOUND_TIME_COLUMNS, syncColumns.inboundTime],
-            ].filter(([, , matched]) => !matched);
-            if (missing.length) {
-              missingColumnsWarned = true;
-              log(
-                `平台报表未包含：${missing
-                  .map(([label, candidates]) => `${label}（候选：${candidates.join("、")}）`)
-                  .join("；")}，缺失项本次不写入或不作为入库判定依据，其余字段照常同步`,
-                "warn",
-              );
-            }
-          }
-          const items = [];
-          for (const traceNo of traceNos) {
-            const result = perTrace[traceNo];
-            if (!result || !result.count) {
-              stats.skipped += 1;
-              log(`${orderNo} ${traceNo}：平台未查询到记录`, "warn");
-              continue;
-            }
-            stats.found += 1;
-            const summary = summarize(result);
-            if (config.dryRun) {
-              stats.skipped += 1;
-              log(`${orderNo} ${traceNo}：演练模式，${summary}`);
-              continue;
-            }
-            const item = buildItem(traceNo, result);
-            if (!item) {
-              stats.skipped += 1;
-              log(`${orderNo} ${traceNo}：可同步字段均为空`, "warn");
-              continue;
-            }
-            items.push(item);
-          }
-          if (!items.length) {
-            if (config.dryRun) {
-              log(
-                `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：演练完成，未写库`,
-                "success",
-              );
-            } else {
-              log(
-                `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：本单无需回写`,
-                "warn",
-              );
-            }
-          } else {
-            const applied = await applyOrder(orderNo, items);
-            const changed = applied.affected_headers + applied.affected_lines;
-            if (changed > 0) {
-              stats.updated += items.length;
-              log(
-                `申购单 ${orderNo}：整单回写 ${items.length}/${orderTargetsCount} 个追溯号` +
-                  `（头表 ${applied.affected_headers}、明细 ${applied.affected_lines}）`,
-                "success",
-              );
-            } else {
-              stats.skipped += items.length;
-              log(`申购单 ${orderNo}：回写 ${items.length} 项均无变化`, "warn");
-            }
-            if (applied.not_found > 0) {
-              log(`申购单 ${orderNo}：${applied.not_found} 个追溯号未命中本地记录`, "warn");
-            }
-          }
-          // 查询与（如需）回写都成功后才记录最近更新时间；演练模式不记，避免挡住后续正式同步。
-          if (!config.dryRun) {
-            try {
-              await idbRememberOrder(projectStateId(), orderNo);
-            } catch (error) {
-              log(`申购单 ${orderNo}：写入本地更新记录失败：${error.message}`, "warn");
-            }
-          }
-        } catch (error) {
-          stats.failed += 1;
-          if (error?.project) {
-            aborted = true;
-            status("同步中止", "error");
-            log(`申购单 ${orderNo}：${error.message}`, "error");
-            log("项目已失效，已终止本次同步", "error");
-            break;
-          }
-          if (error?.structural) {
-            aborted = true;
-            status("同步中止", "error");
-            log(`申购单 ${orderNo}：${error.message}`, "error");
-            log("报表结构异常属系统性问题，已终止本次同步", "error");
-            break;
-          }
-          log(
-            `申购单 ${orderNo}：${error.message}（已计入失败，继续处理其余申购单）`,
-            "error",
-          );
+          });
         }
         renderStats();
+        if (pendingOrders.length) {
+          for (const order of pendingOrders) {
+            orderIndex += 1;
+            processedAny += 1;
+            const orderNo = clean(order.purchase_order_no);
+            const traceNos = (order.trace_nos || []).map(clean).filter(Boolean);
+            const orderTargetsCount = traceNos.length;
+            status(`${orderNo}（第 ${pageCount} 页）`, "running");
+            try {
+              const queryResult = await queryOrder(orderNo);
+              const perTrace = queryResult.result || {};
+              if (!missingColumnsWarned) {
+                const syncColumns = queryResult.syncColumns || {};
+                const missing = [
+                  ["合同签订日期", CONTRACT_SIGN_DATE_COLUMNS, syncColumns.contractSignDate],
+                  ["采购单价", UNIT_PRICE_COLUMNS, syncColumns.unitPrice],
+                  ["集港日期", CONSOLIDATION_DATE_COLUMNS, syncColumns.consolidationDate],
+                  ["集港港口", CONSOLIDATION_PORT_COLUMNS, syncColumns.consolidationPort],
+                  ["入库时间（状态判定）", INBOUND_TIME_COLUMNS, syncColumns.inboundTime],
+                ].filter(([, , matched]) => !matched);
+                if (missing.length) {
+                  missingColumnsWarned = true;
+                  log(
+                    `平台报表未包含：${missing
+                      .map(([label, candidates]) => `${label}（候选：${candidates.join("、")}）`)
+                      .join("；")}，缺失项本次不写入或不作为入库判定依据，其余字段照常同步`,
+                    "warn",
+                  );
+                }
+              }
+              const items = [];
+              for (const traceNo of traceNos) {
+                const result = perTrace[traceNo];
+                if (!result || !result.count) {
+                  stats.skipped += 1;
+                  log(`${orderNo} ${traceNo}：平台未查询到记录`, "warn");
+                  continue;
+                }
+                stats.found += 1;
+                const summary = summarize(result);
+                if (config.dryRun) {
+                  stats.skipped += 1;
+                  log(`${orderNo} ${traceNo}：演练模式，${summary}`);
+                  continue;
+                }
+                const item = buildItem(traceNo, result);
+                if (!item) {
+                  stats.skipped += 1;
+                  log(`${orderNo} ${traceNo}：可同步字段均为空`, "warn");
+                  continue;
+                }
+                items.push(item);
+              }
+              if (!items.length) {
+                if (config.dryRun) {
+                  log(
+                    `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：演练完成，未写库`,
+                    "success",
+                  );
+                } else {
+                  log(
+                    `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：本单无需回写`,
+                    "warn",
+                  );
+                }
+              } else {
+                const applied = await applyOrder(orderNo, items);
+                const changed = applied.affected_headers + applied.affected_lines;
+                if (changed > 0) {
+                  stats.updated += items.length;
+                  log(
+                    `申购单 ${orderNo}：整单回写 ${items.length}/${orderTargetsCount} 个追溯号` +
+                      `（头表 ${applied.affected_headers}、明细 ${applied.affected_lines}）`,
+                    "success",
+                  );
+                } else {
+                  stats.skipped += items.length;
+                  log(`申购单 ${orderNo}：回写 ${items.length} 项均无变化`, "warn");
+                }
+                if (applied.not_found > 0) {
+                  log(`申购单 ${orderNo}：${applied.not_found} 个追溯号未命中本地记录`, "warn");
+                }
+              }
+              // 查询与（如需）回写都成功后才记录最近更新时间；演练模式不记，避免挡住后续正式同步。
+              if (!config.dryRun) {
+                try {
+                  await idbRememberOrder(projectStateId(), orderNo);
+                } catch (error) {
+                  log(`申购单 ${orderNo}：写入本地更新记录失败：${error.message}`, "warn");
+                }
+              }
+            } catch (error) {
+              stats.failed += 1;
+              if (error?.project) {
+                aborted = true;
+                status("同步中止", "error");
+                log(`申购单 ${orderNo}：${error.message}`, "error");
+                log("项目已失效，已终止本次同步", "error");
+                break;
+              }
+              if (error?.structural) {
+                aborted = true;
+                status("同步中止", "error");
+                log(`申购单 ${orderNo}：${error.message}`, "error");
+                log("报表结构异常属系统性问题，已终止本次同步", "error");
+                break;
+              }
+              if (error?.auth) {
+                aborted = true;
+                status("同步中止", "error");
+                log(`申购单 ${orderNo}：${error.message}`, "error");
+                log("物资平台未登录，已终止本次同步；请先在浏览器登录印尼数据平台后重试", "error");
+                break;
+              }
+              log(
+                `申购单 ${orderNo}：${error.message}（已计入失败，继续处理其余申购单）`,
+                "error",
+              );
+            }
+            renderStats();
+          }
+        }
+        if (aborted) break;
+        if (!page.hasMore) {
+          writeCursor(0);
+          break;
+        }
+        const next = Number(page.nextCursor);
+        if (!Number.isFinite(next) || next <= 0 || (cursor > 0 && next >= cursor)) {
+          writeCursor(0);
+          log(`整单目标接口返回的下一页游标异常（${page.nextCursor}），已停止本轮分页`, "warn");
+          break;
+        }
+        writeCursor(next);
+        cursor = next;
+      }
+      if (nonPTotal) {
+        log(
+          `跳过 ${nonPTotal} 个非 P 开头申购单${nonPExamples.length ? `（如 ${nonPExamples.join("、")}）` : ""}，不查询平台`,
+          "warn",
+        );
+      }
+      if (cooldownSkipped) {
+        log(
+          `跳过 ${cooldownSkipped} 个 ${ORDER_COOLDOWN_DAYS} 天内已更新的申购单（避免重复请求）`,
+          "warn",
+        );
       }
       if (aborted) {
         log(
-          `已中止：进度 ${orderIndex}/${pendingOrders.length} 个申购单（失败 ${stats.failed}）`,
+          `已中止：进度 ${orderIndex} 个申购单（失败 ${stats.failed}）`,
           "error",
         );
+      } else if (!processedAny) {
+        if (cooldownSkipped) {
+          status("全部在冷却期内", "success");
+          log(
+            `共 ${cooldownSkipped} 个 P 开头申购单均在 ${ORDER_COOLDOWN_DAYS} 天冷却期内，已跳过，本次未请求平台`,
+            "warn",
+          );
+        } else if (nonPTotal) {
+          status("无需同步", "success");
+          log("本批申购单均非 P 开头，已跳过并推进批次，本次未请求平台", "warn");
+        } else {
+          status("无需同步", "success");
+          log("没有需要补齐的申购单");
+        }
       } else {
-        writeCursor(nextCursor);
         status(stats.failed ? "完成（有失败）" : "同步完成", stats.failed ? "warn" : "success");
         log(
           `同步完成：申购单 ${stats.scanned}，追溯号命中 ${stats.found}，更新 ${stats.updated}，失败 ${stats.failed}`,
@@ -1503,7 +1656,131 @@
     } finally {
       running = false;
       ui.run.disabled = false;
+      ui.syncCodes.disabled = false;
       ui.run.textContent = "同步一次";
+      if (config.autoEnabled) schedule();
+    }
+  };
+  const materialCodeReportUrl = (task) =>
+    `${PLATFORM_BASE}/view/report?viewlet=${MATERIAL_CODE_VIEWLET}&${WORKER_PARAM}=${encodeURIComponent(task.id)}`;
+  const queryMaterialCodeExport = async () => {
+    const id = `${Date.now()}_${Math.random().toString(36).slice(2)}`;
+    const task = {
+      id,
+      kind: "material-code",
+      projectId: projectStateId(),
+      token: clean(config.sessionToken),
+    };
+    const responseKey = `${RESPONSE_PREFIX}${id}`;
+    const progressKey = `${RESPONSE_PREFIX}${id}${PROGRESS_SUFFIX}`;
+    GM_deleteValue(responseKey);
+    GM_deleteValue(progressKey);
+    GM_setValue(TASK_KEY, task);
+    const tab = GM_openInTab(materialCodeReportUrl(task), {
+      active: false,
+      insert: true,
+      setParent: true,
+    });
+    const deadline = Date.now() + MATERIAL_EXPORT_DEADLINE_MS;
+    let lastProgress = "";
+    try {
+      while (Date.now() < deadline) {
+        const progress = clean(GM_getValue(progressKey, ""));
+        if (progress && progress !== lastProgress) {
+          lastProgress = progress;
+          status(progress, "running");
+          log(progress);
+        }
+        const response = GM_getValue(responseKey, null);
+        if (response?.id === id) {
+          if (!response.ok) {
+            const detail = response.error || "物料编码库同步失败";
+            const pe = projectError(detail);
+            if (pe) throw pe;
+            throw new Error(detail);
+          }
+          return response.job;
+        }
+        await sleep(400);
+      }
+      throw new Error("等待平台物料编码导出超时");
+    } finally {
+      GM_deleteValue(responseKey);
+      GM_deleteValue(progressKey);
+      GM_deleteValue(TASK_KEY);
+      try {
+        tab?.close();
+      } catch {}
+    }
+  };
+  const importMaterialCodeJob = async (job) => {
+    if (!job || typeof job !== "object" || job.id == null) {
+      throw structuralError("物料编码导入接口未返回导入任务");
+    }
+    let current = job;
+    while (current.status === "PENDING" || current.status === "RUNNING") {
+      status(
+        `正在导入物料编码库（${current.status === "RUNNING" ? "处理中" : "排队中"}）`,
+        "running",
+      );
+      await sleep(1500);
+      current = requireShape(
+        await apiRequest({
+          method: "GET",
+          url: `${API_BASE}/procurement/material-codes/import-jobs/${encodeURIComponent(String(current.id))}?table=material`,
+        }),
+        "物料编码导入任务接口",
+      );
+    }
+    if (current.status === "FAILED") {
+      throw new Error(current.error_message || current.error_code || "物料编码库导入失败");
+    }
+    return current.result || {};
+  };
+  const syncMaterialCodes = async () => {
+    if (running) return log("已有同步任务正在执行", "warn");
+    running = true;
+    clearTimeout(timer);
+    ui.run.disabled = true;
+    ui.syncCodes.disabled = true;
+    ui.syncCodes.textContent = "同步中…";
+    status("准备导出物料编码…", "running");
+    try {
+      credentials();
+      const project = await resolveProject();
+      if (project) log(`项目：${clean(project.name)}`);
+      log("开始同步物料编码库（从平台“物料编码”报表整表导出）");
+      const job = await queryMaterialCodeExport();
+      const result = await importMaterialCodeJob(job);
+      const imported = Number(result.imported_count || 0);
+      const blankName = Number(result.blank_name_count || 0);
+      const blankModel = Number(result.blank_model_spec_count || 0);
+      const truncated = Number(result.truncated_model_spec_count || 0);
+      const notes = [
+        `已全量更新 ${imported} 条物料编码`,
+        blankName ? `名称空 ${blankName} 条` : "",
+        blankModel ? `型号空 ${blankModel} 条` : "",
+        truncated ? `型号超长截断 ${truncated} 条` : "",
+      ]
+        .filter(Boolean)
+        .join("，");
+      status("物料编码同步完成", "success");
+      log(`物料编码库同步完成：${notes}`, "success");
+    } catch (error) {
+      if (error?.project) {
+        status("同步中止", "error");
+        log(error.message, "error");
+        saveField("projectId", 0);
+        await refreshProjects();
+      } else {
+        status("同步失败", "error");
+        log(error.message || String(error), "error");
+      }
+    } finally {
+      running = false;
+      ui.run.disabled = false;
+      ui.syncCodes.disabled = false;
+      ui.syncCodes.textContent = "同步编码库";
       if (config.autoEnabled) schedule();
     }
   };
@@ -1523,7 +1800,6 @@
   const schedule = (delay) => {
     clearTimeout(timer);
     if (!config.autoEnabled) return;
-    const milliseconds = int(config.intervalMinutes, 10, 1, 1440) * 60000;
     const wait = autoWindowDelayMs(Date.now());
     if (wait > 0) {
       timer = setTimeout(() => run("auto"), wait);
@@ -1531,26 +1807,18 @@
     } else {
       timer = setTimeout(
         () => run("auto"),
-        typeof delay === "number" ? delay : milliseconds,
+        typeof delay === "number" ? delay : AUTO_RUN_INTERVAL_MS,
       );
-      status(`自动模式：北京时间 2-6 点，每 ${config.intervalMinutes} 分钟`);
+      status("自动模式：北京时间 2-6 点，每 10 分钟");
     }
   };
   const formConfig = () => ({
-    platformUsername: ui.platformUsername.value.trim(),
-    platformPassword: ui.platformPassword.value,
     projectId: int(ui.project.value, config.projectId, 0, 2147483647),
-    intervalMinutes: int(ui.interval.value, 10, 1, 1440),
-    batchSize: int(ui.batch.value, 30, 1, 200),
     minPurchaseOrderNo: ui.minPurchaseOrderNo.value.trim(),
     dryRun: ui.dryRun.checked,
     autoEnabled: ui.auto.checked,
   });
   const fillForm = () => {
-    ui.platformUsername.value = config.platformUsername;
-    ui.platformPassword.value = config.platformPassword;
-    ui.interval.value = config.intervalMinutes;
-    ui.batch.value = config.batchSize;
     ui.minPurchaseOrderNo.value = config.minPurchaseOrderNo;
     ui.dryRun.checked = config.dryRun;
     ui.auto.checked = config.autoEnabled;
@@ -1572,11 +1840,7 @@
   };
   const bindAutosave = () => {
     const textBindings = [
-      [ui.platformUsername, "platformUsername", (value) => value.trim()],
-      [ui.platformPassword, "platformPassword", (value) => value],
       [ui.minPurchaseOrderNo, "minPurchaseOrderNo", (value) => value.trim()],
-      [ui.interval, "intervalMinutes", (value) => int(value, 10, 1, 1440)],
-      [ui.batch, "batchSize", (value) => int(value, 30, 1, 200)],
     ];
     for (const [input, name, normalize] of textBindings) {
       input.addEventListener(
@@ -1661,14 +1925,15 @@
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = `
 <style>
-:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.save,.settings-open,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.run{border:0;color:#fff;background:#3f63d8}.save,.settings-open{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.switch{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5b6472}.switch input,.check input{accent-color:#3f63d8}.stats{margin:10px 0;padding:8px 10px;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:6px}.auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.auth-line{display:flex;align-items:center;gap:8px}.web-auth{height:30px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.auth-state{color:#6b7280;font-size:11px}.auth-state[data-kind=success]{color:#0f9d58}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-hint{padding:0 14px 12px;color:#92400e;font-size:11px;line-height:1.5}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
+:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.settings-open,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.run{border:0;color:#fff;background:#3f63d8}.save,.settings-open,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.switch{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5b6472}.switch input,.check input{accent-color:#3f63d8}.stats{margin:10px 0;padding:8px 10px;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:6px}.auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.auth-line{display:flex;align-items:center;gap:8px}.web-auth{height:30px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.auth-state{color:#6b7280;font-size:11px}.auth-state[data-kind=success]{color:#0f9d58}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
 </style>
-<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label>物资平台账号<input class="platform-user" type="text"></label><label>物资平台密码<input class="platform-pass" type="text" autocomplete="off"></label><label>自动间隔<input class="interval" type="number" min="1" max="1440"></label><label>单次申购单数<input class="batch" type="number" min="1" max="200"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-hint">「清除冷却」会删除当前项目的 3 天去重记录并重置批次游标，下次同步会重新查询平台。</div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
+<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新当前项目的物料编码库">同步编码库</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
     document.documentElement.append(host);
     ui = {
       status: shadow.querySelector(".status"),
       minimize: shadow.querySelector(".mini"),
       run: shadow.querySelector(".run"),
+      syncCodes: shadow.querySelector(".sync-codes"),
       auto: shadow.querySelector(".auto"),
       stats: shadow.querySelector(".stats"),
       logs: shadow.querySelector(".logs"),
@@ -1676,13 +1941,9 @@
       modalMask: shadow.querySelector(".modal-mask"),
       modalClose: shadow.querySelector(".modal-close"),
       clearCooldown: shadow.querySelector(".clear-cooldown"),
-      platformUsername: shadow.querySelector(".platform-user"),
-      platformPassword: shadow.querySelector(".platform-pass"),
       authButton: shadow.querySelector(".web-auth"),
       authState: shadow.querySelector(".auth-state"),
       project: shadow.querySelector(".project"),
-      interval: shadow.querySelector(".interval"),
-      batch: shadow.querySelector(".batch"),
       minPurchaseOrderNo: shadow.querySelector(".min-po-no"),
       dryRun: shadow.querySelector(".dry-run"),
       save: shadow.querySelector(".save"),
@@ -1693,6 +1954,7 @@
     drag(shadow.querySelector(".head"));
     ui.minimize.addEventListener("click", () => minimize());
     ui.run.addEventListener("click", () => run());
+    ui.syncCodes.addEventListener("click", () => syncMaterialCodes());
     ui.settingsOpen.addEventListener("click", () => setSettingsOpen(true));
     ui.modalClose.addEventListener("click", () => setSettingsOpen(false));
     ui.modalMask.addEventListener("click", (event) => {
@@ -1740,6 +2002,7 @@
   };
 
   GM_registerMenuCommand("印尼数据平台：同步一次", () => run());
+  GM_registerMenuCommand("印尼数据平台：同步物料编码库", () => syncMaterialCodes());
   GM_registerMenuCommand("印尼数据平台：切换自动模式", () => {
     saveConfig({ autoEnabled: !config.autoEnabled });
     if (ui) ui.auto.checked = config.autoEnabled;
