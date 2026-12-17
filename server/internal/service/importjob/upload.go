@@ -34,7 +34,7 @@ func UploadFile(c *web.Ctx, p *web.Params) *multipart.FileHeader {
 
 // Submit 是各导入接口共用的流程：扩展名校验 → 落盘（超限报 EXCEL_FILE_TOO_LARGE）→ 登记任务并启动后台执行；
 // 任一步失败都删除已落盘的临时文件。
-func Submit(s *db.Session, fh *multipart.FileHeader, importType string, maxBytes int64, processor Processor, createdBy *int64) (schema.ExcelImportJobRead, error) {
+func Submit(s *db.Session, fh *multipart.FileHeader, importType string, maxBytes int64, processor Processor) (schema.ExcelImportJobRead, error) {
 	if !importfile.HasSupportedSuffix(fh.Filename) {
 		return schema.ExcelImportJobRead{}, importfile.UnsupportedFileError()
 	}
@@ -46,7 +46,7 @@ func Submit(s *db.Session, fh *multipart.FileHeader, importType string, maxBytes
 	if original == "" {
 		original = "import.xlsx"
 	}
-	job, err := EnqueueImport(s, importType, original, filePath, processor, createdBy)
+	job, err := EnqueueImport(s, importType, original, filePath, processor)
 	if err != nil {
 		RemoveFile(filePath)
 		return schema.ExcelImportJobRead{}, err

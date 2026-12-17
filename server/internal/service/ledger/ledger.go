@@ -634,15 +634,20 @@ func UpdateTag(s *db.Session, tagID int64, data schema.LedgerTagUpdate) (schema.
 			return schema.LedgerTagRead{}, err
 		}
 	}
+	prevTagVersion := tag.Version
 	tag.Version++
 	tag.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return schema.LedgerTagRead{}, err
 	}
-	w.Add("id = ?", tag.ID)
-	if _, err := s.Exec("UPDATE ledger_tag SET parent_id = ?, name = ?, remark = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{tag.ParentID, tag.Name, tag.Remark, tag.Version, tag.UpdatedAt}, w.Args...)...); err != nil {
+	w.Add("id = ?", tag.ID).Add("version = ?", prevTagVersion)
+	res, err := s.Exec("UPDATE ledger_tag SET parent_id = ?, name = ?, remark = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{tag.ParentID, tag.Name, tag.Remark, tag.Version, tag.UpdatedAt}, w.Args...)...)
+	if err != nil {
+		return schema.LedgerTagRead{}, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevTagVersion, "SELECT version FROM ledger_tag WHERE id = ?", tag.ID); err != nil {
 		return schema.LedgerTagRead{}, err
 	}
 	bumpTags(s)
@@ -700,8 +705,17 @@ func DeleteTag(s *db.Session, tagID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", tag.ID)
-	if _, err = s.Exec("DELETE FROM ledger_tag"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM ledger_tag"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
+	}
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM ledger_tag WHERE id = ?", tag.ID); err != nil {
+			return err
+		}
 	}
 	bumpTags(s)
 	return nil
@@ -860,7 +874,7 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
-	if err := events.Publish(s, domain.EventLedgerItemCreated, "ledger", id, map[string]any{
+	if err := events.Publish(s, domain.EventLedgerItemCreated, map[string]any{
 		"id": id, "name": it.Name, "model_spec": it.ModelSpec, "subitem_no": it.SubitemNo,
 	}); err != nil {
 		return schema.LedgerItemRead{}, err
@@ -921,18 +935,23 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 			return schema.LedgerItemRead{}, err
 		}
 	}
+	prevVersion := it.Version
 	it.Version++
 	it.UpdatedAt = common.UTCNow()
 	w, err := scoped(s, "")
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
-	w.Add("id = ?", it.ID)
-	if _, err := s.Exec("UPDATE ledger SET name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...); err != nil {
+	w.Add("id = ?", it.ID).Add("version = ?", prevVersion)
+	res, err := s.Exec("UPDATE ledger SET name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...)
+	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
-	if err := events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM ledger WHERE id = ?", it.ID); err != nil {
+		return schema.LedgerItemRead{}, err
+	}
+	if err := events.Publish(s, domain.EventLedgerItemUpdated, map[string]any{
 		"id": it.ID, "name": it.Name, "model_spec": it.ModelSpec, "subitem_no": it.SubitemNo,
 	}); err != nil {
 		return schema.LedgerItemRead{}, err
@@ -965,10 +984,19 @@ func DeleteItem(s *db.Session, itemID int64, expectedVersion *int64) error {
 		return err
 	}
 	w.Add("id = ?", it.ID)
-	if _, err = s.Exec("DELETE FROM ledger"+w.SQL(), w.Args...); err != nil {
+	if expectedVersion != nil {
+		w.Add("version = ?", *expectedVersion)
+	}
+	res, err := s.Exec("DELETE FROM ledger"+w.SQL(), w.Args...)
+	if err != nil {
 		return err
 	}
-	if err := events.Publish(s, domain.EventLedgerItemUpdated, "ledger", it.ID, map[string]any{
+	if expectedVersion != nil {
+		if err := common.RequireVersionWrite(s, res, *expectedVersion, "SELECT version FROM ledger WHERE id = ?", it.ID); err != nil {
+			return err
+		}
+	}
+	if err := events.Publish(s, domain.EventLedgerItemUpdated, map[string]any{
 		"id": it.ID, "name": it.Name, "deleted": true,
 	}); err != nil {
 		return err

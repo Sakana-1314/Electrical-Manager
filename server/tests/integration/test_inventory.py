@@ -143,6 +143,22 @@ async def test_edit_historical_operation_replays_snapshots(client: AsyncClient) 
     )
     assert changed.status_code == 200, changed.text
     assert changed.json()["lines"][0]["id"] == inbound.json()["lines"][0]["id"]
+
+    stale = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{inbound.json()['id']}",
+        headers=headers,
+        json={
+            "version": inbound.json()["version"],
+            "operation_type": "INBOUND",
+            "occurred_at": "2026-07-17T10:00:00+08:00",
+            "source_type": "MANUAL",
+            "business_reason": "过期版本修改",
+            "lines": [{"stock_material_id": material_id, "quantity": "1"}],
+        },
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
     later = await client.get(
         f"/api/v1/warehouse/inventory/operations/{outbound.json()['id']}", headers=headers
     )

@@ -28,7 +28,6 @@ type RepairRead struct {
 	Status                     string           `json:"status"`
 	MaintenanceDepartment      *string          `json:"maintenance_department"`
 	MaintenanceWorkshop        *string          `json:"maintenance_workshop"`
-	MaintenanceLeaderID        *int64           `json:"maintenance_leader_id"`
 	MaintenanceLeaderName      *string          `json:"maintenance_leader_name"`
 	MaintenanceLeaderPhone     *string          `json:"maintenance_leader_phone"`
 	AcceptedAt                 *jtype.UTCTime   `json:"accepted_at"`
@@ -49,7 +48,6 @@ type RepairRead struct {
 	FinishedAt                 *jtype.UTCTime   `json:"finished_at"`
 	AcceptanceResult           *string          `json:"acceptance_result"`
 	ServiceQuality             *string          `json:"service_quality"`
-	AcceptorID                 *int64           `json:"acceptor_id"`
 	AcceptorSignature          *string          `json:"acceptor_signature"`
 	VerifiedAt                 *jtype.UTCTime   `json:"verified_at"`
 	CancelReason               *string          `json:"cancel_reason"`

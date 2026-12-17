@@ -150,14 +150,34 @@ func Update(s *db.Session, data schema.AdvancedSettingsUpdate) (*Config, error) 
 		return nil, err
 	}
 	if found {
-		_, err = s.Exec("UPDATE system_setting SET setting_value = ?, version = ?, updated_at = ? WHERE setting_key = ?",
-			value, next.Version, now, settingKey)
+		res, err := s.Exec("UPDATE system_setting SET setting_value = ?, version = ?, updated_at = ? WHERE setting_key = ? AND version = ?",
+			value, next.Version, now, settingKey, current.Version)
+		if err != nil {
+			return nil, err
+		}
+		if err := common.RequireVersionWrite(s, res, current.Version, "SELECT version FROM system_setting WHERE setting_key = ?", settingKey); err != nil {
+			return nil, err
+		}
 	} else {
-		_, err = s.Exec("INSERT INTO system_setting (setting_key, setting_value, version, updated_at) VALUES (?, ?, ?, ?)",
+		res, err := s.Exec("INSERT INTO system_setting (setting_key, setting_value, version, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT (setting_key) DO NOTHING",
 			settingKey, value, next.Version, now)
-	}
-	if err != nil {
-		return nil, err
+		if err != nil {
+			return nil, err
+		}
+		n, err := res.RowsAffected()
+		if err != nil {
+			return nil, err
+		}
+		if n == 0 {
+			var actual int64
+			ok, err := s.Find(&actual, "SELECT version FROM system_setting WHERE setting_key = ?", settingKey)
+			if err != nil {
+				return nil, err
+			}
+			if ok {
+				return nil, apperr.VersionConflict(data.Version, actual)
+			}
+		}
 	}
 	cache.BumpAfterCommit(s, AdvancedSettingsCacheScope)
 	return next, nil

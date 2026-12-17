@@ -165,10 +165,6 @@
 （`total` / `items`）以及被保护期跳过的数量（`protected_count` / `protect_days`），管理员确认后再调
 `POST /api/v1/files/images/attachments/delete-unreferenced`。
 
-图片集合发生变化（新增 / 移除）时会写一条 `IMAGES_CHANGED` 业务事件（`business_event_log`），
-`before_data` / `after_data` 里带上变更前后的 `image_ids` 与增删明细：图片从业务记录上被摘掉不会
-留下别的痕迹（附件池与磁盘文件都还在，只是不再被引用），所以变更必须自己留痕。
-
 ## 写接口幂等（`Idempotency-Key`）
 
 **所有非安全方法（`POST` / `PUT` / `PATCH` / `DELETE`）必须带 `Idempotency-Key` 请求头**（1-64 位可见 ASCII 字符，建议 UUID）；缺失返回 400 `IDEMPOTENCY_KEY_REQUIRED`，格式错误返回 400 `IDEMPOTENCY_KEY_INVALID`。唯一例外是 MCP JSON-RPC 传输端点 `/api/v1/mcp`（长协议自行处理语义）与测试钩子；流式消息端点同样必填该头，并把它作为本轮 `turn_id`（见下文“流式响应”）。

@@ -11,41 +11,23 @@ import (
 
 var _ = time.Time{}
 
-// BusinessEventLog ↔ 表 `business_event_log`。
-type BusinessEventLog struct {
-	ID           int64      `db:"id" json:"id"`
-	BusinessType string     `db:"business_type" json:"business_type"`
-	BusinessID   int64      `db:"business_id" json:"business_id"`
-	Action       string     `db:"action" json:"action"`
-	OccurredAt   time.Time  `db:"occurred_at" json:"occurred_at"`
-	Remark       *string    `db:"remark" json:"remark"`
-	BeforeData   jtype.JSON `db:"before_data" json:"before_data"`
-	AfterData    jtype.JSON `db:"after_data" json:"after_data"`
-}
-
-const TableBusinessEventLog = "business_event_log"
-const ColsBusinessEventLog = `"id", "business_type", "business_id", "action", "occurred_at", "remark", "before_data", "after_data"`
-
 // DomainEvent ↔ 表 `domain_event`（全局）：领域事件 outbox。
 type DomainEvent struct {
-	ID            int64      `db:"id" json:"id"`
-	EventID       string     `db:"event_id" json:"event_id"`
-	EventType     string     `db:"event_type" json:"event_type"`
-	AggregateType string     `db:"aggregate_type" json:"aggregate_type"`
-	AggregateID   *int64     `db:"aggregate_id" json:"aggregate_id"`
-	ProjectID     *int64     `db:"project_id" json:"project_id"`
-	Payload       jtype.JSON `db:"payload" json:"payload"`
-	Status        string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, DONE, FAILED
-	Attempts      int64      `db:"attempts" json:"attempts"`
-	NextRetryAt   time.Time  `db:"next_retry_at" json:"next_retry_at"`
-	LastError     *string    `db:"last_error" json:"last_error"`
-	OccurredAt    time.Time  `db:"occurred_at" json:"occurred_at"`
-	CreatedAt     time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt     time.Time  `db:"updated_at" json:"updated_at"`
+	ID          int64      `db:"id" json:"id"`
+	EventID     string     `db:"event_id" json:"event_id"`
+	EventType   string     `db:"event_type" json:"event_type"`
+	ProjectID   *int64     `db:"project_id" json:"project_id"`
+	Payload     jtype.JSON `db:"payload" json:"payload"`
+	Status      string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, DONE, FAILED
+	Attempts    int64      `db:"attempts" json:"attempts"`
+	NextRetryAt time.Time  `db:"next_retry_at" json:"next_retry_at"`
+	LastError   *string    `db:"last_error" json:"last_error"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
 }
 
 const TableDomainEvent = "domain_event"
-const ColsDomainEvent = `"id", "event_id", "event_type", "aggregate_type", "aggregate_id", "project_id", "payload", "status", "attempts", "next_retry_at", "last_error", "occurred_at", "created_at", "updated_at"`
+const ColsDomainEvent = `"id", "event_id", "event_type", "project_id", "payload", "status", "attempts", "next_retry_at", "last_error", "created_at", "updated_at"`
 
 // ExcelExportJob ↔ 表 `excel_export_job`（项目域）。
 type ExcelExportJob struct {
@@ -79,7 +61,6 @@ type ExcelImportJob struct {
 	Result           jtype.JSON `db:"result" json:"result"`
 	ErrorCode        *string    `db:"error_code" json:"error_code"`
 	ErrorMessage     *string    `db:"error_message" json:"error_message"`
-	CreatedBy        *int64     `db:"created_by" json:"created_by"`
 	CreatedAt        time.Time  `db:"created_at" json:"created_at"`
 	StartedAt        *time.Time `db:"started_at" json:"started_at"`
 	FinishedAt       *time.Time `db:"finished_at" json:"finished_at"`
@@ -88,7 +69,7 @@ type ExcelImportJob struct {
 }
 
 const TableExcelImportJob = "excel_import_job"
-const ColsExcelImportJob = `"id", "import_type", "status", "original_filename", "file_path", "result", "error_code", "error_message", "created_by", "created_at", "started_at", "finished_at", "updated_at", "project_id"`
+const ColsExcelImportJob = `"id", "import_type", "status", "original_filename", "file_path", "result", "error_code", "error_message", "created_at", "started_at", "finished_at", "updated_at", "project_id"`
 
 // FileObject ↔ 表 `file_object`。
 type FileObject struct {
@@ -104,11 +85,10 @@ type FileObject struct {
 	DeletedAt    *time.Time `db:"deleted_at" json:"deleted_at"`
 	CreatedAt    time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt    time.Time  `db:"updated_at" json:"updated_at"`
-	Version      int64      `db:"version" json:"version"`
 }
 
 const TableFileObject = "file_object"
-const ColsFileObject = `"id", "original_name", "mime_type", "size_bytes", "width", "height", "sha256", "source_sha256", "source_probes", "deleted_at", "created_at", "updated_at", "version"`
+const ColsFileObject = `"id", "original_name", "mime_type", "size_bytes", "width", "height", "sha256", "source_sha256", "source_probes", "deleted_at", "created_at", "updated_at"`
 
 // Hazard ↔ 表 `hazard`（全局）。
 type Hazard struct {
@@ -630,7 +610,6 @@ type ThirdPartyAccount struct {
 	Provider    string     `db:"provider" json:"provider"`
 	AppID       string     `db:"app_id" json:"app_id"`
 	OpenID      string     `db:"openid" json:"openid"`
-	UnionID     *string    `db:"unionid" json:"unionid"`
 	DisplayName string     `db:"display_name" json:"display_name"`
 	LastUsedAt  *time.Time `db:"last_used_at" json:"last_used_at"`
 	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
@@ -639,7 +618,7 @@ type ThirdPartyAccount struct {
 }
 
 const TableThirdPartyAccount = "third_party_account"
-const ColsThirdPartyAccount = `"id", "user_id", "provider", "app_id", "openid", "unionid", "display_name", "last_used_at", "created_at", "updated_at", "version"`
+const ColsThirdPartyAccount = `"id", "user_id", "provider", "app_id", "openid", "display_name", "last_used_at", "created_at", "updated_at", "version"`
 
 // PushChannel ↔ 表 `push_channel`（全局）：管理端自定义推送渠道。
 type PushChannel struct {
@@ -661,25 +640,21 @@ const ColsPushChannel = `"id", "name", "platform", "webhook_url_enc", "secret_en
 // WebhookDelivery ↔ 表 `webhook_delivery`。渠道地址 / 密钥 / 订阅事件由服务端环境变量提供，
 // 本表只记录投递队列与重试状态。
 type WebhookDelivery struct {
-	ID              int64      `db:"id" json:"id"`
-	EventID         string     `db:"event_id" json:"event_id"`
-	EventType       string     `db:"event_type" json:"event_type"` // enum: STOCK_OUTBOUND_CREATED, STOCK_INBOUND_CREATED, MINI_PROGRAM_USER_BOUND, USER_CREATED, USER_MERGED, PURCHASE_PLAN_CREATED, PURCHASE_PLAN_UPDATED, PURCHASE_RECORD_CREATED, HAZARD_CREATED, HAZARD_UPDATED, LEDGER_ITEM_CREATED, LEDGER_ITEM_UPDATED, WORK_TASK_CREATED, WORK_TASK_UPDATED
-	Platform        string     `db:"platform" json:"platform"`     // enum: FEISHU, DINGTALK
-	ChannelID       *int64     `db:"channel_id" json:"channel_id"`
-	Payload         jtype.JSON `db:"payload" json:"payload"`
-	Status          string     `db:"status" json:"status"` // enum: PENDING, SENDING, SUCCEEDED, FAILED
-	Attempts        int64      `db:"attempts" json:"attempts"`
-	NextRetryAt     time.Time  `db:"next_retry_at" json:"next_retry_at"`
-	ResponseStatus  *int64     `db:"response_status" json:"response_status"`
-	ResponseExcerpt *string    `db:"response_excerpt" json:"response_excerpt"`
-	LastError       *string    `db:"last_error" json:"last_error"`
-	CreatedAt       time.Time  `db:"created_at" json:"created_at"`
-	UpdatedAt       time.Time  `db:"updated_at" json:"updated_at"`
-	DeliveredAt     *time.Time `db:"delivered_at" json:"delivered_at"`
+	ID          int64      `db:"id" json:"id"`
+	EventID     string     `db:"event_id" json:"event_id"`
+	EventType   string     `db:"event_type" json:"event_type"` // enum: STOCK_OUTBOUND_CREATED, STOCK_INBOUND_CREATED, MINI_PROGRAM_USER_BOUND, USER_CREATED, USER_MERGED, PURCHASE_PLAN_CREATED, PURCHASE_PLAN_UPDATED, PURCHASE_RECORD_CREATED, HAZARD_CREATED, HAZARD_UPDATED, LEDGER_ITEM_CREATED, LEDGER_ITEM_UPDATED, WORK_TASK_CREATED, WORK_TASK_UPDATED
+	Platform    string     `db:"platform" json:"platform"`     // enum: FEISHU, DINGTALK
+	ChannelID   *int64     `db:"channel_id" json:"channel_id"`
+	Payload     jtype.JSON `db:"payload" json:"payload"`
+	Status      string     `db:"status" json:"status"` // enum: PENDING, SENDING, SUCCEEDED, FAILED
+	Attempts    int64      `db:"attempts" json:"attempts"`
+	NextRetryAt time.Time  `db:"next_retry_at" json:"next_retry_at"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
 }
 
 const TableWebhookDelivery = "webhook_delivery"
-const ColsWebhookDelivery = `"id", "event_id", "event_type", "platform", "channel_id", "payload", "status", "attempts", "next_retry_at", "response_status", "response_excerpt", "last_error", "created_at", "updated_at", "delivered_at"`
+const ColsWebhookDelivery = `"id", "event_id", "event_type", "platform", "channel_id", "payload", "status", "attempts", "next_retry_at", "created_at", "updated_at"`
 
 // WorkTask ↔ 表 `work_task`（全局）：一行一个任务。
 type WorkTask struct {
@@ -731,7 +706,6 @@ type RepairOrder struct {
 	Status                     string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, PENDING_ACCEPTANCE, CLOSED, CANCELLED
 	MaintenanceDepartment      *string    `db:"maintenance_department" json:"maintenance_department"`
 	MaintenanceWorkshop        *string    `db:"maintenance_workshop" json:"maintenance_workshop"`
-	MaintenanceLeaderID        *int64     `db:"maintenance_leader_id" json:"maintenance_leader_id"`
 	MaintenanceLeaderName      *string    `db:"maintenance_leader_name" json:"maintenance_leader_name"`
 	MaintenanceLeaderPhone     *string    `db:"maintenance_leader_phone" json:"maintenance_leader_phone"`
 	AcceptedAt                 *time.Time `db:"accepted_at" json:"accepted_at"`
@@ -752,7 +726,6 @@ type RepairOrder struct {
 	FinishedAt                 *time.Time `db:"finished_at" json:"finished_at"`
 	AcceptanceResult           *string    `db:"acceptance_result" json:"acceptance_result"`
 	ServiceQuality             *string    `db:"service_quality" json:"service_quality"`
-	AcceptorID                 *int64     `db:"acceptor_id" json:"acceptor_id"`
 	AcceptorSignature          *string    `db:"acceptor_signature" json:"acceptor_signature"`
 	VerifiedAt                 *time.Time `db:"verified_at" json:"verified_at"`
 	CancelReason               *string    `db:"cancel_reason" json:"cancel_reason"`
@@ -763,7 +736,7 @@ type RepairOrder struct {
 }
 
 const TableRepairOrder = "repair_order"
-const ColsRepairOrder = `"id", "order_no", "sub_item_no", "sub_item_name", "equipment_no", "equipment_name", "organization_id", "organization_name", "reporter_id", "reporter_name", "reporter_phone", "report_department", "reported_at", "fault_description", "risk_control", "status", "maintenance_department", "maintenance_workshop", "maintenance_leader_id", "maintenance_leader_name", "maintenance_leader_phone", "accepted_at", "maintenance_participants", "workshop_support", "fault_phenomenon", "fault_cause", "handling_method", "maintenance_result", "fault_category", "personnel_evacuated", "materials_checked", "temporary_facilities_removed", "site_cleaned", "trial_run", "delivered", "leader_signature", "finished_at", "acceptance_result", "service_quality", "acceptor_id", "acceptor_signature", "verified_at", "cancel_reason", "cancelled_at", "created_at", "updated_at", "version"`
+const ColsRepairOrder = `"id", "order_no", "sub_item_no", "sub_item_name", "equipment_no", "equipment_name", "organization_id", "organization_name", "reporter_id", "reporter_name", "reporter_phone", "report_department", "reported_at", "fault_description", "risk_control", "status", "maintenance_department", "maintenance_workshop", "maintenance_leader_name", "maintenance_leader_phone", "accepted_at", "maintenance_participants", "workshop_support", "fault_phenomenon", "fault_cause", "handling_method", "maintenance_result", "fault_category", "personnel_evacuated", "materials_checked", "temporary_facilities_removed", "site_cleaned", "trial_run", "delivered", "leader_signature", "finished_at", "acceptance_result", "service_quality", "acceptor_signature", "verified_at", "cancel_reason", "cancelled_at", "created_at", "updated_at", "version"`
 
 // RepairReportImage ↔ 表 `repair_report_image`（全局）：报修图片。
 type RepairReportImage struct {

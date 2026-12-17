@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **47 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **46 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -52,7 +52,7 @@ flowchart LR
 | 扫码登录会话 | `service/qrlogin` | 网页端小程序扫码登录的临时会话：UUID 键，存在 Redis（5 分钟 TTL，多副本共享）；不建表、不落库，网页通过 SSE 长连接（15 秒心跳）等待确认后一次性取走登录令牌并删除会话 |
 | 接口令牌 | `app_user.api_token_hash` / `api_token_enc` | 36 位令牌，SHA-256 哈希用于查找 + Fernet 密文用于界面回显；请求头 `X-API-Token` |
 | 权限位 | `app_user.permissions` | `BIGINT` 位图，每一位对应一个权限点（`system:admin` + 各功能 `read/write`）；管理端与小程序端共用，功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。权限目录见 `server/internal/domain/permissions.go` |
-| 领域事件 / Webhook 投递 / 业务事件日志 | `domain_event` / `webhook_delivery` / `business_event_log` | 领域事件是业务事务内写入的 outbox（dispatcher 异步投递）；`webhook_delivery` 是具体渠道的发送队列（最多 5 次尝试，退避 `1/5/15/60/180` 分钟），渠道地址 / 密钥 / 订阅事件来自服务端环境变量；后者记录库存流水创建/修改/冲销等动作的前后 JSON 快照与操作者（`common.LogEvent`） |
+| 领域事件 / Webhook 投递 | `domain_event` / `webhook_delivery` | 领域事件是业务事务内写入的 outbox（dispatcher 异步投递）；`webhook_delivery` 是具体渠道的发送队列（最多 5 次尝试，退避 `1/5/15/60/180` 分钟），渠道地址 / 密钥 / 订阅事件来自服务端环境变量与管理端自定义渠道；只保存投递状态与重试计划 |
 | MCP / 智能体 | `server/internal/service/agent` | 专用工具能力注册表：工具直接调用业务 service（不转发网页接口），按当前用户权限位与管理员启停状态过滤；MCP 与内置智能体共用同一套工具。首批 11 个申购工具覆盖工作台概览、阶段查询（`purchase_search_plans` 等）、引用解析、物料编码匹配、新建 / 编辑计划、预检并转入记录与记录维护 |
 | 隐患台账 / 整改闭环 | `hazard` | 现场隐患排查记录：登记（检查信息 + 责任单位 + 类型 + 整改前图片）→ 整改（整改员工 + 整改后图片 + 状态）→ 复查验收；责任人取自责任单位的快照，不随单位换人回写 |
 | 隐患类型 | `hazard_type` | 一行一个「大类 + 小类」组合（如 `电气安全 / 电缆敷设不规范`），无父子层级；同一项目内同一组合唯一，隐患只引用行 id。隐患类型页把同一 `major` 的行按前端分组呈现为两级横向树，层级只存在于展示层。`init.sql` 预置 157 条组合（16 个大类）作为种子字典 |
@@ -85,18 +85,18 @@ flowchart LR
 
 ### 审计列组合
 
-`AuditMixin` 提供 `created_at`、`updated_at`（更新时自动刷新）与 `version`（乐观锁版本）；字段明细表不再重复列出审计列。
+`AuditMixin` 提供 `created_at`、`updated_at`（更新时自动刷新）与 `version`（乐观锁版本，更新 / 删除时以 `WHERE id = ? AND version = ?` 原子条件校验）；字段明细表不再重复列出审计列。
 
 ```mermaid
 flowchart TD
     M["AuditMixin：创建时间 / 更新时间 / 乐观锁版本"]
-    M --> A["id 自增 + 三个审计列<br/>用户、小程序用户、申购计划、计划模板、申购记录与记录行、二级库物资、出入库单据与明细行、备忘录、台账记录与标签"]
-    M --> B["id 为 UUID 字符串 + 三个审计列<br/>文件对象"]
+    M --> A["id 自增 + 三个审计列<br/>项目、组织、用户、三方账号、推送渠道、申购计划、计划模板、申购记录与记录行、二级库物资、出入库单据与明细行、备忘录、台账记录与标签、隐患与字典、工作任务、检修任务单"]
+    M --> B["id 为 UUID 字符串 + 创建 / 更新时间，无乐观锁版本<br/>文件对象"]
     M --> C["id + 创建与更新时间，无乐观锁版本<br/>导入任务、导出任务、分享链接、Webhook 投递"]
     M --> D["id + 创建时间，无更新时间与乐观锁版本<br/>物料编码库、物料价格、华星总库存、Lite 库存"]
     M --> E["无独立 id，主键即业务键<br/>安全库存策略：主键为物资，含完整审计列<br/>库存余额、系统设置：主键为物资 / 设置键，有更新时间与乐观锁版本"]
     M --> F["无 id、无审计列，主键 = 父级 + 文件<br/>九张图片关联表"]
-    M --> G["只有 id 与业务时间<br/>业务事件日志"]
+    M --> G["只有 id 与创建 / 更新时间<br/>领域事件 outbox、智能体会话与消息"]
 ```
 
 ### 归属、删除与级联
@@ -104,7 +104,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     R["数据生命周期"]
-    R --> C["created_by 指向 app_user.id<br/>导入任务、导出任务、分享链接（可空）、备忘录（必填，随用户删除级联）"]
+    R --> C["created_by 指向 app_user.id<br/>导出任务、分享链接（可空）、备忘录（必填，随用户删除级联）；报修单 reporter_id 指向报修人（可空，删除用户置空）"]
     R --> U["没有 updated_by 列"]
     R --> S["业务表没有软删除列：删除一律物理删除（唯一例外是 file_object.deleted_at，附件的软删标记：保留 7 天后第一个凌晨 2 点复查清除）"]
     R --> D["ON DELETE CASCADE：库存余额、安全库存策略、九张图片关联表随主表一并删除"]
@@ -145,9 +145,9 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（35 张，不隔离）
+### 全局表（34 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`business_event_log`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -159,7 +159,6 @@ erDiagram
 | `webhook_delivery` | 集成投递队列（环境变量渠道与管理端自定义渠道共用，`channel_id` 为空表示环境变量渠道） |
 | `push_channel` | 管理端自定义推送渠道（WebHook URL / Secret 加密入库、读取回显；事件按渠道勾选） |
 | `domain_event` | 领域事件 outbox：申购事件带可空 `project_id`，全局业务事件为空，由 dispatcher 异步投递 |
-| `business_event_log` | 审计基础设施（同时承载系统配置事件与业务事件） |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
 | `agent_conversation` / `agent_message` | 内置智能体会话与消息按用户隔离，不随项目切换；工具调用使用当前请求的项目上下文 |
@@ -201,8 +200,7 @@ flowchart TD
 | `organization` | `Organization` | 组织架构树（一级组织 + 二级单位，至多 3 层；`is_default` 标记新用户默认归属） | 用户 |
 | `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
-| `business_event_log` | `BusinessEventLog` | 业务事件日志（操作与数据快照） | 系统配置 |
-| `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、聚合、可空项目、载荷、投递状态） | 平台 |
+| `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、可空项目、载荷、投递状态） | 平台 |
 | `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（环境变量渠道或 `push_channel`） | Webhook |
 | `push_channel` | `PushChannel` | 管理端自定义推送渠道（加密凭证、启用状态、订阅事件） | Webhook |
 | `file_object` | `FileObject` | 文件对象元数据（图片等） | 文件 |
@@ -303,17 +301,10 @@ erDiagram
 
 物料编码库、物料价格、华星总库存、Lite 库存四张表是各自模块的全量替换导入结果，没有外键（物料价格靠 `material_code` 弱关联编码库，不做外键约束）。
 
-### Webhook、事件日志与设置
+### Webhook、事件与设置
 
-```mermaid
-erDiagram
-    business_event_log {
-        VARCHAR business_type
-        BIGINT business_id
-    }
-```
-
-`business_event_log` 没有外键：`business_type` + `business_id` 弱关联任意业务表，仅靠实体索引检索。
+`domain_event` 是领域事件 outbox，业务事务内写入，dispatcher 使用 `FOR UPDATE SKIP LOCKED` 认领后写入 `webhook_delivery`；
+`webhook_delivery` 按 `(event_id, platform)` 与 `(event_id, platform, channel_id)` 唯一索引幂等，只保留投递状态、重试次数与下次重试时间（失败重试退避 `1/5/15/60/180` 分钟，最多 5 次）。
 
 ### 隐患管理
 
@@ -357,14 +348,14 @@ erDiagram
 ```mermaid
 erDiagram
     organization ||--o{ repair_order : "报修车间"
-    app_user ||--o{ repair_order : "报修人 / 检修负责人 / 验收人（可空）"
+    app_user ||--o{ repair_order : "报修人（可空）"
     repair_order ||--o{ repair_report_image : "报修图片"
     repair_order ||--o{ repair_completion_image : "完工图片"
     file_object ||--o{ repair_report_image : "图片对象"
     file_object ||--o{ repair_completion_image : "图片对象"
 ```
 
-检修作业**一单一条记录**，字段与车间《日常检修记录台账》模板逐列对应：报修段（子项 / 设备 / 报修车间 / 报修人 / 故障描述 / 风险源 / 报修图片）、检修段（检修部门 / 负责人 / 接修时间 / 故障现象 / 原因 / 处理办法 / 结果 / 六项安全确认 / 完工图片）、验收段（验收结果 / 服务质量 / 验收人签字 / 验收时间）。报修人、检修负责人、验收人都存姓名快照并保留可空的用户外键（删除用户只置空外键，历史台账不丢）；任务单号按报修时间生成、唯一；状态机见[状态机](/dev-state-machines)。
+检修作业**一单一条记录**，字段与车间《日常检修记录台账》模板逐列对应：报修段（子项 / 设备 / 报修车间 / 报修人 / 故障描述 / 风险源 / 报修图片）、检修段（检修部门 / 负责人 / 接修时间 / 故障现象 / 原因 / 处理办法 / 结果 / 六项安全确认 / 完工图片）、验收段（验收结果 / 服务质量 / 验收人签字 / 验收时间）。报修人保存姓名快照并保留可空的用户外键（删除用户只置空外键，历史台账不丢）；检修负责人与验收人只保存姓名快照；任务单号按报修时间生成、唯一；状态机见[状态机](/dev-state-machines)。
 
 
 </TabsContent>
@@ -395,24 +386,14 @@ erDiagram
 | `third_party_account` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `third_party_account` | `user_id` | BIGINT UNSIGNED | 否 | 无 | 所属用户，删除用户时级联删除 |
 | `third_party_account` | `provider` | VARCHAR(32) | 否 | 无 | 三方平台，当前为 `wechat_miniprogram` |
-| `third_party_account` | `app_id` | VARCHAR(64) | 否 | `''` | 三方应用实例（微信小程序 AppID）；空串表示旧库迁移的未知来源 |
+| `third_party_account` | `app_id` | VARCHAR(64) | 否 | 无 | 三方应用实例（微信小程序 AppID） |
 | `third_party_account` | `openid` | VARCHAR(128) | 否 | 无 | 三方平台内用户标识 |
-| `third_party_account` | `unionid` | VARCHAR(128) | 是 | NULL | 预留的开放平台 unionid |
 | `third_party_account` | `display_name` | VARCHAR(128) | 否 | `''` | 三方昵称 / 备注，不替代用户真实姓名 |
 | `third_party_account` | `last_used_at` | TIMESTAMP | 是 | NULL | 该账号最近登录时间（不递增 version） |
-| `third_party_account` | *索引 / 外键* | — | — | — | 索引 `pk_third_party_account(id)`；唯一 `uq_third_party_account_provider_app_openid(provider, app_id, openid)`；`ix_third_party_account_user_id(user_id)`、`ix_third_party_account_provider_app_id(provider, app_id)`；外键 `user_id → app_user.id ON DELETE CASCADE` |
+| `third_party_account` | *索引 / 外键* | — | — | — | 索引 `pk_third_party_account(id)`；唯一 `uq_third_party_account_provider_app_openid(provider, app_id, openid)`；`ix_third_party_account_user_id(user_id)`；外键 `user_id → app_user.id ON DELETE CASCADE` |
 | `system_setting` | `setting_key` | VARCHAR(64) | 否 | 无 | 设置键，主键 |
 | `system_setting` | `setting_value` | JSON | 否 | 无 | 设置值（JSON 文档） |
 | `system_setting` | *索引 / 外键* | — | — | — | 索引 `pk_system_setting(setting_key)`；外键：无 |
-| `business_event_log` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
-| `business_event_log` | `business_type` | VARCHAR(64) | 否 | 无 | 业务类型标识 |
-| `business_event_log` | `business_id` | BIGINT UNSIGNED | 否 | 无 | 业务主键（弱关联，无外键） |
-| `business_event_log` | `action` | VARCHAR(64) | 否 | 无 | 动作标识 |
-| `business_event_log` | `occurred_at` | DATETIME(6) | 否 | CURRENT_TIMESTAMP(6) | 事件发生时间 |
-| `business_event_log` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
-| `business_event_log` | `before_data` | JSON | 是 | NULL | 变更前数据快照 |
-| `business_event_log` | `after_data` | JSON | 是 | NULL | 变更后数据快照 |
-| `business_event_log` | *索引 / 外键* | — | — | — | 索引 `pk_business_event_log(id)`、`ix_business_event_entity(business_type, business_id, id)`；外键：无 |
 | `webhook_delivery` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `webhook_delivery` | `event_id` | VARCHAR(36) | 否 | 无 | 事件 id（与 `platform` / `channel_id` 组合幂等） |
 | `webhook_delivery` | `event_type` | ENUM（库存 / 用户 / 申购 / 隐患 / 台账 / 工作事件） | 否 | 无 | 事件类型，接口值为 `stock.outbound.created` 等（见领域事件目录） |
@@ -422,10 +403,6 @@ erDiagram
 | `webhook_delivery` | `status` | ENUM('PENDING','SENDING','SUCCEEDED','FAILED') | 否 | `'PENDING'` | 投递状态 |
 | `webhook_delivery` | `attempts` | TINYINT UNSIGNED | 否 | 0 | 已尝试次数 |
 | `webhook_delivery` | `next_retry_at` | DATETIME(6) | 否 | CURRENT_TIMESTAMP(6) | 下次重试时间 |
-| `webhook_delivery` | `response_status` | INT | 是 | NULL | 响应 HTTP 状态码 |
-| `webhook_delivery` | `response_excerpt` | VARCHAR(1000) | 是 | NULL | 响应摘录 |
-| `webhook_delivery` | `last_error` | VARCHAR(1000) | 是 | NULL | 最近错误信息 |
-| `webhook_delivery` | `delivered_at` | DATETIME(6) | 是 | NULL | 投递成功时间 |
 | `webhook_delivery` | *索引 / 外键* | — | — | — | 索引 `pk_webhook_delivery(id)`；唯一索引 `uq_webhook_delivery_env_event_platform(event_id, platform) WHERE channel_id IS NULL`、`uq_webhook_delivery_channel_event_platform(event_id, platform, channel_id) WHERE channel_id IS NOT NULL`；`ix_webhook_delivery_pending(status, next_retry_at, id)`、`ix_webhook_delivery_channel_id(channel_id)`；外键 `channel_id → push_channel.id`（`ON DELETE CASCADE`） |
 | `file_object` | `id` | VARCHAR(36) | 否 | 无 | 主键，UUID 字符串（`uuid7_string`） |
 | `file_object` | `original_name` | VARCHAR(255) | 否 | 无 | 原始文件名 |
@@ -455,10 +432,9 @@ erDiagram
 | `excel_import_job` | `result` | JSON | 是 | NULL | 导入结果统计 |
 | `excel_import_job` | `error_code` | VARCHAR(64) | 是 | NULL | 错误码 |
 | `excel_import_job` | `error_message` | VARCHAR(1000) | 是 | NULL | 错误信息 |
-| `excel_import_job` | `created_by` | BIGINT UNSIGNED | 是 | NULL | 创建人 |
 | `excel_import_job` | `started_at` | DATETIME(6) | 是 | NULL | 开始执行时间 |
 | `excel_import_job` | `finished_at` | DATETIME(6) | 是 | NULL | 结束时间 |
-| `excel_import_job` | *索引 / 外键* | — | — | — | 索引 `pk_excel_import_job(id)`、`ix_excel_import_job_type_status(import_type, status, id)`；外键 `created_by → app_user.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `excel_import_job` | *索引 / 外键* | — | — | — | 索引 `pk_excel_import_job(id)`、`ix_excel_import_job_type_status(import_type, status, id)`；外键 `project_id → project.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `excel_export_job` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `excel_export_job` | `export_type` | VARCHAR(32) | 否 | 无 | 导出类型标识 |
 | `excel_export_job` | `status` | ENUM('PENDING','RUNNING','SUCCEEDED','FAILED') | 否 | `'PENDING'` | 任务状态 |
@@ -489,7 +465,7 @@ erDiagram
 | `share_link` | `columns` | JSON | 是 | NULL | 展示列键名数组；NULL 表示全部默认列 |
 | `share_link` | `expires_at` | DATETIME(6) | 是 | NULL | 失效时间；NULL 表示永久有效 |
 | `share_link` | `created_by` | BIGINT UNSIGNED | 是 | NULL | 创建人 |
-| `share_link` | *索引 / 外键* | — | — | — | 索引 `pk_share_link(id)`；唯一 `uq_share_link_token(token)`；`ix_share_link_expires_at(expires_at)`、`ix_share_link_share_type(share_type)`；外键 `created_by → app_user.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `share_link` | *索引 / 外键* | — | — | — | 索引 `pk_share_link(id)`；唯一 `uq_share_link_token(token)`；`ix_share_link_expires_at(expires_at)`；外键 `created_by → app_user.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `huaxing_inventory` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `huaxing_inventory` | `first_inbound_date` | DATE | 是 | NULL | 首次入库日期 |
 | `huaxing_inventory` | `warehouse` | VARCHAR(128) | 是 | NULL | 仓库 |
@@ -549,7 +525,7 @@ erDiagram
 | `stock_operation` | `reversal_of_id` | BIGINT UNSIGNED | 是 | NULL | 被冲销单据（自引用） |
 | `stock_operation` | `client_request_id` | VARCHAR(64) | 否 | 无 | 客户端请求 id，唯一，幂等键 |
 | `stock_operation` | `mini_program_user_name_snapshot` | VARCHAR(128) | 是 | NULL | 小程序提交人姓名快照 |
-| `stock_operation` | *索引 / 外键* | — | — | — | 索引 `pk_stock_operation(id)`；唯一 `uq_stock_operation_operation_no(operation_no)`、`uq_stock_operation_client_request_id(client_request_id)`；`ix_stock_operation_occurred_at(occurred_at)`、`ix_stock_operation_occurred_id(occurred_at DESC, id DESC)`、`ix_stock_operation_source_occurred(source_type, occurred_at)`、`ix_stock_operation_type_occurred(operation_type, occurred_at)`、`ix_stock_operation_reversal_of_id(reversal_of_id)`；外键 `reversal_of_id → stock_operation.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `stock_operation` | *索引 / 外键* | — | — | — | 索引 `pk_stock_operation(id)`；唯一 `uq_stock_operation_operation_no(operation_no)`、`uq_stock_operation_client_request_id(client_request_id)`；`ix_stock_operation_occurred_id(occurred_at DESC, id DESC)`、`ix_stock_operation_source_occurred(source_type, occurred_at)`、`ix_stock_operation_type_occurred(operation_type, occurred_at)`、`ix_stock_operation_reversal_of_id(reversal_of_id)`；外键 `reversal_of_id → stock_operation.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `purchase_material` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `purchase_material` | `plan_date` | DATE | 否 | 无 | 计划日期 |
 | `purchase_material` | `material_code` | VARCHAR(64) | 是 | NULL | 物资编码；NULL 即未编码 |
@@ -566,7 +542,7 @@ erDiagram
 | `purchase_material` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_material` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `purchase_material` | `status` | ENUM('NORMAL','DEFERRED','ARCHIVED') | 否 | `'NORMAL'` | 计划状态，接口序列化为 正常 / 暂不申购 / 已归档 |
-| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；`ix_purchase_material_project_status(project_id, status)`；`ix_purchase_material_project_id(project_id)` |
+| `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；`ix_purchase_material_project_status(project_id, status)` |
 
 </TabsContent>
 
@@ -641,7 +617,7 @@ erDiagram
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |
-| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`、`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_project_id(project_id)`、`ix_purchase_request_line_project_status(project_id, status)`；唯一约束 `uq_purchase_request_line_project_source_plan(project_id, source_plan_id)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`） |
+| `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`、`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_project_status(project_id, status)`；唯一约束 `uq_purchase_request_line_project_source_plan(project_id, source_plan_id)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`） |
 | `purchase_request_line_image` | `line_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联申购记录行 |
 | `purchase_request_line_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |
 | `purchase_request_line_image` | `sort_order` | TINYINT UNSIGNED | 否 | 0 | 展示排序 |
@@ -750,7 +726,7 @@ erDiagram
 | `work_task` | `tags` | VARCHAR(500) | 否 | `''` | 标签，英文逗号分隔（如 `'安全,检修'`），空串 = 无标签；写入时去空、去重、按英文逗号规范化，最多 20 个 |
 | `work_task` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `work_task` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `work_task` | *索引 / 外键* | — | — | — | 主键 `pk_work_task(id)`；索引 `ix_work_task_created(created_at DESC, id DESC)` |
+| `work_task` | *索引 / 外键* | — | — | — | 主键 `pk_work_task(id)`；无其它索引 |
 | `work_task_image` | `task_id` | BIGINT UNSIGNED | 否 | 无 | 任务（与 `file_id` 组合主键） |
 | `work_task_image` | `file_id` | VARCHAR(36) | 否 | 无 | 图片对象 |
 | `work_task_image` | `sort_order` | TINYINT UNSIGNED | 否 | `0` | 展示顺序（按上传顺序，每个任务最多 9 张） |
@@ -775,7 +751,7 @@ erDiagram
 | `repair_order` | `fault_description` / `risk_control` | TEXT | 否 / 是 | 无 / NULL | 故障描述（必填）/ 风险源及控制措施 |
 | `repair_order` | `status` | ENUM('PENDING','PROCESSING','PENDING_ACCEPTANCE','CLOSED','CANCELLED') | 否 | 无 | 待接单 / 维修中 / 待验收 / 已关闭 / 已取消；接口输出中文值 |
 | `repair_order` | `maintenance_department` / `maintenance_workshop` | VARCHAR(128) | 是 | NULL | 检修部门（接单时默认接单人所属组织名称）/ 检修车间 |
-| `repair_order` | `maintenance_leader_id` / `maintenance_leader_name` | BIGINT UNSIGNED / VARCHAR(128) | 是 | NULL | 检修负责人用户（删除用户时置空）/ 姓名快照 |
+| `repair_order` | `maintenance_leader_name` | VARCHAR(128) | 是 | NULL | 检修负责人姓名快照 |
 | `repair_order` | `maintenance_leader_phone` / `accepted_at` | VARCHAR(32) / TIMESTAMP | 是 | NULL | 检修负责人电话 / 接修时间（接单动作写入） |
 | `repair_order` | `maintenance_participants` / `workshop_support` | VARCHAR(500) | 是 | NULL | 参与维修人员 / 车间配合人员（文本） |
 | `repair_order` | `fault_phenomenon` / `fault_cause` / `handling_method` | TEXT | 是 | NULL | 故障现象 / 故障原因 / 处理办法（完成检修时必填） |
@@ -783,10 +759,10 @@ erDiagram
 | `repair_order` | `personnel_evacuated` / `materials_checked` / `temporary_facilities_removed` / `site_cleaned` / `trial_run` / `delivered` | BOOLEAN | 否 | `FALSE` | 六项安全确认（人员撤离 / 材料清点 / 临时设施拆除 / 清理现场 / 试车 / 交付使用） |
 | `repair_order` | `leader_signature` / `finished_at` | VARCHAR(128) / TIMESTAMP | 是 | NULL | 检修负责人签字 / 检修完成时间（完成时默认当前） |
 | `repair_order` | `acceptance_result` / `service_quality` | VARCHAR(128) / VARCHAR(64) | 是 | NULL | 验收结果（验收时必填）/ 服务质量 |
-| `repair_order` | `acceptor_id` / `acceptor_signature` / `verified_at` | BIGINT UNSIGNED / VARCHAR(128) / TIMESTAMP | 是 | NULL | 验收人用户（删除用户时置空）/ 验收人签字 / 验收时间 |
+| `repair_order` | `acceptor_signature` / `verified_at` | VARCHAR(128) / TIMESTAMP | 是 | NULL | 验收人签字 / 验收时间 |
 | `repair_order` | `cancel_reason` / `cancelled_at` | VARCHAR(255) / TIMESTAMP | 是 | NULL | 撤销原因（撤销时必填）/ 撤销时间 |
 | `repair_order` | `created_at` / `updated_at` / `version` | TIMESTAMP / INT | 否 | `now()` / `1` | 审计列与乐观锁版本 |
-| `repair_order` | *索引 / 外键* | — | — | — | 主键 `pk_repair_order(id)`；唯一 `uq_repair_order_order_no(order_no)`；索引 `ix_repair_order_status_reported(status, reported_at)`、`ix_repair_order_reported_at(reported_at DESC, id DESC)`、`ix_repair_order_organization_id(organization_id)`、`ix_repair_order_reporter_id(reporter_id)`；外键 `organization_id → organization.id`（RESTRICT）、`reporter_id / maintenance_leader_id / acceptor_id → app_user.id ON DELETE SET NULL` |
+| `repair_order` | *索引 / 外键* | — | — | — | 主键 `pk_repair_order(id)`；唯一 `uq_repair_order_order_no(order_no)`；索引 `ix_repair_order_status_reported(status, reported_at)`、`ix_repair_order_reported_at(reported_at DESC, id DESC)`、`ix_repair_order_organization_id(organization_id)`、`ix_repair_order_reporter_id(reporter_id)`；外键 `organization_id → organization.id`（RESTRICT）、`reporter_id → app_user.id ON DELETE SET NULL` |
 | `repair_report_image` | `repair_id` / `file_id` | BIGINT UNSIGNED / VARCHAR(36) | 否 | 无 | 任务单（组合主键）/ 图片对象 |
 | `repair_report_image` | `sort_order` | SMALLINT | 否 | `0` | 展示顺序（每条任务单最多 9 张） |
 | `repair_report_image` | *索引 / 外键* | — | — | — | 主键 `pk_repair_report_image(repair_id, file_id)`；`ix_repair_report_image_file_id(file_id)`（附件引用反查）；外键 `repair_id → repair_order.id ON DELETE CASCADE`、`file_id → file_object.id`（RESTRICT） |
@@ -851,8 +827,8 @@ flowchart TD
     B0["入库 / 出库 / 小程序隐患：携带 client_request_id"] --> B{"库里已有同键单据？"}
     B -- "是" --> C["返回原单据，不重复改库存"]
     B -- "否" --> D["落新单据"]
-    E["修改 / 删除：携带版本号"] --> F{"版本一致？"}
-    F -- "否" --> G["版本冲突，提示刷新后重试"]
+    E["修改 / 删除：携带版本号"] --> F{"条件更新 / 删除：version 一致？"}
+    F -- "否（0 行）" --> G["回查当前版本，409 VERSION_CONFLICT，提示刷新后重试"]
     F -- "是" --> H["写入并递增版本"]
 ```
 
@@ -905,7 +881,7 @@ flowchart LR
 
 | 约定 | 说明 |
 | --- | --- |
-| JSON 列 | `system_setting.setting_value`、`webhook_delivery.payload`、`excel_import_job.result`、`excel_export_job.params` / `result`、`share_link.item_ids` / `columns`、`business_event_log.before_data` / `after_data`、`push_channel.events` 为 PostgreSQL `JSON` 类型，不建额外索引 |
+| JSON 列 | `system_setting.setting_value`、`webhook_delivery.payload`、`excel_import_job.result`、`excel_export_job.params` / `result`、`share_link.item_ids` / `columns`、`push_channel.events` 为 PostgreSQL `JSON` 类型，不建额外索引 |
 | 默认值差异 | `memo.content` 在 `init.sql` 无 `DEFAULT`，由 `service/memo` 插入时显式写入；`file_object.mime_type` 同样由 `service/file` 上传时显式写 `image/png`（Go 测试不校验默认值） |
 | DDL 导入与变更 | `init.sql` 不创建数据库与账号、不由业务容器自动执行，需部署方手工导入（`psql -f`）；脚本按依赖顺序建表，无需关闭外键检查；当前不存在增量迁移脚本、`updated_by` 列与数据库分区/视图，业务表也没有软删除列（唯一例外是 `file_object.deleted_at`：附件的软删标记，保留 7 个完整自然日、到期后的第一个凌晨 2 点复查引用后才物理清除），表结构变更必须同时改 `init.sql` 与 Go 表结构体（`server/internal/model`） |
 

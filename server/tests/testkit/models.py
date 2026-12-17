@@ -95,19 +95,6 @@ class User(AuditColumns, Base):
     last_used_at: Mapped[datetime | None]
 
 
-class BusinessEventLog(Base):
-    __tablename__ = "business_event_log"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    business_type: Mapped[str] = mapped_column(String(64))
-    business_id: Mapped[int] = mapped_column(BigInteger)
-    action: Mapped[str] = mapped_column(String(64))
-    occurred_at: Mapped[datetime] = mapped_column(server_default=NOW)
-    remark: Mapped[str | None] = mapped_column(String(1000))
-    before_data: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-    after_data: Mapped[dict[str, Any] | None] = mapped_column(JSON)
-
-
 class SystemSetting(Base):
     __tablename__ = "system_setting"
 
@@ -123,8 +110,6 @@ class DomainEvent(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     event_id: Mapped[str] = mapped_column(String(36))
     event_type: Mapped[str] = mapped_column(String(64))
-    aggregate_type: Mapped[str] = mapped_column(String(64), server_default="")
-    aggregate_id: Mapped[int | None] = mapped_column(BigInteger)
     project_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("project.id"))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
     status: Mapped[DomainEventStatus] = mapped_column(
@@ -133,7 +118,6 @@ class DomainEvent(Base):
     attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
     next_retry_at: Mapped[datetime] = mapped_column(server_default=NOW)
     last_error: Mapped[str | None] = mapped_column(String(1000))
-    occurred_at: Mapped[datetime] = mapped_column(server_default=NOW)
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
@@ -167,15 +151,11 @@ class WebhookDelivery(Base):
     )
     attempts: Mapped[int] = mapped_column(SmallInteger, server_default="0")
     next_retry_at: Mapped[datetime] = mapped_column(server_default=NOW)
-    response_status: Mapped[int | None]
-    response_excerpt: Mapped[str | None] = mapped_column(String(1000))
-    last_error: Mapped[str | None] = mapped_column(String(1000))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
-    delivered_at: Mapped[datetime | None]
 
 
-class FileObject(AuditColumns, Base):
+class FileObject(Base):
     __tablename__ = "file_object"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True)
@@ -188,6 +168,8 @@ class FileObject(AuditColumns, Base):
     source_sha256: Mapped[str | None] = mapped_column(String(64))
     source_probes: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     deleted_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
 class ExcelImportJob(ProjectScoped, Base):
@@ -203,7 +185,6 @@ class ExcelImportJob(ProjectScoped, Base):
     result: Mapped[dict[str, Any] | None] = mapped_column(JSON)
     error_code: Mapped[str | None] = mapped_column(String(64))
     error_message: Mapped[str | None] = mapped_column(String(1000))
-    created_by: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("app_user.id"))
     created_at: Mapped[datetime] = mapped_column(server_default=NOW)
     started_at: Mapped[datetime | None]
     finished_at: Mapped[datetime | None]

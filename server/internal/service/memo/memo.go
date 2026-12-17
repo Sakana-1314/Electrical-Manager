@@ -67,10 +67,18 @@ func Update(s *db.Session, memoID, userID int64, data schema.MemoUpdate) (*model
 	if data.Content != nil {
 		m.Content = *data.Content
 	}
+	prevVersion := m.Version
 	m.Version++
 	m.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE memo SET title = ?, content = ?, version = ?, updated_at = ? WHERE id = ?", m.Title, m.Content, m.Version, m.UpdatedAt, m.ID)
-	return m, err
+	res, err := s.Exec("UPDATE memo SET title = ?, content = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		m.Title, m.Content, m.Version, m.UpdatedAt, m.ID, prevVersion)
+	if err != nil {
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM memo WHERE id = ?", m.ID); err != nil {
+		return nil, err
+	}
+	return m, nil
 }
 
 func Delete(s *db.Session, memoID, userID int64) error {

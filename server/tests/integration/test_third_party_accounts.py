@@ -80,6 +80,14 @@ async def test_admin_binds_lists_transfers_and_unbinds_third_party_account(
     assert transferred.status_code == 200, transferred.text
     assert transferred.json()["user_id"] == second["id"]
 
+    stale = await client.patch(
+        f"/api/v1/system/third-party-accounts/{account['id']}",
+        headers=admin,
+        json={"display_name": "过期修改", "version": account["version"]},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
     # 解绑
     deleted = await client.delete(
         f"/api/v1/system/third-party-accounts/{account['id']}", headers=admin

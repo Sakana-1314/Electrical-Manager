@@ -22,7 +22,6 @@ from tests.conftest import (
 )
 from tests.testkit.constants import SHANGHAI
 from tests.testkit.models import (
-    BusinessEventLog,
     HuaXingInventory,
     PurchaseMaterial,
     PurchaseRequest,
@@ -2373,71 +2372,40 @@ async def test_missing_excel_template_returns_readable_400(
 
 
 @pytest.mark.asyncio
-async def test_image_change_is_logged_when_plan_images_change(client: AsyncClient) -> None:
-    """图片集合发生变化时落业务事件日志：事后能查到「这张图是哪次操作摘掉的」。
-
-    图片从计划上被摘掉不会留下别的痕迹（磁盘文件与附件池都还在，只是不再被引用），
-    所以变更必须自己留痕。
-    """
+async def test_purchase_record_rejects_stale_header_version(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
-    file_id = await upload_png(client, headers, "audit.png", "purple")
     plan = await create_purchase_plan(
-        client, headers, "审计用计划", code="DQ-AUDIT-001", image_ids=[file_id]
+        client, headers, "记录版本冲突", code="DQ-STALE-HDR"
     )
+    record = await move_to_record(client, headers, int(plan["id"]), "ZS-STALE-HDR")
 
-    def payload(version: int, **extra: object) -> dict[str, object]:
+    def payload(version: int) -> dict[str, object]:
         return {
             "version": version,
-            "material_code": plan["material_code"],
-            "name": plan["name"],
-            "model_spec": plan["model_spec"],
-            "unit_name": plan["unit_name"],
-            "actual_demand_person": plan["actual_demand_person"],
-            "purchase_responsible": plan["purchase_responsible"],
-            "planned_qty": plan["planned_qty"],
-            "usage": plan["usage"],
-            "subitem_no": plan["subitem_no"],
-            "remark": plan["remark"],
-            **extra,
+            "plan_date": record["plan_date"],
+            "material_code": record["material_code"],
+            "material_name": record["material_name"],
+            "model_spec": record["model_spec"],
+            "unit_name": record["unit_name"],
+            "actual_demand_person": record["actual_demand_person"],
+            "purchase_responsible": record["purchase_responsible"],
+            "purchase_qty": record["purchase_qty"],
+            "usage": record["usage"],
+            "status": record["status"],
         }
 
-    # 只改字段、不带 image_ids：图片没变，不产生事件。
-    untouched = await client.patch(
-        f"/api/v1/procurement/plans/{plan['id']}",
+    updated = await client.patch(
+        f"/api/v1/procurement/records/{record['line_id']}",
         headers=headers,
-        json=payload(int(plan["version"]), remark="只改备注"),
+        json=payload(int(record["version"])),
     )
-    assert untouched.status_code == 200, untouched.text
-    assert [image["id"] for image in untouched.json()["images"]] == [file_id]
-    async with project_session() as session:
-        assert (
-            await session.scalar(
-                select(BusinessEventLog).where(BusinessEventLog.action == "IMAGES_CHANGED")
-            )
-        ) is None
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["version"] == int(record["version"]) + 1
 
-    # 显式清空：写一条 IMAGES_CHANGED，前后 file_id 都在里面。
-    cleared = await client.patch(
-        f"/api/v1/procurement/plans/{plan['id']}",
+    stale = await client.patch(
+        f"/api/v1/procurement/records/{record['line_id']}",
         headers=headers,
-        json=payload(int(untouched.json()["version"]), image_ids=[]),
+        json=payload(int(record["version"])),
     )
-    assert cleared.status_code == 200, cleared.text
-    assert cleared.json()["images"] == []
-
-    async with project_session() as session:
-        event = await session.scalar(
-            select(BusinessEventLog)
-            .where(
-                BusinessEventLog.action == "IMAGES_CHANGED",
-                BusinessEventLog.business_id == int(plan["id"]),
-            )
-            .order_by(BusinessEventLog.id.desc())
-        )
-    assert event is not None
-    assert event.business_type == "PURCHASE_PLAN"
-    assert event.before_data == {"image_ids": [file_id]}
-    assert event.after_data is not None
-    assert event.after_data["image_ids"] == []
-    assert event.after_data["removed"] == [file_id]
-    assert plan["name"] in (event.remark or "")
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"

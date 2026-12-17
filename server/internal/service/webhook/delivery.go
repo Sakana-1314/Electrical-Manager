@@ -272,7 +272,7 @@ func claimDelivery(ctx context.Context) (*claimedDelivery, error) {
 }
 
 // finishDelivery 对应 _finish_delivery：成功记 SUCCEEDED；失败按退避表重排或记 FAILED。
-func finishDelivery(ctx context.Context, c *claimedDelivery, status *int64, excerpt *string, sendErr error) error {
+func finishDelivery(ctx context.Context, c *claimedDelivery, sendErr error) error {
 	s := db.NewSession(ctx)
 	defer s.Close()
 	var exists int
@@ -282,18 +282,15 @@ func finishDelivery(ctx context.Context, c *claimedDelivery, status *int64, exce
 	}
 	now := common.UTCNow()
 	if sendErr == nil {
-		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, response_status = ?, response_excerpt = ?, status = ?, delivered_at = ?, last_error = NULL WHERE id = ?",
-			now, status, excerpt, domain.DeliverySucceeded, now, c.deliveryID)
+		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ? WHERE id = ?",
+			now, domain.DeliverySucceeded, c.deliveryID)
+	} else if c.attempts >= maxAttempts {
+		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ? WHERE id = ?",
+			now, domain.DeliveryFailed, c.deliveryID)
 	} else {
-		lastError := common.TruncateRunes(sendErr.Error(), 1000)
-		if c.attempts >= maxAttempts {
-			_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, response_status = ?, response_excerpt = ?, last_error = ?, status = ? WHERE id = ?",
-				now, status, excerpt, lastError, domain.DeliveryFailed, c.deliveryID)
-		} else {
-			next := now.Add(time.Duration(retryMinutes[c.attempts-1]) * time.Minute)
-			_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, response_status = ?, response_excerpt = ?, last_error = ?, status = ?, next_retry_at = ? WHERE id = ?",
-				now, status, excerpt, lastError, domain.DeliveryPending, next, c.deliveryID)
-		}
+		next := now.Add(time.Duration(retryMinutes[c.attempts-1]) * time.Minute)
+		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ?, next_retry_at = ? WHERE id = ?",
+			now, domain.DeliveryPending, next, c.deliveryID)
 	}
 	if err != nil {
 		return err
@@ -307,14 +304,13 @@ func DeliverPendingOnce(ctx context.Context) (bool, error) {
 	if err != nil || claimed == nil {
 		return false, err
 	}
-	status, excerpt, sendErr := send(claimed.platform, claimed.webhookURL, claimed.secret, claimed.payload)
+	_, _, sendErr := send(claimed.platform, claimed.webhookURL, claimed.secret, claimed.payload)
 	if sendErr != nil {
 		slog.Warn(fmt.Sprintf("webhook delivery failed delivery_id=%d platform=%s attempts=%d error_type=%s",
 			claimed.deliveryID, claimed.platform, claimed.attempts, errorTypeName(sendErr)))
-		return true, finishDelivery(ctx, claimed, nil, nil, sendErr)
+		return true, finishDelivery(ctx, claimed, sendErr)
 	}
-	st := int64(status)
-	return true, finishDelivery(ctx, claimed, &st, &excerpt, nil)
+	return true, finishDelivery(ctx, claimed, nil)
 }
 
 func errorTypeName(err error) string {

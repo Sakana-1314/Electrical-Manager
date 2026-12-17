@@ -22,8 +22,8 @@ const (
 )
 
 // Publish 在业务事务内写一条领域事件。
-// eventType 取 domain.Event*；aggregateType / aggregateID 标识来源业务对象；data 为事件载荷。
-func Publish(s *db.Session, eventType, aggregateType string, aggregateID int64, data map[string]any) error {
+// eventType 取 domain.Event*；data 为事件载荷。
+func Publish(s *db.Session, eventType string, data map[string]any) error {
 	payload, err := jtype.ToJSON(data)
 	if err != nil {
 		return err
@@ -34,8 +34,8 @@ func Publish(s *db.Session, eventType, aggregateType string, aggregateID int64, 
 	}
 	now := common.UTCNow()
 	_, err = s.Insert(
-		"INSERT INTO domain_event (event_id, event_type, aggregate_type, aggregate_id, project_id, payload, status, attempts, next_retry_at, occurred_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		security.UUID4(), eventType, aggregateType, aggregateID, projectID, payload, StatusPending, 0, now, now, now, now,
+		"INSERT INTO domain_event (event_id, event_type, project_id, payload, status, attempts, next_retry_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		security.UUID4(), eventType, projectID, payload, StatusPending, 0, now, now, now,
 	)
 	return err
 }

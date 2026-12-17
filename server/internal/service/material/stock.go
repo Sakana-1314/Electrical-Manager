@@ -3,6 +3,8 @@
 package material
 
 import (
+	"database/sql"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
@@ -181,11 +183,22 @@ func DeleteStock(s *db.Session, item *Stock, version *int64) error {
 		"DELETE FROM stock_material_image WHERE material_id = ?",
 		"DELETE FROM stock_balance WHERE stock_material_id = ?",
 		"DELETE FROM stock_replenishment_policy WHERE stock_material_id = ?",
-		"DELETE FROM stock_material WHERE id = ?",
 	} {
 		if _, err := s.Exec(q, item.ID); err != nil {
 			return err
 		}
+	}
+	var res sql.Result
+	if version != nil {
+		res, err = s.Exec("DELETE FROM stock_material WHERE id = ? AND version = ?", item.ID, *version)
+	} else {
+		res, err = s.Exec("DELETE FROM stock_material WHERE id = ?", item.ID)
+	}
+	if err != nil {
+		return err
+	}
+	if version != nil {
+		return common.RequireVersionWrite(s, res, *version, "SELECT version FROM stock_material WHERE id = ?", item.ID)
 	}
 	return nil
 }
@@ -248,19 +261,18 @@ func UpdateStock(s *db.Session, item *Stock, data schema.StockMaterialUpdate) (*
 	item.UnitName = data.UnitName
 	item.Remark = data.Remark
 	item.IdentityHash = common.IdentityHash(data.Name, data.ModelSpec, data.UnitName)
-	if data.ImageIDs != nil {
-		if err := common.LogImageChange(s, "STOCK_MATERIAL", item.ID, ImageIDs(item.Images), *data.ImageIDs, "二级库物资 "+item.Name); err != nil {
-			return nil, err
-		}
-	}
+	prevVersion := item.Version
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	_, err := s.Exec("UPDATE stock_material SET name = ?, name_id = ?, alias = ?, model_spec = ?, unit_name = ?, remark = ?, identity_hash = ?, version = ?, updated_at = ? WHERE id = ?",
-		item.Name, item.NameID, item.Alias, item.ModelSpec, item.UnitName, item.Remark, item.IdentityHash, item.Version, item.UpdatedAt, item.ID)
+	res, err := s.Exec("UPDATE stock_material SET name = ?, name_id = ?, alias = ?, model_spec = ?, unit_name = ?, remark = ?, identity_hash = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		item.Name, item.NameID, item.Alias, item.ModelSpec, item.UnitName, item.Remark, item.IdentityHash, item.Version, item.UpdatedAt, item.ID, prevVersion)
 	if err != nil {
 		if db.IsIntegrity(err) {
 			return nil, duplicateMaterial()
 		}
+		return nil, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM stock_material WHERE id = ?", item.ID); err != nil {
 		return nil, err
 	}
 	if data.ImageIDs != nil {

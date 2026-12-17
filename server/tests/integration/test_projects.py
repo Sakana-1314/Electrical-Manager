@@ -79,12 +79,27 @@ async def test_project_crud_and_guards(client: AsyncClient) -> None:
     assert updated.json()["name"] == "三期项目（改名）"
     assert updated.json()["enabled"] is False
 
+    stale_patch = await client.patch(
+        f"/api/v1/projects/{project['id']}",
+        headers=admin,
+        json={"name": "过期版本", "version": project["version"]},
+    )
+    assert stale_patch.status_code == 409, stale_patch.text
+    assert stale_patch.json()["code"] == "VERSION_CONFLICT"
+
     # 停用的项目不能再作为当前项目使用。
     disabled_use = await client.get(
         "/api/v1/procurement/plans", headers=_headers(admin, project["id"])
     )
     assert disabled_use.status_code == 400, disabled_use.text
     assert disabled_use.json()["code"] == "PROJECT_DISABLED"
+
+    stale_delete = await client.delete(
+        f"/api/v1/projects/{project['id']}",
+        headers={**admin, "If-Match": str(project["version"])},
+    )
+    assert stale_delete.status_code == 409, stale_delete.text
+    assert stale_delete.json()["code"] == "VERSION_CONFLICT"
 
     removed = await client.delete(
         f"/api/v1/projects/{project['id']}",

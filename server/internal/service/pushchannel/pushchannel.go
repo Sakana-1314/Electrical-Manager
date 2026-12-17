@@ -105,15 +105,20 @@ func Update(s *db.Session, id int64, data schema.PushChannelUpdate) (schema.Push
 		}
 		row.Events = eventsJSON(events)
 	}
+	prevVersion := row.Version
 	row.Version++
 	row.UpdatedAt = common.UTCNow()
-	if _, err := s.Exec(
-		"UPDATE push_channel SET name = ?, platform = ?, webhook_url_enc = ?, secret_enc = ?, enabled = ?, events = ?, version = ?, updated_at = ? WHERE id = ?",
-		row.Name, row.Platform, row.WebhookURLEnc, row.SecretEnc, row.Enabled, row.Events, row.Version, row.UpdatedAt, row.ID,
-	); err != nil {
+	res, err := s.Exec(
+		"UPDATE push_channel SET name = ?, platform = ?, webhook_url_enc = ?, secret_enc = ?, enabled = ?, events = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		row.Name, row.Platform, row.WebhookURLEnc, row.SecretEnc, row.Enabled, row.Events, row.Version, row.UpdatedAt, row.ID, prevVersion,
+	)
+	if err != nil {
 		if db.IsDuplicate(err) {
 			return schema.PushChannelRead{}, apperr.New("DUPLICATE_PUSH_CHANNEL", "渠道名称已存在").WithStatus(409)
 		}
+		return schema.PushChannelRead{}, err
+	}
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM push_channel WHERE id = ?", row.ID); err != nil {
 		return schema.PushChannelRead{}, err
 	}
 	return Read(row), nil

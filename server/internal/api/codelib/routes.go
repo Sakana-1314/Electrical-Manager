@@ -128,8 +128,7 @@ func importCodes(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	user := auth.User(c)
-	job, err := importjob.Submit(c.DB, fh, cfg.jobType, cfg.maxBytes, cfg.processor, &user.ID)
+	job, err := importjob.Submit(c.DB, fh, cfg.jobType, cfg.maxBytes, cfg.processor)
 	if err != nil {
 		return err
 	}

@@ -138,7 +138,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_organization_default
   ON organization (is_default) WHERE is_default;
 
 -- 统一用户：不再区分管理端 / 小程序端来源。任何账号都可以用用户名密码 / 接口令牌 / 微信扫码登录网页，
--- 绑定微信 openid 后也可以用小程序；小程序只有一个（一个 app_id），openid 直接落在本表且非空时唯一。
+-- 绑定微信账号（third_party_account）后也可以用小程序；一个用户可绑定多个小程序账号。
 -- 未设置密码 / 接口令牌的账号对应列为空串，唯一性只约束非空值（部分唯一索引）。
 -- 权限不再走角色表：permissions 是 BIGINT 位图，每一位对应一个权限点（见 server/internal/domain/permissions.go），
 -- 两端共用；功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。
@@ -172,9 +172,8 @@ CREATE TABLE IF NOT EXISTS third_party_account (
   id BIGSERIAL NOT NULL,
   user_id BIGINT NOT NULL,
   provider VARCHAR(32) NOT NULL,
-  app_id VARCHAR(64) NOT NULL DEFAULT '',
+  app_id VARCHAR(64) NOT NULL,
   openid VARCHAR(128) NOT NULL,
-  unionid VARCHAR(128) NULL,
   display_name VARCHAR(128) NOT NULL DEFAULT '',
   last_used_at TIMESTAMP WITHOUT TIME ZONE NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
@@ -187,23 +186,6 @@ CREATE TABLE IF NOT EXISTS third_party_account (
 );
 
 CREATE INDEX IF NOT EXISTS ix_third_party_account_user_id ON third_party_account (user_id);
-CREATE INDEX IF NOT EXISTS ix_third_party_account_provider_app_id
-  ON third_party_account (provider, app_id);
-
-CREATE TABLE IF NOT EXISTS business_event_log (
-  id BIGSERIAL NOT NULL,
-  business_type VARCHAR(64) NOT NULL,
-  business_id BIGINT NOT NULL,
-  action VARCHAR(64) NOT NULL,
-  occurred_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  remark VARCHAR(1000) NULL,
-  before_data JSON NULL,
-  after_data JSON NULL,
-  CONSTRAINT pk_business_event_log PRIMARY KEY (id)
-);
-
-CREATE INDEX IF NOT EXISTS ix_business_event_entity
-  ON business_event_log (business_type, business_id, id);
 
 CREATE TABLE IF NOT EXISTS system_setting (
   setting_key VARCHAR(64) NOT NULL,
@@ -239,12 +221,8 @@ CREATE TABLE IF NOT EXISTS webhook_delivery (
   status webhookdeliverystatus NOT NULL DEFAULT 'PENDING',
   attempts SMALLINT NOT NULL DEFAULT 0,
   next_retry_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  response_status INTEGER NULL,
-  response_excerpt VARCHAR(1000) NULL,
-  last_error VARCHAR(1000) NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  delivered_at TIMESTAMP WITHOUT TIME ZONE NULL,
   CONSTRAINT pk_webhook_delivery PRIMARY KEY (id),
   CONSTRAINT fk_webhook_delivery_channel_id_push_channel
     FOREIGN KEY (channel_id) REFERENCES push_channel (id) ON DELETE CASCADE
@@ -265,15 +243,12 @@ CREATE TABLE IF NOT EXISTS domain_event (
   id BIGSERIAL NOT NULL,
   event_id VARCHAR(36) NOT NULL,
   event_type VARCHAR(64) NOT NULL,
-  aggregate_type VARCHAR(64) NOT NULL DEFAULT '',
-  aggregate_id BIGINT NULL,
   project_id BIGINT NULL,
   payload JSON NOT NULL,
   status domaineventstatus NOT NULL DEFAULT 'PENDING',
   attempts SMALLINT NOT NULL DEFAULT 0,
   next_retry_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   last_error VARCHAR(1000) NULL,
-  occurred_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_domain_event PRIMARY KEY (id),
@@ -285,8 +260,6 @@ CREATE TABLE IF NOT EXISTS domain_event (
 
 CREATE INDEX IF NOT EXISTS ix_domain_event_pending
   ON domain_event (status, next_retry_at, id);
-CREATE INDEX IF NOT EXISTS ix_domain_event_type_occurred
-  ON domain_event (event_type, occurred_at DESC, id DESC);
 CREATE INDEX IF NOT EXISTS ix_domain_event_project
   ON domain_event (project_id);
 
@@ -302,7 +275,6 @@ CREATE TABLE IF NOT EXISTS file_object (
   source_probes JSON NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  version INTEGER NOT NULL DEFAULT 1,
   deleted_at TIMESTAMP WITHOUT TIME ZONE NULL,
   CONSTRAINT pk_file_object PRIMARY KEY (id)
 );
@@ -325,9 +297,6 @@ CREATE TABLE IF NOT EXISTS material_code_library (
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_material_code_library_project_id
-  ON material_code_library (project_id);
-
 CREATE TABLE IF NOT EXISTS material_price (
   id BIGSERIAL NOT NULL,
   project_id BIGINT NOT NULL,
@@ -340,8 +309,6 @@ CREATE TABLE IF NOT EXISTS material_price (
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_material_price_project_id ON material_price (project_id);
-
 CREATE TABLE IF NOT EXISTS excel_import_job (
   id BIGSERIAL NOT NULL,
   project_id BIGINT NOT NULL,
@@ -352,14 +319,11 @@ CREATE TABLE IF NOT EXISTS excel_import_job (
   result JSON NULL,
   error_code VARCHAR(64) NULL,
   error_message VARCHAR(1000) NULL,
-  created_by BIGINT NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   started_at TIMESTAMP WITHOUT TIME ZONE NULL,
   finished_at TIMESTAMP WITHOUT TIME ZONE NULL,
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_excel_import_job PRIMARY KEY (id),
-  CONSTRAINT fk_excel_import_job_created_by_user
-    FOREIGN KEY (created_by) REFERENCES app_user (id),
   CONSTRAINT fk_excel_import_job_project_id_project
     FOREIGN KEY (project_id) REFERENCES project (id)
 );
@@ -415,7 +379,6 @@ CREATE TABLE IF NOT EXISTS share_link (
 );
 
 CREATE INDEX IF NOT EXISTS ix_share_link_expires_at ON share_link (expires_at);
-CREATE INDEX IF NOT EXISTS ix_share_link_share_type ON share_link (share_type);
 CREATE INDEX IF NOT EXISTS ix_share_link_project_id ON share_link (project_id);
 
 CREATE TABLE IF NOT EXISTS huaxing_inventory (
@@ -511,7 +474,6 @@ CREATE TABLE IF NOT EXISTS stock_operation (
     FOREIGN KEY (reversal_of_id) REFERENCES stock_operation (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_stock_operation_occurred_at ON stock_operation (occurred_at);
 CREATE INDEX IF NOT EXISTS ix_stock_operation_source_occurred
   ON stock_operation (source_type, occurred_at);
 CREATE INDEX IF NOT EXISTS ix_stock_operation_type_occurred
@@ -520,7 +482,6 @@ CREATE INDEX IF NOT EXISTS ix_stock_operation_reversal_of_id
   ON stock_operation (reversal_of_id);
 -- 操作记录默认排序（发生时间倒序）分页与工作台「今日出入库」计数。
 CREATE INDEX IF NOT EXISTS ix_stock_operation_occurred_id ON stock_operation (occurred_at DESC, id DESC);
--- 操作记录默认排序（发生时间倒序）分页与工作台「今日出入库」计数。
 
 CREATE TABLE IF NOT EXISTS purchase_material (
   id BIGSERIAL NOT NULL,
@@ -550,7 +511,6 @@ CREATE TABLE IF NOT EXISTS purchase_material (
 
 -- 列表与工作台都先按项目再按状态过滤，单列 status 索引在多项目下选择性差。
 CREATE INDEX IF NOT EXISTS ix_purchase_material_project_status ON purchase_material (project_id, status);
-CREATE INDEX IF NOT EXISTS ix_purchase_material_project_id ON purchase_material (project_id);
 
 CREATE TABLE IF NOT EXISTS stock_balance (
   stock_material_id BIGINT NOT NULL,
@@ -694,8 +654,6 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
 );
 
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_trace_no ON purchase_request_line (trace_no);
-CREATE INDEX IF NOT EXISTS ix_purchase_request_line_project_id
-  ON purchase_request_line (project_id);
 -- 工作台「在途申购」计数与按状态筛选。
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_project_status
   ON purchase_request_line (project_id, status);
@@ -957,8 +915,6 @@ CREATE TABLE IF NOT EXISTS work_task_image (
 
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_work_task_image_file_id ON work_task_image (file_id);
--- 工作任务默认按开始时间排序，分页按创建时间倒序兜底。
-CREATE INDEX IF NOT EXISTS ix_work_task_created ON work_task (created_at DESC, id DESC);
 
 -- 检修作业：日常检修记录台账（全局表，字段与车间《日常检修记录台账》模板逐列对应）。
 -- 任务单号 = 报修时间 yyyymmddHHMMSS（服务端生成、唯一）；报修单位是组织架构节点 + 名称快照。
@@ -982,7 +938,6 @@ CREATE TABLE IF NOT EXISTS repair_order (
   status repairstatus NOT NULL,
   maintenance_department VARCHAR(128) NULL,
   maintenance_workshop VARCHAR(128) NULL,
-  maintenance_leader_id BIGINT NULL,
   maintenance_leader_name VARCHAR(128) NULL,
   maintenance_leader_phone VARCHAR(32) NULL,
   accepted_at TIMESTAMP WITHOUT TIME ZONE NULL,
@@ -1003,7 +958,6 @@ CREATE TABLE IF NOT EXISTS repair_order (
   finished_at TIMESTAMP WITHOUT TIME ZONE NULL,
   acceptance_result VARCHAR(128) NULL,
   service_quality VARCHAR(64) NULL,
-  acceptor_id BIGINT NULL,
   acceptor_signature VARCHAR(128) NULL,
   verified_at TIMESTAMP WITHOUT TIME ZONE NULL,
   cancel_reason VARCHAR(255) NULL,
@@ -1016,11 +970,7 @@ CREATE TABLE IF NOT EXISTS repair_order (
   CONSTRAINT fk_repair_order_organization_id_organization
     FOREIGN KEY (organization_id) REFERENCES organization (id),
   CONSTRAINT fk_repair_order_reporter_id_user
-    FOREIGN KEY (reporter_id) REFERENCES app_user (id) ON DELETE SET NULL,
-  CONSTRAINT fk_repair_order_maintenance_leader_id_user
-    FOREIGN KEY (maintenance_leader_id) REFERENCES app_user (id) ON DELETE SET NULL,
-  CONSTRAINT fk_repair_order_acceptor_id_user
-    FOREIGN KEY (acceptor_id) REFERENCES app_user (id) ON DELETE SET NULL
+    FOREIGN KEY (reporter_id) REFERENCES app_user (id) ON DELETE SET NULL
 );
 
 -- 待接单队列按报修时间正序取（最早报修优先）；统计页按报修时间倒序分页。
@@ -1088,9 +1038,6 @@ CREATE TABLE IF NOT EXISTS agent_message (
   CONSTRAINT uq_agent_message_turn UNIQUE (conversation_id, turn_id, role),
   CONSTRAINT uq_agent_message_seq UNIQUE (conversation_id, seq)
 );
-
-CREATE INDEX IF NOT EXISTS ix_agent_message_conversation_seq
-  ON agent_message (conversation_id, seq);
 
 -- 默认项目（未指定项目的申购数据与后台任务归它）。重复导入不改变已有项目的启用状态。
 INSERT INTO project (name, enabled, is_default, remark)
@@ -1340,9 +1287,9 @@ COMMENT ON COLUMN organization."version" IS '乐观锁版本号（每次更新 +
 COMMENT ON COLUMN app_user."organization_id" IS '所属组织（组织架构树节点）';
 COMMENT ON TABLE app_user IS '统一用户（网页端 + 小程序端共用；权限位图直接落 permissions；三方身份见 third_party_account）';
 COMMENT ON COLUMN app_user."id" IS '主键';
-COMMENT ON COLUMN app_user."username" IS '登录名，唯一（小程序来源用户由 openid 派生 `wx_<hash>`）';
-COMMENT ON COLUMN app_user."password_hash" IS 'Argon2id 密码哈希（小程序来源用户为空串，不可密码登录）';
-COMMENT ON COLUMN app_user."api_token_hash" IS '接口令牌 SHA-256，非空值唯一（部分唯一索引，小程序用户为空串），用于认证查找';
+COMMENT ON COLUMN app_user."username" IS '登录名，唯一（小程序注册用户默认 `wx_<hash>`，可登录后修改）';
+COMMENT ON COLUMN app_user."password_hash" IS 'Argon2id 密码哈希（未设置密码为空串）';
+COMMENT ON COLUMN app_user."api_token_hash" IS '接口令牌 SHA-256，非空值唯一（部分唯一索引），用于认证查找';
 COMMENT ON COLUMN app_user."api_token_enc" IS '接口令牌 Fernet 密文，供读取接口解密回显';
 COMMENT ON COLUMN app_user."display_name" IS '显示名称';
 COMMENT ON COLUMN app_user."permissions" IS '权限位图（BIGINT，按位判断）；bit0 系统管理、各功能读写位见 domain.PermissionCatalog';
@@ -1353,19 +1300,10 @@ COMMENT ON COLUMN app_user."version" IS '乐观锁版本号（每次更新 +1）
 COMMENT ON TABLE third_party_account IS '三方账号（一个用户可绑定多个；provider + app_id + openid 唯一）';
 COMMENT ON COLUMN third_party_account."user_id" IS '所属用户，删除用户时级联删除';
 COMMENT ON COLUMN third_party_account."provider" IS '三方平台标识，当前为 wechat_miniprogram';
-COMMENT ON COLUMN third_party_account."app_id" IS '三方应用实例（微信小程序 AppID）；空串表示旧库迁移的未知来源';
+COMMENT ON COLUMN third_party_account."app_id" IS '三方应用实例（微信小程序 AppID）';
 COMMENT ON COLUMN third_party_account."openid" IS '三方平台内用户标识';
 COMMENT ON COLUMN third_party_account."display_name" IS '三方昵称 / 备注，不替代用户真实姓名';
 COMMENT ON COLUMN third_party_account."last_used_at" IS '该账号最近登录时间（不递增 version）';
-COMMENT ON TABLE business_event_log IS '业务事件日志（操作与数据快照）';
-COMMENT ON COLUMN business_event_log."id" IS '主键';
-COMMENT ON COLUMN business_event_log."business_type" IS '业务类型标识';
-COMMENT ON COLUMN business_event_log."business_id" IS '业务主键（弱关联，无外键）';
-COMMENT ON COLUMN business_event_log."action" IS '动作标识';
-COMMENT ON COLUMN business_event_log."occurred_at" IS '事件发生时间';
-COMMENT ON COLUMN business_event_log."remark" IS '备注';
-COMMENT ON COLUMN business_event_log."before_data" IS '变更前数据快照';
-COMMENT ON COLUMN business_event_log."after_data" IS '变更后数据快照';
 COMMENT ON TABLE system_setting IS '系统设置键值表';
 COMMENT ON COLUMN system_setting."setting_key" IS '设置键，主键';
 COMMENT ON COLUMN system_setting."setting_value" IS '设置值（JSON 文档）';
@@ -1385,24 +1323,17 @@ COMMENT ON COLUMN webhook_delivery."payload" IS '投递报文';
 COMMENT ON COLUMN webhook_delivery."status" IS '投递状态';
 COMMENT ON COLUMN webhook_delivery."attempts" IS '已尝试次数';
 COMMENT ON COLUMN webhook_delivery."next_retry_at" IS '下次重试时间';
-COMMENT ON COLUMN webhook_delivery."response_status" IS '响应 HTTP 状态码';
-COMMENT ON COLUMN webhook_delivery."response_excerpt" IS '响应摘录';
-COMMENT ON COLUMN webhook_delivery."last_error" IS '最近错误信息';
 COMMENT ON COLUMN webhook_delivery."created_at" IS '创建时间';
 COMMENT ON COLUMN webhook_delivery."updated_at" IS '更新时间';
-COMMENT ON COLUMN webhook_delivery."delivered_at" IS '投递成功时间';
 COMMENT ON TABLE domain_event IS '领域事件 outbox（业务事务内写入，后台 dispatcher 投递）';
 COMMENT ON COLUMN domain_event."event_id" IS '事件唯一 id（UUID），订阅方按它幂等';
 COMMENT ON COLUMN domain_event."event_type" IS '事件类型（如 purchase.plan.created）';
-COMMENT ON COLUMN domain_event."aggregate_type" IS '聚合类型（如 purchase_material）';
-COMMENT ON COLUMN domain_event."aggregate_id" IS '聚合 id（如 123）';
 COMMENT ON COLUMN domain_event."project_id" IS '申购项目 id；全局业务事件为 NULL';
 COMMENT ON COLUMN domain_event."payload" IS '事件载荷（JSON）';
 COMMENT ON COLUMN domain_event."status" IS '投递状态（PENDING / PROCESSING / DONE / FAILED）';
 COMMENT ON COLUMN domain_event."attempts" IS '已尝试投递次数';
 COMMENT ON COLUMN domain_event."next_retry_at" IS '下次重试时间';
 COMMENT ON COLUMN domain_event."last_error" IS '最近一次投递错误';
-COMMENT ON COLUMN domain_event."occurred_at" IS '业务发生时间';
 
 COMMENT ON TABLE file_object IS '文件对象元数据（图片等）';
 COMMENT ON COLUMN file_object."id" IS '主键，UUID 字符串（`uuid7_string`）';
@@ -1416,7 +1347,6 @@ COMMENT ON COLUMN file_object."source_sha256" IS '原始上传字节（重编码
 COMMENT ON COLUMN file_object."source_probes" IS '中间片段挑战材料 `{"size": 原始字节数, "windows": [{"offset", "length", "sha256"}, …]}`：查重命中时服务端随机取一个窗口返回，客户端对本地同位置字节算出同样的摘要即证明持有相同文件；只留摘要不留原文';
 COMMENT ON COLUMN file_object."created_at" IS '创建时间';
 COMMENT ON COLUMN file_object."updated_at" IS '更新时间';
-COMMENT ON COLUMN file_object."version" IS '乐观锁版本号（每次更新 +1）';
 COMMENT ON COLUMN file_object."deleted_at" IS '软删除时间；非空表示待删除：保留 7 个完整自然日，到期后的第一个凌晨 2 点复查引用仍无引用才物理清除（保留期内可撤销）';
 COMMENT ON TABLE material_code_library IS '物资编码库（编码 / 名称 / 型号对照）';
 COMMENT ON COLUMN material_code_library."id" IS '主键';
@@ -1442,7 +1372,6 @@ COMMENT ON COLUMN excel_import_job."file_path" IS '上传文件落盘路径';
 COMMENT ON COLUMN excel_import_job."result" IS '导入结果统计';
 COMMENT ON COLUMN excel_import_job."error_code" IS '错误码';
 COMMENT ON COLUMN excel_import_job."error_message" IS '错误信息';
-COMMENT ON COLUMN excel_import_job."created_by" IS '创建人';
 COMMENT ON COLUMN excel_import_job."created_at" IS '创建时间';
 COMMENT ON COLUMN excel_import_job."started_at" IS '开始执行时间';
 COMMENT ON COLUMN excel_import_job."finished_at" IS '结束时间';
@@ -1767,7 +1696,6 @@ COMMENT ON COLUMN repair_order."risk_control" IS '风险源及控制措施';
 COMMENT ON COLUMN repair_order."status" IS '任务单状态（DB 存枚举名：PENDING / PROCESSING / PENDING_ACCEPTANCE / CLOSED / CANCELLED）';
 COMMENT ON COLUMN repair_order."maintenance_department" IS '检修部门（接单时默认接单人所属组织名称，可改）';
 COMMENT ON COLUMN repair_order."maintenance_workshop" IS '检修车间';
-COMMENT ON COLUMN repair_order."maintenance_leader_id" IS '检修负责人用户（接单人；删除用户时置空）';
 COMMENT ON COLUMN repair_order."maintenance_leader_name" IS '检修负责人姓名快照（接单时自动写入）';
 COMMENT ON COLUMN repair_order."maintenance_leader_phone" IS '检修负责人电话';
 COMMENT ON COLUMN repair_order."accepted_at" IS '接修时间（接单动作写入）';
@@ -1788,7 +1716,6 @@ COMMENT ON COLUMN repair_order."leader_signature" IS '检修负责人签字（�
 COMMENT ON COLUMN repair_order."finished_at" IS '检修完成时间（完成检修时必填，默认当前）';
 COMMENT ON COLUMN repair_order."acceptance_result" IS '验收结果（报修人验收时必填）';
 COMMENT ON COLUMN repair_order."service_quality" IS '服务质量';
-COMMENT ON COLUMN repair_order."acceptor_id" IS '验收人用户（删除用户时置空）';
 COMMENT ON COLUMN repair_order."acceptor_signature" IS '验收人签字（文本，默认验收人姓名）';
 COMMENT ON COLUMN repair_order."verified_at" IS '验收时间（默认当前）';
 COMMENT ON COLUMN repair_order."cancel_reason" IS '撤销原因（撤销时必填）';

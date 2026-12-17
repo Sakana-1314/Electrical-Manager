@@ -33,6 +33,14 @@ async def test_username_can_change_without_changing_hidden_user_id(client: Async
     assert updated.json()["id"] == user["id"]
     assert updated.json()["username"] == "renamed"
 
+    stale = await client.patch(
+        f"/api/v1/users/{user['id']}",
+        headers=admin,
+        json={"username": "renamed-again", "version": user["version"]},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
     old_login = await client.post(
         "/api/v1/auth/login", json={"username": "temporary", "password": "123456"}
     )
