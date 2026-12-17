@@ -492,8 +492,10 @@ const columns = computed<DataTableColumns<PurchaseMaterial>>(() => {
     },
     ...displayColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
-      .map((item) => ({
+      .map((item): DataTableBaseColumn<PurchaseMaterial> & { mobileLabel: string } => ({
         ...item.column,
+        // 移动端卡片用纯文本标签（列头已改成渲染函数，不能直接取 title）
+        mobileLabel: item.label,
         // 列头改为下拉菜单（默认/升序/降序），不再用 Naive UI 的内置点击循环
         title: () =>
           h(SortableHeader, {
