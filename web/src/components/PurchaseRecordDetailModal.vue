@@ -430,10 +430,14 @@ async function saveEditRecord() {
           v-model:value="activeTab"
           type="line"
           size="small"
-          display-directive="show"
-          class="detail-form-tabs"
+          class="detail-form-tabs equal-height-tabs"
         >
-          <n-tab-pane name="material" tab="物资信息">
+          <n-tab-pane
+            name="material"
+            tab="物资信息"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'material' }"
+          >
             <div class="form-grid">
               <n-form-item label="物料编码">
                 <n-input
@@ -481,7 +485,12 @@ async function saveEditRecord() {
               </n-form-item>
             </div>
           </n-tab-pane>
-          <n-tab-pane name="info" tab="申购信息">
+          <n-tab-pane
+            name="info"
+            tab="申购信息"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'info' }"
+          >
             <div class="form-grid">
               <n-form-item label="需求日期" required>
                 <n-date-picker v-model:value="editPlanDate" type="date" class="full-width" />
@@ -520,7 +529,12 @@ async function saveEditRecord() {
               </n-form-item>
             </div>
           </n-tab-pane>
-          <n-tab-pane name="progress" tab="采购进度">
+          <n-tab-pane
+            name="progress"
+            tab="采购进度"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'progress' }"
+          >
             <div class="form-grid">
               <n-form-item label="合同号">
                 <n-input
@@ -575,7 +589,12 @@ async function saveEditRecord() {
               </n-form-item>
             </div>
           </n-tab-pane>
-          <n-tab-pane name="notes" tab="备注与附件">
+          <n-tab-pane
+            name="notes"
+            tab="备注与附件"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'notes' }"
+          >
             <div class="form-grid">
               <n-form-item label="申购计划备注">
                 <n-input

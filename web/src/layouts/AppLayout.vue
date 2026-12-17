@@ -103,7 +103,12 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
       />
       <!-- 用户菜单固定在侧栏左下角：外观（自动 / 浅色 / 深色）+ 项目切换 + 退出登录 -->
       <div class="sider-user">
-        <UserMenu :collapsed="collapsed" :show-project="!admin" />
+        <UserMenu
+          :collapsed="collapsed"
+          :show-project="!admin"
+          :admin="admin"
+          :on-navigate="closeDrawer"
+        />
       </div>
     </n-layout-sider>
     <n-layout>
@@ -170,7 +175,7 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
     />
     <div class="drawer-user">
       <!-- 抽屉内的下拉浮层挂在 body 上，必须显式高于抽屉（2000），否则会被抽屉与遮罩压住 -->
-      <UserMenu :z-index="2001" :show-project="!admin" />
+      <UserMenu :z-index="2001" :show-project="!admin" :admin="admin" :on-navigate="closeDrawer" />
     </div>
   </n-drawer>
 </template>

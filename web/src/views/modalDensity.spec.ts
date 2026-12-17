@@ -138,6 +138,11 @@ describe('弹窗统一排版接线', () => {
     expect(dialog).toMatch(
       /\.n-card\.n-modal \.n-tab-pane \{[^}]*padding-top: var\(--dialog-tab-content-gap\);/,
     )
+    // 多 Tab 编辑弹窗按最高面板撑开：未激活面板仍参与布局，但不可见、不可交互
+    expect(dialog).toMatch(/\.n-tabs\.equal-height-tabs \{[^}]*display: grid;/)
+    expect(dialog).toMatch(
+      /\.n-tab-pane\.equal-height-tabs__pane--inactive \{[^}]*display: block !important;[^}]*visibility: hidden;[^}]*pointer-events: none;/,
+    )
     expect(dialog).toContain('.n-descriptions-table-content')
     // 表格尺寸已改为全局令牌，弹窗内不再单独覆盖 DataTable 单元格
     expect(styles).toContain('.n-data-table-td')

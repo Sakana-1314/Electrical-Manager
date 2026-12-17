@@ -458,10 +458,14 @@ function remove(row: ManagedUser) {
           v-model:value="detailTab"
           type="line"
           size="small"
-          display-directive="show"
-          class="detail-form-tabs"
+          class="detail-form-tabs equal-height-tabs"
         >
-          <n-tab-pane name="basic" tab="基本信息">
+          <n-tab-pane
+            name="basic"
+            tab="基本信息"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'basic' }"
+          >
             <div class="form-grid">
               <n-form-item label="用户名" required
                 ><n-input v-model:value="form.username" /></n-form-item
@@ -500,10 +504,20 @@ function remove(row: ManagedUser) {
               </div>
             </div>
           </n-tab-pane>
-          <n-tab-pane name="permissions" tab="权限">
+          <n-tab-pane
+            name="permissions"
+            tab="权限"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'permissions' }"
+          >
             <PermissionMatrix v-model="form.permissions" :options="permissionOptions" />
           </n-tab-pane>
-          <n-tab-pane name="security" tab="安全与接入">
+          <n-tab-pane
+            name="security"
+            tab="安全与接入"
+            display-directive="show"
+            :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'security' }"
+          >
             <n-form-item :label="editing ? '重置密码' : '初始密码'" :required="!editing"
               ><n-input
                 v-model:value="form.password"

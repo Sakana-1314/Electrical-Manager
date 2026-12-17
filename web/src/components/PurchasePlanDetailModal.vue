@@ -483,10 +483,14 @@ function openHistoryRecord(record: PurchaseRecord) {
         v-model:value="detailTab"
         type="line"
         size="small"
-        display-directive="show"
-        class="detail-form-tabs"
+        class="detail-form-tabs equal-height-tabs"
       >
-        <n-tab-pane name="material" tab="物资信息">
+        <n-tab-pane
+          name="material"
+          tab="物资信息"
+          display-directive="show"
+          :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'material' }"
+        >
           <div class="form-grid">
             <n-form-item label="物料编码">
               <div class="material-code-field">
@@ -562,7 +566,12 @@ function openHistoryRecord(record: PurchaseRecord) {
             </n-form-item>
           </div>
         </n-tab-pane>
-        <n-tab-pane name="info" tab="申购信息">
+        <n-tab-pane
+          name="info"
+          tab="申购信息"
+          display-directive="show"
+          :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'info' }"
+        >
           <div class="form-grid">
             <n-form-item label="需求日期" required>
               <n-date-picker v-model:value="createPlanDate" type="date" class="full-width" />
@@ -592,7 +601,12 @@ function openHistoryRecord(record: PurchaseRecord) {
             </n-form-item>
           </div>
         </n-tab-pane>
-        <n-tab-pane name="notes" tab="备注与附件">
+        <n-tab-pane
+          name="notes"
+          tab="备注与附件"
+          display-directive="show"
+          :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'notes' }"
+        >
           <n-form-item label="备注">
             <n-input v-model:value="form.remark" type="textarea" maxlength="1000" show-count />
           </n-form-item>

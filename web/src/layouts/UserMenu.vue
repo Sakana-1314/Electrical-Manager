@@ -10,6 +10,7 @@ import { useThemeStore } from '@/stores/theme'
 import { activeBackendIndex, backendCandidates, selectBackend } from '@/api/backend'
 import { buildThemeMenuSubmenu, isThemeModeKey } from '@/layouts/appearanceMenu'
 import { buildTableModeSubmenu, isTableModeKey } from '@/layouts/tableModeMenu'
+import { buildConsoleSwitchMenu, consoleSwitchRouteName } from '@/layouts/consoleSwitchMenu'
 import {
   backendIndexFromMenuKey,
   buildBackendMenuSubmenu,
@@ -35,8 +36,12 @@ const props = withDefaults(
     zIndex?: number
     /** 管理端不展示「项目」切换（项目只属于申购业务）。 */
     showProject?: boolean
+    /** 管理端菜单把入口换成「返回业务系统」，与业务端的「管理控制台」对称。 */
+    admin?: boolean
+    /** 切换系统后收起移动端抽屉。 */
+    onNavigate?: () => void
   }>(),
-  { showProject: true },
+  { showProject: true, admin: false, onNavigate: undefined, zIndex: undefined },
 )
 
 const router = useRouter()
@@ -93,9 +98,7 @@ const userMenuOptions = computed<MenuOption[]>(() => [
       )
     : []),
   ...buildBackendMenuSubmenu(backendCandidates(), activeBackendIndex(), renderIcon),
-  ...(auth.can('system:admin')
-    ? [{ label: '管理控制台', key: 'admin-console', icon: renderIcon(SettingsOutline) }]
-    : []),
+  ...buildConsoleSwitchMenu(props.admin, auth.can('system:admin'), renderIcon),
   { type: 'divider', key: 'account-divider' },
   { label: '用户设置', key: 'account-settings', icon: renderIcon(SettingsOutline) },
   { label: '退出登录', key: 'logout', icon: renderIcon(LogOutOutline) },
@@ -111,8 +114,10 @@ function onUserMenuSelect(key: string) {
     logout()
     return
   }
-  if (key === 'admin-console') {
-    void router.push({ name: 'users' })
+  const consoleRoute = consoleSwitchRouteName(key)
+  if (consoleRoute) {
+    props.onNavigate?.()
+    void router.push({ name: consoleRoute })
     return
   }
   if (isThemeModeKey(key)) {

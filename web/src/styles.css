@@ -583,6 +583,29 @@ a {
 .n-card.n-modal .n-tab-pane {
   padding-top: var(--dialog-tab-content-gap);
 }
+/* 多 Tab 编辑弹窗：所有面板叠在同一网格行，按最高面板撑开高度，切换 Tab 不跳动。
+ * display-directive="show" 会通过 v-show 给未激活面板设 display:none，
+ * 这里强制恢复占位并隐藏可见性：仍参与布局，但不可见、不可聚焦、不可点击。 */
+.n-card.n-modal .n-tabs.equal-height-tabs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.n-card.n-modal .n-tabs.equal-height-tabs > .n-tabs-nav,
+.n-card.n-modal .n-tabs.equal-height-tabs > .n-tab-pane {
+  grid-column: 1;
+  min-width: 0;
+}
+.n-card.n-modal .n-tabs.equal-height-tabs > .n-tabs-nav {
+  grid-row: 1;
+}
+.n-card.n-modal .n-tabs.equal-height-tabs > .n-tab-pane {
+  grid-row: 2;
+}
+.n-card.n-modal .n-tabs.equal-height-tabs > .n-tab-pane.equal-height-tabs__pane--inactive {
+  display: block !important;
+  visibility: hidden;
+  pointer-events: none;
+}
 /* 弹窗内的数据展示（描述列表 / 表格 / 提示 / 折叠面板）与正文同档：
  * 避免 n-descriptions 默认 14px 与表单 13px 并排时字号不一。 */
 .n-card.n-modal .n-descriptions-table-header,
