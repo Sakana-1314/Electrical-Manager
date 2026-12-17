@@ -374,7 +374,7 @@
 | 页脚 | 按钮统一 `--dialog-footer-button-height`（28px）/ `--dialog-footer-button-size`（12px）/ `--dialog-footer-button-padding`，按钮组与左右分组间距 `--dialog-footer-gap`（8px）；≤360px 由令牌压到 26px / 11px。页脚结构统一用全局 `.modal-footer` / `.modal-footer-left` / `.modal-footer-right`，不要逐组件复制 |
 | 内容区滚动 | 桌面用 `--dialog-body-max-height`（`min(70vh, 660px)`）与 `--dialog-scroll-gutter`（12px）；窄屏 / 矮视口由全局断点解除内层上限，只保留内容区一层滚动 |
 | 宽度 | 仍按信息量用 `width: min(标准宽, calc(100vw - 24px/32px))` 取宽度，不强制所有弹窗同宽 |
-| 参考实现 | 用户详情弹窗（`UsersView.vue` 的 `user-edit-modal`）是完整参考：top 标签 + 浮动标签、`size="small" :show-feedback="false"`（控件高度仍由全局 `--control-height` 覆盖）、双列 `.form-grid` + 分节条带化；其余弹窗保持各自的 `label-placement`（top / left 均可），字号、行高、间距、控件高度必须引用同一套令牌 |
+| 参考实现 | 用户详情弹窗（`UsersView.vue`）是完整参考：top 标签 + 浮动标签、`size="small" :show-feedback="false"`（控件高度仍由全局 `--control-height` 覆盖）、双列 `.form-grid` + 弹窗内 tab；其余弹窗保持各自的 `label-placement`（top / left 均可），字号、行高、间距、控件高度必须引用同一套令牌 |
 
 ### 详情弹窗
 
@@ -388,7 +388,7 @@
 | 项 | 要求 |
 | --- | --- |
 | 形态 | `n-modal preset="card"`，宽度与同类弹窗一致；移动端自动获得「移动端弹窗」一节的全局规则，页面不写断点 |
-| 分组 | 字段多时优先按业务域拆成**弹窗内 tab**（申购计划 3 个：物资信息 / 申购信息 / 备注与附件；申购记录 4 个，多一个「采购进度」），用 `n-tabs type="line" size="small"` + `display-directive="show"`（切 tab 不丢输入，表单校验覆盖全部字段）。保存前先定位缺必填项的 tab 并自动切过去，报错不能留在隐藏 tab 里。tab 字号与间距走「弹窗统一排版」一节的 `--dialog-tab-*` 令牌。字段较少的弹窗用 `n-divider` 分节（“单据信息”“物资明细”），标题用业务名词，不用“基本信息 1” |
+| 分组 | 字段多时优先按业务域拆成**弹窗内 tab**（管理端用户详情 3 个：基本信息 / 权限 / 安全与接入；申购计划 3 个：物资信息 / 申购信息 / 备注与附件；申购记录 4 个，多一个「采购进度」），用 `n-tabs type="line" size="small"` + `display-directive="show"`（切 tab 不丢输入，表单校验覆盖全部字段）。保存前先定位缺必填项的 tab 并自动切过去，报错不能留在隐藏 tab 里。tab 字号与间距走「弹窗统一排版」一节的 `--dialog-tab-*` 令牌。字段较少的弹窗用 `n-divider` 分节（“单据信息”“物资明细”），标题用业务名词，不用“基本信息 1” |
 | 行距 | 与所有 `preset="card"` 弹窗同一套行距：标签到控件 `--dialog-label-gap`、表单项之间 `--dialog-field-gap`，空态不预留校验反馈区（报错出现时撑开）。`data-detail-modal` 只用于识别详情弹窗，不再切换密度 |
 | 布局 | 两列用 `form-grid` |
 | 页脚 | 左侧放页级操作（删除、转入申购记录、恢复为计划、反向冲销、在新页面打开）与只读摘要（最后更新时间、状态标签）；右侧放「取消 / 保存修改」，只保留一个主按钮 |

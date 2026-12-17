@@ -99,6 +99,9 @@ const { items, loading, load, filters, query } = usePagedTable<
 })
 const show = ref(false)
 const editing = ref<ManagedUser | null>(null)
+// 详情弹窗按业务域分 3 个 tab：基本信息 / 权限 / 安全与接入。
+type UserDetailTab = 'basic' | 'permissions' | 'security'
+const detailTab = ref<UserDetailTab>('basic')
 // 合并账号：从某一行打开「把其他账号并入该账号」的对话框；目标保留资料，权限位取并集。
 const showMerge = ref(false)
 const mergeSourceId = ref<number | null>(null)
@@ -250,12 +253,26 @@ function open(row?: ManagedUser): void {
           version: 0,
         },
   )
+  // 每次打开都回到第一个 tab：上次停在「安全与接入」不该让这次也先看到它
+  detailTab.value = 'basic'
   show.value = true
   markFormClean()
 }
+/** 缺必填项时返回所在 tab（含提示文案）：保存前先切过去，避免报错藏在别的 tab 里看不见。 */
+function firstIncompleteTab(): { tab: UserDetailTab; message: string } | null {
+  if (!form.username.trim() || !form.display_name.trim()) {
+    return { tab: 'basic', message: '请完整填写用户名和显示名称' }
+  }
+  if (!editing.value && !form.password) {
+    return { tab: 'security', message: '请设置初始密码' }
+  }
+  return null
+}
 async function save() {
-  if (!form.username.trim() || !form.display_name.trim() || (!editing.value && !form.password)) {
-    message.error('请完整填写用户名、显示名称和初始密码')
+  const incomplete = firstIncompleteTab()
+  if (incomplete) {
+    detailTab.value = incomplete.tab
+    message.error(incomplete.message)
     return
   }
   try {
@@ -435,79 +452,90 @@ function remove(row: ManagedUser) {
       @mask-click="requestClose"
       @esc="requestClose"
       ><n-form size="small" :show-feedback="false"
-        ><div class="form-grid">
-          <n-form-item label="用户名" required
-            ><n-input v-model:value="form.username" /></n-form-item
-          ><n-form-item label="显示名称" required
-            ><n-input v-model:value="form.display_name"
-          /></n-form-item>
-        </div>
-        <n-form-item label="所属组织"
-          ><pinyin-tree-select
-            v-model:value="form.organization_id"
-            filterable
-            clearable
-            placeholder="留空时落默认组织"
-            :options="organizationOptions"
-        /></n-form-item>
-        <n-form-item v-if="!editing" label="初始密码" required
-          ><n-input v-model:value="form.password" type="password" show-password-on="click"
-        /></n-form-item>
-        <div v-if="editing" class="login-strip">
-          <div class="login-item login-item--openid">
-            <span class="login-label">三方账号</span>
-            <span class="login-value">
-              {{
-                (editing.third_party_account_count ?? 0) > 0
-                  ? `${editing.third_party_account_count} 个`
-                  : '—'
-              }}
-            </span>
-          </div>
-          <div class="login-item">
-            <span class="login-label">首次登录</span>
-            <span class="login-value">{{ formatShanghaiTime(editing.created_at) }}</span>
-          </div>
-          <div class="login-item">
-            <span class="login-label">最近登录</span>
-            <span class="login-value">{{
-              formatShanghaiTime(editing.last_used_at ?? undefined)
-            }}</span>
-          </div>
-        </div>
-        <div class="form-section">
-          <div class="dialog-section-title">权限</div>
-          <PermissionMatrix v-model="form.permissions" :options="permissionOptions" />
-        </div>
-        <div v-if="editing" class="form-section">
-          <div class="dialog-section-title">安全与接入</div>
-          <n-form-item label="重置密码"
-            ><n-input
-              v-model:value="form.password"
-              type="password"
-              show-password-on="click"
-              placeholder="留空表示不修改" /></n-form-item
-          ><n-form-item label="接口令牌"
-            ><n-input-group>
-              <n-input :value="editing.api_token ?? '（暂无接口令牌）'" readonly />
-              <n-button size="small" :disabled="!editing.api_token" @click="copyApiToken"
-                >复制</n-button
-              ><n-button size="small" @click="regenerateApiToken">重新生成</n-button></n-input-group
-            ></n-form-item
-          ><n-form-item label="MCP 地址"
-            ><n-input-group>
-              <n-input :value="mcpUrl || '（接口令牌回显后可复制 MCP 地址）'" readonly />
-              <n-button
-                size="small"
-                type="primary"
-                secondary
-                :disabled="!mcpUrl"
-                @click="copyMcpUrl"
-                >复制</n-button
-              ></n-input-group
-            ></n-form-item
-          >
-        </div></n-form
+        ><!-- 字段按业务域分 tab：权限矩阵与安全区各占一屏，避免整弹窗纵向堆叠；
+              display-directive="show" 让未激活的 tab 也保持挂载，切回来时输入内容不会丢 -->
+        <n-tabs
+          v-model:value="detailTab"
+          type="line"
+          size="small"
+          display-directive="show"
+          class="detail-form-tabs"
+        >
+          <n-tab-pane name="basic" tab="基本信息">
+            <div class="form-grid">
+              <n-form-item label="用户名" required
+                ><n-input v-model:value="form.username" /></n-form-item
+              ><n-form-item label="显示名称" required
+                ><n-input v-model:value="form.display_name"
+              /></n-form-item>
+            </div>
+            <n-form-item label="所属组织"
+              ><pinyin-tree-select
+                v-model:value="form.organization_id"
+                filterable
+                clearable
+                placeholder="留空时落默认组织"
+                :options="organizationOptions"
+            /></n-form-item>
+            <div v-if="editing" class="login-strip">
+              <div class="login-item login-item--openid">
+                <span class="login-label">三方账号</span>
+                <span class="login-value">
+                  {{
+                    (editing.third_party_account_count ?? 0) > 0
+                      ? `${editing.third_party_account_count} 个`
+                      : '—'
+                  }}
+                </span>
+              </div>
+              <div class="login-item">
+                <span class="login-label">首次登录</span>
+                <span class="login-value">{{ formatShanghaiTime(editing.created_at) }}</span>
+              </div>
+              <div class="login-item">
+                <span class="login-label">最近登录</span>
+                <span class="login-value">{{
+                  formatShanghaiTime(editing.last_used_at ?? undefined)
+                }}</span>
+              </div>
+            </div>
+          </n-tab-pane>
+          <n-tab-pane name="permissions" tab="权限">
+            <PermissionMatrix v-model="form.permissions" :options="permissionOptions" />
+          </n-tab-pane>
+          <n-tab-pane name="security" tab="安全与接入">
+            <n-form-item :label="editing ? '重置密码' : '初始密码'" :required="!editing"
+              ><n-input
+                v-model:value="form.password"
+                type="password"
+                show-password-on="click"
+                :placeholder="editing ? '留空表示不修改' : '输入初始密码'" /></n-form-item
+            ><template v-if="editing"
+              ><n-form-item label="接口令牌"
+                ><n-input-group>
+                  <n-input :value="editing.api_token ?? '（暂无接口令牌）'" readonly />
+                  <n-button size="small" :disabled="!editing.api_token" @click="copyApiToken"
+                    >复制</n-button
+                  ><n-button size="small" @click="regenerateApiToken"
+                    >重新生成</n-button
+                  ></n-input-group
+                ></n-form-item
+              ><n-form-item label="MCP 地址"
+                ><n-input-group>
+                  <n-input :value="mcpUrl || '（接口令牌回显后可复制 MCP 地址）'" readonly />
+                  <n-button
+                    size="small"
+                    type="primary"
+                    secondary
+                    :disabled="!mcpUrl"
+                    @click="copyMcpUrl"
+                    >复制</n-button
+                  ></n-input-group
+                ></n-form-item
+              ></template
+            >
+          </n-tab-pane>
+        </n-tabs></n-form
       ><template #header-extra>
         <n-tag
           v-if="editing"
@@ -663,12 +691,6 @@ function remove(row: ManagedUser) {
 .login-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: var(--dialog-caption-size);
-}
-/* 分区：细分割线 + 小标题，给权限 / 安全区留出呼吸感 */
-.form-section {
-  margin-top: var(--dialog-block-gap);
-  padding-top: var(--dialog-block-gap);
-  border-top: 1px solid var(--color-border-subtle);
 }
 .merge-target {
   display: flex;
