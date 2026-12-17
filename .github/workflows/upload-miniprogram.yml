@@ -50,22 +50,27 @@ jobs:
             echo "缺少 GitHub Secret：WECHAT_MINIPROGRAM_PRIVATE_KEY"
             exit 1
           fi
-          if [ -z "$MINIPROGRAM_APPID_2" ]; then
-            echo "缺少 GitHub Secret：WECHAT_MINIPROGRAM_APPID_2"
-            exit 1
-          fi
-          if [ -z "$MINIPROGRAM_PRIVATE_KEY_2" ]; then
-            echo "缺少 GitHub Secret：WECHAT_MINIPROGRAM_PRIVATE_KEY_2"
-            exit 1
-          fi
           PRIVATE_KEY_PATH="$RUNNER_TEMP/miniprogram-private.key"
-          PRIVATE_KEY_PATH_2="$RUNNER_TEMP/miniprogram-private-2.key"
           printf '%s' "$MINIPROGRAM_PRIVATE_KEY" > "$PRIVATE_KEY_PATH"
-          printf '%s' "$MINIPROGRAM_PRIVATE_KEY_2" > "$PRIVATE_KEY_PATH_2"
           chmod 600 "$PRIVATE_KEY_PATH"
-          chmod 600 "$PRIVATE_KEY_PATH_2"
           echo "MINIPROGRAM_PRIVATE_KEY_PATH=$PRIVATE_KEY_PATH" >> "$GITHUB_ENV"
-          echo "MINIPROGRAM_PRIVATE_KEY_PATH_2=$PRIVATE_KEY_PATH_2" >> "$GITHUB_ENV"
+
+          # 第二个小程序为可选项：两个 Secret 都配置时才追加一次上传。
+          if [ -n "$MINIPROGRAM_APPID_2" ] || [ -n "$MINIPROGRAM_PRIVATE_KEY_2" ]; then
+            if [ -z "$MINIPROGRAM_APPID_2" ]; then
+              echo "缺少 GitHub Secret：WECHAT_MINIPROGRAM_APPID_2"
+              exit 1
+            fi
+            if [ -z "$MINIPROGRAM_PRIVATE_KEY_2" ]; then
+              echo "缺少 GitHub Secret：WECHAT_MINIPROGRAM_PRIVATE_KEY_2"
+              exit 1
+            fi
+            PRIVATE_KEY_PATH_2="$RUNNER_TEMP/miniprogram-private-2.key"
+            printf '%s' "$MINIPROGRAM_PRIVATE_KEY_2" > "$PRIVATE_KEY_PATH_2"
+            chmod 600 "$PRIVATE_KEY_PATH_2"
+            echo "MINIPROGRAM_PRIVATE_KEY_PATH_2=$PRIVATE_KEY_PATH_2" >> "$GITHUB_ENV"
+            echo "MINIPROGRAM_SECOND_CONFIGURED=true" >> "$GITHUB_ENV"
+          fi
 
       - name: 安装依赖
         run: npm ci
@@ -109,6 +114,7 @@ jobs:
         run: npm run upload
 
       - name: 上传第二个微信小程序代码
+        if: env.MINIPROGRAM_SECOND_CONFIGURED == 'true'
         env:
           MINIPROGRAM_APPID: ${{ secrets.WECHAT_MINIPROGRAM_APPID_2 }}
           MINIPROGRAM_PRIVATE_KEY_PATH: ${{ runner.temp }}/miniprogram-private-2.key
@@ -116,4 +122,8 @@ jobs:
 
       - name: 清理上传私钥
         if: always()
-        run: rm -f "$MINIPROGRAM_PRIVATE_KEY_PATH" "$MINIPROGRAM_PRIVATE_KEY_PATH_2"
+        run: |
+          rm -f "$MINIPROGRAM_PRIVATE_KEY_PATH"
+          if [ -n "$MINIPROGRAM_PRIVATE_KEY_PATH_2" ]; then
+            rm -f "$MINIPROGRAM_PRIVATE_KEY_PATH_2"
+          fi
