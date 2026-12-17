@@ -65,6 +65,36 @@ describe('移动端表格卡片', () => {
     expect(cards[0]!.fields).toHaveLength(2)
   })
 
+  it('渲染函数列头用 mobileLabel 做卡片标签，不把函数源码当标签', () => {
+    const sortableColumns = [
+      {
+        key: 'plan_date',
+        mobileLabel: '需求日期',
+        title: () => 'x',
+        render: (row: Record<string, unknown>) => String(row.plan_date),
+      },
+      { key: 'no_label', title: () => 'x' },
+      { key: 'name', mobileLabel: '名称', title: () => 'x' },
+    ] as unknown as DataTableColumns<Record<string, unknown>>
+    const cards = buildMobileCards(sortableColumns, [
+      { id: 1, plan_date: '2026-12-17', name: '接触器' },
+    ])
+    expect(cards[0]!.titleLabel).toBe('需求日期')
+    expect(cards[0]!.title).toBe('2026-12-17')
+    expect(cards[0]!.fields.map((field) => field.label)).toEqual(['名称'])
+    expect(JSON.stringify(cards[0]!.fields.map((field) => field.label))).not.toContain('=>')
+  })
+
+  it('申购计划 / 申购记录的排序列头都提供移动端纯文本标签', () => {
+    for (const relative of [
+      'src/views/procurement/PurchaseMaterialsView.vue',
+      'src/views/procurement/PurchaseRequestsView.vue',
+    ]) {
+      const source = readFileSync(`${process.cwd()}/${relative}`, 'utf8')
+      expect(source, relative).toContain('mobileLabel: item.label')
+    }
+  })
+
   it('卡片排版只在移动端断点内定义，桌面端表格规则不被改动', () => {
     const cards = readFileSync(`${process.cwd()}/src/components/MobileTableCards.vue`, 'utf8')
     expect(cards).toContain('mobile-table-cards')

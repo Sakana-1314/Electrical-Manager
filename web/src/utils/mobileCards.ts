@@ -10,6 +10,8 @@ import type { VNodeChild } from 'vue'
  * 横向滚动都不受影响——两套渲染共用同一份 columns / data，不存在第二套数据源。
  *
  * 只处理可展示的列：选择列（`type: 'selection'`）、展开列（`type: 'expand'`）与没有标题的列跳过。
+ * 列头是渲染函数（如申购计划 / 申购记录的排序下拉 `SortableHeader`）时，用列上的
+ * `mobileLabel` 纯文本做卡片标签，不能把函数转成字符串显示源码。
  */
 export interface MobileCardField {
   /** 列标题（作为字段标签）。 */
@@ -30,18 +32,28 @@ export interface MobileCardItem {
   actions: VNodeChild[]
 }
 
-type CellColumn = DataTableBaseColumn<DataTableRowData>
+type CellColumn = DataTableBaseColumn<DataTableRowData> & {
+  /** 桌面列头为渲染函数时提供给移动端卡片的纯文本标签。 */
+  mobileLabel?: string
+}
 
-/** 列是否可在卡片里展示（选择 / 展开列与无标题列跳过）。 */
+/** 卡片字段标签：优先取 `mobileLabel`，否则取字符串列头；函数 / VNode 列头不参与（避免显示源码或 `[object Object]`）。 */
+function columnLabel(column: CellColumn): string {
+  if (typeof column.mobileLabel === 'string' && column.mobileLabel.trim() !== '') {
+    return column.mobileLabel.trim()
+  }
+  return typeof column.title === 'string' ? column.title.trim() : ''
+}
+
+/** 列是否可在卡片里展示（选择 / 展开列与没有纯文本标题的列跳过）。 */
 function isDisplayColumn(column: DataTableColumns<DataTableRowData>[number]): column is CellColumn {
   if ('type' in column) return false
-  const title = (column as CellColumn).title
-  return typeof title === 'string' ? title.trim() !== '' : title !== undefined
+  return columnLabel(column as CellColumn) !== ''
 }
 
 /** 操作列：标题里带「操作」，或整列只有 render（纯按钮列）。 */
 function isActionColumn(column: CellColumn): boolean {
-  return typeof column.title === 'string' && column.title.includes('操作')
+  return columnLabel(column).includes('操作')
 }
 
 /** 取单元格内容：有 render 用 render，否则按 key 取行字段。 */
@@ -65,10 +77,10 @@ export function buildMobileCards(
   const fields = display.filter((column) => column !== titleColumn && !isActionColumn(column))
   return rows.map((row, index) => ({
     key: rowKey ? rowKey(row) : index,
-    titleLabel: titleColumn ? String(titleColumn.title) : '',
+    titleLabel: titleColumn ? columnLabel(titleColumn) : '',
     title: titleColumn ? cellValue(titleColumn, row) : '',
     fields: fields.map((column) => ({
-      label: String(column.title),
+      label: columnLabel(column),
       value: cellValue(column, row),
     })),
     actions: actions.map((column) => cellValue(column, row)),
