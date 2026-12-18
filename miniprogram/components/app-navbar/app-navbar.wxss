@@ -6,14 +6,45 @@
   --td-navbar-left-max-width: 100%;
 }
 
-/* 左对齐标题（left 插槽）：字号 / 字重与 TDesign 居中标题一致，过长省略，靠返回箭头右侧一档间距。 */
+/* 让 t-navbar 内部左槽占满胶囊左侧空间，标题与文字操作才能分列两端。 */
+.app-navbar__left-slot {
+  flex: 1;
+  min-width: 0;
+}
+
+.app-navbar__left {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  margin-left: 10rpx;
+}
+
+/* 左对齐标题（left 插槽）：字号 / 字重与 TDesign 居中标题一致，过长省略。 */
 .app-navbar__title {
   min-width: 0;
-  margin-left: 10rpx;
+  flex: 1;
   overflow: hidden;
   font-size: 36rpx;
   font-weight: 600;
   line-height: 52rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-navbar__action {
+  flex: none;
+  padding: 14rpx 4rpx 14rpx 24rpx;
+  color: var(--app-brand-text);
+  font-size: 28rpx;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.app-navbar__action-hover {
+  opacity: 0.65;
+}
+
+.app-navbar__action-disabled {
+  opacity: 0.35;
 }

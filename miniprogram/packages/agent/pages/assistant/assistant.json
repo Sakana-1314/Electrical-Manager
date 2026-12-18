@@ -2,11 +2,8 @@
   "navigationBarTitleText": "智能体",
   "usingComponents": {
     "app-navbar": "/components/app-navbar/app-navbar",
-    "t-button": "tdesign-miniprogram/button/button",
     "t-chat-markdown": "tdesign-miniprogram/chat-markdown/chat-markdown",
-    "t-empty": "tdesign-miniprogram/empty/empty",
     "t-icon": "tdesign-miniprogram/icon/icon",
-    "t-loading": "tdesign-miniprogram/loading/loading",
     "t-popup": "tdesign-miniprogram/popup/popup",
     "t-toast": "tdesign-miniprogram/toast/toast"
   }

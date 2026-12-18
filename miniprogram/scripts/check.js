@@ -98,10 +98,20 @@ if (!appConfig.window || appConfig.window.navigationStyle !== 'custom') {
   if (
     !wechatSI ||
     wechatSI.provider !== 'wx069ba97219f66d99' ||
-    typeof wechatSI.version !== 'string' ||
-    !wechatSI.version
+    wechatSI.version !== '0.3.5'
   ) {
-    throw new Error('app.json must configure the WechatSI voice recognition plugin.');
+    throw new Error('app.json must configure the WechatSI 0.3.5 voice recognition plugin.');
+  }
+  const assistantMarkup = read('packages/agent/pages/assistant/assistant.wxml');
+  if (
+    !assistantMarkup.startsWith('<app-navbar ') ||
+    !assistantMarkup.includes('action-text="{{i18n.agentHistoryAction}}"') ||
+    !assistantMarkup.includes('bind:action="openHistory"')
+  ) {
+    throw new Error('The assistant page must expose conversation history from the navbar action.');
+  }
+  if (assistantMarkup.includes('assistant-topbar')) {
+    throw new Error('The assistant page must not render the redundant identity topbar.');
   }
   const assistantScript = read('packages/agent/pages/assistant/assistant.js');
   if (
@@ -109,6 +119,9 @@ if (!appConfig.window || appConfig.window.navigationStyle !== 'custom') {
     !assistantScript.includes("scope: 'scope.record'")
   ) {
     throw new Error('The assistant page must integrate WechatSI voice input with microphone permission.');
+  }
+  if (!assistantMarkup.includes('open-type="openSetting"')) {
+    throw new Error('The assistant page must offer an openSetting button when microphone permission is denied.');
   }
 }
 

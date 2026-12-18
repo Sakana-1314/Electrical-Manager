@@ -133,7 +133,9 @@ Page({
     canSend: false,
     sendDisabled: true,
     keyboardHeight: 0,
-    recording: false,
+    voiceState: 'idle',
+    composerPlaceholder: getMessages().agentInputPlaceholder,
+    recordPermissionDenied: false,
     deletingId: 0,
   },
 
@@ -143,8 +145,17 @@ Page({
     this.detailRequestToken = 0;
     this.conversationsRequestToken = 0;
     this.destroyed = false;
+    this.voiceManager = null;
+    this.voiceActive = false;
+    this.voicePendingStop = false;
+    this.voiceDiscard = false;
+    this.voiceTimer = null;
     this.initialConversationId = options && options.conversation ? Number(options.conversation) : 0;
     void this.bootstrap();
+  },
+
+  onShow() {
+    if (this.data.recordPermissionDenied) void this.refreshRecordPermission();
   },
 
   onHide() {
@@ -167,7 +178,7 @@ Page({
   },
 
   closeSocketAndTurn() {
-    this.stopVoiceRecording();
+    this.discardVoiceRecording();
     if (this.activeTurn) {
       try {
         this.activeTurn.cancel();
@@ -239,7 +250,10 @@ Page({
 
   refreshCanSend() {
     const canSend = Boolean(
-      this.data.agentAvailable && this.data.llmConfigured && !this.data.streaming,
+      this.data.agentAvailable &&
+        this.data.llmConfigured &&
+        !this.data.streaming &&
+        this.data.voiceState === 'idle',
     );
     const sendDisabled = !canSend || !String(this.data.messageInput || '').trim();
     if (canSend !== this.data.canSend || sendDisabled !== this.data.sendDisabled) {
@@ -388,15 +402,68 @@ Page({
   },
 
   onSendTap() {
-    if (this.data.recording) {
-      this.stopVoiceRecording();
-      return;
-    }
+    if (this.data.voiceState !== 'idle') return;
     void this.sendMessage();
   },
 
+  voiceCopy(key, fallback) {
+    const i18n = this.data.i18n || {};
+    const value = i18n[key];
+    return typeof value === 'string' && value ? value : fallback || '';
+  },
+
+  setVoiceState(state) {
+    const key =
+      state === 'stopping'
+        ? 'agentVoiceTranscribing'
+        : state === 'starting' || state === 'recording'
+          ? 'agentVoiceRecordingHint'
+          : 'agentInputPlaceholder';
+    this.setData({
+      voiceState: state,
+      composerPlaceholder: this.voiceCopy(key, ''),
+    });
+    this.refreshCanSend();
+  },
+
+  clearVoiceTimer() {
+    if (this.voiceTimer) {
+      clearTimeout(this.voiceTimer);
+      this.voiceTimer = null;
+    }
+  },
+
+  startVoiceTimer(delay, handler) {
+    this.clearVoiceTimer();
+    this.voiceTimer = setTimeout(() => {
+      this.voiceTimer = null;
+      handler();
+    }, delay);
+  },
+
+  resetVoiceSession() {
+    this.clearVoiceTimer();
+    this.voiceActive = false;
+    this.voicePendingStop = false;
+    this.voiceDiscard = false;
+  },
+
+  applyVoiceIdle(patch) {
+    this.resetVoiceSession();
+    this.setData(
+      Object.assign(
+        {
+          voiceState: 'idle',
+          composerPlaceholder: this.voiceCopy('agentInputPlaceholder', ''),
+        },
+        patch || {},
+      ),
+    );
+    this.refreshCanSend();
+  },
+
   getVoiceManager() {
-    if (this.voiceManager || this.voiceInitFailed) return this.voiceManager || null;
+    if (this.voiceManager) return this.voiceManager;
     try {
       if (typeof requirePlugin !== 'function') throw new Error('requirePlugin unavailable');
       const plugin = requirePlugin('WechatSI');
@@ -407,68 +474,158 @@ Page({
       if (!manager) throw new Error('record recognition manager unavailable');
       manager.onStart = () => {
         if (this.destroyed) return;
-        this.setData({ recording: true });
+        if (!this.voiceActive && !this.voicePendingStop) {
+          try {
+            manager.stop();
+          } catch (_error) {
+            // 已超时放弃的录音，停止失败时忽略
+          }
+          return;
+        }
+        if (this.voicePendingStop) {
+          this.voicePendingStop = false;
+          if (this.voiceDiscard) {
+            try {
+              manager.stop();
+            } catch (_error) {
+              // 页面已隐藏，停止失败时忽略
+            }
+            return;
+          }
+          this.setVoiceState('stopping');
+          this.startVoiceTimer(8000, () => this.handleVoiceStopTimeout());
+          try {
+            manager.stop();
+          } catch (error) {
+            this.handleVoiceFailure(error);
+          }
+          return;
+        }
+        this.setVoiceState('recording');
       };
       manager.onStop = (result) => {
+        const discard = this.destroyed || this.voiceDiscard;
+        this.clearVoiceTimer();
+        this.voiceActive = false;
+        this.voicePendingStop = false;
+        this.voiceDiscard = false;
         if (this.destroyed) return;
+        if (discard) {
+          this.applyVoiceIdle();
+          return;
+        }
         const text = String((result && result.result) || '').trim();
-        this.setData({ recording: false });
         if (!text) {
-          this.toast(t('agentVoiceEmpty'), 'warning');
+          this.applyVoiceIdle();
+          this.toast(this.voiceCopy('agentVoiceEmpty', ''), 'warning');
           return;
         }
         const current = String(this.data.messageInput || '');
         const separator = current && /[A-Za-z0-9]$/.test(current) ? ' ' : '';
         const merged = `${current}${separator}${text}`;
-        this.setData({ messageInput: merged.slice(0, MAX_MESSAGE_LENGTH) });
-        this.refreshCanSend();
+        this.applyVoiceIdle({ messageInput: merged.slice(0, MAX_MESSAGE_LENGTH) });
         if (merged.length > MAX_MESSAGE_LENGTH) {
-          this.toast(t('agentMessageTooLong'), 'warning');
+          this.toast(this.voiceCopy('agentMessageTooLong', ''), 'warning');
         }
       };
       manager.onError = (failure) => {
+        this.resetVoiceSession();
         if (this.destroyed) return;
-        this.setData({ recording: false });
+        console.warn('[agent] voice recognition failed', failure);
         const message =
           failure && typeof failure.msg === 'string' && failure.msg
             ? failure.msg
-            : t('agentVoiceError');
+            : this.voiceCopy('agentVoiceError', '');
+        this.applyVoiceIdle();
         this.toast(message, 'error');
       };
       this.voiceManager = manager;
-    } catch (_error) {
-      this.voiceInitFailed = true;
+    } catch (error) {
+      console.warn('[agent] voice plugin unavailable', error);
       this.voiceManager = null;
     }
     return this.voiceManager || null;
   },
 
-  promptRecordSettings() {
-    if (typeof wx.showModal !== 'function') return;
-    wx.showModal({
-      title: t('agentVoicePermissionTitle'),
-      content: t('agentVoicePermissionContent'),
-      confirmText: t('agentVoicePermissionConfirm'),
-      cancelText: t('cancel'),
-      success: (result) => {
-        if (result && result.confirm && typeof wx.openSetting === 'function') {
-          wx.openSetting({});
-        }
-      },
+  handleVoiceFailure(error) {
+    if (this.destroyed) return;
+    console.warn('[agent] voice recording failed', error);
+    this.applyVoiceIdle();
+    this.toast(this.voiceCopy('agentVoiceError', ''), 'error');
+  },
+
+  handleVoiceStopTimeout() {
+    this.clearVoiceTimer();
+    this.voiceDiscard = true;
+    this.voiceActive = false;
+    this.voicePendingStop = false;
+    if (this.destroyed) return;
+    this.setData({
+      voiceState: 'idle',
+      composerPlaceholder: this.voiceCopy('agentInputPlaceholder', ''),
+    });
+    this.refreshCanSend();
+    this.toast(this.voiceCopy('agentVoiceError', ''), 'error');
+  },
+
+  getRecordPermissionStatus() {
+    return new Promise((resolve) => {
+      if (typeof wx.getSetting !== 'function') {
+        resolve(null);
+        return;
+      }
+      wx.getSetting({
+        success: (result) => {
+          const authSetting = result && result.authSetting;
+          if (authSetting && Object.prototype.hasOwnProperty.call(authSetting, 'scope.record')) {
+            resolve(Boolean(authSetting['scope.record']));
+            return;
+          }
+          resolve(undefined);
+        },
+        fail: () => resolve(null),
+      });
     });
   },
 
-  ensureRecordPermission() {
+  async refreshRecordPermission() {
+    const status = await this.getRecordPermissionStatus();
+    if (this.destroyed) return;
+    if (status === true && this.data.recordPermissionDenied) {
+      this.setData({ recordPermissionDenied: false });
+    }
+  },
+
+  onOpenSetting(event) {
+    const authSetting = event && event.detail && event.detail.authSetting;
+    if (!authSetting || !Object.prototype.hasOwnProperty.call(authSetting, 'scope.record')) {
+      return;
+    }
+    this.setData({ recordPermissionDenied: !authSetting['scope.record'] });
+  },
+
+  async ensureRecordPermission() {
+    const status = await this.getRecordPermissionStatus();
+    if (status === true) {
+      if (this.data.recordPermissionDenied) this.setData({ recordPermissionDenied: false });
+      return true;
+    }
+    if (status === false) {
+      this.setData({ recordPermissionDenied: true });
+      return false;
+    }
+    if (typeof wx.authorize !== 'function') return true;
     return new Promise((resolve) => {
-      if (typeof wx.authorize !== 'function') {
-        resolve(true);
-        return;
-      }
       wx.authorize({
         scope: 'scope.record',
-        success: () => resolve(true),
+        success: () => {
+          if (!this.destroyed && this.data.recordPermissionDenied) {
+            this.setData({ recordPermissionDenied: false });
+          }
+          resolve(true);
+        },
         fail: () => {
-          this.promptRecordSettings();
+          if (!this.destroyed) this.setData({ recordPermissionDenied: true });
           resolve(false);
         },
       });
@@ -476,31 +633,77 @@ Page({
   },
 
   stopVoiceRecording() {
-    if (!this.voiceManager || !this.data.recording) return;
+    if (!this.voiceManager || !this.voiceActive) return;
+    const state = this.data.voiceState;
+    if (state === 'stopping' || state === 'idle') return;
+    if (state === 'starting') {
+      this.voicePendingStop = true;
+      this.setVoiceState('stopping');
+      this.startVoiceTimer(3000, () => this.handleVoiceStopTimeout());
+      return;
+    }
+    this.setVoiceState('stopping');
+    this.startVoiceTimer(8000, () => this.handleVoiceStopTimeout());
     try {
       this.voiceManager.stop();
-    } catch (_error) {
-      // 插件已停止时忽略
+    } catch (error) {
+      this.handleVoiceFailure(error);
+    }
+  },
+
+  discardVoiceRecording() {
+    this.clearVoiceTimer();
+    const shouldStop = Boolean(this.voiceManager && this.voiceActive);
+    if (shouldStop) {
+      this.voiceDiscard = true;
+      if (this.data.voiceState === 'starting') {
+        // 插件尚未回调 onStart，等它真正开始后再立即停止，避免无效的 stop。
+        this.voicePendingStop = true;
+      } else {
+        this.voicePendingStop = false;
+        try {
+          this.voiceManager.stop();
+        } catch (_error) {
+          // 插件已停止时忽略
+        }
+      }
+    } else {
+      this.voiceDiscard = false;
+    }
+    this.voiceActive = false;
+    if (!this.destroyed && this.data.voiceState !== 'idle') {
+      this.setData({
+        voiceState: 'idle',
+        composerPlaceholder: this.voiceCopy('agentInputPlaceholder', ''),
+      });
+      this.refreshCanSend();
     }
   },
 
   async onVoiceTap() {
     if (this.data.streaming || !this.data.agentAvailable || !this.data.llmConfigured) return;
-    if (this.data.recording) {
+    const state = this.data.voiceState;
+    if (state === 'starting' || state === 'recording') {
       this.stopVoiceRecording();
       return;
     }
+    if (state !== 'idle') return;
     const allowed = await this.ensureRecordPermission();
-    if (!allowed) return;
+    if (!allowed || this.destroyed) return;
+    if (this.data.streaming || this.data.voiceState !== 'idle') return;
     const manager = this.getVoiceManager();
     if (!manager) {
-      this.toast(t('agentVoiceUnavailable'), 'warning');
+      this.toast(this.voiceCopy('agentVoiceUnavailable', ''), 'warning');
       return;
     }
+    this.voiceActive = true;
+    this.voicePendingStop = false;
+    this.voiceDiscard = false;
+    this.setVoiceState('starting');
     try {
       manager.start({ duration: 60000, lang: 'zh_CN' });
-    } catch (_error) {
-      this.toast(t('agentVoiceError'), 'error');
+    } catch (error) {
+      this.handleVoiceFailure(error);
     }
   },
 
