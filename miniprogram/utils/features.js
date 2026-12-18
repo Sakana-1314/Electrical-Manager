@@ -3,15 +3,16 @@
 // 同时持有时首页两个入口都展示、两套数据都能进（库存页按入口的 source 参数取对应数据源）。
 
 /** 当前用户的权限位展开的权限键（登录会话返回，见后端 UserRead.permissions）。 */
-function getPermissions() {
+function getPermissions(user) {
+  if (user && Array.isArray(user.permissions)) return user.permissions;
   const app = getApp();
-  const user = app && app.globalData && app.globalData.user;
-  return (user && user.permissions) || [];
+  const current = app && app.globalData && app.globalData.user;
+  return (current && current.permissions) || [];
 }
 
 /** 是否持有某权限键（如 warehouse:write）；无权限时功能入口 / 写操作不渲染。 */
-function hasPermission(key) {
-  return getPermissions().indexOf(key) !== -1;
+function hasPermission(key, user) {
+  return getPermissions(user).indexOf(key) !== -1;
 }
 
 /** 二级库 Pro（库存查询 / 扫码出库 / 出入库流水）。 */
@@ -80,6 +81,11 @@ function canWriteAllRepairs() {
   return hasPermission('repair:write_all');
 }
 
+/** AI 能力：智能体对话入口与页面使用权限。 */
+function canUseAgent(user) {
+  return hasPermission('ai:use', user);
+}
+
 /** 各功能入口对应的读权限键：入口是否展示只看权限位。 */
 const ENTRY_PERMISSION = {
   inventoryPro: 'warehouse:read',
@@ -94,10 +100,11 @@ const ENTRY_PERMISSION = {
   repairAccept: 'repair:read_all',
   repairStats: 'repair:read_all',
   materialCodes: 'purchase:read',
+  agent: 'ai:use',
 };
 
-function entryEnabled(key) {
-  return hasPermission(ENTRY_PERMISSION[key]);
+function entryEnabled(key, user) {
+  return hasPermission(ENTRY_PERMISSION[key], user);
 }
 
 module.exports = {
@@ -115,4 +122,5 @@ module.exports = {
   canWriteRepairs,
   canReadAllRepairs,
   canWriteAllRepairs,
+  canUseAgent,
 };

@@ -257,6 +257,9 @@ func (s *wsSession) authenticate() (bool, error) {
 		DisplayName: u.DisplayName,
 		Permissions: domain.Permission(u.Permissions).Normalize(),
 	}
+	if !s.caller.HasPermission(domain.PermAIUse) {
+		return false, apperr.New("PERMISSION_DENIED", "没有使用 AI 能力的权限").WithStatus(403)
+	}
 	s.tokenExpiry = expiresAt
 	return true, nil
 }

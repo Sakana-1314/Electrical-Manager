@@ -1,5 +1,10 @@
-<app-navbar title="{{agentName || i18n.agentTitle}}" action-text="{{i18n.agentHistoryAction}}" action-disabled="{{streaming}}" bind:action="openHistory" />
+<app-navbar title="{{agentName || i18n.agentTitle}}" action-text="{{noPermission ? '' : i18n.agentHistoryAction}}" action-disabled="{{streaming}}" bind:action="openHistory" />
 <view class="page-shell assistant-page">
+  <view wx:if="{{noPermission}}" class="state-panel empty-panel">
+    <t-empty icon="lock-on" description="{{i18n.agentNoPermission}}" />
+  </view>
+
+  <block wx:else>
   <view wx:if="{{loading}}" class="state-panel">
     <text class="state-text state-loading">{{i18n.agentLoading}}</text>
   </view>
@@ -166,6 +171,7 @@
       </scroll-view>
     </view>
   </t-popup>
+  </block>
 
   <t-toast id="assistant-toast" />
 </view>

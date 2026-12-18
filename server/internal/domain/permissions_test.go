@@ -52,8 +52,9 @@ func TestPermissionCatalogBitsAreUniqueAndCoverAllPermissions(t *testing.T) {
 	}
 	// 位值已经写进生产库（app_user.permissions），改位序会导致存量用户权限错位。
 	// 位 6 已退役（原 codes:read），保留空位；二级库 Lite 使用位 13/14，华星导入使用位 15，
-	// 检修作业使用位 16-20（只看自己 / 编辑自己 / 查看全部 / 维护全部 / 报修登记），全开值为 2097087。
-	if AllPermissions != 2097087 {
+	// 检修作业使用位 16-20（只看自己 / 编辑自己 / 查看全部 / 维护全部 / 报修登记），
+	// AI 能力使用位 21，全开值为 4194239。
+	if AllPermissions != 4194239 {
 		t.Fatalf("权限位总数变化会破坏已有库的位图语义：AllPermissions = %d", AllPermissions)
 	}
 }

@@ -254,6 +254,8 @@ var (
 	RepairWriterAll = RequirePermission(domain.PermRepairWriteAll)
 	// RepairEditor 编辑 / 撤销 / 验收：自己的（repair:write）或全部（repair:write_all）。
 	RepairEditor = RequireAnyPermission(domain.PermRepairWrite, domain.PermRepairWriteAll)
+	// AIUser AI 能力：智能体对话与能力查看。
+	AIUser = RequirePermission(domain.PermAIUse)
 	// FileWriter 各业务模块的写权限都能上传图片：图片是上传后拿 file_id 随整表提交的通用能力。
 	FileWriter = RequireAnyPermission(
 		domain.PermWarehouseWrite, domain.PermPurchaseWrite, domain.PermHazardWrite,

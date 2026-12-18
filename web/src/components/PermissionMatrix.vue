@@ -33,6 +33,7 @@ const MODULE_LABELS: Record<string, string> = {
   hazard: '隐患',
   work: '工作管理',
   repair: '检修作业',
+  ai: 'AI 能力',
 }
 /** 模块的一句话说明：告诉使用者这组权限能打开哪些页面。 */
 const MODULE_HINTS: Record<string, string> = {
@@ -46,6 +47,7 @@ const MODULE_HINTS: Record<string, string> = {
   hazard: '隐患登记、整改与复查',
   work: '工作任务与图片',
   repair: '报修、接单与统计（自己 / 全部两种范围）',
+  ai: '智能体对话与能力管理',
 }
 /** 权限胶囊文案：导入型写权限、检修作业的范围权限单独区分。 */
 function actionLabel(item: PermissionRead): string {
@@ -60,6 +62,7 @@ function actionLabel(item: PermissionRead): string {
     return '导入'
   if (item.action === 'write') return '读写'
   if (item.action === 'read') return '查看'
+  if (item.action === 'use') return '使用'
   return '可管理'
 }
 

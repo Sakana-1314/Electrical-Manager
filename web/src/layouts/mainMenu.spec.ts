@@ -23,6 +23,7 @@ const ALL_PERMISSIONS: Permission[] = [
   'repair:write',
   'repair:read_all',
   'repair:write_all',
+  'ai:use',
 ]
 
 const context = (overrides: Partial<MainMenuContext> = {}): MainMenuContext => ({
@@ -77,9 +78,9 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(options)).not.toContain('work-tasks')
   })
 
-  it('没有任何权限时只保留工作台 / 备忘录 / 智能体（不设门禁）', () => {
+  it('没有任何权限时只保留工作台 / 备忘录（智能体需要 ai:use）', () => {
     const options = buildMainMenu(context({ can: () => false }))
-    expect(topKeys(options)).toEqual(['dashboard', 'memos', 'agents-group'])
+    expect(topKeys(options)).toEqual(['dashboard', 'memos'])
   })
 
   it('智能体分组包含能力与智能体两个子项', () => {

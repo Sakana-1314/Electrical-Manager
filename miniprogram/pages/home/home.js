@@ -3,6 +3,7 @@ const { parseScanResult } = require('../../utils/scan');
 const {
   canManageStock,
   canOutbound,
+  canUseAgent,
   entryEnabled,
   hasStandardInventory,
 } = require('../../utils/features');
@@ -39,6 +40,8 @@ Page({
       repairAccept: true,
       repairStats: true,
       materialCodes: true,
+      // AI 入口在登录态返回前默认隐藏，只有持有 ai:use 的用户才显示。
+      agent: false,
     },
     // 扫一扫是所有扫码类操作的统一入口（物资码、网页登录码），入口不按权限隐藏：
     // 只操作二级库 Lite 的用户同样要用它确认网页登录。扫到物资码后再按权限分流。
@@ -92,6 +95,7 @@ Page({
           repairAccept: entryEnabled('repairAccept'),
           repairStats: entryEnabled('repairStats'),
           materialCodes: entryEnabled('materialCodes'),
+          agent: canUseAgent(session.user),
         },
         scanDescription: canOutbound()
           ? t('scanDescription')
@@ -228,8 +232,9 @@ Page({
     wx.navigateTo({ url: '/pages/profile/profile' });
   },
 
-  /** 左下角 AI 入口：进入独立智能体页面（原分享 FAB 位置）。 */
+  /** 左下角 AI 入口：进入独立智能体页面（需要 ai:use 权限位）。 */
   openAgent() {
+    if (!canUseAgent()) return;
     wx.navigateTo({ url: '/packages/agent/pages/assistant/assistant' });
   },
 

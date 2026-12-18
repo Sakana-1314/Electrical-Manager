@@ -74,13 +74,13 @@ const router = createRouter({
           alias: 'agent-tools',
           name: 'agent-capabilities',
           component: () => import('@/views/agent/AgentCapabilitiesView.vue'),
-          meta: { title: '能力', parent: '智能体', keepAlive: true },
+          meta: { title: '能力', parent: '智能体', permission: 'ai:use', keepAlive: true },
         },
         {
           path: 'agents',
           name: 'agents',
           component: () => import('@/views/agent/AgentsView.vue'),
-          meta: { title: '智能体', parent: '智能体', keepAlive: true },
+          meta: { title: '智能体', parent: '智能体', permission: 'ai:use', keepAlive: true },
         },
         {
           path: 'warehouse/materials',

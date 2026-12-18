@@ -21,30 +21,32 @@ import (
 
 // Register 注册 /agent/profile、/agent/tools、资源与提示词模板、/agent/conversations 路由。
 func Register(r *web.Router) {
-	r.GET("/agent/profile", getAgentProfile, auth.CurrentUser)
+	// AI 能力：智能体对话、能力目录与资源 / 提示词模板都要求 ai:use 权限位。
+	ai := r.Group("/agent", auth.AIUser)
+	ai.GET("/profile", getAgentProfile)
 
-	tools := r.Group("/agent/tools")
-	tools.GET("", listAgentTools, auth.CurrentUser)
+	tools := ai.Group("/tools")
+	tools.GET("", listAgentTools)
 	tools.PATCH("/{tool_name}", updateAgentTool, auth.SystemAdmin)
 
-	resources := r.Group("/agent/resources")
-	resources.GET("", listAgentResources, auth.CurrentUser)
+	resources := ai.Group("/resources")
+	resources.GET("", listAgentResources)
 	resources.POST("", createAgentResource, auth.SystemAdmin)
 	resources.PATCH("/{resource_name}", updateAgentResource, auth.SystemAdmin)
 	resources.DELETE("/{resource_name}", deleteAgentResource, auth.SystemAdmin)
 
-	prompts := r.Group("/agent/prompt-templates")
-	prompts.GET("", listAgentPromptTemplates, auth.CurrentUser)
+	prompts := ai.Group("/prompt-templates")
+	prompts.GET("", listAgentPromptTemplates)
 	prompts.POST("", createAgentPromptTemplate, auth.SystemAdmin)
 	prompts.PATCH("/{prompt_name}", updateAgentPromptTemplate, auth.SystemAdmin)
 	prompts.DELETE("/{prompt_name}", deleteAgentPromptTemplate, auth.SystemAdmin)
-	prompts.POST("/{prompt_name}/render", renderAgentPromptTemplate, auth.CurrentUser)
+	prompts.POST("/{prompt_name}/render", renderAgentPromptTemplate)
 
-	conv := r.Group("/agent/conversations")
-	conv.GET("", listConversations, auth.CurrentUser)
-	conv.POST("", createConversation, auth.CurrentUser)
-	conv.GET("/{conversation_id}", getConversation, auth.CurrentUser)
-	conv.DELETE("/{conversation_id}", deleteConversation, auth.CurrentUser)
+	conv := ai.Group("/conversations")
+	conv.GET("", listConversations)
+	conv.POST("", createConversation)
+	conv.GET("/{conversation_id}", getConversation)
+	conv.DELETE("/{conversation_id}", deleteConversation)
 	registerWS(r)
 
 	if os.Getenv("APP_TEST_HOOKS") == "1" {

@@ -34,6 +34,7 @@ const (
 	PermRepairReadAll  Permission = 1 << 18 // 检修作业：查看全部报修与统计
 	PermRepairWriteAll Permission = 1 << 19 // 检修作业：接单、处理、验收与编辑全部报修
 	PermRepairCreate   Permission = 1 << 20 // 检修作业：报修登记（创建自己的报修单）
+	PermAIUse          Permission = 1 << 21 // AI 能力：智能体对话与能力查看
 )
 
 // AllPermissions 全部权限位（系统管理 + 各功能读写；不包含退役的位 6）。
@@ -41,7 +42,8 @@ const AllPermissions = PermSystemAdmin | PermWarehouseRead | PermWarehouseWrite 
 	PermPurchaseRead | PermPurchaseWrite | PermHuaxingRead | PermHuaxingWrite |
 	PermLedgerRead | PermLedgerWrite | PermHazardRead | PermHazardWrite |
 	PermWorkRead | PermWorkWrite | PermLiteRead | PermLiteWrite |
-	PermRepairRead | PermRepairWrite | PermRepairReadAll | PermRepairWriteAll | PermRepairCreate
+	PermRepairRead | PermRepairWrite | PermRepairReadAll | PermRepairWriteAll | PermRepairCreate |
+	PermAIUse
 
 // DefaultRegistrationPermissions 默认用户权限（可在高级设置里改）：
 // 二级库 Lite 只读 + 申购只读（含物料编码库）+ 华星总库存只读。
@@ -82,6 +84,7 @@ var PermissionCatalog = []PermissionDef{
 	{"repair:write", "repair", "write", "检修作业：编辑 / 撤销 / 验收自己的报修", PermRepairWrite, []string{"repair:read"}},
 	{"repair:read_all", "repair", "read_all", "检修作业：查看全部报修与统计", PermRepairReadAll, []string{"repair:read"}},
 	{"repair:write_all", "repair", "write_all", "检修作业：接单、处理、验收与编辑全部报修", PermRepairWriteAll, []string{"repair:read_all", "repair:write"}},
+	{"ai:use", "ai", "use", "AI 能力（智能体对话）", PermAIUse, nil},
 }
 
 // PermissionForKey 权限键 → 权限位。

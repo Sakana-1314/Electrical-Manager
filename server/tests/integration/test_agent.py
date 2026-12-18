@@ -11,10 +11,14 @@ from typing import Any, AsyncIterator
 from urllib.parse import urlsplit
 
 from httpx import AsyncClient
+from sqlalchemy import select
 from websockets.asyncio.client import connect
 
 from tests.conftest import auth_headers
 from tests.testkit import settings
+from tests.testkit.accounts import grant_permissions
+from tests.testkit.database import system_session
+from tests.testkit.models import User
 
 
 class LLMStub:
@@ -131,6 +135,16 @@ def bearer(headers: dict[str, str]) -> str:
     return headers["Authorization"].split(" ", 1)[1]
 
 
+async def ai_headers(client: AsyncClient, username: str) -> dict[str, str]:
+    """登录指定种子用户并补上 ai:use 权限位（AI 能力门禁）。"""
+    headers = await auth_headers(client, username)
+    async with system_session() as session:
+        user_id = await session.scalar(select(User.id).where(User.username == username))
+        assert user_id is not None, f"user {username} not found"
+        await grant_permissions(session, user_id, ("ai:use",))
+    return headers
+
+
 async def run_turn(
     ws: Any,
     *,
@@ -169,7 +183,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
     stub.responses.append(content_chunks("查询完成。"))
     await _point_llm_at_stub(client, stub.base_url)
     try:
-        purchase_headers = await auth_headers(client, "purchase")
+        purchase_headers = await ai_headers(client, "purchase")
         profile = await client.get("/api/v1/agent/profile", headers=purchase_headers)
         assert profile.status_code == 200, profile.text
         payload = profile.json()
@@ -294,7 +308,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert answer["error_message"] is None
 
         # 其它用户不能在 WS 中向该会话发送消息，也看不到会话。
-        readonly_headers = await auth_headers(client, "readonly")
+        readonly_headers = await ai_headers(client, "readonly")
         async with agent_ws(bearer(readonly_headers)) as ws:
             await ws.send(
                 json.dumps(
@@ -338,7 +352,7 @@ async def test_agent_turn_cancel_persists_interrupted(client: AsyncClient) -> No
     stub.responses.append(content_chunks("不会完成"))
     await _point_llm_at_stub(client, stub.base_url)
     try:
-        purchase_headers = await auth_headers(client, "purchase")
+        purchase_headers = await ai_headers(client, "purchase")
         conversation = await client.post(
             "/api/v1/agent/conversations",
             headers=purchase_headers,
@@ -390,7 +404,7 @@ async def test_agent_ws_rejects_bad_token_and_defaults_optional_project(client: 
         assert frame["type"] == "error"
         assert frame["code"] in ("INVALID_TOKEN", "UNAUTHORIZED")
 
-    purchase_headers = await auth_headers(client, "purchase")
+    purchase_headers = await ai_headers(client, "purchase")
     # 智能体不分项目：不传 project_id 时自动使用默认项目；传无效 id 同样回退默认项目。
     async with connect(agent_ws_url(None), max_size=1 << 20) as ws:
         await ws.send(json.dumps({"type": "auth", "token": bearer(purchase_headers)}))
@@ -405,9 +419,27 @@ async def test_agent_ws_rejects_bad_token_and_defaults_optional_project(client: 
         assert ready["project_id"] == 1
 
 
+async def test_agent_requires_ai_permission(client: AsyncClient) -> None:
+    await _point_llm_at_stub(client, "")
+    headers = await auth_headers(client, "purchase")
+    profile = await client.get("/api/v1/agent/profile", headers=headers)
+    assert profile.status_code == 403, profile.text
+    assert profile.json()["code"] == "PERMISSION_DENIED"
+    tools = await client.get("/api/v1/agent/tools", headers=headers)
+    assert tools.status_code == 403, tools.text
+    assert tools.json()["code"] == "PERMISSION_DENIED"
+
+    async with connect(agent_ws_url(1), max_size=1 << 20) as ws:
+        await ws.send(json.dumps({"type": "auth", "token": bearer(headers)}))
+        frame = json.loads(await ws.recv())
+        assert frame["type"] == "error"
+        assert frame["code"] == "PERMISSION_DENIED"
+        await ws.wait_closed()
+
+
 async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None:
     await _point_llm_at_stub(client, "")
-    purchase_headers = await auth_headers(client, "purchase")
+    purchase_headers = await ai_headers(client, "purchase")
     profile = await client.get("/api/v1/agent/profile", headers=purchase_headers)
     assert profile.status_code == 200
     assert profile.json()["llm_configured"] is False

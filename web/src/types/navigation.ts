@@ -27,6 +27,7 @@ export type Permission =
   | 'repair:write'
   | 'repair:read_all'
   | 'repair:write_all'
+  | 'ai:use'
   | 'read'
 
 /**

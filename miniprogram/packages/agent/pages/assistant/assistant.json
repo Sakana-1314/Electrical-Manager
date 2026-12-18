@@ -3,6 +3,7 @@
   "usingComponents": {
     "app-navbar": "/components/app-navbar/app-navbar",
     "t-chat-markdown": "tdesign-miniprogram/chat-markdown/chat-markdown",
+    "t-empty": "tdesign-miniprogram/empty/empty",
     "t-icon": "tdesign-miniprogram/icon/icon",
     "t-popup": "tdesign-miniprogram/popup/popup",
     "t-toast": "tdesign-miniprogram/toast/toast"

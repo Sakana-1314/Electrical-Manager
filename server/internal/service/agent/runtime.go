@@ -10,6 +10,7 @@ import (
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/project"
@@ -36,6 +37,9 @@ type PreparedTurn struct {
 
 // PrepareTurn 校验会话归属 / 智能体权限 / 模型配置，按 turn_id 幂等写入用户消息，并准备模型上下文。
 func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnID, content string) (*PreparedTurn, error) {
+	if !caller.HasPermission(domain.PermAIUse) {
+		return nil, apperr.New("PERMISSION_DENIED", "没有使用 AI 能力的权限").WithStatus(403)
+	}
 	if !llmConfigured() {
 		return nil, errAgentNotConfigured
 	}

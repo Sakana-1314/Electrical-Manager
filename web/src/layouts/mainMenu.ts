@@ -23,7 +23,7 @@ import { visibleNavFeatureKeys, type NavFeatureKey } from '@/utils/navigation'
  * 结构、图标与“哪些项该出现”都是纯逻辑，不需要挂载布局组件。
  *
  * 一级项的可见性来自用户权限位（`utils/navigation.ts` 的 `NAV_FEATURES` 定义顺序与读权限）：
- * 没有对应模块读权限的项**整个分组**不渲染。工作台 / 备忘录不设门禁，始终显示。
+ * 没有对应模块读权限的项**整个分组**不渲染。工作台 / 备忘录不设门禁，始终显示；智能体按 `ai:use` 显示。
  * 系统管理不在业务菜单：管理端由 `adminMenu.ts` 提供，只在用户菜单里按 `system:admin` 显示入口。
  */
 export interface MainMenuContext {
@@ -53,7 +53,7 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
     { key: 'dashboard', build: () => link('工作台', 'dashboard', GridOutline) },
     { key: 'memos', build: () => link('备忘录', 'memos', DocumentTextOutline) },
     {
-      // 智能体：不设模块权限门禁，始终显示；工具启停与对话可用性在页面内按权限判断。
+      // 智能体：按 ai:use 权限位显示；工具启停与对话可用性在页面内再按权限判断。
       key: 'agents',
       build: () => ({
         label: '智能体',

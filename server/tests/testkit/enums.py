@@ -27,6 +27,7 @@ PERMISSION_BITS: dict[str, int] = {
     "repair:read_all": 1 << 18,
     "repair:write_all": 1 << 19,
     "repair:create": 1 << 20,
+    "ai:use": 1 << 21,
 }
 
 # 权限包含关系（与后端 PermissionCatalog 的 implies 一致）：写包含读、全局包含自己。
