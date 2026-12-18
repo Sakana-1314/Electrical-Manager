@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
 <template>
   <main class="auth">
     <!-- 左侧品牌区：网格 / 极光光晕 / 终端卡片的纯 CSS 科技风，窄屏隐藏并由右侧移动端品牌头替代 -->
-    <aside class="brand" aria-label="HXNI 电气无忧">
+    <aside class="brand" aria-label="电气无忧">
       <div class="brand__grid" aria-hidden="true"></div>
       <div class="brand__aurora brand__aurora--a" aria-hidden="true"></div>
       <div class="brand__aurora brand__aurora--b" aria-hidden="true"></div>
@@ -267,13 +267,13 @@ onBeforeUnmount(() => {
         <div class="brand__top">
           <img class="brand__logo" :src="LOGO_URL" alt="系统 Logo" />
           <div class="brand__name">
-            <strong>HXNI 电气无忧</strong>
+            <strong>电气无忧</strong>
             <span>ELECTRICAL WORKSHOP</span>
           </div>
         </div>
 
         <div class="brand__copy">
-          <p class="brand__eyebrow">HXNI ELECTRICAL · SMART WORKSHOP</p>
+          <p class="brand__eyebrow">ELECTRICAL · SMART WORKSHOP</p>
           <h1>把复杂留给系统，<br /><em>把从容留给现场。</em></h1>
           <p class="brand__lead">
             二级库、申购、台账、隐患与智能体在同一处协同，让检修与备件管理的每一步都清晰可循。
@@ -294,7 +294,7 @@ onBeforeUnmount(() => {
 
         <LoginTerminal :scenes="terminalScenes" />
 
-        <p class="brand__foot">© 2026 HXNI 电气无忧 · 检修维护部电气自动化车间</p>
+        <p class="brand__foot">© 2026 电气无忧 · 检修维护部电气自动化车间</p>
       </div>
     </aside>
 
@@ -303,14 +303,14 @@ onBeforeUnmount(() => {
         <div class="mobile-brand">
           <img class="mobile-brand__logo" :src="LOGO_URL" alt="系统 Logo" />
           <div>
-            <strong>HXNI 电气无忧</strong>
+            <strong>电气无忧</strong>
             <span>ELECTRICAL WORKSHOP</span>
           </div>
         </div>
 
         <n-card class="login-card" :bordered="false">
           <div class="card__head">
-            <span class="card__badge">HXNI ELECTRICAL</span>
+            <span class="card__badge">ELECTRICAL</span>
             <h2 v-if="handoff">{{ handoffDelivered ? '已授权' : '授权登录' }}</h2>
             <h2 v-else>欢迎登录</h2>
           </div>
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
           </template>
         </n-card>
 
-        <p class="panel__foot">HXNI 电气无忧 · 检修维护部电气自动化车间</p>
+        <p class="panel__foot">电气无忧 · 检修维护部电气自动化车间</p>
       </div>
     </section>
   </main>

@@ -44,7 +44,7 @@ const menuOptions = computed<MenuOption[]>(() =>
         onNavigate: closeDrawer,
       }),
 )
-const brandTitle = computed(() => (props.admin ? '管理控制台' : 'HXNI 电气无忧'))
+const brandTitle = computed(() => (props.admin ? '管理控制台' : '电气无忧'))
 
 /**
  * 折叠分组做成手风琴：左侧菜单同时只展开一个分组。

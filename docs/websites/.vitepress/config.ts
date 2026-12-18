@@ -13,7 +13,7 @@ export default withMermaid(
     base: '/Electrical-Manager/',
     srcDir: 'pages',
     lang: 'zh-CN',
-    title: 'HXNI 电气无忧',
+    title: '电气无忧',
     // 导航左侧已显示站点名，页面标题不必再带一遍：「页面名 | 站点名」是冗余。
     // 首页在 index.md 的 frontmatter 里单独指定完整标题。
     titleTemplate: ':title',
@@ -25,7 +25,7 @@ export default withMermaid(
     ],
     lastUpdated: true,
     themeConfig: {
-      siteTitle: 'HXNI 电气无忧',
+      siteTitle: '电气无忧',
       outline: { level: [2, 3], label: '本页目录' },
       nav: [
         { text: '功能', link: '/features' },

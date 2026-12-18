@@ -96,7 +96,7 @@ func Load() (*Settings, error) {
 	base := BaseDir()
 	loadDotEnv(filepath.Join(base, ".env"))
 	s := &Settings{
-		AppName:                    env("APP_APP_NAME", "电气车间备件管理系统"),
+		AppName:                    env("APP_APP_NAME", "电气无忧"),
 		Environment:                strings.ToLower(strings.TrimSpace(env("APP_ENVIRONMENT", "development"))),
 		DatabaseURL:                env("APP_DATABASE_URL", "postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts"),
 		RedisURL:                   strings.TrimSpace(env("APP_REDIS_URL", "redis://127.0.0.1:6379/0")),

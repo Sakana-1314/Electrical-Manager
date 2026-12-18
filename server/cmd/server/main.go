@@ -1,4 +1,4 @@
-// 电气车间备件管理系统后端（Go / Gin 实现）。
+// 电气无忧后端（Go / Gin 实现）。
 package main
 
 import (

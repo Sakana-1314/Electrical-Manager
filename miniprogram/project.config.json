@@ -3,7 +3,7 @@
   "compileType": "miniprogram",
   "libVersion": "trial",
   "miniprogramRoot": "./",
-  "projectname": "HXNI 电气无忧",
+  "projectname": "电气无忧",
   "setting": {
     "es6": true,
     "minified": true,

@@ -4,7 +4,7 @@
 
 <iframe
   src="https://electrical-manager.apifox.cn"
-  title="HXNI 电气无忧 接口文档（Apifox）"
+  title="电气无忧接口文档（Apifox）"
   loading="lazy"
   style="display:block;width:100%;height:calc(100vh - 200px);min-height:720px;border:1px solid var(--vp-c-divider);border-radius:8px;background:#fff"
 ></iframe>

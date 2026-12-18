@@ -42,7 +42,7 @@ docker compose up -d
 | `APP_LOGIN_MAX_ATTEMPTS` | 同一客户端 IP 允许的连续登录失败次数，达到后锁定，默认 20（最小 1）。 |
 | `APP_LOGIN_LOCK_MINUTES` | 登录失败锁定分钟数，默认 15（最小 1）；锁定期内该 IP 即使密码正确也返回 429。 |
 | `APP_FERNET_KEY` | 可选，加密用户接口令牌的专用密钥；留空则从 `APP_JWT_SECRET` 派生。 |
-| `APP_WECHAT_MINI_PROGRAM_APP_ID` | HXNI 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
+| `APP_WECHAT_MINI_PROGRAM_APP_ID` | 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | 小程序码环境：`trial` / `release`（默认 `release`）；AppID 取上面第一个已配置项。 |
 | `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」先创建一次性登录交接码，再拼 `/web-open?code=…`；留空时小程序无法进入网页版。 |

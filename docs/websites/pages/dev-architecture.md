@@ -146,7 +146,7 @@ web/src/
 
 | 序 | 规则 |
 | --- | --- |
-| 1 | 设置标题：`` document.title = `${to.meta.parent ? `${to.meta.parent} / ` : ''}${to.meta.title || '系统'} - HXNI 电气无忧` `` |
+| 1 | 设置标题：`` document.title = `${to.meta.parent ? `${to.meta.parent} / ` : ''}${to.meta.title || '系统'} - 电气无忧` `` |
 | 2 | 非 `public` 且 `auth.isAuthenticated` 为 false → `{ name: 'login', query: { redirect: to.fullPath } }` |
 | 3 | 非 `public` 且不在 `/admin` 下时先 `await useProjectStore().ensureLoaded()`（拉取项目列表失败不拦导航；管理端页面不依赖申购项目） |
 | 4 | 目标是 `login` 但已登录 → 落地页（见下） |
@@ -989,7 +989,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 | 字段 | 环境变量 | 类型 | 默认值 | 校验/说明 |
 | --- | --- | --- | --- | --- |
-| `AppName` | `APP_APP_NAME` | `string` | `电气车间备件管理系统` | Swagger UI 标题、`/version` 的 `app_name` |
+| `AppName` | `APP_APP_NAME` | `string` | `电气无忧` | Swagger UI 标题、`/version` 的 `app_name` |
 | `Environment` | `APP_ENVIRONMENT` | `string` | `development` | 启动日志、生产环境安全头（HSTS）与隐藏性能响应头；compose 设 `production` |
 | `DatabaseURL` | `APP_DATABASE_URL` | `string` | `postgresql+asyncpg://spare:spare@postgresql:5432/spare_parts` | 连接串，接受 `postgresql+asyncpg://` / `postgresql://` / `postgres://`，由 `PostgresDSN()` 转成 pgx DSN |
 | `RedisURL` | `APP_REDIS_URL` | `string` | `redis://127.0.0.1:6379/0` | 必需；支持 `redis://` / `rediss://` 与 URL 内嵌密码。启动时 PING 失败直接退出 |

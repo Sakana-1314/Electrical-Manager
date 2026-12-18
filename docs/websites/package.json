@@ -1,8 +1,8 @@
 {
-  "name": "hxni-electrical-manager-website",
+  "name": "electrical-manager-website",
   "private": true,
   "type": "module",
-  "description": "HXNI 电气无忧 项目站点（VitePress）",
+  "description": "电气无忧项目站点（VitePress）",
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",

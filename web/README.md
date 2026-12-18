@@ -1,4 +1,4 @@
-# HXNI 电气无忧 网页端
+# 电气无忧 网页端
 
 按 [架构设计](../docs/websites/pages/dev-architecture.md) 中的前端架构实现 Vue 3 + TypeScript 前端。本地开发把 `/api` 代理到本机后端，也可直接指向 [Apifox Mock](https://Sakana-1314.github.io/Electrical-Manager/api) 联调。
 

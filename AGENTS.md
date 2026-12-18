@@ -1,6 +1,6 @@
 # AGENTS.md — 面向 AI 编程智能体的项目约定
 
-本文档约束在 `Electrical-Manager`（HXNI 电气无忧）仓库内工作的 AI 编程智能体。
+本文档约束在 `Electrical-Manager`（电气无忧）仓库内工作的 AI 编程智能体。
 与 `README.md`（面向人类开发者）互补，此处聚焦「如何改代码、如何提交、如何上线」。
 
 > `CLAUDE.md` 只有一行 `@AGENTS.md`，用 Claude Code 的导入语法把本文件共享给它（Windows 上不依赖符号链接）；
@@ -8,7 +8,7 @@
 
 ## 项目概况
 
-- 项目名称：**HXNI 电气无忧**（英文标识 `Electrical-Manager`）。面向华星镍业检修维护部电气自动化车间，覆盖二级库库存、申购计划、请购与到货、采购跟踪、精简库存、图片附件、表格导入导出、链接分享、用户权限、AI 搜索/MCP 与备忘录；不涉及物资价格和成本核算。
+- 项目名称：**电气无忧**（英文标识 `Electrical-Manager`）。面向华星镍业检修维护部电气自动化车间，覆盖二级库库存、申购计划、请购与到货、采购跟踪、精简库存、图片附件、表格导入导出、链接分享、用户权限、AI 搜索/MCP 与备忘录；不涉及物资价格和成本核算。
 - 前端（网页端）：Vue 3 + TypeScript + Vite + Naive UI + Pinia，位于 `web/`。
 - 后端（服务端）：Go + Gin + pgx（PostgreSQL），位于 `server/`（代码结构见 `server/README.md`）。
 - 小程序：微信小程序，位于 `miniprogram/`。
@@ -16,7 +16,7 @@
 - 前后端契约统一维护在 `docs/openapi.yaml`，前端类型由它生成（`src/api/generated.raw.ts`、`src/api/generated.ts`），**禁止手改生成文件**。
 - 数据库只维护 `docs/references/database/init.sql`（结构与种子数据唯一来源，**不提交迁移脚本**，见下文「数据库结构约定」），env 模板位于 `docs/env/`。
 - 部署：Docker Compose 使用 `ghcr.io/sakana-1314/electrical-manager:server` 与 `:web` 两个镜像，由 CI 在合并后推送到 GitHub Container Registry；`web/.dockerignore` 与 `server/.dockerignore` 各自对应其构建上下文。**PR 合并后前端由 CI 自动构建并部署，允许前端先于后端上线**（见「标准开发与发布工作流」第 7 步）。后端依赖 Redis（compose 内置 `redis` 服务，AOF 持久化），启动时连不上直接退出。
-- 默认工作目录：仓库根目录 `/workspace/备件管理系统`。
+- 默认工作目录：仓库根目录。
 
 ## 必读先做
 

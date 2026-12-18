@@ -1,6 +1,6 @@
 # 油猴脚本
 
-本目录存放备件管理系统配套的 Tampermonkey / Violentmonkey 用户脚本。
+本目录存放电气无忧配套的 Tampermonkey / Violentmonkey 用户脚本。
 
 > 脚本的 `@updateURL` / `@downloadURL` 指向 raw 地址：
 > `https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js`
