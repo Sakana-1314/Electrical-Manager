@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { useDialog, useMessage } from 'naive-ui'
+import { NIcon, useDialog, useMessage } from 'naive-ui'
+import { ArchiveOutline, ArrowUndoOutline, TrashOutline } from '@vicons/ionicons5'
 import { useRoute, useRouter } from 'vue-router'
 import type {
   AgentConversationRead,
@@ -715,9 +716,10 @@ onBeforeUnmount(() => {
                         class="agent-conversation-action"
                         :disabled="streaming"
                         aria-label="归档对话"
+                        title="归档"
                         @click.stop="archiveConversation(conversation)"
                       >
-                        归档
+                        <n-icon :size="15"><ArchiveOutline /></n-icon>
                       </button>
                       <button
                         v-else-if="archiveSupported && conversationView === 'archived'"
@@ -725,18 +727,20 @@ onBeforeUnmount(() => {
                         class="agent-conversation-action"
                         :disabled="streaming"
                         aria-label="取消归档"
+                        title="取消归档"
                         @click.stop="restoreConversation(conversation)"
                       >
-                        恢复
+                        <n-icon :size="15"><ArrowUndoOutline /></n-icon>
                       </button>
                       <button
                         type="button"
-                        class="agent-conversation-action agent-conversation-delete"
+                        class="agent-conversation-action"
                         :disabled="streaming"
                         aria-label="删除对话"
+                        title="删除"
                         @click.stop="confirmDeleteConversation(conversation)"
                       >
-                        删除
+                        <n-icon :size="15"><TrashOutline /></n-icon>
                       </button>
                     </div>
                   </div>
@@ -1191,31 +1195,31 @@ onBeforeUnmount(() => {
   display: flex;
   flex: none;
   align-items: center;
+  gap: 2px;
+  padding-right: 4px;
 }
 
 .agent-conversation-action {
-  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: var(--color-text-muted);
-  font: inherit;
-  font-size: 11px;
   line-height: 1;
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
 .agent-conversation-action:hover:not(:disabled) {
-  color: var(--color-primary);
-}
-
-.agent-conversation-delete {
-  border-radius: 0 8px 8px 0;
-  padding-right: 8px;
-}
-
-.agent-conversation-delete:hover:not(:disabled) {
-  background: var(--color-surface-muted);
-  color: var(--color-danger);
+  background: var(--color-danger);
+  color: #fff;
 }
 
 .agent-chat {
