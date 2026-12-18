@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.4.2
-// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；可将授权 JWT 登录态写入当前平台站点 localStorage。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
+// @version      4.4.3
+// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；支持把抓包的物资平台 JWT 写入平台站点登录态 cookie（fine_auth_token）。本系统登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台可粘贴抓包 JWT 或自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -100,6 +100,8 @@
     // 网页弹窗授权拿到的会话（JWT）：只存脚本管理器私有存储，不写页面 localStorage。
     sessionToken: "",
     sessionUsername: "",
+    // 抓包得到的物资平台 JWT：保存后写入平台站点 cookie fine_auth_token 作为网页登录态。
+    platformJwt: "",
     // 当前项目 id（0 = 未选择）：后端按项目隔离申购数据，业务接口都要带 ?project_id=。
     projectId: 0,
     minPurchaseOrderNo: "P05SG0300",
@@ -143,6 +145,121 @@
   const joined = (values) => {
     const value = [...new Set(values.map(clean).filter(Boolean))].join(" / ");
     return value.length <= 128 ? value : `${value.slice(0, 127)}…`;
+  };
+  // —— 物资平台登录态写入（抓包 JWT → cookie fine_auth_token）——
+  // 平台前端/后端用 cookie `fine_auth_token` 作为登录态（DecCst.Cookie.TOKEN，BI.Cache.getCookie），
+  // 公司不提供账号密码时，用户可以把抓包的 JWT 粘贴到设置里，由脚本写入平台站点 cookie。
+  const PLATFORM_JWT_COOKIE = "fine_auth_token";
+  const PLATFORM_JWT_RELOAD_GUARD = "huaxing_platform_jwt_reloaded";
+  const normalizePlatformJwt = (value) => {
+    let text = String(value ?? "").replace(/\s+/g, "");
+    text = text.replace(/^["']|["']$/g, "");
+    return text
+      .replace(/^authorization:bearer/i, "")
+      .replace(/^bearer/i, "")
+      .replace(/^fine_auth_token=/i, "");
+  };
+  const decodePlatformJwtPayload = (token) => {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    try {
+      const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+      const binary = atob(padded);
+      const bytes = Uint8Array.from(binary, (ch) => ch.charCodeAt(0));
+      const payload = JSON.parse(new TextDecoder().decode(bytes));
+      return payload && typeof payload === "object" ? payload : null;
+    } catch {
+      return null;
+    }
+  };
+  const platformJwtStatus = (raw) => {
+    const token = normalizePlatformJwt(raw);
+    if (!token) return null;
+    const payload = decodePlatformJwtPayload(token);
+    if (!payload) return null;
+    const exp = Number(payload.exp) || 0;
+    const now = Math.floor(Date.now() / 1000);
+    const expired = exp > 0 && exp <= now;
+    return {
+      token,
+      payload,
+      exp,
+      expired,
+      maxAge: exp > now ? exp - now : 0,
+    };
+  };
+  const formatPlatformJwtExpiry = (exp) =>
+    exp
+      ? new Date(exp * 1000).toLocaleString("zh-CN", { hour12: false })
+      : "";
+  const writePlatformJwtCookie = (raw) => {
+    const status = platformJwtStatus(raw);
+    if (!status) return { ok: false, error: "平台 JWT 格式无效（应为三段式 JWT）" };
+    if (status.expired) {
+      return {
+        ok: false,
+        expired: true,
+        exp: status.exp,
+        error: "平台 JWT 已过期",
+      };
+    }
+    const parts = [
+      `${PLATFORM_JWT_COOKIE}=${encodeURIComponent(status.token)}`,
+      "path=/",
+      ...(status.maxAge > 0 ? [`max-age=${status.maxAge}`] : []),
+      "SameSite=Lax",
+    ];
+    const cookie = parts.join("; ");
+    const targets = [document];
+    try {
+      if (typeof unsafeWindow !== "undefined" && unsafeWindow.document)
+        targets.push(unsafeWindow.document);
+    } catch {}
+    let written = false;
+    for (const doc of targets) {
+      try {
+        // 清掉可能残留的子路径同名 cookie，避免旧登录态盖住新写入的值。
+        doc.cookie = `${PLATFORM_JWT_COOKIE}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/webroot/decision`;
+        doc.cookie = cookie;
+        written = true;
+      } catch {}
+    }
+    if (!written) return { ok: false, error: "浏览器禁止写入 cookie" };
+    return { ok: true, exp: status.exp };
+  };
+  const applyPlatformJwt = (raw, { previous = "", reloadOnLogin = false } = {}) => {
+    const token = normalizePlatformJwt(raw);
+    if (!token) return { ok: false, error: "平台 JWT 为空" };
+    const result = writePlatformJwtCookie(token);
+    if (!result.ok) return result;
+    const expiry = result.exp
+      ? `，有效期至 ${formatPlatformJwtExpiry(result.exp)}`
+      : "";
+    log(`已写入平台站点登录态（cookie ${PLATFORM_JWT_COOKIE}${expiry}）`, "success");
+    if (
+      reloadOnLogin &&
+      token !== previous &&
+      location.pathname.startsWith("/webroot/decision/login")
+    ) {
+      location.reload();
+      return { ...result, reloaded: true };
+    }
+    return result;
+  };
+  const syncPlatformJwtOnLoad = () => {
+    const stored = normalizePlatformJwt(GM_getValue(key("platformJwt"), ""));
+    if (!stored) return;
+    const current = platformJwtStatus(cookieValue(PLATFORM_JWT_COOKIE));
+    if (current && !current.expired) return;
+    const result = writePlatformJwtCookie(stored);
+    if (!result.ok) return;
+    if (!location.pathname.startsWith("/webroot/decision/login")) return;
+    try {
+      if (sessionStorage.getItem(PLATFORM_JWT_RELOAD_GUARD) === "1") return;
+      sessionStorage.setItem(PLATFORM_JWT_RELOAD_GUARD, "1");
+      location.reload();
+    } catch {}
   };
   // 报表里的日期列解析为 ISO 日期（YYYY-MM-DD）：平台可能给「2026-08-20」「2026/8/20」
   // 「2026年8月20日」「2026-08-20 00:00:00」或「20260820」，后端只接受 ISO 日期。
@@ -908,41 +1025,8 @@
   const logs = [];
   let stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
 
-  // —— JWT 登录态写入 ——
-  // 把已授权的 JWT 登录态写入当前运行站点（平台 origin）的 localStorage：键与网页端登录态一致，
-  // 只写一个 access_token 字符串（不写 refresh_token / 用户信息），供同源页面或工具读取。
-  // 隔离沙箱里 localStorage 可能拿不到页面存储，同时尝试 unsafeWindow.localStorage。
-  const PAGE_JWT_KEY = "access_token";
-  const writePageJwt = (token) => {
-    const value = clean(token);
-    if (!value) return false;
-    let written = false;
-    for (const storage of [
-      (() => {
-        try {
-          return localStorage;
-        } catch {
-          return null;
-        }
-      })(),
-      (() => {
-        try {
-          return typeof unsafeWindow !== "undefined" ? unsafeWindow.localStorage : null;
-        } catch {
-          return null;
-        }
-      })(),
-    ]) {
-      try {
-        if (!storage) continue;
-        storage.setItem(PAGE_JWT_KEY, value);
-        written = true;
-      } catch {}
-    }
-    return written;
-  };
-  // 页面加载时先把已保存的 JWT 写入站点 localStorage，刷新后也能立即读到。
-  writePageJwt(config.sessionToken);
+  // 页面加载时如果平台登录 cookie 缺失/过期，用已保存的抓包 JWT 自动补写。
+  syncPlatformJwtOnLoad();
 
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
@@ -1029,9 +1113,7 @@
     return `${FRONTEND_ORIGIN}/login?${params.toString()}`;
   };
   const rememberSession = (session) => {
-    const token = clean(session?.token);
-    saveField("sessionToken", token);
-    writePageJwt(token);
+    saveField("sessionToken", clean(session?.token));
     saveField(
       "sessionUsername",
       clean(session?.user?.display_name || session?.user?.username),
@@ -1854,11 +1936,13 @@
   };
   const formConfig = () => ({
     projectId: int(ui.project.value, config.projectId, 0, 2147483647),
+    platformJwt: normalizePlatformJwt(ui.platformJwt.value),
     minPurchaseOrderNo: ui.minPurchaseOrderNo.value.trim(),
     dryRun: ui.dryRun.checked,
     autoEnabled: ui.auto.checked,
   });
   const fillForm = () => {
+    ui.platformJwt.value = config.platformJwt;
     ui.minPurchaseOrderNo.value = config.minPurchaseOrderNo;
     ui.dryRun.checked = config.dryRun;
     ui.auto.checked = config.autoEnabled;
@@ -1967,7 +2051,7 @@
 <style>
 :host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.settings-open,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.run{border:0;color:#fff;background:#3f63d8}.save,.settings-open,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.switch{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5b6472}.switch input,.check input{accent-color:#3f63d8}.stats{margin:10px 0;padding:8px 10px;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:6px}.auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.auth-line{display:flex;align-items:center;gap:8px}.web-auth{height:30px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.auth-state{color:#6b7280;font-size:11px}.auth-state[data-kind=success]{color:#0f9d58}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
 </style>
-<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新当前项目的物料编码库">同步编码库</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
+<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新当前项目的物料编码库">同步编码库</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label class="full">平台 JWT<input class="platform-jwt" type="text" autocomplete="off" placeholder="粘贴抓包的 JWT（写入 fine_auth_token 登录 cookie）"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
     document.documentElement.append(host);
     ui = {
       status: shadow.querySelector(".status"),
@@ -1984,6 +2068,7 @@
       authButton: shadow.querySelector(".web-auth"),
       authState: shadow.querySelector(".auth-state"),
       project: shadow.querySelector(".project"),
+      platformJwt: shadow.querySelector(".platform-jwt"),
       minPurchaseOrderNo: shadow.querySelector(".min-po-no"),
       dryRun: shadow.querySelector(".dry-run"),
       save: shadow.querySelector(".save"),
@@ -2025,10 +2110,27 @@
       }
     });
     ui.save.addEventListener("click", () => {
-      saveConfig(formConfig());
+      const previousPlatformJwt = normalizePlatformJwt(config.platformJwt);
+      const values = formConfig();
+      saveConfig(values);
       fillForm();
       log("设置已保存", "success");
       setSettingsOpen(false);
+      if (values.platformJwt) {
+        const result = applyPlatformJwt(values.platformJwt, {
+          previous: previousPlatformJwt,
+          reloadOnLogin: true,
+        });
+        if (!result.ok) {
+          log(
+            result.expired
+              ? `平台 JWT 已过期（${formatPlatformJwtExpiry(result.exp)}），请重新抓包`
+              : `写入平台 JWT 失败：${result.error}`,
+            result.expired ? "warn" : "error",
+          );
+        }
+        if (result.reloaded) return;
+      }
       refreshProjects();
       if (config.autoEnabled) schedule(1500);
       else {
@@ -2043,18 +2145,27 @@
 
   GM_registerMenuCommand("印尼数据平台：同步一次", () => run());
   GM_registerMenuCommand("印尼数据平台：同步物料编码库", () => syncMaterialCodes());
-  GM_registerMenuCommand("印尼数据平台：写入 JWT 登录态", () => {
-    if (!hasSession()) {
-      log("尚未授权，无法写入 JWT 登录态", "warn");
+  GM_registerMenuCommand("印尼数据平台：写入平台 JWT", () => {
+    const input = window.prompt("粘贴抓包的物资平台 JWT（fine_auth_token）：", "");
+    if (input == null) return;
+    const token = normalizePlatformJwt(input);
+    if (!token) {
+      log("平台 JWT 为空，未写入", "warn");
       return;
     }
-    const ok = writePageJwt(config.sessionToken);
-    log(
-      ok
-        ? `已将 JWT 登录态写入当前站点 localStorage（${PAGE_JWT_KEY}）`
-        : "写入 JWT 登录态失败（localStorage 不可用）",
-      ok ? "success" : "error",
-    );
+    const result = applyPlatformJwt(token, { reloadOnLogin: false });
+    if (!result.ok) {
+      log(
+        result.expired
+          ? `平台 JWT 已过期（${formatPlatformJwtExpiry(result.exp)}），请重新抓包`
+          : `写入平台 JWT 失败：${result.error}`,
+        result.expired ? "warn" : "error",
+      );
+      return;
+    }
+    saveField("platformJwt", token);
+    if (ui?.platformJwt) ui.platformJwt.value = token;
+    if (location.pathname.startsWith("/webroot/decision/login")) location.reload();
   });
   GM_registerMenuCommand("印尼数据平台：切换自动模式", () => {
     saveConfig({ autoEnabled: !config.autoEnabled });
