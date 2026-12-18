@@ -82,7 +82,6 @@ web/src/
 ├── layouts/appearanceMenu.ts 用户菜单「外观」二级菜单与档位判定（纯逻辑，有单测）
 ├── layouts/tableModeMenu.ts 用户菜单「表格」二级菜单与模式判定（纯逻辑，有单测）
 ├── layouts/backendMenu.ts  用户菜单「线路」二级菜单：多后端地址切换、线路显示名与 key 解析（纯逻辑，有单测）
-├── layouts/projectRoutes.ts 申购管理模块路由判定：仅申购列表页展示项目切换（纯逻辑，有单测）
 ├── layouts/mainMenu.ts     侧边菜单一级项拼装：按权限位过滤（智能体分组不设权限门禁，始终显示）（纯逻辑，有单测）
 ├── layouts/menuAccordion.ts 侧边菜单手风琴：最多展开一个分组，进入页面时自动展开当前页所在组（纯逻辑，有单测）
 ├── router/index.ts         路由表 + beforeEach 守卫
@@ -171,7 +170,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`；项目切换只在申购管理模块内部（`ProcurementProjectBar`）提供，智能体连接静默沿用该值（缺省回退默认项目）；全局接口忽略该参数 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`；申购计划 / 申购记录在筛选面板提供项目筛选项（默认全部项目），智能体连接静默沿用当前项目（缺省回退默认项目）；全局接口忽略该参数 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -267,7 +266,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 39 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 38 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -281,7 +280,6 @@ web/src/
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读，展示自己的 MCP 地址 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
-| `ProcurementProjectBar.vue` | 申购管理模块内部的项目切换条：`n-select` 展示启用项目，切换调用 `project.select()` 整页刷新；只在申购列表路由由 `AppLayout` 渲染 | 无 props；读取 `useProjectStore` |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
@@ -857,7 +855,7 @@ flowchart LR
 
 | 入口 | 项目从哪来 |
 | --- | --- |
-| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；项目切换只在申购管理模块内部顶部 `ProcurementProjectBar` 提供，切换后整页刷新） |
+| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；申购计划 / 申购记录筛选面板提供项目筛选（默认全部项目）） |
 | 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
 | 小程序申购接口 | 与网页端共用 `auth.RequireProject`：客户端请求前自动解析当前项目并带 `?project_id=`，缺失按 `PROJECT_REQUIRED` 拒绝 |
 | MCP | 连接链接上的 `?project_id=`（须为存在且启用的项目，否则回退默认项目），缺省时用默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
@@ -1202,7 +1200,7 @@ flowchart LR
 | `packages/tools` | 水印相机、水印设置 |
 | `packages/agent` | 智能体（申购助手）：首页左下角 AI 入口进入；会话历史 / 新建 / 删除、流式 Markdown 回答（`t-chat-markdown`）、工具轨迹（思考过程默认折叠）、停止生成、语音输入（`WechatSI` 插件 `getRecordRecognitionManager`，结果追加到输入框）；界面不渲染说明/提示文案与提示词模板（模板只提供给 MCP prompts），不显示/不切换项目；`utils/agentSocket.js` 复用网页端 WebSocket 协议（首帧 `auth`、`turn.start` / `turn.cancel` / `ping`）；`app.json` 配置 `WechatSI` 插件并提供 `scope.record` 授权引导 |
 
-公共组件有 `project-switcher`（申购列表页顶部的项目切换条）、`material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」；只用于下方分组卡片里需要复制的标识类字段值——编码 / 单号 / 子项号 / 位号 / 合同号 / 船号 / 追溯号 / 电话 / 型号规格，空值与占位符不渲染，头图内不使用，其余字段为普通 `user-select` 文本）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目查询参数与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`display.js`（字段展示值清洗：空串与单一 `-` / `\` 等占位符视为空）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`utils/agentSocket.js`（智能体 WebSocket 客户端）、`i18n.agent.js`（智能体双语文案）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
+公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」；只用于下方分组卡片里需要复制的标识类字段值——编码 / 单号 / 子项号 / 位号 / 合同号 / 船号 / 追溯号 / 电话 / 型号规格，空值与占位符不渲染，头图内不使用，其余字段为普通 `user-select` 文本）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目查询参数与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`display.js`（字段展示值清洗：空串与单一 `-` / `\` 等占位符视为空）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`utils/agentSocket.js`（智能体 WebSocket 客户端）、`i18n.agent.js`（智能体双语文案）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
 
 ### 列表页筛选面板（`components/filter-panel`）
 

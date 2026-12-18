@@ -3,8 +3,7 @@ import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, ref } from 'vue'
 import { type DataTableBaseColumn, type DataTableColumns, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import type { PurchaseMaterial } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import { procurementApi, type PurchaseMaterialRow as PurchaseMaterial } from '@/api/procurement'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
@@ -27,6 +26,7 @@ const { items, total, page, pageSize, loading, load, changePage, changePageSize 
     procurementApi.uncodedMaterials({
       page: pager.page,
       page_size: pager.page_size,
+      project_id: 'all',
       status: defaultPurchasePlanStatus,
     }),
   initialFilters: () => ({}),

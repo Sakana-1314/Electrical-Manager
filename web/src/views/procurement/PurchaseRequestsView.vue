@@ -4,12 +4,11 @@ import { computed, h, onMounted, reactive, ref, watch } from 'vue'
 import { NTag, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
-  PurchaseRecord,
   PurchaseRecordBatchUpdate,
   PurchaseRecordFilterOptions,
   PurchaseRecordResultExportRequest,
 } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import { procurementApi, type PurchaseRecordRow as PurchaseRecord } from '@/api/procurement'
 import { AppError } from '@/api/client'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportLoadingOverlay from '@/components/ExportLoadingOverlay.vue'
@@ -31,12 +30,14 @@ import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderTwoLineText } from '@/utils/tableText'
 import { useAuthStore } from '@/stores/auth'
+import { useProjectStore } from '@/stores/project'
 import { formatUnitPrice } from '@/utils/purchase'
 import PinyinSelect from '@/components/PinyinSelect.vue'
 
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const projectStore = useProjectStore()
 const message = useMessage()
 const rowClickGuard = createTableRowClickGuard()
 /** 详情弹窗的写权限：无写权限时字段禁用、页脚只留「取消」（与原详情页一致）。 */
@@ -44,7 +45,20 @@ const canWrite = computed(() => auth.can('purchase:write'))
 const filterExpanded = ref(false)
 const EMPTY_STATUS_FILTER = '__empty_status__'
 const EMPTY_SUBITEM_FILTER = '__empty_subitem_no__'
+const projectOptions = computed(() => [
+  { label: '全部项目', value: 'all' as const },
+  ...projectStore.enabledProjects.map((item) => ({
+    label: item.name?.trim() || '未命名项目',
+    value: item.id,
+  })),
+])
+function parseProjectFilter(value: Parameters<typeof routeQueryString>[0]): number | 'all' {
+  const raw = routeQueryString(value)
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? id : 'all'
+}
 type RecordFilters = {
+  project_id: number | 'all'
   name: string
   model_spec: string
   usage: string
@@ -99,6 +113,7 @@ const {
     procurementApi.records({
       page: pager.page,
       page_size: pager.page_size,
+      project_id: f.project_id,
       name: f.name.trim() || undefined,
       model_spec: f.model_spec.trim() || undefined,
       usage: f.usage.trim() || undefined,
@@ -115,6 +130,7 @@ const {
       sort_order: f.sort_order || undefined,
     }),
   initialFilters: () => ({
+    project_id: 'all',
     name: '',
     model_spec: '',
     usage: '',
@@ -137,6 +153,7 @@ const {
       const sortBy = routeQueryString(route.query.sort_by)
       const sortOrder = routeQueryString(route.query.sort_order)
       return {
+        project_id: parseProjectFilter(route.query.project_id),
         name: routeQueryString(route.query.name),
         model_spec: routeQueryString(route.query.model_spec),
         usage: routeQueryString(route.query.usage),
@@ -154,6 +171,7 @@ const {
       }
     },
     toQuery: (f) => ({
+      project_id: f.project_id === 'all' ? undefined : f.project_id,
       name: f.name,
       model_spec: f.model_spec,
       usage: f.usage,
@@ -223,6 +241,12 @@ const selectedRecords = computed(() => {
   const selected = new Set(checkedRowKeys.value.map(Number))
   return items.value.filter((item) => selected.has(item.line_id))
 })
+/** 批量操作要求选中行同属一个项目；返回项目 id，混合项目返回 'mixed'。 */
+function selectedRecordProjectId(): number | null | 'mixed' {
+  const ids = new Set(selectedRecords.value.map((item) => item.project_id ?? null))
+  if (ids.size > 1) return 'mixed'
+  return [...ids][0] ?? null
+}
 const batchEditForm = reactive({
   update_plan_date: false,
   plan_date: null as number | null,
@@ -266,10 +290,19 @@ const batchChangedCount = computed(
 )
 const activeFilterCount = computed(
   () =>
-    Object.entries(filters)
-      // 排序字段不视为启用筛选
-      .filter(([key]) => key !== 'sort_by' && key !== 'sort_order')
-      .filter(([, value]) => value?.trim()).length,
+    [
+      filters.project_id === 'all' ? '' : String(filters.project_id),
+      filters.name.trim(),
+      filters.model_spec.trim(),
+      filters.usage.trim(),
+      filters.trace_no.trim(),
+      filters.purchase_order_no.trim(),
+      filters.actual_demand_person,
+      filters.purchase_responsible,
+      filters.salesperson,
+      filters.status,
+      filters.subitem_no,
+    ].filter(Boolean).length,
 )
 type RecordColumnKey =
   | 'plan_date'
@@ -627,11 +660,15 @@ function rowProps(row: PurchaseRecord) {
 /** 筛选下拉选项只是辅助数据：失败时保留上一次的选项，不影响保存 / 删除等主流程的结果提示 */
 async function loadFilterOptions() {
   try {
-    filterOptions.value = await procurementApi.recordFilterOptions()
+    filterOptions.value = await procurementApi.recordFilterOptions(filters.project_id)
   } catch {
     // 静默：选项沿用上一次结果
   }
 }
+watch(
+  () => filters.project_id,
+  () => void loadFilterOptions(),
+)
 
 async function exportResults() {
   // 物资列在导出时展开成「名称 / 型号 / 编码」三列（Excel 一直如此），
@@ -721,8 +758,14 @@ function closeDetail() {
 /** 按 id 打开详情弹窗（旧详情页链接、转为计划/再次申购跳转等都用它）。 */
 async function openDetailById(lineId: number) {
   detailId.value = lineId
+  const knownProjectId =
+    items.value.find((item) => item.line_id === lineId)?.project_id ??
+    (filters.project_id === 'all' ? null : filters.project_id)
   try {
-    const record = await procurementApi.record(lineId)
+    const record =
+      knownProjectId !== null
+        ? await procurementApi.record(lineId, knownProjectId)
+        : await procurementApi.record(lineId)
     openEditRecord(record)
   } catch (error) {
     message.error(error instanceof Error ? error.message : '申购记录加载失败')
@@ -767,6 +810,10 @@ async function onReapplyCreated(planId: number) {
 function openBatchEdit() {
   if (!selectedRecords.value.length) {
     message.warning('请先选择至少一条申购记录')
+    return
+  }
+  if (selectedRecordProjectId() === 'mixed') {
+    message.warning('请选择同一项目的申购记录后再批量修改')
     return
   }
   Object.assign(batchEditForm, {
@@ -896,9 +943,14 @@ async function batchUpdate() {
   }
 
   const updatedCount = selectedRecords.value.length
+  const projectId = selectedRecordProjectId()
+  if (projectId === 'mixed') {
+    message.warning('请选择同一项目的申购记录后再批量修改')
+    return
+  }
   batchUpdating.value = true
   try {
-    await procurementApi.batchUpdateRecords(payload)
+    await procurementApi.batchUpdateRecords(payload, projectId)
     message.success(`已批量修改 ${updatedCount} 条申购记录`)
     showBatchEdit.value = false
     checkedRowKeys.value = []
@@ -922,6 +974,10 @@ onMounted(() => {
     <n-card class="filter-card" :bordered="false">
       <div class="filter-panel">
         <div class="filter-grid" :class="{ 'is-collapsed': !filterExpanded }">
+          <label class="filter-field">
+            <span>项目</span>
+            <n-select v-model:value="filters.project_id" :options="projectOptions" />
+          </label>
           <label class="filter-field">
             <span>物资名称</span>
             <n-input

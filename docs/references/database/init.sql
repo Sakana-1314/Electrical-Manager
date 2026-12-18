@@ -285,28 +285,22 @@ CREATE INDEX IF NOT EXISTS ix_file_object_deleted_at ON file_object (deleted_at)
 
 CREATE TABLE IF NOT EXISTS material_code_library (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   material_code VARCHAR(64) NOT NULL,
   name VARCHAR(128) NULL,
   model_spec VARCHAR(255) NULL,
   unit_name VARCHAR(32) NOT NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_material_code_library PRIMARY KEY (id),
-  CONSTRAINT uq_material_code_library_project_material_code UNIQUE (project_id, material_code),
-  CONSTRAINT fk_material_code_library_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT uq_material_code_library_material_code UNIQUE (material_code)
 );
 
 CREATE TABLE IF NOT EXISTS material_price (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   material_code VARCHAR(64) NOT NULL,
   unit_price NUMERIC(18, 6) NOT NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_material_price PRIMARY KEY (id),
-  CONSTRAINT uq_material_price_project_material_code UNIQUE (project_id, material_code),
-  CONSTRAINT fk_material_price_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT uq_material_price_material_code UNIQUE (material_code)
 );
 
 CREATE TABLE IF NOT EXISTS excel_import_job (
@@ -572,7 +566,6 @@ CREATE INDEX IF NOT EXISTS ix_purchase_material_image_file_id ON purchase_materi
 
 CREATE TABLE IF NOT EXISTS purchase_plan_template (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   material_code VARCHAR(64) NULL,
   category VARCHAR(64) NULL,
   urgency VARCHAR(32) NOT NULL DEFAULT '正常',
@@ -589,30 +582,21 @@ CREATE TABLE IF NOT EXISTS purchase_plan_template (
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
-  CONSTRAINT pk_purchase_plan_template PRIMARY KEY (id),
-  CONSTRAINT fk_purchase_plan_template_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT pk_purchase_plan_template PRIMARY KEY (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_purchase_plan_template_project_id
-  ON purchase_plan_template (project_id);
 
 CREATE TABLE IF NOT EXISTS purchase_plan_template_image (
   plan_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_purchase_plan_template_image PRIMARY KEY (plan_id, file_id),
   CONSTRAINT fk_purchase_plan_template_image_plan_id_purchase_plan_template
     FOREIGN KEY (plan_id) REFERENCES purchase_plan_template (id) ON DELETE CASCADE,
   CONSTRAINT fk_purchase_plan_template_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_purchase_plan_template_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_purchase_plan_template_image_project_id
-  ON purchase_plan_template_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_purchase_plan_template_image_file_id ON purchase_plan_template_image (file_id);
 
@@ -1410,7 +1394,6 @@ COMMENT ON COLUMN file_object."updated_at" IS '更新时间';
 COMMENT ON COLUMN file_object."deleted_at" IS '软删除时间；非空表示待删除：保留 7 个完整自然日，到期后的第一个凌晨 2 点复查引用仍无引用才物理清除（保留期内可撤销）';
 COMMENT ON TABLE material_code_library IS '物资编码库（编码 / 名称 / 型号对照）';
 COMMENT ON COLUMN material_code_library."id" IS '主键';
-COMMENT ON COLUMN material_code_library."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN material_code_library."material_code" IS '物资编码，项目内唯一';
 COMMENT ON COLUMN material_code_library."name" IS '名称';
 COMMENT ON COLUMN material_code_library."model_spec" IS '型号规格';
@@ -1418,7 +1401,6 @@ COMMENT ON COLUMN material_code_library."unit_name" IS '单位';
 COMMENT ON COLUMN material_code_library."created_at" IS '创建时间';
 COMMENT ON TABLE material_price IS '物料价格（货品编码 → 物料编码 + 全成本单价-人民币）';
 COMMENT ON COLUMN material_price."id" IS '主键';
-COMMENT ON COLUMN material_price."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN material_price."material_code" IS '物料编码（价格表的「货品编码」），项目内唯一';
 COMMENT ON COLUMN material_price."unit_price" IS '全成本单价-人民币；没有价格的行导入时跳过，因此不会存 NULL';
 COMMENT ON COLUMN material_price."created_at" IS '创建时间';
@@ -1570,7 +1552,6 @@ COMMENT ON COLUMN purchase_material_image."file_id" IS '主键之一，关联文
 COMMENT ON COLUMN purchase_material_image."sort_order" IS '展示排序';
 COMMENT ON TABLE purchase_plan_template IS '周期性申购计划模板';
 COMMENT ON COLUMN purchase_plan_template."id" IS '主键';
-COMMENT ON COLUMN purchase_plan_template."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_plan_template."material_code" IS '物资编码；NULL 即未编码';
 COMMENT ON COLUMN purchase_plan_template."category" IS '分类';
 COMMENT ON COLUMN purchase_plan_template."urgency" IS '紧急程度';
@@ -1589,7 +1570,6 @@ COMMENT ON COLUMN purchase_plan_template."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_plan_template."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
 COMMENT ON TABLE purchase_plan_template_image IS '计划模板图片关联';
 COMMENT ON COLUMN purchase_plan_template_image."plan_id" IS '主键之一，关联计划模板';
-COMMENT ON COLUMN purchase_plan_template_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_plan_template_image."file_id" IS '主键之一，关联文件';
 COMMENT ON COLUMN purchase_plan_template_image."sort_order" IS '展示排序';
 COMMENT ON TABLE purchase_request_line IS '申购记录物资行（含计划快照）';

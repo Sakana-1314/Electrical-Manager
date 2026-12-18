@@ -10,7 +10,7 @@ import (
 
 // Register 注册申购模块全部路由（顺序与原 api/v1/__init__.py 一致）。
 func Register(r *web.Router) {
-	m := r.Group("/procurement/plans", auth.RequireProject)
+	m := r.Group("/procurement/plans", auth.OptionalProject)
 	m.GET("", listMaterials, auth.PurchaseReader)
 	m.GET("/filter-options", materialFilterOptions, auth.PurchaseReader)
 	m.POST("", createMaterial, auth.PurchaseWriter)
@@ -25,22 +25,22 @@ func Register(r *web.Router) {
 	m.DELETE("/{material_id}", deleteMaterial, auth.PurchaseWriter)
 	m.POST("/{material_id}/move-to-record", moveToRecord, auth.PurchaseWriter)
 
-	t := r.Group("/procurement/plan-templates", auth.RequireProject)
+	t := r.Group("/procurement/plan-templates")
 	t.GET("", listTemplates, auth.PurchaseReader)
 	t.GET("/filter-options", templateFilterOptions, auth.PurchaseReader)
 	t.POST("", createTemplate, auth.PurchaseWriter)
 	t.GET("/{template_id}", templateDetail, auth.PurchaseReader)
 	t.PATCH("/{template_id}", updateTemplate, auth.PurchaseWriter)
 	t.DELETE("/{template_id}", deleteTemplate, auth.PurchaseWriter)
-	t.POST("/{template_id}/generate", generatePurchasePlan, auth.PurchaseWriter)
+	t.POST("/{template_id}/generate", generatePurchasePlan, auth.RequireProject, auth.PurchaseWriter)
 
-	s := r.Group("/procurement", auth.RequireProject)
+	s := r.Group("/procurement", auth.OptionalProject)
 	s.GET("/record-sync/targets", syncTargets, auth.PurchaseWriter)
 	s.POST("/record-sync/trace/{trace_no}", syncTrace, auth.PurchaseWriter)
 	s.GET("/record-sync/order-targets", syncOrderTargets, auth.PurchaseWriter)
 	s.POST("/record-sync/orders/{purchase_order_no}/apply", syncOrderApply, auth.PurchaseWriter)
 
-	q := r.Group("/procurement", auth.RequireProject)
+	q := r.Group("/procurement", auth.OptionalProject)
 	q.GET("/records", listPurchaseRecords, auth.PurchaseReader)
 	q.GET("/records/filter-options", purchaseRecordFilterOptions, auth.PurchaseReader)
 	q.POST("/records/export-results", exportPurchaseRecordResults, auth.PurchaseReader)

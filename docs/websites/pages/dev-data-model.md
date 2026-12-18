@@ -122,7 +122,6 @@ flowchart TD
 erDiagram
     project ||--o{ purchase_material : "归属项目"
     project ||--o{ purchase_request : "归属项目"
-    project ||--o{ material_code_library : "归属项目"
     project ||--o{ share_link : "归属项目"
 ```
 
@@ -139,15 +138,15 @@ erDiagram
 
 默认项目不能停用、不能删除，也不能直接取消默认（把别的项目设为默认即可）；项目下已有申购数据时不能删除，只能停用。
 
-### 项目域表（12 张）
+### 项目域表（8 张）
 
-`excel_import_job`、`excel_export_job`、`material_code_library`、`material_price`、`purchase_material`、`purchase_material_image`、`purchase_plan_template`、`purchase_plan_template_image`、`purchase_request`、`purchase_request_line`、`purchase_request_line_image`、`share_link`。
+`excel_import_job`、`excel_export_job`、`purchase_material`、`purchase_material_image`、`purchase_request`、`purchase_request_line`、`purchase_request_line_image`、`share_link`。
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（36 张，不隔离）
+### 全局表（40 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -171,8 +170,6 @@ erDiagram
 
 | 表 | 唯一键 |
 | --- | --- |
-| `material_code_library` | `uq_material_code_library_project_material_code` (`project_id`, `material_code`) |
-| `material_price` | `uq_material_price_project_material_code` (`project_id`, `material_code`) |
 
 
 ### 项目上下文从哪来
@@ -450,15 +447,15 @@ erDiagram
 | `excel_export_job` | `finished_at` | DATETIME(6) | 是 | NULL | 结束时间 |
 | `excel_export_job` | *索引 / 外键* | — | — | — | 索引 `pk_excel_export_job(id)`、`ix_excel_export_job_type_status(export_type, status, id)`；外键 `created_by → app_user.id`（无 `ON DELETE` 子句，即 RESTRICT） |
 | `material_code_library` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
-| `material_code_library` | `material_code` | VARCHAR(64) | 否 | 无 | 物资编码，项目内唯一 |
+| `material_code_library` | `material_code` | VARCHAR(64) | 否 | 无 | 物资编码，全局唯一 |
 | `material_code_library` | `name` | VARCHAR(128) | 是 | NULL | 名称 |
 | `material_code_library` | `model_spec` | VARCHAR(255) | 是 | NULL | 型号规格 |
 | `material_code_library` | `unit_name` | VARCHAR(32) | 否 | 无 | 单位 |
-| `material_code_library` | *索引 / 外键* | — | — | — | 索引 `pk_material_code_library(id)`；唯一 `uq_material_code_library_project_material_code(project_id, material_code)`（按项目唯一）；外键：无 |
+| `material_code_library` | *索引 / 外键* | — | — | — | 索引 `pk_material_code_library(id)`；唯一 `uq_material_code_library_material_code(material_code)`（全局唯一）；外键：无 |
 | `material_price` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `material_price` | `material_code` | VARCHAR(64) | 否 | 无 | 物料编码（价格表的「货品编码」），项目内唯一 |
 | `material_price` | `unit_price` | DECIMAL(18, 6) | 否 | 无 | 全成本单价-人民币；没有价格的行导入时跳过，因此不会存 NULL |
-| `material_price` | *索引 / 外键* | — | — | — | 索引 `pk_material_price(id)`；唯一 `uq_material_price_project_material_code(project_id, material_code)`（按项目唯一）；外键：无 |
+| `material_price` | *索引 / 外键* | — | — | — | 索引 `pk_material_price(id)`；唯一 `uq_material_price_material_code(material_code)`（全局唯一）；外键：无 |
 | `share_link` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `share_link` | `token` | VARCHAR(36) | 否 | 无 | 分享令牌（UUID，唯一，不可猜解） |
 | `share_link` | `share_type` | ENUM('PURCHASE_PLAN','PURCHASE_RECORD') | 否 | 无 | 分享数据类型，接口值为 `purchase_plan` / `purchase_record` |

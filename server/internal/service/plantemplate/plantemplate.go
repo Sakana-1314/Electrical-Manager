@@ -26,17 +26,6 @@ type Template struct {
 	Images []material.Image
 }
 
-func scopeAnd(s *db.Session, alias string) (string, []any, error) {
-	cond, args, err := s.ScopeFilter(alias)
-	if err != nil {
-		return "", nil, err
-	}
-	if cond == "1=1" {
-		return "", nil, nil
-	}
-	return " AND " + cond, args, nil
-}
-
 type imageRow struct {
 	OwnerID   int64 `db:"link_owner_id"`
 	SortOrder int64 `db:"link_sort_order"`
@@ -48,15 +37,11 @@ func loadImages(s *db.Session, ids []int64) (map[int64][]material.Image, error) 
 	if len(ids) == 0 {
 		return out, nil
 	}
-	scope, sargs, err := scopeAnd(s, "i.")
-	if err != nil {
-		return nil, err
-	}
 	var rows []imageRow
 	q := "SELECT i.plan_id AS link_owner_id, i.sort_order AS link_sort_order, " + model.Prefixed("f", model.ColsFileObject) +
-		" FROM purchase_plan_template_image i JOIN file_object f ON f.id = i.file_id WHERE i.plan_id IN (?)" + scope +
+		" FROM purchase_plan_template_image i JOIN file_object f ON f.id = i.file_id WHERE i.plan_id IN (?)" +
 		" ORDER BY i.plan_id, i.sort_order"
-	if err := s.SelectIn(&rows, q, append([]any{ids}, sargs...)...); err != nil {
+	if err := s.SelectIn(&rows, q, ids); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
@@ -100,12 +85,8 @@ func TemplateRead(t *Template) schema.PurchasePlanTemplateRead {
 
 // GetTemplate 对应 get_template：不存在报 NOT_FOUND「周期性计划不存在」。
 func GetTemplate(s *db.Session, templateID int64) (*Template, error) {
-	scope, sargs, err := scopeAnd(s, "")
-	if err != nil {
-		return nil, err
-	}
 	var row model.PurchasePlanTemplate
-	ok, err := s.Find(&row, "SELECT "+model.ColsPurchasePlanTemplate+" FROM purchase_plan_template WHERE id = ?"+scope, append([]any{templateID}, sargs...)...)
+	ok, err := s.Find(&row, "SELECT "+model.ColsPurchasePlanTemplate+" FROM purchase_plan_template WHERE id = ?", templateID)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +108,21 @@ func imagesFromFiles(files []model.FileObject) []material.Image {
 	return out
 }
 
-func insertImages(s *db.Session, table, ownerCol string, pid, ownerID int64, images []material.Image) error {
+func insertImages(s *db.Session, table, ownerCol string, ownerID int64, images []material.Image) error {
+	if len(images) == 0 {
+		return nil
+	}
+	values := make([]string, len(images))
+	args := make([]any, 0, len(images)*3)
+	for i, img := range images {
+		values[i] = "(?, ?, ?)"
+		args = append(args, ownerID, img.FileID, img.SortOrder)
+	}
+	_, err := s.Exec("INSERT INTO "+table+" ("+ownerCol+", file_id, sort_order) VALUES "+strings.Join(values, ", "), args...)
+	return err
+}
+
+func insertImagesWithProject(s *db.Session, table, ownerCol string, pid, ownerID int64, images []material.Image) error {
 	if len(images) == 0 {
 		return nil
 	}
@@ -158,28 +153,24 @@ func CreateTemplate(s *db.Session, data schema.PurchasePlanTemplateCreate) (*Tem
 	if err != nil {
 		return nil, err
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	now := common.UTCNow()
 	t := model.PurchasePlanTemplate{
 		MaterialCode: data.MaterialCode, Category: data.Category, Urgency: data.Urgency,
 		DemandDepartment: data.DemandDepartment, Name: data.Name, ModelSpec: data.ModelSpec, UnitName: data.UnitName,
 		ActualDemandPerson: firstNonEmpty(data.ActualDemandPerson, responsible), PurchaseResponsible: responsible,
 		PlannedQty: data.PlannedQty, Usage: data.Usage, SubitemNo: data.SubitemNo, Remark: data.Remark,
-		ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
+		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO purchase_plan_template (material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+	id, err := s.Insert("INSERT INTO purchase_plan_template (material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 		t.MaterialCode, t.Category, t.Urgency, t.DemandDepartment, t.Name, t.ModelSpec, t.UnitName, t.ActualDemandPerson,
-		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.ProjectID,
+		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark,
 		t.CreatedAt, t.UpdatedAt, t.Version)
 	if err != nil {
 		return nil, err
 	}
 	t.ID = id
 	images := imagesFromFiles(files)
-	if err := insertImages(s, "purchase_plan_template_image", "plan_id", pid, id, images); err != nil {
+	if err := insertImages(s, "purchase_plan_template_image", "plan_id", id, images); err != nil {
 		return nil, err
 	}
 	common.BumpPurchaseOptions(s)
@@ -221,22 +212,22 @@ func UpdateTemplate(s *db.Session, t *Template, data schema.PurchasePlanTemplate
 	prevVersion := t.Version
 	t.Version++
 	t.UpdatedAt = common.UTCNow()
-	res, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
+	res, err := s.Exec("UPDATE purchase_plan_template SET material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
 		t.MaterialCode, t.Category, t.Urgency, t.DemandDepartment, t.Name, t.ModelSpec, t.UnitName, t.ActualDemandPerson,
 		t.PurchaseResponsible, t.PlannedQty, t.Usage, t.SubitemNo, t.Remark, t.Version, t.UpdatedAt,
-		t.ID, t.ProjectID, prevVersion)
+		t.ID, prevVersion)
 	if err != nil {
 		return nil, err
 	}
-	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+	if err := common.RequireVersionWrite(s, res, prevVersion, "SELECT version FROM purchase_plan_template WHERE id = ?", t.ID); err != nil {
 		return nil, err
 	}
 	if data.ImageIDs != nil {
-		if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+		if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ?", t.ID); err != nil {
 			return nil, err
 		}
 		images := imagesFromFiles(files)
-		if err := insertImages(s, "purchase_plan_template_image", "plan_id", t.ProjectID, t.ID, images); err != nil {
+		if err := insertImages(s, "purchase_plan_template_image", "plan_id", t.ID, images); err != nil {
 			return nil, err
 		}
 		t.Images = images
@@ -250,21 +241,21 @@ func DeleteTemplate(s *db.Session, t *Template, version *int64) error {
 	if err := apperr.ValidateVersion(version, t.Version); err != nil {
 		return err
 	}
-	if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+	if _, err := s.Exec("DELETE FROM purchase_plan_template_image WHERE plan_id = ?", t.ID); err != nil {
 		return err
 	}
 	var res sql.Result
 	var err error
 	if version != nil {
-		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ? AND version = ?", t.ID, t.ProjectID, *version)
+		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND version = ?", t.ID, *version)
 	} else {
-		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID)
+		res, err = s.Exec("DELETE FROM purchase_plan_template WHERE id = ?", t.ID)
 	}
 	if err != nil {
 		return err
 	}
 	if version != nil {
-		if err := common.RequireVersionWrite(s, res, *version, "SELECT version FROM purchase_plan_template WHERE id = ? AND project_id = ?", t.ID, t.ProjectID); err != nil {
+		if err := common.RequireVersionWrite(s, res, *version, "SELECT version FROM purchase_plan_template WHERE id = ?", t.ID); err != nil {
 			return err
 		}
 	}
@@ -298,7 +289,7 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 	// 生成时按引用复制镜像：复用同一 file_id，不复制文件本体。
 	images := make([]material.Image, len(t.Images))
 	copy(images, t.Images)
-	if err := insertImages(s, "purchase_material_image", "material_id", pid, id, images); err != nil {
+	if err := insertImagesWithProject(s, "purchase_material_image", "material_id", pid, id, images); err != nil {
 		return nil, err
 	}
 	common.BumpPurchaseOptions(s)

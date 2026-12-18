@@ -93,7 +93,7 @@ func GetPurchase(s *db.Session, materialID int64) (*Purchase, error) {
 // PurchaseRead 把计划行转成接口结构。
 func PurchaseRead(item *Purchase) schema.PurchaseMaterialRead {
 	return schema.PurchaseMaterialRead{
-		ID: item.ID, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
+		ID: item.ID, ProjectID: item.ProjectID, PlanDate: item.PlanDate, MaterialCode: item.MaterialCode, Category: item.Category,
 		Urgency: item.Urgency, DemandDepartment: item.DemandDepartment, Name: item.Name, ModelSpec: item.ModelSpec,
 		UnitName: item.UnitName, ActualDemandPerson: item.ActualDemandPerson, PurchaseResponsible: item.PurchaseResponsible,
 		PlannedQty: item.PlannedQty, Usage: item.Usage, SubitemNo: item.SubitemNo, Remark: item.Remark,

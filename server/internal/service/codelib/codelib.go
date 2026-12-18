@@ -179,7 +179,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 			truncatedModel++
 		}
 	}
-	if err := importjob.ReplaceProjectRows(s, model.TableMaterialCodeLibrary, []string{"material_code", "name", "model_spec", "unit_name"}, args); err != nil {
+	if err := importjob.ReplaceGlobalRows(s, model.TableMaterialCodeLibrary, []string{"material_code", "name", "model_spec", "unit_name"}, args); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -191,29 +191,21 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	}, nil
 }
 
-// MaterialCodeExists 编码是否已收录于当前项目的物料编码库（空编码返回 false）。
+// MaterialCodeExists 编码是否已收录于共享物料编码库（空编码返回 false）。
 func MaterialCodeExists(s *db.Session, materialCode string) (bool, error) {
 	if materialCode == "" {
 		return false, nil
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return false, err
-	}
 	var id int64
-	return s.Find(&id, "SELECT id FROM material_code_library WHERE project_id = ? AND material_code = ? LIMIT 1", pid, materialCode)
+	return s.Find(&id, "SELECT id FROM material_code_library WHERE material_code = ? LIMIT 1", materialCode)
 }
 
 // LastImportAt 返回当前项目最近一次物料编码库导入时间。
 // 导入是整表替换且每次写入都会把 created_at 设为导入时刻，因此直接取数据表里最新的
 // created_at，即使 excel_import_job 历史任务被定期清理也不会丢失导入时间；从未导入返回 nil。
 func LastImportAt(s *db.Session) (*time.Time, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	var at *time.Time
-	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_code_library WHERE project_id = ?", pid); err != nil {
+	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_code_library"); err != nil {
 		return nil, err
 	}
 	return at, nil

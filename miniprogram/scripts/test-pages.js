@@ -49,6 +49,23 @@ global.wx = {
   showModal: () => {},
   pageScrollTo: () => {},
   stopPullDownRefresh: () => {},
+  createSelectorQuery: () => {
+    const query = {
+      in() {
+        return query;
+      },
+      select() {
+        return query;
+      },
+      boundingClientRect() {
+        return query;
+      },
+      exec(callback) {
+        if (callback) callback([null, null]);
+      },
+    };
+    return query;
+  },
   getNetworkType: (options = {}) => {
     if (options.success) options.success({ networkType: global.__networkType || 'wifi' });
   },
@@ -289,9 +306,10 @@ function assertSections(page, label) {
       assert(section.fromLabel && section.toLabel, `${label}: ${section.key} needs range labels`);
       return;
     }
-    // 候选值来自接口，桩里可能为空：只要有「全部」这一项就算结构正确。
+    // 候选值来自接口，桩里可能为空：只要有默认首项（一般为「全部」）就算结构正确。
     assert(section.options.length >= 1, `${label}: section ${section.key} needs options`);
-    assert(section.options[0].value === '', `${label}: section ${section.key} must start with 全部`);
+    const defaultValue = section.defaultValue !== undefined ? section.defaultValue : '';
+    assert(section.options[0].value === defaultValue, `${label}: section ${section.key} must start with its default`);
     const values = section.options.map((option) => option.value);
     assert.strictEqual(new Set(values).size, values.length, `${label}: duplicate option values`);
   });
@@ -346,6 +364,26 @@ async function run() {
     panel.data.sectionsView[0].options.find((option) => option.value === '待整改').selected,
     'panel must mark the active option',
   );
+
+  // 分区声明的默认值（如项目筛选默认全部项目）不算生效条件。
+  const defaultPanel = loadFilterPanel();
+  defaultPanel.data.sections = [
+    {
+      key: 'project',
+      title: '项目',
+      defaultValue: 'all',
+      options: [
+        { label: '全部项目', value: 'all' },
+        { label: '二期项目', value: '2' },
+      ],
+    },
+  ];
+  defaultPanel.setProperty('active', { project: 'all' });
+  defaultPanel.refresh();
+  assert(defaultPanel.data.activeCount === 0, 'default filter value must not show an active badge');
+  defaultPanel.setProperty('active', { project: '2' });
+  defaultPanel.refresh();
+  assert(defaultPanel.data.activeCount === 1, 'non-default filter value must count as active');
 
   // 打开面板 → 草稿与已生效值一致；点选项只改草稿，不发事件
   panel.openSheet();
@@ -571,6 +609,13 @@ async function run() {
   panel.closeSheet();
 
   // ===== 申购计划页 =====
+  global.__responses = {
+    '/projects': [
+      { id: 1, name: '华星现有项目', enabled: true, is_default: true },
+      { id: 2, name: '二期项目', enabled: true, is_default: false },
+      { id: 3, name: '停用项目', enabled: false, is_default: false },
+    ],
+  };
   global.__cachedResponse = {
     actual_demand_persons: ['李建军', '王海涛'],
     subitem_nos: ['201'],
@@ -582,10 +627,30 @@ async function run() {
   assertSections(page, 'purchase-plans');
   const planSections = page.data.filterSections.map((section) => section.key);
   assert.deepStrictEqual(planSections, [
-    'urgency', 'category', 'actualDemandPerson', 'purchaseResponsible', 'demandDepartment', 'subitemNo', 'planDate',
+    'project', 'urgency', 'category', 'actualDemandPerson', 'purchaseResponsible', 'demandDepartment', 'subitemNo', 'planDate',
   ]);
+  // 项目筛选：默认全部项目（value=all），其后是启用项目（停用项目不展示）。
+  const projectSection = page.data.filterSections[0];
+  assert(projectSection.defaultValue === 'all', 'project section must default to all');
+  assert(
+    projectSection.options[0].value === 'all' && projectSection.options[0].label === i18n.t('filterAllProjects'),
+    'project section must start with 全部项目',
+  );
+  assert(
+    projectSection.options.map((option) => option.value).join(',') === 'all,1,2',
+    'project options must list enabled projects after 全部项目',
+  );
+  assert(page.data.filters.project === 'all', 'project filter must default to all');
+  // 默认列表请求必须显式带 project_id=all（跨项目）。
+  let initialPlanRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
+  assert(initialPlanRequest && initialPlanRequest.data.project_id === 'all', 'default list must send project_id=all');
+  const planFilterOptionsRequest = requests.find((item) => item.url === '/procurement/plans/filter-options');
+  assert(
+    planFilterOptionsRequest && planFilterOptionsRequest.data.project_id === 'all',
+    'filter options must follow the project filter',
+  );
   // 当前用户固定置顶
-  const personOptions = page.data.filterSections[2].options;
+  const personOptions = page.data.filterSections[3].options;
   assert(personOptions[1].value === '张三' && personOptions[1].label.indexOf('当前用户') >= 0, 'current user pinned');
   // 确认筛选后请求带上对应参数
   requests.length = 0;
@@ -595,10 +660,18 @@ async function run() {
   assert(planRequest, 'purchase-plans request missing');
   assert(planRequest.data.urgency === '紧急', 'urgency must be sent');
   assert(planRequest.data.category === '备品备件', 'category must be sent');
+  assert(planRequest.data.project_id === 'all', 'unchanged project filter must send project_id=all');
   assert(page.data.filtered === true, 'filtered flag must be set');
+  // 选择具体项目后列表请求带数字 project_id
+  requests.length = 0;
+  page.onFilterChange({ detail: { values: { project: '2', urgency: '紧急', category: '备品备件' } } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  const projectPlanRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
+  assert(projectPlanRequest && projectPlanRequest.data.project_id === '2', 'selected project must be sent');
+  assert(page.data.filters.project === '2', 'selected project must be kept on the page');
   // 面板点「确定」但条件没变：不重复请求
   requests.length = 0;
-  page.onFilterChange({ detail: { values: { urgency: '紧急', category: '备品备件' } } });
+  page.onFilterChange({ detail: { values: { project: '2', urgency: '紧急', category: '备品备件' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
   assert(
     !requests.some((item) => item.url === '/procurement/plans'),
@@ -608,11 +681,11 @@ async function run() {
   // ===== 分字段搜索 = 多字段组合搜索（AND） =====
   // 多个字段同时填 => 各自发到自己的参数上（AND），不收窄成一个 keyword。
   // 先清掉上一步留的综合搜索词，避免两套通道互相干扰。
-  page.setData({ keyword: '', filters: {} });
+  page.setData({ keyword: '', filters: { project: 'all' } });
   requests.length = 0;
   page.onFilterChange({
     detail: {
-      values: { urgency: '紧急' },
+      values: { project: 'all', urgency: '紧急' },
       fields: { name: '接触器', materialCode: 'E011' },
     },
   });
@@ -628,7 +701,7 @@ async function run() {
 
   // 只填一个字段时也只发那一个
   requests.length = 0;
-  page.onFilterChange({ detail: { values: {}, fields: { modelSpec: 'CJX2' } } });
+  page.onFilterChange({ detail: { values: { project: 'all' }, fields: { modelSpec: 'CJX2' } } });
   await new Promise((resolve) => setTimeout(resolve, 10));
   fieldRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
   assert(fieldRequest.data.model_spec === 'CJX2', 'single field search sends its own param');
@@ -636,7 +709,7 @@ async function run() {
 
   // 收起态搜索框是综合搜索（keyword），与分字段互不干扰
   requests.length = 0;
-  page.setData({ fieldValues: {} });
+  page.setData({ fieldValues: {}, filters: { project: 'all' } });
   page.onSearchChange({ detail: { value: '接触器' } });
   await new Promise((resolve) => setTimeout(resolve, 400));
   fieldRequest = requests.filter((item) => item.url === '/procurement/plans').pop();
@@ -646,11 +719,53 @@ async function run() {
   requests.length = 0;
   global.__cachedResponse = { actual_demand_persons: ['李建军'], subitem_nos: [], urgencies: ['正常'], categories: [] };
   page = await mountPage('packages/procurement/pages/purchase-plans/purchase-plans.js', { urgency: '非常紧急' });
+  const sharedUrgencySection = page.data.filterSections.find((section) => section.key === 'urgency');
   assert(
-    page.data.filterSections[0].options.some((option) => option.value === '非常紧急'),
+    sharedUrgencySection.options.some((option) => option.value === '非常紧急'),
     'shared value must be appended to options',
   );
   assert(page.data.filters.urgency === '非常紧急', 'shared value must be applied');
+
+  // 申购计划行 → 详情页（路由带项目 id，详情请求沿用）
+  page.data.items = [{ id: 11, project_id: 2, name: '交流接触器' }];
+  let navigatedDetail = '';
+  const originalDetailNavigate = global.wx.navigateTo;
+  global.wx.navigateTo = (options) => {
+    navigatedDetail = options.url;
+  };
+  page.openDetail({ currentTarget: { dataset: { id: 11, projectId: 2 } } });
+  global.wx.navigateTo = originalDetailNavigate;
+  assert(
+    navigatedDetail.includes('/purchase-plan-detail/purchase-plan-detail?id=11&project_id=2'),
+    'plan detail route must carry the item project id',
+  );
+  global.__responses = {
+    ...global.__responses,
+    '/procurement/plans/11': {
+      id: 11,
+      project_id: 2,
+      name: '交流接触器',
+      plan_date: '2026-08-05',
+      planned_qty: '20',
+      unit_name: '个',
+      urgency: '正常',
+      images: [],
+    },
+  };
+  requests.length = 0;
+  const planDetailPage = await mountPage(
+    'packages/procurement/pages/purchase-plan-detail/purchase-plan-detail.js',
+    { id: '11', project_id: '2' },
+  );
+  const planDetailRequest = requests.find((item) => item.url === '/procurement/plans/11');
+  assert(
+    planDetailRequest && planDetailRequest.data && planDetailRequest.data.project_id === 2,
+    'plan detail read must pass the route project_id',
+  );
+  assert(
+    planDetailPage.onShareAppMessage().path.includes('?id=11&project_id=2'),
+    'plan detail share path must keep project_id',
+  );
 
   // ===== 申购记录页 =====
   global.__cachedResponse = {
@@ -663,6 +778,10 @@ async function run() {
   requests.length = 0;
   page = await mountPage('packages/procurement/pages/purchase-records/purchase-records.js');
   assertSections(page, 'purchase-records');
+  assert(page.data.filterSections[0].key === 'project', 'records must start with project filter');
+  assert(page.data.filterSections[0].options[0].value === 'all', 'records project filter defaults to all');
+  let recordListRequest = requests.filter((item) => item.url === '/procurement/records').pop();
+  assert(recordListRequest && recordListRequest.data.project_id === 'all', 'records list defaults to project_id=all');
   requests.length = 0;
   page.onFilterChange({
     detail: { values: { status: '已入库', salesperson: '马晓东', actualDemandPerson: '李建军' } },
@@ -673,6 +792,49 @@ async function run() {
   assert(recordRequest.data.status === '已入库', 'status must be sent');
   assert(recordRequest.data.salesperson === '马晓东', 'salesperson must be sent');
   assert(recordRequest.data.actual_demand_person === '李建军', 'actual_demand_person must be sent');
+  assert(recordRequest.data.project_id === 'all', 'records project filter must default to all');
+  requests.length = 0;
+  page.onFilterChange({ detail: { values: { project: '1', status: '已入库' } } });
+  await new Promise((resolve) => setTimeout(resolve, 10));
+  recordListRequest = requests.filter((item) => item.url === '/procurement/records').pop();
+  assert(recordListRequest.data.project_id === '1', 'records selected project must be sent');
+  // 记录行 → 详情页带项目 id
+  page.data.items = [{ line_id: 21, project_id: 2, material_name: '交流接触器' }];
+  let recordDetailUrl = '';
+  const originalRecordNavigate = global.wx.navigateTo;
+  global.wx.navigateTo = (options) => {
+    recordDetailUrl = options.url;
+  };
+  page.goDetail({ currentTarget: { dataset: { index: 0 } } });
+  global.wx.navigateTo = originalRecordNavigate;
+  assert(
+    recordDetailUrl.includes('/purchase-record-detail/purchase-record-detail?line_id=21&project_id=2'),
+    'record detail route must carry the item project id',
+  );
+  global.__responses = {
+    ...global.__responses,
+    '/procurement/records/21': {
+      line_id: 21,
+      project_id: 2,
+      material_name: '交流接触器',
+      status: '已入库',
+      images: [],
+    },
+  };
+  requests.length = 0;
+  const recordDetailPage = await mountPage(
+    'packages/procurement/pages/purchase-record-detail/purchase-record-detail.js',
+    { line_id: '21', project_id: '2' },
+  );
+  const recordDetailRequest = requests.find((item) => item.url === '/procurement/records/21');
+  assert(
+    recordDetailRequest && recordDetailRequest.data && recordDetailRequest.data.project_id === 2,
+    'record detail read must pass the route project_id',
+  );
+  assert(
+    recordDetailPage.onShareAppMessage().path.includes('?line_id=21&project_id=2'),
+    'record detail share path must keep project_id',
+  );
 
   // ===== 隐患页：固定枚举 + 仅逾期 =====
   global.__cachedResponse = { rectify_persons: ['孙浩宇'] };
@@ -1079,6 +1241,12 @@ async function run() {
 
   // 物料编码行 → 打开独立编码详情页
   page = await mountPage('packages/procurement/pages/material-codes/material-codes.js');
+  const materialCodeListRequest = requests.filter((item) => item.url === '/procurement/material-codes').pop();
+  assert(
+    materialCodeListRequest && materialCodeListRequest.data.project_id === undefined,
+    'material codes list must stay global without project_id',
+  );
+  assert(!page.data.filterSections, 'material codes must not add a project filter');
   page.data.items = [{ id: 7, name: '交流接触器', material_code: 'E011' }];
   let codeDetailUrl = '';
   originalNavigateTo = global.wx.navigateTo;
@@ -1130,6 +1298,8 @@ async function run() {
   assert(afterReset, 'reset must refetch the list');
   assert(afterReset.data.status === undefined, 'reset must not send the old status');
   assert(afterReset.data.name === undefined, 'reset must not send the old field value');
+  assert(page.data.filters.project === 'all', 'reset must restore the project filter to all');
+  assert(afterReset.data.project_id === 'all', 'reset must send project_id=all');
 
   // ===== 筛选项加载失败：不弹打断式提示，面板给「重新加载」 =====
   global.__cachedFail = { '/hazards/filter-options': true };
@@ -1999,43 +2169,6 @@ async function run() {
     global.wx.authorize = originalAuthorize;
 
     agentPage.onUnload();
-
-    // 申购模块内部项目切换：切换后重启回当前申购页面（保留查询串）
-    const originalGetCurrentPages = global.getCurrentPages;
-    global.getCurrentPages = () => [
-      {
-        route: 'packages/procurement/pages/purchase-plans/purchase-plans',
-        options: { status: '正常' },
-      },
-    ];
-    let relaunched = '';
-    global.wx.reLaunch = (options) => {
-      relaunched = options.url;
-    };
-    const switcherConfig = (() => {
-      componentConfig = null;
-      const file = path.join(root, 'components/project-switcher/project-switcher.js');
-      delete require.cache[require.resolve(file)];
-      require(file);
-      return componentConfig;
-    })();
-    const switcher = { data: JSON.parse(JSON.stringify(switcherConfig.data)) };
-    switcher.setData = function setData(patch, callback) {
-      Object.assign(this.data, patch);
-      if (typeof callback === 'function') callback();
-    };
-    Object.keys(switcherConfig.methods).forEach((name) => {
-      switcher[name] = switcherConfig.methods[name].bind(switcher);
-    });
-    await switcher.syncProject();
-    assert(switcher.data.currentId === 1 && switcher.data.options.length === 2, 'project switcher must load enabled projects');
-    switcher.onConfirm({ detail: { value: [2] } });
-    assert(
-      relaunched ===
-        '/packages/procurement/pages/purchase-plans/purchase-plans?status=%E6%AD%A3%E5%B8%B8',
-      'switching project in procurement module must relaunch the current page with its query',
-    );
-    global.getCurrentPages = originalGetCurrentPages;
 
     // 不可用状态：模型未配置时禁用发送并展示原因
     global.__responses['/agent/profile'] = {

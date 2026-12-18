@@ -9,8 +9,6 @@ import { buildMainMenu } from '@/layouts/mainMenu'
 import { buildAdminMenu } from '@/layouts/adminMenu'
 import AppTabs from '@/layouts/AppTabs.vue'
 import UserMenu from '@/layouts/UserMenu.vue'
-import ProcurementProjectBar from '@/components/ProcurementProjectBar.vue'
-import { isProjectScopedRoute } from '@/layouts/projectRoutes'
 import { LOGO_MARK_URL } from '@/constants/branding'
 import { isTabRoute, MAX_APP_TABS, useAppTabs } from '@/composables/useAppTabs'
 import { accordionExpandedKeys, groupKeyForRoute } from '@/layouts/menuAccordion'
@@ -125,7 +123,6 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
         <AppTabs />
       </n-layout-header>
       <n-layout-content class="app-content" :native-scrollbar="false">
-        <ProcurementProjectBar v-if="!props.admin && isProjectScopedRoute(route.name)" />
         <!-- 标签页里的页面全部 keep-alive（上限与标签数一致，均为 8）：
              切标签只做激活 / 停用，不重新挂载、不重新请求数据；
              关闭标签或超限淘汰时把实例代号 +1，下次打开是干净的新实例。

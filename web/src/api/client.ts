@@ -107,12 +107,14 @@ apiClient.interceptors.request.use((config) => {
   // 申购数据按项目隔离：项目是业务查询字段 ?project_id=，不再放在请求头。
   // 只有申购 / 编码库 / 分享 / 导出任务带该参数，全局接口保持干净。
   const projectId = localStorage.getItem(CURRENT_PROJECT_STORAGE_KEY)
-  if (
-    projectId &&
-    isProjectScopedApi(config.url) &&
-    !(config.params as Record<string, unknown> | undefined)?.project_id
-  ) {
-    config.params = { ...(config.params ?? {}), project_id: projectId }
+  const params = config.params as Record<string, unknown> | undefined
+  // 显式传入 project_id（包括空串 / 'all'）时不再注入默认项目：申购列表用它表示「全部项目」。
+  const hasExplicitProjectId =
+    params !== null &&
+    typeof params === 'object' &&
+    Object.prototype.hasOwnProperty.call(params, 'project_id')
+  if (projectId && isProjectScopedApi(config.url) && !hasExplicitProjectId) {
+    config.params = { ...(params ?? {}), project_id: projectId }
   }
   // 一个逻辑请求一个 id：重试沿用同一个，服务端日志里多次尝试能串成同一次请求。
   config.headers['X-Request-ID'] ??= crypto.randomUUID()

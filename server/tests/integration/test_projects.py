@@ -169,9 +169,9 @@ async def test_project_guards_for_default_and_non_empty_project(client: AsyncCli
     assert removed_empty.status_code == 204, removed_empty.text
 
 
-async def test_business_request_requires_project_query(client: AsyncClient) -> None:
+async def test_business_list_defaults_to_all_projects(client: AsyncClient) -> None:
     admin = await auth_headers(client, "admin")
-    # 不带 ?project_id= 时申购接口报 PROJECT_REQUIRED；仓库等全局接口不要求项目。
+    # 申购计划 / 记录列表不传 project_id 时默认全部项目；X-Project-Id 头不再参与项目解析。
     async with api_client() as bare:
         response = await bare.get("/api/v1/procurement/plans", headers=admin)
         global_ok = await bare.get("/api/v1/warehouse/materials", headers=admin)
@@ -179,11 +179,9 @@ async def test_business_request_requires_project_query(client: AsyncClient) -> N
             "/api/v1/procurement/plans",
             headers={**admin, "X-Project-Id": str(DEFAULT_PROJECT_ID)},
         )
-    assert response.status_code == 400, response.text
-    assert response.json()["code"] == "PROJECT_REQUIRED"
+    assert response.status_code == 200, response.text
     assert global_ok.status_code == 200, global_ok.text
-    assert legacy_header.status_code == 400, legacy_header.text
-    assert legacy_header.json()["code"] == "PROJECT_REQUIRED"
+    assert legacy_header.status_code == 200, legacy_header.text
 
     unknown = await client.get("/api/v1/procurement/plans", headers=_headers(admin, 999))
     assert unknown.status_code == 400, unknown.text

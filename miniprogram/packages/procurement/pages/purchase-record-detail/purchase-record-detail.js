@@ -7,6 +7,11 @@ const { cleanStringFields, present } = require('../../../../utils/display');
 const { purchaseStatusTheme } = require('../../../../utils/purchase');
 const Toast = toastModule.default || toastModule;
 
+function parseProjectId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
 /** 日期标签：后端给 YYYY-MM-DD，页面统一显示 YYYY/MM/DD（与申购日期一致）；空值留空。 */
 function dateLabel(value) {
   return String(value || '').trim().replace(/-/g, '/');
@@ -32,15 +37,14 @@ Page({
     i18n: getMessages(),
   },
 
-  async onLoad(options) {
+  async onLoad(options = {}) {
     this.recordId = Number(options.line_id || 0);
+    this.projectId = parseProjectId(options.project_id);
     try {
       const session = await getApp().globalData.authPromise;
       if (session.registration_disabled) return;
       if (session.requires_profile) {
-        const redirect = buildRedirectQuery(
-          `/packages/procurement/pages/purchase-record-detail/purchase-record-detail?line_id=${this.recordId}`,
-        );
+        const redirect = buildRedirectQuery(this.detailPath());
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
@@ -51,6 +55,11 @@ Page({
     }
   },
 
+  detailPath() {
+    const base = `/packages/procurement/pages/purchase-record-detail/purchase-record-detail?line_id=${this.recordId}`;
+    return this.projectId ? `${base}&project_id=${this.projectId}` : base;
+  },
+
   async loadRecord(id) {
     if (!Number.isInteger(id) || id <= 0) {
       this.setData({ loading: false, failed: true });
@@ -59,7 +68,10 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/procurement/records/${id}` });
+      const result = await request({
+        url: `/procurement/records/${id}`,
+        data: this.projectId ? { project_id: this.projectId } : undefined,
+      });
       const record = cleanStringFields({
         ...result,
         plan_date_label: dateLabel(result.plan_date),
@@ -135,7 +147,7 @@ Page({
     const record = this.data.record;
     return {
       title: record ? `${t('sharePurchaseRecord')} · ${record.material_name}` : t('sharePurchaseRecord'),
-      path: `/packages/procurement/pages/purchase-record-detail/purchase-record-detail?line_id=${this.recordId}`,
+      path: this.detailPath(),
     };
   },
 

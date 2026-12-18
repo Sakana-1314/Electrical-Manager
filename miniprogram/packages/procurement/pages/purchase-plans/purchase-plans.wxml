@@ -1,6 +1,5 @@
 <app-navbar title="{{i18n.purchasePlansTitle}}" />
 <view class="page-shell list-page">
-  <project-switcher />
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
@@ -29,6 +28,7 @@
       class="list-card"
       hover-class="list-card-active"
       data-id="{{item.id}}"
+      data-project-id="{{item.project_id}}"
       bind:tap="openDetail"
     >
       <view class="card-topline">

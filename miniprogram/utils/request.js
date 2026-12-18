@@ -54,22 +54,35 @@ function clearAuthStorage() {
 /**
  * 给 URL 带上当前申购项目（?project_id=，业务查询字段，不再放请求头）。
  *
- * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目；统一接口下申购端点
- * 明确要求 ?project_id=（缺失返回 PROJECT_REQUIRED），因此首次请求前若尚未解析出项目会先解析一次。
- * 调用方显式传了 project_id 时以调用方为准。
+ * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目。
+ * 调用方显式传了 project_id（GET 查询参数 data 或 URL）时以调用方为准，不再注入当前项目；
+ * 列表默认传 project_id=all 表示跨项目，不能回退成当前项目。
+ * 物料编码库 / 周期计划模板已改为全局数据，不再自动带项目参数。
  * 懒加载 project.js 以打破 request.js <-> project.js 的顶层循环依赖（CommonJS 按调用时机求值）。
  */
-const PROJECT_SCOPED_PATH = /^\/procurement\/(plans|plan-templates|records|record-sync|material-codes|shares|export-jobs)(\/|$)/;
+const PROJECT_SCOPED_PATH = /^\/procurement\/(plans|records|record-sync|shares|export-jobs)(\/|$)/;
+
+function hasExplicitProjectId(url, data) {
+  if (url && /[?&]project_id=/.test(url)) return true;
+  return Boolean(
+    data &&
+      typeof data === 'object' &&
+      Object.prototype.hasOwnProperty.call(data, 'project_id') &&
+      data.project_id !== undefined &&
+      data.project_id !== null,
+  );
+}
 
 function needsProjectQuery(url) {
   return PROJECT_SCOPED_PATH.test(url);
 }
 
-function withProjectQuery(url) {
+function withProjectQuery(url, data) {
   if (!needsProjectQuery(url)) return url;
+  if (hasExplicitProjectId(url, data)) return url;
   const { getCurrentProjectId } = require('./project');
   const projectId = getCurrentProjectId();
-  if (!projectId || /[?&]project_id=/.test(url)) return url;
+  if (!projectId) return url;
   return `${url}${url.indexOf('?') >= 0 ? '&' : '?'}project_id=${encodeURIComponent(projectId)}`;
 }
 
@@ -158,7 +171,12 @@ function requestOnce(options) {
 
     function doRequest() {
       // 申购接口要求显式 ?project_id=：首次请求前若本机还没有项目，先解析一次再发出。
-      if (needsProjectQuery(options.url) && !options._projectResolved) {
+      // 调用方显式给了 project_id（含 all）时不需要当前项目，跳过解析。
+      if (
+        needsProjectQuery(options.url) &&
+        !options._projectResolved &&
+        !hasExplicitProjectId(options.url, options.data)
+      ) {
         const { getCurrentProjectId, ensureProject } = require('./project');
         if (!getCurrentProjectId()) {
           options._projectResolved = true;
@@ -183,7 +201,7 @@ function requestOnce(options) {
       }
 
       wx.request({
-        url: `${apiBaseUrl}${withProjectQuery(options.url)}`,
+        url: `${apiBaseUrl}${withProjectQuery(options.url, options.data)}`,
         method: options.method || 'GET',
         data: options.data,
         header: headers,
@@ -232,7 +250,10 @@ function requestOnce(options) {
           }
 
           // 项目被停用 / 已删除：清掉本地项目、重新解析一次后重发。
+          // 显式传了 project_id 的请求（如列表 project_id=all）不受当前项目影响，
+          // 不触发恢复，也不在重试时注入当前项目。
           if (
+            !hasExplicitProjectId(options.url, options.data) &&
             (code === 'PROJECT_DISABLED' || code === 'PROJECT_NOT_FOUND') &&
             !options._projectRetried
           ) {
@@ -332,6 +353,7 @@ function uploadImage(filePath, options = {}) {
 
           // 项目被停用 / 已删除：与 request 同一套恢复，重新解析项目后重传一次。
           if (
+            !hasExplicitProjectId(url) &&
             (code === 'PROJECT_DISABLED' || code === 'PROJECT_NOT_FOUND') &&
             !options._projectRetried
           ) {

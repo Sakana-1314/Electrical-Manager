@@ -174,6 +174,8 @@ Component({
         if (String(fieldValues[def.key] || '').trim()) activeCount += 1;
       });
       sections.forEach((section) => {
+        // 分区可声明默认值（如项目筛选默认「全部项目」）：处于默认值不算生效条件。
+        if (section.defaultValue !== undefined && active[section.key] === section.defaultValue) return;
         activeCount += countValue(active[section.key]);
       });
 
@@ -247,12 +249,14 @@ Component({
 
     // ---------------- 单选项 ----------------
 
-    /** 单选：再点同一个已选项等于取消该条件。 */
+    /** 单选：再点同一个已选项等于取消该条件（有默认值的分区回到默认值）。 */
     selectOption(event) {
       const { section, value } = event.currentTarget.dataset;
       if (!section) return;
+      const config = (this.data.sections || []).find((item) => item.key === section);
+      const fallback = config && config.defaultValue !== undefined ? config.defaultValue : '';
       const draft = { ...this.data.draft };
-      draft[section] = draft[section] === value ? '' : value;
+      draft[section] = draft[section] === value ? fallback : value;
       this.setData({ draft });
       this.refresh();
     },
