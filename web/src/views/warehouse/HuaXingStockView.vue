@@ -11,6 +11,8 @@ import { preventTableColumnCompression, tableColumnWidths } from '@/constants/ta
 import { useImportConfirm } from '@/composables/useImportConfirm'
 import { useImportJob } from '@/composables/useImportJob'
 import { usePagedTable } from '@/composables/usePagedTable'
+import type { ExportOption } from '@/types/export'
+import { downloadBlob } from '@/utils/download'
 import { routeQueryString } from '@/utils/routeQuery'
 import { formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
@@ -132,6 +134,38 @@ const importJob = useImportJob({
   start: (file) => huaXingInventoryApi.import(file),
   poll: (jobId) => huaXingInventoryApi.importJob(jobId),
 })
+const checkedRowKeys = ref<Array<string | number>>([])
+const selectedRows = computed(() => {
+  const selected = new Set(checkedRowKeys.value)
+  return items.value.filter((item) => selected.has(item.id))
+})
+const exportingBatchQuery = ref(false)
+const exportOptions = computed<ExportOption[]>(() => [
+  {
+    label: `导出批量查询表（已选 ${selectedRows.value.length} 条）`,
+    key: 'batch-query',
+    disabled: !selectedRows.value.length,
+  },
+])
+async function exportBatchQuery() {
+  if (!selectedRows.value.length) return
+  exportingBatchQuery.value = true
+  try {
+    const content = await huaXingInventoryApi.exportBatchQuery(
+      selectedRows.value.map((item) => item.id),
+    )
+    const date = toShanghaiDate(Date.now()).replace(/-/g, '')
+    downloadBlob(content, `批量查询表_${date}.xlsx`)
+    message.success('批量查询表已导出')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '导出失败')
+  } finally {
+    exportingBatchQuery.value = false
+  }
+}
+function handleExport(payload: { key: string }) {
+  if (payload.key === 'batch-query') void exportBatchQuery()
+}
 const importing = computed(() => importJob.running.value)
 const confirmImport = useImportConfirm(dialog)
 const lastImportAt = ref('')
@@ -436,6 +470,7 @@ function onFileChange(event: Event) {
     <n-card class="data-card">
       <LoadingMask :show="importing" text="正在导入并全量更新，请勿重复提交…" />
       <DataTable
+        v-model:selected-keys="checkedRowKeys"
         embedded
         storage-key="warehouse/hua-xing-stock"
         remote
@@ -443,6 +478,9 @@ function onFileChange(event: Event) {
         :data="items"
         :loading="loading"
         :row-key="(row: HuaXingInventory) => row.id"
+        :export-options="exportOptions"
+        :export-loading="exportingBatchQuery"
+        @export="handleExport"
       />
       <div class="pagination-bar">
         <n-pagination

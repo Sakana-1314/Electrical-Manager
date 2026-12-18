@@ -8,6 +8,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/huaxing"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importjob"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
@@ -21,6 +22,7 @@ func Register(r *web.Router) {
 	// 导入由 huaxing:write 发起；导入任务状态对导入者与查看者都可见。
 	g.GET("/last-import", lastImport, auth.RequireAnyPermission(domain.PermHuaxingRead, domain.PermHuaxingWrite))
 	g.POST("/import", importInventory, auth.HuaxingWriter)
+	g.POST("/export-batch-query", exportBatchQuery, auth.HuaxingReader)
 	// 任务轮询需同时放行查看者与导入者。
 	g.GET("/import-jobs/{job_id}", getImportJob, auth.RequireAnyPermission(domain.PermHuaxingRead, domain.PermHuaxingWrite))
 	g.GET("/{id}", detail, auth.HuaxingReader)
@@ -70,6 +72,25 @@ func list(c *web.Ctx) error {
 		return err
 	}
 	return c.OK(schema.NewPage(items, page, size, total))
+}
+
+// exportBatchQuery 导出勾选行的批量查询表：单列 xlsx，首行「物料编码」，其后每行一个编码。
+func exportBatchQuery(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.HuaXingInventoryExportRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	codes, err := huaxing.MaterialCodesByIDs(c.DB, data.IDs)
+	if err != nil {
+		return err
+	}
+	content, filename, err := excelexport.RenderSingleColumnExcel("批量查询表", "物料编码", codes, "批量查询表")
+	if err != nil {
+		return err
+	}
+	return excelexport.ExcelResponse(c, content, filename)
 }
 
 func filterOptions(c *web.Ctx) error {

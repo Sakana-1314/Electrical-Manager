@@ -230,6 +230,34 @@ func Search(s *db.Session, p SearchParams) ([]schema.HuaXingInventoryRead, int64
 	return items, total, nil
 }
 
+// MaterialCodesByIDs 按勾选行 id 查询货品编码：忽略不存在的行与空编码，按入参顺序返回。
+func MaterialCodesByIDs(s *db.Session, ids []int64) ([]string, error) {
+	if len(ids) == 0 {
+		return []string{}, nil
+	}
+	w := &common.Where{}
+	w.Add("id IN ("+common.Placeholders(len(ids))+")", common.AnyArgs(ids)...)
+	var rows []model.HuaxingInventory
+	if err := s.Select(&rows,
+		"SELECT id, material_code FROM huaxing_inventory"+w.SQL(), w.Args...); err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]string, len(rows))
+	for _, r := range rows {
+		if r.MaterialCode == nil || strings.TrimSpace(*r.MaterialCode) == "" {
+			continue
+		}
+		byID[r.ID] = *r.MaterialCode
+	}
+	codes := make([]string, 0, len(ids))
+	for _, id := range ids {
+		if code, ok := byID[id]; ok {
+			codes = append(codes, code)
+		}
+	}
+	return codes, nil
+}
+
 // GetByID 按 id 读取单行库存；无结果返回 (nil, nil)。
 func GetByID(s *db.Session, id int64) (*model.HuaxingInventory, error) {
 	w := &common.Where{}

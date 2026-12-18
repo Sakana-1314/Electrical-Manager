@@ -113,7 +113,7 @@ web/src/
 | `/warehouse/inbound` | `inbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'INBOUND' }`） | `warehouse:write` | 入库登记（行编辑与校验） |
 | `/warehouse/outbound` | `outbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'OUTBOUND' }`） | `warehouse:write` | 出库登记（行编辑与校验） |
 | `/warehouse/stock` | `stock` | `views/warehouse/StockView.vue` | 需登录 | 库存查询（余额/低库存），低库存只做仓库自身预警 |
-| `/warehouse/hua-xing-stock` | `hua-xing-stock` | `views/warehouse/HuaXingStockView.vue` | 需登录 | 华星总库存查询 + Excel 导入（`useImportJob`/`useImportConfirm`）；筛选/分页写 URL；不读取申购记录 |
+| `/warehouse/hua-xing-stock` | `hua-xing-stock` | `views/warehouse/HuaXingStockView.vue` | 需登录 | 华星总库存查询 + Excel 导入（`useImportJob`/`useImportConfirm`）+ 勾选行导出单列「批量查询表」；筛选/分页写 URL；不读取申购记录 |
 | `/warehouse/lite` | `warehouse-lite` | `views/warehouse/SecondaryWarehouseLiteView.vue` | `lite:read` | 二级库 Lite：Excel 导入 + 只读查询（独立权限位，与二级库 Pro 并存） |
 | `/warehouse/operations` | `operations` | `views/warehouse/OperationsView.vue` | 需登录 | 流水列表；行点击/流水号/「详情」都打开 `OperationDetailModal`（单据信息、物资明细、修改、反向冲销） |
 | `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/排序/批量更新/批量转记录/导出、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条转入成功后跳记录列表并打开新记录的详情弹窗 |
@@ -243,7 +243,7 @@ web/src/
 | `inventory.ts` | `/dashboard/summary`、`/warehouse/materials*`、`/warehouse/inventory/*` | 工作台汇总、物资档案 CRUD + 小程序码、安全库存策略、库存查询、低库存预警、出入库、流水查询/修改/冲减 |
 | `procurement.ts` | `/procurement/material-codes*`、`/procurement/plans*`、`/procurement/records*`、`/procurement/export-jobs/:id` | 申购计划/记录 CRUD 与批量操作、筛选选项、计划转记录、未编码物资、物料编码库导入（`table=material` 物料表 / `table=price` 价格表）与编码检查、各类导出与导出任务轮询 |
 | `purchasePlanTemplates.ts` | `/procurement/plan-templates*` | 周期性计划模板 CRUD 与「生成申购计划」 |
-| `huaXingInventory.ts` | `/warehouse/huaxing-inventory*` | 华星总库存查询、筛选选项、Excel 导入任务与最近导入 |
+| `huaXingInventory.ts` | `/warehouse/huaxing-inventory*` | 华星总库存查询、筛选选项、Excel 导入任务、最近导入与勾选行批量查询表导出 |
 | `secondaryWarehouse.ts` | `/warehouse/lite-inventory*`（`lite:read` / `lite:write`） | 二级库 Lite 列表、Excel 导入任务与最近导入 |
 | `dictionaries.ts` | `/users*`、`/system/permissions` | 统一用户 CRUD、权限目录、接口令牌重置与账号合并 |
 | `thirdPartyAccounts.ts` | `/system/third-party-accounts*` | 三方账号列表、绑定/解绑/转移、已配置小程序 AppID |

@@ -1,6 +1,9 @@
 package schema
 
-import "github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
+import (
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
+)
 
 // HuaXingInventoryRead 是华星库存行。
 type HuaXingInventoryRead struct {
@@ -21,6 +24,18 @@ type HuaXingInventoryRead struct {
 type HuaXingFilterOptions struct {
 	PurchaseDepartments []string `json:"purchase_departments"`
 	Purchasers          []string `json:"purchasers"`
+}
+
+// HuaXingInventoryExportRequest 是导出华星库存批量查询表的请求：勾选行的库存 id。
+type HuaXingInventoryExportRequest struct {
+	IDs []int64 `json:"ids" v:"required,min=1,max=200"`
+}
+
+func (r *HuaXingInventoryExportRequest) Validate(loc []any) []web.FieldError {
+	if !uniqueInts(r.IDs) {
+		return []web.FieldError{web.ValueError(fieldLoc(loc, "ids"), "ids must be unique", r.IDs)}
+	}
+	return nil
 }
 
 // LiteInventoryRead 是管理端二级库 Lite 行（Excel 一次性导入 + 只读查询）。

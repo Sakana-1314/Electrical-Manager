@@ -7504,6 +7504,85 @@ paths:
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
+  /api/v1/warehouse/huaxing-inventory/export-batch-query:
+    post:
+      tags:
+      - 华星库存
+      summary: 导出批量查询表
+      description: 导出勾选行的「批量查询表」：单列 xlsx，首行表头为「物料编码」，其后每行一个勾选行的货品编码（空编码与已不存在的行忽略）。
+      operationId: export_huaxing_batch_query_api_v1_warehouse_huaxing_inventory_export_batch_query_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HuaXingInventoryExportRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/warehouse/huaxing-inventory/import-jobs/{job_id}:
     get:
       tags:
@@ -24820,6 +24899,24 @@ components:
         - 吴冰
         - 夏军
         - 李振国
+    HuaXingInventoryExportRequest:
+      properties:
+        ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Ids
+      additionalProperties: false
+      type: object
+      required:
+      - ids
+      title: HuaXingInventoryExportRequest
+      examples:
+      - ids:
+        - 1
+        - 2
     HuaXingInventoryRead:
       properties:
         id:
