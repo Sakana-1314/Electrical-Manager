@@ -384,7 +384,6 @@ PROJECT_SCOPED_MODELS: tuple[type[Any], ...] = (
     ExcelImportJob,
     PurchaseMaterial,
     PurchaseMaterialImage,
-    PurchasePlanTemplate,
     PurchaseRequest,
     PurchaseRequestLine,
     PurchaseRequestLineImage,
