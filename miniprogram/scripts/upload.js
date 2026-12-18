@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const ci = require('miniprogram-ci');
+const { syncAiConfig } = require('./sync-ai-config');
 
 const projectPath = path.resolve(__dirname, '..');
 const appid = process.env.MINIPROGRAM_APPID;
@@ -46,6 +47,9 @@ const IGNORES = [
  * 主包装得下完整组件库，这里不再做任何裁剪。
  */
 async function main() {
+  // 独立分包不能 require 主包 config：上传前从 config/index.js 生成 AI 分包自己的 env.js。
+  syncAiConfig();
+
   const project = new ci.Project({
     appid,
     type: 'miniProgram',

@@ -1,0 +1,231 @@
+{
+  "apis": [
+    {
+      "name": "searchHazards",
+      "description": "搜索隐患记录列表。按关键词、整改状态、隐患等级、检查区域、整改员工、是否逾期与检查日期范围查询只读隐患；不创建、修改或整改隐患。用户问隐患、逾期未整改、某区域/某等级隐患时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "综合搜索关键词，匹配检查区域、描述、建议、备注、检查人员、责任人等，例如“配电室”“漏电”。"
+          },
+          "status": {
+            "type": "string",
+            "enum": ["待整改", "整改受阻", "已整改"],
+            "description": "整改状态。用户说“未整改/待整改”用待整改；说“已整改/已完成”用已整改；不确定时不传。"
+          },
+          "level": {
+            "type": "string",
+            "enum": ["一般隐患", "重大隐患"],
+            "description": "隐患等级。用户说“重大隐患”时传重大隐患；不确定时不传。"
+          },
+          "area": {
+            "type": "string",
+            "description": "检查区域字段筛选，例如“一期配电室”。与 keyword 不同，只匹配检查区域。"
+          },
+          "rectifyPerson": {
+            "type": "string",
+            "description": "整改员工姓名，例如“张三”。"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "是否只看逾期未整改隐患；用户问“逾期/超期未整改”时传 true，否则不传。"
+          },
+          "dateFrom": {
+            "type": "string",
+            "description": "检查日期开始，格式 YYYY-MM-DD（含当天），例如“2026-12-01”。"
+          },
+          "dateTo": {
+            "type": "string",
+            "description": "检查日期结束，格式 YYYY-MM-DD（含当天），例如“2026-12-18”。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回条数，范围 1-20，默认 5。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "number" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "number" },
+                "title": { "type": "string" },
+                "inspectionArea": { "type": "string" },
+                "inspectionDate": { "type": "string" },
+                "inspector": { "type": "string" },
+                "description": { "type": "string" },
+                "suggestion": { "type": "string" },
+                "status": { "type": "string" },
+                "level": { "type": "string" },
+                "hazardType": { "type": "string" },
+                "hazardUnitName": { "type": "string" },
+                "person": { "type": "string" },
+                "rectifyPerson": { "type": "string" },
+                "dueDate": { "type": "string" },
+                "overdue": { "type": "boolean" },
+                "pagePath": {
+                  "type": "string",
+                  "format": "page-link",
+                  "x-link-text-field": "title"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/hazard/pages/hazards/hazards"
+        }
+      }
+    },
+    {
+      "name": "getHazard",
+      "description": "查看单条隐患详情（检查区域、日期、描述、建议、责任单位、整改责任人、期限、状态与图片数量）。id 必须来自 searchHazards 返回结果，不能从自然语言推断或编造。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "隐患 id，取自 searchHazards 返回的 items[].id；必须为正整数。"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "number" },
+          "title": { "type": "string" },
+          "inspectionArea": { "type": "string" },
+          "inspectionDate": { "type": "string" },
+          "inspector": { "type": "string" },
+          "description": { "type": "string" },
+          "suggestion": { "type": "string" },
+          "hazardUnitName": { "type": "string" },
+          "hazardType": { "type": "string" },
+          "level": { "type": "string" },
+          "status": { "type": "string" },
+          "person": { "type": "string" },
+          "rectifyPerson": { "type": "string" },
+          "recheckPerson": { "type": "string" },
+          "dueDate": { "type": "string" },
+          "overdue": { "type": "boolean" },
+          "remark": { "type": "string" },
+          "beforeImagesCount": { "type": "number" },
+          "afterImagesCount": { "type": "number" },
+          "detailPath": {
+            "type": "string",
+            "format": "page-link",
+            "x-link-text-field": "title"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/hazard/pages/hazard-detail/hazard-detail"
+        }
+      }
+    },
+    {
+      "name": "searchLedgerItems",
+      "description": "搜索台账记录列表（只读）。按关键词或标签名称查询台账名称、型号规格、数量、用途与标签；不新增、修改或删除台账。用户问台账、设备/备件台账、某标签下的台账时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "综合搜索关键词，匹配名称、型号规格、子项号、用途、备注等，例如“高压柜”。"
+          },
+          "tagName": {
+            "type": "string",
+            "description": "台账标签名称或层级路径，例如“电气”“电气/配电柜”。不传表示不限标签；标签不明确时不要传。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回条数，范围 1-20，默认 5。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": { "type": "number" },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "number" },
+                "name": { "type": "string" },
+                "modelSpec": { "type": "string" },
+                "subitemNo": { "type": "string" },
+                "quantity": { "type": "number" },
+                "unitName": { "type": "string" },
+                "usage": { "type": "string" },
+                "remark": { "type": "string" },
+                "tags": { "type": "array", "items": { "type": "string" } },
+                "pagePath": {
+                  "type": "string",
+                  "format": "page-link",
+                  "x-link-text-field": "name"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/ledger/pages/ledger/ledger"
+        }
+      }
+    },
+    {
+      "name": "getLedgerItem",
+      "description": "查看单条台账详情（名称、型号规格、数量、用途、标签、备注与图片数量）。id 必须来自 searchLedgerItems 返回结果，不能从自然语言推断或编造。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number",
+            "description": "台账记录 id，取自 searchLedgerItems 返回的 items[].id；必须为正整数。"
+          }
+        },
+        "required": ["id"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "number" },
+          "name": { "type": "string" },
+          "modelSpec": { "type": "string" },
+          "subitemNo": { "type": "string" },
+          "quantity": { "type": "number" },
+          "unitName": { "type": "string" },
+          "usage": { "type": "string" },
+          "remark": { "type": "string" },
+          "tags": { "type": "array", "items": { "type": "string" } },
+          "imagesCount": { "type": "number" },
+          "detailPath": {
+            "type": "string",
+            "format": "page-link",
+            "x-link-text-field": "name"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/ledger/pages/ledger-detail/ledger-detail"
+        }
+      }
+    }
+  ]
+}

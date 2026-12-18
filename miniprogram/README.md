@@ -186,6 +186,46 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 | 查询参数 | `utils/request.js` | 未显式传 `project_id` 时给申购请求自动带当前项目 `?project_id=`（每次重试都重新读取）；显式传了 `project_id`（GET `data` 或 URL，含 `all`）时不再注入当前项目，也不触发项目恢复；未显式传且收到 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时清掉本地项目、重新解析后重试一次 |
 | 列表筛选 | 申购计划 / 申购记录 | 筛选分区 `project` → 请求参数 `project_id`；默认 `all` 不算生效条件、不显示筛选角标；切换项目时重拉筛选选项 |
 
+## 微信 AI 开发模式（SKILL + 页面接力）
+
+小程序接入了微信「小程序 AI 开发模式（beta）」：把只读业务查询封装成原子接口，按 SKILL 声明给微信小微调用，返回文本 + 小程序卡片，用户点击卡片后带着筛选/ID 跳到现有列表页或详情页。
+
+### 目录结构
+
+| 路径 | 说明 |
+| --- | --- |
+| `ai/AGENTS.md` | 全局提示词（≤10000 字节）：服务范围、只读边界、SKILL 路由与通用规则 |
+| `ai/page-meta.json` | 服务直达页面元数据（≤8000 字节）：首页、绑定页、各列表/详情页与 query |
+| `ai/eval-intents.json` | 微信评测意图集（61 条，覆盖全部原子接口与时间/位置/负例/未注册标签） |
+| `packages/wechat-ai/` | 微信 AI 独立分包（`independent: true`、`pages: []`），含 `shared/` 与 4 个 SKILL |
+| `packages/wechat-ai/shared/` | 轻量只读请求、登录会话（复用主包 storage 令牌）、权限校验、结果组装与页面路径常量 |
+| `packages/wechat-ai/skills/*-skill/` | 每个 SKILL 固定含 `SKILL.md`、`mcp.json`、`index.js`、`apis/*.js` |
+
+独立分包**不能 require 主包代码**，因此原子接口使用分包内的 `shared/`；接口地址由 `scripts/sync-ai-config.js` 从 `config/index.js` 生成到 `packages/wechat-ai/shared/env.js`（已 gitignore，不提交真实域名）。`npm run check`、`npm test`、`npm run upload` 都会先自动生成该文件。微信开发者工具里本地预览前先跑一次 `npm run check`。
+
+### SKILL 与原子接口（全部只读）
+
+| SKILL | 原子接口 | 接力页 |
+| --- | --- | --- |
+| `warehouseSkill` | `searchWarehouseStock`、`searchLiteStock`、`searchHuaxingStock`、`getMaterialDetail`、`searchStockOperations` | 库存列表（`source=pro/lite`）、华星库存列表/详情、物资详情、出入库记录 |
+| `procurementSkill` | `searchPurchasePlans`、`getPurchasePlan`、`searchPurchaseRecords`、`getPurchaseRecord`、`searchMaterialCodes` | 申购计划/记录列表与详情、物料编码列表/详情 |
+| `siteSkill` | `searchHazards`、`getHazard`、`searchLedgerItems`、`getLedgerItem` | 隐患列表/详情、台账列表/详情 |
+| `workRepairSkill` | `searchWorkTasks`、`getWorkTask`、`searchMyRepairs`、`searchRepairQueue`、`getRepairStats`、`getRepair` | 工作任务列表/详情、报修/接单/统计、检修详情 |
+
+- 原子接口复用现有 `/api/v1` 接口与权限位（`warehouse:read`、`lite:read`、`huaxing:read`、`purchase:read`、`hazard:read`、`ledger:read`、`work:read`、`repair:read`、`repair:read_all`），只返回裁剪字段，列表默认 `limit=5`（最大 20）。
+- 页面接力使用现有页面 `onLoad` 的 query 参数（`keyword`/`project`/`status`/`id`/`uuid`/`line_id`/`source` 等），无需改页面业务逻辑；`app.js` 在 `onLaunch` 注册 `wx.onAgentHandoff`（旧基础库无该 API 时跳过），按 `pageId` 缓存并暴露 `takeAgentHandoff(pageId)`。
+- 登录态与主包共用同一组 storage key（`miniProgramAccessToken`、`miniProgramRefreshToken`、`miniProgramUser`）；令牌缺失或 401 时先 `/auth/refresh`，失败再 `wx.login` + `/auth/wechat/login` 静默登录；未绑定用户（`requires_profile`）返回绑定指引。
+- 改 SKILL 时同时更新 `mcp.json`（接口声明/描述/输入输出 schema）、`index.js`（`createSkill` 路径与 `registerAPI` 名称）和 `apis/*.js`（文件名与接口名一致）；`npm run check` 会校验名称一致性、三个文件字节上限（SKILL.md 16000 / mcp.json 去除 outputSchema 与空白后 24000）、`pagePath` 是否已注册、`page-link` 字段的 `x-link-text-field`、独立分包是否越界 require 主包，以及评测意图集结构与工具覆盖。
+
+### 平台配置与本地调试（代码无法替代）
+
+1. 微信公众平台「基础功能 → AI 能力」把接入模式选为「开发模式」并申请通过（开发模式目前为 beta，需要平台开通）。
+2. 安装 **微信开发者工具 Nightly Electron Build 最新版**，打开项目后把基础库切到 **≥ 3.16.2**，在「编译模式」切换到「小程序 AI 编译」。
+3. 在该模式下逐个 SKILL / 原子接口手动填参数调试，查看入参/出参校验与耗时；真机需用真机预览（工具「真机调试」远程暂不支持），并确认微信客户端为 iOS / Android 8.0.79+ 且具备小微入口。
+4. 在体验版/预览版中可用 `agent:recallTrialOn` 让小微召回体验版，`agent:recallTrialOff` 切回正式版（仅对灰度到小微且有开发者权限的微信号生效）。
+5. `npm run check` 与 `npm test` 只校验静态结构与离线逻辑，不能替代真机 AI 模式验证；接口域名沿用现有 request 合法域名，无需额外配置。
+6. 线上接入前在评测插件上传 `ai/eval-intents.json` 自测；微信首次评测要求综合评分、服务交付、交互体验、性能质量 ≥ 80 且场景覆盖 ≥ 60，评测通过后按平台流程提审/发布（详见微信官方文档「AI 能力 → 上线须知 / 评测指南」）。
+
 ## GitHub Actions 自动上传
 
 推送 `miniprogram/` 下的改动到 `main` 分支后，工作流“自动上传微信小程序代码”会检查并上传开发版本，也可以在 GitHub Actions 页面手动运行。版本号统一使用北京时间日期，例如 `v2026.07.26`；上传备注（版本描述）使用触发本次构建的提交标题，例如 `feat: 小程序详情页字段支持长按选中复制 (#390)`，因此合并时的 PR 标题会直接显示在微信公众平台的开发版本里。

@@ -13,13 +13,43 @@ App({
     user: null,
     locale: 'zh-CN',
     messages: getMessages(),
+    agentHandoffs: {},
   },
 
   onLaunch() {
     this.globalData.locale = initializeI18n();
     this.globalData.messages = getMessages();
     this.installAuthPromise();
+    this.installAgentHandoff();
     this.globalData.authPromise = this.startLogin();
+  },
+
+  /**
+   * 微信 AI 开发模式页面接力：点击小微回复里的小程序卡片进入接力页时，
+   * wx.onAgentHandoff 会带 pageId / path / query / payload；按 pageId 暂存，
+   * 由页面 onLoad 通过 takeAgentHandoff(pageId) 取用（取后删除，避免重复消费）。
+   * 旧基础库没有该 API，提供空实现不影响原有启动流程。
+   */
+  installAgentHandoff() {
+    this.globalData.agentHandoffs = this.globalData.agentHandoffs || {};
+    if (typeof wx === 'undefined' || !wx || typeof wx.onAgentHandoff !== 'function') return;
+    wx.onAgentHandoff((event) => {
+      if (!event) return;
+      this.globalData.agentHandoffs[String(event.pageId)] = {
+        path: event.path || '',
+        query: event.query || '',
+        payload: event.payload === undefined ? null : event.payload,
+      };
+    });
+  },
+
+  takeAgentHandoff(pageId) {
+    const handoffs = this.globalData.agentHandoffs || {};
+    const key = String(pageId);
+    const handoff = handoffs[key];
+    if (!handoff) return null;
+    delete handoffs[key];
+    return handoff;
   },
 
   /**

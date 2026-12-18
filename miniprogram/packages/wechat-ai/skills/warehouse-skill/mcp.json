@@ -1,0 +1,429 @@
+{
+  "apis": [
+    {
+      "name": "searchWarehouseStock",
+      "description": "搜索二级库 Pro 库存。按关键词、名称、型号规格、库存状态或库存数量范围查询当前库存余额；只读，不执行出库或入库。用户问二级库库存、缺货、低库存或某种物资还有多少时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "综合搜索关键词，匹配物资名称、别名或型号规格，例如“接触器”“电机”。用户没有明确关键词时可不传。"
+          },
+          "name": {
+            "type": "string",
+            "description": "物资名称精确筛选（与关键词不同，只匹配名称），例如“交流接触器”。用户只说名称时可不传本字段而改用 keyword。"
+          },
+          "modelSpec": {
+            "type": "string",
+            "description": "型号规格筛选，例如“CJX2-2510”。不确定时不要填写。"
+          },
+          "stockStatus": {
+            "type": "string",
+            "enum": [
+              "out_of_stock",
+              "low_stock"
+            ],
+            "description": "库存状态：out_of_stock 为无库存/缺货，low_stock 为低库存。用户问“缺货”“低于下限”时使用；问全部库存时不传。"
+          },
+          "minQty": {
+            "type": "number",
+            "description": "库存数量下限（含），例如 1；不传表示不限。"
+          },
+          "maxQty": {
+            "type": "number",
+            "description": "库存数量上限（含），例如 5；不传表示不限。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回条数，范围 1-20，默认 5。只返回精简摘要，更多结果由卡片进入页面查看。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stockMaterialId": {
+                  "type": "number"
+                },
+                "uuid": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "alias": {
+                  "type": "string"
+                },
+                "modelSpec": {
+                  "type": "string"
+                },
+                "unitName": {
+                  "type": "string"
+                },
+                "currentQty": {
+                  "type": "string"
+                },
+                "minimumQty": {
+                  "type": "string"
+                },
+                "stockStatus": {
+                  "type": "string"
+                },
+                "firstInboundAt": {
+                  "type": "string"
+                },
+                "pagePath": {
+                  "type": "string",
+                  "format": "page-link",
+                  "x-link-text-field": "name"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/warehouse/pages/inventory/inventory"
+        }
+      }
+    },
+    {
+      "name": "searchLiteStock",
+      "description": "搜索二级库 Lite（Excel 导入的只读精简台账）库存。只支持按关键词查询名称、型号规格与数量；不执行写操作。用户明确说二级库 Lite、精简台账或 Excel 导入库存时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "综合搜索关键词，匹配名称或型号规格，例如“熔断器”。用户未提供关键词时可不传以查看全部。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回条数，范围 1-20，默认 5。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "modelSpec": {
+                  "type": "string"
+                },
+                "unitName": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "remark": {
+                  "type": "string"
+                },
+                "pagePath": {
+                  "type": "string",
+                  "format": "page-link",
+                  "x-link-text-field": "name"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/warehouse/pages/inventory/inventory"
+        }
+      }
+    },
+    {
+      "name": "searchHuaxingStock",
+      "description": "搜索华星总库存。按关键词、名称、型号规格、物料编码、申购部门、申购人或首次入库日期范围查询只读外部导入库存；不能修改库存。用户问华星库存、总库存或某部门申购的物资时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "keyword": {
+            "type": "string",
+            "description": "综合搜索关键词，可匹配名称、型号、货品编码等，例如“电缆”。用户只给自然语言描述时可传本字段。"
+          },
+          "name": {
+            "type": "string",
+            "description": "物资名称筛选，例如“交流接触器”。"
+          },
+          "modelSpec": {
+            "type": "string",
+            "description": "型号规格筛选，例如“YJV22-3*50”。"
+          },
+          "materialCode": {
+            "type": "string",
+            "description": "货品编码/物料编码筛选，例如“E011”。"
+          },
+          "purchaseDepartment": {
+            "type": "string",
+            "description": "申购部门精确筛选，例如“检修维护部”。用户说某个部门时填写。"
+          },
+          "purchaser": {
+            "type": "string",
+            "description": "申购人精确筛选，例如“张三”。"
+          },
+          "dateFrom": {
+            "type": "string",
+            "description": "首次入库开始日期，格式 YYYY-MM-DD（含当天），例如“2026-12-01”。"
+          },
+          "dateTo": {
+            "type": "string",
+            "description": "首次入库结束日期，格式 YYYY-MM-DD（含当天），例如“2026-12-18”。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回条数，范围 1-20，默认 5。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "number"
+                },
+                "materialCode": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "modelSpec": {
+                  "type": "string"
+                },
+                "warehouse": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "unitName": {
+                  "type": "string"
+                },
+                "purchaser": {
+                  "type": "string"
+                },
+                "purchaseDepartment": {
+                  "type": "string"
+                },
+                "firstInboundDate": {
+                  "type": "string"
+                },
+                "pagePath": {
+                  "type": "string",
+                  "format": "page-link",
+                  "x-link-text-field": "name"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/warehouse/pages/huaxing-inventory/huaxing-inventory"
+        }
+      }
+    },
+    {
+      "name": "getMaterialDetail",
+      "description": "查看二级库 Pro 单个物资详情（规格、库存、补库下限、备注与图片数量）。uuid 必须来自 searchWarehouseStock 返回的 uuid，不能从自然语言推断或编造；用户指定某个物资详情时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "uuid": {
+            "type": "string",
+            "description": "物资 uuid，取自 searchWarehouseStock 返回结果中的 uuid 原值；上下文没有可用 uuid 时先调用 searchWarehouseStock。"
+          }
+        },
+        "required": [
+          "uuid"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "number"
+          },
+          "uuid": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "modelSpec": {
+            "type": "string"
+          },
+          "unitName": {
+            "type": "string"
+          },
+          "currentQty": {
+            "type": "string"
+          },
+          "minimumQty": {
+            "type": "string"
+          },
+          "stockStatus": {
+            "type": "string"
+          },
+          "remark": {
+            "type": "string"
+          },
+          "hasOperationRecords": {
+            "type": "boolean"
+          },
+          "imagesCount": {
+            "type": "number"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "detailPath": {
+            "type": "string",
+            "format": "page-link",
+            "x-link-text-field": "name"
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/warehouse/pages/material-detail/material-detail"
+        }
+      }
+    },
+    {
+      "name": "searchStockOperations",
+      "description": "查询当前登录用户的出入库流水记录（只读）。支持按入库/出库类型、物料名称与入库出库日期筛选；不执行出库或入库。用户问“我最近的出入库记录”“我出库过什么”时使用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "operationType": {
+            "type": "string",
+            "enum": [
+              "INBOUND",
+              "OUTBOUND"
+            ],
+            "description": "流水类型：INBOUND 为入库，OUTBOUND 为出库。用户没有指定类型时不传。"
+          },
+          "materialName": {
+            "type": "string",
+            "description": "物料名称关键词，例如“接触器”。"
+          },
+          "dateFrom": {
+            "type": "string",
+            "description": "开始日期，格式 YYYY-MM-DD（含当天），例如“2026-12-15”。"
+          },
+          "dateTo": {
+            "type": "string",
+            "description": "结束日期，格式 YYYY-MM-DD（含当天），例如“2026-12-18”。"
+          },
+          "limit": {
+            "type": "number",
+            "description": "返回明细条数，范围 1-20，默认 5。"
+          }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "number"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "operationId": {
+                  "type": "number"
+                },
+                "operationNo": {
+                  "type": "string"
+                },
+                "operationType": {
+                  "type": "string"
+                },
+                "materialName": {
+                  "type": "string"
+                },
+                "modelSpec": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                },
+                "unitName": {
+                  "type": "string"
+                },
+                "beforeQty": {
+                  "type": "string"
+                },
+                "afterQty": {
+                  "type": "string"
+                },
+                "occurredAt": {
+                  "type": "string"
+                },
+                "businessReason": {
+                  "type": "string"
+                },
+                "receiverName": {
+                  "type": "string"
+                },
+                "receiverUnit": {
+                  "type": "string"
+                },
+                "subitemNo": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "_meta": {
+        "ui": {
+          "pagePath": "packages/warehouse/pages/records/records"
+        }
+      }
+    }
+  ]
+}
