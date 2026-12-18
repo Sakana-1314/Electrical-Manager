@@ -7,7 +7,6 @@
       </view>
       <view class="assistant-title-wrap">
         <view class="assistant-name">{{agentName || i18n.agentTitle}}</view>
-        <view wx:if="{{agentDescription}}" class="assistant-desc">{{agentDescription}}</view>
       </view>
     </view>
     <view class="assistant-actions">
@@ -27,11 +26,6 @@
   </view>
 
   <block wx:else>
-    <view wx:if="{{!agentAvailable || !llmConfigured}}" class="assistant-notice">
-      <t-icon name="error-circle" size="28rpx" />
-      <text class="assistant-notice-text">{{unavailableReason || i18n.agentUnavailable}}</text>
-    </view>
-
     <view wx:if="{{detailLoading}}" class="state-panel">
       <t-loading theme="circular" size="44rpx" text="{{i18n.agentLoading}}" />
     </view>
@@ -44,19 +38,35 @@
         class="message-row {{message.role === 'user' ? 'message-row-user' : 'message-row-assistant'}}"
       >
         <view class="message-bubble {{message.role === 'user' ? 'message-bubble-user' : 'message-bubble-assistant'}}">
-          <view wx:if="{{message.hasTools}}" class="tool-list">
-            <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-card">
-              <view class="tool-card-head">
-                <t-icon
-                  name="{{tool.status === 'running' ? 'loading' : tool.status === 'error' ? 'error-circle' : 'check-circle'}}"
-                  size="26rpx"
-                />
-                <text class="tool-card-title">{{tool.title}}</text>
-                <text class="tool-card-status tool-card-status-{{tool.status}}">{{tool.statusLabel}}</text>
-              </view>
-              <view wx:if="{{tool.durationText || tool.error}}" class="tool-card-meta">
-                <text wx:if="{{tool.durationText}}" class="tool-card-duration">{{tool.durationText}}</text>
-                <text wx:if="{{tool.error}}" class="tool-card-error">{{tool.error}}</text>
+          <view wx:if="{{message.hasTools}}" class="thinking-block">
+            <view
+              class="thinking-toggle"
+              hover-class="thinking-toggle-hover"
+              aria-expanded="{{message.thinkingExpanded}}"
+              data-id="{{message.id}}"
+              bind:tap="toggleThinking"
+            >
+              <text>{{i18n.agentThinkingProcess}}</text>
+              <t-icon
+                class="thinking-chevron {{message.thinkingExpanded ? 'thinking-chevron-open' : ''}}"
+                name="chevron-down"
+                size="24rpx"
+              />
+            </view>
+            <view wx:if="{{message.thinkingExpanded}}" class="tool-list">
+              <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-card">
+                <view class="tool-card-head">
+                  <t-icon
+                    name="{{tool.status === 'running' ? 'loading' : tool.status === 'error' ? 'error-circle' : 'check-circle'}}"
+                    size="26rpx"
+                  />
+                  <text class="tool-card-title">{{tool.title}}</text>
+                  <text class="tool-card-status tool-card-status-{{tool.status}}">{{tool.statusLabel}}</text>
+                </view>
+                <view wx:if="{{tool.durationText || tool.error}}" class="tool-card-meta">
+                  <text wx:if="{{tool.durationText}}" class="tool-card-duration">{{tool.durationText}}</text>
+                  <text wx:if="{{tool.error}}" class="tool-card-error">{{tool.error}}</text>
+                </view>
               </view>
             </view>
           </view>
@@ -89,35 +99,11 @@
       <view class="assistant-empty-icon">
         <t-icon name="ai-1" size="64rpx" />
       </view>
-      <view class="assistant-empty-title">{{agentName || i18n.agentUnavailable}}</view>
-      <view class="assistant-empty-desc">{{agentDescription}}</view>
-      <view wx:if="{{suggestions.length}}" class="suggestion-block">
-        <view class="suggestion-title">{{i18n.agentSuggestedTitle}}</view>
-        <view
-          wx:for="{{suggestions}}"
-          wx:for-item="suggestion"
-          wx:key="name"
-          class="suggestion-item {{canSend ? '' : 'suggestion-item-disabled'}}"
-          hover-class="suggestion-item-hover"
-          data-name="{{suggestion.name}}"
-          bind:tap="onSuggestionTap"
-        >
-          <view class="suggestion-main">
-            <view class="suggestion-text">{{suggestion.title}}</view>
-            <view wx:if="{{suggestion.description}}" class="suggestion-desc">{{suggestion.description}}</view>
-          </view>
-          <t-icon name="chevron-right" size="26rpx" />
-        </view>
-      </view>
     </view>
   </block>
 
   <view class="composer-dock" style="bottom: {{keyboardHeight}}px;">
     <view class="composer-card {{recording ? 'composer-card-recording' : ''}}">
-      <view wx:if="{{recording}}" class="voice-hint">
-        <t-icon name="voice-wave" size="28rpx" />
-        <text>{{i18n.agentVoiceRecordingHint}}</text>
-      </view>
       <textarea
         class="composer-input"
         value="{{messageInput}}"

@@ -1748,24 +1748,6 @@ async function run() {
         tool_count: 13,
         llm_configured: true,
       },
-      '/agent/prompt-templates': {
-        items: [
-          {
-            name: 'purchase_recent_plans',
-            title: '最近申购计划',
-            description: '查看最近的申购计划',
-            content: '查一下最近的申购计划',
-            arguments: [],
-            permission: 'purchase:read',
-            enabled: true,
-            allowed: true,
-          },
-        ],
-      },
-      '/agent/prompt-templates/purchase_recent_plans/render': {
-        name: 'purchase_recent_plans',
-        content: '查一下最近的申购计划',
-      },
       '/agent/conversations': conversationResponse,
       '/agent/conversations/5': completeDetail,
     };
@@ -1818,7 +1800,10 @@ async function run() {
 
     const agentPage = await mountPage('packages/agent/pages/assistant/assistant.js');
     assert(agentPage.data.agentName === '申购助手', 'assistant page must load the unique agent profile');
-    assert(agentPage.data.suggestions.length === 1, 'assistant page must load prompt templates as suggestions');
+    assert(
+      agentPage.data.suggestions === undefined && agentPage.data.unavailableReason === undefined,
+      'assistant page must not render prompt templates or tip text',
+    );
     assert(
       agentPage.data.projectId === undefined && agentPage.openProjectPicker === undefined,
       'assistant page must not expose project switching or require a project',
@@ -1860,6 +1845,18 @@ async function run() {
       'assistant delta applied',
     );
     assert(agentPage.data.messages[1].tool_trace[0].status === 'running', 'tool running event shown');
+    assert(
+      agentPage.data.messages[1].thinkingExpanded === false,
+      'thinking process must be collapsed by default',
+    );
+    agentPage.toggleThinking({
+      currentTarget: { dataset: { id: agentPage.data.messages[1].id } },
+    });
+    assert(agentPage.data.messages[1].thinkingExpanded === true, 'tapping toggles thinking process');
+    agentPage.toggleThinking({
+      currentTarget: { dataset: { id: agentPage.data.messages[1].id } } },
+    );
+    assert(agentPage.data.messages[1].thinkingExpanded === false, 'thinking process collapses again');
     const firstSocket = sockets[sockets.length - 1];
     assert(firstSocket.url.includes('/agent/ws?project_id=1'), 'assistant must connect WS with project_id');
     assert(firstSocket.sent[0].type === 'auth', 'assistant WS must authenticate in first frame');
@@ -2051,10 +2048,6 @@ async function run() {
     };
     const unavailablePage = await mountPage('packages/agent/pages/assistant/assistant.js');
     assert(unavailablePage.data.llmConfigured === false, 'unavailable state must reflect model config');
-    assert(
-      unavailablePage.data.unavailableReason === i18n.t('agentLlmNotConfigured'),
-      'unavailable state must show model-not-configured reason',
-    );
     assert(unavailablePage.data.canSend === false, 'unavailable agent must disable sending');
     unavailablePage.onUnload();
 

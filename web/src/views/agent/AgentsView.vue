@@ -1,12 +1,11 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
   AgentConversationRead,
   AgentMessageRead,
   AgentProfileRead,
-  AgentPromptTemplateRead,
   AgentToolTraceEntry,
 } from '@/api/generated'
 import { agentApi, closeAgentSocket, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
@@ -44,11 +43,6 @@ const loadError = ref('')
 const profile = ref<AgentProfileRead | null>(null)
 const legacyAgentId = ref<string | undefined>(undefined)
 const llmConfigured = ref(true)
-const templates = ref<AgentPromptTemplateRead[]>([])
-const templateModalOpen = ref(false)
-const selectedTemplate = ref<AgentPromptTemplateRead | null>(null)
-const templateValues = reactive<Record<string, string>>({})
-const applyingTemplate = ref(false)
 const conversations = ref<AgentConversationRead[]>([])
 const conversationsLoading = ref(false)
 const conversationsError = ref('')
@@ -57,15 +51,13 @@ const messages = ref<UiMessage[]>([])
 const detailLoading = ref(false)
 const input = ref('')
 const streaming = ref(false)
+const expandedTraces = ref<Record<string, boolean>>({})
 const messageListRef = ref<HTMLElement | null>(null)
 
 let abortController: AbortController | null = null
 let conversationLoadToken = 0
 let scrollScheduled = false
 
-const visibleTemplates = computed(() =>
-  templates.value.filter((item) => item.enabled && item.allowed && item.content),
-)
 const canSend = computed(
   () => Boolean(profile.value?.available) && llmConfigured.value && !streaming.value,
 )
@@ -271,16 +263,14 @@ async function loadInitial(): Promise<void> {
     loading.value = false
     return
   }
-  try {
-    const data = await agentApi.listPromptTemplates()
-    templates.value = data.items
-  } catch {
-    templates.value = []
-  }
   loading.value = false
   const queryConversation = readConversationQuery()
   if (queryConversation != null) await openConversation(queryConversation)
   await loadConversations()
+}
+
+function toggleTrace(id: string): void {
+  expandedTraces.value = { ...expandedTraces.value, [id]: !expandedTraces.value[id] }
 }
 
 function stopStreaming(): void {
@@ -294,14 +284,14 @@ function onInputKeydown(event: KeyboardEvent): void {
   }
 }
 
-async function sendMessage(preset?: string): Promise<void> {
+async function sendMessage(): Promise<void> {
   if (!profile.value || streaming.value) return
   if (!llmConfigured.value || !profile.value.available) return
-  const content = (preset ?? input.value).trim()
+  const content = input.value.trim()
   if (!content) return
   // 项目切换只在申购模块内进行；这里静默沿用已选申购项目作为申购工具上下文，未选时由后端回退默认项目。
   const projectId = currentProjectId()
-  if (preset === undefined) input.value = ''
+  input.value = ''
 
   const clientMessageId = crypto.randomUUID()
   const now = new Date().toISOString()
@@ -395,7 +385,7 @@ async function sendMessage(preset?: string): Promise<void> {
           (item) => item.id !== userMessage.id && item.id !== assistantDraft.id,
         )
         message.error(errorMessage(failure, '创建对话失败'))
-        if (preset === undefined) input.value = content
+        input.value = content
       } else {
         const text = streamState.error?.message ?? errorMessage(failure, '生成失败，请稍后重试')
         assistantDraft.status = 'FAILED'
@@ -418,41 +408,6 @@ async function sendMessage(preset?: string): Promise<void> {
   } finally {
     streaming.value = false
     abortController = null
-  }
-}
-
-function chooseTemplate(item: AgentPromptTemplateRead): void {
-  if (streaming.value || !canSend.value) return
-  if (!item.arguments?.length) {
-    input.value = item.content
-    return
-  }
-  selectedTemplate.value = item
-  for (const key of Object.keys(templateValues)) delete templateValues[key]
-  for (const arg of item.arguments) templateValues[arg.name] = ''
-  templateModalOpen.value = true
-}
-
-async function applyTemplate(): Promise<void> {
-  const item = selectedTemplate.value
-  if (!item || applyingTemplate.value) return
-  const missing = item.arguments.find(
-    (arg) => arg.required && !(templateValues[arg.name] ?? '').trim(),
-  )
-  if (missing) {
-    message.warning(`请填写参数：${missing.name}`)
-    return
-  }
-  applyingTemplate.value = true
-  try {
-    const result = await agentApi.renderPromptTemplate(item.name, { ...templateValues })
-    input.value = result.content
-    templateModalOpen.value = false
-    selectedTemplate.value = null
-  } catch (error) {
-    message.error(errorMessage(error, '生成提示词失败'))
-  } finally {
-    applyingTemplate.value = false
   }
 }
 
@@ -548,45 +503,13 @@ onBeforeUnmount(() => {
 
         <section class="agent-chat">
           <div class="agent-chat-head">
-            <div class="agent-chat-identity">
-              <div class="agent-chat-title-row">
-                <span class="agent-chat-name">{{ profile?.name || '智能体' }}</span>
-                <n-tag v-if="profile" size="small" :bordered="false">
-                  可用工具 {{ profile.tool_count }}
-                </n-tag>
-              </div>
-              <p v-if="profile" class="agent-chat-desc">{{ profile.description }}</p>
-            </div>
-          </div>
-
-          <div v-if="!llmConfigured" class="agent-banner">
-            <n-alert type="warning" :bordered="false">
-              服务端尚未配置模型接口，请联系管理员设置 APP_AGENT_LLM_* 环境变量后再使用智能体。
-            </n-alert>
-          </div>
-          <div
-            v-if="profile && !profile.available && profile.unavailable_reason"
-            class="agent-banner"
-          >
-            <n-alert type="warning" :bordered="false">
-              {{ profile.unavailable_reason }}
-            </n-alert>
+            <span class="agent-chat-name">{{ profile?.name || '智能体' }}</span>
           </div>
 
           <div class="agent-chat-body">
             <LoadingMask :show="detailLoading" text="加载对话…" />
             <div ref="messageListRef" class="agent-messages" role="log" aria-live="polite">
-              <div v-if="messages.length === 0 && !detailLoading" class="agent-intro">
-                <template v-if="profile">
-                  <h3 class="agent-intro-title">{{ profile.name }}</h3>
-                  <p class="agent-intro-desc">{{ profile.description }}</p>
-                  <p v-if="!profile.available" class="agent-intro-unavailable">
-                    {{ profile.unavailable_reason || '当前账号暂不可用该智能体' }}
-                  </p>
-                </template>
-              </div>
-
-              <template v-else>
+              <template v-if="messages.length > 0">
                 <div
                   v-for="item in messages"
                   :key="item.id"
@@ -599,22 +522,36 @@ onBeforeUnmount(() => {
                   <div class="agent-message-bubble">
                     <div
                       v-if="item.role === 'assistant' && item.tool_trace.length > 0"
-                      class="agent-tool-trace"
+                      class="agent-thinking"
                     >
-                      <div
-                        v-for="(entry, index) in item.tool_trace"
-                        :key="toolKey(entry, index)"
-                        class="agent-tool-row"
-                        :class="`is-${entry.status}`"
+                      <button
+                        type="button"
+                        class="agent-thinking-toggle"
+                        :aria-expanded="Boolean(expandedTraces[item.id])"
+                        @click="toggleTrace(item.id)"
                       >
-                        <span class="agent-tool-dot" aria-hidden="true" />
-                        <span class="agent-tool-title">{{ entry.title || entry.name }}</span>
-                        <code class="agent-tool-name">{{ entry.name }}</code>
-                        <span class="agent-tool-status">{{ toolStatusText(entry.status) }}</span>
-                        <span v-if="entry.duration_ms !== undefined" class="agent-tool-duration">
-                          {{ formatDuration(entry.duration_ms) }}
-                        </span>
-                        <span v-if="entry.error" class="agent-tool-error">{{ entry.error }}</span>
+                        <span>思考过程</span>
+                        <span
+                          class="agent-thinking-chevron"
+                          :class="{ 'is-open': expandedTraces[item.id] }"
+                          aria-hidden="true"
+                        />
+                      </button>
+                      <div v-if="expandedTraces[item.id]" class="agent-tool-trace">
+                        <div
+                          v-for="(entry, index) in item.tool_trace"
+                          :key="toolKey(entry, index)"
+                          class="agent-tool-row"
+                          :class="`is-${entry.status}`"
+                        >
+                          <span class="agent-tool-dot" aria-hidden="true" />
+                          <span class="agent-tool-title">{{ entry.title || entry.name }}</span>
+                          <span class="agent-tool-status">{{ toolStatusText(entry.status) }}</span>
+                          <span v-if="entry.duration_ms !== undefined" class="agent-tool-duration">
+                            {{ formatDuration(entry.duration_ms) }}
+                          </span>
+                          <span v-if="entry.error" class="agent-tool-error">{{ entry.error }}</span>
+                        </div>
                       </div>
                     </div>
 
@@ -669,44 +606,18 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div v-if="visibleTemplates.length > 0" class="agent-template-bar">
-            <span class="agent-prompts-label">提示词模板</span>
-            <div class="agent-prompts-list">
-              <button
-                v-for="item in visibleTemplates"
-                :key="item.name"
-                type="button"
-                class="agent-prompt"
-                :disabled="!canSend"
-                :title="item.description"
-                @click="chooseTemplate(item)"
-              >
-                {{ item.title }}
-              </button>
-            </div>
-          </div>
-
           <div class="agent-composer">
             <n-input
               v-model:value="input"
               type="textarea"
               class="agent-input"
-              placeholder="输入消息，Enter 发送，Shift+Enter 换行"
+              placeholder="输入消息"
               :autosize="{ minRows: 2, maxRows: 6 }"
               :maxlength="8000"
               :disabled="!canSend"
               @keydown="onInputKeydown"
             />
             <div class="agent-composer-actions">
-              <span class="agent-composer-hint">
-                <template v-if="streaming">正在生成回复…</template>
-                <template v-else-if="!llmConfigured">模型接口尚未配置</template>
-                <template v-else-if="profile && !profile.available">
-                  {{ profile.unavailable_reason || '当前不可用' }}
-                </template>
-                <template v-else-if="profile && activeConversationId"> 正在查看历史对话 </template>
-                <template v-else>新对话</template>
-              </span>
               <n-button v-if="streaming" type="error" secondary @click="stopStreaming">
                 停止
               </n-button>
@@ -723,33 +634,6 @@ onBeforeUnmount(() => {
         </section>
       </div>
     </n-card>
-
-    <n-modal
-      v-model:show="templateModalOpen"
-      preset="card"
-      :title="selectedTemplate?.title || '填写提示词参数'"
-      class="agent-template-modal"
-      :style="{ width: 'min(520px, calc(100vw - 32px))' }"
-      :bordered="false"
-    >
-      <n-form label-placement="top" :show-feedback="false">
-        <n-form-item
-          v-for="arg in selectedTemplate?.arguments || []"
-          :key="arg.name"
-          :label="`${arg.name}${arg.required ? '（必填）' : ''}${arg.description ? `：${arg.description}` : ''}`"
-        >
-          <n-input v-model:value="templateValues[arg.name]" />
-        </n-form-item>
-      </n-form>
-      <template #footer>
-        <div class="agent-template-modal-footer">
-          <n-button @click="templateModalOpen = false">取消</n-button>
-          <n-button type="primary" :loading="applyingTemplate" @click="applyTemplate">
-            填入输入框
-          </n-button>
-        </div>
-      </template>
-    </n-modal>
   </div>
 </template>
 
@@ -1400,10 +1284,6 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
-.agent-tool-name {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
 .agent-tool-row.is-error .agent-tool-status,
 .agent-tool-row.is-error .agent-tool-error {
   color: var(--color-danger);
@@ -1463,7 +1343,7 @@ onBeforeUnmount(() => {
 .agent-composer-actions {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 12px;
 }
 
@@ -1523,5 +1403,38 @@ onBeforeUnmount(() => {
   .agent-composer-actions {
     align-items: flex-end;
   }
+}
+
+/* 思考过程默认折叠，只保留一行切换入口。 */
+.agent-thinking {
+  margin-bottom: 10px;
+}
+.agent-thinking-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.agent-thinking-toggle:hover {
+  color: var(--color-text-strong);
+}
+.agent-thinking-chevron {
+  width: 6px;
+  height: 6px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.agent-thinking-chevron.is-open {
+  transform: rotate(45deg);
+}
+.agent-thinking .agent-tool-trace {
+  margin-top: 8px;
 }
 </style>
