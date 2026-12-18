@@ -62,6 +62,9 @@ onMounted(async () => {
       const session = await authApi.exchangeHandoffCode(code)
       auth.adoptSession(session)
       applyProject(route.query.project_id)
+      // 小程序未带 project_id（或项目已被停用）时在跳落地页前按项目列表解析并写回本地，
+      // 避免进入业务页后申购写操作因 localStorage 缺少 current_project_id 报 PROJECT_REQUIRED。
+      await project.ensureLoaded()
       loading.value = false
       await router.replace(targetPath(route.query.path, '/'))
     } catch (error) {

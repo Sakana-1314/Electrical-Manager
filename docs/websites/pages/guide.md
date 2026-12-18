@@ -45,7 +45,7 @@ docker compose up -d
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` | 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | 小程序码环境：`trial` / `release`（默认 `release`）；AppID 取上面第一个已配置项。 |
-| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」先创建一次性登录交接码，再拼 `/web-open?code=…`；留空时小程序无法进入网页版。 |
+| `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」先创建一次性登录交接码，再拼 `/web-open?code=…` 由小程序内 `pages/web-view` 的 `<web-view>` 加载（需将该域名配置为小程序业务域名）；留空时小程序无法进入网页版。 |
 | `APP_FEISHU_WEBHOOK_ENABLED` / `APP_FEISHU_WEBHOOK_URL` / `APP_FEISHU_WEBHOOK_SECRET` / `APP_FEISHU_WEBHOOK_EVENTS` | 飞书机器人推送开关、地址、签名密钥与订阅事件（英文逗号分隔：`stock.outbound.created,stock.inbound.created,mini_program.user.bound`）。 |
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 智能体模型接口（OpenAI 兼容 `/chat/completions`，支持流式与工具调用）；默认关闭，启用时后三项必填。未配置时站内智能体不可用，MCP 工具能力不受影响。 |

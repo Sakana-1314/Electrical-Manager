@@ -1517,6 +1517,66 @@ async function run() {
     'profile must not provide project switching',
   );
 
+  // 进入网页版：在当前小程序 web-view 页打开，并带上已解析的 project_id 与一次性交接码。
+  {
+    const savedToken = storage.get('miniProgramAccessToken');
+    const savedWebBase = storage.get('miniProgramWebBaseUrl');
+    const savedProjectId = storage.get('currentProjectId');
+    const savedResponses = global.__responses;
+    const originalNavigateTo = global.wx.navigateTo;
+    storage.set('miniProgramAccessToken', 'access-token');
+    storage.set('miniProgramWebBaseUrl', 'https://web.example.com');
+    storage.set('currentProjectId', 2);
+    global.__responses = {
+      '/projects': [
+        { id: 1, name: '默认项目', enabled: true, is_default: true },
+        { id: 2, name: '二期项目', enabled: true, is_default: false },
+      ],
+      '/auth/handoff-codes': { code: 'handoff-code-1' },
+    };
+    const navigated = [];
+    global.wx.navigateTo = (options) => {
+      navigated.push(options.url);
+      if (options.success) options.success();
+    };
+    await page.openWebVersion();
+    global.wx.navigateTo = originalNavigateTo;
+    assert(navigated.length === 1, 'profile must navigate to the in-app web-view page');
+    assert(
+      navigated[0].startsWith('/pages/web-view/web-view?url='),
+      'web version must open in the current Mini Program web-view page',
+    );
+    const openedUrl = decodeURIComponent(navigated[0].split('url=')[1] || '');
+    assert(
+      openedUrl.startsWith('https://web.example.com/web-open?') &&
+        openedUrl.includes('code=handoff-code-1') &&
+        openedUrl.includes('project_id=2'),
+      'web-open url must carry handoff code and current project id',
+    );
+    global.__responses = savedResponses;
+    if (savedToken === undefined) storage.delete('miniProgramAccessToken');
+    else storage.set('miniProgramAccessToken', savedToken);
+    if (savedWebBase === undefined) storage.delete('miniProgramWebBaseUrl');
+    else storage.set('miniProgramWebBaseUrl', savedWebBase);
+    if (savedProjectId === undefined) storage.delete('currentProjectId');
+    else storage.set('currentProjectId', savedProjectId);
+  }
+
+  // ===== web-view 页：只接受 http(s) 地址，加载失败给出错误态 =====
+  {
+    const webViewPage = loadPage('pages/web-view/web-view.js');
+    await webViewPage.onLoad({ url: encodeURIComponent('https://web.example.com/web-open?code=x') });
+    assert(
+      webViewPage.data.url === 'https://web.example.com/web-open?code=x' && !webViewPage.data.failed,
+      'web-view page must decode http(s) url',
+    );
+    webViewPage.onError();
+    assert(webViewPage.data.failed === true, 'web-view error must switch to failed state');
+    const invalidViewPage = loadPage('pages/web-view/web-view.js');
+    await invalidViewPage.onLoad({ url: encodeURIComponent('javascript:alert(1)') });
+    assert(invalidViewPage.data.failed === true, 'web-view page must reject non-http(s) urls');
+  }
+
   // ===== 绑定页：回跳目标 = 显式参数 > 启动参数；首次注册后一键回到分享目的页 =====
   const bindPage = loadPage('pages/bind/bind.js');
   void bindPage.onLoad({});
