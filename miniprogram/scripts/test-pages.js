@@ -8,10 +8,14 @@
  * 只读产物，不发网络请求（request 模块被桩替换）。
  */
 const path = require('path');
+const fs = require('fs');
 const assert = require('assert');
 const Module = require('module');
 
 const root = path.resolve(__dirname, '..');
+const { syncAiConfig } = require('./sync-ai-config');
+// 微信 AI 独立分包需要自己的接口配置（从 config/index.js 生成，与 check/upload 同一份逻辑）。
+syncAiConfig();
 
 // TDesign 的 toast 是 npm 包（依赖小程序构建 npm），这里用桩替换掉，其余逻辑照常加载。
 const TOAST_STUB = 'tdesign-miniprogram/toast/index';
@@ -2260,6 +2264,853 @@ async function run() {
     } else {
       storage.set('currentProjectId', originalProjectId);
     }
+  }
+
+  // ===== 微信 AI 开发模式：独立分包原子接口、登录会话、错误与页面接力 =====
+  {
+    const aiRoot = 'packages/wechat-ai';
+    const envConfig = require(path.join(root, aiRoot, 'shared/env.js'));
+    assert(envConfig.apiBaseUrl.startsWith('https://') && envConfig.apiBaseUrl.endsWith('/api/v1'), 'AI env.js must carry apiBaseUrl');
+
+    const aiKeys = [
+      'miniProgramAccessToken',
+      'miniProgramRefreshToken',
+      'miniProgramRegistrationToken',
+      'miniProgramUser',
+      'miniProgramWebBaseUrl',
+    ];
+    const savedAiStorage = {};
+    aiKeys.forEach((key) => {
+      if (storage.has(key)) savedAiStorage[key] = storage.get(key);
+    });
+    const originalWxRequest = global.wx.request;
+    const originalWxLogin = global.wx.login;
+    const originalAccountInfoSync = global.wx.getAccountInfoSync;
+    const originalOnAgentHandoff = global.wx.onAgentHandoff;
+    const originalModelContext = global.wx.modelContext;
+    const originalGlobalApp = global.App;
+
+    const allAiPermissions = [
+      'warehouse:read',
+      'lite:read',
+      'huaxing:read',
+      'purchase:read',
+      'hazard:read',
+      'ledger:read',
+      'work:read',
+      'repair:read',
+      'repair:read_all',
+    ];
+    const aiUser = (permissions) => ({
+      id: 1,
+      display_name: '张三',
+      permissions: permissions.slice(),
+    });
+    function setAiSession(permissions, token = 'ai-token') {
+      storage.set('miniProgramAccessToken', token);
+      storage.set('miniProgramRefreshToken', 'ai-refresh');
+      storage.set('miniProgramUser', aiUser(permissions));
+    }
+    function clearAiStorage() {
+      aiKeys.forEach((key) => storage.delete(key));
+    }
+    function aiSuccess(data) {
+      return { statusCode: 200, data };
+    }
+    function aiError(statusCode, code, message) {
+      return { statusCode, data: { code, message } };
+    }
+    function parseAiQuery(queryString) {
+      const result = {};
+      new URLSearchParams(queryString || '').forEach((value, key) => {
+        result[key] = value;
+      });
+      return result;
+    }
+
+    const aiRequests = [];
+    let aiHandler = null;
+    function resetAi(handler) {
+      aiRequests.length = 0;
+      aiHandler = handler;
+    }
+    global.wx.request = (options) => {
+      const parsed = new URL(options.url);
+      const marker = parsed.pathname.indexOf('/api/v1');
+      const apiPath = marker >= 0 ? parsed.pathname.slice(marker + '/api/v1'.length) : parsed.pathname;
+      const query = {};
+      parsed.searchParams.forEach((value, key) => {
+        query[key] = value;
+      });
+      const entry = {
+        path: apiPath,
+        method: options.method || 'GET',
+        query,
+        body: options.data,
+        header: options.header || {},
+      };
+      aiRequests.push(entry);
+      const result = (aiHandler || (() => aiSuccess({ items: [], total: 0 })))(entry);
+      if (result === 'FAIL') {
+        options.fail({ errMsg: 'request:fail timeout' });
+        return;
+      }
+      options.success(result);
+    };
+
+    // 加载 4 个 SKILL：校验 createSkill 路径与 registerAPI 名称
+    const createdSkillPaths = [];
+    const toolHandlers = {};
+    global.wx.modelContext = {
+      createSkill(skillPath) {
+        createdSkillPaths.push(skillPath);
+        return {
+          path: skillPath,
+          registerAPI(name, handler) {
+            toolHandlers[name] = handler;
+          },
+        };
+      },
+    };
+    const skillPaths = [
+      'packages/wechat-ai/skills/warehouse-skill',
+      'packages/wechat-ai/skills/procurement-skill',
+      'packages/wechat-ai/skills/site-skill',
+      'packages/wechat-ai/skills/work-repair-skill',
+    ];
+    skillPaths.forEach((skillPath) => {
+      const indexPath = path.join(root, skillPath, 'index.js');
+      delete require.cache[require.resolve(indexPath)];
+      require(indexPath);
+    });
+    assert(
+      JSON.stringify(createdSkillPaths) === JSON.stringify(skillPaths),
+      'each skill index must createSkill with the app.json path',
+    );
+    const declaredTools = skillPaths.flatMap((skillPath) => {
+      const mcp = JSON.parse(fs.readFileSync(path.join(root, skillPath, 'mcp.json'), 'utf8'));
+      return mcp.apis.map((api) => api.name);
+    });
+    assert(
+      JSON.stringify(Object.keys(toolHandlers).sort()) === JSON.stringify(declaredTools.slice().sort()),
+      'skill index registrations must match mcp.json declarations',
+    );
+    assert(declaredTools.length === 20, 'all read-only atomic APIs must be registered');
+
+    // ---- 库存与物资：权限校验、查询映射、handoff 参数 ----
+    setAiSession(allAiPermissions, 'token-a');
+    resetAi((entry) => {
+      assert(entry.path === '/warehouse/inventory/balances', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            stock_material_id: 7,
+            uuid: 'uuid-1',
+            name: '交流接触器',
+            alias: '',
+            model_spec: 'CJX2-2510',
+            unit_name: '个',
+            current_qty: '3',
+            minimum_qty: '5',
+            stock_status: 'low_stock',
+            first_inbound_at: '2026-12-01T00:00:00+00:00',
+          },
+        ],
+        total: 1,
+        page: 1,
+        page_size: 3,
+      });
+    });
+    const stockResult = await toolHandlers.searchWarehouseStock({
+      keyword: '接触器',
+      stockStatus: 'low_stock',
+      maxQty: 5,
+      limit: 3,
+    });
+    assert(stockResult.isError === false, 'stock search must succeed');
+    assert(stockResult.content[0].text.includes('二级库 Pro 库存'), 'stock content must describe result');
+    assert(
+      stockResult.structuredContent.items[0].pagePath ===
+        'packages/warehouse/pages/material-detail/material-detail?uuid=uuid-1',
+      'stock item must link to material detail page',
+    );
+    assert(stockResult.structuredContent.items[0].currentQty === '3', 'decimal quantities are strings');
+    const stockHandoff = parseAiQuery(stockResult.handoff().query);
+    assert(
+      stockHandoff.source === 'pro' && stockHandoff.keyword === '接触器' && stockHandoff.stockStatus === 'low_stock',
+      'stock handoff must reuse inventory page params',
+    );
+    assert(
+      aiRequests[0].query.page_size === '3' &&
+        aiRequests[0].query.stock_status === 'low_stock' &&
+        aiRequests[0].query.max_qty === '5',
+      'stock query must forward filters and limit',
+    );
+    assert(aiRequests[0].header.Authorization === 'Bearer token-a', 'atomic API must use stored access token');
+
+    // 无权限：本地先拦截并给出权限说明，不打后端
+    setAiSession(['lite:read'], 'token-lite');
+    resetAi(() => aiSuccess({ items: [], total: 0 }));
+    const stockDenied = await toolHandlers.searchWarehouseStock({});
+    assert(
+      stockDenied.isError === true && stockDenied.content[0].text.includes('权限'),
+      'missing permission must return a friendly permission error',
+    );
+    assert(aiRequests.length === 0, 'permission denial must not call the backend');
+
+    resetAi((entry) => {
+      assert(entry.path === '/warehouse/lite-inventory', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [{ id: 2, name: '熔断器', model_spec: 'RT18', unit_name: '个', quantity: '12', remark: '' }],
+        total: 1,
+      });
+    });
+    const liteResult = await toolHandlers.searchLiteStock({ keyword: '熔断器' });
+    assert(liteResult.isError === false, 'lite stock search must succeed with lite:read');
+    assert(
+      liteResult.structuredContent.items[0].pagePath.startsWith(
+        'packages/warehouse/pages/inventory/inventory?source=lite',
+      ),
+      'lite items must link to the lite inventory page',
+    );
+    assert(parseAiQuery(liteResult.handoff().query).source === 'lite', 'lite handoff must carry source=lite');
+
+    setAiSession(allAiPermissions, 'token-a');
+    resetAi((entry) => {
+      assert(entry.path === '/warehouse/huaxing-inventory', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            id: 9,
+            material_code: 'E011',
+            name: '电缆',
+            model_spec: 'YJV22',
+            warehouse: '华星仓库',
+            quantity: '20',
+            unit_name: '米',
+            purchaser: '张三',
+            purchase_department: '检修维护部',
+            first_inbound_date: '2026-12-01',
+          },
+        ],
+        total: 1,
+      });
+    });
+    const huaxingResult = await toolHandlers.searchHuaxingStock({
+      keyword: '电缆',
+      purchaseDepartment: '检修维护部',
+      dateFrom: '2026-12-01',
+      dateTo: '2026-12-18',
+      limit: 2,
+    });
+    assert(huaxingResult.isError === false, 'huaxing search must succeed');
+    assert(aiRequests[0].query.date_from === '2026-12-01' && aiRequests[0].query.date_to === '2026-12-18', 'huaxing dates must forward');
+    assert(
+      huaxingResult.structuredContent.items[0].pagePath ===
+        'packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail?id=9',
+      'huaxing item must link to huaxing detail page',
+    );
+    const huaxingHandoff = parseAiQuery(huaxingResult.handoff().query);
+    assert(huaxingHandoff.inboundFrom === '2026-12-01' && huaxingHandoff.purchaseDepartment === '检修维护部', 'huaxing handoff must use list page params');
+
+    resetAi((entry) => {
+      assert(entry.path === '/warehouse/materials/by-uuid/uuid-1', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        id: 7,
+        uuid: 'uuid-1',
+        name: '交流接触器',
+        alias: '',
+        model_spec: 'CJX2-2510',
+        unit_name: '个',
+        remark: '',
+        current_qty: '3',
+        stock_status: 'low_stock',
+        replenishment_policy: { enabled: true, minimum_qty: '5' },
+        images: [],
+        has_operation_records: true,
+        updated_at: '2026-12-10T00:00:00+00:00',
+      });
+    });
+    const materialResult = await toolHandlers.getMaterialDetail({ uuid: 'uuid-1' });
+    assert(materialResult.isError === false, 'material detail must succeed');
+    assert(materialResult.structuredContent.minimumQty === '5', 'material detail must expose replenishment minimum');
+    assert(
+      materialResult.structuredContent.detailPath ===
+        'packages/warehouse/pages/material-detail/material-detail?uuid=uuid-1',
+      'material detail must return a page-link detailPath',
+    );
+    assert(parseAiQuery(materialResult.handoff().query).uuid === 'uuid-1', 'material handoff must carry uuid');
+    resetAi(() => aiSuccess({}));
+    const missingUuid = await toolHandlers.getMaterialDetail({});
+    assert(missingUuid.isError === true && missingUuid.content[0].text.includes('uuid'), 'missing uuid must be explained');
+    assert(aiRequests.length === 0, 'missing uuid must not call the backend');
+
+    resetAi((entry) => {
+      assert(entry.path === '/warehouse/inventory/operations', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            id: 11,
+            operation_no: 'OP-11',
+            operation_type: 'OUTBOUND',
+            occurred_at: '2026-12-16T02:00:00+00:00',
+            business_reason: '检修领用',
+            receiver_name: '张三',
+            receiver_unit: '电气车间',
+            subitem_no: 'P05',
+            mini_program_user_name: '张三',
+            lines: [{ material_name: '接触器', model_spec: 'CJX2', quantity: '2', unit_name: '个', before_qty: '5', after_qty: '3' }],
+          },
+        ],
+        total: 1,
+      });
+    });
+    const opsResult = await toolHandlers.searchStockOperations({
+      operationType: 'outbound',
+      materialName: '接触器',
+      dateFrom: '2026-12-15',
+      dateTo: '2026-12-18',
+    });
+    assert(opsResult.isError === false, 'stock operations must succeed');
+    assert(
+      aiRequests[0].query.mine === 'true' &&
+        aiRequests[0].query.operation_type === 'OUTBOUND' &&
+        aiRequests[0].query.start_at === '2026-12-15T00:00:00+08:00' &&
+        aiRequests[0].query.end_at === '2026-12-18T23:59:59+08:00',
+      'stock operations must query current user with type and time range',
+    );
+    assert(opsResult.structuredContent.items[0].afterQty === '3', 'stock operations must flatten lines');
+    assert(opsResult.handoff().query === '', 'records handoff has no query params');
+
+    // ---- 申购：项目名称解析、默认全部项目、详情 ID 与 handoff ----
+    setAiSession(allAiPermissions, 'token-a');
+    resetAi((entry) => {
+      if (entry.path === '/projects') {
+        return aiSuccess([
+          { id: 1, name: '一期项目', enabled: true },
+          { id: 2, name: '二期项目', enabled: true },
+          { id: 3, name: '停用项目', enabled: false },
+        ]);
+      }
+      if (entry.path === '/procurement/plans') {
+        return aiSuccess({
+          items: [
+            {
+              id: 21,
+              project_id: 2,
+              name: '交流接触器',
+              model_spec: 'CJX2-2510',
+              material_code: 'E011',
+              category: '备件',
+              urgency: '紧急',
+              planned_qty: '10',
+              unit_name: '个',
+              actual_demand_person: '张三',
+              demand_department: '检修维护部',
+              purchase_responsible: '李四',
+              subitem_no: 'P05-01',
+              plan_date: '2026-12-10',
+              status: '正常',
+            },
+          ],
+          total: 1,
+        });
+      }
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const plansResult = await toolHandlers.searchPurchasePlans({
+      projectName: '二期',
+      keyword: '接触器',
+      planDateFrom: '2026-12-01',
+      planDateTo: '2026-12-18',
+    });
+    assert(plansResult.isError === false, 'purchase plan search must succeed');
+    const plansRequest = aiRequests.find((entry) => entry.path === '/procurement/plans');
+    assert(plansRequest.query.project_id === '2' && plansRequest.query.plan_date_from === '2026-12-01', 'plan query must use resolved project and dates');
+    assert(
+      plansResult.structuredContent.items[0].pagePath ===
+        'packages/procurement/pages/purchase-plan-detail/purchase-plan-detail?id=21&project_id=2',
+      'plan item must link to detail with project id',
+    );
+    const planHandoff = parseAiQuery(plansResult.handoff().query);
+    assert(planHandoff.project === '2' && planHandoff.keyword === '接触器' && planHandoff.planDateTo === '2026-12-18', 'plan handoff must use list share params');
+
+    resetAi((entry) => {
+      if (entry.path === '/projects') return aiSuccess([{ id: 1, name: '一期项目', enabled: true }]);
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const unknownProject = await toolHandlers.searchPurchasePlans({ projectName: '不存在的项目' });
+    assert(
+      unknownProject.isError === true && unknownProject.content[0].text.includes('一期项目'),
+      'unknown project must list available projects',
+    );
+    assert(!aiRequests.some((entry) => entry.path === '/procurement/plans'), 'unknown project must not query plans');
+
+    resetAi((entry) => {
+      assert(entry.path === '/procurement/records', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            line_id: 31,
+            project_id: 1,
+            material_name: '电机',
+            model_spec: 'YE3-132',
+            material_code: 'E012',
+            category: '备件',
+            status: '已到货',
+            purchase_qty: '2',
+            unit_name: '台',
+            salesperson: '王五',
+            actual_demand_person: '张三',
+            purchase_responsible: '李四',
+            subitem_no: 'P05-02',
+            trace_no: 'TR20261201',
+            purchase_order_no: 'PO-2026-001',
+            usage: '电机维修',
+            plan_date: '2026-12-01',
+            purchase_date: '2026-12-10',
+          },
+        ],
+        total: 1,
+      });
+    });
+    const recordsResult = await toolHandlers.searchPurchaseRecords({ keyword: '电机', status: '已到货', limit: 2 });
+    assert(recordsResult.isError === false, 'purchase record search must succeed');
+    assert(aiRequests[0].query.project_id === 'all' && aiRequests[0].query.page_size === '2', 'records default to all projects');
+    assert(
+      recordsResult.structuredContent.items[0].pagePath ===
+        'packages/procurement/pages/purchase-record-detail/purchase-record-detail?line_id=31&project_id=1',
+      'record item must link to record detail with line_id and project_id',
+    );
+    const recordHandoff = parseAiQuery(recordsResult.handoff().query);
+    assert(recordHandoff.project === 'all' && recordHandoff.traceNo === undefined, 'record handoff only carries provided filters');
+
+    resetAi((entry) => {
+      assert(entry.path === '/procurement/plans/21' && entry.query.project_id === '2', 'plan detail must forward project_id');
+      return aiSuccess({
+        id: 21,
+        project_id: 2,
+        name: '交流接触器',
+        model_spec: 'CJX2-2510',
+        material_code: 'E011',
+        urgency: '紧急',
+        planned_qty: '10',
+        unit_name: '个',
+        status: '正常',
+        images: [],
+      });
+    });
+    const planDetail = await toolHandlers.getPurchasePlan({ id: 21, projectId: 2 });
+    assert(planDetail.isError === false && planDetail.structuredContent.plannedQty === '10', 'plan detail must return details');
+    assert(
+      planDetail.structuredContent.detailPath ===
+        'packages/procurement/pages/purchase-plan-detail/purchase-plan-detail?id=21&project_id=2',
+      'plan detail must return detailPath',
+    );
+
+    resetAi((entry) => {
+      assert(entry.path === '/procurement/records/31' && entry.query.project_id === '1', 'record detail must forward project_id');
+      return aiSuccess({
+        line_id: 31,
+        project_id: 1,
+        material_name: '电机',
+        status: '已到货',
+        purchase_qty: '2',
+        unit_name: '台',
+        trace_no: 'TR20261201',
+        contract_no: 'HT-1',
+        images: [],
+      });
+    });
+    const recordDetail = await toolHandlers.getPurchaseRecord({ lineId: 31, projectId: 1 });
+    assert(recordDetail.isError === false && recordDetail.structuredContent.traceNo === 'TR20261201', 'record detail must return details');
+    assert(parseAiQuery(recordDetail.handoff().query).line_id === '31', 'record detail handoff must carry line_id');
+    const invalidRecord = await toolHandlers.getPurchaseRecord({ lineId: 'abc' });
+    assert(invalidRecord.isError === true && invalidRecord.content[0].text.includes('ID'), 'invalid id must be rejected');
+
+    resetAi((entry) => {
+      assert(entry.path === '/procurement/material-codes', `unexpected path ${entry.path}`);
+      assert(entry.query.project_id === undefined, 'material codes must stay global without project_id');
+      return aiSuccess({
+        items: [{ id: 5, material_code: 'E011', name: '交流接触器', model_spec: 'CJX2-2510', unit_name: '个', unit_price: '12.50' }],
+        total: 1,
+      });
+    });
+    const codesResult = await toolHandlers.searchMaterialCodes({ materialCode: 'E011' });
+    assert(codesResult.isError === false && codesResult.structuredContent.items[0].unitPrice === '12.50', 'material code search must return price');
+    assert(
+      codesResult.structuredContent.items[0].pagePath === 'packages/procurement/pages/material-code-detail/material-code-detail?id=5',
+      'material code item must link to detail page',
+    );
+
+    // ---- 隐患与台账：枚举校验、逾期、标签解析 ----
+    setAiSession(allAiPermissions, 'token-a');
+    resetAi((entry) => {
+      assert(entry.path === '/hazards', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            id: 5,
+            inspection_area: '一期配电室',
+            inspection_date: '2026-12-10',
+            inspector: '张三',
+            description: '电缆破损',
+            suggestion: '更换电缆',
+            hazard_unit_name: '检修维护部',
+            major: '电气',
+            minor: '电缆',
+            level: '重大隐患',
+            status: '待整改',
+            person: '李四',
+            rectify_person: '王五',
+            due_date: '2026-12-01',
+          },
+        ],
+        total: 1,
+      });
+    });
+    const hazardsResult = await toolHandlers.searchHazards({
+      status: '待整改',
+      level: '重大隐患',
+      area: '一期配电室',
+      overdue: true,
+      dateFrom: '2026-12-01',
+    });
+    assert(hazardsResult.isError === false, 'hazard search must succeed');
+    assert(
+      aiRequests[0].query.status === '待整改' && aiRequests[0].query.overdue === 'true' && aiRequests[0].query.area === '一期配电室',
+      'hazard query must forward filters and overdue boolean',
+    );
+    assert(hazardsResult.structuredContent.items[0].title === '一期配电室' && hazardsResult.structuredContent.items[0].overdue === true, 'hazard item must derive title and overdue');
+    const hazardHandoff = parseAiQuery(hazardsResult.handoff().query);
+    assert(hazardHandoff.overdue === 'overdue' && hazardHandoff.inspectionDateFrom === '2026-12-01', 'hazard handoff must use list share params');
+
+    resetAi(() => aiSuccess({ items: [], total: 0 }));
+    const invalidHazard = await toolHandlers.searchHazards({ status: '未知状态' });
+    assert(invalidHazard.isError === true && invalidHazard.content[0].text.includes('待整改'), 'invalid hazard status must explain allowed values');
+    assert(aiRequests.length === 0, 'invalid enum must not call backend');
+
+    resetAi((entry) => {
+      assert(entry.path === '/hazards/5', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        id: 5,
+        inspection_area: '一期配电室',
+        description: '电缆破损',
+        suggestion: '更换电缆',
+        status: '待整改',
+        level: '重大隐患',
+        due_date: '2026-12-01',
+        before_images: [{}],
+        after_images: [],
+      });
+    });
+    const hazardDetail = await toolHandlers.getHazard({ id: 5 });
+    assert(hazardDetail.isError === false, 'hazard detail must succeed');
+    assert(hazardDetail.structuredContent.title === '一期配电室' && hazardDetail.structuredContent.beforeImagesCount === 1, 'hazard detail must include counts');
+    assert(
+      hazardDetail.structuredContent.detailPath === 'packages/hazard/pages/hazard-detail/hazard-detail?id=5',
+      'hazard detail must return detailPath',
+    );
+
+    resetAi((entry) => {
+      if (entry.path === '/ledger/tag-options') {
+        return aiSuccess([{ id: 4, name: '电气', path: '设备/电气' }]);
+      }
+      if (entry.path === '/ledger/items') {
+        assert(entry.query.tag_ids === '4', 'ledger query must resolve tagName to tag_ids');
+        return aiSuccess({
+          items: [
+            {
+              id: 8,
+              name: '高压柜',
+              model_spec: 'KYN28A',
+              subitem_no: 'P05',
+              quantity: 2,
+              unit_name: '台',
+              usage: '配电',
+              remark: '',
+              tags: [{ id: 4, name: '电气', path: '设备/电气' }],
+            },
+          ],
+          total: 1,
+        });
+      }
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const ledgerResult = await toolHandlers.searchLedgerItems({ tagName: '电气' });
+    assert(ledgerResult.isError === false && ledgerResult.structuredContent.items[0].tags[0] === '电气', 'ledger search must resolve tag names');
+    assert(parseAiQuery(ledgerResult.handoff().query).tagId === '4', 'ledger handoff must carry resolved tagId');
+
+    resetAi((entry) => {
+      if (entry.path === '/ledger/tag-options') return aiSuccess([{ id: 4, name: '电气', path: '设备/电气' }]);
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const unknownTag = await toolHandlers.searchLedgerItems({ tagName: '不存在' });
+    assert(unknownTag.isError === true && unknownTag.content[0].text.includes('设备/电气'), 'unknown tag must list available tags');
+    assert(!aiRequests.some((entry) => entry.path === '/ledger/items'), 'unknown tag must not query items');
+
+    resetAi((entry) => {
+      assert(entry.path === '/ledger/items/8', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        id: 8,
+        name: '高压柜',
+        model_spec: 'KYN28A',
+        quantity: 2,
+        unit_name: '台',
+        usage: '配电',
+        remark: '',
+        tags: [],
+        images: [],
+      });
+    });
+    const ledgerDetail = await toolHandlers.getLedgerItem({ id: 8 });
+    assert(
+      ledgerDetail.isError === false &&
+        ledgerDetail.structuredContent.detailPath === 'packages/ledger/pages/ledger-detail/ledger-detail?id=8',
+      'ledger detail must return detailPath',
+    );
+
+    // ---- 工作任务与检修：标签、权限、统计、隐私字段 ----
+    resetAi((entry) => {
+      assert(entry.path === '/work/tasks', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          { id: 4, name: '主变巡检', owner: '张三', start_date: '2026-12-01', end_date: '2026-12-05', progress: 100, tags: '巡检,月度', remark: '' },
+        ],
+        total: 1,
+      });
+    });
+    const workResult = await toolHandlers.searchWorkTasks({ tags: ['巡检', '月度'], status: '已完成' });
+    assert(workResult.isError === false, 'work task search must succeed');
+    assert(aiRequests[0].query.tags === '巡检,月度' && aiRequests[0].query.status === '已完成', 'work task tags must join with commas');
+    assert(workResult.structuredContent.items[0].status === '已完成' && workResult.structuredContent.items[0].tags.length === 2, 'work task must derive status and tags');
+    assert(
+      workResult.structuredContent.items[0].pagePath === 'packages/work/pages/work-task-detail/work-task-detail?id=4',
+      'work task item must link to detail page',
+    );
+
+    resetAi((entry) => {
+      assert(entry.path === '/work/tasks/4', `unexpected path ${entry.path}`);
+      return aiSuccess({ id: 4, name: '主变巡检', steps: '1. 检查油位', progress: 50, tags: '巡检', images: [] });
+    });
+    const workDetail = await toolHandlers.getWorkTask({ id: 4 });
+    assert(
+      workDetail.isError === false &&
+        workDetail.structuredContent.detailPath === 'packages/work/pages/work-task-detail/work-task-detail?id=4',
+      'work task detail must return detailPath',
+    );
+
+    resetAi((entry) => {
+      assert(entry.path === '/repairs', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        items: [
+          {
+            id: 6,
+            order_no: 'BX-6',
+            equipment_name: '电机',
+            equipment_no: 'M-1',
+            fault_description: '无法启动',
+            status: '待接单',
+            reported_at: '2026-12-10T00:00:00+00:00',
+            organization_name: '电气车间',
+            reporter_name: '张三',
+            reporter_phone: '13800000000',
+          },
+        ],
+        total: 1,
+      });
+    });
+    const myRepairs = await toolHandlers.searchMyRepairs({ status: '待接单', dateFrom: '2026-12-01', dateTo: '2026-12-18' });
+    assert(myRepairs.isError === false, 'my repairs query must succeed');
+    assert(
+      aiRequests[0].query.mine === 'true' && aiRequests[0].query.date_from === '2026-12-01',
+      'my repairs must fix mine=true and forward dates',
+    );
+    const myRepairsHandoff = parseAiQuery(myRepairs.handoff().query);
+    assert(myRepairsHandoff.reportedFrom === '2026-12-01' && myRepairsHandoff.status === '待接单', 'repair handoff must use report page params');
+
+    setAiSession(['repair:read'], 'token-repair');
+    resetAi(() => aiSuccess({ items: [], total: 0 }));
+    const queueDenied = await toolHandlers.searchRepairQueue({});
+    assert(
+      queueDenied.isError === true && queueDenied.content[0].text.includes('repair:read_all'),
+      'repair queue must require repair:read_all',
+    );
+    assert(aiRequests.length === 0, 'denied repair queue must not call backend');
+
+    setAiSession(allAiPermissions, 'token-a');
+    resetAi((entry) => {
+      assert(entry.path === '/repairs', `unexpected path ${entry.path}`);
+      return aiSuccess({ items: [], total: 0 });
+    });
+    const queueResult = await toolHandlers.searchRepairQueue({});
+    assert(queueResult.isError === false, 'repair queue must succeed with permission');
+    assert(aiRequests[0].query.status === '待接单' && aiRequests[0].query.sort_asc === 'true', 'repair queue defaults to pending and oldest first');
+
+    resetAi((entry) => {
+      assert(entry.path === '/repairs/stats', `unexpected path ${entry.path}`);
+      return aiSuccess({ pending: 3, processing: 2, pending_acceptance: 1, month_closed: 4, month_reported: 6 });
+    });
+    const statsResult = await toolHandlers.getRepairStats({});
+    assert(statsResult.isError === false && statsResult.structuredContent.pendingAcceptance === 1, 'repair stats must map numbers');
+    assert(statsResult.content[0].text.includes('待接单 3 条'), 'repair stats content must summarize numbers');
+
+    resetAi((entry) => {
+      assert(entry.path === '/repairs/6', `unexpected path ${entry.path}`);
+      return aiSuccess({
+        id: 6,
+        order_no: 'BX-6',
+        equipment_name: '电机',
+        equipment_no: 'M-1',
+        fault_description: '无法启动',
+        status: '待接单',
+        reporter_name: '张三',
+        reporter_phone: '13800000000',
+        maintenance_leader_phone: '13900000000',
+        report_images: [{}],
+      });
+    });
+    const repairDetail = await toolHandlers.getRepair({ id: 6 });
+    assert(repairDetail.isError === false, 'repair detail must succeed');
+    assert(!('reporterPhone' in repairDetail.structuredContent) && !('maintenanceLeaderPhone' in repairDetail.structuredContent), 'repair detail must not expose phone numbers');
+    assert(
+      repairDetail.structuredContent.detailPath === 'packages/repair/pages/repair-detail/repair-detail?id=6',
+      'repair detail must return detailPath',
+    );
+
+    // ---- 登录会话：未绑定、静默登录、401 刷新重试、错误映射 ----
+    clearAiStorage();
+    global.wx.login = (options) => options.success({ code: 'wx-code' });
+    global.wx.getAccountInfoSync = () => ({ miniProgram: { appId: 'wx-app' } });
+    resetAi((entry) => {
+      if (entry.path === '/auth/wechat/login') {
+        return aiSuccess({ requires_profile: true, registration_token: 'reg-1', token_type: 'Bearer' });
+      }
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const unregistered = await toolHandlers.searchLiteStock({});
+    assert(
+      unregistered.isError === true && unregistered.content[0].text.includes('绑定'),
+      'unregistered user must be guided to bind',
+    );
+    assert(storage.get('miniProgramRegistrationToken') === 'reg-1' && !storage.get('miniProgramAccessToken'), 'unregistered login must only keep registration token');
+    const loginRequest = aiRequests.find((entry) => entry.path === '/auth/wechat/login');
+    assert(loginRequest.body.code === 'wx-code' && loginRequest.body.app_id === 'wx-app', 'silent login must send wx.login code and app id');
+    assert(Boolean(loginRequest.header['Idempotency-Key']), 'login POST must carry Idempotency-Key');
+
+    clearAiStorage();
+    resetAi((entry) => {
+      if (entry.path === '/auth/wechat/login') {
+        return aiSuccess({
+          access_token: 'new-token',
+          refresh_token: 'new-refresh',
+          token_type: 'Bearer',
+          requires_profile: false,
+          user: aiUser(allAiPermissions),
+        });
+      }
+      if (entry.path === '/warehouse/lite-inventory') return aiSuccess({ items: [], total: 0 });
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const silentResult = await toolHandlers.searchLiteStock({});
+    assert(silentResult.isError === false, 'silent login must allow business query');
+    assert(storage.get('miniProgramAccessToken') === 'new-token' && storage.get('miniProgramUser').id === 1, 'silent login must persist session');
+    const liteAfterLogin = aiRequests.find((entry) => entry.path === '/warehouse/lite-inventory');
+    assert(liteAfterLogin.header.Authorization === 'Bearer new-token', 'business request after login must use new token');
+
+    setAiSession(allAiPermissions, 'expired-token');
+    storage.set('miniProgramRefreshToken', 'r-1');
+    let liteCallCount = 0;
+    resetAi((entry) => {
+      if (entry.path === '/warehouse/lite-inventory') {
+        liteCallCount += 1;
+        if (liteCallCount === 1) return aiError(401, 'INVALID_TOKEN', '令牌无效');
+        return aiSuccess({ items: [], total: 0 });
+      }
+      if (entry.path === '/auth/refresh') {
+        assert(entry.body && entry.body.refresh_token === 'r-1', 'refresh must send stored refresh token');
+        return aiSuccess({ access_token: 'fresh-token', refresh_token: 'r-2', token_type: 'Bearer' });
+      }
+      throw new Error(`unexpected path ${entry.path}`);
+    });
+    const refreshedResult = await toolHandlers.searchLiteStock({});
+    assert(refreshedResult.isError === false, '401 must trigger refresh and retry');
+    assert(storage.get('miniProgramAccessToken') === 'fresh-token' && liteCallCount === 2, '401 retry must use refreshed token');
+    const liteCalls = aiRequests.filter((entry) => entry.path === '/warehouse/lite-inventory');
+    assert(liteCalls[1].header.Authorization === 'Bearer fresh-token', 'retried request must carry refreshed token');
+
+    setAiSession(allAiPermissions, 'token-x');
+    resetAi(() => 'FAIL');
+    const networkFailed = await toolHandlers.searchLiteStock({});
+    assert(
+      networkFailed.isError === true && networkFailed.content[0].text.includes('网络异常'),
+      'network failure must map to a friendly error',
+    );
+
+    setAiSession(allAiPermissions, 'token-x');
+    resetAi(() => aiError(422, 'VALIDATION_ERROR', '日期格式不正确'));
+    const validationFailed = await toolHandlers.searchLiteStock({});
+    assert(
+      validationFailed.isError === true &&
+        validationFailed.content[0].text.includes('日期格式不正确') &&
+        validationFailed.content[0].text.includes('不要用相同参数'),
+      'validation errors must carry reason and next-step guidance',
+    );
+
+    // ---- app.js：wx.onAgentHandoff 监听与 takeAgentHandoff 单次消费 ----
+    clearAiStorage();
+    const appPath = path.join(root, 'app.js');
+    let capturedAppConfig = null;
+    global.App = (config) => {
+      capturedAppConfig = config;
+    };
+    delete require.cache[require.resolve(appPath)];
+    require(appPath);
+    assert(capturedAppConfig && typeof capturedAppConfig.installAgentHandoff === 'function', 'app.js must install agent handoff listener');
+    let handoffCallback = null;
+    global.wx.onAgentHandoff = (callback) => {
+      handoffCallback = callback;
+    };
+    const handoffApp = Object.assign({}, capturedAppConfig);
+    handoffApp.globalData = JSON.parse(JSON.stringify(capturedAppConfig.globalData));
+    handoffApp.installAgentHandoff();
+    assert(typeof handoffCallback === 'function', 'app launch must register wx.onAgentHandoff');
+    handoffCallback({
+      pageId: 42,
+      path: 'packages/warehouse/pages/inventory/inventory',
+      query: 'source=pro&keyword=x',
+      payload: { foo: 'bar' },
+    });
+    const takenHandoff = handoffApp.takeAgentHandoff(42);
+    assert(
+      takenHandoff &&
+        takenHandoff.query === 'source=pro&keyword=x' &&
+        takenHandoff.payload.foo === 'bar',
+      'agent handoff must cache by pageId',
+    );
+    assert(handoffApp.takeAgentHandoff(42) === null, 'takeAgentHandoff must consume each page handoff once');
+    delete global.wx.onAgentHandoff;
+    const noHandoffApp = Object.assign({}, capturedAppConfig);
+    noHandoffApp.globalData = { agentHandoffs: {} };
+    noHandoffApp.installAgentHandoff();
+    assert(noHandoffApp.takeAgentHandoff(1) === null, 'older base libraries without wx.onAgentHandoff must not break launch');
+    delete require.cache[require.resolve(appPath)];
+
+    // 还原全局桩与 storage
+    aiKeys.forEach((key) => storage.delete(key));
+    Object.keys(savedAiStorage).forEach((key) => storage.set(key, savedAiStorage[key]));
+    if (originalWxRequest === undefined) delete global.wx.request;
+    else global.wx.request = originalWxRequest;
+    if (originalWxLogin === undefined) delete global.wx.login;
+    else global.wx.login = originalWxLogin;
+    if (originalAccountInfoSync === undefined) delete global.wx.getAccountInfoSync;
+    else global.wx.getAccountInfoSync = originalAccountInfoSync;
+    if (originalOnAgentHandoff === undefined) delete global.wx.onAgentHandoff;
+    else global.wx.onAgentHandoff = originalOnAgentHandoff;
+    if (originalModelContext === undefined) delete global.wx.modelContext;
+    else global.wx.modelContext = originalModelContext;
+    if (originalGlobalApp === undefined) delete global.App;
+    else global.App = originalGlobalApp;
   }
 
   console.log('Mini Program page logic check passed.');
