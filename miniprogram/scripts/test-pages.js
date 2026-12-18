@@ -2091,7 +2091,7 @@ async function run() {
           turn_id: message.turn_id,
           conversation_id: message.conversation_id,
           event: 'delta',
-          data: { text: '查询' },
+          data: { text: '<think>先想</think>查询' },
         });
       }, 0);
     };
@@ -2104,6 +2104,12 @@ async function run() {
       'assistant delta applied',
     );
     assert(agentPage.data.messages[1].tool_trace[0].status === 'running', 'tool running event shown');
+    assert(
+      agentPage.data.messages[1].content === '查询' &&
+        agentPage.data.messages[1].thinkingText === '先想' &&
+        agentPage.data.messages[1].hasThinking === true,
+      'think block must be split from visible content while streaming',
+    );
     assert(
       agentPage.data.messages[1].thinkingExpanded === false,
       'thinking process must be collapsed by default',
@@ -2205,6 +2211,31 @@ async function run() {
       'conversation detail loaded',
     );
     assert(agentPage.data.messages[1].content === '查询完成', 'conversation detail messages shown');
+    global.__responses['/agent/conversations/5'] = {
+      ...completeDetail,
+      messages: [
+        completeDetail.messages[0],
+        {
+          ...completeDetail.messages[1],
+          content: '<think>先分析<think>再确认</think>最终回答',
+        },
+      ],
+    };
+    agentPage.selectConversation({ currentTarget: { dataset: { id: 5 } } });
+    await waitFor(
+      () =>
+        agentPage.data.detailLoading === false &&
+        agentPage.data.messages[1] &&
+        agentPage.data.messages[1].content === '最终回答',
+      'persisted think content collapsed',
+    );
+    assert(
+      agentPage.data.messages[1].thinkingText === '先分析再确认' &&
+        agentPage.data.messages[1].hasThinking === true &&
+        agentPage.data.messages[1].thinkingExpanded === false,
+      'persisted think blocks must be folded into thinking text',
+    );
+    global.__responses['/agent/conversations/5'] = completeDetail;
     let modalOptions = null;
     global.wx.showModal = (options) => {
       modalOptions = options;

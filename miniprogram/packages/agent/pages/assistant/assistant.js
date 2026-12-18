@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { createAgentSocket } = require('../../../../utils/agentSocket');
+const { splitThinkContent } = require('../../../../utils/agentThink');
 const { canUseAgent } = require('../../../../utils/features');
 const { ensureProject, getCurrentProjectId } = require('../../../../utils/project');
 
@@ -67,10 +68,19 @@ function decorateMessage(message) {
   const status = message.status || 'COMPLETE';
   const rawTrace = Array.isArray(message.tool_trace) ? message.tool_trace : [];
   const toolTrace = rawTrace.map(decorateTool);
+  const role = message.role === 'user' ? 'user' : 'assistant';
+  const rawContent = message.content || '';
+  const parsed =
+    role === 'assistant'
+      ? splitThinkContent(rawContent, status === 'STREAMING')
+      : { visible: rawContent, thinking: '', hasThinking: false };
   return {
     id: String(message.id),
-    role: message.role === 'user' ? 'user' : 'assistant',
-    content: message.content || '',
+    role,
+    content: parsed.visible,
+    rawContent,
+    thinkingText: parsed.thinking,
+    hasThinking: parsed.hasThinking,
     status,
     statusLabel: statusLabel(status),
     error_message: message.error_message || '',
@@ -829,8 +839,14 @@ Page({
     const current = this.data.messages[index];
     if (!current) return;
     if (event.type === 'delta') {
-      const content = current.content + event.text;
-      this.updateMessageField(index, { content });
+      const rawContent = (current.rawContent || '') + event.text;
+      const parsed = splitThinkContent(rawContent, true);
+      this.updateMessageField(index, {
+        rawContent,
+        content: parsed.visible,
+        thinkingText: parsed.thinking,
+        hasThinking: parsed.hasThinking,
+      });
       return;
     }
     if (event.type === 'tool') {
@@ -851,11 +867,16 @@ Page({
           : event.status === 'INTERRUPTED'
             ? 'INTERRUPTED'
             : 'FAILED';
+      const rawContent = current.rawContent || '';
+      const parsed = splitThinkContent(rawContent, false);
       const fields = {
         status,
         statusLabel: statusLabel(status),
         isStreaming: false,
         markdownStreaming: null,
+        content: parsed.visible,
+        thinkingText: parsed.thinking,
+        hasThinking: parsed.hasThinking,
       };
       if (status === 'COMPLETE') fields.error_message = '';
       if (status === 'INTERRUPTED' && !(state.error && state.error.message)) {

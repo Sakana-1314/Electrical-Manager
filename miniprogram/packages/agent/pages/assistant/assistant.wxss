@@ -161,11 +161,30 @@
   transform: rotate(-135deg);
 }
 
+.thinking-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14rpx;
+  margin-top: 14rpx;
+}
+
+.think-text {
+  color: var(--app-text-muted);
+  font-size: 24rpx;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
 .tool-list {
   display: flex;
   flex-direction: column;
   gap: 14rpx;
   margin-top: 14rpx;
+}
+
+.thinking-body .tool-list {
+  margin-top: 0;
 }
 
 .tool-row {
