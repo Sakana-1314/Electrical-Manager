@@ -51,11 +51,6 @@ func detail(c *web.Ctx) error {
 	} else if v, ok := prices[it.MaterialCode]; ok {
 		out.UnitPrice = &v
 	}
-	if usdPrices, err := price.LoadReferenceUSDPrices(c.DB, []string{it.MaterialCode}); err != nil {
-		return err
-	} else if v, ok := usdPrices[it.MaterialCode]; ok {
-		out.ReferenceUSDPrice = &v
-	}
 	return c.OK(out)
 }
 

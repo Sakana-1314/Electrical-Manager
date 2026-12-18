@@ -110,18 +110,11 @@ const columns: DataTableColumns<MaterialCodeLibrary> = preventTableColumnCompres
   },
   { title: '计量单位', key: 'unit_name', width: tableColumnWidths.unit },
   {
-    // 「价格表」导入的全成本单价-人民币，按物料编码匹配；该编码不在价格表里显示「—」。
+    // 价格库单价：价格表导入的「全成本单价-人民币」，或物料表导入的「参考美元单价 × 7」换算结果；没有价格时显示「—」。
     title: '全成本单价（元）',
     key: 'unit_price',
     width: tableColumnWidths.quantity,
     render: (row) => (row.unit_price ? `${row.unit_price} 元` : '—'),
-  },
-  {
-    // 「物料表」导入时同步的参考美元单价；0.00 / 空值跳过，没有价格时显示「—」。
-    title: '参考美元单价（美元）',
-    key: 'reference_usd_price',
-    width: tableColumnWidths.quantity,
-    render: (row) => (row.reference_usd_price ? `${row.reference_usd_price} 美元` : '—'),
   },
 ])
 
@@ -157,7 +150,9 @@ function showImportSummary(result: Record<string, unknown> | null, table: Materi
   const usdSkippedCount = Number(result?.reference_usd_price_skipped_count ?? 0)
   const notes = [
     `已全量更新 ${importedCount.toLocaleString()} 条物料编码。`,
-    usdImportedCount ? `已写入或更新 ${usdImportedCount.toLocaleString()} 条参考美元单价。` : '',
+    usdImportedCount
+      ? `已按 1 美元 = 7 元折算更新 ${usdImportedCount.toLocaleString()} 条全成本单价。`
+      : '',
     usdSkippedCount
       ? `${usdSkippedCount.toLocaleString()} 条参考美元单价为 0.00 或空值，已跳过（已有价格保留）。`
       : '',
@@ -205,7 +200,7 @@ function onFileChange(event: Event) {
   const extra =
     table === 'price'
       ? '只取「货品编码 + 全成本单价-人民币」两列；货品编码为「没有货品编码」或单价不是数值的行会跳过。'
-      : '支持旧模板「编码 / 名称 / 型号 / 记账单位名称」与仓储导出的「物料编码 / 物料名称 / 型号 / 单位」两种表头；若含「参考美元单价」列，非零价格会同步到价格库，0.00 或空值跳过并保留已有价格；超过 255 个字符的型号会截断保存，名称以 (停) 结尾的停用编码会自动排除。'
+      : '支持旧模板「编码 / 名称 / 型号 / 记账单位名称」与仓储导出的「物料编码 / 物料名称 / 型号 / 单位」两种表头；若含「参考美元单价」列，非零价格会按 1 美元 = 7 元折算为人民币并写入价格库，0.00 或空值跳过并保留已有价格；超过 255 个字符的型号会截断保存，名称以 (停) 结尾的停用编码会自动排除。'
   confirmImport({
     title: `全量更新${replacing}`,
     content: `确认导入“${file.name}”吗？现有${replacing}将被全部删除，并由该文件完整替换。${extra}`,

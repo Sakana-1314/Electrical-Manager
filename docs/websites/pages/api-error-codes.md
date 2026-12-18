@@ -138,7 +138,7 @@
 | `MATERIAL_CODE_IMPORT_UNIT_REQUIRED` | 400 | 某行缺少记账单位名称（仓储导出表里叫「单位」） | `service/codelib` |
 | `MATERIAL_CODE_IMPORT_DUPLICATE` / `MATERIAL_PRICE_IMPORT_DUPLICATE` | 400 | 表格内编码重复 | `service/huaxing`、`service/lite`、`service/codelib`、`service/price`（按导入类型） |
 | `MATERIAL_PRICE_IMPORT_INVALID_PRICE` | 400 | 「全成本单价-人民币」能解析成数值但超出可存范围（负数 / 整数超 12 位）；空值、「配件」这类非数值文本按「没有价格」跳过，不报错 | `service/price` |
-| `MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE` | 400 | 物料表的「参考美元单价」能解析成数值但超出可存范围（负数 / 整数超 12 位）；空值、非数值与 0.00 跳过并保留已有美元价 | `service/price` |
+| `MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE` | 400 | 物料表的「参考美元单价」为负数，或乘以 7 折算为人民币后超出可存范围（超过 12 位整数）；空值、非数值与 0.00 跳过并保留已有价格 | `service/price` |
 
 ## 导出任务
 

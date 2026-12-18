@@ -298,16 +298,6 @@ CREATE TABLE IF NOT EXISTS material_price (
   CONSTRAINT uq_material_price_material_code UNIQUE (material_code)
 );
 
--- 物料编码导入时从平台物料表同步的参考美元单价；与人民币全成本价分开存储，互不覆盖。
-CREATE TABLE IF NOT EXISTS material_usd_price (
-  id BIGSERIAL NOT NULL,
-  material_code VARCHAR(64) NOT NULL,
-  reference_usd_price NUMERIC(18, 6) NOT NULL,
-  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  CONSTRAINT pk_material_usd_price PRIMARY KEY (id),
-  CONSTRAINT uq_material_usd_price_material_code UNIQUE (material_code)
-);
-
 CREATE TABLE IF NOT EXISTS excel_import_job (
   id BIGSERIAL NOT NULL,
   import_type VARCHAR(32) NOT NULL,

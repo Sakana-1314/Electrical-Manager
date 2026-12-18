@@ -271,17 +271,6 @@ type MaterialPrice struct {
 const TableMaterialPrice = "material_price"
 const ColsMaterialPrice = `"id", "material_code", "unit_price", "created_at"`
 
-// MaterialUSDPrice ↔ 表 `material_usd_price`。
-type MaterialUSDPrice struct {
-	ID                int64         `db:"id" json:"id"`
-	MaterialCode      string        `db:"material_code" json:"material_code"`
-	ReferenceUSDPrice jtype.Decimal `db:"reference_usd_price" json:"reference_usd_price"`
-	CreatedAt         time.Time     `db:"created_at" json:"created_at"`
-}
-
-const TableMaterialUSDPrice = "material_usd_price"
-const ColsMaterialUSDPrice = `"id", "material_code", "reference_usd_price", "created_at"`
-
 // Memo ↔ 表 `memo`。
 type Memo struct {
 	ID        int64     `db:"id" json:"id"`
