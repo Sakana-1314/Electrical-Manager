@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { createAgentSocket } = require('../../../../utils/agentSocket');
+const { canUseAgent } = require('../../../../utils/features');
 const { ensureProject, getCurrentProjectId } = require('../../../../utils/project');
 
 const Toast = toastModule.default || toastModule;
@@ -117,6 +118,7 @@ Page({
     loading: true,
     loadFailed: false,
     loadError: '',
+    noPermission: false,
     llmConfigured: true,
     agentName: '',
     agentAvailable: false,
@@ -197,7 +199,7 @@ Page({
   },
 
   async bootstrap() {
-    this.setData({ loading: true, loadFailed: false, loadError: '' });
+    this.setData({ loading: true, loadFailed: false, loadError: '', noPermission: false });
     try {
       const app = getApp();
       let session = null;
@@ -214,6 +216,11 @@ Page({
         wx.reLaunch({
           url: `/pages/bind/bind?redirect=${encodeURIComponent(AGENT_PAGE_URL)}`,
         });
+        return;
+      }
+      // 页面内也按 ai:use 权限位拦截：无权限时只展示无权限提示，不请求智能体接口。
+      if (!canUseAgent()) {
+        this.setData({ loading: false, noPermission: true });
         return;
       }
       // 项目切换只在申购模块内部；这里静默沿用已选申购项目作为申购工具上下文。
@@ -291,6 +298,7 @@ Page({
   },
 
   openHistory() {
+    if (this.data.noPermission) return;
     this.setData({ historyVisible: true });
     if (!this.data.conversations.length && !this.data.conversationsLoading) {
       void this.loadConversations();
@@ -787,6 +795,7 @@ Page({
   },
 
   async sendMessage(preset) {
+    if (this.data.noPermission) return;
     if (!this.data.canSend || this.data.streaming) return;
     const content = String(preset !== undefined ? preset : this.data.messageInput).trim();
     if (!content) {

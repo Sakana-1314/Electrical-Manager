@@ -124,6 +124,7 @@ const appGlobalData = {
         'warehouse:read',
         'warehouse:write',
         'purchase:read',
+        'ai:use',
         'huaxing:read',
         'ledger:read',
         'hazard:read',
@@ -149,6 +150,7 @@ const appGlobalData = {
       'warehouse:write',
       'lite:read',
       'purchase:read',
+      'ai:use',
       'huaxing:read',
       'ledger:read',
       'hazard:read',
@@ -1372,6 +1374,8 @@ async function run() {
     home.data.scanDescription === i18n.t('scanDescription'),
     'outbound permission must keep the outbound scan description',
   );
+  // AI 入口：持有 ai:use 时才展示。
+  assert(home.data.entryVisible.agent === true, 'ai:use must show the AI entry');
   // 工作管理入口：持有 work:read 时展示，点击进入分包列表页。
   assert(home.data.entryVisible.workTasks === true, 'work:read must show the work tasks entry');
   // 检修作业：read 显示报修，read_all 额外显示接单 / 统计；点击进入对应分包页。
@@ -1569,6 +1573,7 @@ async function run() {
         display_name: '绑定用户',
         organization_id: 2,
         organization_name: '检修维护部',
+        permissions: appGlobalData.user.permissions,
       },
       requires_profile: false,
     },
@@ -2254,6 +2259,40 @@ async function run() {
     assert(unavailablePage.data.llmConfigured === false, 'unavailable state must reflect model config');
     assert(unavailablePage.data.canSend === false, 'unavailable agent must disable sending');
     unavailablePage.onUnload();
+
+    // 无 ai:use 权限：首页不展示 AI 入口，直接打开智能体页面也只显示无权限提示且不请求接口
+    const appData = global.getApp().globalData;
+    const authSession = await appData.authPromise;
+    const savedUserPermissions = appData.user.permissions;
+    const savedSessionPermissions = authSession.user.permissions;
+    appData.user.permissions = savedUserPermissions.filter((key) => key !== 'ai:use');
+    authSession.user.permissions = savedSessionPermissions.filter((key) => key !== 'ai:use');
+    const restrictedHome = loadPage('pages/home/home.js');
+    void restrictedHome.onLoad();
+    await waitFor(
+      () => restrictedHome.data.featureReady || restrictedHome.data.loadFailed,
+      'home session without ai permission',
+    );
+    assert(restrictedHome.data.entryVisible.agent === false, 'missing ai:use must hide the AI entry');
+    const homeNavigated = [];
+    const savedNavigate = global.wx.navigateTo;
+    global.wx.navigateTo = (options) => homeNavigated.push(options.url);
+    restrictedHome.openAgent();
+    assert(homeNavigated.length === 0, 'missing ai:use must not navigate to the assistant page');
+    global.wx.navigateTo = savedNavigate;
+    requests.length = 0;
+    const restrictedAgentPage = await mountPage('packages/agent/pages/assistant/assistant.js');
+    assert(restrictedAgentPage.data.noPermission === true, 'missing ai:use must show noPermission');
+    assert(restrictedAgentPage.data.loading === false, 'no-permission state must leave loading');
+    assert(
+      !requests.some((item) => String(item.url || '').startsWith('/agent/')),
+      'no-permission assistant page must not request agent endpoints',
+    );
+    restrictedAgentPage.openHistory();
+    assert(restrictedAgentPage.data.historyVisible === false, 'no-permission page must hide history');
+    restrictedAgentPage.onUnload();
+    appData.user.permissions = savedUserPermissions;
+    authSession.user.permissions = savedSessionPermissions;
 
     global.__responses = originalResponses;
     global.wx.connectSocket = originalConnectSocket;

@@ -108,15 +108,21 @@ if (!appConfig.window || appConfig.window.navigationStyle !== 'custom') {
   const assistantMarkup = read('packages/agent/pages/assistant/assistant.wxml');
   if (
     !assistantMarkup.startsWith('<app-navbar ') ||
-    !assistantMarkup.includes('action-text="{{i18n.agentHistoryAction}}"') ||
+    !assistantMarkup.includes('i18n.agentHistoryAction') ||
     !assistantMarkup.includes('bind:action="openHistory"')
   ) {
     throw new Error('The assistant page must expose conversation history from the navbar action.');
+  }
+  if (!assistantMarkup.includes('noPermission')) {
+    throw new Error('The assistant page must hide its content for users without ai:use permission.');
   }
   if (assistantMarkup.includes('assistant-topbar')) {
     throw new Error('The assistant page must not render the redundant identity topbar.');
   }
   const assistantScript = read('packages/agent/pages/assistant/assistant.js');
+  if (!assistantScript.includes('canUseAgent')) {
+    throw new Error('The assistant page must check ai:use permission before loading.');
+  }
   if (
     !assistantScript.includes("requirePlugin('WechatSI')") ||
     !assistantScript.includes("scope: 'scope.record'")

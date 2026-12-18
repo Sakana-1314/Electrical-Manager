@@ -5,7 +5,7 @@ import type { Permission } from '@/types/navigation'
  *
  * - 可见性由权限位决定：`permission` 是进入该模块需要的读权限（`null` = 不设门禁，始终显示）；
  *   管理端与小程序端共用同一套权限，不再有「后台可见功能」配置；
- * - 工作台 / 备忘录不挂模块权限，任何登录用户都能看到；
+ * - 工作台 / 备忘录不挂模块权限，任何登录用户都能看到；智能体分组按 `ai:use` 显示；
  * - `route` 是「落地页」用的代表路由：登录后落到「当前可见的第一个主 tab」；
  * - **系统管理不在本列表**：按 `system:admin` 权限出现在侧栏末尾（见 `layouts/mainMenu.ts`）；
  * - 权限只影响侧栏渲染与落地页推导，不做路由/接口拦截：无权限的页面仍可用链接直达，
@@ -14,8 +14,8 @@ import type { Permission } from '@/types/navigation'
 export const NAV_FEATURES = [
   { key: 'dashboard', label: '工作台', route: 'dashboard', permission: null },
   { key: 'memos', label: '备忘录', route: 'memos', permission: null },
-  // 智能体：能力查看与唯一智能体对话，不额外设权限位（页面内按工具 / 资源 / 模板权限再判断）
-  { key: 'agents', label: '智能体', route: 'agent-capabilities', permission: null },
+  // AI 能力：能力查看与唯一智能体对话，按 ai:use 权限位显示
+  { key: 'agents', label: '智能体', route: 'agent-capabilities', permission: 'ai:use' },
   // 二级库 Pro（物资 / 出入库）与二级库 Lite（Excel 导入台账）是两套独立权限，可单独授予
   { key: 'warehouse', label: '二级库 Pro', route: 'stock', permission: 'warehouse:read' },
   {

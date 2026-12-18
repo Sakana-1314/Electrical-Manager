@@ -51,7 +51,7 @@ flowchart LR
 | 导出 / 导入任务 | `excel_export_job` / `excel_import_job` | 同一状态机 `PENDING → RUNNING → SUCCEEDED/FAILED`；导出成功后文件保留 3 天、按 uuid 匿名下载；导入同类型同时只允许一个进行中任务（409 `IMPORT_IN_PROGRESS`），完成后删临时文件 |
 | 扫码登录会话 | `service/qrlogin` | 网页端小程序扫码登录的临时会话：UUID 键，存在 Redis（5 分钟 TTL，多副本共享）；不建表、不落库，网页通过 SSE 长连接（15 秒心跳）等待确认后一次性取走登录令牌并删除会话 |
 | 接口令牌 | `app_user.api_token_hash` / `api_token_enc` | 36 位令牌，SHA-256 哈希用于查找 + Fernet 密文用于界面回显；请求头 `X-API-Token` |
-| 权限位 | `app_user.permissions` | `BIGINT` 位图，每一位对应一个权限点（`system:admin` + 各功能 `read/write`）；管理端与小程序端共用，功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。权限目录见 `server/internal/domain/permissions.go` |
+| 权限位 | `app_user.permissions` | `BIGINT` 位图，每一位对应一个权限点（`system:admin` + 各功能 `read/write` + `ai:use`）；管理端与小程序端共用，功能是否展示与接口是否放行都按位判断，写权限自动包含同模块读权限。权限目录见 `server/internal/domain/permissions.go` |
 | 领域事件 / Webhook 投递 | `domain_event` / `webhook_delivery` | 领域事件是业务事务内写入的 outbox（dispatcher 异步投递）；`webhook_delivery` 是具体渠道的发送队列（最多 5 次尝试，退避 `1/5/15/60/180` 分钟），渠道地址 / 密钥 / 订阅事件来自服务端环境变量与管理端自定义渠道；只保存投递状态与重试计划 |
 | MCP / 智能体 | `server/internal/service/agent` | 专用工具能力注册表：工具直接调用业务 service（不转发网页接口），按当前用户权限位与管理员启停状态过滤；MCP 与站内智能体共用同一套工具。13 个工具含 11 个申购工具覆盖工作台概览、阶段查询（`purchase_search_plans` 等）、引用解析、物料编码匹配、新建 / 编辑计划、预检并转入记录与记录维护 |
 | 隐患台账 / 整改闭环 | `hazard` | 现场隐患排查记录：登记（检查信息 + 责任单位 + 类型 + 整改前图片）→ 整改（整改员工 + 整改后图片 + 状态）→ 复查验收；责任人取自责任单位的快照，不随单位换人回写 |
@@ -912,7 +912,7 @@ flowchart LR
 
 | `username` | `display_name` | 权限位（十进制） | `api_token_hash` |
 | --- | --- | --- | --- |
-| `admin` | 系统管理员 | 2097087（系统管理 + 全部功能读写，含检修作业五个权限位） | `sha256(gen_random_uuid())` |
+| `admin` | 系统管理员 | 4194239（系统管理 + 全部功能读写，含检修作业五个权限位与 AI 能力） | `sha256(gen_random_uuid())` |
 | `warehouse` | 仓库管理员 | 57382（标准 / 二级库 Lite 读写 + 华星总库存查看与导入） | `sha256(gen_random_uuid())` |
 | `purchase` | 申购管理员 | 24（申购读写） | `sha256(gen_random_uuid())` |
 | `hazard` | 隐患管理员 | 1536（隐患读写） | `sha256(gen_random_uuid())` |

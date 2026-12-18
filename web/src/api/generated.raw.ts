@@ -236,7 +236,7 @@ export interface paths {
         };
         /**
          * 智能体工具能力列表
-         * @description 列出全部内置工具能力及管理员启停状态；`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
+         * @description 需要 `ai:use` 权限位；列出全部内置工具能力及管理员启停状态，`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
          */
         get: operations["list_agent_tools_api_v1_agent_tools_get"];
         put?: never;
@@ -276,7 +276,7 @@ export interface paths {
         };
         /**
          * 唯一智能体设定
-         * @description 返回唯一的代码内置智能体设定、当前账号可用工具数量、模型配置状态与不可用原因；不提供修改接口。
+         * @description 需要 `ai:use` 权限位；返回唯一的代码内置智能体设定、当前账号可用工具数量、模型配置状态与不可用原因；不提供修改接口。
          */
         get: operations["get_agent_profile_api_v1_agent_profile_get"];
         put?: never;
@@ -296,7 +296,7 @@ export interface paths {
         };
         /**
          * 智能体资源列表
-         * @description 列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
+         * @description 需要 `ai:use` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
          */
         get: operations["list_agent_resources_api_v1_agent_resources_get"];
         put?: never;
@@ -418,7 +418,7 @@ export interface paths {
         put?: never;
         /**
          * 新建智能体会话
-         * @description 在当前登录用户名下创建会话；只有一份内置智能体，无需请求体；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
+         * @description 需要 `ai:use` 权限位；在当前登录用户名下创建会话；只有一份内置智能体，无需请求体；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
          */
         post: operations["create_conversation_api_v1_agent_conversations_post"];
         delete?: never;
@@ -22001,6 +22001,13 @@ export interface operations {
                      *         "action": "write",
                      *         "label": "二级库 Lite 导入",
                      *         "bit": 16384
+                     *       },
+                     *       {
+                     *         "key": "ai:use",
+                     *         "module": "ai",
+                     *         "action": "use",
+                     *         "label": "AI 能力（智能体对话）",
+                     *         "bit": 2097152
                      *       }
                      *     ]
                      */

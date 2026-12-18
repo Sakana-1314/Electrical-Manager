@@ -177,7 +177,12 @@
 
   <t-toast id="home-toast" />
 
-  <button class="agent-fab" aria-label="{{i18n.agentEntryLabel}}" bind:tap="openAgent">
+  <button
+    wx:if="{{entryVisible.agent}}"
+    class="agent-fab"
+    aria-label="{{i18n.agentEntryLabel}}"
+    bind:tap="openAgent"
+  >
     <t-icon name="ai-1" size="52rpx" />
   </button>
 </view>

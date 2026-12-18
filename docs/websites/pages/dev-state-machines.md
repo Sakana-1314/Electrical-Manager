@@ -24,7 +24,7 @@ flowchart LR
 
 | 枚举 | 取值（代码/API 层） | 数据库存储 | 说明 |
 | --- | --- | --- | --- |
-| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read|write`、`ledger:read|write`、`hazard:read|write`、`work:read|write`、`repair:read|create|write|read_all|write_all` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断；权限目录的 `implies` 声明包含关系（写包含读、`repair:read_all` 包含 `repair:read`、`repair:write_all` 包含 `repair:read_all + repair:write`，`repair:create` 只包含 `repair:read`（创建与编辑互不包含））；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限 |
+| 权限位 | `system:admin`、`warehouse:read|write`、`lite:read|write`、`purchase:read|write`、`huaxing:read|write`、`ledger:read|write`、`hazard:read|write`、`work:read|write`、`repair:read|create|write|read_all|write_all`、`ai:use` | `app_user.permissions`（BIGINT 位图） | 管理端与小程序端共用；功能是否展示与接口是否放行都按位判断；权限目录的 `implies` 声明包含关系（写包含读、`repair:read_all` 包含 `repair:read`、`repair:write_all` 包含 `repair:read_all + repair:write`，`repair:create` 只包含 `repair:read`（创建与编辑互不包含））；二级库 Pro（warehouse）与二级库 Lite（lite）是两套独立权限；`ai:use` 控制智能体对话与能力查看（`/agent/*` 与 `/agent/ws`），无权限时小程序入口隐藏、直接进入页面只显示无权限提示 |
 | `OperationType` | `INBOUND` / `OUTBOUND` | ENUM 同名 | 流水类型 |
 | `SourceType` | `MANUAL` / `MINI_PROGRAM` / `REVERSAL` / `INITIALIZATION` | ENUM 同名 | 来源类型；**无** `PURCHASE_RECEIPT` |
 | `PurchasePlanStatus` | `正常` / `暂不申购` / `已归档` | ENUM `NORMAL` / `DEFERRED` / `ARCHIVED` | DB 存枚举名，API 返回中文值 |

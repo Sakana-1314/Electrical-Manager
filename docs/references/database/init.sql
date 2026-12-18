@@ -1248,12 +1248,12 @@ WHERE NOT EXISTS (
 -- 首次登录账号，默认密码均为 123456。重复导入不会重置已有账号密码与权限位。
 -- 权限位（BIGINT）：bit0 系统管理、bit1-2 二级库读写、bit3-4 申购读写、bit5 华星只读、
 -- bit6 退役（原编码库只读，已并入申购）、bit7-8 台账读写、bit9-10 隐患读写、bit11-12 工作管理读写、
--- bit13-14 精简二级库读写、bit15 华星导入、bit16-20 检修作业（只看自己 / 报修登记 / 编辑自己 / 查看全部 / 维护全部）；全开 = 2097087。
+-- bit13-14 精简二级库读写、bit15 华星导入、bit16-20 检修作业（只看自己 / 报修登记 / 编辑自己 / 查看全部 / 维护全部）、bit21 AI 能力；全开 = 4194239。
 -- 种子账号不预置接口令牌；需要时在用户管理或用户设置中生成。
 -- organization_id：首次导入的种子账号统一落在「检修维护部」；重复导入不覆盖管理员调整后的组织归属。
 INSERT INTO app_user (username, password_hash, api_token_hash, display_name, organization_id, permissions)
 VALUES
-  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '系统管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 2097087),
+  ('admin', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '系统管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 4194239),
   ('warehouse', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '仓库管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 57382),
   ('purchase', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '申购管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 24),
   ('hazard', '$argon2id$v=19$m=65536,t=3,p=4$VNlqfY9XSeszkV1Ry0SIiQ$/ll+8yljB5zZ/oCnO9cj+dzh4p05nebxSdxy1icYrKg', '', '隐患管理员', (SELECT id FROM organization WHERE name = '检修维护部' LIMIT 1), 1536),

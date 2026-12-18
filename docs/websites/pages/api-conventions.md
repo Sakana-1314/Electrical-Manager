@@ -14,7 +14,7 @@
 | `/api/v1/users/*`、`/projects/*`、`/organizations/*`、`/memos/*` | 用户、申购项目、组织架构、备忘录 |
 | `/api/v1/system/*` | 系统设置（`/settings/advanced`）、权限目录（`/permissions`）、版本（`/version`）、三方账号、推送渠道与事件目录 |
 | `/api/v1/files/*` | 图片上传 / 读取 / 查重 / 附件池管理（`/files/images...`） |
-| `/api/v1/agent/*` | 唯一设定（`/profile`）、工具（`/tools`）、资源（`/resources...`）、提示词模板（`/prompt-templates...`）、会话与流式消息（`/conversations...`） |
+| `/api/v1/agent/*` | 唯一设定（`/profile`）、工具（`/tools`）、资源（`/resources...`）、提示词模板（`/prompt-templates...`）、会话与流式消息（`/conversations...`）；均要求 `ai:use` 权限位 |
 | `/api/v1/warehouse/*` | 二级库物资（`/materials...`）、库存余额/流水（`/inventory/balances`、`/inventory/operations...`）、华星总库存（`/huaxing-inventory...`）、二级库 Lite（`/lite-inventory...`） |
 | `/api/v1/procurement/*` | 申购计划（`/plans`）、周期性计划（`/plan-templates`）、申购记录（`/records`）、同步（`/record-sync`）、物料编码（`/material-codes`）、分享链接（`/shares`）、导出任务（`/export-jobs`） |
 | `/api/v1/hazards/*` | 隐患台账（`/hazards` 本身即列表/新建）、筛选项/统计、责任单位（`/hazards/units`）、隐患类型（`/hazards/types`） |
@@ -193,7 +193,7 @@
 内置智能体的发消息走 `GET /api/v1/agent/ws`（HTTP Upgrade 为 WebSocket）：
 
 - 协议为 UTF-8 文本 JSON 帧；URL 不携带登录令牌。智能体本身不按项目隔离；可选查询参数 `project_id` 仅作为申购类工具上下文（客户端静默带入申购模块当前项目），缺省、非法或停用时回退默认项目，仍无可用项目则连接保持但需项目的工具返回 `PROJECT_REQUIRED`。
-- 连接后 5 秒内首帧必须发送 `{"type":"auth","token":"<access_token>"}`；鉴权通过并解析工具项目上下文后返回 `{"type":"ready","protocol":1,"project_id":1}`（`project_id` 为实际使用的项目，无可用项目时省略）。鉴权 / 令牌过期等连接级错误以 `{"type":"error","code","message"}` 通知并关闭连接。
+- 连接后 5 秒内首帧必须发送 `{"type":"auth","token":"<access_token>"}`；鉴权通过并校验 `ai:use` 权限位（缺失返回 `PERMISSION_DENIED` 后关闭），再解析工具项目上下文并返回 `{"type":"ready","protocol":1,"project_id":1}`（`project_id` 为实际使用的项目，无可用项目时省略）。鉴权 / 令牌过期等连接级错误以 `{"type":"error","code","message"}` 通知并关闭连接。
 - 每个 `turn.start` 前重新检查令牌是否过期；过期返回 `error`（`INVALID_TOKEN`）并关闭，客户端刷新令牌后重连。
 
 **客户端 → 服务端**
