@@ -5617,14 +5617,6 @@ paths:
             maxLength: 64
           - type: 'null'
           title: Material Code
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -5882,14 +5874,6 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -5973,14 +5957,6 @@ paths:
           minLength: 1
           maxLength: 64
           title: Material Code
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -6063,14 +6039,6 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -6175,14 +6143,6 @@ paths:
         schema:
           $ref: '#/components/schemas/MaterialCodeImportTable'
           default: material
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -9779,14 +9739,6 @@ paths:
           type: string
           default: asc
           title: Sort Order
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -9943,14 +9895,6 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -10050,15 +9994,6 @@ paths:
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
-      parameters:
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -10149,14 +10084,6 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response
@@ -10255,14 +10182,6 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -10368,14 +10287,6 @@ paths:
         schema:
           type: integer
           title: Template Id
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - name: if-match
         in: header
         required: false

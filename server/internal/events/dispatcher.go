@@ -81,12 +81,7 @@ func deliver(ctx context.Context, event *model.DomainEvent) error {
 			return err
 		}
 	}
-	var s *db.Session
-	if event.ProjectID != nil {
-		s = db.ProjectSession(ctx, *event.ProjectID)
-	} else {
-		s = db.SystemSession(ctx)
-	}
+	s := db.SystemSession(ctx)
 	defer s.Close()
 	if err := webhook.EnqueueEventWithID(s, event.EventID, event.EventType, data); err != nil {
 		return err

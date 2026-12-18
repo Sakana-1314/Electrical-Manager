@@ -238,21 +238,23 @@
 
 ## 项目上下文（`project_id` 查询参数）
 
-只有**申购管理**按项目隔离：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务必须带
-`?project_id=<项目 id>`；仓库、华星总库存、二级库 Lite、隐患、台账、工作管理是全局数据，不读取该参数。
-项目只由查询参数传递，请求头不参与项目解析。
+只有**申购计划与申购记录**按项目归属：项目是这两类列表 / 筛选的普通查询条件（默认全部项目）。
+物料编码库、物料价格、周期计划模板（生成计划除外）、分享链接、导入导出任务、图片关联与仓库 / 隐患 / 台账 / 工作管理都是全局数据。
+项目只由查询参数传递，请求头不参与项目解析。`project_id` 为数字时限定该项目（必须存在且启用）；缺省、空或 `all` 时跨全部项目。
+写操作中必须归属项目的动作（创建申购计划、周期模板生成计划、转入 / 创建申购记录、记录同步等）缺少有效项目时返回 400 `PROJECT_REQUIRED`。
 
 | 场景 | 行为 |
 | --- | --- |
-| 申购接口（`/procurement/plans`、`/procurement/plan-templates`、`/procurement/records`、`/procurement/material-codes`、`/procurement/shares` 管理端点、`/procurement/export-jobs/{id}`） | 必须带 `?project_id=`；缺失 → 400 `PROJECT_REQUIRED`；项目不存在 / 已停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED` |
-| 全局业务接口（库存、华星、二级库 Lite、隐患、台账、工作、工作台） | 不读取项目参数，带了也不改变行为 |
+| 申购计划 / 记录查询（`/procurement/plans`、`/procurement/records` 列表 / 详情 / 筛选选项 / 按 id 操作） | `?project_id=` 可选：数字只返回该项目（不存在 / 停用 → 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`），缺省或 `all` 跨全部项目 |
+| 必须归属项目的申购写操作（创建申购计划、`POST /procurement/plan-templates/{id}/generate`、转入 / 批量转入记录、批量更新指定项目、`/procurement/record-sync/*`） | 需带存在且启用的 `?project_id=`；缺失 → 400 `PROJECT_REQUIRED` |
+| 全局业务接口（物料编码库、物料价格、周期计划模板 CRUD、分享链接管理、导出任务查询、库存、华星、二级库 Lite、隐患、台账、工作、工作台） | 不读取项目参数，带了也不改变行为 |
 | 全局接口（登录、项目列表、管理端用户、系统设置、图片读取） | 不需要项目上下文 |
-| 匿名分享页 `GET /procurement/shares/{token}` | 不带项目参数，服务端按分享记录所属项目读取数据 |
-| 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
-| 小程序 | 与网页端共用统一接口：申购请求前自动解析当前项目并带 `?project_id=`（缺失仍按 `PROJECT_REQUIRED` 校验，不再由后端兜底默认项目）；仓库 / 隐患 / 台账等全局接口忽略该参数 |
+| 匿名分享页 `GET /procurement/shares/{token}` | 不带项目参数，系统上下文按分享行的 `item_ids` 读取数据 |
+| 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解） |
+| 小程序 | 与网页端共用统一接口：申购计划 / 记录列表筛选面板显式传 `project_id`（默认 `all`）；其余申购请求未显式指定时由请求层带当前项目，全局接口不注入该参数 |
 | MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 内置智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `?project_id=` 仅作为连接内申购类工具的项目上下文（静默使用申购模块当前项目，缺省 / 无效 / 停用回退默认项目） |
-| 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
+| 后台任务（导入 / 导出 / 清理、事件投递） | 任务表与事件表是全局表，不保存 `project_id`；后台 goroutine 用 `db.SystemSession` 系统上下文执行 |
 
 ## 前端如何消费
 

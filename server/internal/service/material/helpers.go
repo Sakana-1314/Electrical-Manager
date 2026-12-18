@@ -127,18 +127,8 @@ func loadImages(s *db.Session, table, ownerCol string, ownerIDs []int64) (map[in
 	return out, nil
 }
 
-// replaceImages 整表替换图片关联。申购图片表仍带 project_id，仓库图片表已全局化。
+// replaceImages 整表替换图片关联（图片表不再带 project_id）。
 func replaceImages(s *db.Session, table, ownerCol string, ownerID int64, files []model.FileObject) error {
-	if table == "purchase_material_image" {
-		pid, err := s.ProjectID()
-		if err != nil {
-			return err
-		}
-		if _, err := s.Exec("DELETE FROM `"+table+"` WHERE `"+ownerCol+"` = ? AND project_id = ?", ownerID, pid); err != nil {
-			return err
-		}
-		return insertImages(s, table, ownerCol, ownerID, files)
-	}
 	if _, err := s.Exec("DELETE FROM `"+table+"` WHERE `"+ownerCol+"` = ?", ownerID); err != nil {
 		return err
 	}
@@ -148,20 +138,6 @@ func replaceImages(s *db.Session, table, ownerCol string, ownerID int64, files [
 func insertImages(s *db.Session, table, ownerCol string, ownerID int64, files []model.FileObject) error {
 	if len(files) == 0 {
 		return nil
-	}
-	if table == "purchase_material_image" {
-		pid, err := s.ProjectID()
-		if err != nil {
-			return err
-		}
-		values := make([]string, len(files))
-		args := make([]any, 0, len(files)*4)
-		for i, f := range files {
-			values[i] = "(?, ?, ?, ?)"
-			args = append(args, ownerID, f.ID, i, pid)
-		}
-		_, err = s.Exec("INSERT INTO `"+table+"` (`"+ownerCol+"`, file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...)
-		return err
 	}
 	values := make([]string, len(files))
 	args := make([]any, 0, len(files)*3)

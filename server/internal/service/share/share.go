@@ -171,16 +171,12 @@ func CreateShare(s *db.Session, shareType string, itemIDs []int64, expiresIn str
 		}
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	table := "purchase_request_line"
 	if shareType == domain.SharePurchasePlan {
 		table = "purchase_material"
 	}
 	var found []int64
-	if err := s.SelectIn(&found, "SELECT id FROM "+table+" WHERE id IN (?) AND project_id = ?", ids, pid); err != nil {
+	if err := s.System().SelectIn(&found, "SELECT id FROM "+table+" WHERE id IN (?)", ids); err != nil {
 		return nil, err
 	}
 	if len(found) != len(ids) {
@@ -205,10 +201,10 @@ func CreateShare(s *db.Session, shareType string, itemIDs []int64, expiresIn str
 	createdByID := createdBy
 	row := model.ShareLink{
 		Token: security.UUID7(), ShareType: domain.ShareType.ToDB(shareType), ItemIds: itemsJSON, Columns: cj,
-		ExpiresAt: expiresAtFor(expiresIn), CreatedBy: &createdByID, CreatedAt: now, UpdatedAt: now, ProjectID: pid,
+		ExpiresAt: expiresAtFor(expiresIn), CreatedBy: &createdByID, CreatedAt: now, UpdatedAt: now,
 	}
-	id, err := s.Insert("INSERT INTO share_link (token, share_type, item_ids, columns, expires_at, created_by, created_at, updated_at, project_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		row.Token, row.ShareType, row.ItemIds, row.Columns, row.ExpiresAt, row.CreatedBy, row.CreatedAt, row.UpdatedAt, row.ProjectID)
+	id, err := s.Insert("INSERT INTO share_link (token, share_type, item_ids, columns, expires_at, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		row.Token, row.ShareType, row.ItemIds, row.Columns, row.ExpiresAt, row.CreatedBy, row.CreatedAt, row.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -233,7 +229,7 @@ func GetPublicShare(s *db.Session, token string) (schema.SharePublicView, error)
 	if err != nil {
 		return schema.SharePublicView{}, err
 	}
-	return buildPublicView(s.WithProject(row.ProjectID), l)
+	return buildPublicView(s.System(), l)
 }
 
 func indexOf(ids []int64, id int64) int {
@@ -253,7 +249,7 @@ func buildPublicView(s *db.Session, l *Link) (schema.SharePublicView, error) {
 		items := []*material.Purchase{}
 		if len(l.ItemIDs) > 0 {
 			var pms []model.PurchaseMaterial
-			if err := s.SelectIn(&pms, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?) AND project_id = ?", l.ItemIDs, l.ProjectID); err != nil {
+			if err := s.SelectIn(&pms, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?)", l.ItemIDs); err != nil {
 				return schema.SharePublicView{}, err
 			}
 			for i := range pms {
@@ -337,12 +333,8 @@ func filterFields(v any, keep func(string) bool) (orderedObject, error) {
 }
 
 func findShare(s *db.Session, token string) (*Link, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	var row model.ShareLink
-	ok, err := s.Find(&row, "SELECT "+model.ColsShareLink+" FROM share_link WHERE token = ? AND project_id = ?", token, pid)
+	ok, err := s.System().Find(&row, "SELECT "+model.ColsShareLink+" FROM share_link WHERE token = ?", token)
 	if err != nil {
 		return nil, err
 	}
@@ -366,16 +358,13 @@ func RevokeShare(s *db.Session, token string, user *model.User) error {
 	if !canManage(s, l, user) {
 		return apperr.New("FORBIDDEN", "只能撤回自己创建的分享链接").WithStatus(403)
 	}
-	_, err = s.Exec("DELETE FROM share_link WHERE id = ? AND project_id = ?", l.ID, l.ProjectID)
+	_, err = s.Exec("DELETE FROM share_link WHERE id = ?", l.ID)
 	return err
 }
 
 // ListShares 对应 list_shares：普通用户只看自己创建的，系统管理员看全部；按创建时间倒序。
 func ListShares(s *db.Session, user *model.User, page, pageSize int64) ([]schema.ShareListRead, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, "s."); err != nil {
-		return nil, 0, err
-	}
 	if !domain.Permission(user.Permissions).Has(domain.PermSystemAdmin) {
 		w.Add("s.created_by = ?", user.ID)
 	}
@@ -449,8 +438,8 @@ func UpdateShare(s *db.Session, token string, user *model.User, columns *[]strin
 			return nil, err
 		}
 		l.UpdatedAt = common.UTCNow()
-		if _, err := s.Exec("UPDATE share_link SET columns = ?, expires_at = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-			cj, l.ExpiresAt, l.UpdatedAt, l.ID, l.ProjectID); err != nil {
+		if _, err := s.Exec("UPDATE share_link SET columns = ?, expires_at = ?, updated_at = ? WHERE id = ?",
+			cj, l.ExpiresAt, l.UpdatedAt, l.ID); err != nil {
 			return nil, err
 		}
 	}

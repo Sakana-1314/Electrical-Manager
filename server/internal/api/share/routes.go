@@ -1,6 +1,6 @@
 // Package share 是链接分享接口（`/procurement/shares`）。
 //
-// 匿名读取端点按分享行自身记录的项目读取数据；管理端点仍属申购域，显式声明项目依赖。
+// 分享链接是全局表（不按项目隔离）：管理端点只要求登录，匿名读取凭 token 访问。
 package share
 
 import (
@@ -15,11 +15,11 @@ import (
 // Register 注册本模块路由。
 func Register(r *web.Router) {
 	g := r.Group("/procurement/shares")
-	g.GET("", listShares, auth.RequireProject, auth.CurrentUser)
-	g.POST("", createShare, auth.RequireProject, auth.CurrentUser)
+	g.GET("", listShares, auth.CurrentUser)
+	g.POST("", createShare, auth.CurrentUser)
 	g.GET("/{token}", getShare)
-	g.PATCH("/{token}", updateShare, auth.RequireProject, auth.CurrentUser)
-	g.DELETE("/{token}", revokeShare, auth.RequireProject, auth.CurrentUser)
+	g.PATCH("/{token}", updateShare, auth.CurrentUser)
+	g.DELETE("/{token}", revokeShare, auth.CurrentUser)
 	registerTestHooks(r)
 }
 

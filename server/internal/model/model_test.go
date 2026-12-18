@@ -357,7 +357,7 @@ func TestProjectScopedTablesMatchInitSQL(t *testing.T) {
 	var withProjectID []string
 	for table, block := range blocks {
 		for _, c := range columnDefinitions(block) {
-			// 项目域表的 project_id 必须非空；domain_event.project_id 是可空的历史归属，不算项目域。
+			// 项目域表指带 project_id 的申购计划与申购记录表（均为非空）。
 			if c.name == "project_id" && strings.Contains(c.definition, "NOT NULL") {
 				withProjectID = append(withProjectID, table)
 			}
@@ -376,7 +376,7 @@ func TestProjectScopedTablesMatchInitSQL(t *testing.T) {
 		}
 		seen[table] = true
 	}
-	if len(ProjectScopedTables) < 5 {
+	if len(ProjectScopedTables) < 2 {
 		t.Fatalf("ProjectScopedTables 只有 %d 张表，解析可能失效", len(ProjectScopedTables))
 	}
 	// models_gen.go 的「（项目域）」标注与登记清单一致。

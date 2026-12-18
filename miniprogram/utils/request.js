@@ -57,10 +57,10 @@ function clearAuthStorage() {
  * 与 token 一样每次尝试都重新读取：项目重新解析后重试才能带上新项目。
  * 调用方显式传了 project_id（GET 查询参数 data 或 URL）时以调用方为准，不再注入当前项目；
  * 列表默认传 project_id=all 表示跨项目，不能回退成当前项目。
- * 物料编码库 / 周期计划模板已改为全局数据，不再自动带项目参数。
+ * 物料编码库 / 周期计划模板 / 分享链接 / 导出任务已改为全局数据，不再自动带项目参数。
  * 懒加载 project.js 以打破 request.js <-> project.js 的顶层循环依赖（CommonJS 按调用时机求值）。
  */
-const PROJECT_SCOPED_PATH = /^\/procurement\/(plans|records|record-sync|shares|export-jobs)(\/|$)/;
+const PROJECT_SCOPED_PATH = /^\/procurement\/(plans|records|record-sync)(\/|$)/;
 
 function hasExplicitProjectId(url, data) {
   if (url && /[?&]project_id=/.test(url)) return true;

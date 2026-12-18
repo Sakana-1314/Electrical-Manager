@@ -5,7 +5,7 @@
 // 任务生命周期 PENDING → RUNNING → SUCCEEDED | FAILED 持久化在 excel_import_job 表，前端轮询状态端点。
 // 启动时把残留 PENDING/RUNNING 任务标记失败（lifecycle order 10），并清理过期终态任务（order 11）。
 //
-// 处理器约定：各模块 service 提供 Processor，在传入的项目会话里完成数据表事务
+// 处理器约定：各模块 service 提供 Processor，在传入的独立会话里完成数据表事务
 // （DELETE 本项目数据 + 分批 INSERT + 自行 Commit）；本包对业务完全无感知。
 package importjob
 
@@ -18,7 +18,6 @@ import (
 	"mime/multipart"
 	"os"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -37,7 +36,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importfile"
 )
 
-// Processor 是导入处理器：s 是任务所属项目的独立会话（处理器自行 Commit；未提交的部分由调用方回滚），
+// Processor 是导入处理器：s 是系统上下文的独立会话（处理器自行 Commit；未提交的部分由调用方回滚），
 // filePath 是上传落盘的临时文件，返回值写入任务的 result 列。
 type Processor func(ctx context.Context, s *db.Session, filePath string) (map[string]any, error)
 
@@ -133,39 +132,12 @@ func RemoveFile(path string) {
 	}
 }
 
-// jobProjectID 导入任务记录仍带 project_id：请求有项目上下文用当前项目，
-// 没有（华星 / 二级库等全局数据导入）时落到默认项目，仅用于任务归属与并发去重。
-func jobProjectID(s *db.Session) (int64, error) {
-	if pid := s.ProjectIDOrZero(); pid > 0 {
-		return pid, nil
-	}
-	var id int64
-	ok, err := s.Find(&id, "SELECT id FROM project WHERE is_default IS TRUE AND enabled IS TRUE ORDER BY id LIMIT 1")
-	if err != nil {
-		return 0, err
-	}
-	if !ok {
-		ok, err = s.Find(&id, "SELECT id FROM project WHERE enabled IS TRUE ORDER BY id LIMIT 1")
-		if err != nil {
-			return 0, err
-		}
-	}
-	if !ok {
-		return 0, apperr.New("PROJECT_NOT_FOUND", "系统里还没有可用项目，请在「管理控制台 → 项目管理」中创建").WithStatus(400)
-	}
-	return id, nil
-}
-
-// EnqueueImport 登记 PENDING 任务并启动后台执行；同项目同类任务进行中时报 409 IMPORT_IN_PROGRESS。
-// s 只用于取当前请求的项目上下文；登记在独立会话里立即提交。
+// EnqueueImport 登记 PENDING 任务并启动后台执行；同类任务进行中时报 409 IMPORT_IN_PROGRESS。
+// 任务表是全局表，登记在独立会话里立即提交。
 func EnqueueImport(s *db.Session, importType, originalFilename, filePath string, processor Processor) (schema.ExcelImportJobRead, error) {
-	pid, err := jobProjectID(s)
-	if err != nil {
-		return schema.ExcelImportJobRead{}, err
-	}
 	// 用 Redis 锁把「检查进行中 + 登记」串行化，保证多实例下 409 判断原子；
 	// Redis 不可用时 fail-closed，绝不退回可能重复登记的单实例语义。
-	lockKey := redisx.Key("lock", "import", strconv.FormatInt(pid, 10), importType)
+	lockKey := redisx.Key("lock", "import", importType)
 	if _, err := common.AcquireRequiredLock(s, lockKey, 15*time.Second); err != nil {
 		var ae *apperr.Error
 		if errors.As(err, &ae) && ae.Code == "RESOURCE_BUSY" {
@@ -174,12 +146,12 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 		return schema.ExcelImportJobRead{}, err
 	}
 	job, err := func() (*model.ExcelImportJob, error) {
-		ss := db.ProjectSession(context.Background(), pid)
+		ss := db.SystemSession(context.Background())
 		defer ss.Close()
 		var active int64
 		found, err := ss.Find(&active,
-			"SELECT id FROM excel_import_job WHERE project_id = ? AND import_type = ? AND status IN ('PENDING', 'RUNNING') LIMIT 1",
-			pid, importType)
+			"SELECT id FROM excel_import_job WHERE import_type = ? AND status IN ('PENDING', 'RUNNING') LIMIT 1",
+			importType)
 		if err != nil {
 			return nil, err
 		}
@@ -194,11 +166,10 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 			FilePath:         filePath,
 			CreatedAt:        now,
 			UpdatedAt:        now,
-			ProjectID:        pid,
 		}
 		id, err := ss.Insert(
-			"INSERT INTO excel_import_job (project_id, import_type, status, original_filename, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-			pid, job.ImportType, job.Status, job.OriginalFilename, job.FilePath, now, now)
+			"INSERT INTO excel_import_job (import_type, status, original_filename, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+			job.ImportType, job.Status, job.OriginalFilename, job.FilePath, now, now)
 		if err != nil {
 			return nil, err
 		}
@@ -219,14 +190,10 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 	return schema.NewExcelImportJobRead(job), nil
 }
 
-// GetImportJob 按 id + 类型读取当前项目的导入任务。
+// GetImportJob 按 id + 类型读取导入任务。
 func GetImportJob(s *db.Session, importType string, jobID int64) (schema.ExcelImportJobRead, error) {
-	pid, err := jobProjectID(s)
-	if err != nil {
-		return schema.ExcelImportJobRead{}, err
-	}
 	var job model.ExcelImportJob
-	ok, err := s.Find(&job, "SELECT "+model.ColsExcelImportJob+" FROM excel_import_job WHERE id = ? AND import_type = ? AND project_id = ?", jobID, importType, pid)
+	ok, err := s.System().Find(&job, "SELECT "+model.ColsExcelImportJob+" FROM excel_import_job WHERE id = ? AND import_type = ?", jobID, importType)
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
 	}
@@ -236,16 +203,12 @@ func GetImportJob(s *db.Session, importType string, jobID int64) (schema.ExcelIm
 	return schema.NewExcelImportJobRead(&job), nil
 }
 
-// LatestImportFinishedAt 当前项目该导入类型最近一次成功导入的完成时间（从未成功返回 nil）。
+// LatestImportFinishedAt 该导入类型最近一次成功导入的完成时间（从未成功返回 nil）。
 func LatestImportFinishedAt(s *db.Session, importType string) (*time.Time, error) {
-	pid, err := jobProjectID(s)
-	if err != nil {
-		return nil, err
-	}
 	var finished *time.Time
-	ok, err := s.Find(&finished,
-		"SELECT finished_at FROM excel_import_job WHERE project_id = ? AND import_type = ? AND status = 'SUCCEEDED' ORDER BY finished_at DESC LIMIT 1",
-		pid, importType)
+	ok, err := s.System().Find(&finished,
+		"SELECT finished_at FROM excel_import_job WHERE import_type = ? AND status = 'SUCCEEDED' ORDER BY finished_at DESC LIMIT 1",
+		importType)
 	if err != nil || !ok {
 		return nil, err
 	}
@@ -328,9 +291,9 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	filePath := job.FilePath
 	defer RemoveFile(filePath)
 
-	result, errCode, errMsg := runProcessor(ctx, jobID, job.ProjectID, filePath, processor)
+	result, errCode, errMsg := runProcessor(ctx, jobID, filePath, processor)
 
-	s := db.ProjectSession(ctx, job.ProjectID)
+	s := db.SystemSession(ctx)
 	defer s.Close()
 	status := domain.JobSucceeded
 	if errCode != nil {
@@ -344,8 +307,8 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	}
 	now := common.UTCNow()
 	if _, err := s.Exec(
-		"UPDATE excel_import_job SET status = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-		status, resultJSON, errCode, errMsg, now, now, jobID, job.ProjectID); err != nil {
+		"UPDATE excel_import_job SET status = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ?",
+		status, resultJSON, errCode, errMsg, now, now, jobID); err != nil {
 		slog.Error(fmt.Sprintf("import job finalize failed job_id=%d error=%v", jobID, err))
 		return
 	}
@@ -354,7 +317,7 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	}
 }
 
-func runProcessor(ctx context.Context, jobID, projectID int64, filePath string, processor Processor) (result map[string]any, errCode, errMsg *string) {
+func runProcessor(ctx context.Context, jobID int64, filePath string, processor Processor) (result map[string]any, errCode, errMsg *string) {
 	defer func() {
 		if r := recover(); r != nil {
 			slog.Error(fmt.Sprintf("import job crashed job_id=%d panic=%v", jobID, r))
@@ -363,7 +326,7 @@ func runProcessor(ctx context.Context, jobID, projectID int64, filePath string, 
 			errMsg = common.StrPtr("导入任务发生未知错误")
 		}
 	}()
-	s := db.ProjectSession(ctx, projectID)
+	s := db.SystemSession(ctx)
 	defer s.Close()
 	res, err := processor(ctx, s, filePath)
 	if err == nil {

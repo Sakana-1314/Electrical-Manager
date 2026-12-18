@@ -16,7 +16,6 @@ type DomainEvent struct {
 	ID          int64      `db:"id" json:"id"`
 	EventID     string     `db:"event_id" json:"event_id"`
 	EventType   string     `db:"event_type" json:"event_type"`
-	ProjectID   *int64     `db:"project_id" json:"project_id"`
 	Payload     jtype.JSON `db:"payload" json:"payload"`
 	Status      string     `db:"status" json:"status"` // enum: PENDING, PROCESSING, DONE, FAILED
 	Attempts    int64      `db:"attempts" json:"attempts"`
@@ -27,9 +26,9 @@ type DomainEvent struct {
 }
 
 const TableDomainEvent = "domain_event"
-const ColsDomainEvent = `"id", "event_id", "event_type", "project_id", "payload", "status", "attempts", "next_retry_at", "last_error", "created_at", "updated_at"`
+const ColsDomainEvent = `"id", "event_id", "event_type", "payload", "status", "attempts", "next_retry_at", "last_error", "created_at", "updated_at"`
 
-// ExcelExportJob ↔ 表 `excel_export_job`（项目域）。
+// ExcelExportJob ↔ 表 `excel_export_job`。
 type ExcelExportJob struct {
 	ID               int64      `db:"id" json:"id"`
 	ExportType       string     `db:"export_type" json:"export_type"`
@@ -45,13 +44,12 @@ type ExcelExportJob struct {
 	StartedAt        *time.Time `db:"started_at" json:"started_at"`
 	FinishedAt       *time.Time `db:"finished_at" json:"finished_at"`
 	UpdatedAt        time.Time  `db:"updated_at" json:"updated_at"`
-	ProjectID        int64      `db:"project_id" json:"project_id"`
 }
 
 const TableExcelExportJob = "excel_export_job"
-const ColsExcelExportJob = `"id", "export_type", "status", "download_filename", "file_path", "params", "result", "error_code", "error_message", "created_by", "created_at", "started_at", "finished_at", "updated_at", "project_id"`
+const ColsExcelExportJob = `"id", "export_type", "status", "download_filename", "file_path", "params", "result", "error_code", "error_message", "created_by", "created_at", "started_at", "finished_at", "updated_at"`
 
-// ExcelImportJob ↔ 表 `excel_import_job`（项目域）。
+// ExcelImportJob ↔ 表 `excel_import_job`。
 type ExcelImportJob struct {
 	ID               int64      `db:"id" json:"id"`
 	ImportType       string     `db:"import_type" json:"import_type"`
@@ -65,11 +63,10 @@ type ExcelImportJob struct {
 	StartedAt        *time.Time `db:"started_at" json:"started_at"`
 	FinishedAt       *time.Time `db:"finished_at" json:"finished_at"`
 	UpdatedAt        time.Time  `db:"updated_at" json:"updated_at"`
-	ProjectID        int64      `db:"project_id" json:"project_id"`
 }
 
 const TableExcelImportJob = "excel_import_job"
-const ColsExcelImportJob = `"id", "import_type", "status", "original_filename", "file_path", "result", "error_code", "error_message", "created_at", "started_at", "finished_at", "updated_at", "project_id"`
+const ColsExcelImportJob = `"id", "import_type", "status", "original_filename", "file_path", "result", "error_code", "error_message", "created_at", "started_at", "finished_at", "updated_at"`
 
 // FileObject ↔ 表 `file_object`。
 type FileObject struct {
@@ -346,16 +343,15 @@ type PurchaseMaterial struct {
 const TablePurchaseMaterial = "purchase_material"
 const ColsPurchaseMaterial = `"id", "plan_date", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "status", "project_id", "created_at", "updated_at", "version"`
 
-// PurchaseMaterialImage ↔ 表 `purchase_material_image`（项目域）。
+// PurchaseMaterialImage ↔ 表 `purchase_material_image`。
 type PurchaseMaterialImage struct {
 	MaterialID int64  `db:"material_id" json:"material_id"`
 	FileID     string `db:"file_id" json:"file_id"`
 	SortOrder  int64  `db:"sort_order" json:"sort_order"`
-	ProjectID  int64  `db:"project_id" json:"project_id"`
 }
 
 const TablePurchaseMaterialImage = "purchase_material_image"
-const ColsPurchaseMaterialImage = `"material_id", "file_id", "sort_order", "project_id"`
+const ColsPurchaseMaterialImage = `"material_id", "file_id", "sort_order"`
 
 // PurchasePlanTemplate ↔ 表 `purchase_plan_template`。
 type PurchasePlanTemplate struct {
@@ -443,18 +439,17 @@ type PurchaseRequestLine struct {
 const TablePurchaseRequestLine = "purchase_request_line"
 const ColsPurchaseRequestLine = `"id", "purchase_request_id", "source_plan_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
 
-// PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`（项目域）。
+// PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`。
 type PurchaseRequestLineImage struct {
 	LineID    int64  `db:"line_id" json:"line_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TablePurchaseRequestLineImage = "purchase_request_line_image"
-const ColsPurchaseRequestLineImage = `"line_id", "file_id", "sort_order", "project_id"`
+const ColsPurchaseRequestLineImage = `"line_id", "file_id", "sort_order"`
 
-// ShareLink ↔ 表 `share_link`（项目域）。
+// ShareLink ↔ 表 `share_link`。
 type ShareLink struct {
 	ID        int64      `db:"id" json:"id"`
 	Token     string     `db:"token" json:"token"`
@@ -465,11 +460,10 @@ type ShareLink struct {
 	CreatedBy *int64     `db:"created_by" json:"created_by"`
 	CreatedAt time.Time  `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time  `db:"updated_at" json:"updated_at"`
-	ProjectID int64      `db:"project_id" json:"project_id"`
 }
 
 const TableShareLink = "share_link"
-const ColsShareLink = `"id", "token", "share_type", "item_ids", "columns", "expires_at", "created_by", "created_at", "updated_at", "project_id"`
+const ColsShareLink = `"id", "token", "share_type", "item_ids", "columns", "expires_at", "created_by", "created_at", "updated_at"`
 
 // StockBalance ↔ 表 `stock_balance`（全局）。
 type StockBalance struct {
@@ -756,14 +750,9 @@ const ColsRepairCompletionImage = `"repair_id", "file_id", "sort_order"`
 
 // ProjectScopedTables 是带 project_id 的项目域业务表（对应 PROJECT_SCOPED_MODELS）。
 var ProjectScopedTables = []string{
-	"excel_export_job",
-	"excel_import_job",
 	"purchase_material",
-	"purchase_material_image",
 	"purchase_request",
 	"purchase_request_line",
-	"purchase_request_line_image",
-	"share_link",
 }
 
 // AgentResource ↔ 表 `agent_resource`（全局）。

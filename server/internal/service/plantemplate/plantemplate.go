@@ -122,20 +122,6 @@ func insertImages(s *db.Session, table, ownerCol string, ownerID int64, images [
 	return err
 }
 
-func insertImagesWithProject(s *db.Session, table, ownerCol string, pid, ownerID int64, images []material.Image) error {
-	if len(images) == 0 {
-		return nil
-	}
-	values := make([]string, len(images))
-	args := make([]any, 0, len(images)*4)
-	for i, img := range images {
-		values[i] = "(?, ?, ?, ?)"
-		args = append(args, ownerID, img.FileID, img.SortOrder, pid)
-	}
-	_, err := s.Exec("INSERT INTO "+table+" ("+ownerCol+", file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...)
-	return err
-}
-
 func firstNonEmpty(p *string, fallback string) string {
 	if p != nil && *p != "" {
 		return *p
@@ -289,7 +275,7 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 	// 生成时按引用复制镜像：复用同一 file_id，不复制文件本体。
 	images := make([]material.Image, len(t.Images))
 	copy(images, t.Images)
-	if err := insertImagesWithProject(s, "purchase_material_image", "material_id", pid, id, images); err != nil {
+	if err := insertImages(s, "purchase_material_image", "material_id", id, images); err != nil {
 		return nil, err
 	}
 	common.BumpPurchaseOptions(s)

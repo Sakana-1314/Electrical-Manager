@@ -30,13 +30,13 @@
 | `INVALID_MESSAGE` | 400 | 智能体 WebSocket 帧不是有效 JSON / 缺少 `type` / 首帧不是 `auth` / 使用了未知消息类型 | `api/agent`（WS 协议） |
 | `IDLE_TIMEOUT` | 无固定 | 智能体 WebSocket 连接空闲超时（60 秒未收到任何帧），连接随后关闭 | `api/agent`（WS 协议） |
 
-## 申购项目（数据隔离）
+## 申购项目（数据归属与筛选）
 
-> 只有申购管理按项目隔离：申购接口需带业务查询参数 `?project_id=`，同一时刻只能读写当前项目下的申购数据；仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。
+> 项目只属于申购计划与申购记录，并作为这两类列表的普通筛选条件（缺省 / `all` 为全部项目）；必须归属项目的写操作缺少有效 `?project_id=` 时返回 `PROJECT_REQUIRED`。物料编码库、价格、周期模板、分享链接、导入导出任务、图片关联及仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。
 
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
-| `PROJECT_REQUIRED` | 400 | 未选择项目（请求缺少 `project_id`，或系统级任务未声明项目上下文） | `db`（`Session.ProjectID`）、`auth`（`RequireProject`） |
+| `PROJECT_REQUIRED` | 400 | 必须归属项目的操作缺少有效 `project_id`，或项目域 SQL 在未设定项目上下文时执行 | `db`（`Session.ProjectID`）、`auth`（`RequireProject` / `OptionalProject`） |
 | `PROJECT_NOT_FOUND` | 400 | 项目不存在 | `auth`、`service/project` |
 | `PROJECT_DISABLED` | 400 | 项目已停用，请切换到其他项目 | `auth` |
 | `PROJECT_MISMATCH` | 409 | 不能跨项目写入或删除数据 | `apperr`（默认状态码已登记；业务 SQL 显式按 `project_id` 过滤，当前没有调用点会返回它） |

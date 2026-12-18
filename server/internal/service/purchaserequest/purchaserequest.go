@@ -101,15 +101,11 @@ func loadLineImages(s *db.Session, lineIDs []int64) (map[int64][]material.Image,
 	if len(lineIDs) == 0 {
 		return out, nil
 	}
-	scope, sargs, err := scopeAnd(s, "i.")
-	if err != nil {
-		return nil, err
-	}
 	var rows []imageRow
 	q := "SELECT i.line_id AS link_owner_id, i.sort_order AS link_sort_order, " + model.Prefixed("f", model.ColsFileObject) +
-		" FROM purchase_request_line_image i JOIN file_object f ON f.id = i.file_id WHERE i.line_id IN (?)" + scope +
+		" FROM purchase_request_line_image i JOIN file_object f ON f.id = i.file_id WHERE i.line_id IN (?)" +
 		" ORDER BY i.line_id, i.sort_order"
-	if err := s.SelectIn(&rows, q, append([]any{lineIDs}, sargs...)...); err != nil {
+	if err := s.SelectIn(&rows, q, lineIDs); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {
@@ -309,17 +305,17 @@ func saveLine(s *db.Session, l *model.PurchaseRequestLine) error {
 // SaveLine 写回申购记录行（updated_at 置当前时间）。
 func SaveLine(s *db.Session, l *model.PurchaseRequestLine) error { return saveLine(s, l) }
 
-func insertLineImages(s *db.Session, pid, lineID int64, fileIDs []string) error {
+func insertLineImages(s *db.Session, lineID int64, fileIDs []string) error {
 	if len(fileIDs) == 0 {
 		return nil
 	}
 	values := make([]string, len(fileIDs))
-	args := make([]any, 0, len(fileIDs)*4)
+	args := make([]any, 0, len(fileIDs)*3)
 	for i, id := range fileIDs {
-		values[i] = "(?, ?, ?, ?)"
-		args = append(args, lineID, id, i, pid)
+		values[i] = "(?, ?, ?)"
+		args = append(args, lineID, id, i)
 	}
-	_, err := s.Exec("INSERT INTO purchase_request_line_image (line_id, file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...)
+	_, err := s.Exec("INSERT INTO purchase_request_line_image (line_id, file_id, sort_order) VALUES "+strings.Join(values, ", "), args...)
 	return err
 }
 
@@ -457,7 +453,7 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 		}
 		l.ID = id
 		fileIDs := material.ImageIDs(m.Images)
-		if err := insertLineImages(s, pid, id, fileIDs); err != nil {
+		if err := insertLineImages(s, id, fileIDs); err != nil {
 			return nil, err
 		}
 		images := make([]material.Image, len(m.Images))
@@ -530,10 +526,10 @@ func UpdatePurchaseRecord(s *db.Session, line *Line, data schema.PurchaseRecordU
 		return nil, err
 	}
 	if data.ImageIDs != nil {
-		if _, err := s.Exec("DELETE FROM purchase_request_line_image WHERE line_id = ? AND project_id = ?", line.ID, line.ProjectID); err != nil {
+		if _, err := s.Exec("DELETE FROM purchase_request_line_image WHERE line_id = ?", line.ID); err != nil {
 			return nil, err
 		}
-		if err := insertLineImages(s, line.ProjectID, line.ID, *data.ImageIDs); err != nil {
+		if err := insertLineImages(s, line.ID, *data.ImageIDs); err != nil {
 			return nil, err
 		}
 		line.Images = imagesFromFiles(files)
@@ -696,12 +692,12 @@ func insertPlanFromLine(s *db.Session, line *Line) (int64, error) {
 	}
 	if len(line.Images) > 0 {
 		values := make([]string, len(line.Images))
-		args := make([]any, 0, len(line.Images)*4)
+		args := make([]any, 0, len(line.Images)*3)
 		for i, img := range line.Images {
-			values[i] = "(?, ?, ?, ?)"
-			args = append(args, id, img.FileID, img.SortOrder, line.ProjectID)
+			values[i] = "(?, ?, ?)"
+			args = append(args, id, img.FileID, img.SortOrder)
 		}
-		if _, err := s.Exec("INSERT INTO purchase_material_image (material_id, file_id, sort_order, project_id) VALUES "+strings.Join(values, ", "), args...); err != nil {
+		if _, err := s.Exec("INSERT INTO purchase_material_image (material_id, file_id, sort_order) VALUES "+strings.Join(values, ", "), args...); err != nil {
 			return 0, err
 		}
 	}
@@ -731,7 +727,7 @@ func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*ma
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.Exec("DELETE FROM purchase_request_line_image WHERE line_id = ? AND project_id = ?", line.ID, line.ProjectID); err != nil {
+	if _, err := s.Exec("DELETE FROM purchase_request_line_image WHERE line_id = ?", line.ID); err != nil {
 		return nil, err
 	}
 	if _, err := s.Exec("DELETE FROM purchase_request_line WHERE id = ? AND project_id = ?", line.ID, line.ProjectID); err != nil {
