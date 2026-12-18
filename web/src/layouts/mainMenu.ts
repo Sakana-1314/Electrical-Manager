@@ -10,11 +10,11 @@ import {
   GridOutline,
   LayersOutline,
   LibraryOutline,
+  SparklesOutline,
   WarningOutline,
 } from '@vicons/ionicons5'
 import type { Permission } from '@/types/navigation'
 import { visibleNavFeatureKeys, type NavFeatureKey } from '@/utils/navigation'
-import AgentAiIcon from '@/components/AgentAiIcon.vue'
 
 /**
  * 后台侧栏一级菜单（主 tab）拼装。
@@ -55,7 +55,7 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
     {
       // 智能体：按 ai:use 权限位显示；能力管理在管理端，业务端只保留对话入口。
       key: 'agents',
-      build: () => link('智能体', 'agents', AgentAiIcon),
+      build: () => link('智能体', 'agents', SparklesOutline),
     },
     {
       key: 'warehouse',
