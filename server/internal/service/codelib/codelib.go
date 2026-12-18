@@ -225,9 +225,6 @@ type SearchParams struct {
 // 单价按编码单独批量取（价格表没有的编码照样返回，只是没有价格）。
 func Search(s *db.Session, p SearchParams) ([]schema.MaterialCodeLibraryRead, int64, error) {
 	w := &common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"material_code", "name", "model_spec"}, p.Keyword)
 	w.ContainsAny([]string{"name"}, p.Name)
 	w.ContainsAny([]string{"model_spec"}, p.ModelSpec)
@@ -260,12 +257,9 @@ func Search(s *db.Session, p SearchParams) ([]schema.MaterialCodeLibraryRead, in
 	return items, total, nil
 }
 
-// GetByID 按 id 读取单行编码；项目域过滤由会话 Scope 负责，无结果返回 (nil, nil)。
+// GetByID 按 id 读取单行编码；无结果返回 (nil, nil)。
 func GetByID(s *db.Session, id int64) (*model.MaterialCodeLibrary, error) {
 	w := &common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, err
-	}
 	w.Add("id = ?", id)
 	var row model.MaterialCodeLibrary
 	found, err := s.Find(&row, "SELECT "+model.ColsMaterialCodeLibrary+" FROM material_code_library"+w.SQL(), w.Args...)

@@ -331,9 +331,6 @@ type Search struct {
 // SearchTemplates 对应 search_templates。
 func SearchTemplates(s *db.Session, q Search) ([]*Template, int64, error) {
 	w := common.Where{}
-	if err := w.Scope(s, ""); err != nil {
-		return nil, 0, err
-	}
 	w.ContainsAny([]string{"name", "model_spec", "material_code", "category", "unit_name", "actual_demand_person",
 		"purchase_responsible", "`usage`", "subitem_no"}, q.Keyword)
 	w.ContainsAny([]string{"name"}, q.Name)
@@ -379,9 +376,6 @@ func FilterOptions(s *db.Session) (actualDemandPersons, purchaseResponsibles, ca
 	query := func(col, cond string, args ...any) ([]string, error) {
 		w := common.Where{}
 		w.Add(cond, args...)
-		if err := w.Scope(s, ""); err != nil {
-			return nil, err
-		}
 		var vals []*string
 		if err := s.Select(&vals, "SELECT DISTINCT "+col+" FROM purchase_plan_template"+w.SQL()+" ORDER BY "+col, w.Args...); err != nil {
 			return nil, err

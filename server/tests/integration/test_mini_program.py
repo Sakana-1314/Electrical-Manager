@@ -977,6 +977,7 @@ async def test_mini_program_purchase_records_search_status_and_pagination(
     # 与网页端共用同一份申购记录读模型（含历史备注、版本等完整字段）
     assert set(item.keys()) == {
         "line_id",
+        "project_id",
         "purchase_request_id",
         "material_name",
         "model_spec",

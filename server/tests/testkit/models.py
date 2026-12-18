@@ -293,7 +293,7 @@ class PurchaseMaterialImage(ProjectScoped, Base):
     sort_order: Mapped[int] = mapped_column(SmallInteger, server_default="0")
 
 
-class PurchasePlanTemplate(ProjectScoped, AuditColumns, Base):
+class PurchasePlanTemplate(AuditColumns, Base):
     __tablename__ = "purchase_plan_template"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
