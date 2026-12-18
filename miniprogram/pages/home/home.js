@@ -228,6 +228,11 @@ Page({
     wx.navigateTo({ url: '/pages/profile/profile' });
   },
 
+  /** 左下角 AI 入口：进入独立智能体页面（原分享 FAB 位置）。 */
+  openAgent() {
+    wx.navigateTo({ url: '/packages/agent/pages/assistant/assistant' });
+  },
+
   /**
    * 扫一扫：所有扫码类操作的统一入口。
    *

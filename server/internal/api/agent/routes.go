@@ -3,10 +3,8 @@ package agent
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 
@@ -47,7 +45,7 @@ func Register(r *web.Router) {
 	conv.POST("", createConversation, auth.CurrentUser)
 	conv.GET("/{conversation_id}", getConversation, auth.CurrentUser)
 	conv.DELETE("/{conversation_id}", deleteConversation, auth.CurrentUser)
-	conv.Stream("POST", "/{conversation_id}/messages", streamMessage, auth.CurrentUser, auth.RequireProject)
+	registerWS(r)
 
 	if os.Getenv("APP_TEST_HOOKS") == "1" {
 		// 测试钩子：运行时覆盖模型接口配置，供集成测试指向本地桩服务（仅 APP_TEST_HOOKS=1 可调用）。
@@ -450,57 +448,3 @@ func deleteConversation(c *web.Ctx) error {
 	}
 	return c.NoContent()
 }
-
-// ---------------- 流式对话 ----------------
-
-func writeSSE(w gin.ResponseWriter, event string, payload any) error {
-	data, err := json.Marshal(payload)
-	if err != nil {
-		return err
-	}
-	if _, err := fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event, data); err != nil {
-		return err
-	}
-	w.Flush()
-	return nil
-}
-
-func streamMessage(c *web.Ctx, w gin.ResponseWriter) error {
-	p := c.Params()
-	conversationID := p.PathInt("conversation_id")
-	var data schema.AgentMessageCreate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	content := strings.TrimSpace(data.Content)
-	if content == "" {
-		return &web.ValidationError{Errors: []web.FieldError{web.ValueError([]any{"body", "content"}, "content 不能为空", data.Content)}}
-	}
-	// 流式响应复用统一的 Idempotency-Key 请求头作为本轮消息幂等键（落库为 turn_id）。
-	clientID, err := web.RequireIdempotencyKey(c)
-	if err != nil {
-		return err
-	}
-	leaseCtx, release, err := agent.AcquireConversationLease(c.Std(), conversationID)
-	if err != nil {
-		return err
-	}
-	defer release()
-	prepared, err := agent.PrepareTurn(leaseCtx, callerOf(c), conversationID, clientID, content)
-	if err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	w.Flush()
-	_ = agent.RunTurn(leaseCtx, prepared, func(event string, payload any) error {
-		return writeSSE(w, event, payload)
-	})
-	return nil
-}
-
-var _ = http.StatusOK

@@ -2317,7 +2317,6 @@ def _build_schema_examples() -> dict[str, Any]:
             **_agent_conversation_read(),
             "messages": [_agent_user_message_read(), _ref("AgentMessageRead")],
         },
-        "AgentMessageCreate": {"content": "查一下最近的申购计划"},
         "AgentMessageRead": _agent_message_read(),
         "AgentToolTraceEntry": _agent_tool_trace_entry(),
     }

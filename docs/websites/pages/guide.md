@@ -165,7 +165,7 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
-img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https:;
+img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:;
 frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 ```
 
@@ -174,8 +174,10 @@ frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 | `script-src 'self'` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval` |
 | `style-src 'self' 'unsafe-inline'` | Naive UI / css-render 在运行时插入 `<style>`，且没有 nonce；这是当前唯一保留的 `unsafe-inline` |
 | `img-src 'self' data: blob: https:` | 图片预览使用 data/blob，后端附件可能来自另一个域名的 https |
-| `connect-src 'self' https:` | 接口可部署在独立域名（`VITE_API_BASE_URLS`），需要跨域 https 请求 |
+| `connect-src 'self' https: wss:` | 接口可部署在独立域名（`VITE_API_BASE_URLS`），需要跨域 https 请求；智能体流式对话使用 `wss://` WebSocket |
 | `frame-ancestors 'none'` | 与 `X-Frame-Options: DENY` 双重禁止页面被 iframe 嵌入 |
+
+智能体 WebSocket（`GET /api/v1/agent/ws`）需要反向代理 / CDN 支持 HTTP Upgrade 并透传 `Upgrade`、`Connection` 头：仓库内 `web/nginx.conf` 的 `/api/` 已配置 Upgrade 转发与 600 秒读写超时，Vite 开发代理已开启 `ws: true`；若在前面再加 Cloudflare / EdgeOne 或自建 nginx，需确认 WebSocket 已开启且不会缓冲或提前切断长连接（客户端每 20 秒发送 `ping` 心跳）。微信小程序需在小程序后台把后端域名加入 **socket 合法域名**。
 
 接口侧的 CSP 与静态站不同：普通 API 响应是 `default-src 'none'; frame-ancestors 'none'`，并把 `Cache-Control` 默认设为 `no-store`；`/api/docs`（Swagger UI）单独放宽，允许 `cdn.jsdelivr.net`、`fastapi.tiangolo.com` 与内联样式/脚本。因此 `web/nginx.conf` 的 `/api/` 反代只继承基础安全头，不套静态站的 SPA CSP。
 

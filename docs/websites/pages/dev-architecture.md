@@ -34,7 +34,7 @@ Electrical-Manager/
 ├── server/ Dockerfile（多阶段 Go 构建）、go.mod、Makefile、cmd/server/（入口）、internal/（见「后端目录结构」）、templates/（Excel 布局 JSON）、
 │           data/（uploads/imports/exports、logs/）、scripts/（openapi_examples.py、e2e_simulation.py）、tools/run_contract_tests.sh、tests/（黑盒契约测试）
 ├── web/    Dockerfile（node:22-alpine → nginx:1.27-alpine）、nginx.conf、vite.config.ts、vitest.config.ts、src/（api、router、stores、views、components、composables…）
-└── miniprogram/  app.json（主包 6 页 + 8 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
+└── miniprogram/  app.json（主包 6 页 + 9 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
 ```
 
 <Tabs :tabs="[
@@ -252,7 +252,8 @@ web/src/
 | `share.ts` | `/procurement/shares*` | 创建/读取/列取/更新/撤回匿名分享链接 |
 | `memos.ts` | `/memos*` | 个人备忘录 CRUD |
 | `hazards.ts` | `/hazards*`、`/hazards/types*`、`/hazards/units*` | 隐患台账 CRUD、概览统计与筛选项（整改员工）、隐患类型与责任单位字典维护 |
-| `agent.ts` | `/agent/profile`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*`（含流式 SSE 消息） | 唯一智能体设定、能力目录与管理员启停 / 资源 / 模板维护、当前用户会话 CRUD 与读取消息；`streamAgentMessage` 不走 axios，直接 `fetch` + `SseParser` 消费 `text/event-stream`（401 刷新令牌后重放一次，不做自动重试），解析为 `delta` / `tool` / `done` / `error` 事件 |
+| `agent.ts` | `/agent/profile`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*` | 唯一智能体设定、能力目录与管理员启停 / 资源 / 模板维护、当前用户会话 CRUD 与读取消息；流式发送与连接管理由 `agentSocket.ts` 承担并在此重导出 |
+| `agentSocket.ts` | `GET /agent/ws?project_id=` | 智能体 WebSocket 客户端：`activeBackendUrl()` 转 `ws(s)`、首帧 `auth`、`ready` 后发送 `turn.start`（`turn_id` / `conversation_id` / `content`）；按 `turn_id` 分发 `turn.event`（`delta` / `tool` / `done` / `error`），`turn.rejected` / 连接错误归一成 `AppError`；鉴权失败刷新令牌重连一次，心跳 `ping` / `pong`，停止发送 `turn.cancel`，页面卸载 `closeAgentSocket()` |
 | `ledger.ts` | `/ledger/items*`、`/ledger/tags*` | 台账记录 CRUD 与分层标签维护（含孤立 / 树标签筛选、标签多选） |
 | `work.ts` | `/work/tasks*`、`/work/tags` | 工作任务 CRUD（一行一个任务）与项目内标签清单（筛选下拉与标签输入辅助共用） |
 | `repairs.ts` | `/repairs*` | 检修作业列表 / 详情 / 概览、报修登记与编辑、接单 / 完成 / 验收 / 撤销 |
@@ -354,7 +355,7 @@ web/src/
 | `routeQuery.ts` | 路由 query 读写辅助：`routeQueryString`、`routeQueryPositiveInteger`、`compactRouteQuery`（压缩空值） |
 | `appTabs.ts` | 顶部标签页纯逻辑（无 Vue 依赖）：`upsertTab`（按路由名去重、超限 FIFO 淘汰）、`closeTab`、`activeKeyAfterClose`（优先右邻居）、`evictedKeys`；`MAX_APP_TABS` 上限 8 |
 | `staleChunk.ts` | 发版后旧代码块 404 自愈：`isStaleChunkError` 识别动态 import / 预加载 CSS 失败，`installStaleChunkRecovery` 记住目标路由后整页刷新、`resumePendingRoute` 刷新后继续跳转；15s 闸门防循环刷新，被拦下时广播 `STALE_CHUNK_BLOCKED_EVENT` |
-| `sse.ts` | 纯增量 SSE 解析器（不依赖 fetch / DOM）：`SseParser` 的 `feed(chunk)` 按任意网络分片还原事件（支持 LF / CRLF / CR 与跨分片行尾、多条 `data:` 合并），`finish()` 处理流末尾残行；`parseSseText` 供测试 / 完整文本使用；供 `api/agent.ts` 消费智能体流式响应 |
+| `sse.ts` | 纯增量 SSE 解析器（不依赖 fetch / DOM）：`SseParser` 的 `feed(chunk)` 按任意网络分片还原事件（支持 LF / CRLF / CR 与跨分片行尾、多条 `data:` 合并），`finish()` 处理流末尾残行；`parseSseText` 供测试 / 完整文本使用；供 `api/auth.ts` 消费扫码登录 SSE（智能体对话已改为 WebSocket） |
 | `markdown.ts` | 助手消息的安全 Markdown 渲染：`renderMarkdown(source)` 用 `markdown-it`（`html: false`、`breaks`、`linkify`）解析 token 后直接生成 Vue VNode，不使用 `v-html`；文本由 Vue 转义，链接统一新窗口打开并带 `rel="noopener noreferrer"`，图片懒加载且不带 referrer |
 | `navigation.ts` | 后台侧栏主 tab 可见性纯逻辑：`NAV_FEATURES`（11 个主 tab 的 key / 标签 / 代表路由，数组顺序即侧栏顺序；工作台 / 备忘录 / 智能体不设权限门禁；二级库 Pro 与二级库 Lite 是两个独立一级项；系统管理不参与）、`visibleNavFeatureKeys(can)`、`resolveLandingRouteName(can)`（落地页推导） |
 | `mobileCards.ts` | 移动端表格折叠逻辑：`buildMobileCards(columns, rows, rowKey?)` 把列定义与行数据折成「标题 + 字段 + 操作」卡片（选择列 / 展开列 / 无标题列跳过，空值显示 `—`，标题含「操作」的列进底部操作区） |
@@ -573,7 +574,7 @@ server/
 | `api/ledger` | `/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
 | `api/work` | `/work/tasks`、`/work/tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/repair` | `/repairs*` | `auth.RepairReader`、`auth.RepairWriter`、`auth.RepairReaderAll`、`auth.RepairWriterAll`（全局数据；自己 / 全局范围在 service 统一判定） |
-| `api/agent` | `/agent/profile`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*` | 唯一设定 / 工具 / 资源 / 提示词模板 / 会话：读 `auth.CurrentUser`，能力维护与工具启停 `auth.SystemAdmin`；流式消息 `auth.CurrentUser` + `auth.RequireProject`（`web.Router.Stream`） |
+| `api/agent` | `/agent/profile`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*`、`/agent/ws` | 唯一设定 / 工具 / 资源 / 提示词模板 / 会话：读 `auth.CurrentUser`，能力维护与工具启停 `auth.SystemAdmin`；`GET /agent/ws?project_id=` 由 `api/agent/ws.go` 处理，鉴权在连接首帧 `auth` 完成、项目由连接查询参数校验并固定（不走 HTTP 依赖链） |
 | `api/mcp` | `/mcp/` | 自带接口令牌认证（见 MCP 小节） |
 
 路由注册顺序集中在 `internal/api/api.go` 的 `Register`。`/__test__/*` 钩子只在 `APP_TEST_HOOKS=1` 时注册，供契约测试驱动后台任务与上游桩服务，生产环境不存在。
@@ -616,7 +617,7 @@ sequenceDiagram
 | 依赖顺序 | `web.Router.Group(prefix, deps...)` 的分组依赖先于路由依赖；习惯顺序为项目（`auth.RequireProject`）→ 鉴权（`auth.CurrentUser`）→ 权限位（`auth.WarehouseReader` / `auth.WarehouseWriter` 等，内部会先确保已鉴权）→ 其它（`deps.RequireFullSecondaryWarehouse`）；任一依赖返回错误立即中止，参数尚未校验 |
 | 参数校验与 422 | 依赖全部通过后，处理函数用 `c.Params()` 读取路径（`PathInt`）、查询（`QueryStr` / `QueryInt` / `Page` …）、请求头（`IfMatch`）、JSON 请求体（`Body`），每处的错误都追加进同一个列表，最后 `p.Err()` 一次性返回 `*web.ValidationError` → 422 `VALIDATION_ERROR`，`details.errors` 为 `type` / `loc` / `msg` / `input` 结构（与 Pydantic 兼容） |
 | 先提交再写响应 | 处理函数通过 `c.OK` / `c.Created` / `c.NoContent` / `c.File` 等只是**登记**响应；`web.H` 在函数返回后先 `c.DB.Commit()` 再写出响应，所以客户端拿到 2xx 时写库已可见；提交失败按数据库错误返回错误体。出错则 `Rollback()`。处理函数不手动提交，提交后才做的事登记 `c.DB.AfterCommit`（回滚后的补偿用 `AfterRollback`） |
-| 流式响应（`web.HStream`） | 用于 SSE（如 `POST /api/v1/agent/conversations/{conversation_id}/messages`）：依赖链先执行，失败则回滚、关闭会话并返回普通 JSON 错误；依赖成功后立即提交并关闭请求会话（`c.DB` 置空），再调用流式处理函数直接写 `ResponseWriter`。因此模型生成与工具调用不占用长事务：校验 / 写入用户消息、每次工具执行、保存助手消息各自使用独立短事务；流开始前的认证 / 权限 / 项目 / 冲突 / 参数错误仍以 JSON 返回，流开始后的错误写入 SSE `error` 事件。`HStream` 不进入通用响应重放流程，但同样要求 `Idempotency-Key` 请求头并把它作为该轮 `turn_id`（见「写接口幂等」） |
+| 流式响应（`web.HStream`） | 用于扫码登录 SSE（`GET /api/v1/auth/qr-sessions/{session_id}/events`）：依赖链先执行，失败则回滚、关闭会话并返回普通 JSON 错误；依赖成功后立即提交并关闭请求会话（`c.DB` 置空），再调用流式处理函数直接写 `ResponseWriter`。智能体对话改为 WebSocket（`api/agent/ws.go`），同样不占用长事务：校验 / 写入用户消息、每次工具执行、保存助手消息各自使用独立短事务；连接建立后的错误以协议帧返回。`HStream` 与 WS 都不进入通用响应重放流程；WS 的 `turn.start.turn_id` 作为该轮幂等键（见「写接口幂等」） |
 | panic | 处理函数里的 panic 由 `web.H` 转成 500 `INTERNAL_SERVER_ERROR`；中间件层的 panic 由 `middleware.Recovery()` 兜底 |
 | 路由细节 | Gin 关闭 `RedirectFixedPath`、开启 `RedirectTrailingSlash` 与 `HandleMethodNotAllowed`；路由定义沿用契约里的 `{item_id}` 写法，由 `web.Router` 转成 Gin 的 `:item_id`；multipart 内存上限 32 MB（超出部分落临时文件） |
 
@@ -858,7 +859,7 @@ flowchart LR
 | 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
 | 小程序申购接口 | 与网页端共用 `auth.RequireProject`：客户端请求前自动解析当前项目并带 `?project_id=`，缺失按 `PROJECT_REQUIRED` 拒绝 |
 | MCP | 连接链接上的 `?project_id=`（须为存在且启用的项目，否则回退默认项目），缺省时用默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
-| 智能体 | 会话与消息全局按用户归属、不随项目切换；`POST /agent/conversations/{conversation_id}/messages` 必须带 `?project_id=`（`auth.RequireProject`），本轮申购类工具在该项目上下文执行 |
+| 智能体 | 会话与消息全局按用户归属、不随项目切换；WebSocket 连接 `GET /agent/ws?project_id=` 校验并固定项目上下文，连接内所有回合的申购类工具都在该项目下执行（切换项目需重连） |
 | 匿名分享页 | 先在系统上下文里按 token 取 `share_link`，再 `s.WithProject(link.ProjectID)` 读数据 |
 | 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务归属与去重 |
 | 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
@@ -922,7 +923,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 缺失 / 格式错误 | 400 `IDEMPOTENCY_KEY_REQUIRED` / `IDEMPOTENCY_KEY_INVALID` |
 
 - 参与范围：所有 POST / PUT / PATCH / DELETE（含 `/api/v1/auth/*` 登录/刷新、用户管理、图片上传 multipart 等；响应体加密存储避免令牌明文落 Redis）。例外：`/api/v1/mcp`（JSON-RPC 长协议不按 HTTP 写接口去重）与 `/__test__/*` 测试钩子；GET / HEAD / OPTIONS 不参与。
-- 流式接口（`web.HStream`，如 `POST /api/v1/agent/conversations/{id}/messages`）同样必填 `Idempotency-Key`，但不做通用响应缓存：请求头值作为该轮 `turn_id`，由 `agent_message` 唯一约束 `(conversation_id, turn_id, role)` 保证每轮只有一条用户消息与一条助手消息；同一 `turn_id` 已完成 / 失败时重放已保存的 SSE 事件，处理中返回 409 `REQUEST_IN_PROGRESS`。
+- 智能体 WebSocket 回合（`turn.start.turn_id`）不做通用响应缓存：由 `agent_message` 唯一约束 `(conversation_id, turn_id, role)` 保证每轮只有一条用户消息与一条助手消息；同一 `turn_id` 已完成 / 失败时重放已保存事件，处理中返回 `REQUEST_IN_PROGRESS`（会话租约并发返回 `RESOURCE_BUSY`）。
 - 请求体 >32MB 不做幂等（fail-open）；响应体 >512KB 不存（删占位并记日志）；Redis 故障时 fail-open：照常执行业务，只记错误日志。库存流水 / 隐患的 `client_request_id` + 唯一键仍是数据库层最后防线（并发撞键时回滚到保存点再回查，不向客户端抛 `DATA_CONFLICT`）。
 - 客户端侧见 [接口约定](/api-conventions) 的「写接口幂等」；`docs/openapi.yaml` 在全部非安全操作上引用 `components.parameters.IdempotencyKey`（必填、最长 64）；工具能力的写操作通过参数里的 `version` 走业务乐观锁，不经过 HTTP `Idempotency-Key`。
 
@@ -1122,10 +1123,10 @@ flowchart LR
 | 唯一智能体 | 代码内置单份设定在 `service/agent/builtin.go`（不提供修改接口，不再区分多个智能体或使用 `agent_id`）：名称、说明与系统提示词；使用全部已启用且当前用户有权限的工具。可用性需模型接口已配置且至少有一个可见工具；`GET /api/v1/agent/profile` 返回名称、说明、可用工具数、`llm_configured` 与不可用原因。 |
 | 资源与提示词模板 | 表 `agent_resource`（不可变 `name`、标题、说明、`content`、`mime_type`、权限键、启停、版本）与 `agent_prompt_template`（另含 `arguments` JSON 与 `{{参数名}}` 模板正文），均为全局表、归 `agent` 模块。系统管理员通过 `/api/v1/agent/resources*`、`/api/v1/agent/prompt-templates*` 增删改启停（版本乐观锁）；列表按权限键标记 `allowed`，非管理员看不到未授权或停用项的正文。模板渲染只做文本替换并在 `/render` 与 MCP `prompts/get` 共用；改名不允许以保持资源 URI 与模板引用稳定。 |
 | 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属；`agent_id` 仅为历史数据与回滚保留，新会话写固定占位值且不再参与筛选，`title`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。 |
-| 管理接口 | `GET /api/v1/agent/profile`；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页、新建不接受 `agent_id`，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`POST /api/v1/agent/conversations/{conversation_id}/messages`（SSE，必填 `?project_id=`，`auth.CurrentUser` + `auth.RequireProject`，`web.Router.Stream` 注册）。 |
-| 流式对话（SSE） | 请求体 `{content}`（长度上限 8000），必填 `Idempotency-Key` 请求头（1-64 位，作为本轮 `turn_id`）；通过 `web.HStream` 在依赖执行并提交 / 关闭请求事务后开始流式响应（`text/event-stream`，`Cache-Control: no-cache`、`X-Accel-Buffering: no`）。流开始前的校验 / 认证 / 权限 / 项目 / 会话 / 冲突 / 模型未配置仍返回普通 JSON 错误；处理前先获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮），并发轮次返回 409 `RESOURCE_BUSY`；开始后依次推送事件：`delta`（`{text}` 文本增量）、`tool`（工具调用轨迹 `{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}` 生成失败）、`done`（`{conversation_id,message_id,status}` 本轮结束）。客户端断开 / 主动停止会取消上下文并停止模型请求，助手消息落库为 `INTERRUPTED`。 |
-| 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`Idempotency-Key` 请求头即 `turn_id`：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 409 `REQUEST_IN_PROGRESS`。 |
-| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接 `project_id` 参数在 `token` 之前；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 单智能体设定与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩验证流式文本、工具调用、持久化、重放与用户隔离。 |
+| 管理接口 | `GET /api/v1/agent/profile`；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页、新建不接受 `agent_id`，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`GET /api/v1/agent/ws?project_id=`（WebSocket 升级握手；`Origin` 按 CORS 白名单校验，首帧 `auth` 鉴权后校验项目）。 |
+| 流式对话（WebSocket） | 连接后 5 秒内首帧 `{"type":"auth","token"}`；通过后返回 `ready`（`protocol`、`project_id`），之后客户端发 `turn.start`（`turn_id` 1-64 位 ASCII、`conversation_id`、`content` 1-8000 字）、`turn.cancel`、`ping`。每次 `turn.start` 前检查令牌是否过期；单连接同一时间只运行一个回合（第二个返回 `turn.rejected` + `RESOURCE_BUSY`），处理前获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮）。服务端返回 `turn.started`，随后以 `turn.event` 包装 `delta`（`{text}`）、`tool`（`{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}`）、`done`（`{conversation_id,message_id,status}`）；回合开始前校验失败为 `turn.rejected`（连接保持），鉴权 / 协议级错误为 `error` 后关闭。`turn.cancel` 或断连取消生成并落库 `INTERRUPTED`，连接仍可写时推送 `error` + `done`；客户端每 20 秒 `ping`，服务端 60 秒无帧关闭连接。 |
+| 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`turn_id` 即幂等键：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 `REQUEST_IN_PROGRESS` / `RESOURCE_BUSY`。 |
+| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接 `project_id` 参数在 `token` 之前；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 单智能体设定与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩与 WebSocket 客户端验证流式文本、工具调用、取消中断、并发拒绝、持久化、重放、鉴权与用户隔离。 |
 
 #### MCP 服务（`server/internal/api/mcp`）
 | 项 | 内容 |
@@ -1177,7 +1178,7 @@ flowchart LR
 
 原生微信小程序（WXML / WXSS / CommonJS JS），组件库 TDesign Mini Program，通过 `wx.login` 静默登录后使用。
 
-### 页面构成（`miniprogram/app.json`：主包 6 页 + 8 个分包）
+### 页面构成（`miniprogram/app.json`：主包 6 页 + 9 个分包）
 
 页面按功能分组拆成独立分包（目录风格与御坂学习中转小程序一致：`packages/<组>/pages/<页面>/<页面>`）。
 主包只保留启动与扫码直达页——物资小程序码固定指向 `pages/outbound/outbound`、网页登录码固定指向
@@ -1197,8 +1198,9 @@ flowchart LR
 | `packages/hazard` | 隐患管理、隐患详情、隐患登记 |
 | `packages/warehouse`（华星） | 华星总库存、华星库存详情（与二级库同分包） |
 | `packages/tools` | 水印相机、水印设置 |
+| `packages/agent` | 智能体（申购助手）：首页左下角 AI 入口进入；会话历史 / 新建 / 删除、流式 Markdown 回答（`t-chat-markdown`）、工具轨迹、停止生成、提示词模板建议（无必填参数的模板）、语音输入（`WechatSI` 插件 `getRecordRecognitionManager`，结果追加到输入框）、当前申购项目切换与不可用提示；`utils/agentSocket.js` 复用网页端 WebSocket 协议（首帧 `auth`、`turn.start` / `turn.cancel` / `ping`）；`app.json` 配置 `WechatSI` 插件并提供 `scope.record` 授权引导 |
 
-公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」；只用于下方分组卡片里需要复制的标识类字段值——编码 / 单号 / 子项号 / 位号 / 合同号 / 船号 / 追溯号 / 电话 / 型号规格，空值与占位符不渲染，头图内不使用，其余字段为普通 `user-select` 文本）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目查询参数与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`display.js`（字段展示值清洗：空串与单一 `-` / `\` 等占位符视为空）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
+公共组件有 `material-summary-card`（物资摘要卡）、`filter-panel`（列表页搜索 + 筛选面板）与 `copy-text`（字段值虚线下划线，点击写入剪贴板并提示「已复制」；只用于下方分组卡片里需要复制的标识类字段值——编码 / 单号 / 子项号 / 位号 / 合同号 / 船号 / 追溯号 / 电话 / 型号规格，空值与占位符不渲染，头图内不使用，其余字段为普通 `user-select` 文本）；顶部头图（首页品牌头图、绑定页品牌面板、个人信息身份卡、详情页摘要卡、物资摘要卡）统一复用 `app.wxss` 的 `.detail-hero` 底座，明暗两档的渐变与柔光色由 `theme.wxss` 的 `--td-brand-strong-gradient` / `--td-hero-glow-*` / `--td-hero-sheen` 分别配置，`.detail-hero::before` / `::after` 提供柔光漂移与流光扫过动画。工具层在 `utils/`：`auth.js`（登录与建档）、`request.js`（请求、弱网重试、项目查询参数与图片上传、静默重登）、`project.js`（当前项目：列表、默认项目兜底与切换）、`features.js`（权限位与功能可见性）、`material.js`（物资 uuid 与幂等键）、`inventory.js`、`hazard.js`（隐患展示装饰与逾期判定）、`filters.js`（筛选值的归一 / 生效判定 / 相等比较）、`display.js`（字段展示值清洗：空串与单一 `-` / `\` 等占位符视为空）、`purchase.js`（申购记录卡片的日期 / 数量 / 状态色展示装饰）、`navigation.js`、`share.js`（分享链接的搜索 / 筛选参数编解码）、`assets.js`（网页前端静态资源地址）、`utils/agentSocket.js`（智能体 WebSocket 客户端）、`i18n.agent.js`（智能体双语文案）、`i18n.js`。后端地址来自 `config/index.js` 的 `apiBaseUrl`。
 
 ### 列表页筛选面板（`components/filter-panel`）
 

@@ -228,9 +228,9 @@
   color: var(--app-text-muted);
 }
 
-/* 分享按钮固定在左下角，与列表页「返回顶部」FAB 同一位置与尺寸；
+/* 智能体入口固定在左下角，与列表页「返回顶部」FAB 同一位置与尺寸；
  * 页面底部预留了 FAB 高度，避免滚到底时压住最后一行入口。 */
-.share-fab {
+.agent-fab {
   position: fixed;
   left: 32rpx;
   right: auto;
@@ -250,6 +250,6 @@
   color: var(--app-fab-fg);
 }
 
-.share-fab::after {
+.agent-fab::after {
   border: 0;
 }

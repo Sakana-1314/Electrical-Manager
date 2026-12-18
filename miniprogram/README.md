@@ -1,6 +1,6 @@
 # HXNI 电气无忧 小程序（简称「电气无忧」）
 
-原生微信小程序（扫一扫出库、网页扫码登录确认、隐患登记与整改跟进、台账查看、检修作业、工作管理、水印相机），使用 TDesign Mini Program 组件库（^1.18.0）。启动后通过 `wx.login` 无感登录；未注册用户只有在提交姓名与组织架构后才会创建 OpenID 与姓名映射（组织架构在绑定页用级联选择器从组织树选择，未指定时落默认组织），管理端不支持手工新增。首页「扫一扫」是所有扫码类操作的统一入口：扫物资小程序码按权限进入出库或物资详情，扫网页登录小程序码进入登录确认页。
+原生微信小程序（扫一扫出库、网页扫码登录确认、隐患登记与整改跟进、台账查看、检修作业、工作管理、水印相机、智能体对话），使用 TDesign Mini Program 组件库（^1.18.0）。启动后通过 `wx.login` 无感登录；未注册用户只有在提交姓名与组织架构后才会创建 OpenID 与姓名映射（组织架构在绑定页用级联选择器从组织树选择，未指定时落默认组织），管理端不支持手工新增。首页「扫一扫」是所有扫码类操作的统一入口：扫物资小程序码按权限进入出库或物资详情，扫网页登录小程序码进入登录确认页；首页左下角 AI 入口进入独立的智能体页面。
 
 ## 权限位与功能可见性
 
@@ -13,7 +13,7 @@
 3. 使用微信开发者工具导入本目录。
 4. 将 `project.config.json` 的 `appid` 替换为正式小程序 AppID。
 5. 在微信开发者工具中执行“工具 → 构建 npm”。
-6. 在小程序后台把 `config/index.js` 里的域名配置为 request 与 uploadFile 合法域名。
+6. 在小程序后台把 `config/index.js` 里的域名配置为 request 与 uploadFile 合法域名，并把同一域名的 `wss://` 地址配置为 **socket 合法域名**（智能体对话使用 WebSocket）。
 
 提交前执行 `npm run check`（静态结构检查，含官方主题令牌、接线与接口域名配置校验）与 `npm test`（页面逻辑冒烟测试，用最小 wx 桩加载页面，不需要开发者工具）。
 
@@ -34,6 +34,7 @@
 | `packages/work` | 工作管理、任务详情、任务表单 |
 | `packages/repair` | 检修作业：报修、接单、统计、报修详情、报修登记 / 编辑、完成检修 |
 | `packages/tools` | 水印相机、水印设置 |
+| `packages/agent` | 智能体（申购助手）：历史会话 / 新建 / 删除、流式 Markdown 回答、工具轨迹、停止生成、提示词模板建议、语音输入（WechatSI 插件）、当前申购项目切换与不可用提示 |
 
 主包页面是**小程序码的固定落点**：物资码指向 `pages/outbound/outbound`、网页登录码指向
 `pages/web-login/web-login`（`server/internal/service/miniprogram/wechat.go`），已打印的历史码
@@ -55,6 +56,14 @@
 - 本地开发：复制模板后只填域名（origin），`/api/v1` 前缀由 `config/api.js` 统一追加。
 - CI 上传：工作流从 GitHub Secret `MINIPROGRAM_API_BASE_URL` 生成 `config/index.js`（结尾斜杠会被去掉），缺失时直接失败。
 - `npm run check` 会校验 `apiBaseUrl` 是纯域名（不带路径），且 `config/api.js` 能正确追加 `/api/v1`。
+
+## 智能体语音输入（WechatSI 插件）
+
+智能体页输入区支持语音转文字：`app.json` 的 `plugins` 已声明微信同声传译插件
+`WechatSI`（`provider: wx069ba97219f66d99`，`version: 0.0.7`），点击麦克风后申请
+`scope.record` 权限并调用 `requirePlugin('WechatSI').getRecordRecognitionManager()`，
+识别结果追加到输入框；再次点击结束录音。使用前提：微信后台已添加该插件、用户同意麦克风
+权限与隐私协议（被拒绝时引导前往设置开启）。语音识别固定 `zh_CN`、单次最长 60 秒。
 
 ## 深色模式（自动跟随设备）
 

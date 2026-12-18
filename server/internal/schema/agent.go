@@ -157,11 +157,6 @@ type AgentConversationRead struct {
 	UpdatedAt AwareTime `json:"updated_at"`
 }
 
-// AgentMessageCreate 发送消息请求体：幂等键统一由 Idempotency-Key 请求头提供。
-type AgentMessageCreate struct {
-	Content string `json:"content" v:"required,min=1,max=8000"`
-}
-
 type AgentMessageRead struct {
 	ID           int64                 `json:"id"`
 	Role         string                `json:"role"`

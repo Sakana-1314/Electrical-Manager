@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	agentapi "github.com/Sakana-1314/Electrical-Manager/server/internal/api/agent"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/app"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
@@ -84,6 +85,7 @@ func main() {
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	_ = srv.Shutdown(shutdownCtx)
+	agentapi.CloseActiveWebSockets()
 	wait()
 	_ = db.DB.Close()
 }
