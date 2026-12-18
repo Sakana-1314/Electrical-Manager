@@ -33,7 +33,9 @@ function buildWsUrl(projectId) {
   const base = String(apiBaseUrl || '').replace(/\/+$/, '');
   if (!base) return '';
   const wsBase = base.replace(/^https:/i, 'wss:').replace(/^http:/i, 'ws:');
-  return `${wsBase}/agent/ws?project_id=${encodeURIComponent(String(projectId))}`;
+  const id = Number(projectId);
+  const query = Number.isInteger(id) && id > 0 ? `?project_id=${encodeURIComponent(String(id))}` : '';
+  return `${wsBase}/agent/ws${query}`;
 }
 
 function isRecord(value) {

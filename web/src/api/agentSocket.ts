@@ -10,7 +10,8 @@ export type AgentStreamEvent =
   | { type: 'error'; code: string; message: string }
 
 export interface StreamAgentMessageOptions {
-  projectId: number | string
+  /** 可选的申购工具项目上下文；省略时后端使用默认项目。 */
+  projectId?: number | string | null
   signal?: AbortSignal
   onEvent: (event: AgentStreamEvent) => void
 }
@@ -127,7 +128,7 @@ function parseAgentEvent(event: unknown, rawData: unknown): AgentStreamEvent | n
  * 相对地址基于页面 origin 解析；http(s) 映射为 ws(s)，避免在 https 页面混用 ws。
  */
 export function agentWebSocketUrl(
-  projectId: number | string,
+  projectId?: number | string | null,
   baseUrl: string = activeBackendUrl(),
 ): string {
   const resolved = new URL(baseUrl, window.location.origin)
@@ -136,7 +137,9 @@ export function agentWebSocketUrl(
   resolved.pathname = `${path}/agent/ws`
   resolved.search = ''
   resolved.hash = ''
-  resolved.searchParams.set('project_id', String(projectId))
+  if (projectId !== undefined && projectId !== null && String(projectId).trim() !== '') {
+    resolved.searchParams.set('project_id', String(projectId))
+  }
   return resolved.toString()
 }
 
@@ -425,7 +428,7 @@ class AgentSocket {
 
 let currentSocket: AgentSocket | null = null
 
-function socketFor(projectId: number | string): AgentSocket {
+function socketFor(projectId?: number | string | null): AgentSocket {
   const url = agentWebSocketUrl(projectId)
   if (currentSocket && currentSocket.url === url) return currentSocket
   currentSocket?.close()

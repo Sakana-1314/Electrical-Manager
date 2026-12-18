@@ -149,6 +149,24 @@ describe('streamAgentMessage', () => {
     ])
   })
 
+  it('未传项目时连接地址不带 project_id，由后端使用默认项目', async () => {
+    const promise = streamAgentMessage(7, { content: 'hi' }, { onEvent: () => {} })
+    const socket = lastSocket()
+    expect(socket.url).toBe(agentWebSocketUrl())
+    expect(socket.url).not.toContain('project_id')
+    await completeReady(socket)
+    await waitFor(() => socket.framesOfType('turn.start').length > 0)
+    const start = socket.framesOfType('turn.start')[0]
+    socket.receive({
+      type: 'turn.event',
+      turn_id: start.turn_id,
+      conversation_id: 7,
+      event: 'done',
+      data: { conversation_id: 7, message_id: 9, status: 'COMPLETE' },
+    })
+    await promise
+  })
+
   it('首帧鉴权失败时刷新令牌并重连，沿用同一个 turn_id', async () => {
     vi.mocked(refreshAccessToken).mockImplementation(async () => {
       localStorage.setItem('access_token', 'access-2')

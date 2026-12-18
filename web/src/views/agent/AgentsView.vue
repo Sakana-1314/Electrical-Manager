@@ -63,7 +63,6 @@ let abortController: AbortController | null = null
 let conversationLoadToken = 0
 let scrollScheduled = false
 
-const projectName = computed(() => project.currentProject?.name || '未选择项目')
 const visibleTemplates = computed(() =>
   templates.value.filter((item) => item.enabled && item.allowed && item.content),
 )
@@ -300,11 +299,8 @@ async function sendMessage(preset?: string): Promise<void> {
   if (!llmConfigured.value || !profile.value.available) return
   const content = (preset ?? input.value).trim()
   if (!content) return
+  // 项目切换只在申购模块内进行；这里静默沿用已选申购项目作为申购工具上下文，未选时由后端回退默认项目。
   const projectId = currentProjectId()
-  if (!projectId) {
-    message.warning('请先选择申购项目后再发送消息')
-    return
-  }
   if (preset === undefined) input.value = ''
 
   const clientMessageId = crypto.randomUUID()
@@ -360,7 +356,7 @@ async function sendMessage(preset?: string): Promise<void> {
         conversationId,
         { content },
         {
-          projectId,
+          projectId: projectId ?? undefined,
           signal: controller.signal,
           onEvent: (event) => {
             if (event.type === 'delta') {
@@ -555,9 +551,6 @@ onBeforeUnmount(() => {
             <div class="agent-chat-identity">
               <div class="agent-chat-title-row">
                 <span class="agent-chat-name">{{ profile?.name || '智能体' }}</span>
-                <n-tag size="small" :bordered="false" type="info">
-                  当前项目：{{ projectName }}
-                </n-tag>
                 <n-tag v-if="profile" size="small" :bordered="false">
                   可用工具 {{ profile.tool_count }}
                 </n-tag>

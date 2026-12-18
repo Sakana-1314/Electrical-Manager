@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h, ref, type Component as VueComponent } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import { NIcon, type MenuOption } from 'naive-ui'
 import { LogOutOutline, PersonCircleOutline, SettingsOutline } from '@vicons/ionicons5'
 import AccountSettingsModal from '@/components/AccountSettingsModal.vue'
@@ -16,12 +16,6 @@ import {
   buildBackendMenuSubmenu,
   isBackendMenuKey,
 } from '@/layouts/backendMenu'
-import {
-  buildProjectMenuSubmenu,
-  isProjectMenuKey,
-  isProjectScopedRoute,
-  projectIdFromMenuKey,
-} from '@/layouts/projectMenu'
 import { resetAppTabs } from '@/composables/useAppTabs'
 import { useTableMode } from '@/composables/useTableMode'
 
@@ -34,18 +28,15 @@ const props = withDefaults(
      * 会被抽屉（Naive 从 2000 起）盖住，需要由调用方指定高于抽屉的值。
      */
     zIndex?: number
-    /** 管理端不展示「项目」切换（项目只属于申购业务）。 */
-    showProject?: boolean
     /** 管理端菜单把入口换成「返回业务系统」，与业务端的「管理控制台」对称。 */
     admin?: boolean
     /** 切换系统后收起移动端抽屉。 */
     onNavigate?: () => void
   }>(),
-  { showProject: true, admin: false, onNavigate: undefined, zIndex: undefined },
+  { admin: false, onNavigate: undefined, zIndex: undefined },
 )
 
 const router = useRouter()
-const route = useRoute()
 const auth = useAuthStore()
 const project = useProjectStore()
 const theme = useThemeStore()
@@ -78,11 +69,9 @@ const permissionLabel = computed(() => {
   return readable.length > 0 ? '只读' : '未分配权限'
 })
 
-/* ============ 左下角用户下拉：项目（切换）+ 外观（自动 / 浅色 / 深色）+ 线路 ============
+/* ============ 左下角用户下拉：外观（自动 / 浅色 / 深色）+ 表格 + 线路 ============
  * 入口在侧栏（移动端在抽屉）左下角，下拉向上展开，子菜单向右浮现。
- * 「项目」二级菜单列出所有启用项目（父项显示当前项目名称，子项也只显示名称），切换后布局
- * 会整页刷新（页面大量使用 keep-alive，不刷新会继续显示上一个项目的数据）；
- * 菜单结构在 projectMenu.ts（有单测）。
+ * 项目切换只在申购管理模块内部提供（ProcurementProjectBar，切换后整页刷新）。
  * 「外观」一级同样是二级菜单：当前档位显示对勾，父项图标反映当前实际明暗；
  * 菜单结构在 appearanceMenu.ts（有单测）。
  * 「线路」只在配置了多条后端地址时出现：当前线路显示对勾，切换后整页刷新；
@@ -90,13 +79,6 @@ const permissionLabel = computed(() => {
 const userMenuOptions = computed<MenuOption[]>(() => [
   ...buildThemeMenuSubmenu(theme.mode, theme.isDark, renderIcon),
   ...buildTableModeSubmenu(table.mode.value, renderIcon),
-  ...(props.showProject && isProjectScopedRoute(route.name)
-    ? buildProjectMenuSubmenu(
-        project.enabledProjects,
-        project.currentProject?.id ?? null,
-        renderIcon,
-      )
-    : []),
   ...buildBackendMenuSubmenu(backendCandidates(), activeBackendIndex(), renderIcon),
   ...buildConsoleSwitchMenu(props.admin, auth.can('system:admin'), renderIcon),
   { type: 'divider', key: 'account-divider' },
@@ -104,7 +86,7 @@ const userMenuOptions = computed<MenuOption[]>(() => [
   { label: '退出登录', key: 'logout', icon: renderIcon(LogOutOutline) },
 ])
 
-/** 用户菜单选择：退出登录 + 外观三档 + 项目切换 + 线路切换。 */
+/** 用户菜单选择：退出登录 + 外观三档 + 线路切换。 */
 function onUserMenuSelect(key: string) {
   if (key === 'account-settings') {
     showAccountSettings.value = true
@@ -126,11 +108,6 @@ function onUserMenuSelect(key: string) {
   }
   if (isTableModeKey(key)) {
     table.setMode(key)
-    return
-  }
-  if (isProjectMenuKey(key)) {
-    const id = projectIdFromMenuKey(key)
-    if (id !== null) project.select(id)
     return
   }
   if (isBackendMenuKey(key)) {

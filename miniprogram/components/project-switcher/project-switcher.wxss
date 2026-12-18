@@ -1,0 +1,48 @@
+.project-switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  margin-bottom: 18rpx;
+  padding: 18rpx 22rpx;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 22rpx;
+  background: var(--app-surface);
+  box-shadow: 0 8rpx 20rpx var(--app-shadow-color);
+}
+
+.project-switcher-label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8rpx;
+  color: var(--app-text-muted);
+  font-size: 24rpx;
+}
+
+.project-switcher-trigger {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8rpx;
+  color: var(--app-text);
+}
+
+.project-switcher-trigger-active {
+  opacity: 0.7;
+}
+
+.project-switcher-name {
+  overflow: hidden;
+  color: var(--app-text-strong);
+  font-size: 26rpx;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-switcher-name-empty {
+  color: var(--app-status-warning);
+}

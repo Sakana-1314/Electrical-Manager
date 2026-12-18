@@ -34,7 +34,7 @@
 | `packages/work` | 工作管理、任务详情、任务表单 |
 | `packages/repair` | 检修作业：报修、接单、统计、报修详情、报修登记 / 编辑、完成检修 |
 | `packages/tools` | 水印相机、水印设置 |
-| `packages/agent` | 智能体（申购助手）：历史会话 / 新建 / 删除、流式 Markdown 回答、工具轨迹、停止生成、提示词模板建议、语音输入（WechatSI 插件）、当前申购项目切换与不可用提示 |
+| `packages/agent` | 智能体（申购助手）：历史会话 / 新建 / 删除、流式 Markdown 回答、工具轨迹、停止生成、提示词模板建议、语音输入（WechatSI 插件）与不可用提示（不显示/不切换项目） |
 
 主包页面是**小程序码的固定落点**：物资码指向 `pages/outbound/outbound`、网页登录码指向
 `pages/web-login/web-login`（`server/internal/service/miniprogram/wechat.go`），已打印的历史码
@@ -125,7 +125,7 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 ## 组织架构级联选择
 
-绑定页与个人信息页的字段统一叫「组织架构」（原「所属组织」）。绑定页用 `t-cascader` 按 `/organizations` 的 `parent_id` 拼成选项树（`{ label, value, children }`，叶子节点不带空的 `children`，否则级联组件会误判为还要继续展开），默认预选默认组织，选定末级组织后提交 `organization_id`；组织列表加载失败时仍允许留空提交，由后端落到默认组织。`t-picker` 只保留在个人信息页的项目切换。
+绑定页与个人信息页的字段统一叫「组织架构」（原「所属组织」）。绑定页用 `t-cascader` 按 `/organizations` 的 `parent_id` 拼成选项树（`{ label, value, children }`，叶子节点不带空的 `children`，否则级联组件会误判为还要继续展开），默认预选默认组织，选定末级组织后提交 `organization_id`；组织列表加载失败时仍允许留空提交，由后端落到默认组织。`t-picker` 只保留在申购列表页顶部的项目切换条（`components/project-switcher`）。
 
 ## 华星总库存本地快照（离线可用）
 
@@ -173,13 +173,13 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 ## 当前项目（项目隔离）
 
-业务数据按项目隔离，小程序始终处在某一个项目内：当前项目 id 存本机 storage（`currentProjectId`），每个申购请求（含物料编码查询）都带查询参数 `?project_id=`；仓库 / 隐患 / 台账等全局请求不带。首次业务请求前若本机尚未解析项目会先解析一次再带上 `?project_id=`；申购接口缺失该参数由后端返回 `PROJECT_REQUIRED`。切换入口在首页「个人信息」弹窗的「当前项目」一行：收起时显示项目名称，点击后弹出 `t-picker` 滚轮选择器（默认定位到当前项目，取消不改动、确认才切换）。项目被停用或删除时，请求会自动清掉失效项目、重新解析后再重试一次。
+业务数据按项目隔离，小程序始终处在某一个项目内：当前项目 id 存本机 storage（`currentProjectId`），每个申购请求（含物料编码查询）都带查询参数 `?project_id=`；仓库 / 隐患 / 台账等全局请求不带。首次业务请求前若本机尚未解析项目会先解析一次再带上 `?project_id=`；申购接口缺失该参数由后端返回 `PROJECT_REQUIRED`。切换入口只在申购管理模块内部：申购计划 / 申购记录 / 物料编码库列表页顶部的 `project-switcher` 组件，点击后弹出 `t-picker` 滚轮选择器（默认定位到当前项目，取消不改动、确认才切换）。个人信息页与智能体页不提供项目切换。项目被停用或删除时，请求会自动清掉失效项目、重新解析后再重试一次。
 
 | 层 | 位置 | 约定 |
 | --- | --- | --- |
 | 项目状态 | `utils/project.js` | 当前项目 id 与项目对象缓存在本机 storage；项目列表一次会话只拉一次，拉取失败不阻塞业务（后端有默认项目兜底）；停用项目不展示、不能被选中 |
 | 查询参数 | `utils/request.js` | 申购请求带 `?project_id=`（每次重试都重新读取）；收到 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时清掉本地项目、重新解析后重试一次 |
-| 切换入口 | `pages/profile` 个人信息页 | 单行触发器打开 `t-picker` + `t-picker-item`：选项用组件约定的 `{ label, value }`（`value` 即项目 id），`value` 属性传 `[当前项目 id]` 以定位当前项；取消 / 确认按钮文案取自 `utils/i18n.js`（不沿用组件库的 zh_CN 词典）；确认后整页重启回首页（`wx.reLaunch`） |
+| 切换入口 | `components/project-switcher`（仅申购列表页顶部） | 单行触发器打开 `t-picker` + `t-picker-item`：选项用组件约定的 `{ label, value }`（`value` 即项目 id），`value` 属性传 `[当前项目 id]` 以定位当前项；取消 / 确认按钮文案取自 `utils/i18n.js`（不沿用组件库的 zh_CN 词典）；确认后 `wx.reLaunch` 重启回当前申购页面并保留查询串 |
 
 ## GitHub Actions 自动上传
 

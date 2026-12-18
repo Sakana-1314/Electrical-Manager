@@ -627,3 +627,7 @@
 .composer-voice-disabled {
   opacity: 0.4;
 }
+
+.composer-footer-spacer {
+  flex: 1;
+}

@@ -11,10 +11,6 @@
       </view>
     </view>
     <view class="assistant-actions">
-      <view class="project-chip {{projectId ? '' : 'project-chip-empty'}}" hover-class="chip-hover" bind:tap="openProjectPicker">
-        <t-icon name="folder" size="26rpx" />
-        <text class="project-chip-text">{{projectName || i18n.agentProjectNotSelected}}</text>
-      </view>
       <view class="history-trigger" hover-class="chip-hover" aria-label="{{i18n.agentHistory}}" bind:tap="openHistory">
         <t-icon name="time" size="34rpx" />
       </view>
@@ -146,14 +142,7 @@
         >
           <t-icon name="{{recording ? 'voice-wave' : 'microphone'}}" size="32rpx" />
         </view>
-        <view wx:if="{{projectId}}" class="composer-project">
-          <text class="composer-project-label">{{i18n.agentProjectLabel}}</text>
-          <text class="composer-project-name">{{projectName}}</text>
-        </view>
-        <view wx:else class="composer-project composer-project-empty" bind:tap="openProjectPicker">
-          <t-icon name="error-circle" size="24rpx" />
-          <text>{{i18n.agentProjectRequired}}</text>
-        </view>
+        <view class="composer-footer-spacer"></view>
         <view
           wx:if="{{streaming}}"
           class="composer-btn composer-btn-stop {{stopping ? 'composer-btn-disabled' : ''}}"
@@ -226,19 +215,6 @@
       </scroll-view>
     </view>
   </t-popup>
-
-  <t-picker
-    visible="{{projectPickerVisible}}"
-    title="{{i18n.agentSwitchProject}}"
-    cancel-btn="{{i18n.cancel}}"
-    confirm-btn="{{i18n.confirm}}"
-    value="{{projectPickerValue}}"
-    bind:confirm="onProjectPickerConfirm"
-    bind:cancel="closeProjectPicker"
-    bind:visible-change="onProjectPickerVisibleChange"
-  >
-    <t-picker-item options="{{projectOptions}}" />
-  </t-picker>
 
   <t-toast id="assistant-toast" />
 </view>

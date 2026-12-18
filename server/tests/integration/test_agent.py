@@ -383,7 +383,7 @@ async def test_agent_turn_cancel_persists_interrupted(client: AsyncClient) -> No
         stub.close()
 
 
-async def test_agent_ws_rejects_bad_token_and_missing_project(client: AsyncClient) -> None:
+async def test_agent_ws_rejects_bad_token_and_defaults_optional_project(client: AsyncClient) -> None:
     async with connect(agent_ws_url(1), max_size=1 << 20) as ws:
         await ws.send(json.dumps({"type": "auth", "token": "not-a-valid-token"}))
         frame = json.loads(await ws.recv())
@@ -391,11 +391,18 @@ async def test_agent_ws_rejects_bad_token_and_missing_project(client: AsyncClien
         assert frame["code"] in ("INVALID_TOKEN", "UNAUTHORIZED")
 
     purchase_headers = await auth_headers(client, "purchase")
+    # 智能体不分项目：不传 project_id 时自动使用默认项目；传无效 id 同样回退默认项目。
     async with connect(agent_ws_url(None), max_size=1 << 20) as ws:
         await ws.send(json.dumps({"type": "auth", "token": bearer(purchase_headers)}))
-        frame = json.loads(await ws.recv())
-        assert frame["type"] == "error"
-        assert frame["code"] == "PROJECT_REQUIRED"
+        ready = json.loads(await ws.recv())
+        assert ready["type"] == "ready"
+        assert ready["project_id"] == 1
+
+    async with connect(agent_ws_url(999), max_size=1 << 20) as ws:
+        await ws.send(json.dumps({"type": "auth", "token": bearer(purchase_headers)}))
+        ready = json.loads(await ws.recv())
+        assert ready["type"] == "ready"
+        assert ready["project_id"] == 1
 
 
 async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None:

@@ -176,9 +176,23 @@ describe('AgentsView', () => {
 
     expect(view.text()).toContain('APP_AGENT_LLM_*')
     expect(view.text()).toContain('模型接口未配置')
-    expect(view.text()).toContain('当前项目：一号项目')
+    expect(view.text()).not.toContain('当前项目：')
     expect((view.find('textarea').element as HTMLTextAreaElement).disabled).toBe(true)
     expect((view.find('.agent-prompt').element as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('未选择申购项目时仍可发送，项目上下文留空由后端回退默认项目', async () => {
+    api.createConversation.mockResolvedValue(conversation({ id: 5 }))
+    vi.mocked(streamAgentMessage).mockResolvedValue(undefined)
+    const { view } = await mountView()
+    const projectStore = useProjectStore()
+    projectStore.currentProjectId = null
+    localStorage.removeItem(CURRENT_PROJECT_STORAGE_KEY)
+    await view.find('textarea').setValue('查一下计划')
+    clickButton(view, '发送')
+    await flushPromises()
+    expect(streamAgentMessage).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(streamAgentMessage).mock.calls[0][2].projectId).toBeUndefined()
   })
 
   it('只有一个智能体设定，会话列表不再按 agent_id 过滤', async () => {

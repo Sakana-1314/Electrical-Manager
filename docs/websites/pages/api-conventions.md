@@ -190,10 +190,10 @@
 
 ## 智能体流式对话（WebSocket）
 
-内置智能体的发消息走 `GET /api/v1/agent/ws?project_id=<项目 id>`（HTTP Upgrade 为 WebSocket）：
+内置智能体的发消息走 `GET /api/v1/agent/ws`（HTTP Upgrade 为 WebSocket）：
 
-- 协议为 UTF-8 文本 JSON 帧；URL 只带 `project_id`，不携带登录令牌。
-- 连接后 5 秒内首帧必须发送 `{"type":"auth","token":"<access_token>"}`；鉴权通过并校验项目后返回 `{"type":"ready","protocol":1,"project_id":1}`。鉴权 / 令牌过期 / 项目错误以 `{"type":"error","code","message"}` 通知并关闭连接。
+- 协议为 UTF-8 文本 JSON 帧；URL 不携带登录令牌。智能体本身不按项目隔离；可选查询参数 `project_id` 仅作为申购类工具上下文（客户端静默带入申购模块当前项目），缺省、非法或停用时回退默认项目，仍无可用项目则连接保持但需项目的工具返回 `PROJECT_REQUIRED`。
+- 连接后 5 秒内首帧必须发送 `{"type":"auth","token":"<access_token>"}`；鉴权通过并解析工具项目上下文后返回 `{"type":"ready","protocol":1,"project_id":1}`（`project_id` 为实际使用的项目，无可用项目时省略）。鉴权 / 令牌过期等连接级错误以 `{"type":"error","code","message"}` 通知并关闭连接。
 - 每个 `turn.start` 前重新检查令牌是否过期；过期返回 `error`（`INVALID_TOKEN`）并关闭，客户端刷新令牌后重连。
 
 **客户端 → 服务端**
@@ -251,7 +251,7 @@
 | 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
 | 小程序 | 与网页端共用统一接口：申购请求前自动解析当前项目并带 `?project_id=`（缺失仍按 `PROJECT_REQUIRED` 校验，不再由后端兜底默认项目）；仓库 / 隐患 / 台账等全局接口忽略该参数 |
 | MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
-| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；WebSocket 连接 `GET /api/v1/agent/ws?project_id=` 必须带项目参数，作为连接内所有回合的申购类工具上下文 |
+| 内置智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `?project_id=` 仅作为连接内申购类工具的项目上下文（静默使用申购模块当前项目，缺省 / 无效 / 停用回退默认项目） |
 | 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 
 ## 前端如何消费

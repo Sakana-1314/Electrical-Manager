@@ -19,7 +19,7 @@ import { visibleNavFeatureKeys, type NavFeatureKey } from '@/utils/navigation'
 /**
  * 后台侧栏一级菜单（主 tab）拼装。
  *
- * 从 `AppLayout.vue` 抽出来便于单测（沿用 `appearanceMenu.ts` / `projectMenu.ts` 的做法）：
+ * 从 `AppLayout.vue` 抽出来便于单测（沿用 `appearanceMenu.ts` 的做法）：
  * 结构、图标与“哪些项该出现”都是纯逻辑，不需要挂载布局组件。
  *
  * 一级项的可见性来自用户权限位（`utils/navigation.ts` 的 `NAV_FEATURES` 定义顺序与读权限）：

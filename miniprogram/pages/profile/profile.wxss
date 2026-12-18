@@ -78,43 +78,7 @@
   word-break: break-all;
 }
 
-/* 当前项目行：整行可点，弹 t-picker 滚轮选择器。 */
-.project-trigger {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24rpx;
-  padding: 26rpx 32rpx;
-  transition: opacity 120ms ease;
-}
-
-.project-trigger-active {
-  opacity: 0.6;
-}
-
-.project-trigger-text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--app-brand-text);
-  font-size: 24rpx;
-  font-weight: 550;
-  line-height: 1.45;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-trigger-empty {
-  color: var(--app-text-placeholder);
-  font-weight: 400;
-}
-
-.project-arrow {
-  flex: none;
-  color: var(--app-brand-icon);
-}
-
-/* 查看出入库记录入口：与项目卡同一套描边语言。 */
+/* 进入网页版入口：整行可点。 */
 .records-entry {
   display: flex;
   align-items: center;
