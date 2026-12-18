@@ -6,8 +6,20 @@
   fixed
   placeholder
   z-index="{{1000}}"
+  t-class-left="app-navbar__left-slot"
   bind:fail="onBackFail"
 >
   <!-- 左对齐标题：走 left 插槽排在返回箭头右侧；居中标题（首页）仍用 t-navbar 自带 title。 -->
-  <view wx:if="{{titleAlign !== 'center' && title}}" slot="left" class="app-navbar__title">{{title}}</view>
+  <view wx:if="{{titleAlign !== 'center' && (title || actionText)}}" slot="left" class="app-navbar__left">
+    <view wx:if="{{title}}" class="app-navbar__title">{{title}}</view>
+    <view
+      wx:if="{{actionText}}"
+      class="app-navbar__action {{actionDisabled ? 'app-navbar__action-disabled' : ''}}"
+      hover-class="{{actionDisabled ? '' : 'app-navbar__action-hover'}}"
+      aria-role="button"
+      aria-label="{{actionText}}"
+      aria-disabled="{{actionDisabled}}"
+      bind:tap="onActionTap"
+    >{{actionText}}</view>
+  </view>
 </t-navbar>

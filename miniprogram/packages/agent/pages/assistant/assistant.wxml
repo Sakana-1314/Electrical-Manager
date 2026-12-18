@@ -1,33 +1,17 @@
-<app-navbar title="{{i18n.agentTitle}}" />
+<app-navbar title="{{agentName || i18n.agentTitle}}" action-text="{{i18n.agentHistoryAction}}" action-disabled="{{streaming}}" bind:action="openHistory" />
 <view class="page-shell assistant-page">
-  <view class="assistant-topbar">
-    <view class="assistant-identity">
-      <view class="assistant-avatar">
-        <t-icon name="ai-1" size="40rpx" />
-      </view>
-      <view class="assistant-title-wrap">
-        <view class="assistant-name">{{agentName || i18n.agentTitle}}</view>
-      </view>
-    </view>
-    <view class="assistant-actions">
-      <view class="history-trigger" hover-class="chip-hover" aria-label="{{i18n.agentHistory}}" bind:tap="openHistory">
-        <t-icon name="time" size="34rpx" />
-      </view>
-    </view>
-  </view>
-
   <view wx:if="{{loading}}" class="state-panel">
-    <t-loading theme="circular" size="48rpx" text="{{i18n.agentLoading}}" />
+    <text class="state-text state-loading">{{i18n.agentLoading}}</text>
   </view>
 
   <view wx:elif="{{loadFailed}}" class="state-panel failed-panel">
-    <t-empty icon="error-circle" description="{{loadError || i18n.agentLoadFailed}}" />
-    <t-button theme="primary" variant="outline" size="small" bind:tap="retryLoad">{{i18n.agentRetry}}</t-button>
+    <text class="state-text state-text-error">{{loadError || i18n.agentLoadFailed}}</text>
+    <view class="state-action" hover-class="state-action-hover" bind:tap="retryLoad">{{i18n.agentRetry}}</view>
   </view>
 
   <block wx:else>
     <view wx:if="{{detailLoading}}" class="state-panel">
-      <t-loading theme="circular" size="44rpx" text="{{i18n.agentLoading}}" />
+      <text class="state-text state-loading">{{i18n.agentLoading}}</text>
     </view>
 
     <view wx:elif="{{messages.length}}" class="message-list">
@@ -37,7 +21,10 @@
         wx:key="id"
         class="message-row {{message.role === 'user' ? 'message-row-user' : 'message-row-assistant'}}"
       >
-        <view class="message-bubble {{message.role === 'user' ? 'message-bubble-user' : 'message-bubble-assistant'}}">
+        <view wx:if="{{message.role === 'user'}}" class="message-bubble-user">
+          <text class="message-text" user-select="{{true}}">{{message.content}}</text>
+        </view>
+        <view wx:else class="message-assistant">
           <view wx:if="{{message.hasTools}}" class="thinking-block">
             <view
               class="thinking-toggle"
@@ -47,63 +34,48 @@
               bind:tap="toggleThinking"
             >
               <text>{{i18n.agentThinkingProcess}}</text>
-              <t-icon
-                class="thinking-chevron {{message.thinkingExpanded ? 'thinking-chevron-open' : ''}}"
-                name="chevron-down"
-                size="24rpx"
-              />
+              <view class="thinking-chevron {{message.thinkingExpanded ? 'thinking-chevron-open' : ''}}"></view>
             </view>
             <view wx:if="{{message.thinkingExpanded}}" class="tool-list">
-              <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-card">
-                <view class="tool-card-head">
-                  <t-icon
-                    name="{{tool.status === 'running' ? 'loading' : tool.status === 'error' ? 'error-circle' : 'check-circle'}}"
-                    size="26rpx"
-                  />
-                  <text class="tool-card-title">{{tool.title}}</text>
-                  <text class="tool-card-status tool-card-status-{{tool.status}}">{{tool.statusLabel}}</text>
-                </view>
-                <view wx:if="{{tool.durationText || tool.error}}" class="tool-card-meta">
-                  <text wx:if="{{tool.durationText}}" class="tool-card-duration">{{tool.durationText}}</text>
-                  <text wx:if="{{tool.error}}" class="tool-card-error">{{tool.error}}</text>
+              <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-row">
+                <view class="tool-dot tool-dot-{{tool.status}}"></view>
+                <view class="tool-main">
+                  <text class="tool-title">{{tool.title}}</text>
+                  <text class="tool-status tool-status-{{tool.status}}">{{tool.statusLabel}}</text>
+                  <text wx:if="{{tool.durationText}}" class="tool-duration">{{tool.durationText}}</text>
+                  <text wx:if="{{tool.error}}" class="tool-error">{{tool.error}}</text>
                 </view>
               </view>
             </view>
           </view>
 
-          <block wx:if="{{message.role === 'user'}}">
-            <text class="message-text" user-select="{{true}}">{{message.content}}</text>
-          </block>
-          <block wx:else>
-            <view wx:if="{{!message.content && message.isStreaming}}" class="thinking-row">
-              <t-icon name="loading" size="28rpx" />
-              <text class="thinking-text">{{i18n.agentThinking}}</text>
-            </view>
-            <t-chat-markdown
-              wx:if="{{message.content}}"
-              content="{{message.content}}"
-              streaming="{{message.markdownStreaming}}"
-            />
-            <view wx:if="{{!message.content && !message.isStreaming}}" class="thinking-text">{{i18n.agentEmptyReply}}</view>
-            <view wx:if="{{message.status !== 'COMPLETE'}}" class="message-status message-status-{{message.status}}">
-              <text class="message-status-label">{{message.statusLabel}}</text>
-              <text wx:if="{{message.error_message}}" class="message-status-error" user-select="{{true}}">{{message.error_message}}</text>
-            </view>
-          </block>
+          <view wx:if="{{!message.content && message.isStreaming}}" class="thinking-text thinking-pulse">{{i18n.agentThinking}}</view>
+          <t-chat-markdown
+            wx:if="{{message.content}}"
+            content="{{message.content}}"
+            streaming="{{message.markdownStreaming}}"
+          />
+          <view wx:if="{{!message.content && !message.isStreaming && message.status === 'COMPLETE'}}" class="thinking-text">{{i18n.agentEmptyReply}}</view>
+          <view wx:if="{{message.status !== 'COMPLETE' && message.status !== 'STREAMING'}}" class="message-status message-status-{{message.status}}">
+            <text class="message-status-label">{{message.statusLabel}}</text>
+            <text wx:if="{{message.error_message}}" class="message-status-error" user-select="{{true}}">{{message.error_message}}</text>
+          </view>
         </view>
       </view>
       <view id="assistant-bottom" class="message-list-bottom"></view>
     </view>
 
     <view wx:else class="assistant-empty">
-      <view class="assistant-empty-icon">
-        <t-icon name="ai-1" size="64rpx" />
-      </view>
+      <view class="assistant-empty-greeting">{{i18n.agentEmptyGreeting}}</view>
     </view>
   </block>
 
   <view class="composer-dock" style="bottom: {{keyboardHeight}}px;">
-    <view class="composer-card {{recording ? 'composer-card-recording' : ''}}">
+    <view wx:if="{{recordPermissionDenied}}" class="permission-bar">
+      <text class="permission-text">{{i18n.agentVoicePermissionDenied}}</text>
+      <button class="permission-action" open-type="openSetting" bindopensetting="onOpenSetting">{{i18n.agentVoicePermissionConfirm}}</button>
+    </view>
+    <view class="composer-card {{voiceState !== 'idle' ? 'composer-card-recording' : ''}}">
       <textarea
         class="composer-input"
         value="{{messageInput}}"
@@ -112,8 +84,8 @@
         adjust-position="{{false}}"
         cursor-spacing="20"
         confirm-type="send"
-        disabled="{{!agentAvailable || !llmConfigured || streaming || recording}}"
-        placeholder="{{i18n.agentInputPlaceholder}}"
+        disabled="{{!agentAvailable || !llmConfigured || streaming || voiceState !== 'idle'}}"
+        placeholder="{{composerPlaceholder}}"
         placeholder-class="composer-placeholder"
         bindinput="onInput"
         bindconfirm="onSendTap"
@@ -121,31 +93,31 @@
       />
       <view class="composer-footer">
         <view
-          class="composer-voice {{recording ? 'composer-voice-active' : ''}} {{(!agentAvailable || !llmConfigured || streaming) ? 'composer-voice-disabled' : ''}}"
+          class="composer-voice {{voiceState === 'starting' || voiceState === 'recording' ? 'composer-voice-active' : ''}} {{(!agentAvailable || !llmConfigured || streaming) ? 'composer-voice-disabled' : ''}}"
           hover-class="composer-voice-hover"
           aria-label="{{i18n.agentVoiceStartLabel}}"
           bind:tap="onVoiceTap"
         >
-          <t-icon name="{{recording ? 'voice-wave' : 'microphone'}}" size="32rpx" />
+          <t-icon name="microphone" size="34rpx" />
         </view>
-        <view class="composer-footer-spacer"></view>
+        <view class="composer-spacer"></view>
         <view
           wx:if="{{streaming}}"
-          class="composer-btn composer-btn-stop {{stopping ? 'composer-btn-disabled' : ''}}"
-          hover-class="composer-btn-hover"
+          class="composer-action composer-action-stop {{stopping ? 'composer-action-disabled' : ''}}"
+          hover-class="{{stopping ? '' : 'composer-action-hover'}}"
+          aria-label="{{stopping ? i18n.agentStopping : i18n.agentStopAction}}"
           bind:tap="onStopTap"
         >
-          <t-icon name="{{stopping ? 'loading' : 'stop'}}" size="28rpx" />
-          <text>{{stopping ? i18n.agentStopping : i18n.agentStopAction}}</text>
+          <t-icon name="stop" size="30rpx" />
         </view>
         <view
           wx:else
-          class="composer-btn composer-btn-send {{sendDisabled ? 'composer-btn-disabled' : ''}}"
-          hover-class="{{sendDisabled ? '' : 'composer-btn-hover'}}"
+          class="composer-action composer-action-send {{sendDisabled ? 'composer-action-disabled' : ''}}"
+          hover-class="{{sendDisabled ? '' : 'composer-action-hover'}}"
+          aria-label="{{i18n.agentSendAction}}"
           bind:tap="onSendTap"
         >
-          <t-icon name="send" size="28rpx" />
-          <text>{{i18n.agentSendAction}}</text>
+          <t-icon name="send" size="32rpx" />
         </view>
       </view>
     </view>
@@ -158,19 +130,14 @@
     bind:visible-change="onHistoryVisibleChange"
   >
     <view class="history-sheet">
+      <view class="history-sheet-handle"></view>
       <view class="history-sheet-header">
         <view class="history-sheet-title">{{i18n.agentHistory}}</view>
-        <view class="history-sheet-close" hover-class="chip-hover" bind:tap="closeHistory">
-          <t-icon name="close" size="36rpx" />
-        </view>
-      </view>
-      <view class="history-new" hover-class="history-new-hover" bind:tap="newConversation">
-        <t-icon name="add" size="30rpx" />
-        <text>{{i18n.agentNewChat}}</text>
+        <view class="history-new {{streaming ? 'history-new-disabled' : ''}}" hover-class="history-new-hover" bind:tap="newConversation">{{i18n.agentNewChat}}</view>
       </view>
       <scroll-view class="history-list" scroll-y enhanced show-scrollbar="{{false}}">
         <view wx:if="{{conversationsLoading}}" class="history-state">
-          <t-loading theme="circular" size="36rpx" />
+          <text>{{i18n.agentLoading}}</text>
         </view>
         <view wx:elif="{{conversationsError}}" class="history-state history-state-error" bind:tap="loadConversations">
           <text>{{conversationsError}}</text>
@@ -194,9 +161,7 @@
             class="history-item-delete {{deletingId === conversation.id ? 'history-item-deleting' : ''}}"
             data-id="{{conversation.id}}"
             catch:tap="deleteConversation"
-          >
-            <t-icon name="delete" size="30rpx" />
-          </view>
+          >{{i18n.agentDeleteConversation}}</view>
         </view>
       </scroll-view>
     </view>

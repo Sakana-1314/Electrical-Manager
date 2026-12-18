@@ -2131,18 +2131,20 @@ async function run() {
       'delete must call DELETE conversation endpoint',
     );
 
-    // 语音输入：WechatSI 插件识别结果追加到输入框，再次点击麦克风结束录音
+    // 语音输入：WechatSI 插件识别结果追加到输入框，再次点击结束录音
     const originalRequirePlugin = global.requirePlugin;
     const originalAuthorize = global.wx.authorize;
+    const originalGetSetting = global.wx.getSetting;
     const voiceManager = {
       onStart: null,
       onStop: null,
       onError: null,
       started: null,
       stopCount: 0,
+      autoStart: true,
       start(options) {
         this.started = options;
-        if (this.onStart) this.onStart({ msg: 'Ok' });
+        if (this.autoStart && this.onStart) this.onStart({ msg: 'Ok' });
       },
       stop() {
         this.stopCount += 1;
@@ -2152,21 +2154,86 @@ async function run() {
       assert(name === 'WechatSI', 'voice input must load the WechatSI plugin');
       return { getRecordRecognitionManager: () => voiceManager };
     };
+    global.wx.getSetting = (options) => options.success({ authSetting: {} });
     global.wx.authorize = (options) => options.success();
-    agentPage.setData({ messageInput: '', recording: false });
+    agentPage.setData({
+      messageInput: '',
+      voiceState: 'idle',
+      recordPermissionDenied: false,
+    });
     await agentPage.onVoiceTap();
     assert(voiceManager.started && voiceManager.started.lang === 'zh_CN', 'voice input must start zh_CN recognition');
-    assert(agentPage.data.recording === true, 'voice recording state must be visible');
+    assert(agentPage.data.voiceState === 'recording', 'voice recording state must be visible');
+    assert(
+      agentPage.data.composerPlaceholder === i18n.t('agentVoiceRecordingHint'),
+      'recording placeholder must guide the user to stop',
+    );
+    assert(agentPage.data.sendDisabled === true, 'send must be disabled while recording');
     voiceManager.onStop({ result: '查一下最近的申购计划' });
-    assert(agentPage.data.recording === false, 'voice stop must clear recording state');
+    assert(agentPage.data.voiceState === 'idle', 'voice stop must clear recording state');
     assert(agentPage.data.messageInput === '查一下最近的申购计划', 'voice result must append to the input');
     assert(agentPage.data.sendDisabled === false, 'voice result must enable send');
+
+    // 未收到 onStart 就再次点击：先挂起停止，等插件真正开始后立刻停止
+    voiceManager.autoStart = false;
+    voiceManager.stopCount = 0;
+    voiceManager.started = null;
     await agentPage.onVoiceTap();
+    assert(agentPage.data.voiceState === 'starting', 'voice start must be observable');
     await agentPage.onVoiceTap();
-    assert(voiceManager.stopCount === 1, 'tapping the microphone again must stop recording');
+    assert(agentPage.data.voiceState === 'stopping', 'second tap before onStart must wait to stop');
+    assert(voiceManager.stopCount === 0, 'stop must not be sent before the plugin starts');
+    voiceManager.onStart({ msg: 'Ok' });
+    assert(voiceManager.stopCount === 1, 'pending stop must stop once onStart arrives');
     voiceManager.onStop({ result: '' });
+    assert(agentPage.data.voiceState === 'idle', 'empty voice result must reset voice state');
+
+    // 插件报错后恢复空闲，并能再次识别
+    voiceManager.autoStart = true;
+    await agentPage.onVoiceTap();
+    voiceManager.onError({ msg: '识别失败' });
+    assert(agentPage.data.voiceState === 'idle', 'voice error must reset voice state');
+    await agentPage.onVoiceTap();
+    assert(agentPage.data.voiceState === 'recording', 'voice input must be usable after an error');
+    voiceManager.onStop({ result: '' });
+
+    // 插件初始化失败不永久禁用，下一次点击可以重试
+    agentPage.voiceManager = null;
+    global.requirePlugin = () => {
+      throw new Error('plugin unavailable');
+    };
+    toasts.length = 0;
+    await agentPage.onVoiceTap();
+    assert(agentPage.data.voiceState === 'idle', 'plugin failure must not enter recording state');
+    assert(
+      toasts.some((item) => item.message === i18n.t('agentVoiceUnavailable')),
+      'plugin failure must show an unavailable toast',
+    );
+    global.requirePlugin = (name) => {
+      assert(name === 'WechatSI', 'voice retry must load the WechatSI plugin');
+      return { getRecordRecognitionManager: () => voiceManager };
+    };
+    await agentPage.onVoiceTap();
+    assert(agentPage.data.voiceState === 'recording', 'voice plugin failure must allow retry');
+    voiceManager.onStop({ result: '' });
+
+    // 权限被拒绝：不启动录音并显示去设置入口；打开设置授权后自动收起提示
+    global.wx.getSetting = (options) =>
+      options.success({ authSetting: { 'scope.record': false } });
+    voiceManager.started = null;
+    await agentPage.onVoiceTap();
+    assert(agentPage.data.recordPermissionDenied === true, 'denied permission must show settings guidance');
+    assert(voiceManager.started === null, 'denied permission must not start recording');
+    agentPage.onOpenSetting({ detail: { authSetting: { 'scope.record': true } } });
+    assert(agentPage.data.recordPermissionDenied === false, 'granted permission must hide settings guidance');
+
     global.requirePlugin = originalRequirePlugin;
     global.wx.authorize = originalAuthorize;
+    if (originalGetSetting === undefined) {
+      delete global.wx.getSetting;
+    } else {
+      global.wx.getSetting = originalGetSetting;
+    }
 
     agentPage.onUnload();
 
