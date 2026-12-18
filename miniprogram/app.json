@@ -79,11 +79,6 @@
       "pages": [
         "pages/assistant/assistant"
       ]
-    },
-    {
-      "root": "packages/wechat-ai",
-      "pages": [],
-      "independent": true
     }
   ],
   "window": {
@@ -113,31 +108,5 @@
       "version": "0.3.5",
       "provider": "wx069ba97219f66d99"
     }
-  },
-  "agent": {
-    "instruction": "ai/AGENTS.md",
-    "skills": [
-      {
-        "name": "warehouseSkill",
-        "description": "库存与物资查询：二级库 Pro/Lite 库存、华星总库存、物资详情与出入库记录（只读）",
-        "path": "packages/wechat-ai/skills/warehouse-skill"
-      },
-      {
-        "name": "procurementSkill",
-        "description": "申购与物料编码查询：申购计划、申购记录、物料编码库（只读）",
-        "path": "packages/wechat-ai/skills/procurement-skill"
-      },
-      {
-        "name": "siteSkill",
-        "description": "隐患与台账查询：隐患记录、台账记录（只读）",
-        "path": "packages/wechat-ai/skills/site-skill"
-      },
-      {
-        "name": "workRepairSkill",
-        "description": "工作任务与检修作业查询：工作任务、我的报修、检修接单队列、检修统计与任务单详情（只读）",
-        "path": "packages/wechat-ai/skills/work-repair-skill"
-      }
-    ],
-    "pageMetadata": "ai/page-meta.json"
   }
 }
