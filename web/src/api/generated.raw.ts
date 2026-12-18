@@ -25153,8 +25153,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "PROJECT_REQUIRED",
-                     *       "message": "请先选择项目",
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
@@ -26795,7 +26795,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "NOT_FOUND",
-                     *       "message": "申购记录不存在",
+                     *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
