@@ -8,9 +8,10 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/logo.png" />
     <title>HXNI 电气无忧</title>
-    <!-- 内联脚本会被静态站 CSP（script-src 'self'）拦截，两段引导逻辑放在 public/scripts/ 下由同源加载；
-         这里保持阻塞执行顺序：先预置主题，再还原演示深链，最后才加载模块入口。 -->
+    <!-- 内联脚本会被静态站 CSP（script-src 'self'）拦截，引导逻辑放在 public/scripts/ 下由同源加载；
+         这里保持阻塞执行顺序：先预置主题，再装好入口模块加载失败自愈，再还原演示深链，最后才加载模块入口。 -->
     <script src="/scripts/boot-theme.js"></script>
+    <script src="/scripts/boot-recovery.js"></script>
     <script src="/scripts/demo-deeplink.js"></script>
     <style>
       /* 启动占位：入口脚本下载 + 启动配置拉取期间显示，Vue mount 时整块被替换。

@@ -39,6 +39,9 @@ let pendingTarget: string | null = null
  * - 动态 import 失败在 Chrome 是 `Failed to fetch dynamically imported module`，
  *   Firefox 是 `error loading dynamically imported module` / `Importing a module script failed`，
  *   Safari 是 `Importing a module script failed`；
+ * - 静态托管把缺失代码块回退成 index.html 时，浏览器会报
+ *   `Failed to load module script: Expected a JavaScript-or-Wasm module script ...
+ *   MIME type of "text/html"`；
  * - Vite 预加载 CSS 失败是 `Unable to preload CSS`。
  * 不能把普通网络抖动也当成发版：断网时莫名刷新会让用户丢掉正在填的内容，
  * 所以文本必须命中上面几条。
@@ -53,7 +56,7 @@ export function isStaleChunkError(reason: unknown): boolean {
         : typeof (reason as { message?: unknown }).message === 'string'
           ? String((reason as { message: string }).message)
           : ''
-  return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Unable to preload CSS|dynamically imported module/i.test(
+  return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed|Failed to load module script|Expected a JavaScript-or-Wasm module script|MIME type of ["']?text\/html|Unable to preload CSS|dynamically imported module/i.test(
     message,
   )
 }
@@ -137,7 +140,16 @@ export function installStaleChunkRecovery(router: Router) {
     reloadForStaleChunk(to?.fullPath ?? pendingTarget ?? null)
   })
 
-  window.addEventListener('vite:preloadError', () => {
+  window.addEventListener('vite:preloadError', (event) => {
+    // 阻止 Vite 把同一个加载失败继续抛成未捕获错误：下面已经接管为整页刷新自愈。
+    event.preventDefault()
+    reloadForStaleChunk(pendingTarget)
+  })
+
+  // 路由导航之外的动态 import（异步组件、按需加载模块）失败时也兜底自愈。
+  window.addEventListener('unhandledrejection', (event) => {
+    if (!isStaleChunkError(event.reason)) return
+    event.preventDefault()
     reloadForStaleChunk(pendingTarget)
   })
 }
