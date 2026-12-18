@@ -48,7 +48,7 @@ docker compose up -d
 | `APP_WEB_BASE_URL` | 网页端站点地址（如 `https://spare.example.com`）；小程序「进入网页版」先创建一次性登录交接码，再拼 `/web-open?code=…`；留空时小程序无法进入网页版。 |
 | `APP_FEISHU_WEBHOOK_ENABLED` / `APP_FEISHU_WEBHOOK_URL` / `APP_FEISHU_WEBHOOK_SECRET` / `APP_FEISHU_WEBHOOK_EVENTS` | 飞书机器人推送开关、地址、签名密钥与订阅事件（英文逗号分隔：`stock.outbound.created,stock.inbound.created,mini_program.user.bound`）。 |
 | `APP_DINGTALK_WEBHOOK_ENABLED` / `APP_DINGTALK_WEBHOOK_URL` / `APP_DINGTALK_WEBHOOK_SECRET` / `APP_DINGTALK_WEBHOOK_EVENTS` | 钉钉机器人推送，字段同飞书。 |
-| `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 内置智能体模型接口（OpenAI 兼容 `/chat/completions`，支持流式与工具调用）；默认关闭，启用时后三项必填。未配置时内置智能体不可用，MCP 工具能力不受影响。 |
+| `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 智能体模型接口（OpenAI 兼容 `/chat/completions`，支持流式与工具调用）；默认关闭，启用时后三项必填。未配置时站内智能体不可用，MCP 工具能力不受影响。 |
 | `BACKEND_PORT` / `FRONTEND_PORT` | 宿主机映射端口，默认 8000 / 8080。 |
 
 登录失败锁定按客户端 IP 计数，不会因为别人尝试登录而封住某个账号；代价是同一 NAT / 代理出口下的用户共享计数，默认阈值取 20 次以降低误伤，可用 `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` 调整。IP 优先取 Cloudflare 的 `CF-Connecting-IP`，缺失时再用 EdgeOne 的 `EO-Connecting-IP`，源站应只接受对应 CDN 的回源（或启用 Authenticated Origin Pulls），避免有人直连源站伪造该头绕过限速。建议同时在 Cloudflare / EdgeOne 对 `/api/v1/auth/login` 配置 IP 速率限制（例如每分钟 30 次），缓解随机用户名喷洒带来的 CPU / 内存压力。

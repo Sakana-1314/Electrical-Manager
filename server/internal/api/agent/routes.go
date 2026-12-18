@@ -21,14 +21,26 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册 /agent/tools、/agent/builtin-agents 与 /agent/conversations 路由。
+// Register 注册 /agent/profile、/agent/tools、资源与提示词模板、/agent/conversations 路由。
 func Register(r *web.Router) {
+	r.GET("/agent/profile", getAgentProfile, auth.CurrentUser)
+
 	tools := r.Group("/agent/tools")
 	tools.GET("", listAgentTools, auth.CurrentUser)
 	tools.PATCH("/{tool_name}", updateAgentTool, auth.SystemAdmin)
 
-	agents := r.Group("/agent/builtin-agents")
-	agents.GET("", listAgents, auth.CurrentUser)
+	resources := r.Group("/agent/resources")
+	resources.GET("", listAgentResources, auth.CurrentUser)
+	resources.POST("", createAgentResource, auth.SystemAdmin)
+	resources.PATCH("/{resource_name}", updateAgentResource, auth.SystemAdmin)
+	resources.DELETE("/{resource_name}", deleteAgentResource, auth.SystemAdmin)
+
+	prompts := r.Group("/agent/prompt-templates")
+	prompts.GET("", listAgentPromptTemplates, auth.CurrentUser)
+	prompts.POST("", createAgentPromptTemplate, auth.SystemAdmin)
+	prompts.PATCH("/{prompt_name}", updateAgentPromptTemplate, auth.SystemAdmin)
+	prompts.DELETE("/{prompt_name}", deleteAgentPromptTemplate, auth.SystemAdmin)
+	prompts.POST("/{prompt_name}/render", renderAgentPromptTemplate, auth.CurrentUser)
 
 	conv := r.Group("/agent/conversations")
 	conv.GET("", listConversations, auth.CurrentUser)
@@ -129,55 +141,229 @@ func updateAgentTool(c *web.Ctx) error {
 	return c.OK(schema.AgentToolUpdateRead{Name: name, Enabled: *data.Enabled, Version: next.Version})
 }
 
-// ---------------- 内置智能体 ----------------
+// ---------------- 唯一智能体 ----------------
 
-func listAgents(c *web.Ctx) error {
-	caller := callerOf(c)
-	visible, _, err := agent.VisibleTools(c.DB, caller)
+func getAgentProfile(c *web.Ctx) error {
+	visible, _, err := agent.VisibleTools(c.DB, callerOf(c))
 	if err != nil {
 		return err
 	}
-	visibleSet := make(map[string]bool, len(visible))
-	for _, t := range visible {
-		visibleSet[t.Name] = true
-	}
 	llmConfigured := agent.LLMConfigured()
-	items := make([]schema.AgentRead, 0, len(agent.BuiltinAgents()))
-	for _, def := range agent.BuiltinAgents() {
-		names := def.AgentToolSet()
-		count := 0
-		for name := range names {
-			if visibleSet[name] {
-				count++
-			}
-		}
-		available := true
-		reason := ""
-		if !llmConfigured {
-			available = false
-			reason = "模型接口未配置"
-		} else if !agent.AgentAllowed(caller, def) {
-			available = false
-			reason = "当前账号没有使用该智能体的权限"
-		} else if count == 0 {
-			available = false
-			reason = "当前账号没有可用的工具（无权限或工具已停用）"
-		}
-		prompts := append([]string{}, def.SuggestedPrompts...)
-		items = append(items, schema.AgentRead{
-			ID: def.ID, Name: def.Name, Description: def.Description, SuggestedPrompts: prompts,
-			Permission: def.PermissionKey, PermissionLabel: permissionLabel(def.PermissionKey),
-			Available: available, UnavailableReason: reason, ToolCount: count,
-		})
+	available := true
+	reason := ""
+	if !llmConfigured {
+		available = false
+		reason = "模型接口未配置"
+	} else if len(visible) == 0 {
+		available = false
+		reason = "当前账号没有可用的工具（无权限或工具已停用）"
 	}
-	return c.OK(schema.AgentListRead{Items: items, LLMConfigured: llmConfigured})
+	def := agent.AgentProfile()
+	return c.OK(schema.AgentProfileRead{
+		Name: def.Name, Description: def.Description, Available: available,
+		UnavailableReason: reason, ToolCount: len(visible), LLMConfigured: llmConfigured,
+	})
+}
+
+// ---------------- 资源与提示词模板 ----------------
+
+func resourceRead(row model.AgentResource, caller agent.Caller) schema.AgentResourceRead {
+	allowed := agent.CapabilityAllowed(caller, row.Permission)
+	content := row.Content
+	if !caller.IsSystemAdmin() && (!allowed || !row.Enabled) {
+		content = ""
+	}
+	return schema.AgentResourceRead{
+		Name: row.Name, Title: row.Title, Description: row.Description, Content: content,
+		MimeType: row.MimeType, Permission: row.Permission, PermissionLabel: permissionLabel(row.Permission),
+		Enabled: row.Enabled, Allowed: allowed, Version: row.Version, UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
+	}
+}
+
+func listAgentResources(c *web.Ctx) error {
+	rows, err := agent.ListResources(c.DB)
+	if err != nil {
+		return err
+	}
+	caller := callerOf(c)
+	items := make([]schema.AgentResourceRead, len(rows))
+	for i, row := range rows {
+		items[i] = resourceRead(row, caller)
+	}
+	return c.OK(schema.AgentResourceListRead{Items: items})
+}
+
+func createAgentResource(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.AgentResourceCreate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	enabled := true
+	if data.Enabled != nil {
+		enabled = *data.Enabled
+	}
+	row, err := agent.CreateResource(c.DB, agent.ResourceInput{
+		Name: data.Name, Title: data.Title, Description: data.Description, Content: data.Content,
+		MimeType: data.MimeType, Permission: data.Permission, Enabled: enabled,
+	})
+	if err != nil {
+		return err
+	}
+	return c.Created(resourceRead(*row, callerOf(c)))
+}
+
+func updateAgentResource(c *web.Ctx) error {
+	p := c.Params()
+	name := p.PathStr("resource_name", "max=64")
+	var data schema.AgentResourceUpdate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	row, err := agent.UpdateResource(c.DB, name, agent.ResourcePatch{
+		Title: data.Title, Description: data.Description, Content: data.Content,
+		MimeType: data.MimeType, Permission: data.Permission, Enabled: data.Enabled, Version: data.Version,
+	})
+	if err != nil {
+		return err
+	}
+	return c.OK(resourceRead(*row, callerOf(c)))
+}
+
+func deleteAgentResource(c *web.Ctx) error {
+	p := c.Params()
+	name := p.PathStr("resource_name", "max=64")
+	version := p.QueryIntRequired("version", "ge=0")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if err := agent.DeleteResource(c.DB, name, version); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
+func promptTemplateRead(row model.AgentPromptTemplate, caller agent.Caller) schema.AgentPromptTemplateRead {
+	allowed := agent.CapabilityAllowed(caller, row.Permission)
+	content := row.Content
+	if !caller.IsSystemAdmin() && (!allowed || !row.Enabled) {
+		content = ""
+	}
+	args := agent.PromptTemplateArguments(&row)
+	items := make([]schema.AgentPromptArgument, len(args))
+	for i, arg := range args {
+		items[i] = schema.AgentPromptArgument{Name: arg.Name, Description: arg.Description, Required: arg.Required}
+	}
+	return schema.AgentPromptTemplateRead{
+		Name: row.Name, Title: row.Title, Description: row.Description, Content: content, Arguments: items,
+		Permission: row.Permission, PermissionLabel: permissionLabel(row.Permission),
+		Enabled: row.Enabled, Allowed: allowed, Version: row.Version, UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
+	}
+}
+
+func promptArgumentsInput(in []schema.AgentPromptArgument) []agent.PromptArgument {
+	out := make([]agent.PromptArgument, len(in))
+	for i, arg := range in {
+		out[i] = agent.PromptArgument{Name: arg.Name, Description: arg.Description, Required: arg.Required}
+	}
+	return out
+}
+
+func listAgentPromptTemplates(c *web.Ctx) error {
+	rows, err := agent.ListPromptTemplates(c.DB)
+	if err != nil {
+		return err
+	}
+	caller := callerOf(c)
+	items := make([]schema.AgentPromptTemplateRead, len(rows))
+	for i, row := range rows {
+		items[i] = promptTemplateRead(row, caller)
+	}
+	return c.OK(schema.AgentPromptTemplateListRead{Items: items})
+}
+
+func createAgentPromptTemplate(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.AgentPromptTemplateCreate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	enabled := true
+	if data.Enabled != nil {
+		enabled = *data.Enabled
+	}
+	row, err := agent.CreatePromptTemplate(c.DB, agent.PromptTemplateInput{
+		Name: data.Name, Title: data.Title, Description: data.Description, Content: data.Content,
+		Arguments: promptArgumentsInput(data.Arguments), Permission: data.Permission, Enabled: enabled,
+	})
+	if err != nil {
+		return err
+	}
+	return c.Created(promptTemplateRead(*row, callerOf(c)))
+}
+
+func updateAgentPromptTemplate(c *web.Ctx) error {
+	p := c.Params()
+	name := p.PathStr("prompt_name", "max=64")
+	var data schema.AgentPromptTemplateUpdate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	var args *[]agent.PromptArgument
+	if data.Arguments != nil {
+		converted := promptArgumentsInput(*data.Arguments)
+		args = &converted
+	}
+	row, err := agent.UpdatePromptTemplate(c.DB, name, agent.PromptTemplatePatch{
+		Title: data.Title, Description: data.Description, Content: data.Content, Arguments: args,
+		Permission: data.Permission, Enabled: data.Enabled, Version: data.Version,
+	})
+	if err != nil {
+		return err
+	}
+	return c.OK(promptTemplateRead(*row, callerOf(c)))
+}
+
+func deleteAgentPromptTemplate(c *web.Ctx) error {
+	p := c.Params()
+	name := p.PathStr("prompt_name", "max=64")
+	version := p.QueryIntRequired("version", "ge=0")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if err := agent.DeletePromptTemplate(c.DB, name, version); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
+func renderAgentPromptTemplate(c *web.Ctx) error {
+	p := c.Params()
+	name := p.PathStr("prompt_name", "max=64")
+	var data schema.AgentPromptRenderRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if data.Arguments == nil {
+		data.Arguments = map[string]string{}
+	}
+	content, err := agent.RenderPromptForCaller(c.DB, callerOf(c), name, data.Arguments)
+	if err != nil {
+		return err
+	}
+	return c.OK(schema.AgentPromptRenderRead{Name: name, Content: content})
 }
 
 // ---------------- 会话 ----------------
 
 func conversationRead(row model.AgentConversation) schema.AgentConversationRead {
 	return schema.AgentConversationRead{
-		ID: row.ID, AgentID: row.AgentID, Title: row.Title,
+		ID: row.ID, Title: row.Title,
 		CreatedAt: schema.NewAwareTime(row.CreatedAt), UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
 	}
 }
@@ -204,24 +390,10 @@ func messageRead(row model.AgentMessage) schema.AgentMessageRead {
 }
 
 func createConversation(c *web.Ctx) error {
-	p := c.Params()
-	var data schema.AgentConversationCreate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	caller := callerOf(c)
-	def := agent.BuiltinAgentByID(data.AgentID)
-	if def == nil {
-		return apperr.NotFound("内置智能体")
-	}
-	if !agent.AgentAllowed(caller, def) {
-		return apperr.New("PERMISSION_DENIED", "没有使用该智能体的权限").WithStatus(403)
-	}
 	if !agent.LLMConfigured() {
 		return agent.LLMNotConfiguredError()
 	}
-	row, err := agent.CreateConversation(c.DB, caller.UserID, def.ID)
+	row, err := agent.CreateConversation(c.DB, c.UserID)
 	if err != nil {
 		return err
 	}
@@ -231,15 +403,10 @@ func createConversation(c *web.Ctx) error {
 func listConversations(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
-	agentID := p.QueryStr("agent_id", "max=64")
 	if err := p.Err(); err != nil {
 		return err
 	}
-	filter := ""
-	if agentID != nil {
-		filter = *agentID
-	}
-	rows, total, err := agent.ListConversations(c.DB, c.UserID, filter, page, size)
+	rows, total, err := agent.ListConversations(c.DB, c.UserID, page, size)
 	if err != nil {
 		return err
 	}

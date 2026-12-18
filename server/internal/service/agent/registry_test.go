@@ -14,8 +14,8 @@ func containsText(items []string, target string) bool { return slices.Contains(i
 
 func TestToolRegistryIsConsistent(t *testing.T) {
 	tools := ListTools()
-	if len(tools) != 11 {
-		t.Fatalf("expected 11 tools, got %d", len(tools))
+	if len(tools) != 13 {
+		t.Fatalf("expected 13 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, tool := range tools {
@@ -190,26 +190,13 @@ func TestMaterialLookupScoring(t *testing.T) {
 	}
 }
 
-func TestBuiltinAgentsUseRegisteredTools(t *testing.T) {
-	for _, def := range BuiltinAgents() {
-		for name := range def.AgentToolSet() {
-			if ToolByName(name) == nil {
-				t.Errorf("agent %s references unknown tool %s", def.ID, name)
-			}
-		}
+func TestSingleAgentProfile(t *testing.T) {
+	def := AgentProfile()
+	if def.Name == "" || def.Description == "" || def.SystemPrompt == "" {
+		t.Fatal("single agent profile is incomplete")
 	}
-	if BuiltinAgentByID("purchase-assistant") == nil || BuiltinAgentByID("nope") != nil {
-		t.Fatal("BuiltinAgentByID failed")
-	}
-	if len(BuiltinAgentByID("purchase-assistant").ToolNames) != 11 {
-		t.Fatalf("builtin agent tool count = %d", len(BuiltinAgentByID("purchase-assistant").ToolNames))
-	}
-	caller := Caller{Permissions: domain.PermPurchaseRead}
-	if !AgentAllowed(caller, BuiltinAgentByID("purchase-assistant")) {
-		t.Fatal("purchase reader should be allowed to use purchase assistant")
-	}
-	if AgentAllowed(Caller{}, BuiltinAgentByID("purchase-assistant")) {
-		t.Fatal("caller without purchase:read should not use purchase assistant")
+	if AgentLegacyID == "" {
+		t.Fatal("legacy conversation id is required for old data compatibility")
 	}
 }
 

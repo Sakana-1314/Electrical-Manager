@@ -59,7 +59,7 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
         label: '智能体',
         key: 'agents-group',
         icon: renderIcon(ChatbubblesOutline),
-        children: [link('工具能力', 'agent-tools'), link('内置智能体', 'agents')],
+        children: [link('能力', 'agent-capabilities'), link('智能体', 'agents')],
       }),
     },
     {

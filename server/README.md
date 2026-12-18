@@ -22,7 +22,7 @@ https://<服务域名>/api/v1/mcp/?token=<接口令牌>
 上下文（缺省用默认项目）。
 
 MCP 工具不再转发网页接口，而是来自 `internal/service/agent` 的专用「工具能力」注册表：工具直接调用
-业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内内置智能体使用。首批 11 个工具按 AI
+业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内智能体使用。13 个工具（11 个申购工具 + 资源查找 / 读取）按 AI
 任务而不是网页接口设计：
 
 - 工作台与查询：`purchase_get_workbench`（上下文、待办数量与示例）、`purchase_search_plans`（按
@@ -36,9 +36,9 @@ MCP 工具不再转发网页接口，而是来自 `internal/service/agent` 的�
 
 MCP 不接受 SQL、数据库表名或任意 URL，也不再提供 `find_api_operations` / `describe_api_operation` /
 `call_api_operation`。只读用户不能借助 MCP 执行写操作；MCP 地址本身包含永久令牌，应视为密码保存并仅通过
-HTTPS 使用。工具能力页面（业务侧栏「智能体」→「工具能力」）可查看全部工具并由系统管理员启停。
+HTTPS 使用。能力页面（业务侧栏「智能体」→「能力」）可查看工具、资源与提示词模板，并由系统管理员启停和维护。
 
-站内「内置智能体」→「申购助手」使用同一套工具流式对话，会话与消息持久化在 `agent_conversation` /
+站内「智能体」页使用唯一代码内置设定（申购助手）与同一套工具流式对话，会话与消息持久化在 `agent_conversation` /
 `agent_message`。模型接口只通过环境变量配置（OpenAI 兼容 `/chat/completions`，需支持 tools 与流式输出）：
 
 ```text
@@ -48,7 +48,7 @@ APP_AGENT_LLM_API_KEY=...
 APP_AGENT_LLM_MODEL=deepseek-chat
 ```
 
-未启用模型时「内置智能体」不可用并提示未配置，工具能力与 MCP 仍可正常使用。
+未启用模型时站内智能体不可用并提示未配置，能力管理与 MCP 仍可正常使用。
 
 ## 图片一致性与悬空文件
 

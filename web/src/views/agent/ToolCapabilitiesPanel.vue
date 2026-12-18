@@ -36,7 +36,7 @@ async function loadTools(): Promise<void> {
     version.value = data.version
   } catch (error) {
     tools.value = []
-    loadError.value = errorMessage(error, '工具能力加载失败')
+    loadError.value = errorMessage(error, '工具加载失败')
   } finally {
     loading.value = false
   }
@@ -100,9 +100,9 @@ onMounted(loadTools)
 </script>
 
 <template>
-  <div class="page tool-capabilities-page">
+  <div class="capability-panel">
     <n-alert v-if="!loading && !loadError && !isAdmin" type="info" :bordered="false">
-      仅系统管理员可启用或停用工具能力，当前账号为只读查看。
+      仅系统管理员可启用或停用工具，当前账号为只读查看。
     </n-alert>
 
     <n-card class="filter-card" :bordered="false">
@@ -122,14 +122,14 @@ onMounted(loadTools)
       </div>
     </n-card>
 
-    <div class="tool-capabilities-body">
-      <LoadingMask :show="loading" text="加载工具能力…" />
+    <div class="capability-body">
+      <LoadingMask :show="loading" text="加载工具…" />
 
-      <n-card v-if="loadError && !loading" class="tool-unavailable-card">
-        <n-empty description="工具能力暂不可用">
+      <n-card v-if="loadError && !loading" class="capability-unavailable-card">
+        <n-empty description="工具暂不可用">
           <template #extra>
-            <div class="tool-unavailable-extra">
-              <p class="tool-unavailable-reason">{{ loadError }}</p>
+            <div class="capability-unavailable-extra">
+              <p class="capability-unavailable-reason">{{ loadError }}</p>
               <n-button type="primary" @click="loadTools">重试</n-button>
             </div>
           </template>
@@ -137,25 +137,25 @@ onMounted(loadTools)
       </n-card>
 
       <template v-else-if="!loading">
-        <n-card v-if="groups.length === 0" class="tool-empty-card">
-          <n-empty :description="keyword.trim() ? '没有匹配的工具' : '暂无工具能力'" />
+        <n-card v-if="groups.length === 0" class="capability-empty-card">
+          <n-empty :description="keyword.trim() ? '没有匹配的工具' : '暂无工具'" />
         </n-card>
 
         <n-card
           v-for="group in groups"
           :key="group.key"
-          class="tool-group-card"
+          class="capability-group-card"
           :title="`${group.module}（${group.tools.length}）`"
         >
-          <div class="tool-list">
-            <article v-for="tool in group.tools" :key="tool.name" class="tool-item">
-              <div class="tool-item-head">
-                <div class="tool-item-title">
-                  <span class="tool-title">{{ tool.title }}</span>
-                  <code class="tool-name">{{ tool.name }}</code>
+          <div class="capability-list">
+            <article v-for="tool in group.tools" :key="tool.name" class="capability-item">
+              <div class="capability-item-head">
+                <div class="capability-item-title">
+                  <span class="capability-title">{{ tool.title }}</span>
+                  <code class="capability-name">{{ tool.name }}</code>
                 </div>
-                <div v-if="isAdmin" class="tool-switch">
-                  <span class="tool-switch-label">启用</span>
+                <div v-if="isAdmin" class="capability-switch">
+                  <span class="capability-switch-label">启用</span>
                   <n-switch
                     :value="tool.enabled"
                     :loading="updatingName === tool.name"
@@ -166,9 +166,9 @@ onMounted(loadTools)
                 </div>
               </div>
 
-              <p class="tool-description">{{ tool.description }}</p>
+              <p class="capability-description">{{ tool.description }}</p>
 
-              <div class="tool-tags">
+              <div class="capability-tags">
                 <n-tag size="small" :bordered="false" :type="tool.read_only ? 'info' : 'warning'">
                   {{ tool.read_only ? '只读' : '可写' }}
                 </n-tag>
@@ -195,125 +195,11 @@ onMounted(loadTools)
 </template>
 
 <style scoped>
-.tool-capabilities-page {
-  max-width: 1120px;
-  width: 100%;
-}
-
 .tool-search-field {
   max-width: 420px;
 }
 
-.tool-capabilities-body {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--page-gap);
-  min-height: 220px;
-}
-
-.tool-group-card :deep(.n-card-header__main) {
-  font-size: 15px;
-}
-
-.tool-list {
-  display: flex;
-  flex-direction: column;
-}
-
-.tool-item {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.tool-item:first-child {
-  padding-top: 2px;
-}
-
-.tool-item:last-child {
-  padding-bottom: 2px;
-  border-bottom: none;
-}
-
-.tool-item-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.tool-item-title {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-  min-width: 0;
-}
-
-.tool-title {
-  color: var(--color-text-strong);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.tool-name {
-  padding: 1px 6px;
-  border-radius: 5px;
-  background: var(--color-panel);
-  color: var(--color-text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-}
-
-.tool-switch {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
-}
-
-.tool-switch-label {
-  color: var(--color-text-muted);
-  font-size: 12px;
-}
-
-.tool-description {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 13px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-
-.tool-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.tool-unavailable-extra {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.tool-unavailable-reason {
-  max-width: 520px;
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  text-align: center;
-}
-
 @media (max-width: 768px) {
-  .tool-item-head {
-    align-items: flex-start;
-  }
-
   .tool-search-field {
     max-width: none;
   }

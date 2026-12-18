@@ -26,7 +26,7 @@ var errAgentNotConfigured = apperr.New("AGENT_NOT_CONFIGURED", "内置智能体�
 // PreparedTurn 是一轮已校验、已写入用户消息的对话上下文。
 type PreparedTurn struct {
 	Conversation *model.AgentConversation
-	Agent        *BuiltinAgent
+	Agent        *AgentDefinition
 	Caller       Caller
 	Replay       *model.AgentMessage
 	turnID       string
@@ -45,24 +45,12 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	if err != nil {
 		return nil, err
 	}
-	def := BuiltinAgentByID(conv.AgentID)
-	if def == nil {
-		return nil, apperr.NotFound("内置智能体")
-	}
-	if !AgentAllowed(caller, def) {
-		return nil, apperr.New("PERMISSION_DENIED", "没有使用该智能体的权限").WithStatus(403)
-	}
+	def := AgentProfile()
 	visible, _, err := VisibleTools(s, caller)
 	if err != nil {
 		return nil, err
 	}
-	allowedNames := def.AgentToolSet()
-	tools := make([]*Tool, 0, len(visible))
-	for _, t := range visible {
-		if allowedNames[t.Name] {
-			tools = append(tools, t)
-		}
-	}
+	tools := visible
 	if len(tools) == 0 {
 		return nil, apperr.New("PERMISSION_DENIED", "当前账号没有可用的智能体工具（无权限或工具已被停用）").WithStatus(403)
 	}
@@ -116,7 +104,7 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	return &PreparedTurn{Conversation: conv, Agent: def, Caller: caller, turnID: turnID, messages: messages, tools: tools}, nil
 }
 
-func buildSystemPrompt(def *BuiltinAgent, caller Caller, projectName string, tools []*Tool, now string) string {
+func buildSystemPrompt(def *AgentDefinition, caller Caller, projectName string, tools []*Tool, now string) string {
 	var b strings.Builder
 	b.WriteString(def.SystemPrompt)
 	b.WriteString("\n\n当前上下文：\n")

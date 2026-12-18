@@ -14,7 +14,7 @@
 | `/api/v1/users/*`、`/projects/*`、`/organizations/*`、`/memos/*` | 用户、申购项目、组织架构、备忘录 |
 | `/api/v1/system/*` | 系统设置（`/settings/advanced`）、权限目录（`/permissions`）、版本（`/version`）、三方账号、推送渠道与事件目录 |
 | `/api/v1/files/*` | 图片上传 / 读取 / 查重 / 附件池管理（`/files/images...`） |
-| `/api/v1/agent/*` | 工具能力（`/tools`）、内置智能体（`/builtin-agents`）、会话与流式消息（`/conversations...`） |
+| `/api/v1/agent/*` | 唯一设定（`/profile`）、工具（`/tools`）、资源（`/resources...`）、提示词模板（`/prompt-templates...`）、会话与流式消息（`/conversations...`） |
 | `/api/v1/warehouse/*` | 二级库物资（`/materials...`）、库存余额/流水（`/inventory/balances`、`/inventory/operations...`）、华星总库存（`/huaxing-inventory...`）、二级库 Lite（`/lite-inventory...`） |
 | `/api/v1/procurement/*` | 申购计划（`/plans`）、周期性计划（`/plan-templates`）、申购记录（`/records`）、同步（`/record-sync`）、物料编码（`/material-codes`）、分享链接（`/shares`）、导出任务（`/export-jobs`） |
 | `/api/v1/hazards/*` | 隐患台账（`/hazards` 本身即列表/新建）、筛选项/统计、责任单位（`/hazards/units`）、隐患类型（`/hazards/types`） |

@@ -82,8 +82,11 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(options)).toEqual(['dashboard', 'memos', 'agents-group'])
   })
 
-  it('智能体分组包含工具能力与内置智能体两个子项', () => {
-    expect(childKeys(buildMainMenu(context()), 'agents-group')).toEqual(['agent-tools', 'agents'])
+  it('智能体分组包含能力与智能体两个子项', () => {
+    expect(childKeys(buildMainMenu(context()), 'agents-group')).toEqual([
+      'agent-capabilities',
+      'agents',
+    ])
   })
 
   it('系统管理不再出现在业务侧栏，即使拥有 system:admin 权限', () => {

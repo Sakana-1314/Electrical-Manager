@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
   AgentConversationRead,
   AgentMessageRead,
-  AgentRead,
+  AgentProfileRead,
+  AgentPromptTemplateRead,
   AgentToolTraceEntry,
 } from '@/api/generated'
 import { agentApi, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
@@ -40,9 +41,14 @@ const MarkdownContent = (props: { content: string }) =>
 
 const loading = ref(true)
 const loadError = ref('')
-const agents = ref<AgentRead[]>([])
+const profile = ref<AgentProfileRead | null>(null)
+const legacyAgentId = ref<string | undefined>(undefined)
 const llmConfigured = ref(true)
-const selectedAgentId = ref<string | null>(null)
+const templates = ref<AgentPromptTemplateRead[]>([])
+const templateModalOpen = ref(false)
+const selectedTemplate = ref<AgentPromptTemplateRead | null>(null)
+const templateValues = reactive<Record<string, string>>({})
+const applyingTemplate = ref(false)
 const conversations = ref<AgentConversationRead[]>([])
 const conversationsLoading = ref(false)
 const conversationsError = ref('')
@@ -57,12 +63,12 @@ let abortController: AbortController | null = null
 let conversationLoadToken = 0
 let scrollScheduled = false
 
-const selectedAgent = computed(
-  () => agents.value.find((agent) => agent.id === selectedAgentId.value) ?? null,
-)
 const projectName = computed(() => project.currentProject?.name || '未选择项目')
+const visibleTemplates = computed(() =>
+  templates.value.filter((item) => item.enabled && item.allowed && item.content),
+)
 const canSend = computed(
-  () => Boolean(selectedAgent.value?.available) && llmConfigured.value && !streaming.value,
+  () => Boolean(profile.value?.available) && llmConfigured.value && !streaming.value,
 )
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -158,27 +164,16 @@ function formatDuration(ms?: number): string {
 }
 
 async function loadConversations(): Promise<void> {
-  const agentId = selectedAgentId.value
-  if (!agentId) {
-    conversations.value = []
-    return
-  }
   conversationsLoading.value = true
   conversationsError.value = ''
   try {
-    const page = await agentApi.listConversations({
-      agent_id: agentId,
-      page: 1,
-      page_size: 100,
-    })
-    if (selectedAgentId.value !== agentId) return
+    const page = await agentApi.listConversations({ page: 1, page_size: 100 })
     conversations.value = page.items
   } catch (error) {
-    if (selectedAgentId.value !== agentId) return
     conversations.value = []
     conversationsError.value = errorMessage(error, '加载会话列表失败')
   } finally {
-    if (selectedAgentId.value === agentId) conversationsLoading.value = false
+    conversationsLoading.value = false
   }
 }
 
@@ -188,7 +183,6 @@ async function loadConversationDetail(id: number): Promise<boolean> {
   try {
     const detail = await agentApi.getConversation(id)
     if (token !== conversationLoadToken) return false
-    selectedAgentId.value = detail.agent_id
     activeConversationId.value = detail.id
     messages.value = (detail.messages ?? []).map(toUiMessage)
     scheduleScroll()
@@ -201,16 +195,6 @@ async function loadConversationDetail(id: number): Promise<boolean> {
   } finally {
     if (token === conversationLoadToken) detailLoading.value = false
   }
-}
-
-async function selectAgent(agentId: string): Promise<void> {
-  if (streaming.value) return
-  if (agentId === selectedAgentId.value) return
-  selectedAgentId.value = agentId
-  activeConversationId.value = null
-  messages.value = []
-  await syncConversationQuery(null)
-  await loadConversations()
 }
 
 async function openConversation(id: number): Promise<void> {
@@ -278,23 +262,26 @@ async function loadInitial(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const data = await agentApi.listAgents()
-    agents.value = data.items
-    llmConfigured.value = data.llm_configured
+    const result = await agentApi.getProfile()
+    profile.value = result.profile
+    legacyAgentId.value = result.legacyAgentId
+    llmConfigured.value = result.profile.llm_configured
   } catch (error) {
-    agents.value = []
-    loadError.value = errorMessage(error, '内置智能体加载失败')
+    profile.value = null
+    loadError.value = errorMessage(error, '智能体加载失败')
     loading.value = false
     return
+  }
+  try {
+    const data = await agentApi.listPromptTemplates()
+    templates.value = data.items
+  } catch {
+    templates.value = []
   }
   loading.value = false
   const queryConversation = readConversationQuery()
   if (queryConversation != null) await openConversation(queryConversation)
-  if (!selectedAgentId.value && agents.value.length > 0) {
-    const preferred =
-      agents.value.find((agent) => agent.id === 'purchase-assistant') ?? agents.value[0]
-    await selectAgent(preferred.id)
-  }
+  await loadConversations()
 }
 
 function stopStreaming(): void {
@@ -309,9 +296,8 @@ function onInputKeydown(event: KeyboardEvent): void {
 }
 
 async function sendMessage(preset?: string): Promise<void> {
-  const agent = selectedAgent.value
-  if (!agent || streaming.value) return
-  if (!llmConfigured.value || !agent.available) return
+  if (!profile.value || streaming.value) return
+  if (!llmConfigured.value || !profile.value.available) return
   const content = (preset ?? input.value).trim()
   if (!content) return
   const projectId = currentProjectId()
@@ -361,7 +347,7 @@ async function sendMessage(preset?: string): Promise<void> {
   try {
     try {
       if (conversationId == null) {
-        const created = await agentApi.createConversation({ agent_id: agent.id })
+        const created = await agentApi.createConversation(legacyAgentId.value)
         conversationId = created.id
         activeConversationId.value = created.id
         conversations.value = [
@@ -439,6 +425,41 @@ async function sendMessage(preset?: string): Promise<void> {
   }
 }
 
+function chooseTemplate(item: AgentPromptTemplateRead): void {
+  if (streaming.value || !canSend.value) return
+  if (!item.arguments?.length) {
+    input.value = item.content
+    return
+  }
+  selectedTemplate.value = item
+  for (const key of Object.keys(templateValues)) delete templateValues[key]
+  for (const arg of item.arguments) templateValues[arg.name] = ''
+  templateModalOpen.value = true
+}
+
+async function applyTemplate(): Promise<void> {
+  const item = selectedTemplate.value
+  if (!item || applyingTemplate.value) return
+  const missing = item.arguments.find(
+    (arg) => arg.required && !(templateValues[arg.name] ?? '').trim(),
+  )
+  if (missing) {
+    message.warning(`请填写参数：${missing.name}`)
+    return
+  }
+  applyingTemplate.value = true
+  try {
+    const result = await agentApi.renderPromptTemplate(item.name, { ...templateValues })
+    input.value = result.content
+    templateModalOpen.value = false
+    selectedTemplate.value = null
+  } catch (error) {
+    message.error(errorMessage(error, '生成提示词失败'))
+  } finally {
+    applyingTemplate.value = false
+  }
+}
+
 onMounted(() => {
   void loadInitial()
 })
@@ -451,7 +472,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="page agent-page">
     <n-card v-if="loadError && !loading" class="agent-unavailable-card">
-      <n-empty description="内置智能体暂不可用">
+      <n-empty description="智能体暂不可用">
         <template #extra>
           <div class="agent-unavailable-extra">
             <p class="agent-unavailable-reason">{{ loadError }}</p>
@@ -464,38 +485,7 @@ onBeforeUnmount(() => {
     <n-card v-else class="agent-card" :content-style="{ padding: '0' }">
       <LoadingMask :show="loading" text="加载智能体…" />
       <div class="agent-shell">
-        <aside class="agent-aside" aria-label="智能体与对话列表">
-          <div class="agent-aside-section">
-            <div class="agent-aside-title">内置智能体</div>
-            <div class="agent-list" role="list">
-              <button
-                v-for="agent in agents"
-                :key="agent.id"
-                type="button"
-                class="agent-option"
-                :class="{ 'is-active': agent.id === selectedAgentId }"
-                :disabled="streaming"
-                :title="agent.description"
-                @click="selectAgent(agent.id)"
-              >
-                <span class="agent-option-main">
-                  <span class="agent-option-name">{{ agent.name }}</span>
-                  <span class="agent-option-meta">{{ agent.tool_count }} 个工具</span>
-                </span>
-                <span
-                  v-if="!agent.available"
-                  class="agent-option-status"
-                  :title="agent.unavailable_reason || '当前不可用'"
-                >
-                  不可用
-                </span>
-              </button>
-              <p v-if="!loading && agents.length === 0" class="agent-aside-empty">暂无内置智能体</p>
-            </div>
-          </div>
-
-          <div class="agent-aside-divider" />
-
+        <aside class="agent-aside" aria-label="对话列表">
           <div class="agent-aside-section agent-history-section">
             <div class="agent-aside-head">
               <span class="agent-aside-title">对话记录</span>
@@ -503,7 +493,7 @@ onBeforeUnmount(() => {
                 size="small"
                 type="primary"
                 secondary
-                :disabled="streaming || !selectedAgent"
+                :disabled="streaming || !profile"
                 @click="startNewChat"
               >
                 新建对话
@@ -563,29 +553,29 @@ onBeforeUnmount(() => {
           <div class="agent-chat-head">
             <div class="agent-chat-identity">
               <div class="agent-chat-title-row">
-                <span class="agent-chat-name">{{ selectedAgent?.name || '内置智能体' }}</span>
+                <span class="agent-chat-name">{{ profile?.name || '智能体' }}</span>
                 <n-tag size="small" :bordered="false" type="info">
                   当前项目：{{ projectName }}
                 </n-tag>
-                <n-tag v-if="selectedAgent" size="small" :bordered="false">
-                  可用工具 {{ selectedAgent.tool_count }}
+                <n-tag v-if="profile" size="small" :bordered="false">
+                  可用工具 {{ profile.tool_count }}
                 </n-tag>
               </div>
-              <p v-if="selectedAgent" class="agent-chat-desc">{{ selectedAgent.description }}</p>
+              <p v-if="profile" class="agent-chat-desc">{{ profile.description }}</p>
             </div>
           </div>
 
           <div v-if="!llmConfigured" class="agent-banner">
             <n-alert type="warning" :bordered="false">
-              服务端尚未配置模型接口，请联系管理员设置 APP_AGENT_LLM_* 环境变量后再使用内置智能体。
+              服务端尚未配置模型接口，请联系管理员设置 APP_AGENT_LLM_* 环境变量后再使用智能体。
             </n-alert>
           </div>
           <div
-            v-if="selectedAgent && !selectedAgent.available && selectedAgent.unavailable_reason"
+            v-if="profile && !profile.available && profile.unavailable_reason"
             class="agent-banner"
           >
             <n-alert type="warning" :bordered="false">
-              {{ selectedAgent.unavailable_reason }}
+              {{ profile.unavailable_reason }}
             </n-alert>
           </div>
 
@@ -593,29 +583,13 @@ onBeforeUnmount(() => {
             <LoadingMask :show="detailLoading" text="加载对话…" />
             <div ref="messageListRef" class="agent-messages" role="log" aria-live="polite">
               <div v-if="messages.length === 0 && !detailLoading" class="agent-intro">
-                <template v-if="selectedAgent">
-                  <h3 class="agent-intro-title">{{ selectedAgent.name }}</h3>
-                  <p class="agent-intro-desc">{{ selectedAgent.description }}</p>
-                  <p v-if="!selectedAgent.available" class="agent-intro-unavailable">
-                    {{ selectedAgent.unavailable_reason || '当前账号暂不可用该智能体' }}
+                <template v-if="profile">
+                  <h3 class="agent-intro-title">{{ profile.name }}</h3>
+                  <p class="agent-intro-desc">{{ profile.description }}</p>
+                  <p v-if="!profile.available" class="agent-intro-unavailable">
+                    {{ profile.unavailable_reason || '当前账号暂不可用该智能体' }}
                   </p>
-                  <div v-if="selectedAgent.suggested_prompts?.length" class="agent-prompts">
-                    <span class="agent-prompts-label">试试这样问</span>
-                    <div class="agent-prompts-list">
-                      <button
-                        v-for="prompt in selectedAgent.suggested_prompts"
-                        :key="prompt"
-                        type="button"
-                        class="agent-prompt"
-                        :disabled="!canSend"
-                        @click="sendMessage(prompt)"
-                      >
-                        {{ prompt }}
-                      </button>
-                    </div>
-                  </div>
                 </template>
-                <n-empty v-else-if="!loading" description="暂无可用智能体" />
               </div>
 
               <template v-else>
@@ -626,7 +600,7 @@ onBeforeUnmount(() => {
                   :class="`agent-message--${item.role}`"
                 >
                   <div class="agent-message-role">
-                    {{ item.role === 'user' ? '我' : selectedAgent?.name || '助手' }}
+                    {{ item.role === 'user' ? '我' : profile?.name || '助手' }}
                   </div>
                   <div class="agent-message-bubble">
                     <div
@@ -701,6 +675,23 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
+          <div v-if="visibleTemplates.length > 0" class="agent-template-bar">
+            <span class="agent-prompts-label">提示词模板</span>
+            <div class="agent-prompts-list">
+              <button
+                v-for="item in visibleTemplates"
+                :key="item.name"
+                type="button"
+                class="agent-prompt"
+                :disabled="!canSend"
+                :title="item.description"
+                @click="chooseTemplate(item)"
+              >
+                {{ item.title }}
+              </button>
+            </div>
+          </div>
+
           <div class="agent-composer">
             <n-input
               v-model:value="input"
@@ -716,12 +707,10 @@ onBeforeUnmount(() => {
               <span class="agent-composer-hint">
                 <template v-if="streaming">正在生成回复…</template>
                 <template v-else-if="!llmConfigured">模型接口尚未配置</template>
-                <template v-else-if="selectedAgent && !selectedAgent.available">
-                  {{ selectedAgent.unavailable_reason || '当前不可用' }}
+                <template v-else-if="profile && !profile.available">
+                  {{ profile.unavailable_reason || '当前不可用' }}
                 </template>
-                <template v-else-if="selectedAgent && activeConversationId">
-                  正在查看历史对话
-                </template>
+                <template v-else-if="profile && activeConversationId"> 正在查看历史对话 </template>
                 <template v-else>新对话</template>
               </span>
               <n-button v-if="streaming" type="error" secondary @click="stopStreaming">
@@ -740,6 +729,33 @@ onBeforeUnmount(() => {
         </section>
       </div>
     </n-card>
+
+    <n-modal
+      v-model:show="templateModalOpen"
+      preset="card"
+      :title="selectedTemplate?.title || '填写提示词参数'"
+      class="agent-template-modal"
+      :style="{ width: 'min(520px, calc(100vw - 32px))' }"
+      :bordered="false"
+    >
+      <n-form label-placement="top" :show-feedback="false">
+        <n-form-item
+          v-for="arg in selectedTemplate?.arguments || []"
+          :key="arg.name"
+          :label="`${arg.name}${arg.required ? '（必填）' : ''}${arg.description ? `：${arg.description}` : ''}`"
+        >
+          <n-input v-model:value="templateValues[arg.name]" />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <div class="agent-template-modal-footer">
+          <n-button @click="templateModalOpen = false">取消</n-button>
+          <n-button type="primary" :loading="applyingTemplate" @click="applyTemplate">
+            填入输入框
+          </n-button>
+        </div>
+      </template>
+    </n-modal>
   </div>
 </template>
 
@@ -1414,6 +1430,31 @@ onBeforeUnmount(() => {
   color: var(--color-danger);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.agent-template-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+
+.agent-template-bar .agent-prompts-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.agent-template-modal {
+  width: min(520px, calc(100vw - 32px));
+}
+
+.agent-template-modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .agent-composer {

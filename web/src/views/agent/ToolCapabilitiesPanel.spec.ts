@@ -6,7 +6,7 @@ import { defineComponent, h } from 'vue'
 import type { AgentToolListRead, AgentToolRead, User } from '@/api/generated'
 import { agentApi } from '@/api/agent'
 import { useAuthStore } from '@/stores/auth'
-import ToolCapabilitiesView from './ToolCapabilitiesView.vue'
+import ToolCapabilitiesPanel from './ToolCapabilitiesPanel.vue'
 
 vi.mock('@/api/agent', () => ({
   agentApi: {
@@ -41,7 +41,7 @@ const listPayload = (items: AgentToolRead[] = [tool()], version = 1): AgentToolL
 })
 
 const Host = defineComponent({
-  render: () => h(NMessageProvider, null, { default: () => h(ToolCapabilitiesView) }),
+  render: () => h(NMessageProvider, null, { default: () => h(ToolCapabilitiesPanel) }),
 })
 
 let wrapper: VueWrapper | null = null
@@ -95,7 +95,7 @@ afterEach(() => {
   document.body.innerHTML = ''
 })
 
-describe('ToolCapabilitiesView', () => {
+describe('ToolCapabilitiesPanel', () => {
   it('系统管理员切换启停：提交当前版本并在成功后更新版本', async () => {
     api.updateTool.mockResolvedValue({
       name: 'purchase_search_plans',
@@ -145,7 +145,7 @@ describe('ToolCapabilitiesView', () => {
   it('非系统管理员看不到开关，看到只读提示与无权限标记', async () => {
     const view = await mountView(['purchase:read'], listPayload([tool({ allowed: false })]))
     expect(view.findAllComponents(NSwitch)).toHaveLength(0)
-    expect(view.text()).toContain('仅系统管理员可启用或停用工具能力')
+    expect(view.text()).toContain('仅系统管理员可启用或停用工具')
     expect(view.text()).toContain('当前账号无权限')
     expect(view.text()).toContain('只读')
     expect(view.text()).toContain('已启用')
@@ -158,7 +158,7 @@ describe('ToolCapabilitiesView', () => {
   it('旧后端或接口失败时展示不可用空态并可重试', async () => {
     api.listTools.mockRejectedValueOnce(new Error('当前后端暂不支持该功能（HTTP 404）'))
     const view = await mountView(['system:admin'])
-    expect(view.text()).toContain('工具能力暂不可用')
+    expect(view.text()).toContain('工具暂不可用')
     expect(view.text()).toContain('当前后端暂不支持该功能（HTTP 404）')
 
     api.listTools.mockResolvedValueOnce(
@@ -169,7 +169,7 @@ describe('ToolCapabilitiesView', () => {
     await retry!.trigger('click')
     await flushPromises()
     expect(view.text()).toContain('查询申购记录')
-    expect(view.text()).not.toContain('工具能力暂不可用')
+    expect(view.text()).not.toContain('工具暂不可用')
   })
 
   it('按模块分组并支持关键字筛选', async () => {
