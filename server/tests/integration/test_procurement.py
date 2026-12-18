@@ -1338,6 +1338,101 @@ async def test_multiple_plans_can_move_to_one_purchase_record_batch(client: Asyn
 
 
 @pytest.mark.asyncio
+async def test_delete_purchase_record_keeps_sibling_and_removes_empty_request(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(client, headers, "待删除记录一", code="DQ-DELETE-1")
+    second = await create_purchase_plan(client, headers, "待删除记录二", code="DQ-DELETE-2")
+    moved = await client.post(
+        "/api/v1/procurement/plans/batch-move-to-record",
+        headers=headers,
+        json={
+            "material_ids": [first["id"], second["id"]],
+            "purchase_order_no": "SG-DELETE-001",
+            "purchase_date": "2026-07-18",
+            "status": "已申购",
+        },
+    )
+    assert moved.status_code == 200, moved.text
+    records = moved.json()
+
+    deleted = await client.delete(
+        f"/api/v1/procurement/records/{records[0]['line_id']}",
+        headers={**headers, "If-Match": str(records[0]["version"])},
+    )
+    assert deleted.status_code == 204, deleted.text
+    assert (
+        await client.get(f"/api/v1/procurement/records/{records[0]['line_id']}", headers=headers)
+    ).status_code == 400
+
+    remaining = await client.get(
+        f"/api/v1/procurement/records/{records[1]['line_id']}", headers=headers
+    )
+    assert remaining.status_code == 200, remaining.text
+    assert remaining.json()["version"] == records[1]["version"] + 1
+    async with project_session() as session:
+        assert await session.get(PurchaseRequest, int(records[1]["purchase_request_id"])) is not None
+
+    # 删除最后一行时连同申购单头一起删除，不会恢复为申购计划
+    deleted_last = await client.delete(
+        f"/api/v1/procurement/records/{records[1]['line_id']}",
+        headers={**headers, "If-Match": str(remaining.json()["version"])},
+    )
+    assert deleted_last.status_code == 204, deleted_last.text
+    async with project_session() as session:
+        assert await session.get(PurchaseRequest, int(records[1]["purchase_request_id"])) is None
+        assert await session.get(PurchaseRequestLine, int(records[1]["line_id"])) is None
+        assert await session.get(PurchaseMaterial, int(second["id"])) is None
+
+
+@pytest.mark.asyncio
+async def test_delete_purchase_record_clears_image_link_only(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    admin_headers = await auth_headers(client, "admin")
+    file_id = await upload_png(client, headers, "delete.png", "purple")
+    plan = await create_purchase_plan(
+        client, headers, "带图片待删除记录", code="DQ-DELETE-IMG", image_ids=[file_id]
+    )
+    record = await move_to_record(client, headers, int(plan["id"]))
+    assert [image["id"] for image in record["images"]] == [file_id]
+
+    deleted = await client.delete(
+        f"/api/v1/procurement/records/{record['line_id']}",
+        headers={**headers, "If-Match": str(record["version"])},
+    )
+    assert deleted.status_code == 204, deleted.text
+    # 只解除业务关联，附件池中的文件本体仍在，引用计数归零
+    assert await attachment_reference_count(client, admin_headers, file_id) == 0
+
+
+@pytest.mark.asyncio
+async def test_delete_purchase_record_rejects_stale_version_and_readonly(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    readonly = await auth_headers(client, "readonly")
+    plan = await create_purchase_plan(client, headers, "删除权限记录", code="DQ-DELETE-AUTH")
+    record = await move_to_record(client, headers, int(plan["id"]))
+
+    stale = await client.delete(
+        f"/api/v1/procurement/records/{record['line_id']}",
+        headers={**headers, "If-Match": str(int(record["version"]) + 1)},
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"
+
+    forbidden = await client.delete(
+        f"/api/v1/procurement/records/{record['line_id']}", headers=readonly
+    )
+    assert forbidden.status_code == 403, forbidden.text
+
+    missing = await client.delete(
+        "/api/v1/procurement/records/99999999", headers=headers
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "NOT_FOUND"
+
+
+@pytest.mark.asyncio
 async def test_contract_sign_date_is_line_level_and_batch_editable(client: AsyncClient) -> None:
     """合同签订日期是物资级字段：逐条可不同，整单共享字段不受影响。"""
     headers = await auth_headers(client, "purchase")

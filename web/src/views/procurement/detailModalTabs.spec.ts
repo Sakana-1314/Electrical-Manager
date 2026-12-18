@@ -6,7 +6,7 @@
  * 任何提示，会误以为「保存没反应」。因此保存前要先定位缺必填项的 tab、自动切过去再提示。
  *
  * 这里按用户路径跑一遍：打开详情弹窗 → 切到后面的 tab → 清空必填项后点保存 →
- * 断言弹窗自动切回「物资信息」并给出提示。纯行为断言，不依赖具体模板结构。
+ * 断言弹窗自动切回「物资申购」并给出提示。纯行为断言，不依赖具体模板结构。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import * as naiveUi from 'naive-ui'
@@ -39,6 +39,7 @@ vi.mock('@/api/procurement', () => ({
     updateRecord: vi.fn(),
     batchUpdateRecords: vi.fn(),
     restoreRecordToPlan: vi.fn(),
+    deleteRecord: vi.fn(),
   },
 }))
 
@@ -260,15 +261,15 @@ afterEach(() => {
 })
 
 describe('申购计划详情弹窗的字段分组', () => {
-  it('按 物资信息 / 申购信息 / 备注与附件 分 3 个 tab', async () => {
+  it('按 物资申购 / 更多信息 / 备注与附件 分 3 个 tab', async () => {
     api.materials.mockResolvedValue({ items: [plan()], page: 1, page_size: 20, total: 1 } as never)
     api.materialFilterOptions.mockResolvedValue(PLAN_FILTER_OPTIONS as never)
     api.material.mockResolvedValue(plan() as never)
     api.materialCodeExists.mockResolvedValue({ exists: true } as never)
     await mountList(PurchaseMaterialsView, '/procurement/materials?detail=1')
 
-    expect(tabLabels()).toEqual(['物资信息', '申购信息', '备注与附件'])
-    expect(activeTabLabel()).toBe('物资信息')
+    expect(tabLabels()).toEqual(['物资申购', '更多信息', '备注与附件'])
+    expect(activeTabLabel()).toBe('物资申购')
   })
 
   it('未激活 tab 保持挂载并标记占位，切换后占位类跟着交换', async () => {
@@ -289,33 +290,32 @@ describe('申购计划详情弹窗的字段分组', () => {
     expect(panes()).toHaveLength(3)
     expect(inactive()).toBe(2)
 
-    await clickTab('申购信息')
+    await clickTab('更多信息')
     expect(panes()).toHaveLength(3)
     expect(inactive()).toBe(2)
     expect(panes()[1].classList.contains('equal-height-tabs__pane--inactive')).toBe(false)
     expect(panes()[0].classList.contains('equal-height-tabs__pane--inactive')).toBe(true)
   })
 
-  it('物资信息字段顺序：类别排在最后，用途与子项号相邻同排', async () => {
+  it('物资申购字段顺序符合约定', async () => {
     api.materials.mockResolvedValue({ items: [plan()], page: 1, page_size: 20, total: 1 } as never)
     api.materialFilterOptions.mockResolvedValue(PLAN_FILTER_OPTIONS as never)
     api.material.mockResolvedValue(plan() as never)
     api.materialCodeExists.mockResolvedValue({ exists: true } as never)
     await mountList(PurchaseMaterialsView, '/procurement/materials?detail=1')
 
-    const labels = activePaneFieldLabels()
-    expect(labels).toEqual([
+    expect(activePaneFieldLabels()).toEqual([
       '物料编码',
+      '计划数量 / 计量单位',
       '名称',
       '型号规格',
-      '计划数量 / 计量单位',
-      '用途',
       '子项号',
-      '类别',
+      '用途',
+      '提报员工',
+      '实际需求人',
     ])
-    // 两列网格里相邻即同排：用途、子项号必须挨着，且类别在最后一位
-    expect(labels.indexOf('子项号')).toBe(labels.indexOf('用途') + 1)
-    expect(labels[labels.length - 1]).toBe('类别')
+    await clickTab('更多信息')
+    expect(activePaneFieldLabels()).toEqual(['需求日期', '紧急程度', '状态', '类别', '需求部门'])
   })
 
   it('弹窗里不渲染多余的尖括号文本', async () => {
@@ -341,7 +341,7 @@ describe('申购计划详情弹窗的字段分组', () => {
     expect(surface).not.toBeNull()
   })
 
-  it('缺必填项时自动切回「物资信息」并提示，不调保存接口', async () => {
+  it('缺必填项时自动切回「物资申购」并提示，不调保存接口', async () => {
     const incomplete = plan({ name: '' })
     api.materials.mockResolvedValue({
       items: [incomplete],
@@ -359,14 +359,14 @@ describe('申购计划详情弹窗的字段分组', () => {
 
     await clickButton('保存')
 
-    expect(activeTabLabel()).toBe('物资信息')
-    expect(document.body.textContent).toContain('请完整填写物资信息')
+    expect(activeTabLabel()).toBe('物资申购')
+    expect(document.body.textContent).toContain('请完整填写物资申购')
     expect(api.updateMaterial).not.toHaveBeenCalled()
   })
 })
 
 describe('申购记录详情弹窗的字段分组', () => {
-  it('按 物资信息 / 申购信息 / 采购进度 / 备注与附件 分 4 个 tab', async () => {
+  it('按 物资申购 / 更多信息 / 采购进度 / 备注与附件 分 4 个 tab', async () => {
     api.records.mockResolvedValue({
       items: [record()],
       page: 1,
@@ -377,11 +377,50 @@ describe('申购记录详情弹窗的字段分组', () => {
     api.record.mockResolvedValue(record() as never)
     await mountList(PurchaseRequestsView, '/procurement/records?detail=7')
 
-    expect(tabLabels()).toEqual(['物资信息', '申购信息', '采购进度', '备注与附件'])
-    expect(activeTabLabel()).toBe('物资信息')
+    expect(tabLabels()).toEqual(['物资申购', '更多信息', '采购进度', '备注与附件'])
+    expect(activeTabLabel()).toBe('物资申购')
   })
 
-  it('缺必填项时自动切回「物资信息」并提示，不调保存接口', async () => {
+  it('前两个 tab 沿用申购计划排布，记录独有字段落在采购进度', async () => {
+    api.records.mockResolvedValue({
+      items: [record()],
+      page: 1,
+      page_size: 20,
+      total: 1,
+    } as never)
+    api.recordFilterOptions.mockResolvedValue(RECORD_FILTER_OPTIONS as never)
+    api.record.mockResolvedValue(record() as never)
+    await mountList(PurchaseRequestsView, '/procurement/records?detail=7')
+
+    expect(activePaneFieldLabels()).toEqual([
+      '物料编码',
+      '申购数量 / 计量单位',
+      '名称',
+      '型号规格',
+      '子项号',
+      '用途',
+      '提报员工',
+      '实际需求人',
+    ])
+    await clickTab('更多信息')
+    expect(activePaneFieldLabels()).toEqual(['类别', '需求日期', '状态', '需求部门'])
+    await clickTab('采购进度')
+    expect(activePaneFieldLabels()).toEqual([
+      '申购日期',
+      '申购单号',
+      '追溯号',
+      '业务员',
+      '合同号',
+      '合同签订日期',
+      '船号',
+      '集港日期',
+      '集港港口',
+      '发船日期',
+      '单价',
+    ])
+  })
+
+  it('缺必填项时自动切回「物资申购」并提示，不调保存接口', async () => {
     const incomplete = record({ material_name: '' })
     api.records.mockResolvedValue({
       items: [incomplete],
@@ -393,13 +432,55 @@ describe('申购记录详情弹窗的字段分组', () => {
     api.record.mockResolvedValue(incomplete as never)
     await mountList(PurchaseRequestsView, '/procurement/records?detail=7')
 
-    await clickTab('申购信息')
-    expect(activeTabLabel()).toBe('申购信息')
+    await clickTab('更多信息')
+    expect(activeTabLabel()).toBe('更多信息')
 
     await clickButton('保存')
 
-    expect(activeTabLabel()).toBe('物资信息')
-    expect(document.body.textContent).toContain('请完整填写物资信息')
+    expect(activeTabLabel()).toBe('物资申购')
+    expect(document.body.textContent).toContain('请完整填写物资申购')
     expect(api.updateRecord).not.toHaveBeenCalled()
+  })
+
+  it('采购进度缺少申购日期时自动切到「采购进度」', async () => {
+    const incomplete = record({ purchase_date: null })
+    api.records.mockResolvedValue({
+      items: [incomplete],
+      page: 1,
+      page_size: 20,
+      total: 1,
+    } as never)
+    api.recordFilterOptions.mockResolvedValue(RECORD_FILTER_OPTIONS as never)
+    api.record.mockResolvedValue(incomplete as never)
+    await mountList(PurchaseRequestsView, '/procurement/records?detail=7')
+
+    await clickButton('保存')
+
+    expect(activeTabLabel()).toBe('采购进度')
+    expect(document.body.textContent).toContain('请选择申购日期')
+    expect(api.updateRecord).not.toHaveBeenCalled()
+  })
+
+  it('详情弹窗提供删除按钮并携带版本号调用删除接口', async () => {
+    api.records.mockResolvedValue({
+      items: [record()],
+      page: 1,
+      page_size: 20,
+      total: 1,
+    } as never)
+    api.recordFilterOptions.mockResolvedValue(RECORD_FILTER_OPTIONS as never)
+    api.record.mockResolvedValue(record() as never)
+    await mountList(PurchaseRequestsView, '/procurement/records?detail=7')
+
+    await clickButton('删除')
+    const confirm = Array.from(document.body.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === '确认删除',
+    )
+    expect(confirm).toBeTruthy()
+    confirm!.click()
+    await flushPromises()
+    await flushPromises()
+
+    expect(api.deleteRecord).toHaveBeenCalledWith(7, 2, undefined)
   })
 })

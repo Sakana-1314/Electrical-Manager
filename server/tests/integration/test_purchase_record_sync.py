@@ -127,6 +127,47 @@ async def test_sync_only_fills_empty_and_allows_status_rollback(client) -> None:
     assert any(item["trace_no"] == "SYNC-002" for item in targets_all["items"])
 
 
+async def test_sync_purchase_responsible_overwrites_actual_person(client) -> None:
+    headers = await auth_headers(client, "purchase")
+    motor = await create_purchase_plan(
+        client,
+        headers,
+        "同步申购人电机",
+        code="SYNC-RESP",
+        actual_demand_person="原提报员工",
+        purchase_responsible="原实际需求人",
+    )
+    record = await _move_plan(client, headers, int(motor["id"]), "SYNC-RESP-1")
+    assert record["actual_demand_person"] == "原提报员工"
+    assert record["purchase_responsible"] == "原实际需求人"
+
+    targets = await _targets(client, headers, fields="purchase_responsible,status")
+    assert any(item["trace_no"] == "SYNC-RESP-1" for item in targets["items"])
+
+    result = await _apply_trace(
+        client,
+        headers,
+        "SYNC-RESP-1",
+        {"purchase_responsible": " 平台申购人 ", "status": "已申购"},
+    )
+    assert result == {"affected_headers": 0, "affected_lines": 1}
+    rec = await _record(client, headers, record["line_id"])
+    assert rec["purchase_responsible"] == "平台申购人"
+    assert rec["actual_demand_person"] == "原提报员工"
+
+    # 同一值重复同步不产生变更；空值不会把已有实际需求人清空
+    same = await _apply_trace(
+        client, headers, "SYNC-RESP-1", {"purchase_responsible": "平台申购人"}
+    )
+    assert same == {"affected_headers": 0, "affected_lines": 0}
+    blank = await _apply_trace(
+        client, headers, "SYNC-RESP-1", {"purchase_responsible": "   "}
+    )
+    assert blank == {"affected_headers": 0, "affected_lines": 0}
+    rec = await _record(client, headers, record["line_id"])
+    assert rec["purchase_responsible"] == "平台申购人"
+
+
 async def test_sync_targets_min_purchase_order_no(client) -> None:
     headers = await auth_headers(client, "purchase")
     for name, code, po, trace in [

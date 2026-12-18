@@ -747,6 +747,45 @@ func RestorePurchaseRecordToPlan(s *db.Session, line *Line, version *int64) (*ma
 	return material.GetPurchase(s, materialID)
 }
 
+// DeletePurchaseRecord 物理删除一条申购记录行并解除图片关联；申购单无其他行时同时删除单头，
+// 否则递增单头版本。不恢复申购计划，附件池中的 file_object 由清理任务处理。
+func DeletePurchaseRecord(s *db.Session, line *Line, version *int64) error {
+	requests, err := loadRequests(s, []int64{line.PurchaseRequestID}, true)
+	if err != nil {
+		return err
+	}
+	req := requests[line.PurchaseRequestID]
+	if req == nil {
+		return apperr.NotFound("申购记录")
+	}
+	if err := apperr.ValidateVersion(version, req.Version); err != nil {
+		return err
+	}
+	var otherID int64
+	other, err := s.Find(&otherID, "SELECT id FROM purchase_request_line WHERE purchase_request_id = ? AND id != ? AND project_id = ? LIMIT 1", req.ID, line.ID, req.ProjectID)
+	if err != nil {
+		return err
+	}
+	if _, err := s.Exec("DELETE FROM purchase_request_line_image WHERE line_id = ?", line.ID); err != nil {
+		return err
+	}
+	if _, err := s.Exec("DELETE FROM purchase_request_line WHERE id = ? AND project_id = ?", line.ID, line.ProjectID); err != nil {
+		return err
+	}
+	if !other {
+		if _, err := s.Exec("DELETE FROM purchase_request WHERE id = ? AND project_id = ? AND version = ?", req.ID, req.ProjectID, req.Version); err != nil {
+			return err
+		}
+	} else {
+		req.Version++
+		if err := saveRequest(s, req); err != nil {
+			return err
+		}
+	}
+	common.BumpPurchaseOptions(s)
+	return nil
+}
+
 // ---------------- 查询 ----------------
 
 // PurchaseRecordSortColumns 申购记录列表可排序列白名单（sort_by → 列）。

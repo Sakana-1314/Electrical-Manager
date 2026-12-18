@@ -291,15 +291,14 @@ function firstIncompleteDetailTab(): { tab: PlanDetailTab; message: string } | n
     !form.model_spec.trim() ||
     !form.planned_qty ||
     !form.unit_name.trim() ||
-    !form.usage.trim()
+    !form.usage.trim() ||
+    !(form.actual_demand_person ?? '').trim() ||
+    !(form.purchase_responsible ?? '').trim()
   ) {
     return {
       tab: 'material',
-      message: '请完整填写物资信息：名称、型号规格、计划数量、计量单位、用途',
+      message: '请完整填写物资申购：名称、型号规格、计划数量、计量单位、用途、提报员工、实际需求人',
     }
-  }
-  if (!(form.actual_demand_person ?? '').trim() || !(form.purchase_responsible ?? '').trim()) {
-    return { tab: 'info', message: '请完整填写申购信息：需求日期、提报员工、实际需求人' }
   }
   return null
 }
@@ -525,7 +524,7 @@ function openHistoryRecord(record: PurchaseRecord) {
       >
         <n-tab-pane
           name="material"
-          tab="物资信息"
+          tab="物资申购"
           display-directive="show"
           :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'material' }"
         >
@@ -558,18 +557,6 @@ function openHistoryRecord(record: PurchaseRecord) {
                 </n-tag>
               </div>
             </n-form-item>
-            <n-form-item label="名称" path="name">
-              <n-input v-model:value="form.name" maxlength="128">
-                <template #suffix>
-                  <n-button text type="primary" size="tiny" @click="showHistory = true"
-                    >查历史</n-button
-                  >
-                </template>
-              </n-input>
-            </n-form-item>
-            <n-form-item label="型号规格" path="model_spec">
-              <n-input v-model:value="form.model_spec" maxlength="255" />
-            </n-form-item>
             <n-form-item label="计划数量 / 计量单位" path="planned_qty">
               <n-input-group>
                 <QuantityInput
@@ -586,27 +573,43 @@ function openHistoryRecord(record: PurchaseRecord) {
                 />
               </n-input-group>
             </n-form-item>
-            <!-- 用途与子项号成对占一行（两列网格里相邻即同排） -->
-            <n-form-item label="用途" path="usage">
-              <n-input v-model:value="form.usage" maxlength="500" />
+            <n-form-item label="名称" path="name">
+              <n-input v-model:value="form.name" maxlength="128">
+                <template #suffix>
+                  <n-button text type="primary" size="tiny" @click="showHistory = true"
+                    >查历史</n-button
+                  >
+                </template>
+              </n-input>
+            </n-form-item>
+            <n-form-item label="型号规格" path="model_spec">
+              <n-input v-model:value="form.model_spec" maxlength="255" />
             </n-form-item>
             <n-form-item label="子项号">
               <n-input v-model:value="form.subitem_no" maxlength="64" placeholder="选填" />
             </n-form-item>
-            <n-form-item label="类别">
-              <pinyin-select
-                v-model:value="form.category"
-                :options="categoryOptions"
-                filterable
-                clearable
-                placeholder="选择类别"
+            <n-form-item label="用途" path="usage">
+              <n-input v-model:value="form.usage" maxlength="500" />
+            </n-form-item>
+            <n-form-item label="提报员工" path="actual_demand_person">
+              <n-input
+                v-model:value="form.actual_demand_person"
+                maxlength="128"
+                placeholder="填写提出需求的员工"
+              />
+            </n-form-item>
+            <n-form-item label="实际需求人" path="purchase_responsible">
+              <n-input
+                v-model:value="form.purchase_responsible"
+                maxlength="128"
+                placeholder="填写作为实际需求人的车间负责人"
               />
             </n-form-item>
           </div>
         </n-tab-pane>
         <n-tab-pane
           name="info"
-          tab="申购信息"
+          tab="更多信息"
           display-directive="show"
           :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'info' }"
         >
@@ -627,18 +630,13 @@ function openHistoryRecord(record: PurchaseRecord) {
             <n-form-item label="状态" required>
               <n-select v-model:value="form.status" :options="purchasePlanStatusOptions" />
             </n-form-item>
-            <n-form-item label="提报员工" path="actual_demand_person">
-              <n-input
-                v-model:value="form.actual_demand_person"
-                maxlength="128"
-                placeholder="填写提出需求的员工"
-              />
-            </n-form-item>
-            <n-form-item label="实际需求人" path="purchase_responsible">
-              <n-input
-                v-model:value="form.purchase_responsible"
-                maxlength="128"
-                placeholder="填写作为实际需求人的车间负责人"
+            <n-form-item label="类别">
+              <pinyin-select
+                v-model:value="form.category"
+                :options="categoryOptions"
+                filterable
+                clearable
+                placeholder="选择类别"
               />
             </n-form-item>
             <n-form-item label="需求部门">

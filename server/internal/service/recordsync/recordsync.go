@@ -1,7 +1,8 @@
 // Package recordsync 对应原 services/purchase_record_sync_service.py：申购记录同步（外部物资平台数据回写）。
 //
 // 只暴露「待同步目标列表」与「按追溯号 / 整单回写」几个窄操作，不允许任意 SQL。语义：文本字段仅当空才填、
-// 日期仅当 NULL 才填、状态由平台数据推导并可双向更新，且只在实际变更时自增 version（updated_at 同步更新）。
+// 日期仅当 NULL 才填、状态由平台数据推导并可双向更新，且只在实际变更时自增 version（updated_at 同步更新）；
+// 例外：purchase_responsible（实际需求人）由平台“申购人”非空覆盖已有值。
 package recordsync
 
 import (
@@ -29,7 +30,7 @@ func canSyncStatus(current, target string) bool {
 }
 
 var syncFields = map[string]bool{
-	"salesperson": true, "contract_no": true, "vessel_no": true, "consolidation_port": true,
+	"salesperson": true, "purchase_responsible": true, "contract_no": true, "vessel_no": true, "consolidation_port": true,
 	"consolidation_date": true, "sailing_date": true, "contract_sign_date": true, "unit_price": true, "status": true,
 }
 
@@ -326,6 +327,15 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 			v := pyStrip(*data.Salesperson)
 			line.Salesperson = &v
 			changed = true
+		}
+		// 平台“申购人”对应页面上的“实际需求人”：实际需求人由计划转入时已有值，因此非空时覆盖，
+		// 与其它只补空的文本字段不同；不修改提报员工（actual_demand_person_snapshot）。
+		if data.PurchaseResponsible != nil && !isBlank(data.PurchaseResponsible) {
+			v := pyStrip(*data.PurchaseResponsible)
+			if line.PurchaseResponsibleSnapshot != v {
+				line.PurchaseResponsibleSnapshot = v
+				changed = true
+			}
 		}
 		// 船名在平台报表里是按追溯号给的（同一申购单可能有多条船），因此写到物资级明细行；
 		// 只补空值，人工填写过的船号不会被平台覆盖。

@@ -316,4 +316,21 @@ export const procurementApi = {
         withProjectQuery(config, projectId),
       )
       .then((r) => r.data),
+  /** 物理删除一条申购记录行（不恢复为申购计划）；该申购单无其他行时同时删除单头 */
+  deleteRecord: (
+    lineId: number,
+    version: number,
+    projectId?: number | null,
+    config?: AxiosRequestConfig,
+  ) =>
+    apiClient.delete(
+      `/procurement/records/${lineId}`,
+      withProjectQuery(
+        {
+          ...config,
+          headers: { ...config?.headers, 'If-Match': String(version) },
+        },
+        projectId,
+      ),
+    ),
 }

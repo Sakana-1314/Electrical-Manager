@@ -8,7 +8,7 @@ from httpx import AsyncClient
 from PIL import Image
 from sqlalchemy import select
 
-from tests.conftest import auth_headers, create_stock, project_session
+from tests.conftest import SECOND_PROJECT_ID, auth_headers, create_stock, project_session
 from tests.testkit.constants import SHANGHAI
 from tests.testkit.models import PurchaseMaterial, PurchasePlanTemplate
 
@@ -231,6 +231,105 @@ async def test_generate_twice_creates_distinct_plans(client: AsyncClient) -> Non
             ).all()
         )
         assert len(rows) == 2
+
+
+@pytest.mark.asyncio
+async def test_batch_generate_creates_plans_in_target_project(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    admin_headers = await auth_headers(client, "admin")
+    file_id = await upload_image(client, admin_headers)
+    first = await create_template(
+        client, headers, "批量模板A", code="BATCH-A", image_ids=[file_id]
+    )
+    second = await create_template(client, headers, "批量模板B", code="BATCH-B", planned_qty="9")
+    today = datetime.now(SHANGHAI).date()
+
+    response = await client.post(
+        f"{BASE}/batch-generate",
+        headers=headers,
+        params={"project_id": SECOND_PROJECT_ID},
+        json={"template_ids": [second["id"], first["id"]]},
+    )
+    assert response.status_code == 200, response.text
+    items = response.json()
+    assert [item["name"] for item in items] == ["批量模板B", "批量模板A"]
+    assert [item["plan_date"] for item in items] == [today.isoformat(), today.isoformat()]
+    assert [item["status"] for item in items] == ["正常", "正常"]
+    assert [item["project_id"] for item in items] == [SECOND_PROJECT_ID, SECOND_PROJECT_ID]
+    assert items[0]["planned_qty"] == "9"
+    assert items[0]["images"] == []
+    assert [image["id"] for image in items[1]["images"]] == [file_id]
+
+    async with project_session(SECOND_PROJECT_ID) as session:
+        rows = list(
+            (
+                await session.scalars(
+                    select(PurchaseMaterial).where(
+                        PurchaseMaterial.id.in_([item["id"] for item in items])
+                    )
+                )
+            ).all()
+        )
+        by_name = {row.name: row for row in rows}
+        assert set(by_name) == {"批量模板A", "批量模板B"}
+        assert {link.file_id for link in by_name["批量模板A"].images} == {file_id}
+        assert by_name["批量模板B"].images == []
+
+    # 模板本身不修改、不删除
+    first_detail = await client.get(f"{BASE}/{first['id']}", headers=headers)
+    assert first_detail.status_code == 200, first_detail.text
+    assert first_detail.json()["version"] == first["version"]
+    assert [image["id"] for image in first_detail.json()["images"]] == [file_id]
+
+
+@pytest.mark.asyncio
+async def test_batch_generate_rejects_invalid_or_partial_selection(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    readonly = await auth_headers(client, "readonly")
+    template = await create_template(client, headers, "批量校验模板")
+
+    duplicate = await client.post(
+        f"{BASE}/batch-generate",
+        headers=headers,
+        json={"template_ids": [template["id"], template["id"]]},
+    )
+    assert duplicate.status_code == 422, duplicate.text
+    assert duplicate.json()["code"] == "VALIDATION_ERROR"
+
+    missing = await client.post(
+        f"{BASE}/batch-generate",
+        headers=headers,
+        json={"template_ids": [template["id"], 99999999]},
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "NOT_FOUND"
+
+    # 任一模板不存在时整批回滚，不能只生成前面已校验通过的那一条
+    async with project_session() as session:
+        rows = list(
+            (
+                await session.scalars(
+                    select(PurchaseMaterial).where(PurchaseMaterial.name == "批量校验模板")
+                )
+            ).all()
+        )
+        assert rows == []
+
+    forbidden = await client.post(
+        f"{BASE}/batch-generate",
+        headers=readonly,
+        json={"template_ids": [template["id"]]},
+    )
+    assert forbidden.status_code == 403, forbidden.text
+
+    no_project = await client.post(
+        f"{BASE}/batch-generate",
+        headers=headers,
+        params={"project_id": ""},
+        json={"template_ids": [template["id"]]},
+    )
+    assert no_project.status_code == 400, no_project.text
+    assert no_project.json()["code"] == "PROJECT_REQUIRED"
 
 
 @pytest.mark.asyncio

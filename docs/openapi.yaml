@@ -10361,6 +10361,106 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/procurement/plan-templates/batch-generate:
+    post:
+      tags:
+      - 周期性计划
+      summary: 批量生成申购计划
+      description: 把选中的多个模板各复制为一条今天的申购计划（plan_date=生成当天），模板本身不删除。
+      operationId: batch_generate_purchase_plans_api_v1_procurement_plan_templates_batch_generate_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Project Id
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchGeneratePurchasePlansRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/PurchaseMaterialRead'
+                type: array
+              example:
+              - id: 1
+                plan_date: '2026-08-05'
+                material_code: E011-00237
+                category: 备品备件
+                urgency: 正常
+                demand_department: 检修维护部电气自动化车间
+                name: 交流接触器
+                model_spec: CJX2-2510 AC220V
+                unit_name: 个
+                actual_demand_person: 李建军
+                purchase_responsible: 吴德海
+                planned_qty: '20'
+                usage: 1#回转窑控制柜检修备件补充
+                subitem_no: '201'
+                remark: null
+                status: 正常
+                images: []
+                created_at: '2026-08-05T08:30:00+08:00'
+                updated_at: '2026-08-05T08:30:00+08:00'
+                version: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: PROJECT_REQUIRED
+                message: 请先选择项目
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/procurement/plan-templates/{template_id}/generate:
     post:
       tags:
@@ -11982,6 +12082,97 @@ paths:
               example:
                 code: NOT_FOUND
                 message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    delete:
+      tags:
+      - 申购记录
+      summary: 删除申购记录
+      description: 物理删除一条申购记录行及图片关联；若该申购单没有其他行则同时删除单头，不会恢复为申购计划。
+      operationId: delete_purchase_record_api_v1_procurement_records__line_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: line_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Line Id
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Project Id
+      - name: if-match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: If-Match
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 申购记录不存在
                 details: {}
                 request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
         '401':
@@ -30411,6 +30602,23 @@ components:
         subitem_no: '305'
         remark: 每月按实际消耗补充
         image_ids: []
+    BatchGeneratePurchasePlansRequest:
+      properties:
+        template_ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Template Ids
+      type: object
+      required:
+      - template_ids
+      title: BatchGeneratePurchasePlansRequest
+      examples:
+      - template_ids:
+        - 1
+        - 2
     PurchasePlanTemplateFilterOptions:
       properties:
         actual_demand_persons:
@@ -31125,6 +31333,7 @@ components:
       examples:
       - items:
         - salesperson: 何丽娟
+          purchase_responsible: 郑文斌
           contract_no: HX-CG-2026-0183
           vessel_no: MV HXNI 05
           consolidation_port: Morowali
@@ -31219,6 +31428,12 @@ components:
             maxLength: 128
           - type: 'null'
           title: Salesperson
+        purchase_responsible:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Purchase Responsible
         contract_no:
           anyOf:
           - type: string
@@ -31281,6 +31496,7 @@ components:
       description: 整单回写里的一个追溯号结果（字段规则与单追溯号回写一致）。
       examples:
       - salesperson: 何丽娟
+        purchase_responsible: 郑文斌
         contract_no: HX-CG-2026-0183
         vessel_no: MV HXNI 05
         consolidation_port: Morowali
@@ -31361,6 +31577,12 @@ components:
             maxLength: 128
           - type: 'null'
           title: Salesperson
+        purchase_responsible:
+          anyOf:
+          - type: string
+            maxLength: 128
+          - type: 'null'
+          title: Purchase Responsible
         contract_no:
           anyOf:
           - type: string
@@ -31415,6 +31637,7 @@ components:
       title: PurchaseRecordSyncTraceUpdate
       examples:
       - salesperson: 何丽娟
+        purchase_responsible: 郑文斌
         contract_no: HX-CG-2026-0183
         vessel_no: MV HXNI 05
         consolidation_port: Morowali

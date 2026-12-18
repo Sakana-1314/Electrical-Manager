@@ -50,4 +50,23 @@ export const purchasePlanTemplateApi = {
     apiClient
       .post<PurchaseMaterial>(`/procurement/plan-templates/${id}/generate`, undefined, config)
       .then((r) => r.data),
+  /** 批量把选中的模板各生成一条今天的申购计划，落到指定项目 */
+  batchGeneratePurchasePlans: (
+    templateIds: number[],
+    projectId: number,
+    config?: AxiosRequestConfig,
+  ) =>
+    apiClient
+      .post<PurchaseMaterial[]>(
+        '/procurement/plan-templates/batch-generate',
+        { template_ids: templateIds },
+        {
+          ...config,
+          params: {
+            ...(config?.params as Record<string, unknown> | undefined),
+            project_id: projectId,
+          },
+        },
+      )
+      .then((r) => r.data),
 }

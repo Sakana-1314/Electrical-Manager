@@ -16,8 +16,8 @@ func TestResolveActiveFields(t *testing.T) {
 	if got, err := resolveActiveFields(strp("")); err != nil || got != nil {
 		t.Fatalf("empty fields: %v %v", got, err)
 	}
-	got, err := resolveActiveFields(strp(" salesperson , status,"))
-	if err != nil || len(got) != 2 || !got["salesperson"] || !got["status"] {
+	got, err := resolveActiveFields(strp(" salesperson , purchase_responsible , status,"))
+	if err != nil || len(got) != 3 || !got["salesperson"] || !got["purchase_responsible"] || !got["status"] {
 		t.Fatalf("parsed = %v, %v", got, err)
 	}
 	_, err = resolveActiveFields(strp("zeta,salesperson,alpha"))
