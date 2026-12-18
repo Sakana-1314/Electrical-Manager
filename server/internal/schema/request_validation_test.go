@@ -116,6 +116,22 @@ func TestOperationUpdateRequiresTimezone(t *testing.T) {
 	requireError(t, decode(t, with(operationUpdatePayload(), "occurred_at", "2026-07-22T09:00:00"), &operation), "occurred_at must include a timezone")
 }
 
+func TestHuaXingInventoryExportRequestValidatesIDs(t *testing.T) {
+	var req HuaXingInventoryExportRequest
+	if errs := decode(t, map[string]any{"ids": []any{3, 1}}, &req); errs != nil {
+		t.Fatalf("valid request: %+v", errs)
+	}
+	if len(req.IDs) != 2 || req.IDs[0] != 3 || req.IDs[1] != 1 {
+		t.Fatalf("ids = %#v", req.IDs)
+	}
+	var duplicate HuaXingInventoryExportRequest
+	requireError(t, decode(t, map[string]any{"ids": []any{1, 1}}, &duplicate), "ids must be unique")
+	var empty HuaXingInventoryExportRequest
+	if errs := decode(t, map[string]any{"ids": []any{}}, &empty); len(errs) == 0 {
+		t.Fatal("empty ids should be rejected")
+	}
+}
+
 func TestPurchaseMaterialRejectsUnknownStatus(t *testing.T) {
 	material := NewPurchaseMaterialCreate()
 	if errs := decode(t, with(purchaseMaterialPayload(), "status", "已取消"), &material); len(errs) == 0 {

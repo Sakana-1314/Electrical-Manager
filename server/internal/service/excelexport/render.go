@@ -495,3 +495,38 @@ func RenderResultExcelTo(w io.Writer, filenamePrefix string, columns []Column, r
 	b.saveTo(w)
 	return fmt.Sprintf("%s_%s.xlsx", filenamePrefix, Today().Format("20060102")), nil
 }
+
+// ---------------- 单列文本表 ----------------
+
+// RenderSingleColumnExcel 生成只有一列的简单表：首行表头，其余每行一个值；返回（内容, 下载文件名）。
+func RenderSingleColumnExcel(sheetTitle, header string, values []string, filenamePrefix string) ([]byte, string, error) {
+	f := excelize.NewFile()
+	defer f.Close()
+	if sheetTitle != "Sheet1" {
+		if err := f.SetSheetName("Sheet1", sheetTitle); err != nil {
+			return nil, "", err
+		}
+	}
+	sheet := f.GetSheetName(f.GetActiveSheetIndex())
+	if err := f.SetCellStr(sheet, "A1", header); err != nil {
+		return nil, "", err
+	}
+	for i, value := range values {
+		cell, err := excelize.CoordinatesToCellName(1, i+2)
+		if err != nil {
+			return nil, "", err
+		}
+		if err := f.SetCellStr(sheet, cell, illegalExcelChars.ReplaceAllString(value, "")); err != nil {
+			return nil, "", err
+		}
+	}
+	if err := f.SetColWidth(sheet, "A", "A", 20); err != nil {
+		return nil, "", err
+	}
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		return nil, "", err
+	}
+	today := Today()
+	return buf.Bytes(), fmt.Sprintf("%s_%s.xlsx", filenamePrefix, today.Format("20060102")), nil
+}

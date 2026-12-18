@@ -8,7 +8,14 @@ import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type { HuaXingInventory } from '@/api/generated'
 import { huaXingInventoryApi } from '@/api/huaXingInventory'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
+import DataTable from '@/components/data/DataTable.vue'
+import ExportButton from '@/components/ExportButton.vue'
+import { downloadBlob } from '@/utils/download'
 import HuaXingStockView from './HuaXingStockView.vue'
+
+vi.mock('@/utils/download', () => ({
+  downloadBlob: vi.fn(),
+}))
 
 vi.mock('@/api/huaXingInventory', () => ({
   huaXingInventoryApi: {
@@ -17,6 +24,7 @@ vi.mock('@/api/huaXingInventory', () => ({
     lastImport: vi.fn(),
     import: vi.fn(),
     importJob: vi.fn(),
+    exportBatchQuery: vi.fn(),
   },
 }))
 
@@ -211,6 +219,52 @@ describe('HuaXingStockView', () => {
     await flushPromises()
 
     expect(tableColumnKeys()).toEqual(['name', 'quantity'])
+  })
+
+  it('勾选行后导出批量查询表，只提交勾选行的 id', async () => {
+    await mountView()
+    const exportButton = wrapper?.findComponent(ExportButton)
+    const table = wrapper?.findComponent(DataTable) as unknown as VueWrapper | undefined
+    if (!exportButton || !table) throw new Error('找不到导出按钮或数据表格')
+
+    const option = () => {
+      const options = exportButton.props('options') as { label: string; disabled?: boolean }[]
+      return options[0]
+    }
+    expect(option().label).toBe('导出批量查询表（已选 0 条）')
+    expect(option().disabled).toBe(true)
+
+    table.vm.$emit('update:selectedKeys', [1])
+    await flushPromises()
+    expect(option().label).toBe('导出批量查询表（已选 1 条）')
+    expect(option().disabled).toBe(false)
+
+    const blob = new Blob(['xlsx'])
+    api.exportBatchQuery.mockResolvedValue(blob)
+    exportButton.vm.$emit('select', 'batch-query')
+    await flushPromises()
+
+    expect(api.exportBatchQuery).toHaveBeenCalledWith([1])
+    expect(downloadBlob).toHaveBeenCalledTimes(1)
+    const [content, filename] = vi.mocked(downloadBlob).mock.calls[0]
+    expect(content).toBe(blob)
+    expect(filename).toMatch(/^批量查询表_\d{8}\.xlsx$/)
+  })
+
+  it('未勾选任何行时导出选项保持禁用', async () => {
+    await mountView()
+    const exportButton = wrapper?.findComponent(ExportButton)
+    const table = wrapper?.findComponent(DataTable) as unknown as VueWrapper | undefined
+    if (!exportButton || !table) throw new Error('找不到导出按钮或数据表格')
+
+    table.vm.$emit('update:selectedKeys', [1])
+    await flushPromises()
+    table.vm.$emit('update:selectedKeys', [])
+    await flushPromises()
+
+    const options = exportButton.props('options') as { disabled?: boolean }[]
+    expect(options[0].disabled).toBe(true)
+    expect(api.exportBatchQuery).not.toHaveBeenCalled()
   })
 
   it('折叠开关切换筛选网格的 is-collapsed（可见数量由全局样式按断点决定）', async () => {

@@ -393,6 +393,44 @@ func TestWriteExportFileIsAtomic(t *testing.T) {
 	}
 }
 
+func TestRenderSingleColumnExcel(t *testing.T) {
+	content, filename, err := RenderSingleColumnExcel("批量查询表", "物料编码", []string{"L012-05048", "W004-00003"}, "批量查询表")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filename != "批量查询表_"+today()+".xlsx" {
+		t.Fatalf("filename = %s", filename)
+	}
+	f, sheet := openBook(t, content)
+	if sheet != "批量查询表" {
+		t.Fatalf("sheet = %s", sheet)
+	}
+	if got := readCell(t, f, sheet, "A1"); got != "物料编码" {
+		t.Fatalf("A1 = %q", got)
+	}
+	if got := readCell(t, f, sheet, "A2"); got != "L012-05048" {
+		t.Fatalf("A2 = %q", got)
+	}
+	if got := readCell(t, f, sheet, "A3"); got != "W004-00003" {
+		t.Fatalf("A3 = %q", got)
+	}
+	if got := readCell(t, f, sheet, "B1"); got != "" {
+		t.Fatalf("B1 = %q", got)
+	}
+	rows, err := f.GetRows(sheet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 3 {
+		t.Fatalf("rows = %#v", rows)
+	}
+	for i, row := range rows {
+		if len(row) != 1 {
+			t.Fatalf("row %d has %d columns: %#v", i+1, len(row), row)
+		}
+	}
+}
+
 func TestExcelResponseHeaders(t *testing.T) {
 	h := ExcelResponseHeaders("申购 计划.xlsx")
 	if got := h["Content-Disposition"]; got != "attachment; filename*=UTF-8''%E7%94%B3%E8%B4%AD%20%E8%AE%A1%E5%88%92.xlsx" {

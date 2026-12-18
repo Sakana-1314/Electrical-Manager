@@ -7,7 +7,7 @@ from io import BytesIO, StringIO
 import pytest
 import xlwt
 from httpx import AsyncClient
-from openpyxl import Workbook
+from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
 from tests.conftest import auth_headers, project_session
@@ -314,6 +314,67 @@ async def test_missing_headers_marks_job_failed(client: AsyncClient) -> None:
     job = await _wait_job(client, headers, response.json()["id"])
     assert job["status"] == "FAILED"
     assert job["error_code"] == "HUAXING_IMPORT_HEADERS_MISSING"
+
+
+@pytest.mark.asyncio
+async def test_export_batch_query_only_selected_rows(client: AsyncClient) -> None:
+    headers = await warehouse_headers(client)
+    await _import_ok(
+        client,
+        headers,
+        build_report(
+            [
+                _row("Q001", "按钮"),
+                _row("Q002", "接触器"),
+                _row("Q003", "继电器"),
+            ]
+        ),
+    )
+    listed = await client.get(
+        "/api/v1/warehouse/huaxing-inventory", headers=headers, params={"page_size": 50}
+    )
+    assert listed.status_code == 200, listed.text
+    ids = {item["material_code"]: item["id"] for item in listed.json()["items"]}
+
+    # 只导出勾选的两行，按勾选顺序输出单列 xlsx：首行「物料编码」，其后每行一个编码。
+    response = await client.post(
+        "/api/v1/warehouse/huaxing-inventory/export-batch-query",
+        headers=headers,
+        json={"ids": [ids["Q003"], ids["Q001"]]},
+    )
+    assert response.status_code == 200, response.text
+    assert (
+        response.headers["content-type"]
+        == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet.max_column == 1
+    assert sheet["A1"].value == "物料编码"
+    assert [sheet["A2"].value, sheet["A3"].value] == ["Q003", "Q001"]
+    assert sheet["A4"].value is None
+
+    # 只读用户（huaxing:read）也可以导出。
+    readonly_headers = await auth_headers(client, "readonly")
+    readonly_export = await client.post(
+        "/api/v1/warehouse/huaxing-inventory/export-batch-query",
+        headers=readonly_headers,
+        json={"ids": [ids["Q002"]]},
+    )
+    assert readonly_export.status_code == 200, readonly_export.text
+
+    # 空列表 / 重复 id 按契约校验拒绝。
+    empty = await client.post(
+        "/api/v1/warehouse/huaxing-inventory/export-batch-query",
+        headers=headers,
+        json={"ids": []},
+    )
+    assert empty.status_code == 422, empty.text
+    duplicate = await client.post(
+        "/api/v1/warehouse/huaxing-inventory/export-batch-query",
+        headers=headers,
+        json={"ids": [ids["Q001"], ids["Q001"]]},
+    )
+    assert duplicate.status_code == 422, duplicate.text
 
 
 @pytest.mark.asyncio

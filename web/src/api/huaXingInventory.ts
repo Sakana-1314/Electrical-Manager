@@ -38,6 +38,14 @@ export const huaXingInventoryApi = {
       })
       .then((r) => r.data)
   },
+  exportBatchQuery: (ids: number[]) =>
+    apiClient
+      .post<Blob>(
+        '/warehouse/huaxing-inventory/export-batch-query',
+        { ids },
+        { responseType: 'blob' },
+      )
+      .then((r) => r.data),
   importJob: (jobId: number) =>
     apiClient
       .get<ExcelImportJob>(`/warehouse/huaxing-inventory/import-jobs/${jobId}`)
