@@ -60,7 +60,7 @@
 ## 智能体语音输入（WechatSI 插件）
 
 智能体页输入区支持语音转文字：`app.json` 的 `plugins` 已声明微信同声传译插件
-`WechatSI`（`provider: wx069ba97219f66d99`，`version: 0.3.5`），点击麦克风后申请
+`WechatSI`（`provider: wx069ba97219f66d99`，`version: 0.3.10`），点击麦克风后申请
 `scope.record` 权限并调用 `requirePlugin('WechatSI').getRecordRecognitionManager()`，
 识别结果追加到输入框；再次点击结束录音。语音识别固定 `zh_CN`、单次最长 60 秒。
 

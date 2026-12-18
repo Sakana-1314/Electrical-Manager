@@ -98,9 +98,9 @@ if (!appConfig.window || appConfig.window.navigationStyle !== 'custom') {
   if (
     !wechatSI ||
     wechatSI.provider !== 'wx069ba97219f66d99' ||
-    wechatSI.version !== '0.3.5'
+    wechatSI.version !== '0.3.10'
   ) {
-    throw new Error('app.json must configure the WechatSI 0.3.5 voice recognition plugin.');
+    throw new Error('app.json must configure the WechatSI 0.3.10 voice recognition plugin.');
   }
   const assistantMarkup = read('packages/agent/pages/assistant/assistant.wxml');
   if (
