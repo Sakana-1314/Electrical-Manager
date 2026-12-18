@@ -282,7 +282,7 @@ web/src/
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读，展示自己的 MCP 地址 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
-| `AgentAiIcon.vue` | 智能体菜单图标：对话气泡内嵌 `AI` 标识（`currentColor`，折叠侧栏仍可见），供业务端「智能体」与管理端「智能体能力」菜单共用 | 无 props |
+| `AgentAiIcon.vue` | 智能体菜单图标：与 Ionicons 线性风格一致的 `AI` 字标（`currentColor`，折叠侧栏仍可见），供业务端「智能体」与管理端「智能体能力」菜单共用 | 无 props |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |

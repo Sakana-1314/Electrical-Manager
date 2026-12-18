@@ -1,29 +1,18 @@
 <template>
   <svg
     class="agent-ai-icon"
-    viewBox="0 0 24 24"
+    viewBox="0 0 512 512"
     width="1em"
     height="1em"
     fill="none"
+    stroke="currentColor"
+    stroke-width="34"
+    stroke-linecap="round"
+    stroke-linejoin="round"
     aria-hidden="true"
   >
-    <path
-      d="M6.5 3.5h11A2.5 2.5 0 0 1 20 6v7.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 13.5V6a2.5 2.5 0 0 1 2.5-2.5Z"
-      stroke="currentColor"
-      stroke-width="1.7"
-      stroke-linejoin="round"
-    />
-    <path d="M8 16v4l4.5-4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" />
-    <text
-      x="12"
-      y="12"
-      text-anchor="middle"
-      font-family="Arial, Helvetica, sans-serif"
-      font-size="7.5"
-      font-weight="700"
-      fill="currentColor"
-    >
-      AI
-    </text>
+    <path d="M84 428 L200 76 L316 428" />
+    <path d="M136 300 H264" />
+    <path d="M428 78 V430" />
   </svg>
 </template>
