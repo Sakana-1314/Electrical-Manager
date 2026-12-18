@@ -34,7 +34,7 @@
 | `packages/work` | 工作管理、任务详情、任务表单 |
 | `packages/repair` | 检修作业：报修、接单、统计、报修详情、报修登记 / 编辑、完成检修 |
 | `packages/tools` | 水印相机、水印设置 |
-| `packages/agent` | 智能体（申购助手）：历史会话 / 新建 / 删除、流式 Markdown 回答、工具轨迹、停止生成、提示词模板建议、语音输入（WechatSI 插件）与不可用提示（不显示/不切换项目） |
+| `packages/agent` | 智能体（申购助手）：历史会话 / 新建 / 删除、流式 Markdown 回答、工具轨迹、停止生成、语音输入（WechatSI 插件）；界面简洁、不渲染提示文案与提示词模板，不显示/不切换项目 |
 
 主包页面是**小程序码的固定落点**：物资码指向 `pages/outbound/outbound`、网页登录码指向
 `pages/web-login/web-login`（`server/internal/service/miniprogram/wechat.go`），已打印的历史码

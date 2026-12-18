@@ -1,17 +1,5 @@
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import {
-  NAlert,
-  NButton,
-  NCard,
-  NDialogProvider,
-  NEmpty,
-  NForm,
-  NFormItem,
-  NInput,
-  NMessageProvider,
-  NModal,
-  NTag,
-} from 'naive-ui'
+import { NButton, NCard, NDialogProvider, NEmpty, NInput, NMessageProvider, NTag } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
@@ -21,7 +9,6 @@ import type {
   AgentConversationPage,
   AgentConversationRead,
   AgentProfileRead,
-  AgentPromptTemplateRead,
 } from '@/api/generated'
 import { agentApi, streamAgentMessage } from '@/api/agent'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
@@ -30,8 +17,6 @@ import AgentsView from './AgentsView.vue'
 vi.mock('@/api/agent', () => ({
   agentApi: {
     getProfile: vi.fn(),
-    listPromptTemplates: vi.fn(),
-    renderPromptTemplate: vi.fn(),
     listConversations: vi.fn(),
     createConversation: vi.fn(),
     getConversation: vi.fn(),
@@ -50,23 +35,6 @@ const profile = (overrides: Partial<AgentProfileRead> = {}): AgentProfileRead =>
   unavailable_reason: '',
   tool_count: 13,
   llm_configured: true,
-  ...overrides,
-})
-
-const promptTemplate = (
-  overrides: Partial<AgentPromptTemplateRead> = {},
-): AgentPromptTemplateRead => ({
-  name: 'purchase_recent_plans',
-  title: '最近申购计划',
-  description: '查看最近的申购计划',
-  content: '查一下最近的申购计划',
-  arguments: [],
-  permission: 'purchase:read',
-  permission_label: '申购查看',
-  enabled: true,
-  allowed: true,
-  version: 1,
-  updated_at: '2026-09-13T10:25:00+08:00',
   ...overrides,
 })
 
@@ -93,16 +61,12 @@ const Host = defineComponent({
 })
 
 const naiveComponents = {
-  NAlert,
   NButton,
   NCard,
   NDialogProvider,
   NEmpty,
-  NForm,
-  NFormItem,
   NInput,
   NMessageProvider,
-  NModal,
   NTag,
 }
 
@@ -153,7 +117,6 @@ beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   api.getProfile.mockResolvedValue({ profile: profile() })
-  api.listPromptTemplates.mockResolvedValue({ items: [promptTemplate()] })
   api.listConversations.mockResolvedValue(conversationPage())
 })
 
@@ -164,7 +127,7 @@ afterEach(() => {
 })
 
 describe('AgentsView', () => {
-  it('模型接口未配置时展示提示并禁用输入与模板', async () => {
+  it('界面不展示提示文案与提示词模板，模型未配置时禁用输入', async () => {
     api.getProfile.mockResolvedValue({
       profile: profile({
         available: false,
@@ -174,11 +137,14 @@ describe('AgentsView', () => {
     })
     const { view } = await mountView()
 
-    expect(view.text()).toContain('APP_AGENT_LLM_*')
-    expect(view.text()).toContain('模型接口未配置')
+    expect(view.text()).not.toContain('APP_AGENT_LLM_*')
+    expect(view.text()).not.toContain('模型接口未配置')
     expect(view.text()).not.toContain('当前项目：')
+    expect(view.text()).not.toContain('提示词模板')
+    expect(view.find('.agent-banner').exists()).toBe(false)
+    expect(view.find('.agent-template-bar').exists()).toBe(false)
+    expect(view.find('.agent-composer-hint').exists()).toBe(false)
     expect((view.find('textarea').element as HTMLTextAreaElement).disabled).toBe(true)
-    expect((view.find('.agent-prompt').element as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('未选择申购项目时仍可发送，项目上下文留空由后端回退默认项目', async () => {
@@ -201,50 +167,6 @@ describe('AgentsView', () => {
     expect(view.find('.agent-chat-name').text()).toBe('申购助手')
     expect(api.listConversations).toHaveBeenCalledWith({ page: 1, page_size: 100 })
     expect(view.findAll('.agent-option')).toHaveLength(0)
-  })
-
-  it('选择提示词模板只填入输入框，不自动发送或创建会话', async () => {
-    const { view } = await mountView()
-    await view.find('.agent-prompt').trigger('click')
-    expect((view.find('textarea').element as HTMLTextAreaElement).value).toBe(
-      '查一下最近的申购计划',
-    )
-    expect(api.createConversation).not.toHaveBeenCalled()
-  })
-
-  it('带参数的模板先渲染，再填入输入框', async () => {
-    api.listPromptTemplates.mockResolvedValue({
-      items: [
-        promptTemplate({
-          name: 'by_material',
-          title: '按物资查询',
-          content: '查一下 {{material_name}}',
-          arguments: [{ name: 'material_name', description: '物资名称', required: true }],
-        }),
-      ],
-    })
-    api.renderPromptTemplate.mockResolvedValue({
-      name: 'by_material',
-      content: '查一下 交流接触器',
-    })
-    const { view } = await mountView()
-    await view.find('.agent-prompt').trigger('click')
-    expect(document.body.textContent).toContain('按物资查询')
-
-    const input = document.body.querySelector<HTMLInputElement>('input')
-    expect(input).toBeTruthy()
-    input!.value = '交流接触器'
-    input!.dispatchEvent(new Event('input'))
-    const apply = wrapper!
-      .findAllComponents(NButton)
-      .find((item) => item.text().trim() === '填入输入框')
-    await apply!.trigger('click')
-    await flushPromises()
-
-    expect(api.renderPromptTemplate).toHaveBeenCalledWith('by_material', {
-      material_name: '交流接触器',
-    })
-    expect((view.find('textarea').element as HTMLTextAreaElement).value).toBe('查一下 交流接触器')
   })
 
   it('首次发送创建会话、流式更新并回写路由 query', async () => {
@@ -318,6 +240,38 @@ describe('AgentsView', () => {
 
     expect(view.text()).toContain('已中断')
     expect((view.find('textarea').element as HTMLTextAreaElement).disabled).toBe(false)
+  })
+
+  it('思考过程默认折叠，点击后展开工具轨迹', async () => {
+    api.createConversation.mockResolvedValue(conversation({ id: 5 }))
+    vi.mocked(streamAgentMessage).mockImplementation(async (_id, _payload, options) => {
+      options.onEvent({
+        type: 'tool',
+        id: 'call_1',
+        name: 'purchase_search_plans',
+        title: '按阶段查询申购计划',
+        status: 'running',
+      })
+      await new Promise<void>((_resolve, reject) => {
+        const abort = () => {
+          const error = new Error('Aborted')
+          error.name = 'AbortError'
+          reject(error)
+        }
+        if (options.signal?.aborted) abort()
+        else options.signal?.addEventListener('abort', abort, { once: true })
+      })
+    })
+
+    const { view } = await mountView()
+    await view.find('textarea').setValue('查一下计划')
+    clickButton(view, '发送')
+    await flushPromises()
+    expect(view.find('.agent-tool-trace').exists()).toBe(false)
+    await view.find('.agent-thinking-toggle').trigger('click')
+    expect(view.find('.agent-tool-trace').exists()).toBe(true)
+    clickButton(view, '停止')
+    await flushPromises()
   })
 
   it('旧后端 404 时展示不可用空态并可重试', async () => {

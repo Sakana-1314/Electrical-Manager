@@ -4,7 +4,6 @@ import type {
   AgentConversationPage,
   AgentConversationRead,
   AgentProfileRead,
-  AgentPromptRenderRead,
   AgentPromptTemplateCreate,
   AgentPromptTemplateListRead,
   AgentPromptTemplateRead,
@@ -105,12 +104,6 @@ export const agentApi = {
     apiClient
       .delete<void>(`/agent/prompt-templates/${encodeURIComponent(name)}`, { params: { version } })
       .then(() => undefined),
-  renderPromptTemplate: (name: string, args: Record<string, string>) =>
-    apiClient
-      .post<AgentPromptRenderRead>(`/agent/prompt-templates/${encodeURIComponent(name)}/render`, {
-        arguments: args,
-      })
-      .then((r) => r.data),
   listConversations: (params: AgentConversationListQuery = {}) =>
     apiClient.get<AgentConversationPage>('/agent/conversations', { params }).then((r) => r.data),
   createConversation: (legacyAgentId?: string) =>

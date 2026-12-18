@@ -75,6 +75,7 @@ function decorateMessage(message) {
     error_message: message.error_message || '',
     tool_trace: toolTrace,
     hasTools: toolTrace.length > 0,
+    thinkingExpanded: false,
     isStreaming: status === 'STREAMING',
     markdownStreaming: status === 'STREAMING' ? { hasNextChunk: true, completeSyntax: false } : null,
     created_at: message.created_at || '',
@@ -118,10 +119,7 @@ Page({
     loadError: '',
     llmConfigured: true,
     agentName: '',
-    agentDescription: '',
-    suggestions: [],
     agentAvailable: false,
-    unavailableReason: '',
     conversations: [],
     conversationsLoading: false,
     conversationsError: '',
@@ -212,18 +210,11 @@ Page({
       const profile = await request({ url: '/agent/profile' });
       const agentAvailable = Boolean(profile && profile.available);
       const llmConfigured = Boolean(profile && profile.llm_configured);
-      let unavailableReason = '';
-      if (!llmConfigured) unavailableReason = t('agentLlmNotConfigured');
-      else if (!agentAvailable) unavailableReason = (profile && profile.unavailable_reason) || t('agentNoTools');
-      const suggestions = await this.loadSuggestions();
       this.setData({
         loading: false,
         agentName: (profile && profile.name) || t('agentTitle'),
-        agentDescription: (profile && profile.description) || '',
-        suggestions,
-        agentAvailable,
+            agentAvailable,
         llmConfigured,
-        unavailableReason,
       });
       this.refreshCanSend();
       await this.loadConversations();
@@ -262,26 +253,6 @@ Page({
       wx.pageScrollTo({ scrollTop: 999999, duration: 0 });
     } catch (_error) {
       // 页面已销毁时忽略
-    }
-  },
-
-  async loadSuggestions() {
-    try {
-      const result = await request({ url: '/agent/prompt-templates' });
-      const items = result && Array.isArray(result.items) ? result.items : [];
-      return items
-        .filter((item) => {
-          if (!item || item.allowed === false || item.enabled === false) return false;
-          const args = Array.isArray(item.arguments) ? item.arguments : [];
-          return !args.some((arg) => arg && arg.required);
-        })
-        .map((item) => ({
-          name: item.name,
-          title: item.title || item.name,
-          description: item.description || item.content || '',
-        }));
-    } catch (_error) {
-      return [];
     }
   },
 
@@ -394,6 +365,15 @@ Page({
       this.setData({ deletingId: 0 });
       this.toast(errorMessage(error, t('agentDeleteFailed')), 'error');
     }
+  },
+
+  toggleThinking(event) {
+    const id = String(event.currentTarget.dataset.id || '');
+    const index = this.data.messages.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    this.setData({
+      [`messages[${index}].thinkingExpanded`]: !this.data.messages[index].thinkingExpanded,
+    });
   },
 
   onInput(event) {
@@ -521,22 +501,6 @@ Page({
       manager.start({ duration: 60000, lang: 'zh_CN' });
     } catch (_error) {
       this.toast(t('agentVoiceError'), 'error');
-    }
-  },
-
-  async onSuggestionTap(event) {
-    const name = event.currentTarget.dataset.name;
-    if (!name || this.data.streaming || !this.data.agentAvailable || !this.data.llmConfigured) return;
-    try {
-      const rendered = await request({
-        url: `/agent/prompt-templates/${encodeURIComponent(name)}/render`,
-        method: 'POST',
-        data: { arguments: {} },
-      });
-      const content = String((rendered && rendered.content) || '').trim();
-      if (content) await this.sendMessage(content);
-    } catch (error) {
-      this.toast(errorMessage(error, t('agentSendFailed')), 'error');
     }
   },
 
