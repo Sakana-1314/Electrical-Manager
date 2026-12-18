@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.4.0
-// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
+// @version      4.4.1
+// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -1756,11 +1756,13 @@
       const blankName = Number(result.blank_name_count || 0);
       const blankModel = Number(result.blank_model_spec_count || 0);
       const truncated = Number(result.truncated_model_spec_count || 0);
+      const excludedStopped = Number(result.excluded_stopped_count || 0);
       const notes = [
         `已全量更新 ${imported} 条物料编码`,
         blankName ? `名称空 ${blankName} 条` : "",
         blankModel ? `型号空 ${blankModel} 条` : "",
         truncated ? `型号超长截断 ${truncated} 条` : "",
+        excludedStopped ? `名称以 (停) 结尾已排除 ${excludedStopped} 条` : "",
       ]
         .filter(Boolean)
         .join("，");

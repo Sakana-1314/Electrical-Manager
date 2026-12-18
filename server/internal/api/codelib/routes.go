@@ -3,12 +3,15 @@ package codelib
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/codelib"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importfile"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importjob"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/price"
@@ -53,14 +56,15 @@ func detail(c *web.Ctx) error {
 
 // 下拉菜单的两个选项：物料表写物料编码库，价格表写物料价格；两者各自全量替换。
 type tableConfig struct {
-	jobType   string
-	processor importjob.Processor
-	maxBytes  int64
+	jobType      string
+	processor    importjob.Processor
+	maxBytes     int64
+	lastImportAt func(*db.Session) (*time.Time, error)
 }
 
 var tables = map[string]tableConfig{
-	domain.MaterialCodeImportMaterial: {codelib.JobType, codelib.ProcessImportFile, codelib.MaxImportBytes},
-	domain.MaterialCodeImportPrice:    {price.JobType, price.ProcessImportFile, price.MaxImportBytes},
+	domain.MaterialCodeImportMaterial: {codelib.JobType, codelib.ProcessImportFile, codelib.MaxImportBytes, codelib.LastImportAt},
+	domain.MaterialCodeImportPrice:    {price.JobType, price.ProcessImportFile, price.MaxImportBytes, price.LastImportAt},
 }
 
 func tableParam(p *web.Params) tableConfig {
@@ -98,11 +102,11 @@ func lastImport(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	out, err := importjob.LastImportRead(c.DB, cfg.jobType)
+	at, err := cfg.lastImportAt(c.DB)
 	if err != nil {
 		return err
 	}
-	return c.OK(out)
+	return c.OK(schema.LastImportRead{LastImportAt: common.UTCPtr(at)})
 }
 
 // exists 软校验：编码是否已收录于物料编码库（不阻断业务，仅提示）。

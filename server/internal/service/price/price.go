@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/shopspring/decimal"
@@ -188,6 +189,20 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		"skipped_missing_code":  skippedCode,
 		"skipped_missing_price": skippedPrice,
 	}, nil
+}
+
+// LastImportAt 返回当前项目最近一次价格表导入时间：取 material_price 行里的最新
+// created_at（整表替换时写入导入时刻），不依赖会被定期清理的 excel_import_job 任务记录。
+func LastImportAt(s *db.Session) (*time.Time, error) {
+	pid, err := s.ProjectID()
+	if err != nil {
+		return nil, err
+	}
+	var at *time.Time
+	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_price WHERE project_id = ?", pid); err != nil {
+		return nil, err
+	}
+	return at, nil
 }
 
 // LoadUnitPrices 按物料编码批量取当前项目的单价（价格表里没有的编码不出现在结果里）。

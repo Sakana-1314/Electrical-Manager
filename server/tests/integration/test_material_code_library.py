@@ -86,6 +86,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
                 ["生效", "Y001", "交流接触器", "个", "CJX2-2510", "忽略"],
                 ["生效", "Y002", "控制电缆", "米", "KVV 4×1.5", "忽略"],
                 ["生效", "Y003", "", "箱", "", "忽略"],
+                ["停用", "Y009", "旧按钮(停)", "个", "LA38", "忽略"],
             ]
         ),
     )
@@ -99,7 +100,16 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
         "blank_name_count": 1,
         "blank_model_spec_count": 1,
         "truncated_model_spec_count": 0,
+        "excluded_stopped_count": 1,
     }
+
+    stopped = await client.get(
+        "/api/v1/procurement/material-codes",
+        headers=purchase_headers,
+        params={"material_code": "Y009"},
+    )
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["items"] == []
 
     by_name = await client.get(
         "/api/v1/procurement/material-codes",
@@ -313,6 +323,7 @@ async def test_import_csv(client: AsyncClient) -> None:
         "blank_name_count": 0,
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 0,
+        "excluded_stopped_count": 0,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
@@ -338,6 +349,7 @@ async def test_import_xls(client: AsyncClient) -> None:
         "blank_name_count": 0,
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 0,
+        "excluded_stopped_count": 0,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
@@ -414,19 +426,17 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
     job = await _wait_job(client, purchase_headers, response.json()["id"])
     assert job["status"] == "SUCCEEDED", job
     assert job["result"] == {
-        "imported_count": 2,
+        "imported_count": 1,
         "blank_name_count": 0,
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 1,
+        "excluded_stopped_count": 1,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     assert listed.status_code == 200, listed.text
     items = {item["material_code"]: item for item in listed.json()["items"]}
-    assert set(items) == {"C011-00001", "N004-00012"}
-    assert items["C011-00001"]["name"] == "吨袋(停)"
-    assert items["C011-00001"]["model_spec"] == "Φ115×120cm"
-    assert items["C011-00001"]["unit_name"] == "个"
+    assert set(items) == {"N004-00012"}
     assert items["N004-00012"]["model_spec"] == "型" * 255
 
 
