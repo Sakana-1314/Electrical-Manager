@@ -43,7 +43,7 @@
           <text class="message-text" user-select="{{true}}">{{message.content}}</text>
         </view>
         <view wx:else class="message-assistant">
-          <view wx:if="{{message.hasTools}}" class="thinking-block">
+          <view wx:if="{{message.hasTools || message.hasThinking}}" class="thinking-block">
             <view
               class="thinking-toggle"
               hover-class="thinking-toggle-hover"
@@ -54,14 +54,17 @@
               <text>{{i18n.agentThinkingProcess}}</text>
               <view class="thinking-chevron {{message.thinkingExpanded ? 'thinking-chevron-open' : ''}}"></view>
             </view>
-            <view wx:if="{{message.thinkingExpanded}}" class="tool-list">
-              <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-row">
-                <view class="tool-dot tool-dot-{{tool.status}}"></view>
-                <view class="tool-main">
-                  <text class="tool-title">{{tool.title}}</text>
-                  <text class="tool-status tool-status-{{tool.status}}">{{tool.statusLabel}}</text>
-                  <text wx:if="{{tool.durationText}}" class="tool-duration">{{tool.durationText}}</text>
-                  <text wx:if="{{tool.error}}" class="tool-error">{{tool.error}}</text>
+            <view wx:if="{{message.thinkingExpanded}}" class="thinking-body">
+              <view wx:if="{{message.thinkingText}}" class="think-text" user-select="{{true}}">{{message.thinkingText}}</view>
+              <view wx:if="{{message.hasTools}}" class="tool-list">
+                <view wx:for="{{message.tool_trace}}" wx:for-item="tool" wx:key="key" class="tool-row">
+                  <view class="tool-dot tool-dot-{{tool.status}}"></view>
+                  <view class="tool-main">
+                    <text class="tool-title">{{tool.title}}</text>
+                    <text class="tool-status tool-status-{{tool.status}}">{{tool.statusLabel}}</text>
+                    <text wx:if="{{tool.durationText}}" class="tool-duration">{{tool.durationText}}</text>
+                    <text wx:if="{{tool.error}}" class="tool-error">{{tool.error}}</text>
+                  </view>
                 </view>
               </view>
             </view>

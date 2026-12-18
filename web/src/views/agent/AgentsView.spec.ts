@@ -316,6 +316,51 @@ describe('AgentsView', () => {
     await flushPromises()
   })
 
+  it('流式输出中的 <think> 折叠且不显示标签，展开后可见思考内容', async () => {
+    api.createConversation.mockResolvedValue(conversation({ id: 5 }))
+    const detail: AgentConversationDetail = {
+      ...conversation({ id: 5, title: '查一下计划' }),
+      messages: [
+        {
+          id: 1,
+          role: 'user',
+          content: '查一下计划',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:00+08:00',
+        },
+        {
+          id: 2,
+          role: 'assistant',
+          content: '<think>正在推理<think>继续推理</think>最终回答',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:04+08:00',
+        },
+      ],
+    }
+    api.getConversation.mockResolvedValue(detail)
+    vi.mocked(streamAgentMessage).mockImplementation(async (_id, _payload, options) => {
+      options.onEvent({ type: 'delta', text: '<think>正在推理' })
+      options.onEvent({ type: 'delta', text: '<think>继续推理</think>最终回答' })
+      options.onEvent({ type: 'done', conversation_id: 5, message_id: 2, status: 'COMPLETE' })
+    })
+
+    const { view } = await mountView()
+    await view.find('textarea').setValue('查一下计划')
+    clickButton(view, '发送')
+    await flushPromises()
+    await flushPromises()
+
+    expect(view.text()).toContain('最终回答')
+    expect(view.text()).not.toContain('正在推理')
+    expect(view.find('.agent-thinking-toggle').exists()).toBe(true)
+    await view.find('.agent-thinking-toggle').trigger('click')
+    expect(view.text()).toContain('正在推理继续推理')
+  })
+
   it('旧后端 404 时展示不可用空态并可重试', async () => {
     api.listAgents.mockRejectedValueOnce(new Error('当前后端暂不支持该功能（HTTP 404）'))
     const { view } = await mountView()

@@ -13,6 +13,7 @@ import LoadingMask from '@/components/LoadingMask.vue'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
 import { renderMarkdown } from '@/utils/markdown'
 import { routeQueryPositiveInteger } from '@/utils/routeQuery'
+import { splitThinkContent } from '@/utils/think'
 import { formatShanghaiTime } from '@/utils/time'
 
 type UiMessageStatus = AgentMessageRead['status'] | 'STREAMING'
@@ -21,6 +22,8 @@ interface UiMessage {
   id: string
   role: 'user' | 'assistant'
   content: string
+  visible: string
+  thinking: string
   status: UiMessageStatus
   error_message: string | null
   tool_trace: AgentToolTraceEntry[]
@@ -125,16 +128,31 @@ function scheduleScroll(): void {
   })
 }
 
+function syncMessageThink(item: UiMessage, streaming: boolean): void {
+  if (item.role !== 'assistant') {
+    item.visible = item.content
+    item.thinking = ''
+    return
+  }
+  const parsed = splitThinkContent(item.content, streaming)
+  item.visible = parsed.visible
+  item.thinking = parsed.thinking
+}
+
 function toUiMessage(item: AgentMessageRead): UiMessage {
-  return {
+  const message: UiMessage = {
     id: String(item.id),
     role: item.role,
     content: item.content,
+    visible: item.content,
+    thinking: '',
     status: item.status,
     error_message: item.error_message ?? null,
     tool_trace: (item.tool_trace ?? []).map((entry) => ({ ...entry })),
     created_at: item.created_at,
   }
+  syncMessageThink(message, false)
+  return message
 }
 
 function upsertToolTrace(
@@ -341,6 +359,8 @@ async function sendMessage(): Promise<void> {
     id: `local-user-${clientMessageId}`,
     role: 'user',
     content,
+    visible: content,
+    thinking: '',
     status: 'COMPLETE',
     error_message: null,
     tool_trace: [],
@@ -351,6 +371,8 @@ async function sendMessage(): Promise<void> {
     id: `local-assistant-${clientMessageId}`,
     role: 'assistant',
     content: '',
+    visible: '',
+    thinking: '',
     status: 'STREAMING',
     error_message: null,
     tool_trace: [],
@@ -396,6 +418,7 @@ async function sendMessage(): Promise<void> {
           onEvent: (event) => {
             if (event.type === 'delta') {
               assistantDraft.content += event.text
+              syncMessageThink(assistantDraft, true)
               scheduleScroll()
             } else if (event.type === 'tool') {
               upsertToolTrace(assistantDraft.tool_trace, event)
@@ -412,6 +435,7 @@ async function sendMessage(): Promise<void> {
                     ? 'INTERRUPTED'
                     : 'FAILED'
               if (event.status === 'COMPLETE') assistantDraft.error_message = null
+              syncMessageThink(assistantDraft, false)
             }
           },
         },
@@ -424,6 +448,7 @@ async function sendMessage(): Promise<void> {
     if (aborted) {
       assistantDraft.status = 'INTERRUPTED'
       assistantDraft.error_message = '已停止生成'
+      syncMessageThink(assistantDraft, false)
     } else if (failure) {
       if (conversationId == null) {
         messages.value = messages.value.filter(
@@ -435,6 +460,7 @@ async function sendMessage(): Promise<void> {
         const text = streamState.error?.message ?? errorMessage(failure, '生成失败，请稍后重试')
         assistantDraft.status = 'FAILED'
         assistantDraft.error_message = text
+        syncMessageThink(assistantDraft, false)
         message.error(text)
       }
     } else {
@@ -597,7 +623,10 @@ onBeforeUnmount(() => {
                   </div>
                   <div class="agent-message-bubble">
                     <div
-                      v-if="item.role === 'assistant' && item.tool_trace.length > 0"
+                      v-if="
+                        item.role === 'assistant' &&
+                        (item.tool_trace.length > 0 || Boolean(item.thinking))
+                      "
                       class="agent-thinking"
                     >
                       <button
@@ -613,20 +642,32 @@ onBeforeUnmount(() => {
                           aria-hidden="true"
                         />
                       </button>
-                      <div v-if="expandedTraces[item.id]" class="agent-tool-trace">
-                        <div
-                          v-for="(entry, index) in item.tool_trace"
-                          :key="toolKey(entry, index)"
-                          class="agent-tool-row"
-                          :class="`is-${entry.status}`"
-                        >
-                          <span class="agent-tool-dot" aria-hidden="true" />
-                          <span class="agent-tool-title">{{ entry.title || entry.name }}</span>
-                          <span class="agent-tool-status">{{ toolStatusText(entry.status) }}</span>
-                          <span v-if="entry.duration_ms !== undefined" class="agent-tool-duration">
-                            {{ formatDuration(entry.duration_ms) }}
-                          </span>
-                          <span v-if="entry.error" class="agent-tool-error">{{ entry.error }}</span>
+                      <div v-if="expandedTraces[item.id]" class="agent-thinking-body">
+                        <div v-if="item.thinking" class="agent-think-text">
+                          {{ item.thinking }}
+                        </div>
+                        <div v-if="item.tool_trace.length > 0" class="agent-tool-trace">
+                          <div
+                            v-for="(entry, index) in item.tool_trace"
+                            :key="toolKey(entry, index)"
+                            class="agent-tool-row"
+                            :class="`is-${entry.status}`"
+                          >
+                            <span class="agent-tool-dot" aria-hidden="true" />
+                            <span class="agent-tool-title">{{ entry.title || entry.name }}</span>
+                            <span class="agent-tool-status">{{
+                              toolStatusText(entry.status)
+                            }}</span>
+                            <span
+                              v-if="entry.duration_ms !== undefined"
+                              class="agent-tool-duration"
+                            >
+                              {{ formatDuration(entry.duration_ms) }}
+                            </span>
+                            <span v-if="entry.error" class="agent-tool-error">{{
+                              entry.error
+                            }}</span>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -635,15 +676,15 @@ onBeforeUnmount(() => {
                       {{ item.content }}
                     </div>
                     <div v-else class="agent-assistant-content">
-                      <MarkdownContent v-if="item.content" :content="item.content" />
+                      <MarkdownContent v-if="item.visible" :content="item.visible" />
                       <span
-                        v-if="item.status === 'STREAMING' && !item.content"
+                        v-if="item.status === 'STREAMING' && !item.visible"
                         class="agent-typing"
                       >
                         正在思考…
                       </span>
                       <span
-                        v-if="item.status === 'STREAMING' && item.content"
+                        v-if="item.status === 'STREAMING' && item.visible"
                         class="agent-stream-cursor"
                         aria-hidden="true"
                       />
@@ -1526,5 +1567,24 @@ onBeforeUnmount(() => {
 }
 .agent-thinking .agent-tool-trace {
   margin-top: 8px;
+}
+
+.agent-thinking-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.agent-thinking-body .agent-tool-trace {
+  margin-top: 0;
+}
+
+.agent-think-text {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
 }
 </style>
