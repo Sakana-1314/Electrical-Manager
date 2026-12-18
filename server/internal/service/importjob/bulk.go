@@ -45,6 +45,14 @@ func ReplaceAllRows(s *db.Session, table string, cols []string, rows [][]any) er
 
 // ReplaceGlobalRows 整表替换全局表（无 project_id 列），cols 不含 created_at（自动补当前 UTC 时间）。
 func ReplaceGlobalRows(s *db.Session, table string, cols []string, rows [][]any) error {
+	if err := ReplaceGlobalRowsInTx(s, table, cols, rows); err != nil {
+		return err
+	}
+	return s.Commit()
+}
+
+// ReplaceGlobalRowsInTx 与 ReplaceGlobalRows 相同但不提交，供同一事务内继续写其它表后统一提交。
+func ReplaceGlobalRowsInTx(s *db.Session, table string, cols []string, rows [][]any) error {
 	if _, err := s.Exec("DELETE FROM `" + table + "`"); err != nil {
 		return err
 	}
@@ -72,5 +80,5 @@ func ReplaceGlobalRows(s *db.Session, table string, cols []string, rows [][]any)
 			return err
 		}
 	}
-	return s.Commit()
+	return nil
 }

@@ -38,6 +38,7 @@ const rows: MaterialCodeLibrary[] = [
     model_spec: 'CJX2-2510',
     unit_name: '个',
     unit_price: '12.5',
+    reference_usd_price: '11.428571',
   },
   {
     id: 2,
@@ -46,6 +47,7 @@ const rows: MaterialCodeLibrary[] = [
     model_spec: 'KVV 4×1.5',
     unit_name: '米',
     unit_price: null,
+    reference_usd_price: null,
   },
 ]
 
@@ -158,6 +160,15 @@ describe('MaterialCodeLibraryView', () => {
     expect(String(column.render?.(rows[1]))).toBe('—')
   })
 
+  it('参考美元单价列展示物料表同步的价格，没有价格的行显示破折号', async () => {
+    await mountView()
+
+    const column = columnByKey('reference_usd_price')
+    expect(column.title).toBe('参考美元单价（美元）')
+    expect(String(column.render?.(rows[0]))).toBe('11.428571 美元')
+    expect(String(column.render?.(rows[1]))).toBe('—')
+  })
+
   it('物料表与价格表各自回显上次导入时间', async () => {
     await mountView()
 
@@ -228,6 +239,8 @@ describe('MaterialCodeLibraryView', () => {
         blank_model_spec_count: 0,
         truncated_model_spec_count: 0,
         excluded_stopped_count: 2,
+        reference_usd_price_imported_count: 1,
+        reference_usd_price_skipped_count: 1,
       },
       error_code: null,
       error_message: null,
@@ -241,6 +254,10 @@ describe('MaterialCodeLibraryView', () => {
     await flushPromises()
 
     expect(document.body.textContent).toContain('已全量更新 3 条物料编码')
+    expect(document.body.textContent).toContain('已写入或更新 1 条参考美元单价')
+    expect(document.body.textContent).toContain(
+      '1 条参考美元单价为 0.00 或空值，已跳过（已有价格保留）',
+    )
     expect(document.body.textContent).toContain('2 条名称以“(停)”结尾，已自动排除。')
   })
 })

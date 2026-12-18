@@ -70,17 +70,10 @@ const router = createRouter({
           meta: { title: '备忘录' },
         },
         {
-          path: 'agent-capabilities',
-          alias: 'agent-tools',
-          name: 'agent-capabilities',
-          component: () => import('@/views/agent/AgentCapabilitiesView.vue'),
-          meta: { title: '能力', parent: '智能体', permission: 'ai:use', keepAlive: true },
-        },
-        {
           path: 'agents',
           name: 'agents',
           component: () => import('@/views/agent/AgentsView.vue'),
-          meta: { title: '智能体', parent: '智能体', permission: 'ai:use', keepAlive: true },
+          meta: { title: '智能体', permission: 'ai:use', keepAlive: true },
         },
         {
           path: 'warehouse/materials',
@@ -255,6 +248,12 @@ const router = createRouter({
           meta: { title: '项目管理', parent: '管理控制台' },
         },
         {
+          path: '/admin/agent-capabilities',
+          name: 'agent-capabilities',
+          component: () => import('@/views/agent/AgentCapabilitiesView.vue'),
+          meta: { title: '智能体能力', parent: '管理控制台' },
+        },
+        {
           path: '/admin/advanced',
           name: 'advanced-settings',
           component: () => import('@/views/settings/AdvancedSettingsView.vue'),
@@ -279,6 +278,15 @@ const router = createRouter({
           meta: { title: '关于', parent: '管理控制台' },
         },
       ],
+    },
+    {
+      // 智能体能力管理已迁入管理端，保留旧入口地址跳转。
+      path: '/agent-capabilities',
+      redirect: { name: 'agent-capabilities' },
+    },
+    {
+      path: '/agent-tools',
+      redirect: { name: 'agent-capabilities' },
     },
     {
       path: '/share/:token',

@@ -11,6 +11,7 @@ describe('管理端路由', () => {
       'users',
       'third-party-accounts',
       'projects',
+      'agent-capabilities',
       'push-channels',
       'advanced-settings',
       'attachments',

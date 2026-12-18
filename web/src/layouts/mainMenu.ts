@@ -5,7 +5,6 @@ import {
   BuildOutline,
   CalendarOutline,
   CartOutline,
-  ChatbubblesOutline,
   DocumentTextOutline,
   FileTrayStackedOutline,
   GridOutline,
@@ -15,6 +14,7 @@ import {
 } from '@vicons/ionicons5'
 import type { Permission } from '@/types/navigation'
 import { visibleNavFeatureKeys, type NavFeatureKey } from '@/utils/navigation'
+import AgentAiIcon from '@/components/AgentAiIcon.vue'
 
 /**
  * 后台侧栏一级菜单（主 tab）拼装。
@@ -53,14 +53,9 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
     { key: 'dashboard', build: () => link('工作台', 'dashboard', GridOutline) },
     { key: 'memos', build: () => link('备忘录', 'memos', DocumentTextOutline) },
     {
-      // 智能体：按 ai:use 权限位显示；工具启停与对话可用性在页面内再按权限判断。
+      // 智能体：按 ai:use 权限位显示；能力管理在管理端，业务端只保留对话入口。
       key: 'agents',
-      build: () => ({
-        label: '智能体',
-        key: 'agents-group',
-        icon: renderIcon(ChatbubblesOutline),
-        children: [link('能力', 'agent-capabilities'), link('智能体', 'agents')],
-      }),
+      build: () => link('智能体', 'agents', AgentAiIcon),
     },
     {
       key: 'warehouse',

@@ -11,6 +11,7 @@ describe('管理端侧栏菜单', () => {
       'organizations',
       'third-party-accounts',
       'projects',
+      'agent-capabilities',
       'push-channels',
       'advanced-settings',
       'attachments',

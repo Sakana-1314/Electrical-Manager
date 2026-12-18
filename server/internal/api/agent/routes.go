@@ -22,43 +22,55 @@ import (
 
 // Register 注册 /agent/profile、/agent/agents、/agent/tools、资源与提示词模板、/agent/conversations 路由。
 func Register(r *web.Router) {
-	// AI 能力：智能体对话、能力目录与资源 / 提示词模板都要求 ai:use 权限位。
-	ai := r.Group("/agent", auth.AIUser)
-	ai.GET("/profile", getAgentProfile)
+	// 能力目录与配置：管理端能力页由系统管理员访问，业务端需要 ai:use 读取可用智能体。
+	caps := r.Group("/agent", auth.AICapabilityReader)
 
-	agents := ai.Group("/agents")
+	agents := caps.Group("/agents")
 	agents.GET("", listAgents)
 	agents.POST("", createAgent, auth.SystemAdmin)
 	agents.PATCH("/{agent_id}", updateAgent, auth.SystemAdmin)
 	agents.DELETE("/{agent_id}", deleteAgent, auth.SystemAdmin)
 
-	tools := ai.Group("/tools")
+	tools := caps.Group("/tools")
 	tools.GET("", listAgentTools)
 	tools.PATCH("/{tool_name}", updateAgentTool, auth.SystemAdmin)
 
-	resources := ai.Group("/resources")
+	resources := caps.Group("/resources")
 	resources.GET("", listAgentResources)
 	resources.POST("", createAgentResource, auth.SystemAdmin)
 	resources.PATCH("/{resource_name}", updateAgentResource, auth.SystemAdmin)
 	resources.DELETE("/{resource_name}", deleteAgentResource, auth.SystemAdmin)
 
-	prompts := ai.Group("/prompt-templates")
+	prompts := caps.Group("/prompt-templates")
 	prompts.GET("", listAgentPromptTemplates)
 	prompts.POST("", createAgentPromptTemplate, auth.SystemAdmin)
 	prompts.PATCH("/{prompt_name}", updateAgentPromptTemplate, auth.SystemAdmin)
 	prompts.DELETE("/{prompt_name}", deleteAgentPromptTemplate, auth.SystemAdmin)
 	prompts.POST("/{prompt_name}/render", renderAgentPromptTemplate)
 
+	// 智能体对话与个人会话：业务端能力，统一要求 ai:use。
+	ai := r.Group("/agent", auth.AIUser)
+	ai.GET("/profile", getAgentProfile)
 	conv := ai.Group("/conversations")
 	conv.GET("", listConversations)
 	conv.POST("", createConversation)
 	conv.GET("/{conversation_id}", getConversation)
+	conv.PATCH("/{conversation_id}", updateConversation)
 	conv.DELETE("/{conversation_id}", deleteConversation)
 	registerWS(r)
 
 	if os.Getenv("APP_TEST_HOOKS") == "1" {
 		// 测试钩子：运行时覆盖模型接口配置，供集成测试指向本地桩服务（仅 APP_TEST_HOOKS=1 可调用）。
 		r.Raw().POST("/../../__test__/agent/llm", setAgentLLMTestConfig)
+		// 测试钩子：手动触发一次会话归档 / 过期清理，便于黑盒测试不依赖系统时钟。
+		hooks := r.Group("/__test__/agent")
+		hooks.POST("/conversation-maintenance", func(c *web.Ctx) error {
+			archived, deleted, err := agent.RunConversationMaintenanceOnce(c.Std())
+			if err != nil {
+				return err
+			}
+			return c.OK(map[string]any{"archived": archived, "deleted": deleted})
+		})
 	}
 }
 
@@ -507,9 +519,15 @@ func conversationRead(row model.AgentConversation, profile *model.AgentProfile) 
 		agentID = profile.ID
 		agentName = profile.Name
 	}
+	var archivedAt *schema.AwareTime
+	if row.ArchivedAt != nil {
+		v := schema.NewAwareTime(*row.ArchivedAt)
+		archivedAt = &v
+	}
 	return schema.AgentConversationRead{
 		ID: row.ID, AgentID: agentID, AgentName: agentName, Title: row.Title,
-		CreatedAt: schema.NewAwareTime(row.CreatedAt), UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
+		ArchivedAt: archivedAt,
+		CreatedAt:  schema.NewAwareTime(row.CreatedAt), UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
 	}
 }
 
@@ -562,10 +580,11 @@ func createConversation(c *web.Ctx) error {
 func listConversations(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
+	archived := p.QueryBool("archived", false)
 	if err := p.Err(); err != nil {
 		return err
 	}
-	rows, total, err := agent.ListConversations(c.DB, c.UserID, page, size)
+	rows, total, err := agent.ListConversations(c.DB, c.UserID, archived, page, size)
 	if err != nil {
 		return err
 	}
@@ -608,6 +627,26 @@ func getConversation(c *web.Ctx) error {
 		out.Messages[i] = messageRead(msg)
 	}
 	return c.OK(out)
+}
+
+func updateConversation(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("conversation_id")
+	var data schema.AgentConversationUpdate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	row, err := agent.SetConversationArchived(c.DB, c.UserID, id, *data.Archived)
+	if err != nil {
+		return err
+	}
+	profiles, err := agent.ListProfiles(c.DB)
+	if err != nil {
+		return err
+	}
+	byID, fallback := profileLookup(profiles)
+	return c.OK(conversationRead(*row, conversationProfile(*row, byID, fallback)))
 }
 
 func deleteConversation(c *web.Ctx) error {

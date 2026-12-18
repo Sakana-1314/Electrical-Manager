@@ -52,6 +52,7 @@ var tableOwner = map[string]string{
 	"purchase_request_line_image":  "procurement",
 	"material_code_library":        "procurement",
 	"material_price":               "procurement",
+	"material_usd_price":           "procurement",
 	// 业务域
 	"hazard":                  "hazard",
 	"hazard_unit":             "hazard",

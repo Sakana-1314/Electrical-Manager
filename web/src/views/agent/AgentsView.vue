@@ -17,6 +17,7 @@ import { splitThinkContent } from '@/utils/think'
 import { formatShanghaiTime } from '@/utils/time'
 
 type UiMessageStatus = AgentMessageRead['status'] | 'STREAMING'
+type ConversationView = 'active' | 'archived'
 
 interface UiMessage {
   id: string
@@ -52,7 +53,10 @@ const toolCount = ref(0)
 const conversations = ref<AgentConversationRead[]>([])
 const conversationsLoading = ref(false)
 const conversationsError = ref('')
+const conversationView = ref<ConversationView>('active')
+const archiveSupported = ref(true)
 const activeConversationId = ref<number | null>(null)
+const activeConversationArchivedAt = ref<string | null>(null)
 const messages = ref<UiMessage[]>([])
 const detailLoading = ref(false)
 const input = ref('')
@@ -75,12 +79,20 @@ const chatTitle = computed(() => {
   }
   return '智能体'
 })
+const activeConversationArchived = computed(() => Boolean(activeConversationArchivedAt.value))
 const canSend = computed(
   () =>
     Boolean(selectedAgent.value?.usable) &&
     llmConfigured.value &&
     toolCount.value > 0 &&
-    !streaming.value,
+    !streaming.value &&
+    !activeConversationArchived.value,
+)
+const composerPlaceholder = computed(() =>
+  activeConversationArchived.value ? '会话已归档，请先恢复后继续对话' : '输入消息',
+)
+const emptyConversationsText = computed(() =>
+  conversationView.value === 'archived' ? '暂无归档对话' : '暂无历史对话',
 )
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -190,11 +202,24 @@ function formatDuration(ms?: number): string {
   return `${(ms / 1000).toFixed(1)}s`
 }
 
+function hasArchiveField(item: AgentConversationRead): boolean {
+  return Object.prototype.hasOwnProperty.call(item, 'archived_at')
+}
+
+function detectArchiveSupport(items: AgentConversationRead[]): void {
+  if (items.length > 0) archiveSupported.value = hasArchiveField(items[0]!)
+}
+
 async function loadConversations(): Promise<void> {
   conversationsLoading.value = true
   conversationsError.value = ''
   try {
-    const page = await agentApi.listConversations({ page: 1, page_size: 100 })
+    const page = await agentApi.listConversations({
+      page: 1,
+      page_size: 100,
+      archived: conversationView.value === 'archived',
+    })
+    detectArchiveSupport(page.items)
     conversations.value = page.items
   } catch (error) {
     conversations.value = []
@@ -204,13 +229,22 @@ async function loadConversations(): Promise<void> {
   }
 }
 
+async function switchConversationView(view: ConversationView): Promise<void> {
+  if (!archiveSupported.value || conversationView.value === view) return
+  conversationView.value = view
+  await loadConversations()
+}
+
 async function loadConversationDetail(id: number): Promise<boolean> {
   detailLoading.value = true
   const token = ++conversationLoadToken
   try {
     const detail = await agentApi.getConversation(id)
     if (token !== conversationLoadToken) return false
+    if (hasArchiveField(detail)) archiveSupported.value = true
     activeConversationId.value = detail.id
+    activeConversationArchivedAt.value = detail.archived_at ?? null
+    if (detail.archived_at && archiveSupported.value) conversationView.value = 'archived'
     conversationAgentName.value = detail.agent_name || ''
     if (typeof detail.agent_id === 'number' && detail.agent_id > 0) {
       if (agents.value.some((agent) => agent.id === detail.agent_id)) {
@@ -234,10 +268,12 @@ async function loadConversationDetail(id: number): Promise<boolean> {
 
 async function openConversation(id: number): Promise<void> {
   activeConversationId.value = id
+  activeConversationArchivedAt.value = null
   messages.value = []
   const ok = await loadConversationDetail(id)
   if (!ok) {
     activeConversationId.value = null
+    activeConversationArchivedAt.value = null
     messages.value = []
     await syncConversationQuery(null)
     return
@@ -249,11 +285,13 @@ async function selectConversation(conversation: AgentConversationRead): Promise<
   if (streaming.value) return
   if (conversation.id === activeConversationId.value && !detailLoading.value) return
   activeConversationId.value = conversation.id
+  activeConversationArchivedAt.value = conversation.archived_at ?? null
   messages.value = []
   await syncConversationQuery(conversation.id)
   const ok = await loadConversationDetail(conversation.id)
   if (!ok) {
     activeConversationId.value = null
+    activeConversationArchivedAt.value = null
     messages.value = []
     await syncConversationQuery(null)
   }
@@ -262,10 +300,15 @@ async function selectConversation(conversation: AgentConversationRead): Promise<
 async function startNewChat(): Promise<void> {
   if (streaming.value) return
   activeConversationId.value = null
+  activeConversationArchivedAt.value = null
   conversationAgentName.value = ''
   messages.value = []
   input.value = ''
   await syncConversationQuery(null)
+  if (archiveSupported.value && conversationView.value !== 'active') {
+    conversationView.value = 'active'
+    await loadConversations()
+  }
 }
 
 function selectAgent(agent: AgentRead): void {
@@ -275,8 +318,53 @@ function selectAgent(agent: AgentRead): void {
   conversationAgentName.value = ''
   if (activeConversationId.value != null) {
     activeConversationId.value = null
+    activeConversationArchivedAt.value = null
     messages.value = []
     void syncConversationQuery(null)
+  }
+}
+
+async function archiveConversation(conversation: AgentConversationRead): Promise<void> {
+  if (streaming.value || !archiveSupported.value) return
+  try {
+    const updated = await agentApi.updateConversation(conversation.id, true)
+    conversations.value = conversations.value.filter((item) => item.id !== conversation.id)
+    if (activeConversationId.value === conversation.id) {
+      activeConversationArchivedAt.value = updated.archived_at ?? new Date().toISOString()
+    }
+    message.success('对话已归档')
+  } catch (error) {
+    message.error(errorMessage(error, '归档对话失败'))
+  }
+}
+
+async function restoreConversation(conversation: AgentConversationRead): Promise<void> {
+  if (streaming.value || !archiveSupported.value) return
+  try {
+    const updated = await agentApi.updateConversation(conversation.id, false)
+    conversations.value = conversations.value.filter((item) => item.id !== conversation.id)
+    if (activeConversationId.value === conversation.id) {
+      activeConversationArchivedAt.value = updated.archived_at ?? null
+    }
+    message.success('已取消归档')
+  } catch (error) {
+    message.error(errorMessage(error, '取消归档失败'))
+  }
+}
+
+async function restoreActiveConversation(): Promise<void> {
+  if (activeConversationId.value == null || streaming.value) return
+  const id = activeConversationId.value
+  try {
+    const updated = await agentApi.updateConversation(id, false)
+    activeConversationArchivedAt.value = updated.archived_at ?? null
+    if (archiveSupported.value) {
+      conversationView.value = 'active'
+      await loadConversations()
+    }
+    message.success('已取消归档')
+  } catch (error) {
+    message.error(errorMessage(error, '取消归档失败'))
   }
 }
 
@@ -294,6 +382,7 @@ function confirmDeleteConversation(conversation: AgentConversationRead): void {
         conversations.value = conversations.value.filter((item) => item.id !== conversation.id)
         if (activeConversationId.value === conversation.id) {
           activeConversationId.value = null
+          activeConversationArchivedAt.value = null
           messages.value = []
           await syncConversationQuery(null)
         }
@@ -345,7 +434,7 @@ function onInputKeydown(event: KeyboardEvent): void {
 }
 
 async function sendMessage(): Promise<void> {
-  if (!selectedAgent.value || streaming.value) return
+  if (!selectedAgent.value || streaming.value || activeConversationArchived.value) return
   if (!llmConfigured.value || toolCount.value <= 0 || !selectedAgent.value.usable) return
   const content = input.value.trim()
   if (!content) return
@@ -402,6 +491,8 @@ async function sendMessage(): Promise<void> {
         )
         conversationId = created.id
         activeConversationId.value = created.id
+        activeConversationArchivedAt.value = created.archived_at ?? null
+        if (!hasArchiveField(created)) archiveSupported.value = false
         if (created.agent_name) conversationAgentName.value = created.agent_name
         conversations.value = [
           created,
@@ -550,6 +641,34 @@ onBeforeUnmount(() => {
               </n-button>
             </div>
 
+            <div
+              v-if="archiveSupported"
+              class="agent-history-tabs"
+              role="tablist"
+              aria-label="对话范围"
+            >
+              <button
+                type="button"
+                role="tab"
+                class="agent-history-tab"
+                :class="{ 'is-active': conversationView === 'active' }"
+                :aria-selected="conversationView === 'active'"
+                @click="switchConversationView('active')"
+              >
+                最近
+              </button>
+              <button
+                type="button"
+                role="tab"
+                class="agent-history-tab"
+                :class="{ 'is-active': conversationView === 'archived' }"
+                :aria-selected="conversationView === 'archived'"
+                @click="switchConversationView('archived')"
+              >
+                归档
+              </button>
+            </div>
+
             <div class="agent-conversations">
               <LoadingMask :show="conversationsLoading" text="加载会话…" />
               <p v-if="conversationsError" class="agent-aside-error">
@@ -562,7 +681,7 @@ onBeforeUnmount(() => {
                 v-else-if="!conversationsLoading && conversations.length === 0"
                 class="agent-aside-empty"
               >
-                暂无历史对话
+                {{ emptyConversationsText }}
               </p>
               <ul v-else class="agent-conversation-list">
                 <li v-for="conversation in conversations" :key="conversation.id">
@@ -580,18 +699,46 @@ onBeforeUnmount(() => {
                         {{ conversation.title?.trim() || '新对话' }}
                       </span>
                       <span class="agent-conversation-time">
-                        {{ formatShanghaiTime(conversation.updated_at) }}
+                        {{
+                          formatShanghaiTime(
+                            conversationView === 'archived'
+                              ? (conversation.archived_at ?? conversation.updated_at)
+                              : conversation.updated_at,
+                          )
+                        }}
                       </span>
                     </button>
-                    <button
-                      type="button"
-                      class="agent-conversation-delete"
-                      :disabled="streaming"
-                      aria-label="删除对话"
-                      @click.stop="confirmDeleteConversation(conversation)"
-                    >
-                      删除
-                    </button>
+                    <div class="agent-conversation-actions">
+                      <button
+                        v-if="archiveSupported && conversationView === 'active'"
+                        type="button"
+                        class="agent-conversation-action"
+                        :disabled="streaming"
+                        aria-label="归档对话"
+                        @click.stop="archiveConversation(conversation)"
+                      >
+                        归档
+                      </button>
+                      <button
+                        v-else-if="archiveSupported && conversationView === 'archived'"
+                        type="button"
+                        class="agent-conversation-action"
+                        :disabled="streaming"
+                        aria-label="取消归档"
+                        @click.stop="restoreConversation(conversation)"
+                      >
+                        恢复
+                      </button>
+                      <button
+                        type="button"
+                        class="agent-conversation-action agent-conversation-delete"
+                        :disabled="streaming"
+                        aria-label="删除对话"
+                        @click.stop="confirmDeleteConversation(conversation)"
+                      >
+                        删除
+                      </button>
+                    </div>
                   </div>
                 </li>
               </ul>
@@ -602,6 +749,17 @@ onBeforeUnmount(() => {
         <section class="agent-chat">
           <div class="agent-chat-head">
             <span class="agent-chat-name">{{ chatTitle }}</span>
+            <div v-if="activeConversationArchived" class="agent-chat-archived">
+              <n-tag size="small" :bordered="false" type="warning">已归档</n-tag>
+              <n-button
+                size="small"
+                secondary
+                :disabled="streaming"
+                @click="restoreActiveConversation"
+              >
+                恢复会话
+              </n-button>
+            </div>
           </div>
 
           <div class="agent-chat-body">
@@ -609,7 +767,7 @@ onBeforeUnmount(() => {
             <div ref="messageListRef" class="agent-messages" role="log" aria-live="polite">
               <div v-if="!loading && !selectedAgent && messages.length === 0" class="agent-intro">
                 <p class="agent-intro-title">暂无可用的智能体</p>
-                <p class="agent-intro-desc">请联系管理员在能力管理中配置并启用智能体。</p>
+                <p class="agent-intro-desc">请在管理控制台「智能体能力」中配置并启用智能体。</p>
               </div>
               <template v-if="messages.length > 0">
                 <div
@@ -728,7 +886,7 @@ onBeforeUnmount(() => {
               v-model:value="input"
               type="textarea"
               class="agent-input"
-              placeholder="输入消息"
+              :placeholder="composerPlaceholder"
               :autosize="{ minRows: 2, maxRows: 6 }"
               :maxlength="8000"
               :disabled="!canSend"
@@ -984,7 +1142,7 @@ onBeforeUnmount(() => {
 }
 
 .agent-conversation-main:disabled,
-.agent-conversation-delete:disabled {
+.agent-conversation-action:disabled {
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -1003,16 +1161,56 @@ onBeforeUnmount(() => {
   font-size: 11px;
 }
 
-.agent-conversation-delete {
-  flex: none;
-  padding: 0 8px;
+.agent-history-tabs {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--color-surface);
+}
+
+.agent-history-tab {
+  padding: 3px 10px;
   border: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.agent-history-tab.is-active {
+  background: var(--color-panel);
+  color: var(--color-text-strong);
+  font-weight: 600;
+}
+
+.agent-conversation-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.agent-conversation-action {
+  padding: 0 5px;
+  border: 0;
   background: transparent;
   color: var(--color-text-muted);
   font: inherit;
   font-size: 11px;
+  line-height: 1;
   cursor: pointer;
+}
+
+.agent-conversation-action:hover:not(:disabled) {
+  color: var(--color-primary);
+}
+
+.agent-conversation-delete {
+  border-radius: 0 8px 8px 0;
+  padding-right: 8px;
 }
 
 .agent-conversation-delete:hover:not(:disabled) {
@@ -1056,6 +1254,13 @@ onBeforeUnmount(() => {
   color: var(--color-text-strong);
   font-size: 15px;
   font-weight: 600;
+}
+
+.agent-chat-archived {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
 }
 
 .agent-chat-desc {

@@ -24,6 +24,7 @@ import type {
 export interface AgentConversationListQuery {
   page?: number
   page_size?: number
+  archived?: boolean
 }
 
 export interface AgentProfileResult {
@@ -170,6 +171,10 @@ export const agentApi = {
       .then((r) => r.data),
   getConversation: (id: number) =>
     apiClient.get<AgentConversationDetail>(`/agent/conversations/${id}`).then((r) => r.data),
+  updateConversation: (id: number, archived: boolean) =>
+    apiClient
+      .patch<AgentConversationRead>(`/agent/conversations/${id}`, { archived })
+      .then((r) => r.data),
   deleteConversation: (id: number) =>
     apiClient.delete<void>(`/agent/conversations/${id}`).then(() => undefined),
 }

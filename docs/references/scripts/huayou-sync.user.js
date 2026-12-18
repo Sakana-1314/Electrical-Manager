@@ -1690,8 +1690,12 @@
       const blankModel = Number(result.blank_model_spec_count || 0);
       const truncated = Number(result.truncated_model_spec_count || 0);
       const excludedStopped = Number(result.excluded_stopped_count || 0);
+      const usdImported = Number(result.reference_usd_price_imported_count || 0);
+      const usdSkipped = Number(result.reference_usd_price_skipped_count || 0);
       const notes = [
         `已全量更新 ${imported} 条物料编码`,
+        usdImported ? `参考美元单价更新 ${usdImported} 条` : "",
+        usdSkipped ? `参考美元单价 0/空跳过 ${usdSkipped} 条` : "",
         blankName ? `名称空 ${blankName} 条` : "",
         blankModel ? `型号空 ${blankModel} 条` : "",
         truncated ? `型号超长截断 ${truncated} 条` : "",

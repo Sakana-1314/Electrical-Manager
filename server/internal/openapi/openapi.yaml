@@ -797,7 +797,7 @@ paths:
       tags:
       - 智能体
       summary: 智能体列表
-      description: 需要 `ai:use` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt`
+      description: 需要 `ai:use` 或 `system:admin` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt`
         仅系统管理员返回内容，其他账号为空串。
       operationId: list_agents_api_v1_agent_agents_get
       security:
@@ -834,7 +834,7 @@ paths:
                 details: {}
                 request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
         '403':
-          description: 权限不足（缺少 ai:use 权限位）
+          description: 权限不足（缺少 ai:use 与 system:admin 权限位）
           content:
             application/json:
               schema:
@@ -1106,7 +1106,7 @@ paths:
       tags:
       - 智能体
       summary: 智能体工具能力列表
-      description: 需要 `ai:use` 权限位；列出全部内置工具能力及管理员启停状态，`allowed` 表示当前登录账号是否具备工具所需权限，`version`
+      description: 需要 `ai:use` 或 `system:admin` 权限位；列出全部内置工具能力及管理员启停状态，`allowed` 表示当前登录账号是否具备工具所需权限，`version`
         为全局工具配置版本（保存启停时用于乐观锁）。
       operationId: list_agent_tools_api_v1_agent_tools_get
       security:
@@ -1346,7 +1346,7 @@ paths:
       tags:
       - 智能体
       summary: 智能体资源列表
-      description: 需要 `ai:use` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
+      description: 需要 `ai:use` 或 `system:admin` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
       operationId: list_agent_resources_api_v1_agent_resources_get
       security:
       - HTTPBearer: []
@@ -1651,7 +1651,7 @@ paths:
       tags:
       - 智能体
       summary: 提示词模板列表
-      description: 列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
+      description: 需要 `ai:use` 或 `system:admin` 权限位；列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
       operationId: list_agent_prompt_templates_api_v1_agent_prompt_templates_get
       security:
       - HTTPBearer: []
@@ -2025,7 +2025,7 @@ paths:
       tags:
       - 智能体
       summary: 我的会话列表
-      description: 分页列出当前登录用户自己的会话，按最近更新倒序；每条会话返回所属智能体的 id 与名称。
+      description: 分页列出当前登录用户自己的会话：默认返回未归档会话（按最近更新倒序），`archived=true` 返回已归档会话（按归档时间倒序）；每条会话返回所属智能体的 id 与名称。
       operationId: list_conversations_api_v1_agent_conversations_get
       security:
       - HTTPBearer: []
@@ -2048,6 +2048,14 @@ paths:
           minimum: 1
           default: 20
           title: Page Size
+      - name: archived
+        in: query
+        required: false
+        description: true 返回已归档会话，默认 false 返回未归档会话
+        schema:
+          type: boolean
+          default: false
+          title: Archived
       responses:
         '200':
           description: Successful Response
@@ -2061,6 +2069,7 @@ paths:
                   agent_id: 1
                   agent_name: 申购助手
                   title: 查一下最近的申购计划
+                  archived_at: null
                   created_at: '2026-09-13T10:25:00+08:00'
                   updated_at: '2026-09-13T10:25:04+08:00'
                 page: 1
@@ -2116,6 +2125,7 @@ paths:
                 agent_id: 1
                 agent_name: 申购助手
                 title: 查一下最近的申购计划
+                archived_at: null
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
         '400':
@@ -2205,6 +2215,7 @@ paths:
                 agent_id: 1
                 agent_name: 申购助手
                 title: 查一下最近的申购计划
+                archived_at: null
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
                 messages:
@@ -2236,6 +2247,78 @@ paths:
               example:
                 code: NOT_FOUND
                 message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    patch:
+      tags:
+      - 智能体
+      summary: 归档或取消归档会话
+      description: 归档当前登录用户自己的会话（记录 archived_at，不改变 updated_at）；取消归档清空 archived_at 并将 updated_at 刷新为当前时间，重新计算 3 天自动归档倒计时。重复执行幂等。
+      operationId: update_conversation_api_v1_agent_conversations__conversation_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: conversation_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Conversation Id
+        description: 会话 id（仅可访问当前登录用户自己的会话）
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConversationUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentConversationRead'
+              example:
+                id: 1
+                agent_id: 1
+                agent_name: 申购助手
+                title: 查一下最近的申购计划
+                archived_at: '2026-09-16T01:00:00+08:00'
+                created_at: '2026-09-13T10:25:00+08:00'
+                updated_at: '2026-09-13T10:25:04+08:00'
+        '400':
+          description: 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 会话不存在
                 details: {}
                 request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
         '401':
@@ -6351,7 +6434,7 @@ paths:
       tags:
       - 物料编码库
       summary: 导入物料编码或物料价格
-      description: 按 `table` 分流：物料表整表替换物料编码库，价格表整表替换物料价格。
+      description: 按 `table` 分流：物料表整表替换物料编码库，若含可选「参考美元单价」列则同步写入或更新非零美元价（0.00 或空值跳过并保留已有价格，旧模板无该列时不改美元价）；价格表整表替换人民币全成本价格。
       operationId: import_material_codes_api_v1_procurement_material_codes_import_post
       security:
       - HTTPBearer: []
@@ -22065,6 +22148,13 @@ components:
         title:
           type: string
           title: Title
+        archived_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Archived At
+          description: 归档时间；未归档为 null
         created_at:
           type: string
           format: date-time
@@ -22094,6 +22184,7 @@ components:
         agent_id: 1
         agent_name: 申购助手
         title: 查一下最近的申购计划
+        archived_at: null
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
         messages:
@@ -22145,6 +22236,7 @@ components:
           agent_id: 1
           agent_name: 申购助手
           title: 查一下最近的申购计划
+          archived_at: null
           created_at: '2026-09-13T10:25:00+08:00'
           updated_at: '2026-09-13T10:25:04+08:00'
         page: 1
@@ -22166,6 +22258,13 @@ components:
         title:
           type: string
           title: Title
+        archived_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Archived At
+          description: 归档时间；未归档为 null
         created_at:
           type: string
           format: date-time
@@ -22189,8 +22288,23 @@ components:
         agent_id: 1
         agent_name: 申购助手
         title: 查一下最近的申购计划
+        archived_at: null
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
+    AgentConversationUpdate:
+      properties:
+        archived:
+          type: boolean
+          title: Archived
+          description: true 归档会话；false 取消归档并刷新 updated_at
+      additionalProperties: false
+      type: object
+      required:
+      - archived
+      title: AgentConversationUpdate
+      description: 归档 / 取消归档会话请求体。
+      examples:
+      - archived: true
     AgentCreate:
       properties:
         name:
@@ -25545,6 +25659,12 @@ components:
           - type: string
           - type: 'null'
           title: Unit Price
+        reference_usd_price:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reference Usd Price
+          description: 物料表导入时同步的参考美元单价；没有价格时为 null
       type: object
       required:
       - id
@@ -25560,6 +25680,7 @@ components:
         model_spec: CJX2-2510 AC220V
         unit_name: 个
         unit_price: '46.55'
+        reference_usd_price: '11.428571'
     MemoCreate:
       properties:
         title:

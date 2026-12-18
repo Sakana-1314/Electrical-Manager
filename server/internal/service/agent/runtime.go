@@ -86,6 +86,9 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 		}
 		return &PreparedTurn{Conversation: conv, Agent: profile, Caller: caller, Replay: assistant, turnID: turnID}, nil
 	}
+	if conv.ArchivedAt != nil {
+		return nil, apperr.New("CONVERSATION_ARCHIVED", "该会话已归档，请先取消归档后再继续对话").WithStatus(409)
+	}
 	userMsg, existing, err := AddUserMessage(s, caller.UserID, conv.ID, turnID, content)
 	if err != nil {
 		return nil, err

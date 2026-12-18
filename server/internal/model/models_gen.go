@@ -271,6 +271,17 @@ type MaterialPrice struct {
 const TableMaterialPrice = "material_price"
 const ColsMaterialPrice = `"id", "material_code", "unit_price", "created_at"`
 
+// MaterialUSDPrice ↔ 表 `material_usd_price`。
+type MaterialUSDPrice struct {
+	ID                int64         `db:"id" json:"id"`
+	MaterialCode      string        `db:"material_code" json:"material_code"`
+	ReferenceUSDPrice jtype.Decimal `db:"reference_usd_price" json:"reference_usd_price"`
+	CreatedAt         time.Time     `db:"created_at" json:"created_at"`
+}
+
+const TableMaterialUSDPrice = "material_usd_price"
+const ColsMaterialUSDPrice = `"id", "material_code", "reference_usd_price", "created_at"`
+
 // Memo ↔ 表 `memo`。
 type Memo struct {
 	ID        int64     `db:"id" json:"id"`
@@ -808,17 +819,18 @@ const ColsAgentPromptTemplate = `"id", "name", "title", "description", "content"
 
 // AgentConversation ↔ 表 `agent_conversation`（全局）。
 type AgentConversation struct {
-	ID             int64     `db:"id" json:"id"`
-	UserID         int64     `db:"user_id" json:"user_id"`
-	AgentID        string    `db:"agent_id" json:"agent_id"`
-	AgentProfileID *int64    `db:"agent_profile_id" json:"agent_profile_id"`
-	Title          string    `db:"title" json:"title"`
-	CreatedAt      time.Time `db:"created_at" json:"created_at"`
-	UpdatedAt      time.Time `db:"updated_at" json:"updated_at"`
+	ID             int64      `db:"id" json:"id"`
+	UserID         int64      `db:"user_id" json:"user_id"`
+	AgentID        string     `db:"agent_id" json:"agent_id"`
+	AgentProfileID *int64     `db:"agent_profile_id" json:"agent_profile_id"`
+	Title          string     `db:"title" json:"title"`
+	ArchivedAt     *time.Time `db:"archived_at" json:"archived_at"`
+	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt      time.Time  `db:"updated_at" json:"updated_at"`
 }
 
 const TableAgentConversation = "agent_conversation"
-const ColsAgentConversation = `"id", "user_id", "agent_id", "agent_profile_id", "title", "created_at", "updated_at"`
+const ColsAgentConversation = `"id", "user_id", "agent_id", "agent_profile_id", "title", "archived_at", "created_at", "updated_at"`
 
 // AgentMessage ↔ 表 `agent_message`（全局）。
 type AgentMessage struct {

@@ -65,17 +65,57 @@ func GetConversation(s *db.Session, userID, conversationID int64) (*model.AgentC
 	return &row, nil
 }
 
-// ListConversations 分页列出当前用户的会话（最近更新在前）。
-func ListConversations(s *db.Session, userID int64, page, pageSize int64) ([]model.AgentConversation, int64, error) {
+// ListConversations 分页列出当前用户指定归档状态的会话（未归档按最近更新，归档按归档时间倒序）。
+func ListConversations(s *db.Session, userID int64, archived bool, page, pageSize int64) ([]model.AgentConversation, int64, error) {
+	where := "user_id = ? AND archived_at IS NULL"
+	orderBy := "updated_at DESC, id DESC"
+	if archived {
+		where = "user_id = ? AND archived_at IS NOT NULL"
+		orderBy = "archived_at DESC, id DESC"
+	}
 	var total int64
-	if err := s.Get(&total, "SELECT COUNT(*) FROM agent_conversation WHERE user_id = ?", userID); err != nil {
+	if err := s.Get(&total, "SELECT COUNT(*) FROM agent_conversation WHERE "+where, userID); err != nil {
 		return nil, 0, err
 	}
 	var rows []model.AgentConversation
-	if err := s.Select(&rows, "SELECT "+model.ColsAgentConversation+" FROM agent_conversation WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?", userID, pageSize, common.Offset(page, pageSize)); err != nil {
+	if err := s.Select(&rows, "SELECT "+model.ColsAgentConversation+" FROM agent_conversation WHERE "+where+" ORDER BY "+orderBy+" LIMIT ? OFFSET ?", userID, pageSize, common.Offset(page, pageSize)); err != nil {
 		return nil, 0, err
 	}
 	return rows, total, nil
+}
+
+// SetConversationArchived 归档或取消归档当前用户自己的会话。
+// 归档只记录 archived_at，不改 updated_at；取消归档清空 archived_at 并把 updated_at 刷新为当前时间，
+// 从而重新计算 3 天自动归档倒计时。重复执行保持幂等。
+func SetConversationArchived(s *db.Session, userID, conversationID int64, archived bool) (*model.AgentConversation, error) {
+	var row model.AgentConversation
+	found, err := s.Find(&row, "SELECT "+model.ColsAgentConversation+" FROM agent_conversation WHERE id = ? AND user_id = ? FOR UPDATE", conversationID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, apperr.NotFound("会话")
+	}
+	now := common.UTCNow()
+	if archived {
+		if row.ArchivedAt != nil {
+			return &row, nil
+		}
+		if _, err := s.Exec("UPDATE agent_conversation SET archived_at = ? WHERE id = ? AND archived_at IS NULL", now, conversationID); err != nil {
+			return nil, err
+		}
+		row.ArchivedAt = &now
+		return &row, nil
+	}
+	if row.ArchivedAt == nil {
+		return &row, nil
+	}
+	if _, err := s.Exec("UPDATE agent_conversation SET archived_at = NULL, updated_at = ? WHERE id = ?", now, conversationID); err != nil {
+		return nil, err
+	}
+	row.ArchivedAt = nil
+	row.UpdatedAt = now
+	return &row, nil
 }
 
 // DeleteConversation 删除当前用户自己的会话（消息级联删除）。
