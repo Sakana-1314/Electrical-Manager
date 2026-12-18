@@ -10,6 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, AsyncIterator
 from urllib.parse import urlsplit
 
+import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, text
 from websockets.asyncio.client import connect
