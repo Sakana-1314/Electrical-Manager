@@ -301,6 +301,21 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   ) {
     throw new Error('The profile page must keep user info and must not host project switching.');
   }
+  if (
+    !profileScript.includes("require('../../utils/project')") ||
+    !profileScript.includes('ensureProject') ||
+    !profileScript.includes('getCurrentProjectId')
+  ) {
+    throw new Error('The profile page must resolve the current project before opening the web version.');
+  }
+  if (
+    !appConfig.pages.includes('pages/web-view/web-view') ||
+    !profileScript.includes('/pages/web-view/web-view') ||
+    profileScript.includes('openEmbeddedMiniProgram') ||
+    !read('pages/web-view/web-view.wxml').includes('<web-view')
+  ) {
+    throw new Error('The web version must open in the current Mini Program web-view page.');
+  }
   if (fs.existsSync(path.join(root, 'components/project-switcher'))) {
     throw new Error('components/project-switcher must be removed: project is a list filter.');
   }

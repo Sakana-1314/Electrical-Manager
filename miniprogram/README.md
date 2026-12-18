@@ -13,20 +13,20 @@
 3. 使用微信开发者工具导入本目录。
 4. 将 `project.config.json` 的 `appid` 替换为正式小程序 AppID。
 5. 在微信开发者工具中执行“工具 → 构建 npm”。
-6. 在小程序后台把 `config/index.js` 里的域名配置为 request 与 uploadFile 合法域名，并把同一域名的 `wss://` 地址配置为 **socket 合法域名**（智能体对话使用 WebSocket）。
+6. 在小程序后台把 `config/index.js` 里的域名配置为 request 与 uploadFile 合法域名，并把同一域名的 `wss://` 地址配置为 **socket 合法域名**（智能体对话使用 WebSocket）；再把后端 `APP_WEB_BASE_URL` 的网页端域名配置为 **业务域名**（小程序内 `web-view` 打开网页版需要）。
 
 提交前执行 `npm run check`（静态结构检查，含官方主题令牌、接线与接口域名配置校验）与 `npm test`（页面逻辑冒烟测试，用最小 wx 桩加载页面，不需要开发者工具）。
 
 ## 分包与目录结构
 
-页面按功能分组拆成独立分包（目录风格与御坂学习中转小程序一致：`packages/<组>/pages/<页面>/<页面>`），
-主包只保留启动与扫码直达页，加上完整的 TDesign 组件库（约 1.5MB，**不做组件裁剪**——
+页面按功能分组拆成独立分包（目录风格统一为：`packages/<组>/pages/<页面>/<页面>`），
+主包只保留启动、扫码直达与网页版页，加上完整的 TDesign 组件库（约 1.5MB，**不做组件裁剪**——
 按 `usingComponents` 裁剪会漏掉组件 JS 的 import 依赖，`t-picker` 曾因此真机加载失败）。
 上传前 `scripts/upload.js` 会用 `ci.packNpm` 构建完整组件库并校验主包 ≤ 2048KB（当前约 1.72MB，余量 ~320KB）。
 
 | 包 | 页面 |
 | --- | --- |
-| 主包 `pages/` | 首页、绑定、网页登录确认、个人信息、扫码出库、出库成功、注册关闭 |
+| 主包 `pages/` | 首页、绑定、网页登录确认、网页版（`web-view`）、个人信息、扫码出库、出库成功、注册关闭 |
 | `packages/warehouse` | 二级库库存、物资详情、物资档案、物资表单、扫码入库、出入库记录 |
 | `packages/procurement` | 申购计划 / 计划详情、申购记录 / 记录详情、物料编码 / 编码详情 |
 | `packages/ledger` | 台账查看、台账详情 |
@@ -56,6 +56,15 @@
 - 本地开发：复制模板后只填域名（origin），`/api/v1` 前缀由 `config/api.js` 统一追加。
 - CI 上传：工作流从 GitHub Secret `MINIPROGRAM_API_BASE_URL` 生成 `config/index.js`（结尾斜杠会被去掉），缺失时直接失败。
 - `npm run check` 会校验 `apiBaseUrl` 是纯域名（不带路径），且 `config/api.js` 能正确追加 `/api/v1`。
+
+## 进入网页版（小程序内 web-view）
+
+个人信息页「进入网页版」先等当前项目解析完成，再调 `POST /auth/handoff-codes` 创建一次性登录交接码
+（60 秒有效），把交接码、当前项目 `project_id` 与目标路径拼成
+`{web_base_url}/web-open?code=…&path=/&project_id=…`，然后通过 `wx.navigateTo` 在当前小程序内打开
+`pages/web-view/web-view?url=…`，由该页的 `<web-view>` 加载网页版。网页端用一次性交接码兑换与密码登录
+相同的完整会话（`access` + `refresh` + 用户信息），并先解析写回当前项目再落到工作台，避免进入业务页后
+因缺少 `project_id` 报 `PROJECT_REQUIRED`。需要在小程序后台把 `APP_WEB_BASE_URL` 的域名配置为业务域名。
 
 ## 智能体语音输入（WechatSI 插件）
 

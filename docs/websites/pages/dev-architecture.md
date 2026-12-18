@@ -34,7 +34,7 @@ Electrical-Manager/
 ├── server/ Dockerfile（多阶段 Go 构建）、go.mod、Makefile、cmd/server/（入口）、internal/（见「后端目录结构」）、templates/（Excel 布局 JSON）、
 │           data/（uploads/imports/exports、logs/）、scripts/（openapi_examples.py、e2e_simulation.py）、tools/run_contract_tests.sh、tests/（黑盒契约测试）
 ├── web/    Dockerfile（node:22-alpine → nginx:1.27-alpine）、nginx.conf、vite.config.ts、vitest.config.ts、src/（api、router、stores、views、components、composables…）
-└── miniprogram/  app.json（主包 6 页 + 9 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
+└── miniprogram/  app.json（主包 7 页 + 9 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
 ```
 
 <Tabs :tabs="[
@@ -102,7 +102,7 @@ web/src/
 | 路径 | name | 组件文件 | 鉴权 | 职责 |
 | --- | --- | --- | --- | --- |
 | `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：左侧深色科技风品牌面板（网格 / 极光 / 能力点 / `LoginTerminal` AI 终端），右侧表单卡片；默认「小程序扫码」页签通过 SSE 长连接（服务端 15 秒心跳）等待结果，另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
-| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：读取 `?code=`（一次性登录交接码），调 `POST /auth/handoff-codes/{code}/exchange` 换取完整会话（access + refresh + user）并写入本地后跳落地路由；code 读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
+| `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：读取 `?code=`（一次性登录交接码），调 `POST /auth/handoff-codes/{code}/exchange` 换取完整会话（access + refresh + user）并写入本地，按 `?project_id=` 应用当前项目并在跳转前拉取项目列表写回本地（缺省时回退默认项目，避免申购写操作报 `PROJECT_REQUIRED`），然后跳落地路由；code 读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底 |
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
@@ -1180,20 +1180,20 @@ flowchart LR
 
 原生微信小程序（WXML / WXSS / CommonJS JS），组件库 TDesign Mini Program，通过 `wx.login` 静默登录后使用。
 
-### 页面构成（`miniprogram/app.json`：主包 6 页 + 9 个分包）
+### 页面构成（`miniprogram/app.json`：主包 7 页 + 9 个分包）
 
-页面按功能分组拆成独立分包（目录风格与御坂学习中转小程序一致：`packages/<组>/pages/<页面>/<页面>`）。
+页面按功能分组拆成独立分包（目录风格统一为：`packages/<组>/pages/<页面>/<页面>`）。
 主包只保留启动与扫码直达页——物资小程序码固定指向 `pages/outbound/outbound`、网页登录码固定指向
 `pages/web-login/web-login`（见 `server/internal/service/miniprogram/wechat.go`），已打印的历史码依赖
 这两个路径，因此不挪分包；分包页面的启动 / 回跳路径 `/packages/<组>/pages/...` 由绑定页与
 `utils/navigation.js` 统一放行。主包装有**完整的 TDesign 组件库**：上传脚本用 `ci.packNpm` 构建后
 **不做组件裁剪**（按 `usingComponents` 裁剪会漏掉组件 JS 的 import 依赖，`t-picker` 曾因此真机加载失败），
 并校验主包 ≤ 2048KB（当前约 1.72MB）。静态资源不在代码包里：分享卡片图等放在网页前端
-`https://electrical.yangrucheng.top/miniprogram/`（仓库 `web/public/miniprogram/`），由 `utils/assets.js` 拼地址引用。小程序主体不支持 web-view，进入网页版只走御坂学习中转小程序，没有 web-view 兜底页。
+`https://electrical.yangrucheng.top/miniprogram/`（仓库 `web/public/miniprogram/`），由 `utils/assets.js` 拼地址引用。进入网页版由当前小程序的 `pages/web-view/web-view` 用 `<web-view>` 加载（需在小程序后台把网页端域名配置为业务域名），不再唤起中转小程序。
 
 | 包 | 页面 |
 | --- | --- |
-| 主包 `pages/` | `pages/home/home`（首页）、`pages/bind/bind`（绑定，回跳中转）、`pages/web-login/web-login`（网页扫码登录确认）、`pages/profile/profile`（个人信息）、`pages/outbound/outbound`（扫码出库）、`pages/outbound-success/outbound-success`、`pages/registration-closed/registration-closed` |
+| 主包 `pages/` | `pages/home/home`（首页）、`pages/bind/bind`（绑定，回跳中转）、`pages/web-login/web-login`（网页扫码登录确认）、`pages/web-view/web-view`（网页版，小程序内 `web-view`）、`pages/profile/profile`（个人信息）、`pages/outbound/outbound`（扫码出库）、`pages/outbound-success/outbound-success`、`pages/registration-closed/registration-closed` |
 | `packages/warehouse` | 二级库库存（Pro / Lite 同页，`source=pro|lite`）、物资详情、物资档案、物资表单、扫码入库、出入库记录 |
 | `packages/procurement` | 申购计划 / 计划详情、申购记录 / 记录详情、物料编码 / 编码详情、该物料的申购记录 |
 | `packages/ledger` | 台账查看、台账详情 |
