@@ -99,10 +99,9 @@ def main() -> int:
         readonly = _auth(client, "readonly")
         print(f"✅ 默认项目 {default_projects[0]['name']}（#{project_id}）与七种角色登录")
 
-        # 2.1 只有申购接口需要项目上下文（fail-closed）；仓库等全局接口不带项目参数也能读
+        # 2.1 申购计划/记录列表不传 project_id 时默认全部项目；仓库等全局接口同样不带项目参数
         no_project = client.get("/api/v1/procurement/plans", headers=readonly)
-        assert no_project.status_code == 400, no_project.text
-        assert no_project.json()["code"] == "PROJECT_REQUIRED", no_project.text
+        assert no_project.status_code == 200, no_project.text
         unknown_project = client.get(
             "/api/v1/procurement/plans", headers=readonly, params=_params(999999)
         )
