@@ -132,7 +132,7 @@ func llmEndpoint() string {
 // streamLLM 调用模型并逐段回调文本增量；工具调用参数在流结束时合并返回。
 func streamLLM(ctx context.Context, messages []llmMessage, tools []*Tool, onDelta func(string)) (*llmResult, error) {
 	if !llmConfigured() {
-		return nil, &LLMError{Status: 503, Message: "内置智能体模型接口尚未配置"}
+		return nil, &LLMError{Status: 503, Message: "智能体模型接口尚未配置"}
 	}
 	reqBody := llmChatRequest{
 		Model:    config.S.AgentLLM.Model,

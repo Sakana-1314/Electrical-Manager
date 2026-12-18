@@ -5,7 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import type {
   AgentConversationRead,
   AgentMessageRead,
-  AgentProfileRead,
+  AgentRead,
   AgentToolTraceEntry,
 } from '@/api/generated'
 import { agentApi, closeAgentSocket, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
@@ -40,9 +40,12 @@ const MarkdownContent = (props: { content: string }) =>
 
 const loading = ref(true)
 const loadError = ref('')
-const profile = ref<AgentProfileRead | null>(null)
-const legacyAgentId = ref<string | undefined>(undefined)
+const agents = ref<AgentRead[]>([])
+const selectedAgentId = ref<number | null>(null)
+const conversationAgentName = ref('')
+const legacyMode = ref(false)
 const llmConfigured = ref(true)
+const toolCount = ref(0)
 const conversations = ref<AgentConversationRead[]>([])
 const conversationsLoading = ref(false)
 const conversationsError = ref('')
@@ -58,8 +61,23 @@ let abortController: AbortController | null = null
 let conversationLoadToken = 0
 let scrollScheduled = false
 
+const usableAgents = computed(() => agents.value.filter((agent) => agent.usable))
+const selectedAgent = computed(
+  () => agents.value.find((agent) => agent.id === selectedAgentId.value) ?? null,
+)
+const chatTitle = computed(() => {
+  if (selectedAgent.value) return selectedAgent.value.name
+  if (activeConversationId.value != null && conversationAgentName.value) {
+    return conversationAgentName.value
+  }
+  return '智能体'
+})
 const canSend = computed(
-  () => Boolean(profile.value?.available) && llmConfigured.value && !streaming.value,
+  () =>
+    Boolean(selectedAgent.value?.usable) &&
+    llmConfigured.value &&
+    toolCount.value > 0 &&
+    !streaming.value,
 )
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -175,6 +193,14 @@ async function loadConversationDetail(id: number): Promise<boolean> {
     const detail = await agentApi.getConversation(id)
     if (token !== conversationLoadToken) return false
     activeConversationId.value = detail.id
+    conversationAgentName.value = detail.agent_name || ''
+    if (typeof detail.agent_id === 'number' && detail.agent_id > 0) {
+      if (agents.value.some((agent) => agent.id === detail.agent_id)) {
+        selectedAgentId.value = detail.agent_id
+      } else {
+        selectedAgentId.value = null
+      }
+    }
     messages.value = (detail.messages ?? []).map(toUiMessage)
     scheduleScroll()
     return true
@@ -218,9 +244,22 @@ async function selectConversation(conversation: AgentConversationRead): Promise<
 async function startNewChat(): Promise<void> {
   if (streaming.value) return
   activeConversationId.value = null
+  conversationAgentName.value = ''
   messages.value = []
   input.value = ''
   await syncConversationQuery(null)
+}
+
+function selectAgent(agent: AgentRead): void {
+  if (streaming.value || !agent.usable) return
+  if (agent.id === selectedAgentId.value) return
+  selectedAgentId.value = agent.id
+  conversationAgentName.value = ''
+  if (activeConversationId.value != null) {
+    activeConversationId.value = null
+    messages.value = []
+    void syncConversationQuery(null)
+  }
 }
 
 function confirmDeleteConversation(conversation: AgentConversationRead): void {
@@ -253,12 +292,15 @@ async function loadInitial(): Promise<void> {
   loading.value = true
   loadError.value = ''
   try {
-    const result = await agentApi.getProfile()
-    profile.value = result.profile
-    legacyAgentId.value = result.legacyAgentId
-    llmConfigured.value = result.profile.llm_configured
+    const result = await agentApi.listAgents()
+    agents.value = result.items
+    legacyMode.value = result.legacy
+    llmConfigured.value = result.llm_configured
+    toolCount.value = result.tool_count
+    const usable = result.items.filter((item) => item.usable)
+    selectedAgentId.value = usable[0]?.id ?? (result.legacy ? (result.items[0]?.id ?? null) : null)
   } catch (error) {
-    profile.value = null
+    agents.value = []
     loadError.value = errorMessage(error, '智能体加载失败')
     loading.value = false
     return
@@ -285,8 +327,8 @@ function onInputKeydown(event: KeyboardEvent): void {
 }
 
 async function sendMessage(): Promise<void> {
-  if (!profile.value || streaming.value) return
-  if (!llmConfigured.value || !profile.value.available) return
+  if (!selectedAgent.value || streaming.value) return
+  if (!llmConfigured.value || toolCount.value <= 0 || !selectedAgent.value.usable) return
   const content = input.value.trim()
   if (!content) return
   // 项目切换只在申购模块内进行；这里静默沿用已选申购项目作为申购工具上下文，未选时由后端回退默认项目。
@@ -333,9 +375,12 @@ async function sendMessage(): Promise<void> {
   try {
     try {
       if (conversationId == null) {
-        const created = await agentApi.createConversation(legacyAgentId.value)
+        const created = await agentApi.createConversation(
+          legacyMode.value ? undefined : selectedAgent.value?.id,
+        )
         conversationId = created.id
         activeConversationId.value = created.id
+        if (created.agent_name) conversationAgentName.value = created.agent_name
         conversations.value = [
           created,
           ...conversations.value.filter((item) => item.id !== created.id),
@@ -438,6 +483,33 @@ onBeforeUnmount(() => {
       <LoadingMask :show="loading" text="加载智能体…" />
       <div class="agent-shell">
         <aside class="agent-aside" aria-label="对话列表">
+          <div class="agent-aside-section agent-agent-section">
+            <div class="agent-aside-head">
+              <span class="agent-aside-title">智能体</span>
+            </div>
+            <div class="agent-list">
+              <button
+                v-for="agent in usableAgents"
+                :key="agent.id"
+                type="button"
+                class="agent-option"
+                :class="{ 'is-active': agent.id === selectedAgentId }"
+                :disabled="streaming"
+                @click="selectAgent(agent)"
+              >
+                <span class="agent-option-main">
+                  <span class="agent-option-name">{{ agent.name }}</span>
+                  <span v-if="agent.description" class="agent-option-meta">
+                    {{ agent.description }}
+                  </span>
+                </span>
+              </button>
+            </div>
+            <p v-if="!loading && usableAgents.length === 0" class="agent-aside-empty">
+              暂无可用的智能体
+            </p>
+          </div>
+
           <div class="agent-aside-section agent-history-section">
             <div class="agent-aside-head">
               <span class="agent-aside-title">对话记录</span>
@@ -445,7 +517,7 @@ onBeforeUnmount(() => {
                 size="small"
                 type="primary"
                 secondary
-                :disabled="streaming || !profile"
+                :disabled="streaming || !selectedAgent?.usable"
                 @click="startNewChat"
               >
                 新建对话
@@ -503,12 +575,16 @@ onBeforeUnmount(() => {
 
         <section class="agent-chat">
           <div class="agent-chat-head">
-            <span class="agent-chat-name">{{ profile?.name || '智能体' }}</span>
+            <span class="agent-chat-name">{{ chatTitle }}</span>
           </div>
 
           <div class="agent-chat-body">
             <LoadingMask :show="detailLoading" text="加载对话…" />
             <div ref="messageListRef" class="agent-messages" role="log" aria-live="polite">
+              <div v-if="!loading && !selectedAgent && messages.length === 0" class="agent-intro">
+                <p class="agent-intro-title">暂无可用的智能体</p>
+                <p class="agent-intro-desc">请联系管理员在能力管理中配置并启用智能体。</p>
+              </div>
               <template v-if="messages.length > 0">
                 <div
                   v-for="item in messages"
@@ -517,7 +593,7 @@ onBeforeUnmount(() => {
                   :class="`agent-message--${item.role}`"
                 >
                   <div class="agent-message-role">
-                    {{ item.role === 'user' ? '我' : profile?.name || '助手' }}
+                    {{ item.role === 'user' ? '我' : chatTitle }}
                   </div>
                   <div class="agent-message-bubble">
                     <div
@@ -689,6 +765,17 @@ onBeforeUnmount(() => {
   min-height: 0;
 }
 
+.agent-agent-section {
+  flex: none;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.agent-agent-section .agent-list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
 .agent-history-section {
   flex: 1 1 auto;
 }
@@ -769,8 +856,11 @@ onBeforeUnmount(() => {
 }
 
 .agent-option-meta {
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .agent-option-status {

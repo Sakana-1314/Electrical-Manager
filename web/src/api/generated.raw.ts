@@ -227,6 +227,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agent/agents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 智能体列表
+         * @description 需要 `ai:use` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
+         */
+        get: operations["list_agents_api_v1_agent_agents_get"];
+        put?: never;
+        /**
+         * 新建智能体
+         * @description 系统管理员新建智能体配置；名称唯一且不能为空，提示词不能为空；`enabled` 缺省为 true。
+         */
+        post: operations["create_agent_api_v1_agent_agents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/agents/{agent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删除智能体
+         * @description 系统管理员删除智能体配置；已有会话引用时返回 409 AGENT_IN_USE（请改为停用）；`version` 用于乐观锁校验。
+         */
+        delete: operations["delete_agent_api_v1_agent_agents__agent_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改智能体
+         * @description 系统管理员修改智能体名称、说明、提示词与启用状态；`version` 为当前版本（乐观锁），名称与提示词不能为空。
+         */
+        patch: operations["update_agent_api_v1_agent_agents__agent_id__patch"];
+        trace?: never;
+    };
     "/api/v1/agent/tools": {
         parameters: {
             query?: never;
@@ -275,8 +323,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 唯一智能体设定
-         * @description 需要 `ai:use` 权限位；返回唯一的代码内置智能体设定、当前账号可用工具数量、模型配置状态与不可用原因；不提供修改接口。
+         * 默认智能体概要（兼容旧客户端）
+         * @description 需要 `ai:use` 权限位；返回默认可用智能体的名称与说明、当前账号可用工具数量、模型配置状态与不可用原因；新版客户端使用 GET /api/v1/agent/agents 获取智能体列表。
          */
         get: operations["get_agent_profile_api_v1_agent_profile_get"];
         put?: never;
@@ -412,13 +460,13 @@ export interface paths {
         };
         /**
          * 我的会话列表
-         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；只有一份内置智能体，不再按智能体过滤。
+         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；每条会话返回所属智能体的 id 与名称。
          */
         get: operations["list_conversations_api_v1_agent_conversations_get"];
         put?: never;
         /**
          * 新建智能体会话
-         * @description 需要 `ai:use` 权限位；在当前登录用户名下创建会话；只有一份内置智能体，无需请求体；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
+         * @description 需要 `ai:use` 权限位；在当前登录用户名下创建会话并绑定所选智能体（请求体可省略，此时使用默认可用智能体；指定智能体已停用或未配置提示词返回 400 AGENT_UNAVAILABLE）；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
          */
         post: operations["create_conversation_api_v1_agent_conversations_post"];
         delete?: never;
@@ -2682,10 +2730,26 @@ export interface components {
             default_permissions?: string[] | null;
         };
         /**
+         * AgentConversationCreate
+         * @description 新建会话请求体；可省略整个请求体以使用默认可用智能体。
+         * @example {
+         *       "agent_id": 1
+         *     }
+         */
+        AgentConversationCreate: {
+            /**
+             * Agent Id
+             * @description 要使用的智能体配置 id；缺省或 null 时使用默认可用智能体
+             */
+            agent_id?: number | null;
+        };
+        /**
          * AgentConversationDetail
          * @description 会话详情：当前登录用户自己的会话字段 + 按顺序排列的全部消息。
          * @example {
          *       "id": 1,
+         *       "agent_id": 1,
+         *       "agent_name": "申购助手",
          *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00",
@@ -2722,6 +2786,16 @@ export interface components {
         AgentConversationDetail: {
             /** Id */
             id: number;
+            /**
+             * Agent Id
+             * @description 会话使用的智能体配置 id
+             */
+            agent_id: number;
+            /**
+             * Agent Name
+             * @description 会话使用的智能体名称
+             */
+            agent_name: string;
             /** Title */
             title: string;
             /**
@@ -2743,6 +2817,8 @@ export interface components {
          *       "items": [
          *         {
          *           "id": 1,
+         *           "agent_id": 1,
+         *           "agent_name": "申购助手",
          *           "title": "查一下最近的申购计划",
          *           "created_at": "2026-09-13T10:25:00+08:00",
          *           "updated_at": "2026-09-13T10:25:04+08:00"
@@ -2765,9 +2841,11 @@ export interface components {
         };
         /**
          * AgentConversationRead
-         * @description 智能体会话（归属当前登录用户；title 由首条用户消息生成，未发送消息时为空串）。
+         * @description 智能体会话（归属当前登录用户；绑定一个智能体配置，title 由首条用户消息生成，未发送消息时为空串）。
          * @example {
          *       "id": 1,
+         *       "agent_id": 1,
+         *       "agent_name": "申购助手",
          *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00"
@@ -2776,6 +2854,16 @@ export interface components {
         AgentConversationRead: {
             /** Id */
             id: number;
+            /**
+             * Agent Id
+             * @description 会话使用的智能体配置 id
+             */
+            agent_id: number;
+            /**
+             * Agent Name
+             * @description 会话使用的智能体名称
+             */
+            agent_name: string;
             /** Title */
             title: string;
             /**
@@ -2788,6 +2876,130 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * AgentCreate
+         * @example {
+         *       "name": "采购分析助手",
+         *       "description": "协助梳理申购记录与采购进度",
+         *       "system_prompt": "你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。",
+         *       "enabled": true
+         *     }
+         */
+        AgentCreate: {
+            /**
+             * Name
+             * @description 智能体名称（唯一）
+             */
+            name: string;
+            /**
+             * Description
+             * @description 说明
+             */
+            description?: string;
+            /**
+             * System Prompt
+             * @description 系统提示词（不能为空，最多 50000 字符）
+             */
+            system_prompt: string;
+            /**
+             * Enabled
+             * @description 是否启用，缺省为 true
+             */
+            enabled?: boolean | null;
+        };
+        /**
+         * AgentListRead
+         * @example {
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "name": "申购助手",
+         *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+         *           "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+         *           "enabled": true,
+         *           "usable": true,
+         *           "version": 1,
+         *           "updated_at": "2026-09-13T10:30:00+08:00"
+         *         }
+         *       ],
+         *       "llm_configured": true,
+         *       "tool_count": 13
+         *     }
+         */
+        AgentListRead: {
+            /** Items */
+            items: components["schemas"]["AgentRead"][];
+            /**
+             * Llm Configured
+             * @description 模型接口是否已配置
+             */
+            llm_configured: boolean;
+            /**
+             * Tool Count
+             * @description 当前账号可用的工具数量
+             */
+            tool_count: number;
+        };
+        /**
+         * AgentRead
+         * @example {
+         *       "id": 1,
+         *       "name": "申购助手",
+         *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+         *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+         *       "enabled": true,
+         *       "usable": true,
+         *       "version": 1,
+         *       "updated_at": "2026-09-13T10:30:00+08:00"
+         *     }
+         */
+        AgentRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /**
+             * System Prompt
+             * @description 系统提示词（仅系统管理员返回内容，其他账号为空串）
+             */
+            system_prompt: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Usable
+             * @description 是否可用（已启用且配置了非空提示词）
+             */
+            usable: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AgentUpdate
+         * @example {
+         *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+         *       "enabled": true,
+         *       "version": 2
+         *     }
+         */
+        AgentUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** System Prompt */
+            system_prompt?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Version */
+            version: number;
         };
         /**
          * AgentMessageRead
@@ -13461,6 +13673,424 @@ export interface operations {
             };
         };
     };
+    list_agents_api_v1_agent_agents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "name": "申购助手",
+                     *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+                     *           "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *           "enabled": true,
+                     *           "usable": true,
+                     *           "version": 1,
+                     *           "updated_at": "2026-09-13T10:30:00+08:00"
+                     *         }
+                     *       ],
+                     *       "llm_configured": true,
+                     *       "tool_count": 13
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentListRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（缺少 ai:use 权限位） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_agent_api_v1_agent_agents_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "申购助手",
+                     *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+                     *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *       "enabled": true,
+                     *       "usable": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 智能体名称已存在（DATA_CONFLICT） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_agent_api_v1_agent_agents__agent_id__delete: {
+        parameters: {
+            query: {
+                /** @description 当前版本号（乐观锁） */
+                version: number;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 智能体配置 id */
+                agent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 智能体不存在（NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突或智能体已有会话（VERSION_CONFLICT / AGENT_IN_USE） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_agent_api_v1_agent_agents__agent_id__patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 智能体配置 id（来自 GET /api/v1/agent/agents 的 items[].id） */
+                agent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "name": "申购助手",
+                     *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+                     *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *       "enabled": true,
+                     *       "usable": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentRead"];
+                };
+            };
+            /** @description 智能体不存在（NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突或名称冲突（VERSION_CONFLICT / DATA_CONFLICT） */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_agent_tools_api_v1_agent_tools_get: {
         parameters: {
             query?: never;
@@ -14711,6 +15341,8 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 1,
+                     *           "agent_id": 1,
+                     *           "agent_name": "申购助手",
                      *           "title": "查一下最近的申购计划",
                      *           "created_at": "2026-09-13T10:25:00+08:00",
                      *           "updated_at": "2026-09-13T10:25:04+08:00"
@@ -14770,7 +15402,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AgentConversationCreate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             201: {
@@ -14781,6 +15417,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
+                     *       "agent_id": 1,
+                     *       "agent_name": "申购助手",
                      *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00"
@@ -14789,7 +15427,7 @@ export interface operations {
                     "application/json": components["schemas"]["AgentConversationRead"];
                 };
             };
-            /** @description 业务校验失败（智能体不存在时返回 400 NOT_FOUND） */
+            /** @description 业务校验失败（智能体不存在返回 400 NOT_FOUND；已停用或未配置提示词返回 400 AGENT_UNAVAILABLE） */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14857,7 +15495,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED） */
+            /** @description 智能体模型接口尚未配置（AGENT_NOT_CONFIGURED） */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -14866,7 +15504,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "AGENT_NOT_CONFIGURED",
-                     *       "message": "内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量",
+                     *       "message": "智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
@@ -14897,6 +15535,8 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
+                     *       "agent_id": 1,
+                     *       "agent_name": "申购助手",
                      *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00",

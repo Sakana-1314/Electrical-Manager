@@ -44,7 +44,39 @@ type AgentToolUpdateRead struct {
 	Version int64  `json:"version"`
 }
 
-// ---------------- 唯一智能体 ----------------
+// ---------------- 智能体配置与兼容概要 ----------------
+
+type AgentRead struct {
+	ID           int64     `json:"id"`
+	Name         string    `json:"name"`
+	Description  string    `json:"description"`
+	SystemPrompt string    `json:"system_prompt"`
+	Enabled      bool      `json:"enabled"`
+	Usable       bool      `json:"usable"`
+	Version      int64     `json:"version"`
+	UpdatedAt    AwareTime `json:"updated_at"`
+}
+
+type AgentListRead struct {
+	Items         []AgentRead `json:"items"`
+	LLMConfigured bool        `json:"llm_configured"`
+	ToolCount     int         `json:"tool_count"`
+}
+
+type AgentCreate struct {
+	Name         string `json:"name" v:"required,min=1,max=120"`
+	Description  string `json:"description" v:"max=1000"`
+	SystemPrompt string `json:"system_prompt" v:"required"`
+	Enabled      *bool  `json:"enabled"`
+}
+
+type AgentUpdate struct {
+	Name         *string `json:"name"`
+	Description  *string `json:"description"`
+	SystemPrompt *string `json:"system_prompt"`
+	Enabled      *bool   `json:"enabled"`
+	Version      int64   `json:"version" v:"ge=0"`
+}
 
 type AgentProfileRead struct {
 	Name              string `json:"name"`
@@ -150,8 +182,14 @@ type AgentPromptRenderRead struct {
 
 // ---------------- 会话与消息 ----------------
 
+type AgentConversationCreate struct {
+	AgentID *int64 `json:"agent_id" v:"ge=1"`
+}
+
 type AgentConversationRead struct {
 	ID        int64     `json:"id"`
+	AgentID   int64     `json:"agent_id"`
+	AgentName string    `json:"agent_name"`
 	Title     string    `json:"title"`
 	CreatedAt AwareTime `json:"created_at"`
 	UpdatedAt AwareTime `json:"updated_at"`

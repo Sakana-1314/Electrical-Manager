@@ -962,6 +962,38 @@ CREATE TABLE IF NOT EXISTS repair_completion_image (
 CREATE INDEX IF NOT EXISTS ix_repair_report_image_file_id ON repair_report_image (file_id);
 CREATE INDEX IF NOT EXISTS ix_repair_completion_image_file_id ON repair_completion_image (file_id);
 
+-- 智能体配置（全局表；名称、说明与系统提示词由管理端维护，用户只能选择使用）。
+CREATE TABLE IF NOT EXISTS agent_profile (
+  id BIGSERIAL NOT NULL,
+  name VARCHAR(120) NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  system_prompt TEXT NOT NULL DEFAULT '',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_profile PRIMARY KEY (id),
+  CONSTRAINT uq_agent_profile_name UNIQUE (name)
+);
+
+-- 默认智能体配置沿用原内置申购助手的提示词。
+INSERT INTO agent_profile (name, description, system_prompt)
+VALUES
+  ('申购助手', '查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。',
+   '你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。
+
+工作规则：
+1. 用中文简洁回答；所有业务数据必须来自工具返回，不得编造单号、id、数量或状态。
+2. 先调用 purchase_get_workbench 了解当前项目、待办数量和下一步建议；按业务阶段查询用 purchase_search_plans 的 bucket，不要机械照搬网页筛选。
+3. 用户询问流程、制度或说明且已配置相关资源时，先用 resource_search 查找，再用 resource_read 读取正文；回答业务数据仍以业务工具为准。
+4. 用户说“最近/当前”等模糊条件时，使用工具的默认筛选并在回答中说明口径；tool 返回的 summary、blocking_reasons、available_actions、suggested_next 应优先利用。
+5. 写操作（新建/编辑申购计划、转入/编辑申购记录）只在用户明确要求时执行；必填信息不足时先向用户追问，不要猜测。
+6. 修改计划或记录前先获取最新 version 并在参数中带上；遇到 VERSION_CONFLICT 时先按 suggested_next 重新查看当前内容，再决定是否重试。
+7. 转入申购记录前先确认目标计划 id、名称与数量；建议先 dry_run=true 预检，确认无阻塞后再 dry_run=false 执行；执行完成后返回采购单号、记录 id 与状态。
+8. 物料编码不确定时先用 purchase_lookup_material_code 核对，不要凭记忆填写 material_code。
+9. 工具报错时按错误中的 code、details、suggested_next 调整；用户没有权限或工具被停用时如实说明，不要绕过工具。')
+ON CONFLICT (name) DO NOTHING;
+
 -- 智能体资源（全局表，按权限键控制可见性；名称用于稳定的 MCP 资源 URI，创建后不可修改）。
 CREATE TABLE IF NOT EXISTS agent_resource (
   id BIGSERIAL NOT NULL,
@@ -1007,18 +1039,22 @@ VALUES
    '查看最近的申购记录采购进度', '[]', 'purchase:read')
 ON CONFLICT (name) DO NOTHING;
 
--- 内置智能体会话与消息（全局表，按用户隔离；不做项目域过滤，工具调用使用当前请求的项目上下文）。
--- agent_id 仅为历史会话与回滚保留，当前只有一份代码内置智能体，不再按该列区分或筛选。
+-- 智能体会话与消息（全局表，按用户隔离；不做项目域过滤，工具调用使用当前请求的项目上下文）。
+-- agent_profile_id 指向会话使用的智能体配置，历史会话为空时回退默认智能体；
+-- agent_id 仅为历史会话与回滚保留的占位值，不再参与区分或筛选。
 CREATE TABLE IF NOT EXISTS agent_conversation (
   id BIGSERIAL NOT NULL,
   user_id BIGINT NOT NULL,
   agent_id VARCHAR(64) NOT NULL,
+  agent_profile_id BIGINT NULL,
   title VARCHAR(200) NOT NULL DEFAULT '',
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_agent_conversation PRIMARY KEY (id),
   CONSTRAINT fk_agent_conversation_user
-    FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+    FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE,
+  CONSTRAINT fk_agent_conversation_agent_profile
+    FOREIGN KEY (agent_profile_id) REFERENCES agent_profile (id) ON DELETE RESTRICT
 );
 
 CREATE INDEX IF NOT EXISTS ix_agent_conversation_user_updated
@@ -1739,14 +1775,24 @@ COMMENT ON COLUMN repair_completion_image."repair_id" IS '任务单（与 `file_
 COMMENT ON COLUMN repair_completion_image."file_id" IS '图片对象';
 COMMENT ON COLUMN repair_completion_image."sort_order" IS '展示顺序（每个任务最多 9 张）';
 
-COMMENT ON TABLE agent_conversation IS '内置智能体会话（全局表，按用户归属）';
+COMMENT ON TABLE agent_profile IS '智能体配置（全局表；名称 / 说明 / 系统提示词由管理端维护，空提示词或停用时不可用）';
+COMMENT ON COLUMN agent_profile."id" IS '主键';
+COMMENT ON COLUMN agent_profile."name" IS '智能体名称（唯一）';
+COMMENT ON COLUMN agent_profile."description" IS '说明';
+COMMENT ON COLUMN agent_profile."system_prompt" IS '系统提示词（不能为空）';
+COMMENT ON COLUMN agent_profile."enabled" IS '是否启用';
+COMMENT ON COLUMN agent_profile."version" IS '乐观锁版本号';
+COMMENT ON COLUMN agent_profile."created_at" IS '创建时间';
+COMMENT ON COLUMN agent_profile."updated_at" IS '更新时间';
+COMMENT ON TABLE agent_conversation IS '智能体会话（全局表，按用户归属）';
 COMMENT ON COLUMN agent_conversation."id" IS '主键';
 COMMENT ON COLUMN agent_conversation."user_id" IS '所属用户';
-COMMENT ON COLUMN agent_conversation."agent_id" IS '内置智能体标识（代码内置定义）';
+COMMENT ON COLUMN agent_conversation."agent_id" IS '历史兼容占位值（旧版内置智能体标识）';
+COMMENT ON COLUMN agent_conversation."agent_profile_id" IS '会话使用的智能体配置（历史会话为空时回退默认智能体）';
 COMMENT ON COLUMN agent_conversation."title" IS '会话标题（首条用户消息自动生成）';
 COMMENT ON COLUMN agent_conversation."created_at" IS '创建时间';
 COMMENT ON COLUMN agent_conversation."updated_at" IS '最后消息时间';
-COMMENT ON TABLE agent_message IS '内置智能体消息（用户与助手各一行，按 turn_id 成对；工具调用轨迹存 tool_trace）';
+COMMENT ON TABLE agent_message IS '智能体消息（用户与助手各一行，按 turn_id 成对；工具调用轨迹存 tool_trace）';
 COMMENT ON COLUMN agent_message."id" IS '主键';
 COMMENT ON COLUMN agent_message."conversation_id" IS '所属会话';
 COMMENT ON COLUMN agent_message."turn_id" IS '一轮对话的幂等键（客户端 Idempotency-Key 请求头）';

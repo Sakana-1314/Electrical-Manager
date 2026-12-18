@@ -190,10 +190,25 @@ func TestMaterialLookupScoring(t *testing.T) {
 	}
 }
 
-func TestSingleAgentProfile(t *testing.T) {
-	def := AgentProfile()
-	if def.Name == "" || def.Description == "" || def.SystemPrompt == "" {
-		t.Fatal("single agent profile is incomplete")
+func TestAgentProfileUsability(t *testing.T) {
+	usable := &model.AgentProfile{Name: "申购助手", SystemPrompt: "提示词", Enabled: true}
+	if !ProfileUsable(usable) {
+		t.Fatal("enabled agent with prompt should be usable")
+	}
+	if ProfileUsable(&model.AgentProfile{Name: "空提示词", SystemPrompt: "  ", Enabled: true}) {
+		t.Fatal("agent without prompt must not be usable")
+	}
+	if ProfileUsable(&model.AgentProfile{Name: "停用", SystemPrompt: "提示词", Enabled: false}) {
+		t.Fatal("disabled agent must not be usable")
+	}
+	if ProfileUsable(nil) {
+		t.Fatal("nil profile must not be usable")
+	}
+	if err := validateProfileFields("申购助手", "", "   "); err == nil {
+		t.Fatal("blank prompt should be rejected")
+	}
+	if err := validateProfileFields(" ", "", "提示词"); err == nil {
+		t.Fatal("blank name should be rejected")
 	}
 	if AgentLegacyID == "" {
 		t.Fatal("legacy conversation id is required for old data compatibility")

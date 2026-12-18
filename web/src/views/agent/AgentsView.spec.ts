@@ -8,7 +8,7 @@ import type {
   AgentConversationDetail,
   AgentConversationPage,
   AgentConversationRead,
-  AgentProfileRead,
+  AgentRead,
 } from '@/api/generated'
 import { agentApi, streamAgentMessage } from '@/api/agent'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
@@ -16,6 +16,7 @@ import AgentsView from './AgentsView.vue'
 
 vi.mock('@/api/agent', () => ({
   agentApi: {
+    listAgents: vi.fn(),
     getProfile: vi.fn(),
     listConversations: vi.fn(),
     createConversation: vi.fn(),
@@ -28,18 +29,22 @@ vi.mock('@/api/agent', () => ({
 
 const api = vi.mocked(agentApi)
 
-const profile = (overrides: Partial<AgentProfileRead> = {}): AgentProfileRead => ({
+const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
+  id: 1,
   name: '申购助手',
   description: '查询申购计划、申购记录、物料编码与周期性计划。',
-  available: true,
-  unavailable_reason: '',
-  tool_count: 13,
-  llm_configured: true,
+  system_prompt: '',
+  enabled: true,
+  usable: true,
+  version: 1,
+  updated_at: '2026-09-13T10:25:00+08:00',
   ...overrides,
 })
 
 const conversation = (overrides: Partial<AgentConversationRead> = {}): AgentConversationRead => ({
   id: 5,
+  agent_id: 1,
+  agent_name: '申购助手',
   title: '',
   created_at: '2026-09-13T10:25:00+08:00',
   updated_at: '2026-09-13T10:25:00+08:00',
@@ -116,7 +121,12 @@ function clickButton(view: VueWrapper, text: string): void {
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
-  api.getProfile.mockResolvedValue({ profile: profile() })
+  api.listAgents.mockResolvedValue({
+    items: [agent()],
+    llm_configured: true,
+    tool_count: 13,
+    legacy: false,
+  })
   api.listConversations.mockResolvedValue(conversationPage())
 })
 
@@ -128,12 +138,11 @@ afterEach(() => {
 
 describe('AgentsView', () => {
   it('界面不展示提示文案与提示词模板，模型未配置时禁用输入', async () => {
-    api.getProfile.mockResolvedValue({
-      profile: profile({
-        available: false,
-        unavailable_reason: '模型接口未配置',
-        llm_configured: false,
-      }),
+    api.listAgents.mockResolvedValue({
+      items: [agent()],
+      llm_configured: false,
+      tool_count: 0,
+      legacy: false,
     })
     const { view } = await mountView()
 
@@ -161,12 +170,45 @@ describe('AgentsView', () => {
     expect(vi.mocked(streamAgentMessage).mock.calls[0][2].projectId).toBeUndefined()
   })
 
-  it('只有一个智能体设定，会话列表不再按 agent_id 过滤', async () => {
+  it('展示管理端配置的可用智能体列表，仅列出可用项', async () => {
+    api.listAgents.mockResolvedValue({
+      items: [
+        agent(),
+        agent({ id: 2, name: '停用的助手', enabled: false, usable: false }),
+        agent({ id: 3, name: '空提示词', system_prompt: '', usable: false }),
+      ],
+      llm_configured: true,
+      tool_count: 13,
+      legacy: false,
+    })
     const { view } = await mountView()
 
     expect(view.find('.agent-chat-name').text()).toBe('申购助手')
     expect(api.listConversations).toHaveBeenCalledWith({ page: 1, page_size: 100 })
-    expect(view.findAll('.agent-option')).toHaveLength(0)
+    expect(view.findAll('.agent-option')).toHaveLength(1)
+    expect(view.text()).not.toContain('停用的助手')
+  })
+
+  it('可切换智能体并在新建会话时携带所选 agent_id', async () => {
+    api.listAgents.mockResolvedValue({
+      items: [agent(), agent({ id: 2, name: '采购分析助手', description: '梳理采购进度' })],
+      llm_configured: true,
+      tool_count: 13,
+      legacy: false,
+    })
+    api.createConversation.mockResolvedValue(
+      conversation({ id: 7, agent_id: 2, agent_name: '采购分析助手' }),
+    )
+    vi.mocked(streamAgentMessage).mockResolvedValue(undefined)
+    const { view } = await mountView()
+    const options = view.findAll('.agent-option')
+    expect(options).toHaveLength(2)
+    await options[1].trigger('click')
+    expect(view.find('.agent-chat-name').text()).toBe('采购分析助手')
+    await view.find('textarea').setValue('查一下计划')
+    clickButton(view, '发送')
+    await flushPromises()
+    expect(api.createConversation).toHaveBeenCalledWith(2)
   })
 
   it('首次发送创建会话、流式更新并回写路由 query', async () => {
@@ -210,7 +252,7 @@ describe('AgentsView', () => {
     await flushPromises()
     await flushPromises()
 
-    expect(api.createConversation).toHaveBeenCalledWith(undefined)
+    expect(api.createConversation).toHaveBeenCalledWith(1)
     expect(streamAgentMessage).toHaveBeenCalledTimes(1)
     expect(router.currentRoute.value.query.conversation).toBe('5')
     expect(view.text()).toContain('最近有 4 条计划')
@@ -275,7 +317,7 @@ describe('AgentsView', () => {
   })
 
   it('旧后端 404 时展示不可用空态并可重试', async () => {
-    api.getProfile.mockRejectedValueOnce(new Error('当前后端暂不支持该功能（HTTP 404）'))
+    api.listAgents.mockRejectedValueOnce(new Error('当前后端暂不支持该功能（HTTP 404）'))
     const { view } = await mountView()
     expect(view.text()).toContain('智能体暂不可用')
     clickButton(view, '重试')

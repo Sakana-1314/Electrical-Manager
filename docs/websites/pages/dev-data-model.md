@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **48 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **49 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -144,9 +144,9 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（45 张，不隔离）
+### 全局表（46 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`、`excel_import_job`、`excel_export_job`、`purchase_material_image`、`purchase_request_line_image`、`share_link`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`、`excel_import_job`、`excel_export_job`、`purchase_material_image`、`purchase_request_line_image`、`share_link`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -160,6 +160,7 @@ erDiagram
 | `domain_event` | 领域事件 outbox：全局事件表，由 dispatcher 异步投递 |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
+| `agent_profile` | 智能体配置（名称、说明、系统提示词、启停）由管理端统一维护，用户只能选择使用，不随项目切换 |
 | `agent_resource` / `agent_prompt_template` | 智能体资源与提示词模板是全局能力目录，按权限键控制可见性，不随项目切换 |
 | `agent_conversation` / `agent_message` | 智能体会话与消息按用户隔离，不随项目切换；申购类工具调用依次使用智能体连接可选 `project_id` / 默认项目作为工具上下文 |
 | 仓库 / 隐患 / 台账 / 工作 / 检修表 | 全车间共用一份数据，不再按项目拆分 |

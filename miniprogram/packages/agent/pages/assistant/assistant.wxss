@@ -4,6 +4,35 @@
   background: var(--app-bg);
 }
 
+.agent-switcher {
+  margin-bottom: 24rpx;
+  white-space: nowrap;
+}
+
+.agent-switcher-inner {
+  display: inline-flex;
+  gap: 16rpx;
+  padding: 2rpx 0;
+}
+
+.agent-chip {
+  flex: none;
+  padding: 10rpx 24rpx;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 999rpx;
+  background: var(--app-surface);
+  color: var(--app-text-muted);
+  font-size: 25rpx;
+  line-height: 1.4;
+}
+
+.agent-chip-active {
+  border-color: var(--app-brand-border);
+  background: var(--app-brand-soft);
+  color: var(--app-brand-text);
+  font-weight: 600;
+}
+
 .state-panel {
   display: flex;
   flex-direction: column;

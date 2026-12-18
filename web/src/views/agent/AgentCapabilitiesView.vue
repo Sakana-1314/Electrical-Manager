@@ -1,23 +1,25 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import AgentsPanel from './AgentsPanel.vue'
 import PromptTemplatesPanel from './PromptTemplatesPanel.vue'
 import ResourceCapabilitiesPanel from './ResourceCapabilitiesPanel.vue'
 import ToolCapabilitiesPanel from './ToolCapabilitiesPanel.vue'
 
-type CapabilityTab = 'tools' | 'resources' | 'prompts'
+type CapabilityTab = 'tools' | 'resources' | 'prompts' | 'agents'
 
 const tabs: Array<{ id: CapabilityTab; title: string }> = [
   { id: 'tools', title: '工具' },
   { id: 'resources', title: '资源' },
   { id: 'prompts', title: '提示词模板' },
+  { id: 'agents', title: '智能体' },
 ]
 
 const route = useRoute()
 const router = useRouter()
 
 function normalizeTab(value: unknown): CapabilityTab {
-  return value === 'resources' || value === 'prompts' ? value : 'tools'
+  return value === 'resources' || value === 'prompts' || value === 'agents' ? value : 'tools'
 }
 
 const activeTab = computed<CapabilityTab>({
@@ -36,7 +38,8 @@ const activeTab = computed<CapabilityTab>({
       <n-tab-pane v-for="tab in tabs" :key="tab.id" :name="tab.id" :tab="tab.title">
         <ToolCapabilitiesPanel v-if="tab.id === 'tools'" />
         <ResourceCapabilitiesPanel v-else-if="tab.id === 'resources'" />
-        <PromptTemplatesPanel v-else />
+        <PromptTemplatesPanel v-else-if="tab.id === 'prompts'" />
+        <AgentsPanel v-else />
       </n-tab-pane>
     </n-tabs>
   </div>

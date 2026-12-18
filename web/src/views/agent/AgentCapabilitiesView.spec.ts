@@ -11,12 +11,16 @@ vi.mock('./ResourceCapabilitiesPanel.vue', () => ({
 vi.mock('./PromptTemplatesPanel.vue', () => ({
   default: { template: '<div>prompts-panel</div>' },
 }))
+vi.mock('./AgentsPanel.vue', () => ({
+  default: { template: '<div>agents-panel</div>' },
+}))
 
 describe('AgentCapabilitiesView', () => {
   it.each([
     ['/agent-capabilities', 'tools-panel'],
     ['/agent-capabilities?tab=resources', 'resources-panel'],
     ['/agent-capabilities?tab=prompts', 'prompts-panel'],
+    ['/agent-capabilities?tab=agents', 'agents-panel'],
   ])('按查询参数 %s 展示对应子标签', async (path, panel) => {
     const router = createRouter({
       history: createMemoryHistory(),

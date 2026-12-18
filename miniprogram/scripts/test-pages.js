@@ -1918,14 +1918,16 @@ async function run() {
     const nowIso = new Date().toISOString();
     const conversationResponse = {
       id: 5,
-      agent_id: 'purchase-assistant',
+      agent_id: 1,
+      agent_name: '申购助手',
       title: '查计划',
       created_at: nowIso,
       updated_at: nowIso,
       items: [
         {
           id: 5,
-          agent_id: 'purchase-assistant',
+          agent_id: 1,
+          agent_name: '申购助手',
           title: '查计划',
           created_at: nowIso,
           updated_at: nowIso,
@@ -1937,7 +1939,8 @@ async function run() {
     };
     const completeDetail = {
       id: 5,
-      agent_id: 'purchase-assistant',
+      agent_id: 1,
+      agent_name: '申购助手',
       title: '查计划',
       created_at: nowIso,
       updated_at: nowIso,
@@ -1975,6 +1978,22 @@ async function run() {
         { id: 1, name: '华星现有项目', enabled: true, is_default: true },
         { id: 2, name: '二期项目', enabled: true, is_default: false },
       ],
+      '/agent/agents': {
+        items: [
+          {
+            id: 1,
+            name: '申购助手',
+            description: '查询申购计划与记录',
+            system_prompt: '',
+            enabled: true,
+            usable: true,
+            version: 1,
+            updated_at: nowIso,
+          },
+        ],
+        llm_configured: true,
+        tool_count: 13,
+      },
       '/agent/profile': {
         name: '申购助手',
         description: '查询申购计划与记录',
@@ -2034,7 +2053,12 @@ async function run() {
     };
 
     const agentPage = await mountPage('packages/agent/pages/assistant/assistant.js');
-    assert(agentPage.data.agentName === '申购助手', 'assistant page must load the unique agent profile');
+    assert(agentPage.data.agentName === '申购助手', 'assistant page must load available agents');
+    assert(agentPage.data.activeAgentId === 1, 'assistant page must select the first available agent');
+    assert(
+      agentPage.data.agents.length === 1 && agentPage.data.agents[0].name === '申购助手',
+      'assistant page must expose usable agents',
+    );
     assert(
       agentPage.data.suggestions === undefined && agentPage.data.unavailableReason === undefined,
       'assistant page must not render prompt templates or tip text',
@@ -2303,13 +2327,21 @@ async function run() {
     agentPage.onUnload();
 
     // 不可用状态：模型未配置时禁用发送并展示原因
-    global.__responses['/agent/profile'] = {
-      name: '申购助手',
-      description: '',
-      available: false,
-      unavailable_reason: '模型未配置',
-      tool_count: 0,
+    global.__responses['/agent/agents'] = {
+      items: [
+        {
+          id: 1,
+          name: '申购助手',
+          description: '',
+          system_prompt: '',
+          enabled: true,
+          usable: true,
+          version: 1,
+          updated_at: nowIso,
+        },
+      ],
       llm_configured: false,
+      tool_count: 0,
     };
     const unavailablePage = await mountPage('packages/agent/pages/assistant/assistant.js');
     assert(unavailablePage.data.llmConfigured === false, 'unavailable state must reflect model config');

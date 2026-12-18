@@ -22,12 +22,12 @@ const (
 	maxHistoryMessageRune = 8000
 )
 
-var errAgentNotConfigured = apperr.New("AGENT_NOT_CONFIGURED", "内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量").WithStatus(503)
+var errAgentNotConfigured = apperr.New("AGENT_NOT_CONFIGURED", "智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量").WithStatus(503)
 
 // PreparedTurn 是一轮已校验、已写入用户消息的对话上下文。
 type PreparedTurn struct {
 	Conversation *model.AgentConversation
-	Agent        *AgentDefinition
+	Agent        *model.AgentProfile
 	Caller       Caller
 	Replay       *model.AgentMessage
 	turnID       string
@@ -35,7 +35,7 @@ type PreparedTurn struct {
 	tools        []*Tool
 }
 
-// PrepareTurn 校验会话归属 / 智能体权限 / 模型配置，按 turn_id 幂等写入用户消息，并准备模型上下文。
+// PrepareTurn 校验会话归属 / 智能体可用性 / 模型配置，按 turn_id 幂等写入用户消息，并准备模型上下文。
 func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnID, content string) (*PreparedTurn, error) {
 	if !caller.HasPermission(domain.PermAIUse) {
 		return nil, apperr.New("PERMISSION_DENIED", "没有使用 AI 能力的权限").WithStatus(403)
@@ -49,7 +49,10 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	if err != nil {
 		return nil, err
 	}
-	def := AgentProfile()
+	profile, err := ResolveConversationProfile(s, conv)
+	if err != nil {
+		return nil, err
+	}
 	visible, _, err := VisibleTools(s, caller)
 	if err != nil {
 		return nil, err
@@ -59,14 +62,29 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 		return nil, apperr.New("PERMISSION_DENIED", "当前账号没有可用的智能体工具（无权限或工具已被停用）").WithStatus(403)
 	}
 
+	bindProfile := func() error {
+		if conv.AgentProfileID != nil {
+			return nil
+		}
+		if err := SetConversationProfile(s, conv.ID, profile.ID); err != nil {
+			return err
+		}
+		id := profile.ID
+		conv.AgentProfileID = &id
+		return nil
+	}
+
 	if _, assistant, err := FindTurn(s, conv.ID, turnID); err != nil {
 		return nil, err
 	} else if assistant != nil {
 		// 幂等重放：同一 turn 已完成 / 已失败，直接返回已保存的助手消息。
+		if err := bindProfile(); err != nil {
+			return nil, err
+		}
 		if err := s.Commit(); err != nil {
 			return nil, err
 		}
-		return &PreparedTurn{Conversation: conv, Agent: def, Caller: caller, Replay: assistant, turnID: turnID}, nil
+		return &PreparedTurn{Conversation: conv, Agent: profile, Caller: caller, Replay: assistant, turnID: turnID}, nil
 	}
 	userMsg, existing, err := AddUserMessage(s, caller.UserID, conv.ID, turnID, content)
 	if err != nil {
@@ -78,12 +96,18 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 			return nil, err
 		}
 		if assistant != nil {
+			if err := bindProfile(); err != nil {
+				return nil, err
+			}
 			if err := s.Commit(); err != nil {
 				return nil, err
 			}
-			return &PreparedTurn{Conversation: conv, Agent: def, Caller: caller, Replay: assistant, turnID: turnID}, nil
+			return &PreparedTurn{Conversation: conv, Agent: profile, Caller: caller, Replay: assistant, turnID: turnID}, nil
 		}
 		return nil, apperr.New("REQUEST_IN_PROGRESS", "该消息仍在处理中，请稍候").WithStatus(409)
+	}
+	if err := bindProfile(); err != nil {
+		return nil, err
 	}
 	rows, err := ListMessages(s, conv.ID)
 	if err != nil {
@@ -99,18 +123,18 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 		return nil, err
 	}
 	now := time.Now().In(common.Shanghai).Format("2006-01-02 15:04")
-	system := buildSystemPrompt(def, caller, projectName, tools, now)
+	system := buildSystemPrompt(profile, caller, projectName, tools, now)
 	messages := buildLLMMessages(system, rows)
 	if len(messages) == 0 || messages[len(messages)-1].Role != "user" {
 		// 理论上新消息已在上面的 rows 里；兜底补上当前用户输入。
 		messages = append(messages, llmMessage{Role: "user", Content: userMsg.Content})
 	}
-	return &PreparedTurn{Conversation: conv, Agent: def, Caller: caller, turnID: turnID, messages: messages, tools: tools}, nil
+	return &PreparedTurn{Conversation: conv, Agent: profile, Caller: caller, turnID: turnID, messages: messages, tools: tools}, nil
 }
 
-func buildSystemPrompt(def *AgentDefinition, caller Caller, projectName string, tools []*Tool, now string) string {
+func buildSystemPrompt(profile *model.AgentProfile, caller Caller, projectName string, tools []*Tool, now string) string {
 	var b strings.Builder
-	b.WriteString(def.SystemPrompt)
+	b.WriteString(profile.SystemPrompt)
 	b.WriteString("\n\n当前上下文：\n")
 	b.WriteString("- 当前时间：" + now + "（北京时间）\n")
 	display := caller.DisplayName

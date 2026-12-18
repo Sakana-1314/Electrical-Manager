@@ -449,3 +449,157 @@ async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None
     )
     assert created.status_code == 503
     assert created.json()["code"] == "AGENT_NOT_CONFIGURED"
+
+
+async def test_agent_profiles_admin_crud_and_usable_checks(client: AsyncClient) -> None:
+    await _point_llm_at_stub(client, "")
+    admin_headers = await ai_headers(client, "admin")
+    purchase_headers = await ai_headers(client, "purchase")
+
+    listed = await client.get("/api/v1/agent/agents", headers=purchase_headers)
+    assert listed.status_code == 200, listed.text
+    payload = listed.json()
+    assert payload["llm_configured"] is False
+    assert payload["tool_count"] == 13
+    assert len(payload["items"]) == 1
+    assert payload["items"][0]["name"] == "申购助手"
+    assert payload["items"][0]["usable"] is True
+    assert payload["items"][0]["system_prompt"] == ""
+
+    admin_listed = await client.get("/api/v1/agent/agents", headers=admin_headers)
+    assert admin_listed.status_code == 200, admin_listed.text
+    assert admin_listed.json()["items"][0]["system_prompt"].strip()
+
+    forbidden = await client.post(
+        "/api/v1/agent/agents",
+        headers=purchase_headers,
+        json={"name": "无权限助手", "system_prompt": "提示词"},
+    )
+    assert forbidden.status_code == 403, forbidden.text
+
+    invalid = await client.post(
+        "/api/v1/agent/agents",
+        headers=admin_headers,
+        json={"name": "空提示词助手", "system_prompt": "   "},
+    )
+    assert invalid.status_code == 422, invalid.text
+
+    created = await client.post(
+        "/api/v1/agent/agents",
+        headers=admin_headers,
+        json={
+            "name": "采购分析助手",
+            "description": "分析采购进度",
+            "system_prompt": "你是采购分析助手，回答前必须调用工具核对数据。",
+        },
+    )
+    assert created.status_code == 201, created.text
+    created_agent = created.json()
+    agent_id = created_agent["id"]
+    assert created_agent["usable"] is True
+    assert created_agent["version"] == 1
+    assert created_agent["enabled"] is True
+
+    duplicate = await client.post(
+        "/api/v1/agent/agents",
+        headers=admin_headers,
+        json={"name": "采购分析助手", "system_prompt": "提示词"},
+    )
+    assert duplicate.status_code == 409, duplicate.text
+    assert duplicate.json()["code"] == "DATA_CONFLICT"
+
+    blank_patch = await client.patch(
+        f"/api/v1/agent/agents/{agent_id}",
+        headers=admin_headers,
+        json={"system_prompt": " ", "version": 1},
+    )
+    assert blank_patch.status_code == 422, blank_patch.text
+
+    disabled = await client.patch(
+        f"/api/v1/agent/agents/{agent_id}",
+        headers=admin_headers,
+        json={"enabled": False, "version": 1},
+    )
+    assert disabled.status_code == 200, disabled.text
+    assert disabled.json()["usable"] is False
+    assert disabled.json()["version"] == 2
+
+    stub = LLMStub()
+    stub.responses.append(content_chunks("好的"))
+    await _point_llm_at_stub(client, stub.base_url)
+    try:
+        unavailable = await client.post(
+            "/api/v1/agent/conversations",
+            headers=purchase_headers,
+            json={"agent_id": agent_id},
+        )
+        assert unavailable.status_code == 400, unavailable.text
+        assert unavailable.json()["code"] == "AGENT_UNAVAILABLE"
+
+        default_conv = await client.post(
+            "/api/v1/agent/conversations",
+            headers=purchase_headers,
+        )
+        assert default_conv.status_code == 201, default_conv.text
+        assert default_conv.json()["agent_id"] == 1
+        assert default_conv.json()["agent_name"] == "申购助手"
+
+        enabled = await client.patch(
+            f"/api/v1/agent/agents/{agent_id}",
+            headers=admin_headers,
+            json={"enabled": True, "version": 2},
+        )
+        assert enabled.status_code == 200, enabled.text
+        second_conv = await client.post(
+            "/api/v1/agent/conversations",
+            headers=purchase_headers,
+            json={"agent_id": agent_id},
+        )
+        assert second_conv.status_code == 201, second_conv.text
+        second_payload = second_conv.json()
+        assert second_payload["agent_id"] == agent_id
+        assert second_payload["agent_name"] == "采购分析助手"
+
+        detail = await client.get(
+            f"/api/v1/agent/conversations/{second_payload['id']}",
+            headers=purchase_headers,
+        )
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["agent_id"] == agent_id
+
+        async with agent_ws(bearer(purchase_headers)) as ws:
+            await run_turn(
+                ws,
+                conversation_id=second_payload["id"],
+                content="打个招呼",
+                turn_id=f"turn-{uuid.uuid4().hex}",
+            )
+        system_prompt = next(
+            msg["content"]
+            for msg in stub.requests[0]["messages"]
+            if msg.get("role") == "system"
+        )
+        assert "你是采购分析助手" in system_prompt
+
+        in_use = await client.delete(
+            f"/api/v1/agent/agents/{agent_id}?version={enabled.json()['version']}",
+            headers=admin_headers,
+        )
+        assert in_use.status_code == 409, in_use.text
+        assert in_use.json()["code"] == "AGENT_IN_USE"
+
+        extra = await client.post(
+            "/api/v1/agent/agents",
+            headers=admin_headers,
+            json={"name": "临时助手", "system_prompt": "提示词"},
+        )
+        assert extra.status_code == 201, extra.text
+        extra_payload = extra.json()
+        deleted = await client.delete(
+            f"/api/v1/agent/agents/{extra_payload['id']}?version={extra_payload['version']}",
+            headers=admin_headers,
+        )
+        assert deleted.status_code == 204, deleted.text
+    finally:
+        stub.close()
+        await _point_llm_at_stub(client, "")
