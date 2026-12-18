@@ -2,7 +2,7 @@
   <div class="brand-terminal" aria-hidden="true">
     <div class="brand-terminal__bar">
       <i></i><i></i><i></i>
-      <span>HXNI Copilot · AI</span>
+      <span>电气无忧 Copilot · AI</span>
     </div>
     <div class="terminal">
       <div :key="sceneKey" class="terminal__scene">

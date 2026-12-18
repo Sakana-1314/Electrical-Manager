@@ -115,7 +115,7 @@ func SendTest(platform, webhookURL, secret string) (int, string, error) {
 		"event_id":    security.UUID4(),
 		"event_type":  "webhook.test",
 		"occurred_at": common.UTCNow().Format("2006-01-02T15:04:05") + "Z",
-		"data":        map[string]any{"message": "这是一条来自 HXNI 电气无忧的测试推送"},
+		"data":        map[string]any{"message": "这是一条来自电气无忧的测试推送"},
 	}
 	return send(platform, webhookURL, secret, payload)
 }

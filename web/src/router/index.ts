@@ -10,7 +10,7 @@ declare module 'vue-router' {
     /** 浏览器标题与页面标题使用的页面名（详情页同样用这个短名） */
     title?: string
     /**
-     * 上一级标题：只用于浏览器标题的「上级 / 当前」展示（如「申购管理 / 申购记录 - HXNI 电气无忧」）。
+     * 上一级标题：只用于浏览器标题的「上级 / 当前」展示（如「申购管理 / 申购记录 - 电气无忧」）。
      * 二级条目用所属菜单分组名（二级库 / 申购管理 / 系统管理），详情页与操作页用所属列表页标题；
      * 顶级条目（工作台、备忘录、二级库、华星总库存）不设本字段，浏览器标题只展示当前页名。
      */
@@ -296,11 +296,11 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
-  // 浏览器标题带上级路径（如「申购管理 / 申购记录 - HXNI 电气无忧」），与页面标题同一套元信息
+  // 浏览器标题带上级路径（如「申购管理 / 申购记录 - 电气无忧」），与页面标题同一套元信息
   const pageTitle = to.meta.parent
     ? `${to.meta.parent} / ${to.meta.title || '系统'}`
     : to.meta.title
-  document.title = `${pageTitle || '系统'} - HXNI 电气无忧`
+  document.title = `${pageTitle || '系统'} - 电气无忧`
   if (!to.meta.public && !auth.isAuthenticated)
     return { name: 'login', query: { redirect: to.fullPath } }
   // 油猴脚本的授权弹窗必须停在登录页（登录页会直接进授权面板）；浏览器已登录时不能按

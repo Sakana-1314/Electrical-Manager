@@ -20,9 +20,9 @@ onMounted(async () => {
   <div class="page">
     <n-card class="data-card about-card" :bordered="false">
       <section class="product-overview">
-        <div class="product-mark">HXNI</div>
+        <div class="product-mark">电气无忧</div>
         <div class="product-copy">
-          <h2>HXNI 电气无忧</h2>
+          <h2>电气无忧</h2>
           <p>电气车间业务管理系统：以库存、申购计划和采购跟踪起步，逐步扩展到其他电气业务。</p>
         </div>
         <n-tag :bordered="false" round type="success">内部使用</n-tag>
@@ -107,9 +107,9 @@ onMounted(async () => {
   border-radius: 14px;
   background: var(--color-primary-soft);
   color: var(--color-primary);
-  font-size: 17px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.02em;
 }
 
 .product-copy {

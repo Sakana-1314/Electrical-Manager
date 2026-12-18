@@ -1,4 +1,4 @@
-# HXNI 电气无忧
+# 电气无忧
 
 电气车间业务管理系统。以二级库库存与申购协同起步，逐步扩展到电气车间其他业务，不涉及物资价格和成本核算。业务数据按项目（现有项目 + 后续新增项目）隔离，同一时刻只处理一个项目的数据。
 
@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | 服务端 | Go + Gin + pgx + PostgreSQL 16+ + Redis 7+ | `server/` |
 | 网页端 | Vue 3 + TypeScript + Vite + Naive UI + Pinia | `web/` |
-| 小程序 | 微信小程序（HXNI 电气无忧） | `miniprogram/` |
+| 小程序 | 微信小程序（电气无忧） | `miniprogram/` |
 | 项目站点 | VitePress，由 CI 发布到 `gh-pages` | `docs/websites/` |
 
 ## 文档

@@ -11968,7 +11968,7 @@ export interface components {
         /**
          * VersionInfoRead
          * @example {
-         *       "app_name": "电气车间备件管理系统",
+         *       "app_name": "电气无忧",
          *       "version": "1.0.0",
          *       "commit": "9d21f4c",
          *       "build_time": "2026-09-13T09:00:00+08:00"
@@ -29784,7 +29784,7 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "app_name": "电气车间备件管理系统",
+                     *       "app_name": "电气无忧",
                      *       "version": "1.0.0",
                      *       "commit": "9d21f4c",
                      *       "build_time": "2026-09-13T09:00:00+08:00"

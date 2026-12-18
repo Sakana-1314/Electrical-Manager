@@ -1946,7 +1946,7 @@ def _build_schema_examples() -> dict[str, Any]:
             ]
         ),
         "VersionInfoRead": {
-            "app_name": "电气车间备件管理系统",
+            "app_name": "电气无忧",
             "version": "1.0.0",
             "commit": "9d21f4c",
             "build_time": "2026-09-13T09:00:00+08:00",
@@ -2585,7 +2585,7 @@ _FIELD_EXAMPLES: dict[str, Any] = {
     "event_type": "stock.outbound.created",
     "build_time": "2026-09-13T09:00:00+08:00",
     "git_sha": "9d21f4c",
-    "app_name": "电气车间备件管理系统",
+    "app_name": "电气无忧",
     "commit": "9d21f4c",
     "success": True,
     # 工作台统计

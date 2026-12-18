@@ -256,7 +256,7 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 			},
 			"serverInfo": map[string]any{
 				"name":        "spare-parts-management",
-				"title":       "备件管理系统",
+				"title":       "电气无忧",
 				"description": "通过受控工具能力查询与操作备件、库存、申购等业务数据。",
 				"version":     "2.0.0",
 			},

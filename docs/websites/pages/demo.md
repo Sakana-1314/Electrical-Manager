@@ -6,7 +6,7 @@
 
 <iframe
   src="/Electrical-Manager/demo/"
-  title="HXNI 电气无忧 在线演示"
+  title="电气无忧在线演示"
   width="390"
   height="844"
   style="display:block;margin:16px auto;border:1px solid var(--vp-c-divider);border-radius:24px;background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.08)"

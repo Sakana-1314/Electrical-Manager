@@ -1,9 +1,9 @@
 ---
 layout: home
-title: HXNI 电气无忧：电气车间业务管理系统
+title: 电气无忧：电气车间业务管理系统
 
 hero:
-  name: HXNI 电气无忧
+  name: 电气无忧
   text: 电气车间业务管理系统
   tagline: 库存、申购、请购与采购跟踪一体化，配套微信小程序扫码出库、智能体与 MCP 工具能力。
   actions:
