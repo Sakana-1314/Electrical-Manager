@@ -21,6 +21,7 @@ vi.mock('@/api/agent', () => ({
     listConversations: vi.fn(),
     createConversation: vi.fn(),
     getConversation: vi.fn(),
+    updateConversation: vi.fn(),
     deleteConversation: vi.fn(),
   },
   closeAgentSocket: vi.fn(),
@@ -46,6 +47,7 @@ const conversation = (overrides: Partial<AgentConversationRead> = {}): AgentConv
   agent_id: 1,
   agent_name: '申购助手',
   title: '',
+  archived_at: null,
   created_at: '2026-09-13T10:25:00+08:00',
   updated_at: '2026-09-13T10:25:00+08:00',
   ...overrides,
@@ -184,7 +186,11 @@ describe('AgentsView', () => {
     const { view } = await mountView()
 
     expect(view.find('.agent-chat-name').text()).toBe('申购助手')
-    expect(api.listConversations).toHaveBeenCalledWith({ page: 1, page_size: 100 })
+    expect(api.listConversations).toHaveBeenCalledWith({
+      page: 1,
+      page_size: 100,
+      archived: false,
+    })
     expect(view.findAll('.agent-option')).toHaveLength(1)
     expect(view.text()).not.toContain('停用的助手')
   })
@@ -368,5 +374,61 @@ describe('AgentsView', () => {
     clickButton(view, '重试')
     await flushPromises()
     expect(view.find('.agent-chat-name').text()).toBe('申购助手')
+  })
+
+  it('最近会话可手动归档，归档后当前对话变为只读', async () => {
+    api.listConversations.mockResolvedValue(
+      conversationPage([conversation({ id: 5, title: '旧对话' })]),
+    )
+    api.updateConversation.mockResolvedValue(
+      conversation({ id: 5, title: '旧对话', archived_at: '2026-09-16T01:00:00+08:00' }),
+    )
+    api.getConversation.mockResolvedValue({
+      ...conversation({ id: 5, title: '旧对话' }),
+      messages: [],
+    })
+    const { view } = await mountView()
+    await view.find('.agent-conversation-main').trigger('click')
+    await flushPromises()
+    await view.find('.agent-conversation-action[aria-label="归档对话"]').trigger('click')
+    await flushPromises()
+    expect(api.updateConversation).toHaveBeenCalledWith(5, true)
+    expect(view.find('.agent-chat-archived').text()).toContain('已归档')
+    expect((view.find('textarea').element as HTMLTextAreaElement).disabled).toBe(true)
+  })
+
+  it('归档列表可查看已归档会话，并可恢复后继续对话', async () => {
+    const archived = conversation({
+      id: 6,
+      title: '归档对话',
+      archived_at: '2026-09-16T01:00:00+08:00',
+    })
+    api.listConversations.mockImplementation(async (params = {}) =>
+      params.archived ? conversationPage([archived]) : conversationPage([]),
+    )
+    api.getConversation.mockResolvedValue({
+      ...archived,
+      messages: [],
+    })
+    api.updateConversation.mockResolvedValue({ ...archived, archived_at: null })
+    const { view } = await mountView()
+    const archivedTab = view
+      .findAll('.agent-history-tab')
+      .find((button) => button.text().trim() === '归档')
+    expect(archivedTab).toBeTruthy()
+    await archivedTab!.trigger('click')
+    await flushPromises()
+    expect(api.listConversations).toHaveBeenCalledWith({
+      page: 1,
+      page_size: 100,
+      archived: true,
+    })
+    await view.find('.agent-conversation-main').trigger('click')
+    await flushPromises()
+    expect(view.find('.agent-chat-archived').exists()).toBe(true)
+    clickButton(view, '恢复会话')
+    await flushPromises()
+    expect(api.updateConversation).toHaveBeenCalledWith(6, false)
+    expect(view.find('.agent-chat-archived').exists()).toBe(false)
   })
 })

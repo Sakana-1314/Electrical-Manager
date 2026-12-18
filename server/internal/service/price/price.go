@@ -19,14 +19,16 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importfile"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/importjob"
 )
 
 const (
-	CodeHeader     = "货品编码"
-	PriceHeader    = "全成本单价-人民币"
-	MaxImportBytes = 50 * 1024 * 1024
+	CodeHeader              = "货品编码"
+	PriceHeader             = "全成本单价-人民币"
+	ReferenceUSDPriceHeader = "参考美元单价"
+	MaxImportBytes          = 50 * 1024 * 1024
 	// JobType 是导入任务类型。
 	JobType = "MATERIAL_PRICE"
 )
@@ -101,6 +103,43 @@ func cellPrice(value any, rowNumber int) (*decimal.Decimal, error) {
 	}
 	if d.Sign() < 0 || d.GreaterThanOrEqual(maxPrice) {
 		return nil, invalidPrice(rowNumber, value)
+	}
+	q := d.RoundBank(6)
+	return &q, nil
+}
+
+func invalidReferenceUSDPrice(rowNumber int, value any) error {
+	text := importfile.CellText(value)
+	if text == "" {
+		text = "空值"
+	}
+	return apperr.New("MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE",
+		fmt.Sprintf("第 %d 行“%s”超出可存范围（需为 0 到 999999999999 之间的数值）：%s", rowNumber, ReferenceUSDPriceHeader, text)).
+		WithDetails(apperr.D{"row": rowNumber, "column": ReferenceUSDPriceHeader})
+}
+
+// ParseReferenceUSDPrice 解析物料表里的可选「参考美元单价」：
+// 空值 / 非数值返回 nil（跳过该行价格），负数或超出可存范围报错；按 6 位银行家舍入。
+func ParseReferenceUSDPrice(value any, rowNumber int) (*decimal.Decimal, error) {
+	var text string
+	switch v := value.(type) {
+	case bool:
+		return nil, nil
+	case int64, float64, *big.Int, int:
+		text = importfile.PyStrip(importfile.PyStr(v))
+	default:
+		text = importfile.PyStrip(importfile.PyStr(v))
+		text = strings.NewReplacer(",", "", "￥", "", "¥", "", "$", "", "＄", "").Replace(text)
+	}
+	if text == "" {
+		return nil, nil
+	}
+	d, kind, ok := importfile.ParsePyDecimal(text)
+	if !ok || kind != importfile.DecimalFinite {
+		return nil, nil
+	}
+	if d.Sign() < 0 || d.GreaterThanOrEqual(maxPrice) {
+		return nil, invalidReferenceUSDPrice(rowNumber, value)
 	}
 	q := d.RoundBank(6)
 	return &q, nil
@@ -216,6 +255,58 @@ func LoadUnitPrices(s *db.Session, codes []string) (map[string]jtype.Decimal, er
 	}
 	for _, r := range rows {
 		out[r.MaterialCode] = r.UnitPrice
+	}
+	return out, nil
+}
+
+// ReferenceUSDPriceRow 是物料编码导入时写入的一条参考美元单价。
+type ReferenceUSDPriceRow struct {
+	MaterialCode      string
+	ReferenceUSDPrice decimal.Decimal
+}
+
+// UpsertReferenceUSDPrices 只新增或更新本次提供的物料编码，不删除其它已有美元价（0/空值跳过时保留旧值）。
+// 不提交事务，由调用方与物料编码库整表替换一起提交。
+func UpsertReferenceUSDPrices(s *db.Session, rows []ReferenceUSDPriceRow) error {
+	if len(rows) == 0 {
+		return nil
+	}
+	now := common.UTCNow()
+	for off := 0; off < len(rows); off += importjob.InsertBatchSize {
+		batch := rows[off:min(off+importjob.InsertBatchSize, len(rows))]
+		var sb strings.Builder
+		sb.WriteString("INSERT INTO material_usd_price (material_code, reference_usd_price, created_at) VALUES ")
+		args := make([]any, 0, len(batch)*3)
+		for i, r := range batch {
+			if i > 0 {
+				sb.WriteString(", ")
+			}
+			sb.WriteString("(?, ?, ?)")
+			args = append(args, r.MaterialCode, r.ReferenceUSDPrice.StringFixed(6), now)
+		}
+		sb.WriteString(" ON CONFLICT (material_code) DO UPDATE SET reference_usd_price = EXCLUDED.reference_usd_price")
+		if _, err := s.Exec(sb.String(), args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// LoadReferenceUSDPrices 按物料编码批量取参考美元单价（没有价格的编码不出现在结果里）。
+func LoadReferenceUSDPrices(s *db.Session, codes []string) (map[string]jtype.Decimal, error) {
+	out := map[string]jtype.Decimal{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		MaterialCode      string        `db:"material_code"`
+		ReferenceUSDPrice jtype.Decimal `db:"reference_usd_price"`
+	}
+	if err := s.SelectIn(&rows, "SELECT material_code, reference_usd_price FROM material_usd_price WHERE material_code IN (?)", codes); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.MaterialCode] = r.ReferenceUSDPrice
 	}
 	return out, nil
 }

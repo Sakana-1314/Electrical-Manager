@@ -1,6 +1,6 @@
 # 数据模型
 
-PostgreSQL 16+，共 **49 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
+PostgreSQL 16+，共 **50 张表**，结构出自 `docs/references/database/init.sql`（结构与种子数据的唯一来源，仓库不提交增量迁移脚本）。
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ flowchart LR
 | 申购状态 | `purchase_request_line.status` | `VARCHAR(128)`，默认「已申购」；取值由数据决定（筛选项由 `purchase_status_options` 从库中 distinct 得出），同步时以平台数据为准、可进可退 |
 | 计划状态 | `PurchasePlanStatus` | `NORMAL`（正常）/ `DEFERRED`（暂不申购）/ `ARCHIVED`（已归档）；仅系统管理员（`system:admin` 权限位）可查询/打开已归档计划 |
 | 周期性计划 | `purchase_plan_template` | 计划模板，`generate` 时复制为当天的一条申购计划，模板本身不改动 |
-| 编码库 / 物料价格 / 华星总库存 | `material_code_library` / `material_price` / `huaxing_inventory` | 均为 Excel 全量替换导入：编码库是公司编码参照表（用于编码存在性校验），物料价格按「货品编码 = 物料编码」挂单价、只在物料编码库页面展示，华星总库存是上游总库库存快照（仅查询） |
+| 编码库 / 物料价格 / 华星总库存 | `material_code_library` / `material_price` / `material_usd_price` / `huaxing_inventory` | 编码库与价格表为 Excel 全量替换导入：编码库是公司编码参照表（用于编码存在性校验），物料价格按「货品编码 = 物料编码」挂人民币全成本单价、只在物料编码库页面展示；物料表导入若含「参考美元单价」列则按编码增量新增/更新到 `material_usd_price`（0.00/空值跳过并保留旧值，旧模板不改）；华星总库存是上游总库库存快照（仅查询） |
 | 图片 / 附件与悬空文件 | `file_object` / orphan | 磁盘 `data/uploads/{uuid7}.png` + 元数据行；上传时统一转 PNG 并按 SHA-256 去重。大于 1MB 的图片另记原始字节摘要与中间片段窗口摘要（`source_sha256` / `source_probes`），供网页端上传前查重、命中即免重复上传。悬空文件指未被任何 `*_image` 关联表引用的记录、无记录的磁盘文件、缺失的磁盘文件，由系统管理员接口清理 |
 | 分享链接 | `share_link` | 匿名公开页 `/share/{token}`，token 为 UUIDv7；可配置展示列与失效时间，`columns=NULL` 表示默认列（全部列去掉「状态」） |
 | 导出 / 导入任务 | `excel_export_job` / `excel_import_job` | 同一状态机 `PENDING → RUNNING → SUCCEEDED/FAILED`；导出成功后文件保留 3 天、按 uuid 匿名下载；导入同类型同时只允许一个进行中任务（409 `IMPORT_IN_PROGRESS`），完成后删临时文件 |
@@ -144,9 +144,9 @@ erDiagram
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（46 张，不隔离）
+### 全局表（47 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`、`excel_import_job`、`excel_export_job`、`purchase_material_image`、`purchase_request_line_image`、`share_link`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`material_usd_price`、`purchase_plan_template`、`purchase_plan_template_image`、`excel_import_job`、`excel_export_job`、`purchase_material_image`、`purchase_request_line_image`、`share_link`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -162,7 +162,7 @@ erDiagram
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
 | `agent_profile` | 智能体配置（名称、说明、系统提示词、启停）由管理端统一维护，用户只能选择使用，不随项目切换 |
 | `agent_resource` / `agent_prompt_template` | 智能体资源与提示词模板是全局能力目录，按权限键控制可见性，不随项目切换 |
-| `agent_conversation` / `agent_message` | 智能体会话与消息按用户隔离，不随项目切换；申购类工具调用依次使用智能体连接可选 `project_id` / 默认项目作为工具上下文 |
+| `agent_conversation` / `agent_message` | 智能体会话与消息按用户隔离，不随项目切换；会话记录归档时间 `archived_at`，由凌晨 1 点任务自动归档 / 清理；申购类工具调用依次使用智能体连接可选 `project_id` / 默认项目作为工具上下文 |
 | 仓库 / 隐患 / 台账 / 工作 / 检修表 | 全车间共用一份数据，不再按项目拆分 |
 
 ### 项目域唯一键
@@ -207,6 +207,7 @@ flowchart TD
 | `excel_export_job` | `ExcelExportJob` | Excel 导出任务（`file_uuid` 为派生属性，无独立列） | 导入导出 |
 | `material_code_library` | `MaterialCodeLibrary` | 物资编码库（编码 / 名称 / 型号对照） | 导入导出 |
 | `material_price` | `MaterialPrice` | 物料价格（货品编码 → 物料编码 + 全成本单价-人民币） | 导入导出 |
+| `material_usd_price` | `MaterialUSDPrice` | 参考美元单价（物料表导入时按物料编码新增或更新，0/空值跳过并保留旧值） | 导入导出 |
 | `share_link` | `ShareLink` | 匿名分享链接 | 分享 |
 | `stock_material` | `StockMaterial` | 二级库物资 | 二级库（完整模式） |
 | `stock_balance` | `StockBalance` | 物资库存余额 | 二级库（完整模式） |
@@ -457,6 +458,10 @@ erDiagram
 | `material_price` | `material_code` | VARCHAR(64) | 否 | 无 | 物料编码（价格表的「货品编码」），项目内唯一 |
 | `material_price` | `unit_price` | DECIMAL(18, 6) | 否 | 无 | 全成本单价-人民币；没有价格的行导入时跳过，因此不会存 NULL |
 | `material_price` | *索引 / 外键* | — | — | — | 索引 `pk_material_price(id)`；唯一 `uq_material_price_material_code(material_code)`（全局唯一）；外键：无 |
+| `material_usd_price` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
+| `material_usd_price` | `material_code` | VARCHAR(64) | 否 | 无 | 物料编码（与物料编码库按编码匹配），全局唯一 |
+| `material_usd_price` | `reference_usd_price` | DECIMAL(18, 6) | 否 | 无 | 参考美元单价（平台物料表导出列，0.00 / 空值不写入） |
+| `material_usd_price` | *索引 / 外键* | — | — | — | 索引 `pk_material_usd_price(id)`；唯一 `uq_material_usd_price_material_code(material_code)`（全局唯一）；外键：无 |
 | `share_link` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `share_link` | `token` | VARCHAR(36) | 否 | 无 | 分享令牌（UUID，唯一，不可猜解） |
 | `share_link` | `share_type` | ENUM('PURCHASE_PLAN','PURCHASE_RECORD') | 否 | 无 | 分享数据类型，接口值为 `purchase_plan` / `purchase_record` |

@@ -236,7 +236,7 @@ export interface paths {
         };
         /**
          * 智能体列表
-         * @description 需要 `ai:use` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
+         * @description 需要 `ai:use` 或 `system:admin` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
          */
         get: operations["list_agents_api_v1_agent_agents_get"];
         put?: never;
@@ -284,7 +284,7 @@ export interface paths {
         };
         /**
          * 智能体工具能力列表
-         * @description 需要 `ai:use` 权限位；列出全部内置工具能力及管理员启停状态，`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
+         * @description 需要 `ai:use` 或 `system:admin` 权限位；列出全部内置工具能力及管理员启停状态，`allowed` 表示当前登录账号是否具备工具所需权限，`version` 为全局工具配置版本（保存启停时用于乐观锁）。
          */
         get: operations["list_agent_tools_api_v1_agent_tools_get"];
         put?: never;
@@ -344,7 +344,7 @@ export interface paths {
         };
         /**
          * 智能体资源列表
-         * @description 需要 `ai:use` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
+         * @description 需要 `ai:use` 或 `system:admin` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
          */
         get: operations["list_agent_resources_api_v1_agent_resources_get"];
         put?: never;
@@ -392,7 +392,7 @@ export interface paths {
         };
         /**
          * 提示词模板列表
-         * @description 列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
+         * @description 需要 `ai:use` 或 `system:admin` 权限位；列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
          */
         get: operations["list_agent_prompt_templates_api_v1_agent_prompt_templates_get"];
         put?: never;
@@ -460,7 +460,7 @@ export interface paths {
         };
         /**
          * 我的会话列表
-         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；每条会话返回所属智能体的 id 与名称。
+         * @description 分页列出当前登录用户自己的会话：默认返回未归档会话（按最近更新倒序），`archived=true` 返回已归档会话（按归档时间倒序）；每条会话返回所属智能体的 id 与名称。
          */
         get: operations["list_conversations_api_v1_agent_conversations_get"];
         put?: never;
@@ -496,7 +496,11 @@ export interface paths {
         delete: operations["delete_conversation_api_v1_agent_conversations__conversation_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * 归档或取消归档会话
+         * @description 归档当前登录用户自己的会话（记录 archived_at，不改变 updated_at）；取消归档清空 archived_at 并将 updated_at 刷新为当前时间，重新计算 3 天自动归档倒计时。重复执行幂等。
+         */
+        patch: operations["update_conversation_api_v1_agent_conversations__conversation_id__patch"];
         trace?: never;
     };
     "/api/v1/warehouse/materials": {
@@ -806,7 +810,7 @@ export interface paths {
         put?: never;
         /**
          * 导入物料编码或物料价格
-         * @description 按 `table` 分流：物料表整表替换物料编码库，价格表整表替换物料价格。
+         * @description 按 `table` 分流：物料表整表替换物料编码库，若含可选「参考美元单价」列则同步写入或更新非零美元价（0.00 或空值跳过并保留已有价格，旧模板无该列时不改美元价）；价格表整表替换人民币全成本价格。
          */
         post: operations["import_material_codes_api_v1_procurement_material_codes_import_post"];
         delete?: never;
@@ -2751,6 +2755,7 @@ export interface components {
          *       "agent_id": 1,
          *       "agent_name": "申购助手",
          *       "title": "查一下最近的申购计划",
+         *       "archived_at": null,
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00",
          *       "messages": [
@@ -2799,6 +2804,11 @@ export interface components {
             /** Title */
             title: string;
             /**
+             * Archived At
+             * @description 归档时间；未归档为 null
+             */
+            archived_at?: string | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2820,6 +2830,7 @@ export interface components {
          *           "agent_id": 1,
          *           "agent_name": "申购助手",
          *           "title": "查一下最近的申购计划",
+         *           "archived_at": null,
          *           "created_at": "2026-09-13T10:25:00+08:00",
          *           "updated_at": "2026-09-13T10:25:04+08:00"
          *         }
@@ -2847,6 +2858,7 @@ export interface components {
          *       "agent_id": 1,
          *       "agent_name": "申购助手",
          *       "title": "查一下最近的申购计划",
+         *       "archived_at": null,
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00"
          *     }
@@ -2867,6 +2879,11 @@ export interface components {
             /** Title */
             title: string;
             /**
+             * Archived At
+             * @description 归档时间；未归档为 null
+             */
+            archived_at?: string | null;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2876,6 +2893,20 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * AgentConversationUpdate
+         * @description 归档 / 取消归档会话请求体。
+         * @example {
+         *       "archived": true
+         *     }
+         */
+        AgentConversationUpdate: {
+            /**
+             * Archived
+             * @description true 归档会话；false 取消归档并刷新 updated_at
+             */
+            archived: boolean;
         };
         /**
          * AgentCreate
@@ -5307,7 +5338,8 @@ export interface components {
          *       "name": "交流接触器",
          *       "model_spec": "CJX2-2510 AC220V",
          *       "unit_name": "个",
-         *       "unit_price": "46.55"
+         *       "unit_price": "46.55",
+         *       "reference_usd_price": "11.428571"
          *     }
          */
         MaterialCodeLibraryRead: {
@@ -5323,6 +5355,11 @@ export interface components {
             unit_name: string;
             /** Unit Price */
             unit_price?: string | null;
+            /**
+             * Reference Usd Price
+             * @description 物料表导入时同步的参考美元单价；没有价格时为 null
+             */
+            reference_usd_price?: string | null;
         };
         /**
          * MemoCreate
@@ -13726,7 +13763,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 权限不足（缺少 ai:use 权限位） */
+            /** @description 权限不足（缺少 ai:use 与 system:admin 权限位） */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -15323,6 +15360,8 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                /** @description true 返回已归档会话，默认 false 返回未归档会话 */
+                archived?: boolean;
             };
             header?: never;
             path?: never;
@@ -15344,6 +15383,7 @@ export interface operations {
                      *           "agent_id": 1,
                      *           "agent_name": "申购助手",
                      *           "title": "查一下最近的申购计划",
+                     *           "archived_at": null,
                      *           "created_at": "2026-09-13T10:25:00+08:00",
                      *           "updated_at": "2026-09-13T10:25:04+08:00"
                      *         }
@@ -15420,6 +15460,7 @@ export interface operations {
                      *       "agent_id": 1,
                      *       "agent_name": "申购助手",
                      *       "title": "查一下最近的申购计划",
+                     *       "archived_at": null,
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00"
                      *     }
@@ -15538,6 +15579,7 @@ export interface operations {
                      *       "agent_id": 1,
                      *       "agent_name": "申购助手",
                      *       "title": "查一下最近的申购计划",
+                     *       "archived_at": null,
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00",
                      *       "messages": [
@@ -15647,6 +15689,98 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND） */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_conversation_api_v1_agent_conversations__conversation_id__patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 会话 id（仅可访问当前登录用户自己的会话） */
+                conversation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentConversationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": 1,
+                     *       "agent_id": 1,
+                     *       "agent_name": "申购助手",
+                     *       "title": "查一下最近的申购计划",
+                     *       "archived_at": "2026-09-16T01:00:00+08:00",
+                     *       "created_at": "2026-09-13T10:25:00+08:00",
+                     *       "updated_at": "2026-09-13T10:25:04+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentConversationRead"];
+                };
             };
             /** @description 业务校验失败（会话不存在或不属于当前用户时返回 400 NOT_FOUND） */
             400: {

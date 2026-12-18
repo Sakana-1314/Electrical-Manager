@@ -10,13 +10,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, AsyncIterator
 from urllib.parse import urlsplit
 
+import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import select, text
 from websockets.asyncio.client import connect
 
 from tests.conftest import auth_headers
 from tests.testkit import settings
-from tests.testkit.accounts import grant_permissions
+from tests.testkit.accounts import grant_permissions, set_permissions
 from tests.testkit.database import system_session
 from tests.testkit.models import User
 
@@ -603,3 +604,127 @@ async def test_agent_profiles_admin_crud_and_usable_checks(client: AsyncClient) 
     finally:
         stub.close()
         await _point_llm_at_stub(client, "")
+
+
+@pytest.mark.asyncio
+async def test_agent_conversation_archive_and_maintenance(client: AsyncClient) -> None:
+    await _point_llm_at_stub(client, "http://127.0.0.1:1")
+    try:
+        headers = await ai_headers(client, "purchase")
+        created = await client.post("/api/v1/agent/conversations", headers=headers)
+        assert created.status_code == 201, created.text
+        conversation_id = created.json()["id"]
+        original_updated_at = created.json()["updated_at"]
+
+        archived = await client.patch(
+            f"/api/v1/agent/conversations/{conversation_id}",
+            headers=headers,
+            json={"archived": True},
+        )
+        assert archived.status_code == 200, archived.text
+        assert archived.json()["archived_at"] is not None
+        assert archived.json()["updated_at"] == original_updated_at
+
+        async with agent_ws(bearer(headers)) as ws:
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "turn.start",
+                        "turn_id": f"turn-{uuid.uuid4().hex}",
+                        "conversation_id": conversation_id,
+                        "content": "归档会话不应发送",
+                    }
+                )
+            )
+            rejected = json.loads(await ws.recv())
+            assert rejected["type"] == "turn.rejected", rejected
+            assert rejected["code"] == "CONVERSATION_ARCHIVED"
+
+        active = await client.get("/api/v1/agent/conversations", headers=headers)
+        assert active.json()["total"] == 0
+        archived_list = await client.get(
+            "/api/v1/agent/conversations", headers=headers, params={"archived": True}
+        )
+        assert archived_list.json()["total"] == 1
+        assert archived_list.json()["items"][0]["id"] == conversation_id
+
+        async with system_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE agent_conversation SET updated_at = (now() AT TIME ZONE 'utc') - interval '10 days' "
+                    "WHERE id = :id"
+                ),
+                {"id": conversation_id},
+            )
+            await session.commit()
+
+        restored = await client.patch(
+            f"/api/v1/agent/conversations/{conversation_id}",
+            headers=headers,
+            json={"archived": False},
+        )
+        assert restored.status_code == 200, restored.text
+        assert restored.json()["archived_at"] is None
+        assert restored.json()["updated_at"] != original_updated_at
+
+        async with system_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE agent_conversation SET updated_at = (now() AT TIME ZONE 'utc') - interval '4 days' "
+                    "WHERE id = :id"
+                ),
+                {"id": conversation_id},
+            )
+            await session.commit()
+        maintenance = await client.post("/api/v1/__test__/agent/conversation-maintenance")
+        assert maintenance.status_code == 200, maintenance.text
+        assert maintenance.json()["archived"] == 1
+        detail = await client.get(
+            f"/api/v1/agent/conversations/{conversation_id}", headers=headers
+        )
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["archived_at"] is not None
+
+        second = await client.post("/api/v1/agent/conversations", headers=headers)
+        assert second.status_code == 201, second.text
+        second_id = second.json()["id"]
+        async with system_session() as session:
+            await session.execute(
+                text(
+                    "UPDATE agent_conversation SET archived_at = (now() AT TIME ZONE 'utc') - interval '8 days' "
+                    "WHERE id = :id"
+                ),
+                {"id": second_id},
+            )
+            await session.commit()
+        maintenance2 = await client.post("/api/v1/__test__/agent/conversation-maintenance")
+        assert maintenance2.status_code == 200, maintenance2.text
+        assert maintenance2.json()["deleted"] == 1
+        missing = await client.get(f"/api/v1/agent/conversations/{second_id}", headers=headers)
+        assert missing.status_code == 400
+        assert missing.json()["code"] == "NOT_FOUND"
+    finally:
+        await _point_llm_at_stub(client, "")
+
+
+@pytest.mark.asyncio
+async def test_ai_capability_reads_allow_admin_without_ai_use(client: AsyncClient) -> None:
+    await _point_llm_at_stub(client, "")
+    headers = await auth_headers(client, "admin")
+    async with system_session() as session:
+        admin_id = await session.scalar(select(User.id).where(User.username == "admin"))
+        assert admin_id is not None
+        await set_permissions(session, admin_id, ("system:admin",))
+
+    for path in (
+        "/api/v1/agent/agents",
+        "/api/v1/agent/tools",
+        "/api/v1/agent/resources",
+        "/api/v1/agent/prompt-templates",
+    ):
+        response = await client.get(path, headers=headers)
+        assert response.status_code == 200, (path, response.text)
+
+    conversations = await client.get("/api/v1/agent/conversations", headers=headers)
+    assert conversations.status_code == 403, conversations.text
+    assert conversations.json()["code"] == "PERMISSION_DENIED"

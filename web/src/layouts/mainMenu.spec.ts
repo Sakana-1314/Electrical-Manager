@@ -46,7 +46,7 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(buildMainMenu(context()))).toEqual([
       'dashboard',
       'memos',
-      'agents-group',
+      'agents',
       'warehouse-group',
       'warehouse-lite',
       'hua-xing-stock',
@@ -68,7 +68,7 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(options)).toEqual([
       'dashboard',
       'memos',
-      'agents-group',
+      'agents',
       'warehouse-group',
       'procurement-group',
       'hazard-group',
@@ -83,11 +83,11 @@ describe('buildMainMenu（侧栏主 tab 可见性）', () => {
     expect(topKeys(options)).toEqual(['dashboard', 'memos'])
   })
 
-  it('智能体分组包含能力与智能体两个子项', () => {
-    expect(childKeys(buildMainMenu(context()), 'agents-group')).toEqual([
-      'agent-capabilities',
-      'agents',
-    ])
+  it('智能体能力管理不再出现在业务菜单，业务端只保留智能体入口', () => {
+    const options = buildMainMenu(context())
+    expect(topKeys(options)).toContain('agents')
+    expect(topKeys(options)).not.toContain('agent-capabilities')
+    expect(childKeys(options, 'agents-group')).toEqual([])
   })
 
   it('系统管理不再出现在业务侧栏，即使拥有 system:admin 权限', () => {

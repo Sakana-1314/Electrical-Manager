@@ -101,6 +101,8 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
         "blank_model_spec_count": 1,
         "truncated_model_spec_count": 0,
         "excluded_stopped_count": 1,
+        "reference_usd_price_imported_count": 0,
+        "reference_usd_price_skipped_count": 0,
     }
 
     stopped = await client.get(
@@ -324,6 +326,8 @@ async def test_import_csv(client: AsyncClient) -> None:
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 0,
         "excluded_stopped_count": 0,
+        "reference_usd_price_imported_count": 0,
+        "reference_usd_price_skipped_count": 0,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
@@ -350,6 +354,8 @@ async def test_import_xls(client: AsyncClient) -> None:
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 0,
         "excluded_stopped_count": 0,
+        "reference_usd_price_imported_count": 0,
+        "reference_usd_price_skipped_count": 0,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
@@ -431,6 +437,8 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
         "blank_model_spec_count": 0,
         "truncated_model_spec_count": 1,
         "excluded_stopped_count": 1,
+        "reference_usd_price_imported_count": 0,
+        "reference_usd_price_skipped_count": 1,
     }
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
@@ -438,6 +446,60 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
     items = {item["material_code"]: item for item in listed.json()["items"]}
     assert set(items) == {"N004-00012"}
     assert items["N004-00012"]["model_spec"] == "型" * 255
+    assert items["N004-00012"]["reference_usd_price"] is None
+
+
+@pytest.mark.asyncio
+async def test_material_import_syncs_reference_usd_price_and_keeps_old_on_blank(
+    client: AsyncClient,
+) -> None:
+    purchase_headers = await auth_headers(client, "purchase")
+    headers = ["编码", "名称", "型号", "记账单位名称", "参考美元单价"]
+    first = await _submit_import(
+        client,
+        purchase_headers,
+        "usd1.csv",
+        build_csv_with_headers(
+            headers,
+            [
+                ["A001", "接触器", "CJX2", "个", "11.4285714"],
+                ["A002", "继电器", "MY2NJ", "个", "0.00"],
+            ],
+        ),
+    )
+    assert first.status_code == 202, first.text
+    job = await _wait_job(client, purchase_headers, first.json()["id"])
+    assert job["status"] == "SUCCEEDED", job
+    assert job["result"]["reference_usd_price_imported_count"] == 1
+    assert job["result"]["reference_usd_price_skipped_count"] == 1
+
+    listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
+    items = {item["material_code"]: item for item in listed.json()["items"]}
+    assert items["A001"]["reference_usd_price"] == "11.428571"
+    assert items["A002"]["reference_usd_price"] is None
+
+    second = await _submit_import(
+        client,
+        purchase_headers,
+        "usd2.csv",
+        build_csv_with_headers(
+            headers,
+            [
+                ["A001", "接触器", "CJX2", "个", ""],
+                ["A002", "继电器", "MY2NJ", "个", "5.5"],
+            ],
+        ),
+    )
+    assert second.status_code == 202, second.text
+    job2 = await _wait_job(client, purchase_headers, second.json()["id"])
+    assert job2["status"] == "SUCCEEDED", job2
+    assert job2["result"]["reference_usd_price_imported_count"] == 1
+    assert job2["result"]["reference_usd_price_skipped_count"] == 1
+
+    listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
+    items = {item["material_code"]: item for item in listed.json()["items"]}
+    assert items["A001"]["reference_usd_price"] == "11.428571"
+    assert items["A002"]["reference_usd_price"] == "5.5"
 
 
 @pytest.mark.asyncio

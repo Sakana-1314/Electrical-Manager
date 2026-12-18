@@ -186,13 +186,25 @@ type AgentConversationCreate struct {
 	AgentID *int64 `json:"agent_id" v:"ge=1"`
 }
 
+type AgentConversationUpdate struct {
+	Archived *bool `json:"archived"`
+}
+
+func (r *AgentConversationUpdate) Validate(loc []any) []web.FieldError {
+	if r.Archived == nil {
+		return []web.FieldError{web.ValueError(loc, "archived is required", nil)}
+	}
+	return nil
+}
+
 type AgentConversationRead struct {
-	ID        int64     `json:"id"`
-	AgentID   int64     `json:"agent_id"`
-	AgentName string    `json:"agent_name"`
-	Title     string    `json:"title"`
-	CreatedAt AwareTime `json:"created_at"`
-	UpdatedAt AwareTime `json:"updated_at"`
+	ID         int64      `json:"id"`
+	AgentID    int64      `json:"agent_id"`
+	AgentName  string     `json:"agent_name"`
+	Title      string     `json:"title"`
+	ArchivedAt *AwareTime `json:"archived_at"`
+	CreatedAt  AwareTime  `json:"created_at"`
+	UpdatedAt  AwareTime  `json:"updated_at"`
 }
 
 type AgentMessageRead struct {

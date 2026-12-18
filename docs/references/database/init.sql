@@ -298,6 +298,16 @@ CREATE TABLE IF NOT EXISTS material_price (
   CONSTRAINT uq_material_price_material_code UNIQUE (material_code)
 );
 
+-- 物料编码导入时从平台物料表同步的参考美元单价；与人民币全成本价分开存储，互不覆盖。
+CREATE TABLE IF NOT EXISTS material_usd_price (
+  id BIGSERIAL NOT NULL,
+  material_code VARCHAR(64) NOT NULL,
+  reference_usd_price NUMERIC(18, 6) NOT NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_material_usd_price PRIMARY KEY (id),
+  CONSTRAINT uq_material_usd_price_material_code UNIQUE (material_code)
+);
+
 CREATE TABLE IF NOT EXISTS excel_import_job (
   id BIGSERIAL NOT NULL,
   import_type VARCHAR(32) NOT NULL,
@@ -1048,6 +1058,7 @@ CREATE TABLE IF NOT EXISTS agent_conversation (
   agent_id VARCHAR(64) NOT NULL,
   agent_profile_id BIGINT NULL,
   title VARCHAR(200) NOT NULL DEFAULT '',
+  archived_at TIMESTAMP WITHOUT TIME ZONE NULL,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_agent_conversation PRIMARY KEY (id),
@@ -1059,6 +1070,10 @@ CREATE TABLE IF NOT EXISTS agent_conversation (
 
 CREATE INDEX IF NOT EXISTS ix_agent_conversation_user_updated
   ON agent_conversation (user_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_agent_conversation_user_archived_updated
+  ON agent_conversation (user_id, archived_at, updated_at DESC);
+CREATE INDEX IF NOT EXISTS ix_agent_conversation_archived_at
+  ON agent_conversation (archived_at);
 
 CREATE TABLE IF NOT EXISTS agent_message (
   id BIGSERIAL NOT NULL,

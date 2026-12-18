@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
@@ -20,10 +22,11 @@ import (
 
 // 规范化后的列名。旧模板与仓储管理导出的物料编码表只是叫法不同，归一后都落到这四个列。
 const (
-	CodeHeader  = "编码"
-	NameHeader  = "名称"
-	ModelHeader = "型号"
-	UnitHeader  = "记账单位名称"
+	CodeHeader              = "编码"
+	NameHeader              = "名称"
+	ModelHeader             = "型号"
+	UnitHeader              = "记账单位名称"
+	ReferenceUSDPriceHeader = price.ReferenceUSDPriceHeader
 )
 
 // ExpectedHeaders 是物料表的必需列（规范化后的列名）。
@@ -83,6 +86,19 @@ type Row struct {
 	UnitName     string
 	// ModelSpecTruncated 表示型号超出 VARCHAR(255)，保存时截断了尾部。
 	ModelSpecTruncated bool
+	// ReferenceUSDPrice 是平台物料表里可选的「参考美元单价」；为空或 0 时本次跳过写入。
+	ReferenceUSDPrice *decimal.Decimal
+	// ReferenceUSDPriceColumn 表示表头存在「参考美元单价」列（旧模板为 false，不触碰美元价格表）。
+	ReferenceUSDPriceColumn bool
+}
+
+func findOptionalHeader(row []any, header string) int {
+	for i, cell := range row {
+		if normalizeHeader(importfile.CellText(cell)) == header {
+			return i
+		}
+	}
+	return -1
 }
 
 // ParseRows 对应 _parse_material_codes；表头同时兼容旧模板与仓储导出的物料编码表。
@@ -91,6 +107,10 @@ func ParseRows(rows [][]any) ([]Row, int, error) {
 	headerRow, idx, ok := importfile.FindHeaders(rows, ExpectedHeaders, normalizeHeader)
 	if !ok {
 		return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_HEADERS_MISSING", "表格缺少必需列：编码（物料编码）、名称（物料名称）、型号、记账单位名称（单位）")
+	}
+	usdIndex := -1
+	if headerRow < len(rows) {
+		usdIndex = findOptionalHeader(rows[headerRow], ReferenceUSDPriceHeader)
 	}
 	var parsed []Row
 	seen := map[string]int{}
@@ -135,13 +155,23 @@ func ParseRows(rows [][]any) ([]Row, int, error) {
 		if truncated {
 			modelSpec = string([]rune(modelSpec)[:maxModelSpec])
 		}
+		var usdPrice *decimal.Decimal
+		if usdIndex >= 0 {
+			parsedUSD, usdErr := price.ParseReferenceUSDPrice(importfile.Cell(rows[index], usdIndex), rowNumber)
+			if usdErr != nil {
+				return nil, 0, usdErr
+			}
+			usdPrice = parsedUSD
+		}
 		seen[code] = rowNumber
 		parsed = append(parsed, Row{
-			MaterialCode:       code,
-			Name:               importfile.NilIfEmpty(name),
-			ModelSpec:          importfile.NilIfEmpty(modelSpec),
-			UnitName:           values[UnitHeader],
-			ModelSpecTruncated: truncated,
+			MaterialCode:            code,
+			Name:                    importfile.NilIfEmpty(name),
+			ModelSpec:               importfile.NilIfEmpty(modelSpec),
+			UnitName:                values[UnitHeader],
+			ModelSpecTruncated:      truncated,
+			ReferenceUSDPrice:       usdPrice,
+			ReferenceUSDPriceColumn: usdIndex >= 0,
 		})
 	}
 	if len(parsed) == 0 {
@@ -167,6 +197,9 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	}
 	args := make([][]any, len(rows))
 	blankName, blankModel, truncatedModel := 0, 0, 0
+	hasUSDColumn := len(rows) > 0 && rows[0].ReferenceUSDPriceColumn
+	usdRows := make([]price.ReferenceUSDPriceRow, 0)
+	usdSkipped := 0
 	for i, r := range rows {
 		args[i] = []any{r.MaterialCode, r.Name, r.ModelSpec, r.UnitName}
 		if r.Name == nil {
@@ -178,16 +211,36 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		if r.ModelSpecTruncated {
 			truncatedModel++
 		}
+		if hasUSDColumn {
+			if r.ReferenceUSDPrice == nil || r.ReferenceUSDPrice.IsZero() {
+				usdSkipped++
+			} else {
+				usdRows = append(usdRows, price.ReferenceUSDPriceRow{
+					MaterialCode:      r.MaterialCode,
+					ReferenceUSDPrice: *r.ReferenceUSDPrice,
+				})
+			}
+		}
 	}
-	if err := importjob.ReplaceGlobalRows(s, model.TableMaterialCodeLibrary, []string{"material_code", "name", "model_spec", "unit_name"}, args); err != nil {
+	if err := importjob.ReplaceGlobalRowsInTx(s, model.TableMaterialCodeLibrary, []string{"material_code", "name", "model_spec", "unit_name"}, args); err != nil {
+		return nil, err
+	}
+	if hasUSDColumn {
+		if err := price.UpsertReferenceUSDPrices(s, usdRows); err != nil {
+			return nil, err
+		}
+	}
+	if err := s.Commit(); err != nil {
 		return nil, err
 	}
 	return map[string]any{
-		"imported_count":             len(rows),
-		"blank_name_count":           blankName,
-		"blank_model_spec_count":     blankModel,
-		"truncated_model_spec_count": truncatedModel,
-		"excluded_stopped_count":     excludedStopped,
+		"imported_count":                     len(rows),
+		"blank_name_count":                   blankName,
+		"blank_model_spec_count":             blankModel,
+		"truncated_model_spec_count":         truncatedModel,
+		"excluded_stopped_count":             excludedStopped,
+		"reference_usd_price_imported_count": len(usdRows),
+		"reference_usd_price_skipped_count":  usdSkipped,
 	}, nil
 }
 
@@ -246,11 +299,18 @@ func Search(s *db.Session, p SearchParams) ([]schema.MaterialCodeLibraryRead, in
 	if err != nil {
 		return nil, 0, err
 	}
+	usdPrices, err := price.LoadReferenceUSDPrices(s, codes)
+	if err != nil {
+		return nil, 0, err
+	}
 	items := make([]schema.MaterialCodeLibraryRead, len(rows))
 	for i, r := range rows {
 		item := schema.MaterialCodeLibraryRead{ID: r.ID, MaterialCode: r.MaterialCode, Name: r.Name, ModelSpec: r.ModelSpec, UnitName: r.UnitName}
 		if v, ok := prices[r.MaterialCode]; ok {
 			item.UnitPrice = &v
+		}
+		if v, ok := usdPrices[r.MaterialCode]; ok {
+			item.ReferenceUSDPrice = &v
 		}
 		items[i] = item
 	}

@@ -75,7 +75,7 @@ web/src/
 ├── index.html              含两段入口脚本：首屏预置界面外观（读 theme.mode → html[data-theme] + color-scheme）、演示站深链回退
 ├── api/client.ts           axios 实例、拦截器、AppError
 ├── layouts/AppLayout.vue   业务布局：顶部标签栏（即导航条）+ 侧边菜单/移动端抽屉 + 左下角用户菜单
-├── layouts/adminMenu.ts     管理端侧栏菜单：用户 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于（纯逻辑）
+├── layouts/adminMenu.ts     管理端侧栏菜单：用户 / 三方账号 / 项目 / 智能体能力 / 推送 / 高级设置 / 附件 / 分享 / 关于（纯逻辑）
 ├── layouts/AppTabs.vue     顶部标签栏：等宽标签切换 / 关闭 / 中键关闭，非标签页补不可关闭的当前页签
 ├── layouts/UserMenu.vue    左下角用户菜单（外观 / 线路 / 系统切换 / 用户设置 / 退出登录），桌面侧栏与移动端抽屉共用
 ├── layouts/consoleSwitchMenu.ts 用户菜单的系统切换入口：业务端「管理控制台」/ 管理端「返回业务系统」（纯逻辑，有单测）
@@ -106,8 +106,9 @@ web/src/
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
-| `/agent-capabilities` | `agent-capabilities` | `views/agent/AgentCapabilitiesView.vue`（`keepAlive`，`meta.parent: 智能体`，旧路径 `/agent-tools` 为别名） | `ai:use` | 能力页：页面内子标签分为工具 / 资源 / 提示词模板 / 智能体（`?tab=resources` / `?tab=prompts` / `?tab=agents` 深链）；工具按模块分组，资源、提示词模板与智能体配置按列表展示，均支持搜索、状态与更新；系统管理员可维护资源 / 提示词模板 / 智能体并启停全部能力（乐观锁），非管理员只读且看不到无权正文 / 提示词 |
-| `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`，`meta.parent: 智能体`） | `ai:use` | 智能体对话：左侧「智能体」列表选择可用智能体（名称 / 说明）与会话列表（新建 / 删除、`?conversation=` 深链回填，历史会话自动切回所属智能体），右侧为当前智能体对话；支持流式回答与 Markdown 渲染、工具调用进度与 `<think>` 思考过程（默认折叠，点击展开；多个 `<think>` 直到 `</think>` 之间的内容全部折叠）、停止生成；界面不渲染说明/提示文案与提示词模板（模板只提供给 MCP prompts）；智能体不按项目区分，页面不显示/不切换项目 |
+| `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`） | `ai:use` | 智能体对话：左侧「智能体」列表选择可用智能体（名称 / 说明）与会话列表（最近 / 归档切换，手动归档与恢复、新建 / 删除、`?conversation=` 深链回填，历史会话自动切回所属智能体），右侧为当前智能体对话；支持流式回答与 Markdown 渲染、工具调用进度与 `<think>` 思考过程（默认折叠，点击展开；多个 `<think>` 直到 `</think>` 之间的内容全部折叠）、停止生成；已归档会话只读，需先恢复才能继续发送；界面不渲染说明/提示文案与提示词模板（模板只提供给 MCP prompts）；智能体不按项目区分，页面不显示/不切换项目 |
+| `/agent-capabilities` | — | 重定向到 `/admin/agent-capabilities` | `system:admin`（目标路由） | 旧业务端能力页入口兼容跳转 |
+| `/agent-tools` | — | 重定向到 `/admin/agent-capabilities` | `system:admin`（目标路由） | 旧能力页别名兼容跳转 |
 | `/warehouse/materials` | `stock-materials` | `views/warehouse/StockMaterialsView.vue` | 需登录 | 物资档案列表；行点击/编辑/新建都打开 `StockMaterialFormModal`（详情、档案与安全库存策略、出库小程序码、删除） |
 | `/warehouse/inbound` | `inbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'INBOUND' }`） | `warehouse:write` | 入库登记（行编辑与校验） |
 | `/warehouse/outbound` | `outbound` | `views/warehouse/OperationEditorView.vue`（`props: { operationType: 'OUTBOUND' }`） | `warehouse:write` | 出库登记（行编辑与校验） |
@@ -129,9 +130,10 @@ web/src/
 | `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗（登记需 `repair:create`），整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
 | `/repairs/accept` | `repair-accept` | `views/repair/RepairAcceptView.vue` | `repair:read_all` | 检修作业 · 接单：全部待接单 / 维修中 / 待验收队列（默认待接单、报修时间正序）；`repair:write_all` 可行内接单并在详情里完成检修 |
 | `/repairs/stats` | `repair-stats` | `views/repair/RepairStatsView.vue` | `repair:read_all` | 检修作业 · 统计：待接单 / 维修中 / 待验收 / 本月报修 / 本月关闭概览 + 《日常检修记录台账》全量明细（模板列逐列对应 + 报修 / 完工图片，列显隐、日期 / 单位 / 状态 / 关键字筛选、行点击只读详情） |
-| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 推送 / 高级设置 / 附件 / 分享 / 关于）；「返回业务系统」放在左下角用户菜单（与业务端「管理控制台」入口对称）；默认重定向到 `users` |
+| `/admin` | — | `layouts/AppLayout.vue`（`props: { admin: true }`） | `system:admin` | 管理端与业务端共用同一外壳：同一侧栏宽度 / 品牌行 / 顶部标签栏 / 用户菜单 / 移动抽屉，只把菜单换成系统管理项（用户 / 组织架构 / 三方账号 / 项目 / 智能体能力 / 推送 / 高级设置 / 附件 / 分享 / 关于）；「返回业务系统」放在左下角用户菜单（与业务端「管理控制台」入口对称）；默认重定向到 `users` |
 | `/admin/advanced` | `advanced-settings` | `views/settings/AdvancedSettingsView.vue` | `system:admin`（父路由） | 小程序注册开关 + 默认用户权限勾选矩阵（含标准 / 二级库 Lite 位） |
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
+| `/admin/agent-capabilities` | `agent-capabilities` | `views/agent/AgentCapabilitiesView.vue` | `system:admin`（父路由） | 智能体能力页（旧业务路径 `/agent-capabilities` / `/agent-tools` 重定向至此）：工具 / 资源 / 提示词模板 / 智能体四个子标签（`?tab=...` 深链）；管理员维护资源 / 提示词模板 / 智能体并启停全部能力（乐观锁）；读取接口允许 `ai:use` 或 `system:admin` |
 | `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
 | `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、组织归属（树选择 + 列表按组织筛选）、部门自由文本、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
 | `/admin/organizations` | `organizations` | `views/settings/OrganizationsView.vue` | `system:admin`（父路由） | 组织架构：横向树（至多 3 层）、新增一级 / 下级、改名 / 排序 / 备注、默认组织唯一、删除校验（有下级 / 有用户 / 默认组织不可删） |
@@ -266,7 +268,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 38 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 39 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -280,6 +282,7 @@ web/src/
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读，展示自己的 MCP 地址 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
+| `AgentAiIcon.vue` | 智能体菜单图标：对话气泡内嵌 `AI` 标识（`currentColor`，折叠侧栏仍可见），供业务端「智能体」与管理端「智能体能力」菜单共用 | 无 props |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
@@ -357,6 +360,7 @@ web/src/
 | `staleChunk.ts` | 发版后旧代码块 404 自愈：`isStaleChunkError` 识别动态 import / 预加载 CSS 失败，`installStaleChunkRecovery` 记住目标路由后整页刷新、`resumePendingRoute` 刷新后继续跳转；15s 闸门防循环刷新，被拦下时广播 `STALE_CHUNK_BLOCKED_EVENT` |
 | `sse.ts` | 纯增量 SSE 解析器（不依赖 fetch / DOM）：`SseParser` 的 `feed(chunk)` 按任意网络分片还原事件（支持 LF / CRLF / CR 与跨分片行尾、多条 `data:` 合并），`finish()` 处理流末尾残行；`parseSseText` 供测试 / 完整文本使用；供 `api/auth.ts` 消费扫码登录 SSE（智能体对话已改为 WebSocket） |
 | `markdown.ts` | 助手消息的安全 Markdown 渲染：`renderMarkdown(source)` 用 `markdown-it`（`html: false`、`breaks`、`linkify`）解析 token 后直接生成 Vue VNode，不使用 `v-html`；文本由 Vue 转义，链接统一新窗口打开并带 `rel="noopener noreferrer"`，图片懒加载且不带 referrer |
+| `think.ts` | 智能体助手消息的 `<think>` 思考过程拆分：`splitThinkContent(content, streaming)` 把流式 / 历史内容拆成正文 `visible` 与折叠思考 `thinking`，兼容嵌套 `<think>` 与未闭合片段 |
 | `navigation.ts` | 后台侧栏主 tab 可见性纯逻辑：`NAV_FEATURES`（11 个主 tab 的 key / 标签 / 代表路由，数组顺序即侧栏顺序；工作台 / 备忘录不设权限门禁、智能体需要 `ai:use`；二级库 Pro 与二级库 Lite 是两个独立一级项；系统管理不参与）、`visibleNavFeatureKeys(can)`、`resolveLandingRouteName(can)`（落地页推导） |
 | `mobileCards.ts` | 移动端表格折叠逻辑：`buildMobileCards(columns, rows, rowKey?)` 把列定义与行数据折成「标题 + 字段 + 操作」卡片（选择列 / 展开列 / 无标题列跳过，空值显示 `—`，标题含「操作」的列进底部操作区） |
 | `userscriptHandoff.ts` | 油猴脚本的「弹窗登录 → 授权 → 取令牌」协议：`sessionHandoffRequest(query)` 从 `?userscript=1&origin=…&session=<UUID>` 读出授权会话，授权时网页只调 `/auth/userscript-sessions/{id}/confirm` 登记当前用户、由脚本轮询取令牌，不依赖 `window.opener`；`hasHandoffIntent(query)` 校验白名单纯 origin 与合法会话 id，供路由守卫放行——已登录用户打开授权弹窗时不能被送去落地页 |
@@ -379,7 +383,7 @@ web/src/
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体分组（能力 / 智能体，按 `ai:use` 显示）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体（带 AI 标识的单入口，按 `ai:use` 显示）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 智能体能力 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
@@ -483,7 +487,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **agent**（能力 / 智能体） | agent（`server/internal/service/agent`：工具能力注册表、资源与提示词模板、智能体配置、LLM 运行时） | `agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
-| **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
+| **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price`、`material_usd_price` |
 | **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
 | **ledger** | ledger | `ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image` |
 | **work** | work | `work_task`、`work_task_image` |
@@ -574,7 +578,7 @@ server/
 | `api/ledger` | `/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
 | `api/work` | `/work/tasks`、`/work/tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/repair` | `/repairs*` | `auth.RepairReader`、`auth.RepairWriter`、`auth.RepairReaderAll`、`auth.RepairWriterAll`（全局数据；自己 / 全局范围在 service 统一判定） |
-| `api/agent` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`（仅供管理端维护与 MCP 模板使用）、`/agent/conversations*`、`/agent/ws` | 智能体配置 / 兼容概要 / 工具 / 资源 / 提示词模板 / 会话：整组挂 `auth.AIUser`（`ai:use` 权限位），智能体配置、能力维护与工具启停另需 `auth.SystemAdmin`；`GET /agent/ws` 由 `api/agent/ws.go` 处理，鉴权在连接首帧 `auth` 完成并校验 `ai:use`（缺失返回 `PERMISSION_DENIED`）；可选 `project_id` 仅作工具上下文，缺省/无效/停用回退默认项目（不走 HTTP 依赖链） |
+| `api/agent` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`（仅供管理端维护与 MCP 模板使用）、`/agent/conversations*`、`/agent/ws` | 能力目录与配置读取挂 `auth.AICapabilityReader`（`ai:use` 或 `system:admin`），智能体配置、能力维护与工具启停写操作需 `auth.SystemAdmin`；`/agent/profile`、会话（含 PATCH 归档）与 `GET /agent/ws` 仍要求 `ai:use`（WS 鉴权在连接首帧 `auth` 完成，缺失返回 `PERMISSION_DENIED`）；`project_id` 仅作工具上下文，缺省/无效/停用回退默认项目（不走 HTTP 依赖链） |
 | `api/mcp` | `/mcp/` | 自带接口令牌认证（见 MCP 小节） |
 
 路由注册顺序集中在 `internal/api/api.go` 的 `Register`。`/__test__/*` 钩子只在 `APP_TEST_HOOKS=1` 时注册，供契约测试驱动后台任务与上游桩服务，生产环境不存在。
@@ -737,7 +741,7 @@ sequenceDiagram
 | `work:read` | 2048 | 工作管理查看 |
 | `work:write` | 4096 | 工作任务维护与任务图片上传 |
 | `repair:read` / `repair:create` / `repair:write` / `repair:read_all` / `repair:write_all` | 65536 / 1048576 / 131072 / 262144 / 524288 | 检修作业：只看自己 / 报修登记 / 编辑自己 / 查看全部 / 维护全部 |
-| `ai:use` | 2097152 | AI 能力：智能体对话与能力查看（网页端「智能体」分组与小程序 AI 入口 / 页面） |
+| `ai:use` | 2097152 | AI 能力：业务端智能体对话与小程序 AI 入口 / 页面；能力管理已迁入管理端（系统管理员通过 `system:admin` 读取配置） |
 | 全开 | 4194239 | 旧「超级管理员」等价能力：系统管理位 + 全部功能读写位（位 6 已退役保留空位） |
 
 管理端与小程序端共用同一套判断：网页侧栏主 tab 按读权限位显示（工作台 / 备忘录不设门禁，智能体分组按 `ai:use`），小程序首页入口按读权限位显示（AI 入口按 `ai:use`），写操作按写权限位；分享链接与导出任务的属主校验允许 `system:admin` 查看全部。新建用户 / 小程序新注册用户的默认权限取自高级设置的 `runtime_settings.default_permissions`，代码兜底为二级库 Lite 只读 + 申购只读 + 华星总库存只读（8232）。
@@ -1099,6 +1103,7 @@ flowchart LR
 | `attachment-cleanup` | `attachment.RunCleanupWorker` | 睡到下一个北京时间 02:00（`file.AttachmentPurgeHour`，`common.Shanghai` 时区）后循环清理（一轮什么都没清也没撤销就结束） | 仅当 `APP_ATTACHMENT_CLEANUP_ENABLED` 为真时启动；批次上限 200；对 `file_object.deleted_at` 非空的待删除附件**逐张复查被引用次数**：复查到新增引用即撤销删除（不等保留期），仍无引用且已过保留期（提交删除的完整 7 天后的第一个 2 点，`file.AttachmentRetentionDays=7`）才物理删除数据库行与磁盘文件，保留期未满的继续留着；批量标记（`file.SoftDeleteUnreferenced`）另有**新人保护期**：上传未满 `file.AttachmentUnreferencedMinAgeDays=7` 天且从未被引用过的附件不会被标记，只在回执的 `skipped_recent_count` 里回报；`FOR UPDATE SKIP LOCKED`。物理清除只能由本任务完成，**没有手动物理删除接口** |
 | `excel-export-cleanup-worker` | `exportjob.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 终态任务保留 3 天；顺带清理 `<upload_dir>/exports` 下超过 24 小时的 `.tmp` 孤儿文件 |
 | `share-link-cleanup-worker` | `share.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 删除 `expires_at < now` 的行 |
+| `agent-conversation-maintenance` | `agent.RunConversationMaintenanceWorker` | 睡到下一个北京时间 01:00（`common.Shanghai` 时区）后执行一次 | 未归档且 `updated_at` 超过 3 天的会话写入 `archived_at`；归档超过 7 天的会话连同消息级联删除；单事务、系统上下文 |
 
 | 任务 | 生命周期 |
 | --- | --- |
@@ -1122,9 +1127,9 @@ flowchart LR
 | AI 输出约定 | 列表默认 `limit=10`（上限 50），用不透明 `cursor` / `next_cursor` 翻页；计划与记录返回精简视图及 `workflow_stage`、`blocking_reasons`、`available_actions`、`version`；结果含 `summary` 与 `suggested_next`。工具错误返回脱离外层包装的 JSON `{code, message, details, suggested_next}`：`PLAN_AMBIGUOUS` / `RECORD_AMBIGUOUS` 带候选列表，`VERSION_CONFLICT` 带 `current_version`，`TRANSFER_BLOCKED` 带 `blocked` 列表与修复动作。 |
 | 权限与启停 | `ListVisibleTools` 只返回调用者有权限且未被管理员停用的工具；`ExecuteTool` 依次校验工具存在（`TOOL_NOT_FOUND`）、权限（`PERMISSION_DENIED`）、启停（`TOOL_DISABLED`）、项目（`PROJECT_REQUIRED`），失败统一翻译为 `ToolError`（业务错误保留原错误码，未预期错误隐藏细节为 `TOOL_EXECUTION_FAILED`）。停用配置存 `system_setting` 的 `agent_tool_settings`（JSON `disabled_tools`、`version`），默认全部启用，只有系统管理员可通过 `PATCH /api/v1/agent/tools/{tool_name}` 带版本号启停（乐观锁冲突 409 `VERSION_CONFLICT`）；停用配置通过 Redis 版本化缓存读取，保存提交后立即失效；停用后 MCP `tools/list` 隐藏该工具、`tools/call` 拒绝，站内智能体也不再把它交给模型。 |
 | 默认值与边界 | `purchase_search_plans` 的 bucket 口径：`active` 正常（缺省）、`uncoded` 正常且无编码、`ready_to_transfer` 正常且已编码、`deferred` 暂不申购、`archived` 已归档（仅系统管理员）、`all` 全部可见状态；非系统管理员不能查询 / 查看已归档计划（`ARCHIVED_PURCHASE_PLAN_FORBIDDEN`）。`purchase_create_plan` 缺省 `plan_date=今天`、`status=正常`、`urgency=正常`、`demand_department=HXNI 检修维护部`；`purchase_transfer_plans` 缺省 `purchase_date=今天`、`status=已申购`、`plan_ids` 1~200 条；仅状态正常且已编码的计划可转入，阻塞码包括 `MATERIAL_CODE_REQUIRED`、`PLAN_NOT_TRANSFERABLE`、`PLAN_NOT_FOUND`。 |
-| 智能体配置 | 表 `agent_profile`（全局表、归 `agent` 模块）：`name`（唯一）、`description`、`system_prompt`（提示词）、`enabled`、版本与时间戳；默认种子为「申购助手」并沿用原内置提示词。系统管理员通过 `/api/v1/agent/agents*` 增删改（版本乐观锁；名称唯一冲突 409 `DATA_CONFLICT`；已有会话引用时不能删除 409 `AGENT_IN_USE`，需改为停用）；名称与提示词不能为空，已停用或提示词为空的智能体不可用于对话（`AGENT_UNAVAILABLE`），用户不能自定义或修改智能体。每个智能体都使用全部已启用且当前用户有权限的工具；可用性需模型接口已配置、至少一个可见工具且所选智能体可用。`GET /api/v1/agent/agents` 返回全部智能体（`usable` 标记是否可用，`system_prompt` 仅系统管理员可见）与全局 `llm_configured` / `tool_count`；`GET /api/v1/agent/profile` 仅保留为默认可用智能体的兼容概要。`/api/v1/agent/*`（含 `/agent/ws` 首帧鉴权）统一要求 `ai:use` 权限位，缺失返回 403 `PERMISSION_DENIED`；网页侧栏「智能体」分组与小程序首页 AI 入口按该权限位显示，小程序直接进入智能体页面时显示无权限提示且不请求接口。 |
+| 智能体配置 | 表 `agent_profile`（全局表、归 `agent` 模块）：`name`（唯一）、`description`、`system_prompt`（提示词）、`enabled`、版本与时间戳；默认种子为「申购助手」并沿用原内置提示词。系统管理员通过 `/api/v1/agent/agents*` 增删改（版本乐观锁；名称唯一冲突 409 `DATA_CONFLICT`；已有会话引用时不能删除 409 `AGENT_IN_USE`，需改为停用）；名称与提示词不能为空，已停用或提示词为空的智能体不可用于对话（`AGENT_UNAVAILABLE`），用户不能自定义或修改智能体。每个智能体都使用全部已启用且当前用户有权限的工具；可用性需模型接口已配置、至少一个可见工具且所选智能体可用。`GET /api/v1/agent/agents` 返回全部智能体（`usable` 标记是否可用，`system_prompt` 仅系统管理员可见）与全局 `llm_configured` / `tool_count`；`GET /api/v1/agent/profile` 仅保留为默认可用智能体的兼容概要。能力目录与配置读取接口（agents / tools / resources / prompt-templates）允许 `ai:use` 或 `system:admin`，写操作要求 `system:admin`；`/agent/profile`、会话接口与 `/agent/ws` 首帧鉴权要求 `ai:use`。网页业务侧栏只保留带 AI 标识的「智能体」单入口（按 `ai:use` 显示），能力管理页面位于管理端「智能体能力」（`/admin/agent-capabilities`）。 |
 | 资源与提示词模板 | 表 `agent_resource`（不可变 `name`、标题、说明、`content`、`mime_type`、权限键、启停、版本）与 `agent_prompt_template`（另含 `arguments` JSON 与 `{{参数名}}` 模板正文），均为全局表、归 `agent` 模块。系统管理员通过 `/api/v1/agent/resources*`、`/api/v1/agent/prompt-templates*` 增删改启停（版本乐观锁）；列表按权限键标记 `allowed`，非管理员看不到未授权或停用项的正文。模板渲染只做文本替换，供 MCP `prompts/get` 使用（内置智能体不读取提示词模板）；改名不允许以保持资源 URI 与模板引用稳定。 |
-| 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_profile_id` 绑定使用的智能体配置并以外键限制删除，历史会话为空时在读取 / 首次对话时回退默认可用智能体；`agent_id` 仅为历史数据与回滚保留的占位值，`title`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。会话读写返回所属智能体的 `agent_id` / `agent_name`，每轮对话按会话绑定的智能体提示词构造系统上下文并在轮次开始前校验其仍可用。 |
+| 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_profile_id` 绑定使用的智能体配置并以外键限制删除，历史会话为空时在读取 / 首次对话时回退默认可用智能体；`agent_id` 仅为历史数据与回滚保留的占位值，`title`、`archived_at`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。会话读写返回所属智能体的 `agent_id` / `agent_name`，每轮对话按会话绑定的智能体提示词构造系统上下文并在轮次开始前校验其仍可用。会话列表按 `archived=false`（默认）/`true` 分组；`PATCH /agent/conversations/{id}` 归档只写 `archived_at`，取消归档同时刷新 `updated_at`；已归档会话不可发送新消息（`CONVERSATION_ARCHIVED`）。后台任务每日凌晨 1 点（北京时间）将超过 3 天未更新的未归档会话自动归档，并删除归档超过 7 天的会话。 |
 | 管理接口 | `GET /api/v1/agent/profile`（兼容默认智能体概要）；`GET /api/v1/agent/agents`、`POST /api/v1/agent/agents`、`PATCH /api/v1/agent/agents/{agent_id}`、`DELETE /api/v1/agent/agents/{agent_id}?version=`（写只允许系统管理员）；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页；新建身体可省略，缺省用默认可用智能体，可选 `{agent_id}` 绑定指定智能体，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`，智能体不可用 400 `AGENT_UNAVAILABLE`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`GET /api/v1/agent/ws`（WebSocket 升级握手；`Origin` 按 CORS 白名单校验，首帧 `auth` 鉴权并校验 `ai:use` 权限位，可选 `project_id` 回退默认项目）。以上接口均要求 `ai:use` 权限位。 |
 | 流式对话（WebSocket） | 连接后 5 秒内首帧 `{"type":"auth","token"}`；通过后返回 `ready`（`protocol`、实际工具项目 `project_id`，无可用项目时省略），之后客户端发 `turn.start`（`turn_id` 1-64 位 ASCII、`conversation_id`、`content` 1-8000 字）、`turn.cancel`、`ping`。每次 `turn.start` 前检查令牌是否过期；单连接同一时间只运行一个回合（第二个返回 `turn.rejected` + `RESOURCE_BUSY`），处理前获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮）。服务端返回 `turn.started`，随后以 `turn.event` 包装 `delta`（`{text}`）、`tool`（`{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}`）、`done`（`{conversation_id,message_id,status}`）；回合开始前校验失败为 `turn.rejected`（连接保持），鉴权 / 协议级错误为 `error` 后关闭。`turn.cancel` 或断连取消生成并落库 `INTERRUPTED`，连接仍可写时推送 `error` + `done`；客户端每 20 秒 `ping`，服务端 60 秒无帧关闭连接。 |
 | 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`turn_id` 即幂等键：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 `REQUEST_IN_PROGRESS` / `RESOURCE_BUSY`。 |

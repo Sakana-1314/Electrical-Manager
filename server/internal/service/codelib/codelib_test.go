@@ -51,6 +51,9 @@ func TestParseRowsOldTemplate(t *testing.T) {
 		first.ModelSpec == nil || *first.ModelSpec != "Φ115×120cm" || first.UnitName != "个" {
 		t.Errorf("first row = %+v", first)
 	}
+	if first.ReferenceUSDPrice != nil || first.ReferenceUSDPriceColumn {
+		t.Errorf("old template should not carry USD price column: %+v", first)
+	}
 	if parsed[1].Name != nil || parsed[1].ModelSpec != nil || parsed[1].UnitName != "kg" {
 		t.Errorf("second row = %+v", parsed[1])
 	}
@@ -80,8 +83,40 @@ func TestParseRowsWarehouseExport(t *testing.T) {
 		parsed[0].ModelSpec == nil || *parsed[0].ModelSpec != "Φ115×120cm" || parsed[0].UnitName != "个" {
 		t.Errorf("first row = %+v", parsed[0])
 	}
+	if parsed[0].ReferenceUSDPrice == nil || parsed[0].ReferenceUSDPrice.String() != "11.428571" ||
+		!parsed[0].ReferenceUSDPriceColumn {
+		t.Errorf("first row USD price = %+v", parsed[0])
+	}
 	if parsed[1].MaterialCode != "N004-00013" || parsed[1].UnitName != "kg" {
 		t.Errorf("second row = %+v", parsed[1])
+	}
+	if parsed[1].ReferenceUSDPrice != nil || !parsed[1].ReferenceUSDPriceColumn {
+		t.Errorf("second row USD price should be empty: %+v", parsed[1])
+	}
+}
+
+func TestParseRowsReferenceUSDPriceZeroAndBlank(t *testing.T) {
+	rows := [][]any{
+		{"物料编码", "物料名称", "型号", "单位", "参考美元单价"},
+		{"A001", "物资一", "M1", "个", "0.00"},
+		{"A002", "物资二", "M2", "个", "12.5"},
+		{"A003", "物资三", "M3", "个", ""},
+	}
+	parsed, _, err := ParseRows(rows)
+	if err != nil {
+		t.Fatalf("ParseRows: %v", err)
+	}
+	if len(parsed) != 3 || !parsed[0].ReferenceUSDPriceColumn {
+		t.Fatalf("parsed = %+v", parsed)
+	}
+	if parsed[0].ReferenceUSDPrice == nil || !parsed[0].ReferenceUSDPrice.IsZero() {
+		t.Errorf("zero price should be parsed as zero: %+v", parsed[0])
+	}
+	if parsed[1].ReferenceUSDPrice == nil || parsed[1].ReferenceUSDPrice.String() != "12.5" {
+		t.Errorf("valid price = %+v", parsed[1])
+	}
+	if parsed[2].ReferenceUSDPrice != nil {
+		t.Errorf("blank price should be nil: %+v", parsed[2])
 	}
 }
 
