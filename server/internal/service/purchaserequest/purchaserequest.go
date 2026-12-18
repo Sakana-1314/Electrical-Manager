@@ -926,6 +926,29 @@ func derefStr(p *string) string {
 	return *p
 }
 
+// RecordedMaterialCodes 返回申购记录中已出现过的物料编码集合（按当前会话的项目上下文过滤）。
+func RecordedMaterialCodes(s *db.Session, codes []string) (map[string]bool, error) {
+	out := map[string]bool{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	w := common.Where{}
+	w.Add("material_code_snapshot IN ("+common.Placeholders(len(codes))+")", common.AnyArgs(codes)...)
+	if err := w.Scope(s, ""); err != nil {
+		return nil, err
+	}
+	var vals []*string
+	if err := s.Select(&vals, "SELECT DISTINCT material_code_snapshot FROM purchase_request_line"+w.SQL(), w.Args...); err != nil {
+		return nil, err
+	}
+	for _, v := range vals {
+		if v != nil {
+			out[*v] = true
+		}
+	}
+	return out, nil
+}
+
 // distinctLineValues SELECT DISTINCT col FROM purchase_request_line WHERE cond AND scope ORDER BY col（去掉 NULL）。
 func distinctLineValues(s *db.Session, col, cond string, condArgs ...any) ([]string, error) {
 	w := common.Where{}

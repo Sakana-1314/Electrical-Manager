@@ -15,12 +15,13 @@
       "C": 17.16,
       "D": 16.0,
       "E": 29.37,
-      "F": 16.84,
-      "G": 23.5,
-      "H": 11.5,
-      "I": 32.67,
-      "J": 20.0,
-      "K": 21.25
+      "F": 20.0,
+      "G": 16.84,
+      "H": 23.5,
+      "I": 11.5,
+      "J": 32.67,
+      "K": 20.0,
+      "L": 21.25
     }
   },
   "styles": {
@@ -57,29 +58,30 @@
     { "column": "C", "header": "申请数量（必填）", "field": "planned_qty" },
     { "column": "D", "header": "实际需求人", "field": "purchase_responsible" },
     { "column": "E", "header": "需求部门", "field": "demand_department" },
-    { "column": "F", "header": "用途", "field": "usage" },
+    { "column": "F", "header": "需求单号" },
+    { "column": "G", "header": "用途", "field": "usage" },
     {
-      "column": "G",
+      "column": "H",
       "header": "要求到现场日期（必填）",
       "field": "required_arrival_date",
       "style": "date"
     },
     {
-      "column": "H",
+      "column": "I",
       "header": "紧急程度",
       "field": "urgency",
       "default": "正常",
       "validation": "urgency"
     },
     {
-      "column": "I",
+      "column": "J",
       "header": "超限申请原因",
       "field": "over_limit_reason",
       "default": "首次申购",
       "validation": "over_limit_reason"
     },
-    { "column": "J", "header": "超限申请备注", "field": "remark" },
-    { "column": "K", "header": "技改项目编码/子项号", "field": "subitem_no" }
+    { "column": "K", "header": "超限申请备注", "field": "remark" },
+    { "column": "L", "header": "技改项目编码/子项号", "field": "subitem_no" }
   ],
   "validation_lists": {
     "urgency": ["正常", "紧急", "非常紧急"],

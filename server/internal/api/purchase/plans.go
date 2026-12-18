@@ -303,13 +303,27 @@ func exportPurchaseApplication(c *web.Ctx) error {
 	if err := material.ValidatePurchaseApplicationExport(materials); err != nil {
 		return err
 	}
+	codes := make([]string, 0, len(materials))
+	for _, it := range materials {
+		if it.MaterialCode != nil && *it.MaterialCode != "" {
+			codes = append(codes, *it.MaterialCode)
+		}
+	}
+	recorded, err := purchaserequest.RecordedMaterialCodes(c.DB, codes)
+	if err != nil {
+		return err
+	}
 	rows := make([]map[string]any, len(materials))
 	for i, it := range materials {
+		overLimitReason := "首次申购"
+		if it.MaterialCode != nil && recorded[*it.MaterialCode] {
+			overLimitReason = "物料需求增加"
+		}
 		rows[i] = map[string]any{
 			"material_code": it.MaterialCode, "name": it.Name, "planned_qty": it.PlannedQty,
 			"purchase_responsible": it.PurchaseResponsible, "demand_department": it.DemandDepartment,
 			"required_arrival_date": localDatePlus(90), "urgency": it.Urgency, "usage": it.Usage,
-			"remark": it.Remark, "subitem_no": it.SubitemNo,
+			"over_limit_reason": overLimitReason, "remark": it.Remark, "subitem_no": it.SubitemNo,
 		}
 	}
 	content, filename, err := excelexport.RenderExcel("purchase-application.json", rows)
