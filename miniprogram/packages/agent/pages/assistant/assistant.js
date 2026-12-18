@@ -2,13 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { createAgentSocket } = require('../../../../utils/agentSocket');
-const {
-  ensureProject,
-  getCurrentProject,
-  getCurrentProjectId,
-  getEnabledProjects,
-  switchProject,
-} = require('../../../../utils/project');
+const { ensureProject, getCurrentProjectId } = require('../../../../utils/project');
 
 const Toast = toastModule.default || toastModule;
 const MAX_MESSAGE_LENGTH = 8000;
@@ -140,11 +134,6 @@ Page({
     stopping: false,
     canSend: false,
     sendDisabled: true,
-    projectId: 0,
-    projectName: '',
-    projectOptions: [],
-    projectPickerVisible: false,
-    projectPickerValue: [],
     keyboardHeight: 0,
     recording: false,
     deletingId: 0,
@@ -158,12 +147,6 @@ Page({
     this.destroyed = false;
     this.initialConversationId = options && options.conversation ? Number(options.conversation) : 0;
     void this.bootstrap();
-  },
-
-  onShow() {
-    if (!this.data.loading && !this.data.loadFailed) {
-      void this.refreshProjectState();
-    }
   },
 
   onHide() {
@@ -224,7 +207,8 @@ Page({
         });
         return;
       }
-      await this.refreshProjectState();
+      // 项目切换只在申购模块内部；这里静默沿用已选申购项目作为申购工具上下文。
+      await ensureProject();
       const profile = await request({ url: '/agent/profile' });
       const agentAvailable = Boolean(profile && profile.available);
       const llmConfigured = Boolean(profile && profile.llm_configured);
@@ -262,68 +246,14 @@ Page({
     void this.bootstrap();
   },
 
-  async refreshProjectState(force) {
-    await ensureProject({ force: force === true });
-    const projectId = getCurrentProjectId() || 0;
-    const projects = getEnabledProjects();
-    const options = projects.map((project) => ({ label: project.label, value: project.id }));
-    const current = getCurrentProject();
-    const matched = options.find((option) => option.value === projectId);
-    this.setData({
-      projectId,
-      projectName: current
-        ? current.label
-        : matched
-          ? matched.label
-          : t('agentProjectNotSelected'),
-      projectOptions: options,
-      projectPickerValue: matched ? [matched.value] : options.length ? [options[0].value] : [],
-    });
-    this.refreshCanSend();
-  },
-
   refreshCanSend() {
     const canSend = Boolean(
-      this.data.agentAvailable &&
-        this.data.llmConfigured &&
-        this.data.projectId > 0 &&
-        !this.data.streaming,
+      this.data.agentAvailable && this.data.llmConfigured && !this.data.streaming,
     );
     const sendDisabled = !canSend || !String(this.data.messageInput || '').trim();
     if (canSend !== this.data.canSend || sendDisabled !== this.data.sendDisabled) {
       this.setData({ canSend, sendDisabled });
     }
-  },
-
-  openProjectPicker() {
-    if (this.data.streaming) {
-      this.toast(t('agentProjectSwitchBlocked'), 'warning');
-      return;
-    }
-    if (!this.data.projectOptions.length) {
-      void this.refreshProjectState(true).then(() => {
-        if (!this.data.projectOptions.length) this.toast(t('agentProjectRequired'), 'warning');
-        else this.setData({ projectPickerVisible: true });
-      });
-      return;
-    }
-    this.setData({ projectPickerVisible: true });
-  },
-
-  closeProjectPicker() {
-    this.setData({ projectPickerVisible: false });
-  },
-
-  onProjectPickerVisibleChange(event) {
-    this.setData({ projectPickerVisible: Boolean(event.detail && event.detail.visible) });
-  },
-
-  onProjectPickerConfirm(event) {
-    const values = (event.detail && event.detail.value) || [];
-    const projectId = Number(values[0]);
-    this.setData({ projectPickerVisible: false });
-    if (!projectId || projectId === this.data.projectId) return;
-    switchProject(projectId, { reLaunchUrl: AGENT_PAGE_URL });
   },
 
   scrollToBottom() {
@@ -700,11 +630,7 @@ Page({
       this.toast(t('agentMessageTooLong'), 'warning');
       return;
     }
-    const projectId = this.data.projectId || getCurrentProjectId() || 0;
-    if (!projectId) {
-      this.toast(t('agentProjectRequired'), 'warning');
-      return;
-    }
+    const projectId = getCurrentProjectId() || 0;
     if (preset === undefined) {
       this.setData({ messageInput: '', sendDisabled: true });
     }
@@ -758,7 +684,7 @@ Page({
       }
       if (this.destroyed) return;
       const handle = this.agentSocket.streamTurn({
-        projectId,
+        projectId: projectId || undefined,
         conversationId,
         content,
         turnId,

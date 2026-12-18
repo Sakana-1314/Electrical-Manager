@@ -85,6 +85,7 @@ declare module 'vue' {
     PersistentDataTable: typeof import('./src/components/PersistentDataTable.vue')['default']
     PinyinSelect: typeof import('./src/components/PinyinSelect.vue')['default']
     PinyinTreeSelect: typeof import('./src/components/PinyinTreeSelect.vue')['default']
+    ProcurementProjectBar: typeof import('./src/components/ProcurementProjectBar.vue')['default']
     PurchasePlanDetailModal: typeof import('./src/components/PurchasePlanDetailModal.vue')['default']
     PurchaseRecordDetailModal: typeof import('./src/components/PurchaseRecordDetailModal.vue')['default']
     PurchaseRecordHistoryDialog: typeof import('./src/components/PurchaseRecordHistoryDialog.vue')['default']

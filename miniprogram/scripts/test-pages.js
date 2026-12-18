@@ -1335,23 +1335,13 @@ async function run() {
     page.data.recordsVisible === undefined && page.openRecords === undefined,
     'the outbound records entry must not live on the profile page',
   );
-  assert(page.data.currentProjectLabel === i18n.t('projectNotSelected'), 'project label falls back to 未选择');
-  // 没有可选项目时打开选择器只提示，不弹空选择器
-  page.openProjectPicker();
+  // 项目切换只在申购管理模块内部提供，个人信息页不再有项目选择器。
   assert(
-    toasts.some((item) => item.message === i18n.t('noAvailableProject')),
-    'empty project list must toast instead of opening the picker',
+    page.data.currentProjectLabel === undefined &&
+      page.openProjectPicker === undefined &&
+      page.onProjectPickerConfirm === undefined,
+    'profile must not provide project switching',
   );
-  // 确认选择：同项目不动作，不同项目整页重启回首页
-  let relaunchedTo = '';
-  global.wx.reLaunch = (options) => {
-    relaunchedTo = options.url;
-  };
-  page.data.currentProjectId = 7;
-  page.onProjectPickerConfirm({ detail: { value: [7] } });
-  assert(!relaunchedTo, 'confirming the same project must not relaunch');
-  page.onProjectPickerConfirm({ detail: { value: [8] } });
-  assert(relaunchedTo === '/pages/home/home', 'switching project must relaunch home');
 
   // ===== 绑定页：回跳目标 = 显式参数 > 启动参数；首次注册后一键回到分享目的页 =====
   const bindPage = loadPage('pages/bind/bind.js');
@@ -1827,10 +1817,12 @@ async function run() {
     };
 
     const agentPage = await mountPage('packages/agent/pages/assistant/assistant.js');
-    await agentPage.refreshProjectState(true);
     assert(agentPage.data.agentName === '申购助手', 'assistant page must load the unique agent profile');
     assert(agentPage.data.suggestions.length === 1, 'assistant page must load prompt templates as suggestions');
-    assert(agentPage.data.projectId === 1, 'assistant page must resolve current purchase project');
+    assert(
+      agentPage.data.projectId === undefined && agentPage.openProjectPicker === undefined,
+      'assistant page must not expose project switching or require a project',
+    );
     assert(agentPage.data.canSend === true, 'assistant page must allow sending when ready');
     assert(agentPage.data.conversations.length === 1, 'assistant page must load conversation history');
 
@@ -2009,17 +2001,44 @@ async function run() {
     global.requirePlugin = originalRequirePlugin;
     global.wx.authorize = originalAuthorize;
 
+    agentPage.onUnload();
+
+    // 申购模块内部项目切换：切换后重启回当前申购页面（保留查询串）
+    const originalGetCurrentPages = global.getCurrentPages;
+    global.getCurrentPages = () => [
+      {
+        route: 'packages/procurement/pages/purchase-plans/purchase-plans',
+        options: { status: '正常' },
+      },
+    ];
     let relaunched = '';
     global.wx.reLaunch = (options) => {
       relaunched = options.url;
     };
-    agentPage.setData({ projectId: 1 });
-    agentPage.onProjectPickerConfirm({ detail: { value: [2] } });
+    const switcherConfig = (() => {
+      componentConfig = null;
+      const file = path.join(root, 'components/project-switcher/project-switcher.js');
+      delete require.cache[require.resolve(file)];
+      require(file);
+      return componentConfig;
+    })();
+    const switcher = { data: JSON.parse(JSON.stringify(switcherConfig.data)) };
+    switcher.setData = function setData(patch, callback) {
+      Object.assign(this.data, patch);
+      if (typeof callback === 'function') callback();
+    };
+    Object.keys(switcherConfig.methods).forEach((name) => {
+      switcher[name] = switcherConfig.methods[name].bind(switcher);
+    });
+    await switcher.syncProject();
+    assert(switcher.data.currentId === 1 && switcher.data.options.length === 2, 'project switcher must load enabled projects');
+    switcher.onConfirm({ detail: { value: [2] } });
     assert(
-      relaunched === '/packages/agent/pages/assistant/assistant',
-      'switching project on assistant page must relaunch itself',
+      relaunched ===
+        '/packages/procurement/pages/purchase-plans/purchase-plans?status=%E6%AD%A3%E5%B8%B8',
+      'switching project in procurement module must relaunch the current page with its query',
     );
-    agentPage.onUnload();
+    global.getCurrentPages = originalGetCurrentPages;
 
     // 不可用状态：模型未配置时禁用发送并展示原因
     global.__responses['/agent/profile'] = {

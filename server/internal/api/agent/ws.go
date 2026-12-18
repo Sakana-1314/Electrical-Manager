@@ -261,25 +261,28 @@ func (s *wsSession) authenticate() (bool, error) {
 	return true, nil
 }
 
+// resolveProject 解析智能体工具使用的申购项目上下文：项目参数可选，用于沿用申购模块当前选中的项目；
+// 缺省、非法或已停用时回退默认项目，仍不可用则保持无项目上下文（仅需项目的工具会报 PROJECT_REQUIRED）。
 func (s *wsSession) resolveProject(raw string) error {
-	if raw == "" {
-		return apperr.ProjectRequired()
-	}
-	projectID, ok := web.ParseIntString(raw)
-	if !ok || projectID <= 0 {
-		return &web.ValidationError{Errors: []web.FieldError{{
-			Type: "int_parsing", Loc: []any{"query", "project_id"},
-			Msg: "Input should be a valid integer, unable to parse string as an integer", Input: raw,
-		}}}
-	}
 	sess := db.NewSession(s.ctx)
 	defer sess.Close()
-	p, err := auth.RequireProjectByID(sess, projectID)
+	if raw != "" {
+		if projectID, ok := web.ParseIntString(raw); ok && projectID > 0 {
+			if p, err := auth.RequireProjectByID(sess, projectID); err == nil {
+				s.projectID = p.ID
+				s.caller.ProjectID = p.ID
+				return nil
+			}
+		}
+	}
+	p, err := auth.DefaultProject(sess)
 	if err != nil {
 		return err
 	}
-	s.projectID = p.ID
-	s.caller.ProjectID = p.ID
+	if p != nil {
+		s.projectID = p.ID
+		s.caller.ProjectID = p.ID
+	}
 	return nil
 }
 

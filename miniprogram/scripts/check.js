@@ -269,59 +269,66 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   }
 }
 
-// 个人信息独立页（原首页弹窗改为 pages/profile）里的「当前项目」：展示当前项目并用 t-picker
-// 滚轮选择器切换到其它启用项目（切换后整页重启回首页）；用户与功能模式经 getApp().globalData
-// 同步，不经页面参数传递。
+// 项目切换只在申购管理模块内部提供：个人信息页与智能体页不再出现项目选择器，
+// 申购计划 / 申购记录 / 物料编码库列表页复用 project-switcher 组件，切换后重启回当前申购页面。
 {
   const profileScript = read('pages/profile/profile.js');
+  const profileMarkup = read('pages/profile/profile.wxml');
+  if (
+    !profileScript.includes('getApp().globalData.authPromise') ||
+    profileScript.includes('openProjectPicker') ||
+    profileMarkup.includes('openProjectPicker') ||
+    profileMarkup.includes('i18n.currentProject')
+  ) {
+    throw new Error('The profile page must keep user info and must not host project switching.');
+  }
+  const switcherScript = read('components/project-switcher/project-switcher.js');
   for (const snippet of [
     'ensureProject',
     'getEnabledProjects',
+    'getCurrentProject',
     'switchProject',
-    'projectPickerVisible',
-    'projectPickerValue',
-    'openProjectPicker',
-    'onProjectPickerConfirm',
-    'onProjectPickerVisibleChange',
-    'getApp().globalData.authPromise',
+    'getCurrentPageUrl',
+    'label: project.label',
+    'value: project.id',
   ]) {
-    if (!profileScript.includes(snippet)) {
-      throw new Error(`pages/profile/profile.js must wire the current project picker: ${snippet}`);
+    if (!switcherScript.includes(snippet)) {
+      throw new Error(`components/project-switcher must wire project switching: ${snippet}`);
     }
   }
-  const profileMarkup = read('pages/profile/profile.wxml');
-  for (const snippet of [
-    'i18n.currentProject',
-    'projectOptions',
-    'openProjectPicker',
-    'onProjectPickerConfirm',
-    'bind:visible-change="onProjectPickerVisibleChange"',
-    'visible="{{projectPickerVisible}}"',
-    'options="{{projectOptions}}"',
-  ]) {
-    if (!profileMarkup.includes(snippet)) {
-      throw new Error(`pages/profile/profile.wxml must render the current project picker: ${snippet}`);
+  const switcherMarkup = read('components/project-switcher/project-switcher.wxml');
+  for (const snippet of ['i18n.currentProject', 'openPicker', 'onConfirm', 'options="{{options}}"']) {
+    if (!switcherMarkup.includes(snippet)) {
+      throw new Error(`components/project-switcher must render the picker: ${snippet}`);
     }
   }
-  if (profileMarkup.includes('projectsExpanded') || profileScript.includes('projectsExpanded')) {
-    throw new Error('The current project switcher must not keep the hand-rolled expandable list.');
-  }
-  // 选项必须是组件约定的 { label, value }：t-picker-item 用 value 作 wx:key 并据它回显选中项，
-  // 自定义 keys 映射到别的字段名会让 wx:key 落空。
-  for (const snippet of ['label: project.label', 'value: project.id']) {
-    if (!profileScript.includes(snippet)) {
-      throw new Error(`The project picker options must use the TDesign label/value contract: ${snippet}`);
-    }
-  }
-  if (profileMarkup.includes('keys="{{projectPickerKeys}}"') || profileScript.includes('projectPickerKeys')) {
-    throw new Error('The project picker must not remap option keys; use label/value instead.');
-  }
-  const profileConfig = JSON.parse(read('pages/profile/profile.json'));
-  const profileComponents = Object.values(profileConfig.usingComponents || {});
+  const switcherConfig = JSON.parse(read('components/project-switcher/project-switcher.json'));
+  const switcherComponents = Object.values(switcherConfig.usingComponents || {});
   for (const component of ['tdesign-miniprogram/picker/picker', 'tdesign-miniprogram/picker-item/picker-item']) {
-    if (!profileComponents.includes(component)) {
-      throw new Error(`pages/profile/profile.json must register ${component} for the project picker.`);
+    if (!switcherComponents.includes(component)) {
+      throw new Error(`components/project-switcher must register ${component}.`);
     }
+  }
+  for (const page of [
+    'packages/procurement/pages/purchase-plans/purchase-plans',
+    'packages/procurement/pages/purchase-records/purchase-records',
+    'packages/procurement/pages/material-codes/material-codes',
+  ]) {
+    if (!read(`${page}.wxml`).includes('<project-switcher')) {
+      throw new Error(`${page}.wxml must render the procurement project switcher.`);
+    }
+  }
+  for (const file of [
+    'pages/profile/profile.wxml',
+    'pages/profile/profile.json',
+    'packages/agent/pages/assistant/assistant.wxml',
+  ]) {
+    if (read(file).includes('project-switcher') || read(file).includes('project-count')) {
+      throw new Error(`${file} must not host project switching outside procurement.`);
+    }
+  }
+  if (read('pages/profile/profile.wxml').includes('<t-picker')) {
+    throw new Error('The profile page must not keep the project picker.');
   }
   // 首页只保留入口：操作员徽标整块跳转个人信息页，弹窗与页面内选择器退场；
   // 项目解析与「已切换项目」提示仍由首页 onShow 承担。
