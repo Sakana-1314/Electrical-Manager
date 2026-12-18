@@ -374,17 +374,29 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 	return headers, linesChanged, nil
 }
 
+// scopeSuffix 返回项目过滤后缀（系统上下文返回空串，跨项目按申购单号 / 追溯号回写）。
+func scopeSuffix(s *db.Session, alias string) (string, []any, error) {
+	cond, args, err := s.ScopeFilter(alias)
+	if err != nil {
+		return "", nil, err
+	}
+	if cond == "1=1" {
+		return "", nil, nil
+	}
+	return " AND " + cond, args, nil
+}
+
 func lockRequests(s *db.Session, ids []int64) (map[int64]*model.PurchaseRequest, error) {
 	out := map[int64]*model.PurchaseRequest{}
 	if len(ids) == 0 {
 		return out, nil
 	}
-	pid, err := s.ProjectID()
+	cond, sargs, err := scopeSuffix(s, "")
 	if err != nil {
 		return nil, err
 	}
 	var rows []model.PurchaseRequest
-	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE id IN (?) AND project_id = ? FOR UPDATE", ids, pid); err != nil {
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE id IN (?)"+cond+" FOR UPDATE", append([]any{ids}, sargs...)...); err != nil {
 		return nil, err
 	}
 	for i := range rows {
@@ -413,18 +425,18 @@ func requestIDs(lines []*model.PurchaseRequestLine) []int64 {
 	return ids
 }
 
-// ApplyTraceSync 对应 apply_trace_sync：按追溯号回写。
+// ApplyTraceSync 对应 apply_trace_sync：按追溯号回写；未带项目时跨全部项目按追溯号回写。
 func ApplyTraceSync(s *db.Session, traceNo string, data schema.PurchaseRecordSyncTraceUpdate) (schema.PurchaseRecordSyncResultRead, error) {
 	trace := pyStrip(traceNo)
 	if trace == "" {
 		return schema.PurchaseRecordSyncResultRead{}, apperr.New("VALIDATION_ERROR", "追溯号不能为空").WithStatus(422)
 	}
-	pid, err := s.ProjectID()
+	cond, sargs, err := scopeSuffix(s, "")
 	if err != nil {
 		return schema.PurchaseRecordSyncResultRead{}, err
 	}
 	var rows []model.PurchaseRequestLine
-	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE trace_no = ? AND project_id = ? ORDER BY id FOR UPDATE", trace, pid); err != nil {
+	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE trace_no = ?"+cond+" ORDER BY id FOR UPDATE", append([]any{trace}, sargs...)...); err != nil {
 		return schema.PurchaseRecordSyncResultRead{}, err
 	}
 	if len(rows) == 0 {
@@ -446,18 +458,19 @@ func ApplyTraceSync(s *db.Session, traceNo string, data schema.PurchaseRecordSyn
 }
 
 // ApplyOrderSync 对应 apply_order_sync：整单批量回写；某追溯号在该申购单下不存在时只计入 not_found。
+// 未带项目时跨全部项目按申购单号 + 追溯号匹配（脚本不再要求选择项目）。
 func ApplyOrderSync(s *db.Session, purchaseOrderNo string, data schema.PurchaseRecordSyncOrderApply) (schema.PurchaseRecordSyncOrderApplyRead, error) {
 	var out schema.PurchaseRecordSyncOrderApplyRead
 	po := pyStrip(purchaseOrderNo)
 	if po == "" {
 		return out, apperr.New("VALIDATION_ERROR", "申购单号不能为空").WithStatus(422)
 	}
-	pid, err := s.ProjectID()
+	reqCond, reqScopeArgs, err := scopeSuffix(s, "")
 	if err != nil {
 		return out, err
 	}
 	var reqRows []model.PurchaseRequest
-	if err := s.Select(&reqRows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE COALESCE(TRIM(purchase_order_no), '') = ? AND project_id = ? FOR UPDATE", po, pid); err != nil {
+	if err := s.Select(&reqRows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE COALESCE(TRIM(purchase_order_no), '') = ?"+reqCond+" FOR UPDATE", append([]any{po}, reqScopeArgs...)...); err != nil {
 		return out, err
 	}
 	if len(reqRows) == 0 {
@@ -469,8 +482,12 @@ func ApplyOrderSync(s *db.Session, purchaseOrderNo string, data schema.PurchaseR
 		requests[reqRows[i].ID] = &reqRows[i]
 		ids[i] = reqRows[i].ID
 	}
+	lineCond, lineScopeArgs, err := scopeSuffix(s, "")
+	if err != nil {
+		return out, err
+	}
 	var lineRows []model.PurchaseRequestLine
-	if err := s.SelectIn(&lineRows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE purchase_request_id IN (?) AND project_id = ? ORDER BY id FOR UPDATE", ids, pid); err != nil {
+	if err := s.SelectIn(&lineRows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE purchase_request_id IN (?)"+lineCond+" ORDER BY id FOR UPDATE", append([]any{ids}, lineScopeArgs...)...); err != nil {
 		return out, err
 	}
 	if len(lineRows) == 0 {

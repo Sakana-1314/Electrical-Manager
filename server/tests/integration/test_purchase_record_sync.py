@@ -8,7 +8,7 @@ from decimal import Decimal
 
 import pytest
 
-from tests.conftest import auth_headers
+from tests.conftest import SECOND_PROJECT_ID, auth_headers
 from tests.integration.test_procurement import create_purchase_plan
 
 pytestmark = pytest.mark.asyncio
@@ -166,6 +166,65 @@ async def test_sync_purchase_responsible_overwrites_actual_person(client) -> Non
     assert blank == {"affected_headers": 0, "affected_lines": 0}
     rec = await _record(client, headers, record["line_id"])
     assert rec["purchase_responsible"] == "平台申购人"
+
+
+async def test_sync_without_project_matches_order_and_trace_across_projects(client) -> None:
+    headers = await auth_headers(client, "purchase")
+    other_headers = {**headers, "X-Test-Project-Id": str(SECOND_PROJECT_ID)}
+
+    first = await create_purchase_plan(client, headers, "跨项目同步一", code="SYNC-GLOBAL-1")
+    record_a = await _move_plan(
+        client, headers, int(first["id"]), "TR-GLOBAL-1", purchase_order_no="PO-GLOBAL"
+    )
+    second = await create_purchase_plan(client, other_headers, "跨项目同步二", code="SYNC-GLOBAL-2")
+    record_b = await _move_plan(
+        client,
+        other_headers,
+        int(second["id"]),
+        "TR-GLOBAL-2",
+        purchase_order_no="PO-GLOBAL",
+    )
+
+    targets = await client.get(
+        "/api/v1/procurement/record-sync/order-targets",
+        headers=headers,
+        params={"project_id": "all", "min_purchase_order_no": "PO-GLOBAL"},
+    )
+    assert targets.status_code == 200, targets.text
+    by_po = {
+        item["purchase_order_no"]: item["trace_nos"] for item in targets.json()["items"]
+    }
+    assert set(by_po["PO-GLOBAL"]) == {"TR-GLOBAL-1", "TR-GLOBAL-2"}
+
+    applied = await client.post(
+        "/api/v1/procurement/record-sync/orders/PO-GLOBAL/apply",
+        headers=headers,
+        params={"project_id": "all"},
+        json={
+            "items": [
+                {"trace_no": "TR-GLOBAL-1", "salesperson": "跨项目业务员A"},
+                {"trace_no": "TR-GLOBAL-2", "salesperson": "跨项目业务员B"},
+            ]
+        },
+    )
+    assert applied.status_code == 200, applied.text
+    assert applied.json()["applied"] == 2
+    assert applied.json()["not_found"] == 0
+
+    rec_a = await _record(client, headers, record_a["line_id"])
+    rec_b = await _record(client, other_headers, record_b["line_id"])
+    assert rec_a["salesperson"] == "跨项目业务员A"
+    assert rec_b["salesperson"] == "跨项目业务员B"
+
+    trace_applied = await client.post(
+        "/api/v1/procurement/record-sync/trace/TR-GLOBAL-2",
+        headers=headers,
+        params={"project_id": "all"},
+        json={"contract_sign_date": "2026-08-01"},
+    )
+    assert trace_applied.status_code == 200, trace_applied.text
+    rec_b = await _record(client, other_headers, record_b["line_id"])
+    assert rec_b["contract_sign_date"] == "2026-08-01"
 
 
 async def test_sync_targets_min_purchase_order_no(client) -> None:
