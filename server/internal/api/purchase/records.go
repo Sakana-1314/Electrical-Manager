@@ -250,6 +250,23 @@ func restorePurchaseRecordToPlan(c *web.Ctx) error {
 	return c.OK(material.PurchaseRead(item))
 }
 
+func deletePurchaseRecord(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("line_id")
+	ifMatch := p.IfMatch()
+	if err := p.Err(); err != nil {
+		return err
+	}
+	line, err := purchaserequest.GetPurchaseRecord(c.DB, id, true)
+	if err != nil {
+		return err
+	}
+	if err := purchaserequest.DeletePurchaseRecord(c.DB, line, ifMatch); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
 func editPurchaseRecord(c *web.Ctx) error {
 	p := c.Params()
 	id := p.PathInt("line_id")

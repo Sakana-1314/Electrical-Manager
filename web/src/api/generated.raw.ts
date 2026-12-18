@@ -1236,6 +1236,26 @@ export interface paths {
         patch: operations["update_template_api_v1_procurement_plan_templates__template_id__patch"];
         trace?: never;
     };
+    "/api/v1/procurement/plan-templates/batch-generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批量生成申购计划
+         * @description 把选中的多个模板各复制为一条今天的申购计划（plan_date=生成当天），模板本身不删除。
+         */
+        post: operations["batch_generate_purchase_plans_api_v1_procurement_plan_templates_batch_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/plan-templates/{template_id}/generate": {
         parameters: {
             query?: never;
@@ -1412,7 +1432,11 @@ export interface paths {
         get: operations["purchase_record_api_v1_procurement_records__line_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 删除申购记录
+         * @description 物理删除一条申购记录行及图片关联；若该申购单没有其他行则同时删除单头，不会恢复为申购计划。
+         */
+        delete: operations["delete_purchase_record_api_v1_procurement_records__line_id__delete"];
         options?: never;
         head?: never;
         /** 编辑申购记录 */
@@ -10096,6 +10120,19 @@ export interface components {
             image_ids?: string[];
         };
         /**
+         * BatchGeneratePurchasePlansRequest
+         * @example {
+         *       "template_ids": [
+         *         1,
+         *         2
+         *       ]
+         *     }
+         */
+        BatchGeneratePurchasePlansRequest: {
+            /** Template Ids */
+            template_ids: number[];
+        };
+        /**
          * PurchasePlanTemplateFilterOptions
          * @example {
          *       "actual_demand_persons": [
@@ -10493,6 +10530,7 @@ export interface components {
          *       "items": [
          *         {
          *           "salesperson": "何丽娟",
+         *           "purchase_responsible": "郑文斌",
          *           "contract_no": "HX-CG-2026-0183",
          *           "vessel_no": "MV HXNI 05",
          *           "consolidation_port": "Morowali",
@@ -10579,6 +10617,7 @@ export interface components {
          * @description 整单回写里的一个追溯号结果（字段规则与单追溯号回写一致）。
          * @example {
          *       "salesperson": "何丽娟",
+         *       "purchase_responsible": "郑文斌",
          *       "contract_no": "HX-CG-2026-0183",
          *       "vessel_no": "MV HXNI 05",
          *       "consolidation_port": "Morowali",
@@ -10593,6 +10632,8 @@ export interface components {
         PurchaseRecordSyncOrderUpdateItem: {
             /** Salesperson */
             salesperson?: string | null;
+            /** Purchase Responsible */
+            purchase_responsible?: string | null;
             /** Contract No */
             contract_no?: string | null;
             /** Vessel No */
@@ -10670,6 +10711,7 @@ export interface components {
          * PurchaseRecordSyncTraceUpdate
          * @example {
          *       "salesperson": "何丽娟",
+         *       "purchase_responsible": "郑文斌",
          *       "contract_no": "HX-CG-2026-0183",
          *       "vessel_no": "MV HXNI 05",
          *       "consolidation_port": "Morowali",
@@ -10683,6 +10725,8 @@ export interface components {
         PurchaseRecordSyncTraceUpdate: {
             /** Salesperson */
             salesperson?: string | null;
+            /** Purchase Responsible */
+            purchase_responsible?: string | null;
             /** Contract No */
             contract_no?: string | null;
             /** Vessel No */
@@ -25048,6 +25092,129 @@ export interface operations {
             };
         };
     };
+    batch_generate_purchase_plans_api_v1_procurement_plan_templates_batch_generate_post: {
+        parameters: {
+            query?: {
+                project_id?: number | null;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BatchGeneratePurchasePlansRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 1,
+                     *         "plan_date": "2026-08-05",
+                     *         "material_code": "E011-00237",
+                     *         "category": "备品备件",
+                     *         "urgency": "正常",
+                     *         "demand_department": "检修维护部电气自动化车间",
+                     *         "name": "交流接触器",
+                     *         "model_spec": "CJX2-2510 AC220V",
+                     *         "unit_name": "个",
+                     *         "actual_demand_person": "李建军",
+                     *         "purchase_responsible": "吴德海",
+                     *         "planned_qty": "20",
+                     *         "usage": "1#回转窑控制柜检修备件补充",
+                     *         "subitem_no": "201",
+                     *         "remark": null,
+                     *         "status": "正常",
+                     *         "images": [],
+                     *         "created_at": "2026-08-05T08:30:00+08:00",
+                     *         "updated_at": "2026-08-05T08:30:00+08:00",
+                     *         "version": 1
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["PurchaseMaterialRead"][];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     generate_purchase_plan_api_v1_procurement_plan_templates__template_id__generate_post: {
         parameters: {
             query?: {
@@ -26507,6 +26674,117 @@ export interface operations {
                      */
                     "application/json": components["schemas"]["PurchaseRecordRead"];
                 };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_purchase_record_api_v1_procurement_records__line_id__delete: {
+        parameters: {
+            query?: {
+                project_id?: number | null;
+            };
+            header: {
+                "if-match"?: string | null;
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                line_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description 业务校验失败 */
             400: {

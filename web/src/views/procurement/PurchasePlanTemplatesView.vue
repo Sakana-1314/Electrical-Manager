@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DataTable from '@/components/data/DataTable.vue'
-import { computed, h, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
   type DataTableBaseColumn,
   type DataTableColumns,
@@ -12,6 +12,7 @@ import {
 import type { FileObject, MaterialCodeLibrary, PurchasePlanTemplate } from '@/api/generated'
 import { purchasePlanTemplateApi } from '@/api/purchasePlanTemplates'
 import { useAuthStore } from '@/stores/auth'
+import { useProjectStore } from '@/stores/project'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
@@ -30,6 +31,8 @@ import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
+import { useSubmitKey } from '@/composables/useSubmitKey'
+import { submitConfig } from '@/api/idempotency'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { renderMaterialCode, renderQuantityWithUnit, renderTwoLineText } from '@/utils/tableText'
 import { formatShanghaiTime } from '@/utils/time'
@@ -37,6 +40,7 @@ import { routeQueryString } from '@/utils/routeQuery'
 import PinyinSelect from '@/components/PinyinSelect.vue'
 
 const auth = useAuthStore()
+const projectStore = useProjectStore()
 const message = useMessage()
 const dialog = useDialog()
 const rowClickGuard = createTableRowClickGuard()
@@ -140,6 +144,20 @@ const editing = ref<PurchasePlanTemplate | null>(null)
 const saving = ref(false)
 const deleting = ref(false)
 const generating = ref(false)
+const checkedRowKeys = ref<Array<string | number>>([])
+const showBatchGenerate = ref(false)
+const batchGenerating = ref(false)
+const batchProjectId = ref<number | null>(null)
+const batchSubmitKey = useSubmitKey()
+const selectedTemplateIds = computed(() =>
+  checkedRowKeys.value.map(Number).filter((id) => Number.isInteger(id) && id > 0),
+)
+const batchProjectOptions = computed(() =>
+  projectStore.enabledProjects.map((item) => ({ label: item.name, value: item.id })),
+)
+watch(items, () => {
+  checkedRowKeys.value = []
+})
 const tableAreaRef = ref<HTMLElement | null>(null)
 const isTableFullscreen = ref(false)
 const formRef = ref<FormInst | null>(null)
@@ -381,11 +399,15 @@ const displayColumns = availableColumns.filter((item) => !item.hidden)
 const visibleColumnKeys = ref<TemplateColumnKey[]>(displayColumns.map((item) => item.key))
 const fieldOptions = displayColumns.map((item) => ({ label: item.label, value: item.key }))
 const columns = computed<DataTableColumns<PurchasePlanTemplate>>(() =>
-  preventTableColumnCompression(
-    displayColumns
+  preventTableColumnCompression([
+    {
+      type: 'selection',
+      disabled: () => !auth.can('purchase:write'),
+    },
+    ...displayColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
       .map((item) => item.column),
-  ),
+  ]),
 )
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as TemplateColumnKey[]
@@ -553,6 +575,48 @@ function confirmGenerate(row: PurchasePlanTemplate) {
     onPositiveClick: () => void generatePlan(row),
   })
 }
+function resolveDefaultBatchProjectId(): number | null {
+  const enabled = projectStore.enabledProjects
+  const current = projectStore.currentProjectId
+  if (current !== null && enabled.some((item) => item.id === current)) return current
+  return (enabled.find((item) => item.is_default) ?? enabled[0])?.id ?? null
+}
+function openBatchGenerate() {
+  if (!selectedTemplateIds.value.length) {
+    message.warning('请先选择至少一条周期性计划')
+    return
+  }
+  batchProjectId.value = resolveDefaultBatchProjectId()
+  batchSubmitKey.reset()
+  showBatchGenerate.value = true
+}
+async function submitBatchGenerate() {
+  const projectId = batchProjectId.value
+  if (projectId === null) {
+    message.error('请选择目标项目')
+    return
+  }
+  if (!selectedTemplateIds.value.length) {
+    message.warning('请先选择至少一条周期性计划')
+    return
+  }
+  batchGenerating.value = true
+  try {
+    const created = await purchasePlanTemplateApi.batchGeneratePurchasePlans(
+      selectedTemplateIds.value,
+      projectId,
+      submitConfig(batchSubmitKey.current()),
+    )
+    message.success(`已生成 ${created.length} 条申购计划（需求日期为今天）`)
+    showBatchGenerate.value = false
+    batchSubmitKey.reset()
+    checkedRowKeys.value = []
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '添加失败')
+  } finally {
+    batchGenerating.value = false
+  }
+}
 onMounted(() => {
   document.addEventListener('fullscreenchange', syncTableFullscreen)
   void loadFilterOptions()
@@ -633,6 +697,17 @@ onBeforeUnmount(() => {
                 <n-button v-if="auth.can('purchase:write')" type="primary" @click="openCreate">
                   新建周期性计划
                 </n-button>
+                <n-button
+                  v-if="auth.can('purchase:write')"
+                  type="primary"
+                  secondary
+                  :disabled="selectedTemplateIds.length === 0"
+                  @click="openBatchGenerate"
+                >
+                  添加到计划{{
+                    selectedTemplateIds.length ? `（${selectedTemplateIds.length}）` : ''
+                  }}
+                </n-button>
               </n-space>
 
               <n-button @click="resetFilters">重置</n-button>
@@ -655,6 +730,7 @@ onBeforeUnmount(() => {
       />
       <n-card class="data-card">
         <DataTable
+          v-model:selected-keys="checkedRowKeys"
           embedded
           storage-key="procurement/purchase-plan-templates"
           :columns="columns"
@@ -801,6 +877,42 @@ onBeforeUnmount(() => {
         </n-space>
       </template>
     </FormSurface>
+    <n-modal
+      v-model:show="showBatchGenerate"
+      preset="card"
+      draggable
+      title="添加到申购计划"
+      style="width: min(460px, calc(100vw - 24px))"
+      :mask-closable="false"
+    >
+      <n-alert type="info" style="margin-bottom: 12px">
+        已选择
+        {{ selectedTemplateIds.length }}
+        条周期性计划，将各生成一条需求日期为今天的申购计划（模板本身不变）。
+      </n-alert>
+      <n-form label-placement="top" size="small">
+        <n-form-item label="目标项目" required>
+          <n-select
+            v-model:value="batchProjectId"
+            :options="batchProjectOptions"
+            placeholder="选择项目"
+          />
+        </n-form-item>
+      </n-form>
+      <template #footer>
+        <n-space justify="end">
+          <n-button @click="showBatchGenerate = false">取消</n-button>
+          <n-button
+            type="primary"
+            :loading="batchGenerating"
+            :disabled="batchProjectId === null || selectedTemplateIds.length === 0"
+            @click="submitBatchGenerate"
+          >
+            添加到计划
+          </n-button>
+        </n-space>
+      </template>
+    </n-modal>
   </div>
 </template>
 

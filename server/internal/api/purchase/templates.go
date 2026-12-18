@@ -138,3 +138,18 @@ func generatePurchasePlan(c *web.Ctx) error {
 	}
 	return c.OK(material.PurchaseRead(item))
 }
+
+// batchGeneratePurchasePlans 把选中的多个模板各生成一条今天的申购计划；模板本身不改动。
+func batchGeneratePurchasePlans(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.BatchGeneratePurchasePlansRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	items, err := plantemplate.GeneratePurchasePlans(c.DB, data.TemplateIDs)
+	if err != nil {
+		return err
+	}
+	return c.OK(material.PurchaseReads(items))
+}

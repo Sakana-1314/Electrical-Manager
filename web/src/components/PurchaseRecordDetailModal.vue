@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'update:show': [value: boolean]
   saved: []
+  deleted: []
   restored: [planId: number]
   reapplyCreated: [planId: number]
 }>()
@@ -43,6 +44,7 @@ const activeTab = ref<RecordDetailTab>('material')
 
 const editing = ref<PurchaseRecordRow | null>(null)
 const editSaving = ref(false)
+const deleting = ref(false)
 const submitKey = useSubmitKey()
 const editPlanDate = ref<number | null>(null)
 const editPurchaseDate = ref<number | null>(null)
@@ -256,6 +258,35 @@ async function restoreToPlan() {
   }
 }
 
+async function deleteRecord() {
+  const target = editing.value
+  if (!target) return
+  deleting.value = true
+  try {
+    await procurementApi.deleteRecord(target.line_id, target.version, target.project_id)
+    message.success('申购记录已删除')
+    closeModal()
+    emit('deleted')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '删除失败')
+  } finally {
+    deleting.value = false
+  }
+}
+
+function confirmDelete() {
+  const target = editing.value
+  if (!target) return
+  dialog.warning({
+    draggable: true,
+    title: '删除申购记录',
+    content: `确认删除“${target.material_name}”的这条申购记录吗？删除后不可恢复，且不会恢复为申购计划。`,
+    positiveText: '确认删除',
+    negativeText: '取消',
+    onPositiveClick: deleteRecord,
+  })
+}
+
 function openReapply() {
   const target = editing.value
   if (!target) return
@@ -331,21 +362,19 @@ function firstIncompleteTab(): { tab: RecordDetailTab; message: string } | null 
     !editForm.model_spec.trim() ||
     !editForm.unit_name.trim() ||
     !editForm.purchase_qty ||
-    !editForm.usage.trim()
+    !editForm.usage.trim() ||
+    !editForm.actual_demand_person.trim() ||
+    !editForm.purchase_responsible.trim()
   ) {
     return {
       tab: 'material',
-      message: '请完整填写物资信息：名称、型号规格、申购数量、计量单位、用途',
+      message: '请完整填写物资申购：名称、型号规格、申购数量、计量单位、用途、提报员工、实际需求人',
     }
   }
-  if (
-    !editForm.actual_demand_person.trim() ||
-    !editForm.purchase_responsible.trim() ||
-    !editForm.status.trim()
-  ) {
+  if (!editForm.status.trim() || !editForm.demand_department.trim()) {
     return {
       tab: 'info',
-      message: '请完整填写申购信息：需求日期、申购日期、提报员工、实际需求人、状态',
+      message: '请完整填写更多信息：需求日期、状态、需求部门',
     }
   }
   return null
@@ -354,10 +383,15 @@ function firstIncompleteTab(): { tab: RecordDetailTab; message: string } | null 
 async function saveEditRecord() {
   if (!editing.value) return
   const planDate = editPlanDate.value
-  const purchaseDate = editPurchaseDate.value
-  if (!planDate || !purchaseDate) {
+  if (!planDate) {
     activeTab.value = 'info'
-    message.error('请选择需求日期与申购日期')
+    message.error('请选择需求日期')
+    return
+  }
+  const purchaseDate = editPurchaseDate.value
+  if (!purchaseDate) {
+    activeTab.value = 'progress'
+    message.error('请选择申购日期')
     return
   }
   const incomplete = firstIncompleteTab()
@@ -442,7 +476,7 @@ async function saveEditRecord() {
         >
           <n-tab-pane
             name="material"
-            tab="物资信息"
+            tab="物资申购"
             display-directive="show"
             :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'material' }"
           >
@@ -453,21 +487,6 @@ async function saveEditRecord() {
                   maxlength="64"
                   placeholder="可留空"
                 />
-              </n-form-item>
-              <n-form-item label="类别">
-                <pinyin-select
-                  v-model:value="editForm.category"
-                  :options="purchaseCategoryOptions"
-                  filterable
-                  clearable
-                  placeholder="选择类别"
-                />
-              </n-form-item>
-              <n-form-item label="名称" required>
-                <n-input v-model:value="editForm.material_name" maxlength="128" />
-              </n-form-item>
-              <n-form-item label="型号规格" required>
-                <n-input v-model:value="editForm.model_spec" maxlength="255" />
               </n-form-item>
               <n-form-item label="申购数量 / 计量单位" required>
                 <n-input-group>
@@ -485,36 +504,44 @@ async function saveEditRecord() {
                   />
                 </n-input-group>
               </n-form-item>
-              <n-form-item label="用途" required>
-                <n-input v-model:value="editForm.usage" maxlength="500" />
+              <n-form-item label="名称" required>
+                <n-input v-model:value="editForm.material_name" maxlength="128" />
+              </n-form-item>
+              <n-form-item label="型号规格" required>
+                <n-input v-model:value="editForm.model_spec" maxlength="255" />
               </n-form-item>
               <n-form-item label="子项号">
                 <n-input v-model:value="editForm.subitem_no" maxlength="64" placeholder="选填" />
+              </n-form-item>
+              <n-form-item label="用途" required>
+                <n-input v-model:value="editForm.usage" maxlength="500" />
+              </n-form-item>
+              <n-form-item label="提报员工" required>
+                <n-input v-model:value="editForm.actual_demand_person" maxlength="128" />
+              </n-form-item>
+              <n-form-item label="实际需求人" required>
+                <n-input v-model:value="editForm.purchase_responsible" maxlength="128" />
               </n-form-item>
             </div>
           </n-tab-pane>
           <n-tab-pane
             name="info"
-            tab="申购信息"
+            tab="更多信息"
             display-directive="show"
             :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'info' }"
           >
             <div class="form-grid">
-              <n-form-item label="需求日期" required>
-                <n-date-picker v-model:value="editPlanDate" type="date" class="full-width" />
-              </n-form-item>
-              <n-form-item label="申购日期" required>
-                <n-date-picker v-model:value="editPurchaseDate" type="date" class="full-width" />
-              </n-form-item>
-              <n-form-item label="申购单号">
-                <n-input
-                  v-model:value="editForm.purchase_order_no"
-                  maxlength="128"
-                  placeholder="可留空"
+              <n-form-item label="类别">
+                <pinyin-select
+                  v-model:value="editForm.category"
+                  :options="purchaseCategoryOptions"
+                  filterable
+                  clearable
+                  placeholder="选择类别"
                 />
               </n-form-item>
-              <n-form-item label="追溯号">
-                <n-input v-model:value="editForm.trace_no" maxlength="128" placeholder="可留空" />
+              <n-form-item label="需求日期" required>
+                <n-date-picker v-model:value="editPlanDate" type="date" class="full-width" />
               </n-form-item>
               <n-form-item label="状态" required>
                 <n-input
@@ -522,15 +549,6 @@ async function saveEditRecord() {
                   maxlength="128"
                   placeholder="可填写任意状态"
                 />
-              </n-form-item>
-              <n-form-item label="业务员">
-                <n-input v-model:value="editForm.salesperson" maxlength="128" />
-              </n-form-item>
-              <n-form-item label="提报员工" required>
-                <n-input v-model:value="editForm.actual_demand_person" maxlength="128" />
-              </n-form-item>
-              <n-form-item label="实际需求人" required>
-                <n-input v-model:value="editForm.purchase_responsible" maxlength="128" />
               </n-form-item>
               <n-form-item label="需求部门" required>
                 <n-input v-model:value="editForm.demand_department" maxlength="128" />
@@ -544,15 +562,28 @@ async function saveEditRecord() {
             :class="{ 'equal-height-tabs__pane--inactive': activeTab !== 'progress' }"
           >
             <div class="form-grid">
+              <n-form-item label="申购日期" required>
+                <n-date-picker v-model:value="editPurchaseDate" type="date" class="full-width" />
+              </n-form-item>
+              <n-form-item label="申购单号">
+                <n-input
+                  v-model:value="editForm.purchase_order_no"
+                  maxlength="128"
+                  placeholder="可留空"
+                />
+              </n-form-item>
+              <n-form-item label="追溯号">
+                <n-input v-model:value="editForm.trace_no" maxlength="128" placeholder="可留空" />
+              </n-form-item>
+              <n-form-item label="业务员">
+                <n-input v-model:value="editForm.salesperson" maxlength="128" />
+              </n-form-item>
               <n-form-item label="合同号">
                 <n-input
                   v-model:value="editForm.contract_no"
                   maxlength="128"
                   placeholder="可留空"
                 />
-              </n-form-item>
-              <n-form-item label="船号">
-                <n-input v-model:value="editForm.vessel_no" maxlength="128" placeholder="可留空" />
               </n-form-item>
               <n-form-item label="合同签订日期">
                 <n-date-picker
@@ -561,6 +592,9 @@ async function saveEditRecord() {
                   class="full-width"
                   clearable
                 />
+              </n-form-item>
+              <n-form-item label="船号">
+                <n-input v-model:value="editForm.vessel_no" maxlength="128" placeholder="可留空" />
               </n-form-item>
               <n-form-item label="集港日期">
                 <n-date-picker
@@ -635,6 +669,9 @@ async function saveEditRecord() {
     <template #footer>
       <n-space justify="space-between">
         <n-space v-if="editing" justify="start" align="center">
+          <n-button v-if="canWrite" type="error" ghost :loading="deleting" @click="confirmDelete"
+            >删除</n-button
+          >
           <n-button
             v-if="canWrite"
             type="primary"

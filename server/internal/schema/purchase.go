@@ -462,6 +462,18 @@ type PurchasePlanTemplateFilterOptions struct {
 	Categories           []string `json:"categories"`
 }
 
+// BatchGeneratePurchasePlansRequest 周期性计划批量生成申购计划：每个模板生成一条今日计划。
+type BatchGeneratePurchasePlansRequest struct {
+	TemplateIDs []int64 `json:"template_ids" v:"required,min=1,max=200"`
+}
+
+func (b *BatchGeneratePurchasePlansRequest) Validate(loc []any) []web.FieldError {
+	if !uniqueInts(b.TemplateIDs) {
+		return []web.FieldError{web.ValueError(fieldLoc(loc, "template_ids"), "template_ids must be unique", b.TemplateIDs)}
+	}
+	return nil
+}
+
 // ---------------- 申购记录同步 ----------------
 
 type PurchaseRecordSyncTargetRead struct {
@@ -478,15 +490,16 @@ type PurchaseRecordSyncTargetsRead struct {
 
 // PurchaseRecordSyncTraceUpdate 对应 PurchaseRecordSyncTraceUpdate。
 type PurchaseRecordSyncTraceUpdate struct {
-	Salesperson       *string        `json:"salesperson" v:"max=128"`
-	ContractNo        *string        `json:"contract_no" v:"max=128"`
-	VesselNo          *string        `json:"vessel_no" v:"max=128"`
-	ConsolidationPort *string        `json:"consolidation_port" v:"max=128"`
-	ConsolidationDate *jtype.Date    `json:"consolidation_date"`
-	SailingDate       *jtype.Date    `json:"sailing_date"`
-	ContractSignDate  *jtype.Date    `json:"contract_sign_date"`
-	UnitPrice         *jtype.Decimal `json:"unit_price" v:"ge=0,digits=18,places=2"`
-	Status            *string        `json:"status" v:"max=128"`
+	Salesperson         *string        `json:"salesperson" v:"max=128"`
+	PurchaseResponsible *string        `json:"purchase_responsible" v:"max=128"`
+	ContractNo          *string        `json:"contract_no" v:"max=128"`
+	VesselNo            *string        `json:"vessel_no" v:"max=128"`
+	ConsolidationPort   *string        `json:"consolidation_port" v:"max=128"`
+	ConsolidationDate   *jtype.Date    `json:"consolidation_date"`
+	SailingDate         *jtype.Date    `json:"sailing_date"`
+	ContractSignDate    *jtype.Date    `json:"contract_sign_date"`
+	UnitPrice           *jtype.Decimal `json:"unit_price" v:"ge=0,digits=18,places=2"`
+	Status              *string        `json:"status" v:"max=128"`
 }
 
 type PurchaseRecordSyncResultRead struct {
@@ -508,23 +521,24 @@ type PurchaseRecordSyncOrderTargetsRead struct {
 
 // PurchaseRecordSyncOrderUpdateItem 整单回写里的一个追溯号结果（字段规则与单追溯号回写一致）。
 type PurchaseRecordSyncOrderUpdateItem struct {
-	Salesperson       *string        `json:"salesperson" v:"max=128"`
-	ContractNo        *string        `json:"contract_no" v:"max=128"`
-	VesselNo          *string        `json:"vessel_no" v:"max=128"`
-	ConsolidationPort *string        `json:"consolidation_port" v:"max=128"`
-	ConsolidationDate *jtype.Date    `json:"consolidation_date"`
-	SailingDate       *jtype.Date    `json:"sailing_date"`
-	ContractSignDate  *jtype.Date    `json:"contract_sign_date"`
-	UnitPrice         *jtype.Decimal `json:"unit_price" v:"ge=0,digits=18,places=2"`
-	Status            *string        `json:"status" v:"max=128"`
-	TraceNo           string         `json:"trace_no" v:"required,min=1,max=128"`
+	Salesperson         *string        `json:"salesperson" v:"max=128"`
+	PurchaseResponsible *string        `json:"purchase_responsible" v:"max=128"`
+	ContractNo          *string        `json:"contract_no" v:"max=128"`
+	VesselNo            *string        `json:"vessel_no" v:"max=128"`
+	ConsolidationPort   *string        `json:"consolidation_port" v:"max=128"`
+	ConsolidationDate   *jtype.Date    `json:"consolidation_date"`
+	SailingDate         *jtype.Date    `json:"sailing_date"`
+	ContractSignDate    *jtype.Date    `json:"contract_sign_date"`
+	UnitPrice           *jtype.Decimal `json:"unit_price" v:"ge=0,digits=18,places=2"`
+	Status              *string        `json:"status" v:"max=128"`
+	TraceNo             string         `json:"trace_no" v:"required,min=1,max=128"`
 }
 
 // Update 返回该项的同步字段（不含 trace_no）。
 func (i PurchaseRecordSyncOrderUpdateItem) Update() PurchaseRecordSyncTraceUpdate {
 	return PurchaseRecordSyncTraceUpdate{
-		Salesperson: i.Salesperson, ContractNo: i.ContractNo, VesselNo: i.VesselNo,
-		ConsolidationPort: i.ConsolidationPort, ConsolidationDate: i.ConsolidationDate,
+		Salesperson: i.Salesperson, PurchaseResponsible: i.PurchaseResponsible, ContractNo: i.ContractNo,
+		VesselNo: i.VesselNo, ConsolidationPort: i.ConsolidationPort, ConsolidationDate: i.ConsolidationDate,
 		SailingDate: i.SailingDate, ContractSignDate: i.ContractSignDate, UnitPrice: i.UnitPrice, Status: i.Status,
 	}
 }

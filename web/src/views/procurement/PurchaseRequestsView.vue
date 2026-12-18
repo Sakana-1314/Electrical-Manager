@@ -797,6 +797,11 @@ function onRecordSaved() {
   void load()
 }
 
+async function onRecordDeleted() {
+  if (items.value.length === 1 && page.value > 1) page.value -= 1
+  await Promise.all([load(), loadFilterOptions()])
+}
+
 async function onRecordRestored(planId: number) {
   await closeDetail()
   await router.push({ name: 'purchase-materials', query: { detail: String(planId) } })
@@ -1394,6 +1399,7 @@ onMounted(() => {
       :record="editing"
       @update:show="onDetailShow"
       @saved="onRecordSaved"
+      @deleted="onRecordDeleted"
       @restored="onRecordRestored"
       @reapply-created="onReapplyCreated"
     />

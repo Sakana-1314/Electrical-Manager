@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.4.3
-// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；支持把抓包的物资平台 JWT 写入平台站点登录态 cookie（fine_auth_token）。本系统登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台可粘贴抓包 JWT 或自行登录。
+// @version      4.4.4
+// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、申购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；支持把抓包的物资平台 JWT 写入平台站点登录态 cookie（fine_auth_token）。本系统登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台可粘贴抓包 JWT 或自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -36,6 +36,7 @@
     "contract_no,vessel_no,salesperson,status,consolidation_date,consolidation_port";
   const SIGN_DATE_FIELD = "contract_sign_date";
   const UNIT_PRICE_FIELD = "unit_price";
+  const PURCHASE_RESPONSIBLE_FIELD = "purchase_responsible";
   // 平台“物料申购跟踪”报表里的合同签订日期列。列名来自真实 HAR（page/data）：
   // 该报表第 32 列（1-based）紧跟“采购合同号”之后，表头文本为「合同签订时间」；
   // 其余候选用于兼容平台模板的轻微改名。
@@ -66,11 +67,13 @@
   // 服务端是否支持新增同步字段：被拒（旧后端）时各自置 false，自动降级为旧字段列表。
   let signDateSyncSupported = true;
   let unitPriceSyncSupported = true;
+  let purchaseResponsibleSyncSupported = true;
   const activeSyncFields = () =>
     [
       BASE_SYNC_FIELDS,
       ...(signDateSyncSupported ? [SIGN_DATE_FIELD] : []),
       ...(unitPriceSyncSupported ? [UNIT_PRICE_FIELD] : []),
+      ...(purchaseResponsibleSyncSupported ? [PURCHASE_RESPONSIBLE_FIELD] : []),
     ].join(",");
   const VIEWLET =
     "%252F%25E6%2595%25B0%25E6%258D%25AE%25E5%2588%2586%25E6%259E%2590" +
@@ -605,6 +608,8 @@
   const resultFor = (rows, quantityRows) => ({
     count: rows.length,
     salesperson: joined(rows.map((row) => row["采购人"])),
+    // 平台的“申购人”对应本系统申购记录的“实际需求人”（purchase_responsible），非空时覆盖写入。
+    purchaseResponsible: joined(rows.map((row) => row["申购人"])),
     contractNo: joined(rows.map((row) => row["采购合同号"])),
     // 船名为物资级字段：同一申购单可能有多条船，按追溯号（行）回写，后端只补空值。
     vesselNo: joined(rows.map((row) => row["船名"])),
@@ -1329,6 +1334,14 @@
           );
           continue;
         }
+        if (unknownField && purchaseResponsibleSyncSupported) {
+          purchaseResponsibleSyncSupported = false;
+          log(
+            "服务端暂不支持实际需求人字段（未知同步字段），本次不同步该字段；请更新后端后重试",
+            "warn",
+          );
+          continue;
+        }
         throw error;
       }
     }
@@ -1476,6 +1489,7 @@
   const summarize = (result) =>
     [
       ["采购人", result.salesperson],
+      ["实际需求人", result.purchaseResponsible],
       ["状态", result.status],
       ["合同号", result.contractNo],
       ["合同签订日期", result.contractSignDate],
@@ -1500,6 +1514,9 @@
       // 旧后端不支持这些字段时跳过，避免整单回写被 422 拒绝
       ...(signDateSyncSupported ? [[SIGN_DATE_FIELD, result.contractSignDate]] : []),
       ...(unitPriceSyncSupported ? [[UNIT_PRICE_FIELD, result.unitPrice]] : []),
+      ...(purchaseResponsibleSyncSupported
+        ? [[PURCHASE_RESPONSIBLE_FIELD, result.purchaseResponsible]]
+        : []),
     ]) {
       if (value) payload[field] = value;
     }

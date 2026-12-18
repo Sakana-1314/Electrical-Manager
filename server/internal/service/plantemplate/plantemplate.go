@@ -249,14 +249,8 @@ func DeleteTemplate(s *db.Session, t *Template, version *int64) error {
 	return nil
 }
 
-// GeneratePurchasePlan 对应 generate_purchase_plan：把模板完整复制为一条今天（上海时区）的申购计划。模板不改动、不删除。
-func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error) {
-	today := jtype.DateOf(time.Now().In(common.Shanghai))
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
-	now := common.UTCNow()
+// generatePlanFromTemplate 把单个模板复制为一条指定项目的今日计划（不刷新筛选项缓存，由调用方统一处理）。
+func generatePlanFromTemplate(s *db.Session, t *Template, pid int64, today jtype.Date, now time.Time) (*material.Purchase, error) {
 	m := model.PurchaseMaterial{
 		PlanDate: today, MaterialCode: t.MaterialCode, Category: t.Category, Urgency: t.Urgency,
 		DemandDepartment: t.DemandDepartment, Name: t.Name, ModelSpec: t.ModelSpec, UnitName: t.UnitName,
@@ -278,8 +272,64 @@ func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error
 	if err := insertImages(s, "purchase_material_image", "material_id", id, images); err != nil {
 		return nil, err
 	}
-	common.BumpPurchaseOptions(s)
 	return &material.Purchase{PurchaseMaterial: m, Images: images}, nil
+}
+
+// GeneratePurchasePlan 对应 generate_purchase_plan：把模板完整复制为一条今天（上海时区）的申购计划。模板不改动、不删除。
+func GeneratePurchasePlan(s *db.Session, t *Template) (*material.Purchase, error) {
+	today := jtype.DateOf(time.Now().In(common.Shanghai))
+	pid, err := s.ProjectID()
+	if err != nil {
+		return nil, err
+	}
+	item, err := generatePlanFromTemplate(s, t, pid, today, common.UTCNow())
+	if err != nil {
+		return nil, err
+	}
+	common.BumpPurchaseOptions(s)
+	return item, nil
+}
+
+// GeneratePurchasePlans 批量把模板复制为今天的申购计划：校验全部模板存在，任一失败整批回滚。
+func GeneratePurchasePlans(s *db.Session, templateIDs []int64) ([]*material.Purchase, error) {
+	if len(templateIDs) == 0 {
+		return nil, apperr.New("VALIDATION_ERROR", "请选择至少一条周期性计划").WithStatus(422)
+	}
+	pid, err := s.ProjectID()
+	if err != nil {
+		return nil, err
+	}
+	var rows []model.PurchasePlanTemplate
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchasePlanTemplate+" FROM purchase_plan_template WHERE id IN (?)", templateIDs); err != nil {
+		return nil, err
+	}
+	byID := make(map[int64]*Template, len(rows))
+	all := make([]*Template, len(rows))
+	for i := range rows {
+		t := &Template{PurchasePlanTemplate: rows[i]}
+		byID[t.ID] = t
+		all[i] = t
+	}
+	if err := LoadRelations(s, all); err != nil {
+		return nil, err
+	}
+	for _, id := range templateIDs {
+		if byID[id] == nil {
+			return nil, apperr.NotFound("周期性计划")
+		}
+	}
+	today := jtype.DateOf(time.Now().In(common.Shanghai))
+	now := common.UTCNow()
+	out := make([]*material.Purchase, 0, len(templateIDs))
+	for _, id := range templateIDs {
+		item, err := generatePlanFromTemplate(s, byID[id], pid, today, now)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, item)
+	}
+	common.BumpPurchaseOptions(s)
+	return out, nil
 }
 
 // ---------------- 查询 ----------------

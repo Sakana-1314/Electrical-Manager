@@ -29,6 +29,7 @@ func Register(r *web.Router) {
 	t.GET("", listTemplates, auth.PurchaseReader)
 	t.GET("/filter-options", templateFilterOptions, auth.PurchaseReader)
 	t.POST("", createTemplate, auth.PurchaseWriter)
+	t.POST("/batch-generate", batchGeneratePurchasePlans, auth.RequireProject, auth.PurchaseWriter)
 	t.GET("/{template_id}", templateDetail, auth.PurchaseReader)
 	t.PATCH("/{template_id}", updateTemplate, auth.PurchaseWriter)
 	t.DELETE("/{template_id}", deleteTemplate, auth.PurchaseWriter)
@@ -48,6 +49,7 @@ func Register(r *web.Router) {
 	q.GET("/records/{line_id}", purchaseRecordDetail, auth.PurchaseReader)
 	q.POST("/records/{line_id}/restore-to-plan", restorePurchaseRecordToPlan, auth.PurchaseWriter)
 	q.PATCH("/records/{line_id}", editPurchaseRecord, auth.PurchaseWriter)
+	q.DELETE("/records/{line_id}", deletePurchaseRecord, auth.PurchaseWriter)
 
 	registerTestHooks(r)
 }
