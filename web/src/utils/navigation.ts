@@ -14,8 +14,8 @@ import type { Permission } from '@/types/navigation'
 export const NAV_FEATURES = [
   { key: 'dashboard', label: '工作台', route: 'dashboard', permission: null },
   { key: 'memos', label: '备忘录', route: 'memos', permission: null },
-  // 智能体：工具能力查看与内置对话，不额外设权限位（页面内按工具 / 智能体权限再判断）
-  { key: 'agents', label: '智能体', route: 'agent-tools', permission: null },
+  // 智能体：能力查看与唯一智能体对话，不额外设权限位（页面内按工具 / 资源 / 模板权限再判断）
+  { key: 'agents', label: '智能体', route: 'agent-capabilities', permission: null },
   // 二级库 Pro（物资 / 出入库）与二级库 Lite（Excel 导入台账）是两套独立权限，可单独授予
   { key: 'warehouse', label: '二级库 Pro', route: 'stock', permission: 'warehouse:read' },
   {

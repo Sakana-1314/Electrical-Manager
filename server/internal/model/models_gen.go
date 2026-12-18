@@ -774,6 +774,42 @@ var ProjectScopedTables = []string{
 	"share_link",
 }
 
+// AgentResource ↔ 表 `agent_resource`（全局）。
+type AgentResource struct {
+	ID          int64     `db:"id" json:"id"`
+	Name        string    `db:"name" json:"name"`
+	Title       string    `db:"title" json:"title"`
+	Description string    `db:"description" json:"description"`
+	Content     string    `db:"content" json:"content"`
+	MimeType    string    `db:"mime_type" json:"mime_type"`
+	Permission  string    `db:"permission" json:"permission"`
+	Enabled     bool      `db:"enabled" json:"enabled"`
+	Version     int64     `db:"version" json:"version"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time `db:"updated_at" json:"updated_at"`
+}
+
+const TableAgentResource = "agent_resource"
+const ColsAgentResource = `"id", "name", "title", "description", "content", "mime_type", "permission", "enabled", "version", "created_at", "updated_at"`
+
+// AgentPromptTemplate ↔ 表 `agent_prompt_template`（全局）。
+type AgentPromptTemplate struct {
+	ID          int64      `db:"id" json:"id"`
+	Name        string     `db:"name" json:"name"`
+	Title       string     `db:"title" json:"title"`
+	Description string     `db:"description" json:"description"`
+	Content     string     `db:"content" json:"content"`
+	Arguments   jtype.JSON `db:"arguments" json:"arguments"`
+	Permission  string     `db:"permission" json:"permission"`
+	Enabled     bool       `db:"enabled" json:"enabled"`
+	Version     int64      `db:"version" json:"version"`
+	CreatedAt   time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt   time.Time  `db:"updated_at" json:"updated_at"`
+}
+
+const TableAgentPromptTemplate = "agent_prompt_template"
+const ColsAgentPromptTemplate = `"id", "name", "title", "description", "content", "arguments", "permission", "enabled", "version", "created_at", "updated_at"`
+
 // AgentConversation ↔ 表 `agent_conversation`（全局）。
 type AgentConversation struct {
 	ID        int64     `db:"id" json:"id"`

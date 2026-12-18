@@ -120,13 +120,13 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
     await _point_llm_at_stub(client, stub.base_url)
     try:
         purchase_headers = await auth_headers(client, "purchase")
-        agents = await client.get("/api/v1/agent/builtin-agents", headers=purchase_headers)
-        assert agents.status_code == 200, agents.text
-        payload = agents.json()
+        profile = await client.get("/api/v1/agent/profile", headers=purchase_headers)
+        assert profile.status_code == 200, profile.text
+        payload = profile.json()
         assert payload["llm_configured"] is True
-        assistant = next(item for item in payload["items"] if item["id"] == "purchase-assistant")
-        assert assistant["available"] is True
-        assert assistant["tool_count"] == 11
+        assert payload["available"] is True
+        assert payload["name"] == "申购助手"
+        assert payload["tool_count"] == 13
 
         created_plan = await client.post(
             "/api/v1/procurement/plans",
@@ -144,7 +144,6 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         conversation = await client.post(
             "/api/v1/agent/conversations",
             headers=purchase_headers,
-            json={"agent_id": "purchase-assistant"},
         )
         assert conversation.status_code == 201, conversation.text
         conversation_id = conversation.json()["id"]
@@ -227,13 +226,12 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
 async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None:
     await _point_llm_at_stub(client, "")
     purchase_headers = await auth_headers(client, "purchase")
-    agents = await client.get("/api/v1/agent/builtin-agents", headers=purchase_headers)
-    assert agents.status_code == 200
-    assert agents.json()["llm_configured"] is False
+    profile = await client.get("/api/v1/agent/profile", headers=purchase_headers)
+    assert profile.status_code == 200
+    assert profile.json()["llm_configured"] is False
     created = await client.post(
         "/api/v1/agent/conversations",
         headers=purchase_headers,
-        json={"agent_id": "purchase-assistant"},
     )
     assert created.status_code == 503
     assert created.json()["code"] == "AGENT_NOT_CONFIGURED"

@@ -6,6 +6,7 @@ package mcp
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
@@ -29,7 +31,8 @@ const instructions = "先用 purchase_get_workbench 了解当前用户、当前�
 	"按 id 查看详情用 purchase_get_plan / purchase_get_record，按名称或单号查找时如果返回 AMBIGUOUS 请从候选中选择 id。" +
 	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检。" +
 	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 id、version 或结果。" +
-	"当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，缺省时用默认项目）；写操作只在用户明确要求时执行。"
+	"当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，缺省时用默认项目）；写操作只在用户明确要求时执行。" +
+	"知识资源可通过 resources/list 与 resources/read 读取；可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
 
 // Register 挂载 /api/v1/mcp/。
 func Register(r *web.Router) {
@@ -248,6 +251,8 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 			"capabilities": map[string]any{
 				"experimental": map[string]any{},
 				"tools":        map[string]any{"listChanged": false},
+				"resources":    map[string]any{"subscribe": false, "listChanged": false},
+				"prompts":      map[string]any{"listChanged": false},
 			},
 			"serverInfo": map[string]any{
 				"name":        "spare-parts-management",
@@ -280,10 +285,150 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 			return resp
 		}
 		resp.Result = callTool(c, ident, params.Name, params.Arguments)
+	case "resources/list":
+		result, err := listResources(c, ident)
+		if err != nil {
+			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
+			return resp
+		}
+		resp.Result = result
+	case "resources/read":
+		var params struct {
+			URI string `json:"uri"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			resp.Error = &rpcError{Code: -32602, Message: "Invalid params"}
+			return resp
+		}
+		result, rpcErr, err := readResource(c, ident, params.URI)
+		if err != nil {
+			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
+		} else if rpcErr != nil {
+			resp.Error = rpcErr
+		} else {
+			resp.Result = result
+		}
+	case "prompts/list":
+		result, err := listPrompts(c, ident)
+		if err != nil {
+			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
+			return resp
+		}
+		resp.Result = result
+	case "prompts/get":
+		var params struct {
+			Name      string            `json:"name"`
+			Arguments map[string]string `json:"arguments"`
+		}
+		if err := json.Unmarshal(req.Params, &params); err != nil {
+			resp.Error = &rpcError{Code: -32602, Message: "Invalid params"}
+			return resp
+		}
+		result, rpcErr, err := getPrompt(c, ident, params.Name, params.Arguments)
+		if err != nil {
+			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
+		} else if rpcErr != nil {
+			resp.Error = rpcErr
+		} else {
+			resp.Result = result
+		}
 	default:
 		resp.Error = &rpcError{Code: -32601, Message: "Method not found"}
 	}
 	return resp
+}
+
+func listResources(c *gin.Context, ident *identity) (map[string]any, error) {
+	s := db.NewSession(c.Request.Context())
+	defer s.Close()
+	rows, err := agent.VisibleResources(s, ident.caller())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, len(rows))
+	for i, row := range rows {
+		out[i] = map[string]any{
+			"uri": agent.ResourceURI(row.Name), "name": row.Name, "title": row.Title,
+			"description": row.Description, "mimeType": row.MimeType,
+		}
+	}
+	return map[string]any{"resources": out}, nil
+}
+
+func readResource(c *gin.Context, ident *identity, uri string) (map[string]any, *rpcError, error) {
+	name := agent.ResourceNameFromURI(uri)
+	if name == "" {
+		return nil, &rpcError{Code: -32602, Message: "Invalid params: uri is not a valid resource URI"}, nil
+	}
+	s := db.NewSession(c.Request.Context())
+	defer s.Close()
+	row, err := agent.GetResourceForCaller(s, ident.caller(), name)
+	if err != nil {
+		var ae *apperr.Error
+		if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
+			return nil, &rpcError{Code: -32002, Message: "Resource not found"}, nil
+		}
+		return nil, nil, err
+	}
+	return map[string]any{
+		"contents": []any{map[string]any{"uri": uri, "mimeType": row.MimeType, "text": row.Content}},
+	}, nil, nil
+}
+
+func listPrompts(c *gin.Context, ident *identity) (map[string]any, error) {
+	s := db.NewSession(c.Request.Context())
+	defer s.Close()
+	rows, err := agent.VisiblePromptTemplates(s, ident.caller())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]map[string]any, len(rows))
+	for i := range rows {
+		row := &rows[i]
+		args := make([]map[string]any, 0)
+		for _, arg := range agent.PromptTemplateArguments(row) {
+			args = append(args, map[string]any{
+				"name": arg.Name, "description": arg.Description, "required": arg.Required,
+			})
+		}
+		out[i] = map[string]any{
+			"name": row.Name, "title": row.Title, "description": row.Description, "arguments": args,
+		}
+	}
+	return map[string]any{"prompts": out}, nil
+}
+
+func getPrompt(c *gin.Context, ident *identity, name string, args map[string]string) (map[string]any, *rpcError, error) {
+	s := db.NewSession(c.Request.Context())
+	defer s.Close()
+	row, err := agent.GetPromptTemplateForCaller(s, ident.caller(), name, false)
+	if err != nil {
+		var ae *apperr.Error
+		if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
+			return nil, &rpcError{Code: -32602, Message: "Prompt not found"}, nil
+		}
+		return nil, nil, err
+	}
+	if args == nil {
+		args = map[string]string{}
+	}
+	content, err := agent.RenderPromptTemplate(row, args)
+	if err != nil {
+		var ae *apperr.Error
+		if errors.As(err, &ae) && ae.Code == "VALIDATION_ERROR" {
+			return nil, &rpcError{Code: -32602, Message: "Invalid params: " + ae.Message}, nil
+		}
+		return nil, nil, err
+	}
+	result := map[string]any{
+		"messages": []any{map[string]any{
+			"role": "user", "content": map[string]any{"type": "text", "text": content},
+		}},
+	}
+	if row.Description != "" {
+		result["description"] = row.Description
+	}
+	return result, nil, nil
 }
 
 func toolDefinition(t *agent.Tool) map[string]any {

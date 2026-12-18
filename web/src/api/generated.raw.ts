@@ -267,7 +267,7 @@ export interface paths {
         patch: operations["update_agent_tool_api_v1_agent_tools__tool_name__patch"];
         trace?: never;
     };
-    "/api/v1/agent/builtin-agents": {
+    "/api/v1/agent/profile": {
         parameters: {
             query?: never;
             header?: never;
@@ -275,12 +275,128 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 内置智能体列表
-         * @description 列出内置智能体、当前账号是否可用、可用工具数量与模型接口配置状态。
+         * 唯一智能体设定
+         * @description 返回唯一的代码内置智能体设定、当前账号可用工具数量、模型配置状态与不可用原因；不提供修改接口。
          */
-        get: operations["list_agents_api_v1_agent_builtin_agents_get"];
+        get: operations["get_agent_profile_api_v1_agent_profile_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/resources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 智能体资源列表
+         * @description 列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
+         */
+        get: operations["list_agent_resources_api_v1_agent_resources_get"];
+        put?: never;
+        /**
+         * 新建智能体资源
+         * @description 系统管理员新建全局资源；名称创建后不可修改。
+         */
+        post: operations["create_agent_resource_api_v1_agent_resources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/resources/{resource_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删除智能体资源
+         * @description 系统管理员删除资源，需通过查询参数提供当前 version。
+         */
+        delete: operations["delete_agent_resource_api_v1_agent_resources__resource_name__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改或启停智能体资源
+         * @description 系统管理员修改资源标题、说明、正文、权限键或启停状态；名称不可修改，需带当前 version。
+         */
+        patch: operations["update_agent_resource_api_v1_agent_resources__resource_name__patch"];
+        trace?: never;
+    };
+    "/api/v1/agent/prompt-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 提示词模板列表
+         * @description 列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
+         */
+        get: operations["list_agent_prompt_templates_api_v1_agent_prompt_templates_get"];
+        put?: never;
+        /**
+         * 新建提示词模板
+         * @description 系统管理员新建全局提示词模板；参数用 {{参数名}} 占位符，名称创建后不可修改。
+         */
+        post: operations["create_agent_prompt_template_api_v1_agent_prompt_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/prompt-templates/{prompt_name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删除提示词模板
+         * @description 系统管理员删除提示词模板，需通过查询参数提供当前 version。
+         */
+        delete: operations["delete_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改提示词模板
+         * @description 系统管理员修改标题、说明、正文、参数、权限键或启停状态；名称不可修改，需带当前 version。
+         */
+        patch: operations["update_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__patch"];
+        trace?: never;
+    };
+    "/api/v1/agent/prompt-templates/{prompt_name}/render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 渲染提示词模板
+         * @description 按参数定义校验并渲染模板为可编辑的提问文本；不自动发送消息。
+         */
+        post: operations["render_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__render_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -296,13 +412,13 @@ export interface paths {
         };
         /**
          * 我的会话列表
-         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；可按 `agent_id` 过滤。
+         * @description 分页列出当前登录用户自己的会话，按最近更新倒序；只有一份内置智能体，不再按智能体过滤。
          */
         get: operations["list_conversations_api_v1_agent_conversations_get"];
         put?: never;
         /**
          * 新建智能体会话
-         * @description 在当前登录用户名下创建与指定内置智能体的会话；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
+         * @description 在当前登录用户名下创建会话；只有一份内置智能体，无需请求体；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
          */
         post: operations["create_conversation_api_v1_agent_conversations_post"];
         delete?: never;
@@ -2562,24 +2678,10 @@ export interface components {
             default_permissions?: string[] | null;
         };
         /**
-         * AgentConversationCreate
-         * @example {
-         *       "agent_id": "purchase-assistant"
-         *     }
-         */
-        AgentConversationCreate: {
-            /**
-             * Agent Id
-             * @description 内置智能体 id（来自 GET /api/v1/agents 的 items[].id）
-             */
-            agent_id: string;
-        };
-        /**
          * AgentConversationDetail
          * @description 会话详情：当前登录用户自己的会话字段 + 按顺序排列的全部消息。
          * @example {
          *       "id": 1,
-         *       "agent_id": "purchase-assistant",
          *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00",
@@ -2616,8 +2718,6 @@ export interface components {
         AgentConversationDetail: {
             /** Id */
             id: number;
-            /** Agent Id */
-            agent_id: string;
             /** Title */
             title: string;
             /**
@@ -2639,7 +2739,6 @@ export interface components {
          *       "items": [
          *         {
          *           "id": 1,
-         *           "agent_id": "purchase-assistant",
          *           "title": "查一下最近的申购计划",
          *           "created_at": "2026-09-13T10:25:00+08:00",
          *           "updated_at": "2026-09-13T10:25:04+08:00"
@@ -2665,7 +2764,6 @@ export interface components {
          * @description 智能体会话（归属当前登录用户；title 由首条用户消息生成，未发送消息时为空串）。
          * @example {
          *       "id": 1,
-         *       "agent_id": "purchase-assistant",
          *       "title": "查一下最近的申购计划",
          *       "created_at": "2026-09-13T10:25:00+08:00",
          *       "updated_at": "2026-09-13T10:25:04+08:00"
@@ -2674,8 +2772,6 @@ export interface components {
         AgentConversationRead: {
             /** Id */
             id: number;
-            /** Agent Id */
-            agent_id: string;
             /** Title */
             title: string;
             /**
@@ -2688,38 +2784,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-        };
-        /**
-         * AgentListRead
-         * @example {
-         *       "items": [
-         *         {
-         *           "id": "purchase-assistant",
-         *           "name": "申购助手",
-         *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
-         *           "suggested_prompts": [
-         *             "查一下最近的申购计划",
-         *             "有哪些还没有物料编码的物资？",
-         *             "查看最近的申购记录采购进度"
-         *           ],
-         *           "permission": "purchase:read",
-         *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
-         *           "available": true,
-         *           "unavailable_reason": "",
-         *           "tool_count": 11
-         *         }
-         *       ],
-         *       "llm_configured": true
-         *     }
-         */
-        AgentListRead: {
-            /** Items */
-            items: components["schemas"]["AgentRead"][];
-            /**
-             * Llm Configured
-             * @description 服务端是否已配置模型接口（APP_AGENT_LLM_*）
-             */
-            llm_configured: boolean;
         };
         /**
          * AgentMessageCreate
@@ -2792,39 +2856,24 @@ export interface components {
             created_at: string;
         };
         /**
-         * AgentRead
+         * AgentProfileRead
          * @example {
-         *       "id": "purchase-assistant",
          *       "name": "申购助手",
-         *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
-         *       "suggested_prompts": [
-         *         "查一下最近的申购计划",
-         *         "有哪些还没有物料编码的物资？",
-         *         "查看最近的申购记录采购进度"
-         *       ],
-         *       "permission": "purchase:read",
-         *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
          *       "available": true,
          *       "unavailable_reason": "",
-         *       "tool_count": 11
+         *       "tool_count": 13,
+         *       "llm_configured": true
          *     }
          */
-        AgentRead: {
-            /** Id */
-            id: string;
+        AgentProfileRead: {
             /** Name */
             name: string;
             /** Description */
             description: string;
-            /** Suggested Prompts */
-            suggested_prompts: string[];
-            /** Permission */
-            permission: string;
-            /** Permission Label */
-            permission_label: string;
             /**
              * Available
-             * @description 当前账号是否可用（模型已配置、有权限且有可用工具）
+             * @description 当前账号是否可用（模型已配置且有可用工具）
              */
             available: boolean;
             /**
@@ -2837,6 +2886,292 @@ export interface components {
              * @description 当前账号可用的工具数量
              */
             tool_count: number;
+            /** Llm Configured */
+            llm_configured: boolean;
+        };
+        /**
+         * AgentPromptArgument
+         * @example {
+         *       "name": "material_name",
+         *       "description": "要查询的物资名称",
+         *       "required": true
+         *     }
+         */
+        AgentPromptArgument: {
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Required */
+            required: boolean;
+        };
+        /**
+         * AgentPromptRenderRead
+         * @example {
+         *       "name": "purchase_recent_plans",
+         *       "content": "查一下最近的申购计划"
+         *     }
+         */
+        AgentPromptRenderRead: {
+            /** Name */
+            name: string;
+            /** Content */
+            content: string;
+        };
+        /**
+         * AgentPromptRenderRequest
+         * @example {
+         *       "arguments": {}
+         *     }
+         */
+        AgentPromptRenderRequest: {
+            /** Arguments */
+            arguments?: {
+                [key: string]: string;
+            };
+        };
+        /**
+         * AgentPromptTemplateCreate
+         * @example {
+         *       "name": "purchase_by_material",
+         *       "title": "按物资查申购",
+         *       "description": "查询某个物资相关的申购计划",
+         *       "content": "查一下物资 {{material_name}} 的申购计划",
+         *       "arguments": [
+         *         {
+         *           "name": "material_name",
+         *           "description": "要查询的物资名称",
+         *           "required": true
+         *         }
+         *       ],
+         *       "permission": "purchase:read",
+         *       "enabled": true
+         *     }
+         */
+        AgentPromptTemplateCreate: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Content */
+            content: string;
+            /** Arguments */
+            arguments: components["schemas"]["AgentPromptArgument"][];
+            /** Permission */
+            permission: string;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /**
+         * AgentPromptTemplateListRead
+         * @example {
+         *       "items": [
+         *         {
+         *           "name": "purchase_recent_plans",
+         *           "title": "最近申购计划",
+         *           "description": "查看最近的申购计划与当前阶段",
+         *           "content": "查一下最近的申购计划",
+         *           "arguments": [],
+         *           "permission": "purchase:read",
+         *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *           "enabled": true,
+         *           "allowed": true,
+         *           "version": 1,
+         *           "updated_at": "2026-09-13T10:30:00+08:00"
+         *         }
+         *       ]
+         *     }
+         */
+        AgentPromptTemplateListRead: {
+            /** Items */
+            items: components["schemas"]["AgentPromptTemplateRead"][];
+        };
+        /**
+         * AgentPromptTemplateRead
+         * @example {
+         *       "name": "purchase_recent_plans",
+         *       "title": "最近申购计划",
+         *       "description": "查看最近的申购计划与当前阶段",
+         *       "content": "查一下最近的申购计划",
+         *       "arguments": [],
+         *       "permission": "purchase:read",
+         *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *       "enabled": true,
+         *       "allowed": true,
+         *       "version": 1,
+         *       "updated_at": "2026-09-13T10:30:00+08:00"
+         *     }
+         */
+        AgentPromptTemplateRead: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Content */
+            content: string;
+            /** Arguments */
+            arguments: components["schemas"]["AgentPromptArgument"][];
+            /** Permission */
+            permission: string;
+            /** Permission Label */
+            permission_label: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Allowed */
+            allowed: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AgentPromptTemplateUpdate
+         * @example {
+         *       "title": "最近申购计划",
+         *       "enabled": false,
+         *       "version": 1
+         *     }
+         */
+        AgentPromptTemplateUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Arguments */
+            arguments?: components["schemas"]["AgentPromptArgument"][] | null;
+            /** Permission */
+            permission?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * AgentResourceCreate
+         * @example {
+         *       "name": "purchase_workflow",
+         *       "title": "申购流程说明",
+         *       "description": "从计划提报到转采购记录的流程与注意事项",
+         *       "content": "申购计划确认后......",
+         *       "mime_type": "text/markdown",
+         *       "permission": "purchase:read",
+         *       "enabled": true
+         *     }
+         */
+        AgentResourceCreate: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Content */
+            content: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Permission */
+            permission: string;
+            /** Enabled */
+            enabled?: boolean | null;
+        };
+        /**
+         * AgentResourceListRead
+         * @example {
+         *       "items": [
+         *         {
+         *           "name": "purchase_workflow",
+         *           "title": "申购流程说明",
+         *           "description": "从计划提报到转采购记录的流程与注意事项",
+         *           "content": "",
+         *           "mime_type": "text/markdown",
+         *           "permission": "purchase:read",
+         *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *           "enabled": true,
+         *           "allowed": true,
+         *           "version": 1,
+         *           "updated_at": "2026-09-13T10:30:00+08:00"
+         *         }
+         *       ]
+         *     }
+         */
+        AgentResourceListRead: {
+            /** Items */
+            items: components["schemas"]["AgentResourceRead"][];
+        };
+        /**
+         * AgentResourceRead
+         * @example {
+         *       "name": "purchase_workflow",
+         *       "title": "申购流程说明",
+         *       "description": "从计划提报到转采购记录的流程与注意事项",
+         *       "content": "申购计划确认后......",
+         *       "mime_type": "text/markdown",
+         *       "permission": "purchase:read",
+         *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+         *       "enabled": true,
+         *       "allowed": true,
+         *       "version": 1,
+         *       "updated_at": "2026-09-13T10:30:00+08:00"
+         *     }
+         */
+        AgentResourceRead: {
+            /** Name */
+            name: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string;
+            /** Content */
+            content: string;
+            /** Mime Type */
+            mime_type: string;
+            /** Permission */
+            permission: string;
+            /** Permission Label */
+            permission_label: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Allowed */
+            allowed: boolean;
+            /** Version */
+            version: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AgentResourceUpdate
+         * @example {
+         *       "enabled": false,
+         *       "version": 1
+         *     }
+         */
+        AgentResourceUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Mime Type */
+            mime_type?: string | null;
+            /** Permission */
+            permission?: string | null;
+            /** Enabled */
+            enabled?: boolean | null;
+            /** Version */
+            version: number;
         };
         /**
          * AgentToolListRead
@@ -13383,7 +13718,7 @@ export interface operations {
             };
         };
     };
-    list_agents_api_v1_agent_builtin_agents_get: {
+    get_agent_profile_api_v1_agent_profile_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -13400,27 +13735,15 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "items": [
-                     *         {
-                     *           "id": "purchase-assistant",
-                     *           "name": "申购助手",
-                     *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。",
-                     *           "suggested_prompts": [
-                     *             "查一下最近的申购计划",
-                     *             "有哪些还没有物料编码的物资？",
-                     *             "查看最近的申购记录采购进度"
-                     *           ],
-                     *           "permission": "purchase:read",
-                     *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
-                     *           "available": true,
-                     *           "unavailable_reason": "",
-                     *           "tool_count": 11
-                     *         }
-                     *       ],
+                     *       "name": "申购助手",
+                     *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+                     *       "available": true,
+                     *       "unavailable_reason": "",
+                     *       "tool_count": 13,
                      *       "llm_configured": true
                      *     }
                      */
-                    "application/json": components["schemas"]["AgentListRead"];
+                    "application/json": components["schemas"]["AgentProfileRead"];
                 };
             };
             /** @description 未认证或凭证无效 */
@@ -13442,13 +13765,924 @@ export interface operations {
             };
         };
     };
+    list_agent_resources_api_v1_agent_resources_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "name": "purchase_workflow",
+                     *           "title": "申购流程说明",
+                     *           "description": "从计划提报到转采购记录的流程与注意事项",
+                     *           "content": "",
+                     *           "mime_type": "text/markdown",
+                     *           "permission": "purchase:read",
+                     *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *           "enabled": true,
+                     *           "allowed": true,
+                     *           "version": 1,
+                     *           "updated_at": "2026-09-13T10:30:00+08:00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentResourceListRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_agent_resource_api_v1_agent_resources_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentResourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "purchase_workflow",
+                     *       "title": "申购流程说明",
+                     *       "description": "从计划提报到转采购记录的流程与注意事项",
+                     *       "content": "申购计划确认后......",
+                     *       "mime_type": "text/markdown",
+                     *       "permission": "purchase:read",
+                     *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *       "enabled": true,
+                     *       "allowed": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentResourceRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 名称或版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_agent_resource_api_v1_agent_resources__resource_name__delete: {
+        parameters: {
+            query: {
+                /** @description 当前版本号 */
+                version: number;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 资源名称 */
+                resource_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 资源不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_agent_resource_api_v1_agent_resources__resource_name__patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 资源名称 */
+                resource_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentResourceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "purchase_workflow",
+                     *       "title": "申购流程说明",
+                     *       "description": "从计划提报到转采购记录的流程与注意事项",
+                     *       "content": "申购计划确认后......",
+                     *       "mime_type": "text/markdown",
+                     *       "permission": "purchase:read",
+                     *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *       "enabled": true,
+                     *       "allowed": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentResourceRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    list_agent_prompt_templates_api_v1_agent_prompt_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "name": "purchase_recent_plans",
+                     *           "title": "最近申购计划",
+                     *           "description": "查看最近的申购计划与当前阶段",
+                     *           "content": "查一下最近的申购计划",
+                     *           "arguments": [],
+                     *           "permission": "purchase:read",
+                     *           "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *           "enabled": true,
+                     *           "allowed": true,
+                     *           "version": 1,
+                     *           "updated_at": "2026-09-13T10:30:00+08:00"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentPromptTemplateListRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_agent_prompt_template_api_v1_agent_prompt_templates_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPromptTemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "purchase_recent_plans",
+                     *       "title": "最近申购计划",
+                     *       "description": "查看最近的申购计划与当前阶段",
+                     *       "content": "查一下最近的申购计划",
+                     *       "arguments": [],
+                     *       "permission": "purchase:read",
+                     *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *       "enabled": true,
+                     *       "allowed": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentPromptTemplateRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 名称冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__delete: {
+        parameters: {
+            query: {
+                /** @description 当前版本号 */
+                version: number;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 提示词模板名称 */
+                prompt_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 提示词模板不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    update_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__patch: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 提示词模板名称 */
+                prompt_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPromptTemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "purchase_recent_plans",
+                     *       "title": "最近申购计划",
+                     *       "description": "查看最近的申购计划与当前阶段",
+                     *       "content": "查一下最近的申购计划",
+                     *       "arguments": [],
+                     *       "permission": "purchase:read",
+                     *       "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
+                     *       "enabled": true,
+                     *       "allowed": true,
+                     *       "version": 1,
+                     *       "updated_at": "2026-09-13T10:30:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentPromptTemplateRead"];
+                };
+            };
+            /** @description 提示词模板不存在 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足（仅系统管理员可操作） */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    render_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__render_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 提示词模板名称 */
+                prompt_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentPromptRenderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "name": "purchase_recent_plans",
+                     *       "content": "查一下最近的申购计划"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentPromptRenderRead"];
+                };
+            };
+            /** @description 提示词模板不存在或不可用 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {
+                     *         "material_id": 404
+                     *       },
+                     *       "request_id": "967336b6-a5d9-4d99-ab62-3fb99f380371"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_conversations_api_v1_agent_conversations_get: {
         parameters: {
             query?: {
                 page?: number;
                 page_size?: number;
-                /** @description 按内置智能体 id 过滤（如 purchase-assistant） */
-                agent_id?: string | null;
             };
             header?: never;
             path?: never;
@@ -13467,7 +14701,6 @@ export interface operations {
                      *       "items": [
                      *         {
                      *           "id": 1,
-                     *           "agent_id": "purchase-assistant",
                      *           "title": "查一下最近的申购计划",
                      *           "created_at": "2026-09-13T10:25:00+08:00",
                      *           "updated_at": "2026-09-13T10:25:04+08:00"
@@ -13527,11 +14760,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentConversationCreate"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             201: {
@@ -13542,7 +14771,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "agent_id": "purchase-assistant",
                      *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00"
@@ -13659,7 +14887,6 @@ export interface operations {
                     /**
                      * @example {
                      *       "id": 1,
-                     *       "agent_id": "purchase-assistant",
                      *       "title": "查一下最近的申购计划",
                      *       "created_at": "2026-09-13T10:25:00+08:00",
                      *       "updated_at": "2026-09-13T10:25:04+08:00",

@@ -29,11 +29,11 @@ type MessageTraceEntry struct {
 	Error      string `json:"error,omitempty"`
 }
 
-// Conversation 是一张会话与它归属的用户 / 智能体。
-func CreateConversation(s *db.Session, userID int64, agentID string) (*model.AgentConversation, error) {
+// Conversation 是一张会话与它归属的用户；agent_id 写入历史占位值，不再参与区分。
+func CreateConversation(s *db.Session, userID int64) (*model.AgentConversation, error) {
 	now := common.UTCNow()
 	row := &model.AgentConversation{
-		UserID: userID, AgentID: agentID, Title: "",
+		UserID: userID, AgentID: AgentLegacyID, Title: "",
 		CreatedAt: now, UpdatedAt: now,
 	}
 	id, err := s.Insert("INSERT INTO agent_conversation (user_id, agent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
@@ -59,20 +59,13 @@ func GetConversation(s *db.Session, userID, conversationID int64) (*model.AgentC
 }
 
 // ListConversations 分页列出当前用户的会话（最近更新在前）。
-func ListConversations(s *db.Session, userID int64, agentID string, page, pageSize int64) ([]model.AgentConversation, int64, error) {
-	where := " WHERE user_id = ?"
-	args := []any{userID}
-	if strings.TrimSpace(agentID) != "" {
-		where += " AND agent_id = ?"
-		args = append(args, agentID)
-	}
+func ListConversations(s *db.Session, userID int64, page, pageSize int64) ([]model.AgentConversation, int64, error) {
 	var total int64
-	if err := s.Get(&total, "SELECT COUNT(*) FROM agent_conversation"+where, args...); err != nil {
+	if err := s.Get(&total, "SELECT COUNT(*) FROM agent_conversation WHERE user_id = ?", userID); err != nil {
 		return nil, 0, err
 	}
 	var rows []model.AgentConversation
-	queryArgs := append(append([]any{}, args...), pageSize, common.Offset(page, pageSize))
-	if err := s.Select(&rows, "SELECT "+model.ColsAgentConversation+" FROM agent_conversation"+where+" ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?", queryArgs...); err != nil {
+	if err := s.Select(&rows, "SELECT "+model.ColsAgentConversation+" FROM agent_conversation WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?", userID, pageSize, common.Offset(page, pageSize)); err != nil {
 		return nil, 0, err
 	}
 	return rows, total, nil

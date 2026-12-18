@@ -44,34 +44,114 @@ type AgentToolUpdateRead struct {
 	Version int64  `json:"version"`
 }
 
-// ---------------- 内置智能体 ----------------
+// ---------------- 唯一智能体 ----------------
 
-type AgentRead struct {
-	ID                string   `json:"id"`
-	Name              string   `json:"name"`
-	Description       string   `json:"description"`
-	SuggestedPrompts  []string `json:"suggested_prompts"`
-	Permission        string   `json:"permission"`
-	PermissionLabel   string   `json:"permission_label"`
-	Available         bool     `json:"available"`
-	UnavailableReason string   `json:"unavailable_reason"`
-	ToolCount         int      `json:"tool_count"`
+type AgentProfileRead struct {
+	Name              string `json:"name"`
+	Description       string `json:"description"`
+	Available         bool   `json:"available"`
+	UnavailableReason string `json:"unavailable_reason"`
+	ToolCount         int    `json:"tool_count"`
+	LLMConfigured     bool   `json:"llm_configured"`
 }
 
-type AgentListRead struct {
-	Items         []AgentRead `json:"items"`
-	LLMConfigured bool        `json:"llm_configured"`
+// ---------------- 资源与提示词模板 ----------------
+
+type AgentResourceRead struct {
+	Name            string    `json:"name"`
+	Title           string    `json:"title"`
+	Description     string    `json:"description"`
+	Content         string    `json:"content"`
+	MimeType        string    `json:"mime_type"`
+	Permission      string    `json:"permission"`
+	PermissionLabel string    `json:"permission_label"`
+	Enabled         bool      `json:"enabled"`
+	Allowed         bool      `json:"allowed"`
+	Version         int64     `json:"version"`
+	UpdatedAt       AwareTime `json:"updated_at"`
+}
+
+type AgentResourceListRead struct {
+	Items []AgentResourceRead `json:"items"`
+}
+
+type AgentResourceCreate struct {
+	Name        string `json:"name" v:"required,min=1,max=64"`
+	Title       string `json:"title" v:"required,min=1,max=120"`
+	Description string `json:"description" v:"max=1000"`
+	Content     string `json:"content"`
+	MimeType    string `json:"mime_type" v:"max=100"`
+	Permission  string `json:"permission" v:"max=64"`
+	Enabled     *bool  `json:"enabled"`
+}
+
+type AgentResourceUpdate struct {
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	Content     *string `json:"content"`
+	MimeType    *string `json:"mime_type"`
+	Permission  *string `json:"permission"`
+	Enabled     *bool   `json:"enabled"`
+	Version     int64   `json:"version" v:"ge=0"`
+}
+
+type AgentPromptArgument struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Required    bool   `json:"required"`
+}
+
+type AgentPromptTemplateRead struct {
+	Name            string                `json:"name"`
+	Title           string                `json:"title"`
+	Description     string                `json:"description"`
+	Content         string                `json:"content"`
+	Arguments       []AgentPromptArgument `json:"arguments"`
+	Permission      string                `json:"permission"`
+	PermissionLabel string                `json:"permission_label"`
+	Enabled         bool                  `json:"enabled"`
+	Allowed         bool                  `json:"allowed"`
+	Version         int64                 `json:"version"`
+	UpdatedAt       AwareTime             `json:"updated_at"`
+}
+
+type AgentPromptTemplateListRead struct {
+	Items []AgentPromptTemplateRead `json:"items"`
+}
+
+type AgentPromptTemplateCreate struct {
+	Name        string                `json:"name" v:"required,min=1,max=64"`
+	Title       string                `json:"title" v:"required,min=1,max=120"`
+	Description string                `json:"description"`
+	Content     string                `json:"content" v:"required"`
+	Arguments   []AgentPromptArgument `json:"arguments"`
+	Permission  string                `json:"permission" v:"max=64"`
+	Enabled     *bool                 `json:"enabled"`
+}
+
+type AgentPromptTemplateUpdate struct {
+	Title       *string                `json:"title"`
+	Description *string                `json:"description"`
+	Content     *string                `json:"content"`
+	Arguments   *[]AgentPromptArgument `json:"arguments"`
+	Permission  *string                `json:"permission"`
+	Enabled     *bool                  `json:"enabled"`
+	Version     int64                  `json:"version" v:"ge=0"`
+}
+
+type AgentPromptRenderRequest struct {
+	Arguments map[string]string `json:"arguments"`
+}
+
+type AgentPromptRenderRead struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
 }
 
 // ---------------- 会话与消息 ----------------
 
-type AgentConversationCreate struct {
-	AgentID string `json:"agent_id" v:"required,min=1,max=64"`
-}
-
 type AgentConversationRead struct {
 	ID        int64     `json:"id"`
-	AgentID   string    `json:"agent_id"`
 	Title     string    `json:"title"`
 	CreatedAt AwareTime `json:"created_at"`
 	UpdatedAt AwareTime `json:"updated_at"`

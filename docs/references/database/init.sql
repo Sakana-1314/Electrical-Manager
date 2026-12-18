@@ -1005,7 +1005,53 @@ CREATE TABLE IF NOT EXISTS repair_completion_image (
 CREATE INDEX IF NOT EXISTS ix_repair_report_image_file_id ON repair_report_image (file_id);
 CREATE INDEX IF NOT EXISTS ix_repair_completion_image_file_id ON repair_completion_image (file_id);
 
+-- 智能体资源（全局表，按权限键控制可见性；名称用于稳定的 MCP 资源 URI，创建后不可修改）。
+CREATE TABLE IF NOT EXISTS agent_resource (
+  id BIGSERIAL NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  mime_type VARCHAR(100) NOT NULL DEFAULT 'text/markdown',
+  permission VARCHAR(64) NOT NULL DEFAULT '',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_resource PRIMARY KEY (id),
+  CONSTRAINT uq_agent_resource_name UNIQUE (name)
+);
+
+-- 智能体提示词模板（全局表；参数定义存 JSON 数组，正文使用 {{参数名}} 占位符）。
+CREATE TABLE IF NOT EXISTS agent_prompt_template (
+  id BIGSERIAL NOT NULL,
+  name VARCHAR(64) NOT NULL,
+  title VARCHAR(120) NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  arguments JSON NOT NULL DEFAULT '[]',
+  permission VARCHAR(64) NOT NULL DEFAULT '',
+  enabled BOOLEAN NOT NULL DEFAULT TRUE,
+  version INTEGER NOT NULL DEFAULT 1,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_prompt_template PRIMARY KEY (id),
+  CONSTRAINT uq_agent_prompt_template_name UNIQUE (name)
+);
+
+-- 三条默认提问模板沿用原内置智能体的建议提问；已有库升级时可按同一语句手工补充。
+INSERT INTO agent_prompt_template (name, title, description, content, arguments, permission)
+VALUES
+  ('purchase_recent_plans', '最近申购计划', '查看最近的申购计划与当前阶段',
+   '查一下最近的申购计划', '[]', 'purchase:read'),
+  ('purchase_uncoded_materials', '待编码物资', '查看尚未维护物料编码的物资',
+   '有哪些还没有物料编码的物资？', '[]', 'purchase:read'),
+  ('purchase_recent_records', '采购进度', '查看最近申购记录及采购进度',
+   '查看最近的申购记录采购进度', '[]', 'purchase:read')
+ON CONFLICT (name) DO NOTHING;
+
 -- 内置智能体会话与消息（全局表，按用户隔离；不做项目域过滤，工具调用使用当前请求的项目上下文）。
+-- agent_id 仅为历史会话与回滚保留，当前只有一份代码内置智能体，不再按该列区分或筛选。
 CREATE TABLE IF NOT EXISTS agent_conversation (
   id BIGSERIAL NOT NULL,
   user_id BIGINT NOT NULL,
