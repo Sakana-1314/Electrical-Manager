@@ -14,9 +14,8 @@ func PurchaseOptionsScope(projectID int64) string {
 
 // BumpPurchaseOptions 在业务事务提交后递增申购筛选项缓存版本。
 func BumpPurchaseOptions(s *db.Session) {
-	pid := s.ProjectIDOrZero()
-	if pid <= 0 {
-		return
+	cache.BumpAfterCommit(s, PurchaseOptionsScope(0))
+	if pid := s.ProjectIDOrZero(); pid > 0 {
+		cache.BumpAfterCommit(s, PurchaseOptionsScope(pid))
 	}
-	cache.BumpAfterCommit(s, PurchaseOptionsScope(pid))
 }

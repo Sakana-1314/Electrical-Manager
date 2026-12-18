@@ -1,6 +1,5 @@
 <app-navbar title="{{i18n.materialCodesTitle}}" />
 <view class="page-shell list-page">
-  <project-switcher />
   <view wx:if="{{lastImportAtLabel}}" class="import-time">{{i18n.importTimeLabel}}：{{lastImportAtLabel}}</view>
   <view class="list-tools">
     <filter-panel

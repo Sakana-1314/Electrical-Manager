@@ -128,6 +128,7 @@ func DecodeBatchMovePurchasePlans(p *web.Params, raw []byte) BatchMovePurchasePl
 // PurchaseRecordRead 对应 PurchaseRecordRead（created_at / updated_at 为普通 datetime 承载 aware UTC）。
 type PurchaseRecordRead struct {
 	LineID              int64            `json:"line_id"`
+	ProjectID           int64            `json:"project_id"`
 	PurchaseRequestID   int64            `json:"purchase_request_id"`
 	PlanDate            jtype.Date       `json:"plan_date"`
 	PurchaseOrderNo     *string          `json:"purchase_order_no"`

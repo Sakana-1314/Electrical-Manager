@@ -2,8 +2,8 @@
 import { computed, reactive, ref, watch } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import type { FileObject, PurchaseRecord, PurchaseRecordWrite } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import type { FileObject, PurchaseRecordWrite } from '@/api/generated'
+import { procurementApi, type PurchaseRecordRow } from '@/api/procurement'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
@@ -18,7 +18,7 @@ import PinyinSelect from '@/components/PinyinSelect.vue'
 
 const props = defineProps<{
   show: boolean
-  record: PurchaseRecord | null
+  record: PurchaseRecordRow | null
 }>()
 const emit = defineEmits<{
   'update:show': [value: boolean]
@@ -41,7 +41,7 @@ const canWrite = computed(() => auth.can('purchase:write'))
 type RecordDetailTab = 'material' | 'info' | 'progress' | 'notes'
 const activeTab = ref<RecordDetailTab>('material')
 
-const editing = ref<PurchaseRecord | null>(null)
+const editing = ref<PurchaseRecordRow | null>(null)
 const editSaving = ref(false)
 const submitKey = useSubmitKey()
 const editPlanDate = ref<number | null>(null)
@@ -108,7 +108,7 @@ const showModel = computed({
   set: (value: boolean) => emit('update:show', value),
 })
 
-function syncEditForm(value: PurchaseRecord) {
+function syncEditForm(value: PurchaseRecordRow) {
   Object.assign(editForm, {
     plan_date: value.plan_date,
     material_code: value.material_code || '',
@@ -176,7 +176,7 @@ function isEditDirty(): boolean {
   return formDirty.value
 }
 
-function openRecord(value: PurchaseRecord) {
+function openRecord(value: PurchaseRecordRow) {
   editing.value = value
   syncEditForm(value)
   // 每次打开都回到第一个 tab：上次停在「备注与附件」不该让这次也先看到它
@@ -242,7 +242,11 @@ async function restoreToPlan() {
   if (!target) return
   restoring.value = true
   try {
-    const plan = await procurementApi.restoreRecordToPlan(target.line_id, target.version)
+    const plan = await procurementApi.restoreRecordToPlan(
+      target.line_id,
+      target.version,
+      target.project_id,
+    )
     message.success('已转为申购计划')
     emit('restored', plan.id)
   } catch (error) {
@@ -291,22 +295,25 @@ async function submitReapply() {
   }
   reapplySaving.value = true
   try {
-    const created = await procurementApi.createMaterial({
-      plan_date: toShanghaiDate(reapplyPlanDate.value),
-      material_code: reapplyForm.material_code.trim() || undefined,
-      category: reapplyForm.category || undefined,
-      name: reapplyForm.name.trim(),
-      model_spec: reapplyForm.model_spec.trim(),
-      unit_name: reapplyForm.unit_name.trim(),
-      planned_qty: reapplyForm.planned_qty,
-      actual_demand_person: reapplyForm.actual_demand_person.trim(),
-      purchase_responsible: reapplyForm.purchase_responsible.trim(),
-      demand_department: reapplyForm.demand_department.trim(),
-      usage: reapplyForm.usage.trim(),
-      subitem_no: reapplyForm.subitem_no.trim() || undefined,
-      remark: reapplyForm.plan_remark.trim() || undefined,
-      image_ids: target.images.map((image) => image.id),
-    })
+    const created = await procurementApi.createMaterial(
+      {
+        plan_date: toShanghaiDate(reapplyPlanDate.value),
+        material_code: reapplyForm.material_code.trim() || undefined,
+        category: reapplyForm.category || undefined,
+        name: reapplyForm.name.trim(),
+        model_spec: reapplyForm.model_spec.trim(),
+        unit_name: reapplyForm.unit_name.trim(),
+        planned_qty: reapplyForm.planned_qty,
+        actual_demand_person: reapplyForm.actual_demand_person.trim(),
+        purchase_responsible: reapplyForm.purchase_responsible.trim(),
+        demand_department: reapplyForm.demand_department.trim(),
+        usage: reapplyForm.usage.trim(),
+        subitem_no: reapplyForm.subitem_no.trim() || undefined,
+        remark: reapplyForm.plan_remark.trim() || undefined,
+        image_ids: target.images.map((image) => image.id),
+      },
+      target.project_id,
+    )
     message.success('已创建新的申购计划')
     showReapply.value = false
     emit('reapplyCreated', created.id)
@@ -389,6 +396,7 @@ async function saveEditRecord() {
         salesperson: editForm.salesperson?.trim() || undefined,
         image_ids: editImages.value.map((image) => image.id),
       },
+      editing.value.project_id,
       submitConfig(submitKey.current()),
     )
     submitKey.reset()

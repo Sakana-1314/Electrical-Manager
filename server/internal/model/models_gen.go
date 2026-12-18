@@ -250,7 +250,7 @@ type LiteInventory struct {
 const TableLiteInventory = "lite_inventory"
 const ColsLiteInventory = `"id", "name", "model_spec", "unit_name", "quantity", "remark", "created_at"`
 
-// MaterialCodeLibrary ↔ 表 `material_code_library`（项目域）。
+// MaterialCodeLibrary ↔ 表 `material_code_library`。
 type MaterialCodeLibrary struct {
 	ID           int64     `db:"id" json:"id"`
 	MaterialCode string    `db:"material_code" json:"material_code"`
@@ -258,23 +258,21 @@ type MaterialCodeLibrary struct {
 	ModelSpec    *string   `db:"model_spec" json:"model_spec"`
 	UnitName     string    `db:"unit_name" json:"unit_name"`
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
-	ProjectID    int64     `db:"project_id" json:"project_id"`
 }
 
 const TableMaterialCodeLibrary = "material_code_library"
-const ColsMaterialCodeLibrary = `"id", "material_code", "name", "model_spec", "unit_name", "created_at", "project_id"`
+const ColsMaterialCodeLibrary = `"id", "material_code", "name", "model_spec", "unit_name", "created_at"`
 
-// MaterialPrice ↔ 表 `material_price`（项目域）。
+// MaterialPrice ↔ 表 `material_price`。
 type MaterialPrice struct {
 	ID           int64         `db:"id" json:"id"`
 	MaterialCode string        `db:"material_code" json:"material_code"`
 	UnitPrice    jtype.Decimal `db:"unit_price" json:"unit_price"`
 	CreatedAt    time.Time     `db:"created_at" json:"created_at"`
-	ProjectID    int64         `db:"project_id" json:"project_id"`
 }
 
 const TableMaterialPrice = "material_price"
-const ColsMaterialPrice = `"id", "material_code", "unit_price", "created_at", "project_id"`
+const ColsMaterialPrice = `"id", "material_code", "unit_price", "created_at"`
 
 // Memo ↔ 表 `memo`。
 type Memo struct {
@@ -359,7 +357,7 @@ type PurchaseMaterialImage struct {
 const TablePurchaseMaterialImage = "purchase_material_image"
 const ColsPurchaseMaterialImage = `"material_id", "file_id", "sort_order", "project_id"`
 
-// PurchasePlanTemplate ↔ 表 `purchase_plan_template`（项目域）。
+// PurchasePlanTemplate ↔ 表 `purchase_plan_template`。
 type PurchasePlanTemplate struct {
 	ID                  int64         `db:"id" json:"id"`
 	MaterialCode        *string       `db:"material_code" json:"material_code"`
@@ -375,25 +373,23 @@ type PurchasePlanTemplate struct {
 	Usage               string        `db:"usage" json:"usage"`
 	SubitemNo           *string       `db:"subitem_no" json:"subitem_no"`
 	Remark              *string       `db:"remark" json:"remark"`
-	ProjectID           int64         `db:"project_id" json:"project_id"`
 	CreatedAt           time.Time     `db:"created_at" json:"created_at"`
 	UpdatedAt           time.Time     `db:"updated_at" json:"updated_at"`
 	Version             int64         `db:"version" json:"version"`
 }
 
 const TablePurchasePlanTemplate = "purchase_plan_template"
-const ColsPurchasePlanTemplate = `"id", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchasePlanTemplate = `"id", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "created_at", "updated_at", "version"`
 
-// PurchasePlanTemplateImage ↔ 表 `purchase_plan_template_image`（项目域）。
+// PurchasePlanTemplateImage ↔ 表 `purchase_plan_template_image`。
 type PurchasePlanTemplateImage struct {
 	PlanID    int64  `db:"plan_id" json:"plan_id"`
 	FileID    string `db:"file_id" json:"file_id"`
 	SortOrder int64  `db:"sort_order" json:"sort_order"`
-	ProjectID int64  `db:"project_id" json:"project_id"`
 }
 
 const TablePurchasePlanTemplateImage = "purchase_plan_template_image"
-const ColsPurchasePlanTemplateImage = `"plan_id", "file_id", "sort_order", "project_id"`
+const ColsPurchasePlanTemplateImage = `"plan_id", "file_id", "sort_order"`
 
 // PurchaseRequest ↔ 表 `purchase_request`（项目域）。
 type PurchaseRequest struct {
@@ -762,12 +758,8 @@ const ColsRepairCompletionImage = `"repair_id", "file_id", "sort_order"`
 var ProjectScopedTables = []string{
 	"excel_export_job",
 	"excel_import_job",
-	"material_code_library",
-	"material_price",
 	"purchase_material",
 	"purchase_material_image",
-	"purchase_plan_template",
-	"purchase_plan_template_image",
 	"purchase_request",
 	"purchase_request_line",
 	"purchase_request_line_image",

@@ -8,7 +8,6 @@
     "t-empty": "tdesign-miniprogram/empty/empty",
     "t-icon": "tdesign-miniprogram/icon/icon",
     "t-loading": "tdesign-miniprogram/loading/loading",
-    "t-toast": "tdesign-miniprogram/toast/toast",
-    "project-switcher": "/components/project-switcher/project-switcher"
+    "t-toast": "tdesign-miniprogram/toast/toast"
   }
 }

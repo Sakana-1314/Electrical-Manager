@@ -5,11 +5,11 @@ import { useRouter } from 'vue-router'
 import type {
   FileObject,
   MaterialCodeLibrary,
-  PurchaseMaterial,
   PurchaseMaterialWrite,
   PurchaseRecord,
 } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import { procurementApi, type PurchaseMaterialRow } from '@/api/procurement'
+import { useProjectStore } from '@/stores/project'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
@@ -39,9 +39,11 @@ import PinyinSelect from '@/components/PinyinSelect.vue'
 const props = defineProps<{
   show: boolean
   /** 要查看/编辑的计划；传 `null` 表示新建。 */
-  plan: PurchaseMaterial | null
+  plan: PurchaseMaterialRow | null
   /** 列表筛选选项里出现的额外类别（与内置类别合并后作为下拉选项）。 */
   categories?: string[]
+  /** 当前列表筛选的项目：新建计划时作为项目下拉的默认值（全部项目时不传）。 */
+  defaultProjectId?: number | null
 }>()
 const emit = defineEmits<{
   'update:show': [value: boolean]
@@ -54,9 +56,16 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const auth = useAuthStore()
+const projectStore = useProjectStore()
 const message = useMessage()
 const dialog = useDialog()
 const canWrite = computed(() => auth.can('purchase:write'))
+const projectOptions = computed(() =>
+  projectStore.enabledProjects.map((item) => ({
+    label: item.name?.trim() || '未命名项目',
+    value: item.id,
+  })),
+)
 const categoryOptions = computed(() => {
   const values = new Set([
     ...purchaseCategoryOptions.map((option) => option.value),
@@ -70,7 +79,8 @@ const showModel = computed({
   set: (value: boolean) => emit('update:show', value),
 })
 
-const editing = ref<PurchaseMaterial | null>(null)
+const editing = ref<PurchaseMaterialRow | null>(null)
+const createProjectId = ref<number | null>(null)
 const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
 const submitKey = useSubmitKey()
@@ -164,6 +174,7 @@ const {
     ...form,
     plan_date: createPlanDate.value,
     image_ids: images.value.map((image) => image.id),
+    project_id: createProjectId.value,
   }),
   { ignore: ['version'] },
 )
@@ -171,8 +182,9 @@ function isEditDirty(): boolean {
   return formDirty.value
 }
 
-function syncEditForm(row: PurchaseMaterial) {
+function syncEditForm(row: PurchaseMaterialRow) {
   editing.value = row
+  createProjectId.value = null
   Object.assign(form, {
     status: row.status,
     material_code: row.material_code || '',
@@ -199,8 +211,19 @@ function syncEditForm(row: PurchaseMaterial) {
   submitKey.reset()
 }
 
+/** 新建计划默认项目：列表筛选了具体项目就用它，否则用默认项目（无默认标记时取第一个启用项目）。 */
+function resolveDefaultCreateProjectId(): number | null {
+  const enabled = projectStore.enabledProjects
+  const filterId = props.defaultProjectId ?? null
+  if (filterId !== null && (enabled.length === 0 || enabled.some((item) => item.id === filterId)))
+    return filterId
+  const preferred = enabled.find((item) => item.is_default) ?? enabled[0]
+  return preferred?.id ?? projectStore.currentProjectId ?? null
+}
+
 function resetCreateForm() {
   editing.value = null
+  createProjectId.value = resolveDefaultCreateProjectId()
   Object.assign(form, {
     status: defaultPurchasePlanStatus,
     material_code: '',
@@ -282,6 +305,12 @@ function firstIncompleteDetailTab(): { tab: PlanDetailTab; message: string } | n
 }
 
 async function save() {
+  const projectId = createProjectId.value
+  if (!editing.value && projectId === null) {
+    detailTab.value = 'info'
+    message.error('请选择项目')
+    return
+  }
   const planDate = createPlanDate.value
   if (!planDate) {
     detailTab.value = 'info'
@@ -311,10 +340,15 @@ async function save() {
     const created = !editing.value
     const config = submitConfig(submitKey.current())
     if (editing.value) {
-      await procurementApi.updateMaterial(editing.value.id, payload, config)
+      await procurementApi.updateMaterial(
+        editing.value.id,
+        payload,
+        editing.value.project_id,
+        config,
+      )
       message.success('申购计划已保存')
     } else {
-      await procurementApi.createMaterial(payload, config)
+      await procurementApi.createMaterial(payload, projectId, config)
       rememberPurchaseResponsible(form.purchase_responsible || '')
       message.success('申购计划已创建')
     }
@@ -345,7 +379,7 @@ async function deletePlan() {
   if (!target) return
   deleting.value = true
   try {
-    await procurementApi.deleteMaterial(target.id, target.version)
+    await procurementApi.deleteMaterial(target.id, target.version, target.project_id)
     message.success('申购计划已删除')
     closeDetail()
     emit('deleted')
@@ -419,24 +453,28 @@ async function moveToRecord() {
   }
   moving.value = true
   try {
-    const record = await procurementApi.movePlanToRecord(target.id, {
-      purchase_order_no: moveForm.purchase_order_no.trim() || null,
-      trace_no: moveForm.trace_no.trim() || null,
-      contract_no: moveForm.contract_no.trim() || null,
-      vessel_no: moveForm.vessel_no.trim() || null,
-      consolidation_date: moveForm.consolidation_date
-        ? toShanghaiDate(moveForm.consolidation_date)
-        : undefined,
-      consolidation_port: moveForm.consolidation_port.trim() || null,
-      sailing_date: moveForm.sailing_date ? toShanghaiDate(moveForm.sailing_date) : undefined,
-      contract_sign_date: moveForm.contract_sign_date
-        ? toShanghaiDate(moveForm.contract_sign_date)
-        : undefined,
-      purchase_date: toShanghaiDate(moveForm.purchase_date),
-      salesperson: moveForm.salesperson.trim() || undefined,
-      status: moveForm.status.trim(),
-      record_remark: moveForm.record_remark.trim() || undefined,
-    })
+    const record = await procurementApi.movePlanToRecord(
+      target.id,
+      {
+        purchase_order_no: moveForm.purchase_order_no.trim() || null,
+        trace_no: moveForm.trace_no.trim() || null,
+        contract_no: moveForm.contract_no.trim() || null,
+        vessel_no: moveForm.vessel_no.trim() || null,
+        consolidation_date: moveForm.consolidation_date
+          ? toShanghaiDate(moveForm.consolidation_date)
+          : undefined,
+        consolidation_port: moveForm.consolidation_port.trim() || null,
+        sailing_date: moveForm.sailing_date ? toShanghaiDate(moveForm.sailing_date) : undefined,
+        contract_sign_date: moveForm.contract_sign_date
+          ? toShanghaiDate(moveForm.contract_sign_date)
+          : undefined,
+        purchase_date: toShanghaiDate(moveForm.purchase_date),
+        salesperson: moveForm.salesperson.trim() || undefined,
+        status: moveForm.status.trim(),
+        record_remark: moveForm.record_remark.trim() || undefined,
+      },
+      target.project_id,
+    )
     message.success('已转入申购记录')
     showMove.value = false
     closeDetail()
@@ -573,6 +611,13 @@ function openHistoryRecord(record: PurchaseRecord) {
           :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'info' }"
         >
           <div class="form-grid">
+            <n-form-item v-if="!editing" label="项目" required>
+              <n-select
+                v-model:value="createProjectId"
+                :options="projectOptions"
+                placeholder="选择项目"
+              />
+            </n-form-item>
             <n-form-item label="需求日期" required>
               <n-date-picker v-model:value="createPlanDate" type="date" class="full-width" />
             </n-form-item>

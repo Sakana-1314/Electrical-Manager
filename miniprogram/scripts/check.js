@@ -269,8 +269,8 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   }
 }
 
-// 项目切换只在申购管理模块内部提供：个人信息页与智能体页不再出现项目选择器，
-// 申购计划 / 申购记录 / 物料编码库列表页复用 project-switcher 组件，切换后重启回当前申购页面。
+// 项目作为列表筛选条件：申购计划 / 申购记录在筛选面板里选项目（默认全部项目），
+// 物料编码库是全局数据不带项目筛选；独立的 project-switcher 组件已移除。
 {
   const profileScript = read('pages/profile/profile.js');
   const profileMarkup = read('pages/profile/profile.wxml');
@@ -282,41 +282,44 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   ) {
     throw new Error('The profile page must keep user info and must not host project switching.');
   }
-  const switcherScript = read('components/project-switcher/project-switcher.js');
-  for (const snippet of [
-    'ensureProject',
-    'getEnabledProjects',
-    'getCurrentProject',
-    'switchProject',
-    'getCurrentPageUrl',
-    'label: project.label',
-    'value: project.id',
-  ]) {
-    if (!switcherScript.includes(snippet)) {
-      throw new Error(`components/project-switcher must wire project switching: ${snippet}`);
-    }
-  }
-  const switcherMarkup = read('components/project-switcher/project-switcher.wxml');
-  for (const snippet of ['i18n.currentProject', 'openPicker', 'onConfirm', 'options="{{options}}"']) {
-    if (!switcherMarkup.includes(snippet)) {
-      throw new Error(`components/project-switcher must render the picker: ${snippet}`);
-    }
-  }
-  const switcherConfig = JSON.parse(read('components/project-switcher/project-switcher.json'));
-  const switcherComponents = Object.values(switcherConfig.usingComponents || {});
-  for (const component of ['tdesign-miniprogram/picker/picker', 'tdesign-miniprogram/picker-item/picker-item']) {
-    if (!switcherComponents.includes(component)) {
-      throw new Error(`components/project-switcher must register ${component}.`);
-    }
+  if (fs.existsSync(path.join(root, 'components/project-switcher'))) {
+    throw new Error('components/project-switcher must be removed: project is a list filter.');
   }
   for (const page of [
     'packages/procurement/pages/purchase-plans/purchase-plans',
     'packages/procurement/pages/purchase-records/purchase-records',
     'packages/procurement/pages/material-codes/material-codes',
   ]) {
-    if (!read(`${page}.wxml`).includes('<project-switcher')) {
-      throw new Error(`${page}.wxml must render the procurement project switcher.`);
+    const markup = read(`${page}.wxml`);
+    const config = JSON.parse(read(`${page}.json`));
+    if (
+      markup.includes('<project-switcher') ||
+      JSON.stringify(config.usingComponents || {}).includes('project-switcher')
+    ) {
+      throw new Error(`${page} must not host the removed project switcher.`);
     }
+  }
+  for (const page of [
+    'packages/procurement/pages/purchase-plans/purchase-plans',
+    'packages/procurement/pages/purchase-records/purchase-records',
+  ]) {
+    const script = read(`${page}.js`);
+    for (const snippet of [
+      "require('../../../../utils/project')",
+      'ensureProject',
+      'getEnabledProjects',
+      "key: 'project'",
+      "param: 'project_id'",
+      'defaultValue: PROJECT_FILTER_ALL',
+    ]) {
+      if (!script.includes(snippet)) {
+        throw new Error(`${page}.js must add the project list filter: ${snippet}`);
+      }
+    }
+  }
+  const materialCodesScript = read('packages/procurement/pages/material-codes/material-codes.js');
+  if (materialCodesScript.includes('project_id') || materialCodesScript.includes('filterProject')) {
+    throw new Error('material-codes must stay global without a project filter.');
   }
   for (const file of [
     'pages/profile/profile.wxml',
@@ -898,8 +901,9 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
 {
   const requestScript = read('utils/request.js');
   for (const snippet of [
-    'withProjectQuery(options.url)',
+    'withProjectQuery(options.url, options.data)',
     'withProjectQuery(url)',
+    'hasExplicitProjectId',
     'project_id=',
     'recoverCurrentProject',
     '_projectRetried',

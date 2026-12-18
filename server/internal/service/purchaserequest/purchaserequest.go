@@ -54,7 +54,7 @@ func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 		updated = line.UpdatedAt
 	}
 	return schema.PurchaseRecordRead{
-		LineID: line.ID, PurchaseRequestID: req.ID,
+		LineID: line.ID, ProjectID: req.ProjectID, PurchaseRequestID: req.ID,
 		PlanDate: line.PlanDateSnapshot, PurchaseOrderNo: req.PurchaseOrderNo,
 		TraceNo: line.TraceNo, ContractNo: req.ContractNo, VesselNo: line.VesselNo,
 		ConsolidationDate: req.ConsolidationDate, ConsolidationPort: req.ConsolidationPort, SailingDate: req.SailingDate,

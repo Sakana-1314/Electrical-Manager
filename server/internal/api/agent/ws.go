@@ -454,13 +454,23 @@ func (s *wsSession) cancelTurn(turnID string) {
 	s.mu.Unlock()
 }
 
+func (s *wsSession) clearActive(turnID string) {
+	s.mu.Lock()
+	if s.active != nil && (turnID == "" || s.active.id == turnID) {
+		s.active = nil
+	}
+	s.mu.Unlock()
+}
+
 func (s *wsSession) runTurn(ctx context.Context, turnID string, conversationID int64, content string) {
 	leaseCtx, release, err := agent.AcquireConversationLease(ctx, conversationID)
 	if err != nil {
 		s.sendRejected(turnID, err)
 		return
 	}
-	defer release()
+	var releaseOnce sync.Once
+	releaseTurn := func() { releaseOnce.Do(release) }
+	defer releaseTurn()
 	prepared, err := agent.PrepareTurn(leaseCtx, s.caller, conversationID, turnID, content)
 	if err != nil {
 		s.sendRejected(turnID, err)
@@ -471,6 +481,11 @@ func (s *wsSession) runTurn(ctx context.Context, turnID string, conversationID i
 	}
 	doneSent := false
 	_ = agent.RunTurn(leaseCtx, prepared, func(event string, data any) error {
+		if event == "done" {
+			// 先释放在途标记与会话租约，再发出 done，避免客户端收到 done 后立即重放/发下一轮撞上 RESOURCE_BUSY。
+			s.clearActive(turnID)
+			releaseTurn()
+		}
 		err := s.write(wsOutbound{
 			Type: "turn.event", TurnID: turnID, ConversationID: conversationID, Event: event, Data: data,
 		})

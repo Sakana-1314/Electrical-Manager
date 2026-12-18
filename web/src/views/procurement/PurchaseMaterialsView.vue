@@ -5,14 +5,14 @@ import { useMessage, type DataTableBaseColumn, type DataTableColumns } from 'nai
 import { useRoute, useRouter } from 'vue-router'
 import type {
   PurchaseFilterOptions,
-  PurchaseMaterial,
   PurchaseMaterialBatchUpdate,
   PurchasePlanResultExportRequest,
   PurchasePlanStatus,
 } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import { procurementApi, type PurchaseMaterialRow as PurchaseMaterial } from '@/api/procurement'
 import { AppError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
+import { useProjectStore } from '@/stores/project'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
@@ -46,6 +46,7 @@ import PinyinSelect from '@/components/PinyinSelect.vue'
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
+const projectStore = useProjectStore()
 const message = useMessage()
 const rowClickGuard = createTableRowClickGuard()
 const filterExpanded = ref(false)
@@ -60,7 +61,20 @@ const statusFilterOptions = computed(() =>
     (option) => canViewArchivedPlans.value || option.value !== '已归档',
   ),
 )
+const projectOptions = computed(() => [
+  { label: '全部项目', value: 'all' as const },
+  ...projectStore.enabledProjects.map((item) => ({
+    label: item.name?.trim() || '未命名项目',
+    value: item.id,
+  })),
+])
+function parseProjectFilter(value: Parameters<typeof routeQueryString>[0]): number | 'all' {
+  const raw = routeQueryString(value)
+  const id = Number(raw)
+  return Number.isInteger(id) && id > 0 ? id : 'all'
+}
 type PurchaseFilters = {
+  project_id: number | 'all'
   name: string
   model_spec: string
   actual_demand_person: string | null
@@ -104,6 +118,7 @@ const {
     procurementApi.materials({
       page: pager.page,
       page_size: pager.page_size,
+      project_id: f.project_id,
       name: f.name.trim() || undefined,
       model_spec: f.model_spec.trim() || undefined,
       actual_demand_person:
@@ -120,6 +135,7 @@ const {
       sort_order: f.sort_order || undefined,
     }),
   initialFilters: () => ({
+    project_id: 'all',
     name: '',
     model_spec: '',
     actual_demand_person: null,
@@ -143,6 +159,7 @@ const {
       const sortBy = routeQueryString(route.query.sort_by)
       const sortOrder = routeQueryString(route.query.sort_order)
       return {
+        project_id: parseProjectFilter(route.query.project_id),
         name: routeQueryString(route.query.name),
         model_spec: routeQueryString(route.query.model_spec),
         actual_demand_person: routeQueryString(route.query.actual_demand_person) || null,
@@ -160,6 +177,7 @@ const {
       }
     },
     toQuery: (f) => ({
+      project_id: f.project_id === 'all' ? undefined : f.project_id,
       name: f.name,
       model_spec: f.model_spec,
       actual_demand_person: f.actual_demand_person || undefined,
@@ -226,6 +244,7 @@ const categoryOptions = computed(() => {
 const activeFilterCount = computed(
   () =>
     [
+      filters.project_id === 'all' ? '' : String(filters.project_id),
       filters.name.trim(),
       filters.model_spec.trim(),
       filters.actual_demand_person,
@@ -275,6 +294,12 @@ const selectedPlans = computed(() => {
   const selected = new Set(checkedRowKeys.value.map(Number))
   return items.value.filter((item) => selected.has(item.id))
 })
+/** 批量操作要求选中行同属一个项目；返回项目 id，混合项目返回 'mixed'。 */
+function selectedPlanProjectId(): number | null | 'mixed' {
+  const ids = new Set(selectedPlans.value.map((item) => item.project_id ?? null))
+  if (ids.size > 1) return 'mixed'
+  return [...ids][0] ?? null
+}
 /** 批量修改里勾选了几个字段（按钮上的数字）。 */
 const batchChangedCount = computed(
   () =>
@@ -561,11 +586,15 @@ async function toggleTableFullscreen() {
 /** 筛选下拉选项只是辅助数据：失败时保留上一次的选项，不能让「保存成功」后再弹一条「保存失败」 */
 async function loadFilterOptions() {
   try {
-    filterOptions.value = await procurementApi.materialFilterOptions()
+    filterOptions.value = await procurementApi.materialFilterOptions(filters.project_id)
   } catch {
     // 静默：选项沿用上一次结果
   }
 }
+watch(
+  () => filters.project_id,
+  () => void loadFilterOptions(),
+)
 async function exportResults() {
   // 导出仍按「计划数量」「计量单位」两列走：列表里合成了一列「数量」，
   // 但导出沿用后端模板的列键与顺序，不能因为显示合并而少给下游一列。
@@ -655,8 +684,14 @@ function openDetail(row: PurchaseMaterial) {
 /** 按 id 打开详情弹窗（详情页来的深链、补库成功跳转等都用它）。 */
 async function openDetailById(id: number) {
   detailId.value = id
+  const knownProjectId =
+    items.value.find((item) => item.id === id)?.project_id ??
+    (filters.project_id === 'all' ? null : filters.project_id)
   try {
-    detailPlan.value = await procurementApi.material(id)
+    detailPlan.value =
+      knownProjectId !== null
+        ? await procurementApi.material(id, knownProjectId)
+        : await procurementApi.material(id)
     showDetail.value = true
   } catch (error) {
     message.error(error instanceof Error ? error.message : '申购计划加载失败')
@@ -714,6 +749,10 @@ function openBatchMove() {
     message.warning('请先选择至少一条已有编码的申购计划')
     return
   }
+  if (selectedPlanProjectId() === 'mixed') {
+    message.warning('请选择同一项目的申购计划后再批量转入')
+    return
+  }
   if (selectedPlans.value.some((item) => !item.material_code)) {
     message.warning('选中的申购计划包含未编码物资，请先补充物料编码')
     return
@@ -737,6 +776,10 @@ function openBatchMove() {
 function openBatchEdit() {
   if (!selectedPlans.value.length) {
     message.warning('请先选择至少一条申购计划')
+    return
+  }
+  if (selectedPlanProjectId() === 'mixed') {
+    message.warning('请选择同一项目的申购计划后再批量修改')
     return
   }
   Object.assign(batchEditForm, {
@@ -816,9 +859,14 @@ async function batchUpdate() {
     message.warning('请至少勾选一个需要修改的字段')
     return
   }
+  const projectId = selectedPlanProjectId()
+  if (projectId === 'mixed') {
+    message.warning('请选择同一项目的申购计划后再批量修改')
+    return
+  }
   batchUpdating.value = true
   try {
-    await procurementApi.batchUpdateMaterials(payload)
+    await procurementApi.batchUpdateMaterials(payload, projectId)
     message.success(`已批量修改 ${selectedPlans.value.length} 条申购计划`)
     showBatchEdit.value = false
     await Promise.all([load(), loadFilterOptions()])
@@ -831,6 +879,11 @@ async function batchUpdate() {
 async function batchMove() {
   if (!batchForm.purchase_date) {
     message.error('请选择申购日期')
+    return
+  }
+  const projectId = selectedPlanProjectId()
+  if (projectId === 'mixed') {
+    message.warning('请选择同一项目的申购计划后再批量转入')
     return
   }
   batchMoving.value = true
@@ -855,6 +908,7 @@ async function batchMove() {
         status: batchForm.status.trim(),
         record_remark: batchForm.record_remark.trim() || undefined,
       },
+      projectId,
     )
     message.success(`已将 ${selectedPlans.value.length} 条计划转为申购记录`)
     checkedRowKeys.value = []
@@ -960,6 +1014,10 @@ onBeforeUnmount(() => {
     <n-card class="filter-card" :bordered="false">
       <div class="filter-panel">
         <div class="filter-grid" :class="{ 'is-collapsed': !filterExpanded }">
+          <label class="filter-field">
+            <span>项目</span>
+            <n-select v-model:value="filters.project_id" :options="projectOptions" />
+          </label>
           <label class="filter-field">
             <span>物资名称</span>
             <n-input
@@ -1316,6 +1374,7 @@ onBeforeUnmount(() => {
       :show="showDetail"
       :plan="detailPlan"
       :categories="filterOptions.categories"
+      :default-project-id="filters.project_id === 'all' ? null : filters.project_id"
       @update:show="handleDetailShow"
       @saved="handlePlanSaved"
       @deleted="handlePlanDeleted"

@@ -6,6 +6,11 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
+function parseProjectId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : 0;
+}
+
 Page({
   data: {
     plan: null,
@@ -14,15 +19,14 @@ Page({
     i18n: getMessages(),
   },
 
-  async onLoad(options) {
+  async onLoad(options = {}) {
     this.planId = Number(options.id || 0);
+    this.projectId = parseProjectId(options.project_id);
     try {
       const session = await getApp().globalData.authPromise;
       if (session.registration_disabled) return;
       if (session.requires_profile) {
-        const redirect = buildRedirectQuery(
-          `/packages/procurement/pages/purchase-plan-detail/purchase-plan-detail?id=${this.planId}`,
-        );
+        const redirect = buildRedirectQuery(this.detailPath());
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
@@ -33,6 +37,11 @@ Page({
     }
   },
 
+  detailPath() {
+    const base = `/packages/procurement/pages/purchase-plan-detail/purchase-plan-detail?id=${this.planId}`;
+    return this.projectId ? `${base}&project_id=${this.projectId}` : base;
+  },
+
   async loadPlan(id) {
     if (!Number.isInteger(id) || id <= 0) {
       this.setData({ loading: false, failed: true });
@@ -41,7 +50,10 @@ Page({
     }
     this.setData({ loading: true, failed: false });
     try {
-      const result = await request({ url: `/procurement/plans/${id}` });
+      const result = await request({
+        url: `/procurement/plans/${id}`,
+        data: this.projectId ? { project_id: this.projectId } : undefined,
+      });
       const plan = cleanStringFields({
         ...result,
         plan_date_label: String(result.plan_date || '').replace(/-/g, '/'),
@@ -78,7 +90,7 @@ Page({
     const plan = this.data.plan;
     return {
       title: plan ? `${t('sharePurchasePlan')} · ${plan.name}` : t('sharePurchasePlan'),
-      path: `/packages/procurement/pages/purchase-plan-detail/purchase-plan-detail?id=${this.planId}`,
+      path: this.detailPath(),
     };
   },
 

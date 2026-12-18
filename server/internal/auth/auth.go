@@ -301,6 +301,36 @@ func projectParam(c *web.Ctx) (raw string, loc []any) {
 	return "", []any{"query", "project_id"}
 }
 
+// OptionalProject 依赖：项目参数可选。缺失、空或 "all" 时进入系统上下文（跨全部项目查询）；
+// 否则按 RequireProject 同样的规则校验并设置项目上下文。
+func OptionalProject(c *web.Ctx) error {
+	if _, done := c.Get(keyProjectDone); done {
+		return nil
+	}
+	raw := strings.TrimSpace(c.Query("project_id"))
+	if raw == "" || strings.EqualFold(raw, "all") {
+		c.DB.SetSystem()
+		c.ProjectID = 0
+		c.Set(keyProjectDone, true)
+		return nil
+	}
+	id, ok := web.ParseIntString(raw)
+	if !ok {
+		return &web.ValidationError{Errors: []web.FieldError{{
+			Type: "int_parsing", Loc: []any{"query", "project_id"},
+			Msg: "Input should be a valid integer, unable to parse string as an integer", Input: raw,
+		}}}
+	}
+	p, err := checkProject(c.DB, id)
+	if err != nil {
+		return err
+	}
+	c.DB.SetProject(p.ID)
+	c.ProjectID = p.ID
+	c.Set(keyProjectDone, true)
+	return nil
+}
+
 // RequireProject 依赖（申购业务接口）：校验 ?project_id= 并设为本请求的项目上下文。
 // 缺项目 → 400 PROJECT_REQUIRED；不是整数 → 422；项目不存在 / 停用 → PROJECT_NOT_FOUND / PROJECT_DISABLED。
 func RequireProject(c *web.Ctx) error {

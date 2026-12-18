@@ -132,6 +132,7 @@ async function load() {
   try {
     const materialCode = searchMaterialCode.value.trim()
     const result = await procurementApi.records({
+      project_id: 'all',
       name: searchName.value.trim() || undefined,
       model_spec: searchModelSpec.value.trim() || undefined,
       // 按物料编码查同编码的历史申购记录；后端 search_field / search_value 成对生效。

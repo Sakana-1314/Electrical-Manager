@@ -181,7 +181,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	for i, r := range rows {
 		args[i] = []any{r.MaterialCode, r.UnitPrice.StringFixed(6)}
 	}
-	if err := importjob.ReplaceProjectRows(s, model.TableMaterialPrice, []string{"material_code", "unit_price"}, args); err != nil {
+	if err := importjob.ReplaceGlobalRows(s, model.TableMaterialPrice, []string{"material_code", "unit_price"}, args); err != nil {
 		return nil, err
 	}
 	return map[string]any{
@@ -194,12 +194,8 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 // LastImportAt 返回当前项目最近一次价格表导入时间：取 material_price 行里的最新
 // created_at（整表替换时写入导入时刻），不依赖会被定期清理的 excel_import_job 任务记录。
 func LastImportAt(s *db.Session) (*time.Time, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	var at *time.Time
-	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_price WHERE project_id = ?", pid); err != nil {
+	if _, err := s.Find(&at, "SELECT MAX(created_at) FROM material_price"); err != nil {
 		return nil, err
 	}
 	return at, nil
@@ -211,15 +207,11 @@ func LoadUnitPrices(s *db.Session, codes []string) (map[string]jtype.Decimal, er
 	if len(codes) == 0 {
 		return out, nil
 	}
-	pid, err := s.ProjectID()
-	if err != nil {
-		return nil, err
-	}
 	var rows []struct {
 		MaterialCode string        `db:"material_code"`
 		UnitPrice    jtype.Decimal `db:"unit_price"`
 	}
-	if err := s.SelectIn(&rows, "SELECT material_code, unit_price FROM material_price WHERE project_id = ? AND material_code IN (?)", pid, codes); err != nil {
+	if err := s.SelectIn(&rows, "SELECT material_code, unit_price FROM material_price WHERE material_code IN (?)", codes); err != nil {
 		return nil, err
 	}
 	for _, r := range rows {

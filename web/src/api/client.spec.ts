@@ -51,7 +51,7 @@ describe('apiClient 的当前申购项目查询参数', () => {
     expect(requests[0].headers['X-Project-Id']).toBeUndefined()
   })
 
-  it('未选择项目时申购接口不带 project_id（由后端按 PROJECT_REQUIRED 拒绝）', async () => {
+  it('未选择项目时申购接口不注入 project_id', async () => {
     const requests = captureRequests()
 
     await apiClient.get('/procurement/plans')
@@ -66,5 +66,14 @@ describe('apiClient 的当前申购项目查询参数', () => {
     await apiClient.get('/procurement/plans', { params: { project_id: 3 } })
 
     expect(requests[0].params?.project_id).toBe(3)
+  })
+
+  it.each(['all', ''])('显式传 project_id=%j 表示全部项目，不再注入本地当前项目', async (value) => {
+    localStorage.setItem('current_project_id', '12')
+    const requests = captureRequests()
+
+    await apiClient.get('/procurement/plans', { params: { project_id: value } })
+
+    expect(requests[0].params?.project_id).toBe(value)
   })
 })

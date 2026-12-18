@@ -3,6 +3,7 @@ const { request, requestCached } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { ensureProject, getEnabledProjects } = require('../../../../utils/project');
 const { decoratePurchaseRecord } = require('../../../../utils/purchase');
 const {
   buildFieldQuery,
@@ -19,6 +20,7 @@ const Toast = toastModule.default || toastModule;
 // 分享链接携带的搜索 / 筛选参数（与页面 data 字段同名，便于直接回填）。
 const SHARE_PARAMS = [
   'keyword',
+  'project',
   'status',
   'category',
   'subitemNo',
@@ -33,9 +35,11 @@ const SHARE_PARAMS = [
   'usage',
 ];
 // 筛选面板的分区；与网页端字段一一对应。
-const FILTER_SECTIONS = ['status', 'category', 'subitemNo', 'salesperson', 'actualDemandPerson', 'purchaseResponsible'];
+const PROJECT_FILTER_ALL = 'all';
+const FILTER_SECTIONS = ['project', 'status', 'category', 'subitemNo', 'salesperson', 'actualDemandPerson', 'purchaseResponsible'];
 // 分区 key → 请求参数。
 const FILTER_SPEC = {
+  project: { kind: 'single', param: 'project_id' },
   status: { kind: 'single', param: 'status' },
   category: { kind: 'single', param: 'category' },
   subitemNo: { kind: 'single', param: 'subitem_no' },
@@ -54,6 +58,23 @@ const FIELD_DEFS = [
   { key: 'usage', labelKey: 'filterSearchUsage', param: 'usage' },
 ];
 const PAGE_ROUTE = '/packages/procurement/pages/purchase-records/purchase-records';
+
+/** 项目筛选值归一：空 / 非法值回落到「全部项目」。 */
+function normalizeProjectFilter(value) {
+  const text = value === undefined || value === null ? '' : String(value).trim();
+  return text || PROJECT_FILTER_ALL;
+}
+
+/** 项目筛选为「全部项目」时不算生效条件，避免默认出现筛选角标 / 空态误判。 */
+function hasActiveConditions(filters, fieldValues) {
+  const projectActive = normalizeProjectFilter(filters && filters.project) !== PROJECT_FILTER_ALL;
+  const otherSections = FILTER_SECTIONS.filter((key) => key !== 'project');
+  return (
+    projectActive ||
+    hasActiveFilter(filters, otherSections) ||
+    countFieldValues(fieldValues, FIELD_DEFS) > 0
+  );
+}
 
 /** 把字段定义转成组件要的 `{ key, label, placeholder }`（label 走 i18n）。 */
 function toFieldDefs() {
@@ -74,6 +95,7 @@ Page({
     fieldDefs: [],
     // 当前生效的筛选值：key 与分享参数同名，空串表示不限。
     filters: {
+      project: PROJECT_FILTER_ALL,
       status: '',
       subitemNo: '',
       category: '',
@@ -127,11 +149,12 @@ Page({
     FILTER_SECTIONS.forEach((key) => {
       if (shared[key] !== undefined) filters[key] = shared[key];
     });
+    filters.project = normalizeProjectFilter(filters.project);
     const fieldValues = readFieldShare(shared, FIELD_DEFS);
     const patch = {
       filters,
       fieldValues,
-      filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      filtered: hasActiveConditions(filters, fieldValues),
     };
     if (shared.keyword !== undefined) patch.keyword = shared.keyword;
     this.setData(patch);
@@ -174,6 +197,7 @@ Page({
   onFilterChange(event) {
     const detail = event.detail || {};
     const filters = normalizeFilters(detail.values || {}, FILTER_SECTIONS);
+    filters.project = normalizeProjectFilter(filters.project);
     const fieldValues = detail.fields || {};
     if (
       sameFilters(this.data.filters, filters, FILTER_SECTIONS) &&
@@ -181,11 +205,16 @@ Page({
     ) {
       return;
     }
+    const projectChanged =
+      normalizeProjectFilter(this.data.filters.project) !== filters.project;
     this.setData({
       filters,
       fieldValues,
-      filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      filtered: hasActiveConditions(filters, fieldValues),
     });
+    if (projectChanged) {
+      void this.loadFilterOptions(this.lastShared || {});
+    }
     void this.loadPlans(true);
   },
 
@@ -195,6 +224,8 @@ Page({
   },
 
   async loadFilterOptions(shared = {}) {
+    await ensureProject();
+    const projectId = normalizeProjectFilter(this.data.filters.project);
     let statuses = [];
     let subitemNos = [];
     let categories = [];
@@ -203,7 +234,10 @@ Page({
     let persons = [];
     let responsibles = [];
     try {
-      const result = await requestCached({ url: '/procurement/records/filter-options' });
+      const result = await requestCached({
+        url: '/procurement/records/filter-options',
+        data: { project_id: projectId },
+      });
       statuses = (result.statuses || []).filter(Boolean);
       subitemNos = (result.subitem_nos || []).filter(Boolean);
       categories = (result.categories || []).filter(Boolean);
@@ -215,9 +249,12 @@ Page({
       // 把状态传给筛选面板，由面板里的一行「重新加载」兜底。
       optionsFailed = true;
     }
+    // 项目筛选在请求期间又变了：丢弃这次旧项目的选项，避免覆盖新结果。
+    if (normalizeProjectFilter(this.data.filters.project) !== projectId) return;
     this.setData({
       optionsFailed,
       filterSections: [
+        this.buildProjectSection(shared.project),
         this.buildSection('status', t('filterStatus'), statuses, shared.status),
         this.buildSection('category', t('filterCategory'), categories, shared.category),
         this.buildSection('subitemNo', t('filterSubitemNo'), subitemNos, shared.subitemNo),
@@ -236,6 +273,27 @@ Page({
         ),
       ],
     });
+  },
+
+  /** 组装项目筛选分区：首项「全部项目」（默认值），其后是启用项目。 */
+  buildProjectSection(sharedValue) {
+    const list = [{ label: t('filterAllProjects'), value: PROJECT_FILTER_ALL }].concat(
+      getEnabledProjects().map((project) => ({
+        label: project.label,
+        value: String(project.id),
+      })),
+    );
+    const normalized = sharedValue ? normalizeProjectFilter(sharedValue) : '';
+    if (normalized && normalized !== PROJECT_FILTER_ALL && !list.some((option) => option.value === normalized)) {
+      list.splice(1, 0, { label: normalized, value: normalized });
+    }
+    return {
+      key: 'project',
+      title: t('filterProject'),
+      kind: 'single',
+      defaultValue: PROJECT_FILTER_ALL,
+      options: list,
+    };
   },
 
   /** 组装一个单选筛选分区：首项固定「全部」；分享值缺失时补一项，避免面板显示成原值。 */
@@ -284,8 +342,12 @@ Page({
   goDetail(event) {
     const item = this.data.items[event.currentTarget.dataset.index];
     if (!item) return;
+    const filterProject = normalizeProjectFilter(this.data.filters.project);
+    const projectId = item.project_id || (filterProject !== PROJECT_FILTER_ALL ? filterProject : '');
+    const query = [`line_id=${item.line_id}`];
+    if (projectId) query.push(`project_id=${encodeURIComponent(projectId)}`);
     wx.navigateTo({
-      url: `/packages/procurement/pages/purchase-record-detail/purchase-record-detail?line_id=${item.line_id}`,
+      url: `/packages/procurement/pages/purchase-record-detail/purchase-record-detail?${query.join('&')}`,
     });
   },
 

@@ -165,6 +165,7 @@ func (b *BatchUpdatePurchasePlansRequest) Validate(loc []any) []web.FieldError {
 
 type PurchaseMaterialRead struct {
 	ID                  int64            `json:"id"`
+	ProjectID           int64            `json:"project_id"`
 	PlanDate            jtype.Date       `json:"plan_date"`
 	MaterialCode        *string          `json:"material_code"`
 	Category            *string          `json:"category"`
