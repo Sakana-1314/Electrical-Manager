@@ -15791,7 +15791,7 @@ export interface operations {
                     /**
                      * @example {
                      *       "code": "NOT_FOUND",
-                     *       "message": "会话不存在",
+                     *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
