@@ -93,6 +93,24 @@ if (appConfig.pages.some((page) => page.endsWith('/index'))) {
 if (!appConfig.window || appConfig.window.navigationStyle !== 'custom') {
   throw new Error('Mini Program must use navigationStyle: custom with the shared app-navbar.');
 }
+{
+  const wechatSI = appConfig.plugins && appConfig.plugins.WechatSI;
+  if (
+    !wechatSI ||
+    wechatSI.provider !== 'wx069ba97219f66d99' ||
+    typeof wechatSI.version !== 'string' ||
+    !wechatSI.version
+  ) {
+    throw new Error('app.json must configure the WechatSI voice recognition plugin.');
+  }
+  const assistantScript = read('packages/agent/pages/assistant/assistant.js');
+  if (
+    !assistantScript.includes("requirePlugin('WechatSI')") ||
+    !assistantScript.includes("scope: 'scope.record'")
+  ) {
+    throw new Error('The assistant page must integrate WechatSI voice input with microphone permission.');
+  }
+}
 
 const appScript = read('app.js');
 if (!appScript.includes('onPageNotFound()') || !appScript.includes("'/pages/home/home'")) {
@@ -317,6 +335,17 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   }
   if (!homeScript.includes('ensureProject') || !homeScript.includes('takeProjectSwitchNotice')) {
     throw new Error('pages/home/home.js must keep project resolution and the switch notice.');
+  }
+  if (
+    !homeMarkup.includes('class="agent-fab"') ||
+    !homeMarkup.includes('name="ai-1"') ||
+    !homeMarkup.includes('bind:tap="openAgent"') ||
+    !homeScript.includes('/packages/agent/pages/assistant/assistant')
+  ) {
+    throw new Error('The home bottom-left FAB must be the AI assistant entry.');
+  }
+  if (homeMarkup.includes('open-type="share"') && homeMarkup.includes('share-fab')) {
+    throw new Error('The home share FAB must be replaced by the AI assistant FAB.');
   }
 }
 

@@ -158,10 +158,25 @@ function loadPage(relative) {
   page.data = JSON.parse(JSON.stringify(pageConfig.data));
   page.setData = function setData(patch, callback) {
     Object.keys(patch).forEach((key) => {
-      // 支持 "form.quantity" 这类路径键
+      // 支持 "form.quantity" / "messages[0].content" 这类路径键
       if (key.indexOf('.') > 0) {
-        const [head, tail] = key.split('.');
-        this.data[head] = { ...(this.data[head] || {}), [tail]: patch[key] };
+        const parts = key.split('.');
+        let target = this.data;
+        for (let i = 0; i < parts.length - 1; i += 1) {
+          const part = parts[i];
+          const match = part.match(/^([A-Za-z0-9_$]+)\[(\d+)\]$/);
+          if (match) {
+            const head = match[1];
+            const index = Number(match[2]);
+            if (!Array.isArray(this.data[head])) this.data[head] = [];
+            if (!target[head]) target[head] = {};
+            target = target[head][index];
+          } else {
+            if (!target[part]) target[part] = {};
+            target = target[part];
+          }
+        }
+        target[parts[parts.length - 1]] = patch[key];
       } else {
         this.data[key] = patch[key];
       }
@@ -1654,6 +1669,386 @@ async function run() {
     watermark.FIELD_KEYS.every((key) => watermark.readSettings().fields[key] === true),
     'reset must enable every watermark field again',
   );
+
+  // ===== 智能体：首页 AI 入口 + 独立页面（历史 / 流式 / 停止 / 项目切换 / 不可用态） =====
+  {
+    const originalResponses = global.__responses;
+    const originalConnectSocket = global.wx.connectSocket;
+    const originalShowModal = global.wx.showModal;
+    const originalReLaunch = global.wx.reLaunch;
+    const originalProjectId = storage.get('currentProjectId');
+
+    const navigatedToAgent = [];
+    const originalNavigate = global.wx.navigateTo;
+    global.wx.navigateTo = (options) => navigatedToAgent.push(options.url);
+    const agentHome = loadPage('pages/home/home.js');
+    agentHome.openAgent();
+    assert(
+      navigatedToAgent.pop() === '/packages/agent/pages/assistant/assistant',
+      'home AI FAB must open the assistant page',
+    );
+    global.wx.navigateTo = originalNavigate;
+
+    storage.set('currentProjectId', 1);
+    const nowIso = new Date().toISOString();
+    const conversationResponse = {
+      id: 5,
+      agent_id: 'purchase-assistant',
+      title: '查计划',
+      created_at: nowIso,
+      updated_at: nowIso,
+      items: [
+        {
+          id: 5,
+          agent_id: 'purchase-assistant',
+          title: '查计划',
+          created_at: nowIso,
+          updated_at: nowIso,
+        },
+      ],
+      page: 1,
+      page_size: 100,
+      total: 1,
+    };
+    const completeDetail = {
+      id: 5,
+      agent_id: 'purchase-assistant',
+      title: '查计划',
+      created_at: nowIso,
+      updated_at: nowIso,
+      messages: [
+        {
+          id: 1,
+          role: 'user',
+          content: '查计划',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: nowIso,
+        },
+        {
+          id: 2,
+          role: 'assistant',
+          content: '查询完成',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [
+            {
+              id: 'call_1',
+              name: 'purchase_search_plans',
+              title: '按阶段查询申购计划',
+              status: 'done',
+              duration_ms: 12,
+            },
+          ],
+          created_at: nowIso,
+        },
+      ],
+    };
+    global.__responses = {
+      '/projects': [
+        { id: 1, name: '华星现有项目', enabled: true, is_default: true },
+        { id: 2, name: '二期项目', enabled: true, is_default: false },
+      ],
+      '/agent/profile': {
+        name: '申购助手',
+        description: '查询申购计划与记录',
+        available: true,
+        unavailable_reason: '',
+        tool_count: 13,
+        llm_configured: true,
+      },
+      '/agent/prompt-templates': {
+        items: [
+          {
+            name: 'purchase_recent_plans',
+            title: '最近申购计划',
+            description: '查看最近的申购计划',
+            content: '查一下最近的申购计划',
+            arguments: [],
+            permission: 'purchase:read',
+            enabled: true,
+            allowed: true,
+          },
+        ],
+      },
+      '/agent/prompt-templates/purchase_recent_plans/render': {
+        name: 'purchase_recent_plans',
+        content: '查一下最近的申购计划',
+      },
+      '/agent/conversations': conversationResponse,
+      '/agent/conversations/5': completeDetail,
+    };
+
+    const sockets = [];
+    let onTurnStart = null;
+    global.wx.connectSocket = (options) => {
+      const task = {
+        url: options.url,
+        sent: [],
+        closed: false,
+        handlers: {},
+        onOpen(fn) {
+          this.handlers.open = fn;
+        },
+        onMessage(fn) {
+          this.handlers.message = fn;
+        },
+        onClose(fn) {
+          this.handlers.close = fn;
+        },
+        onError(fn) {
+          this.handlers.error = fn;
+        },
+        emit(frame) {
+          if (this.handlers.message) {
+            this.handlers.message({ data: JSON.stringify(frame) });
+          }
+        },
+        send(payload) {
+          const message = JSON.parse(payload.data);
+          this.sent.push(message);
+          if (message.type === 'auth') {
+            setTimeout(() => this.emit({ type: 'ready', protocol: 1, project_id: 1 }), 0);
+          } else if (message.type === 'turn.start') {
+            this.turn = message;
+            if (onTurnStart) onTurnStart(this, message);
+          }
+        },
+        close() {
+          this.closed = true;
+        },
+      };
+      sockets.push(task);
+      setTimeout(() => {
+        if (task.handlers.open) task.handlers.open();
+      }, 0);
+      return task;
+    };
+
+    const agentPage = await mountPage('packages/agent/pages/assistant/assistant.js');
+    await agentPage.refreshProjectState(true);
+    assert(agentPage.data.agentName === '申购助手', 'assistant page must load the unique agent profile');
+    assert(agentPage.data.suggestions.length === 1, 'assistant page must load prompt templates as suggestions');
+    assert(agentPage.data.projectId === 1, 'assistant page must resolve current purchase project');
+    assert(agentPage.data.canSend === true, 'assistant page must allow sending when ready');
+    assert(agentPage.data.conversations.length === 1, 'assistant page must load conversation history');
+
+    agentPage.onInput({ detail: { value: '查计划' } });
+    assert(agentPage.data.sendDisabled === false, 'typing a message must enable send');
+    onTurnStart = (task, message) => {
+      setTimeout(() => {
+        task.emit({
+          type: 'turn.event',
+          turn_id: message.turn_id,
+          conversation_id: message.conversation_id,
+          event: 'tool',
+          data: {
+            id: 'call_1',
+            name: 'purchase_search_plans',
+            title: '按阶段查询申购计划',
+            status: 'running',
+          },
+        });
+        task.emit({
+          type: 'turn.event',
+          turn_id: message.turn_id,
+          conversation_id: message.conversation_id,
+          event: 'delta',
+          data: { text: '查询' },
+        });
+      }, 0);
+    };
+    const firstSend = agentPage.sendMessage();
+    await waitFor(() => agentPage.data.streaming === true, 'assistant streaming starts');
+    await waitFor(
+      () =>
+        agentPage.data.messages.length === 2 &&
+        agentPage.data.messages[1].content === '查询',
+      'assistant delta applied',
+    );
+    assert(agentPage.data.messages[1].tool_trace[0].status === 'running', 'tool running event shown');
+    const firstSocket = sockets[sockets.length - 1];
+    assert(firstSocket.url.includes('/agent/ws?project_id=1'), 'assistant must connect WS with project_id');
+    assert(firstSocket.sent[0].type === 'auth', 'assistant WS must authenticate in first frame');
+    const turn = firstSocket.turn;
+    firstSocket.emit({
+      type: 'turn.event',
+      turn_id: turn.turn_id,
+      conversation_id: turn.conversation_id,
+      event: 'tool',
+      data: {
+        id: 'call_1',
+        name: 'purchase_search_plans',
+        title: '按阶段查询申购计划',
+        status: 'done',
+        duration_ms: 12,
+      },
+    });
+    firstSocket.emit({
+      type: 'turn.event',
+      turn_id: turn.turn_id,
+      conversation_id: turn.conversation_id,
+      event: 'done',
+      data: { conversation_id: 5, message_id: 2, status: 'COMPLETE' },
+    });
+    await firstSend;
+    assert(agentPage.data.streaming === false, 'streaming must end after done');
+    assert(agentPage.data.messages[1].content === '查询完成', 'after turn must reload persisted messages');
+    assert(agentPage.data.messages[1].tool_trace[0].status === 'done', 'persisted tool trace shown');
+
+    // 停止生成：发 turn.cancel，收到 INTERRUPTED 后落库展示
+    global.__responses['/agent/conversations/5'] = {
+      ...completeDetail,
+      messages: [
+        completeDetail.messages[0],
+        {
+          ...completeDetail.messages[1],
+          content: '',
+          status: 'INTERRUPTED',
+          error_message: '已停止生成',
+          tool_trace: [],
+        },
+      ],
+    };
+    agentPage.newConversation();
+    onTurnStart = null;
+    agentPage.onInput({ detail: { value: '再查' } });
+    const stopSend = agentPage.sendMessage();
+    await waitFor(
+      () =>
+        sockets.filter((item) => item.sent.filter((frame) => frame.type === 'turn.start').length >= 2)
+          .length > 0,
+      'second turn started',
+    );
+    const secondSocket = sockets[sockets.length - 1];
+    const secondTurn = secondSocket.turn;
+    agentPage.onStopTap();
+    assert(
+      secondSocket.sent.some(
+        (frame) => frame.type === 'turn.cancel' && frame.turn_id === secondTurn.turn_id,
+      ),
+      'stop must send turn.cancel for the active turn',
+    );
+    secondSocket.emit({
+      type: 'turn.event',
+      turn_id: secondTurn.turn_id,
+      conversation_id: secondTurn.conversation_id,
+      event: 'error',
+      data: { code: 'AGENT_INTERRUPTED', message: '已停止生成' },
+    });
+    secondSocket.emit({
+      type: 'turn.event',
+      turn_id: secondTurn.turn_id,
+      conversation_id: secondTurn.conversation_id,
+      event: 'done',
+      data: { conversation_id: 5, message_id: 4, status: 'INTERRUPTED' },
+    });
+    await stopSend;
+    assert(agentPage.data.messages[1].status === 'INTERRUPTED', 'stopped reply must show interrupted');
+
+    // 历史会话选择 / 删除 / 项目切换
+    global.__responses['/agent/conversations/5'] = completeDetail;
+    agentPage.openHistory();
+    assert(agentPage.data.historyVisible === true, 'history sheet must open');
+    agentPage.selectConversation({ currentTarget: { dataset: { id: 5 } } });
+    await waitFor(
+      () => agentPage.data.detailLoading === false && agentPage.data.messages.length === 2,
+      'conversation detail loaded',
+    );
+    assert(agentPage.data.messages[1].content === '查询完成', 'conversation detail messages shown');
+    let modalOptions = null;
+    global.wx.showModal = (options) => {
+      modalOptions = options;
+      options.success({ confirm: true });
+    };
+    agentPage.deleteConversation({ currentTarget: { dataset: { id: 5 } } });
+    assert(modalOptions && modalOptions.title === i18n.t('agentDeleteTitle'), 'delete must confirm first');
+    await waitFor(() => agentPage.data.conversations.length === 0, 'conversation deleted');
+    assert(
+      requests.some(
+        (item) => item.url === '/agent/conversations/5' && item.method === 'DELETE',
+      ),
+      'delete must call DELETE conversation endpoint',
+    );
+
+    // 语音输入：WechatSI 插件识别结果追加到输入框，再次点击麦克风结束录音
+    const originalRequirePlugin = global.requirePlugin;
+    const originalAuthorize = global.wx.authorize;
+    const voiceManager = {
+      onStart: null,
+      onStop: null,
+      onError: null,
+      started: null,
+      stopCount: 0,
+      start(options) {
+        this.started = options;
+        if (this.onStart) this.onStart({ msg: 'Ok' });
+      },
+      stop() {
+        this.stopCount += 1;
+      },
+    };
+    global.requirePlugin = (name) => {
+      assert(name === 'WechatSI', 'voice input must load the WechatSI plugin');
+      return { getRecordRecognitionManager: () => voiceManager };
+    };
+    global.wx.authorize = (options) => options.success();
+    agentPage.setData({ messageInput: '', recording: false });
+    await agentPage.onVoiceTap();
+    assert(voiceManager.started && voiceManager.started.lang === 'zh_CN', 'voice input must start zh_CN recognition');
+    assert(agentPage.data.recording === true, 'voice recording state must be visible');
+    voiceManager.onStop({ result: '查一下最近的申购计划' });
+    assert(agentPage.data.recording === false, 'voice stop must clear recording state');
+    assert(agentPage.data.messageInput === '查一下最近的申购计划', 'voice result must append to the input');
+    assert(agentPage.data.sendDisabled === false, 'voice result must enable send');
+    await agentPage.onVoiceTap();
+    await agentPage.onVoiceTap();
+    assert(voiceManager.stopCount === 1, 'tapping the microphone again must stop recording');
+    voiceManager.onStop({ result: '' });
+    global.requirePlugin = originalRequirePlugin;
+    global.wx.authorize = originalAuthorize;
+
+    let relaunched = '';
+    global.wx.reLaunch = (options) => {
+      relaunched = options.url;
+    };
+    agentPage.setData({ projectId: 1 });
+    agentPage.onProjectPickerConfirm({ detail: { value: [2] } });
+    assert(
+      relaunched === '/packages/agent/pages/assistant/assistant',
+      'switching project on assistant page must relaunch itself',
+    );
+    agentPage.onUnload();
+
+    // 不可用状态：模型未配置时禁用发送并展示原因
+    global.__responses['/agent/profile'] = {
+      name: '申购助手',
+      description: '',
+      available: false,
+      unavailable_reason: '模型未配置',
+      tool_count: 0,
+      llm_configured: false,
+    };
+    const unavailablePage = await mountPage('packages/agent/pages/assistant/assistant.js');
+    assert(unavailablePage.data.llmConfigured === false, 'unavailable state must reflect model config');
+    assert(
+      unavailablePage.data.unavailableReason === i18n.t('agentLlmNotConfigured'),
+      'unavailable state must show model-not-configured reason',
+    );
+    assert(unavailablePage.data.canSend === false, 'unavailable agent must disable sending');
+    unavailablePage.onUnload();
+
+    global.__responses = originalResponses;
+    global.wx.connectSocket = originalConnectSocket;
+    global.wx.showModal = originalShowModal;
+    global.wx.reLaunch = originalReLaunch;
+    if (originalProjectId === undefined || originalProjectId === '') {
+      storage.delete('currentProjectId');
+    } else {
+      storage.set('currentProjectId', originalProjectId);
+    }
+  }
 
   console.log('Mini Program page logic check passed.');
 }

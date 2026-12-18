@@ -177,7 +177,7 @@
 
   <t-toast id="home-toast" />
 
-  <button class="share-fab" open-type="share" aria-label="{{i18n.shareApp}}">
-    <t-icon name="share" size="52rpx" />
+  <button class="agent-fab" aria-label="{{i18n.agentEntryLabel}}" bind:tap="openAgent">
+    <t-icon name="ai-1" size="52rpx" />
   </button>
 </view>

@@ -188,19 +188,47 @@
 
 新增写接口时：不要依赖「每次请求都一定执行一次」（可能被重放），副作用要么可重复执行，要么放在事务内；上传类接口同样参与幂等，但客户端不要用幂等键重传超大文件。
 
-## 流式响应（SSE）
+## 智能体流式对话（WebSocket）
 
-内置智能体的发消息接口 `POST /api/v1/agent/conversations/{conversation_id}/messages`（必须带
-`?project_id=` 作为申购类工具的项目上下文）走 `web.HStream`：
+内置智能体的发消息走 `GET /api/v1/agent/ws?project_id=<项目 id>`（HTTP Upgrade 为 WebSocket）：
+
+- 协议为 UTF-8 文本 JSON 帧；URL 只带 `project_id`，不携带登录令牌。
+- 连接后 5 秒内首帧必须发送 `{"type":"auth","token":"<access_token>"}`；鉴权通过并校验项目后返回 `{"type":"ready","protocol":1,"project_id":1}`。鉴权 / 令牌过期 / 项目错误以 `{"type":"error","code","message"}` 通知并关闭连接。
+- 每个 `turn.start` 前重新检查令牌是否过期；过期返回 `error`（`INVALID_TOKEN`）并关闭，客户端刷新令牌后重连。
+
+**客户端 → 服务端**
+
+| 帧 | 字段 | 说明 |
+| --- | --- | --- |
+| `auth` | `token` | 首帧认证，支持统一 access JWT 与接口令牌 |
+| `turn.start` | `turn_id`、`conversation_id`、`content` | 发起一轮对话；`turn_id` 为 1-64 位可见 ASCII 幂等键，`content` 去空白后 1-8000 字 |
+| `turn.cancel` | `turn_id` | 取消当前回合（匹配活动回合；非活动回合为空操作） |
+| `ping` | `ts` | 应用层心跳，每 20 秒发送 |
+
+**服务端 → 客户端**
+
+| 帧 | 字段 | 说明 |
+| --- | --- | --- |
+| `ready` | `protocol`、`project_id` | 鉴权与项目校验完成 |
+| `turn.started` | `turn_id`、`conversation_id` | 回合已受理（含幂等重放） |
+| `turn.event` | `turn_id`、`conversation_id`、`event`、`data` | `event` 为 `delta`（`{text}`）、`tool`（调用轨迹）、`error`（`{code,message}`）、`done`（`{conversation_id,message_id,status}`） |
+| `turn.rejected` | `turn_id`、`code`、`message`、`details?` | 回合开始前校验失败（项目、会话、权限、模型未配置、冲突等），连接保持 |
+| `error` | `code`、`message` | 连接级错误（鉴权 / 令牌过期 / 协议），随后关闭 |
+| `pong` | `ts` | 心跳响应 |
+
+行为约定：
 
 | 阶段 | 行为 |
 | --- | --- |
-| 建立流之前 | 依赖（登录 / 项目）先执行，失败返回普通 JSON 错误；参数校验、会话归属、权限、工具可用性、冲突等也在开始流之前完成，错误按常规 JSON + 状态码返回（如缺失项目 400 `PROJECT_REQUIRED`、他人会话 400 `NOT_FOUND`、权限不足 403、同消息处理中 409 `REQUEST_IN_PROGRESS`、模型未配置 503 `AGENT_NOT_CONFIGURED`） |
-| 流式响应 | 校验通过后返回 `200` + `text/event-stream`；事件为 `event: <名称>\ndata: <JSON>`，依次可能为 `delta`（`{text}` 文本增量）、`tool`（工具调用轨迹，`status` 为 `running` / `done` / `error`）、`error`（`{code, message}` 生成失败）、`done`（`{conversation_id, message_id, status}`，`status` 为 `COMPLETE` / `FAILED` / `INTERRUPTED`） |
-| 幂等 | 必填 `Idempotency-Key` 请求头（1-64 位，同时作为本轮 `turn_id`）：同键已完成 / 已失败时重放已保存的 SSE 事件，同一键仍在生成中返回 409 `REQUEST_IN_PROGRESS` |
-| 断连 / 停止 | 客户端断开请求会取消生成并落库 `INTERRUPTED`；流开始后的错误只能以 SSE `error` 事件返回 |
+| 并发 | 单连接同一时间只运行一个回合，第二个 `turn.start` 返回 `turn.rejected` + `RESOURCE_BUSY`；跨连接仍由会话级 Redis 租约保护，并发轮次返回 `RESOURCE_BUSY` |
+| 幂等 / 重放 | `turn_id` 取代 `Idempotency-Key`：同一 `turn_id` 已完成 / 已失败时重放已保存事件（最终轨迹、单条 `delta`、可选 `error` 与 `done`），处理中返回 `REQUEST_IN_PROGRESS` / `RESOURCE_BUSY` |
+| 取消 / 断连 | `turn.cancel`、连接断开或页面关闭都会取消生成并落库 `INTERRUPTED`；连接仍可写时推送 `error`（`AGENT_INTERRUPTED`）+ `done`（`INTERRUPTED`），已断开时只落库。被接受的回合最终都会收到 `done` |
+| 心跳 / 断连 | 客户端每 20 秒 `ping`，服务端 60 秒无帧关闭连接；应用层心跳保持代理连接并检测死链 |
+| 认证方式 | 浏览器、微信小程序与原生客户端统一使用首帧 `auth`；`Origin` 存在的浏览器握手按项目 CORS 白名单校验，无 `Origin` 的小程序 / 原生客户端放行 |
 
-扫码登录等待接口 `GET /api/v1/auth/qr-sessions/{session_id}/events` 同样走 `web.HStream`（匿名）：
+## 流式响应（SSE）
+
+扫码登录等待接口 `GET /api/v1/auth/qr-sessions/{session_id}/events` 走 `web.HStream`（匿名）：
 
 | 阶段 | 行为 |
 | --- | --- |
@@ -223,7 +251,7 @@
 | 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解；查任务行取下载名时按全项目处理） |
 | 小程序 | 与网页端共用统一接口：申购请求前自动解析当前项目并带 `?project_id=`（缺失仍按 `PROJECT_REQUIRED` 校验，不再由后端兜底默认项目）；仓库 / 隐患 / 台账等全局接口忽略该参数 |
 | MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
-| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；`POST /api/v1/agent/conversations/{conversation_id}/messages` 必须带 `?project_id=`，作为本轮申购类工具的项目上下文 |
+| 内置智能体 | 会话与消息按用户全局保存、不需要项目参数；WebSocket 连接 `GET /api/v1/agent/ws?project_id=` 必须带项目参数，作为连接内所有回合的申购类工具上下文 |
 | 后台任务（导入 / 导出 / 清理） | 任务行仍记录项目用于归属；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务记录与并发去重 |
 
 ## 前端如何消费

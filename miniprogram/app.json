@@ -73,6 +73,12 @@
         "pages/watermark-camera/watermark-camera",
         "pages/watermark-setting/watermark-setting"
       ]
+    },
+    {
+      "root": "packages/agent",
+      "pages": [
+        "pages/assistant/assistant"
+      ]
     }
   ],
   "window": {
@@ -92,7 +98,15 @@
       "desc": "用于选择水印照片上的拍摄地点"
     }
   },
-  "requiredPrivateInfos": ["chooseLocation"],
+  "requiredPrivateInfos": [
+    "chooseLocation"
+  ],
   "sitemapLocation": "sitemap.json",
-  "lazyCodeLoading": "requiredComponents"
+  "lazyCodeLoading": "requiredComponents",
+  "plugins": {
+    "WechatSI": {
+      "version": "0.0.7",
+      "provider": "wx069ba97219f66d99"
+    }
+  }
 }

@@ -169,7 +169,6 @@ export type AgentConversationPage = components['schemas']['AgentConversationPage
 export type AgentConversationDetail = components['schemas']['AgentConversationDetail']
 export type AgentMessageRead = components['schemas']['AgentMessageRead']
 export type AgentToolTraceEntry = components['schemas']['AgentToolTraceEntry']
-export type AgentMessageCreate = components['schemas']['AgentMessageCreate']
 
 /* ===== 前端自建视图模型 / 泛型 / Literal（openapi 无对应 schema，手写保留） ===== */
 

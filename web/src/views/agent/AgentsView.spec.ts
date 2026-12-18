@@ -37,6 +37,7 @@ vi.mock('@/api/agent', () => ({
     getConversation: vi.fn(),
     deleteConversation: vi.fn(),
   },
+  closeAgentSocket: vi.fn(),
   streamAgentMessage: vi.fn(),
 }))
 

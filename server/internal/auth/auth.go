@@ -71,8 +71,8 @@ func FindUserByAPIToken(s *db.Session, token string) (*model.User, error) {
 	return &u, nil
 }
 
-func authenticateAPIToken(c *web.Ctx, token string) (*model.User, error) {
-	u, err := FindUserByAPIToken(c.DB, token)
+func authenticateAPIToken(s *db.Session, token string) (*model.User, error) {
+	u, err := FindUserByAPIToken(s, token)
 	if err != nil {
 		return nil, err
 	}
@@ -82,53 +82,68 @@ func authenticateAPIToken(c *web.Ctx, token string) (*model.User, error) {
 	return u, nil
 }
 
-// authenticateAccessJWT 解析统一访问令牌并加载用户。
+// authenticateAccessJWT 解析统一访问令牌并加载用户；同时返回令牌过期时间（零值表示不过期，仅接口令牌）。
 //
 // 所有登录方式签发同一种 access 令牌；能做什么只看用户权限位，不区分客户端。
-func authenticateAccessJWT(c *web.Ctx, raw string) (*model.User, error) {
+func authenticateAccessJWT(s *db.Session, raw string) (*model.User, time.Time, error) {
 	invalid := apperr.New("INVALID_TOKEN", "登录凭证无效或已过期").WithStatus(401)
 	claims, err := security.DecodeAccessToken(raw)
 	if err != nil {
-		return nil, invalid
+		return nil, time.Time{}, invalid
 	}
 	if tt, ok := claims["token_type"].(string); !ok || tt != security.TokenTypeAccess {
-		return nil, invalid
+		return nil, time.Time{}, invalid
 	}
 	userID, ok := security.ClaimInt(claims, "sub")
 	if !ok {
-		return nil, invalid
+		return nil, time.Time{}, invalid
 	}
-	u, err := GetUser(c.DB, userID)
+	expUnix, ok := security.ClaimInt(claims, "exp")
+	if !ok || expUnix <= 0 {
+		return nil, time.Time{}, invalid
+	}
+	u, err := GetUser(s, userID)
 	if err != nil {
-		return nil, err
+		return nil, time.Time{}, err
 	}
 	if u == nil {
-		return nil, invalid
+		return nil, time.Time{}, invalid
 	}
-	return u, nil
+	return u, time.Unix(expUnix, 0), nil
+}
+
+// AuthenticateToken 按裸令牌认证管理端用户：接口令牌（≤36 字符）或统一 access JWT。
+// 返回令牌过期时间，接口令牌不过期时为零值。HTTP 依赖与 WebSocket 首帧鉴权共用。
+func AuthenticateToken(s *db.Session, raw string) (*model.User, time.Time, error) {
+	if raw == "" {
+		return nil, time.Time{}, apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
+	}
+	if len([]rune(raw)) <= 36 {
+		u, err := authenticateAPIToken(s, raw)
+		if err == nil {
+			return u, time.Time{}, nil
+		}
+		// 长度像接口令牌但查不到：交给下面的 JWT 解析再试一次；其它错误（数据库等）直接返回。
+		if ae, ok := err.(*apperr.Error); !ok || ae.Code != "INVALID_TOKEN" {
+			return nil, time.Time{}, err
+		}
+	}
+	return authenticateAccessJWT(s, raw)
 }
 
 // AuthenticateManagementUser 支持 X-API-Token、Bearer 接口令牌（≤36 字符）与 Bearer 统一 JWT。
 func AuthenticateManagementUser(c *web.Ctx) (*model.User, error) {
 	apiToken := c.GetHeader("X-API-Token")
 	if apiToken != "" {
-		return authenticateAPIToken(c, apiToken)
+		u, _, err := AuthenticateToken(c.DB, apiToken)
+		return u, err
 	}
 	raw := bearerToken(c)
 	if raw == "" {
 		return nil, apperr.New("UNAUTHORIZED", "请先登录").WithStatus(401)
 	}
-	if len([]rune(raw)) <= 36 {
-		u, err := authenticateAPIToken(c, raw)
-		if err == nil {
-			return u, nil
-		}
-		// 长度像接口令牌但查不到：交给下面的 JWT 解析再试一次；其它错误（数据库等）直接返回。
-		if ae, ok := err.(*apperr.Error); !ok || ae.Code != "INVALID_TOKEN" {
-			return nil, err
-		}
-	}
-	return authenticateAccessJWT(c, raw)
+	u, _, err := AuthenticateToken(c.DB, raw)
+	return u, err
 }
 
 // CurrentUser 依赖：管理端登录用户（同一请求内只解析一次）。
@@ -271,6 +286,11 @@ func checkProject(s *db.Session, id int64) (*model.Project, error) {
 		return nil, apperr.New("PROJECT_DISABLED", "项目已停用，请切换到其他项目").WithStatus(400)
 	}
 	return p, nil
+}
+
+// RequireProjectByID 校验项目存在且启用（WebSocket 连接级项目上下文复用同一规则）。
+func RequireProjectByID(s *db.Session, id int64) (*model.Project, error) {
+	return checkProject(s, id)
 }
 
 // projectParam 读取申购项目：只认业务查询参数 ?project_id=。

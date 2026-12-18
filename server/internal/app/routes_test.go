@@ -17,7 +17,7 @@ func TestRoutesMatchOpenAPIContract(t *testing.T) {
 	registered := map[string]bool{}
 	for _, r := range engine.Routes() {
 		path := ginParam.ReplaceAllString(r.Path, "{$1}")
-		if !strings.HasPrefix(path, "/api/v1/") || strings.HasPrefix(path, "/api/v1/mcp") || path == "/api/v1/openapi.json" || strings.HasPrefix(path, "/__test__") {
+		if !strings.HasPrefix(path, "/api/v1/") || strings.HasPrefix(path, "/api/v1/mcp") || path == "/api/v1/openapi.json" || path == "/api/v1/agent/ws" || strings.HasPrefix(path, "/__test__") {
 			continue
 		}
 		registered[r.Method+" "+path] = true

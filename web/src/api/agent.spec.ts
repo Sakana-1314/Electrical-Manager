@@ -1,84 +1,141 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { activeBackendUrl } from './backend'
-import { AppError, refreshAccessToken } from './client'
-import type { AgentStreamEvent } from './agent'
+import { refreshAccessToken } from './client'
+import {
+  agentWebSocketUrl,
+  closeAgentSocket,
+  streamAgentMessage,
+  type AgentStreamEvent,
+} from './agentSocket'
 
 vi.mock('./client', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./client')>()
   return { ...actual, refreshAccessToken: vi.fn() }
 })
 
-import { streamAgentMessage } from './agent'
+class FakeWebSocket {
+  static readonly CONNECTING = 0
+  static readonly OPEN = 1
+  static readonly CLOSING = 2
+  static readonly CLOSED = 3
+  static instances: FakeWebSocket[] = []
 
-function sseResponse(chunks: string[]): Response {
-  const encoder = new TextEncoder()
-  let index = 0
-  return {
-    ok: true,
-    status: 200,
-    body: {
-      getReader: () => ({
-        read: async () => {
-          if (index >= chunks.length) return { done: true, value: undefined }
-          return { done: false, value: encoder.encode(chunks[index++]) }
-        },
-        releaseLock: () => undefined,
-      }),
-    },
-  } as unknown as Response
+  readonly url: string
+  readyState = FakeWebSocket.CONNECTING
+  sent: Record<string, unknown>[] = []
+  onopen: (() => void) | null = null
+  onmessage: ((event: { data: string }) => void) | null = null
+  onerror: (() => void) | null = null
+  onclose: (() => void) | null = null
+
+  constructor(url: string) {
+    this.url = url
+    FakeWebSocket.instances.push(this)
+  }
+
+  send(data: string): void {
+    this.sent.push(JSON.parse(data) as Record<string, unknown>)
+  }
+
+  close(): void {
+    if (this.readyState === FakeWebSocket.CLOSED) return
+    this.readyState = FakeWebSocket.CLOSED
+    this.onclose?.()
+  }
+
+  open(): void {
+    this.readyState = FakeWebSocket.OPEN
+    this.onopen?.()
+  }
+
+  receive(frame: Record<string, unknown>): void {
+    this.onmessage?.({ data: JSON.stringify(frame) })
+  }
+
+  framesOfType(type: string): Record<string, unknown>[] {
+    return this.sent.filter((frame) => frame.type === type)
+  }
 }
 
-function jsonResponse(status: number, payload: unknown): Response {
-  return {
-    ok: false,
-    status,
-    body: null,
-    json: async () => payload,
-  } as unknown as Response
+async function waitFor(condition: () => boolean): Promise<void> {
+  for (let i = 0; i < 20; i += 1) {
+    if (condition()) return
+    await Promise.resolve()
+  }
+  throw new Error('condition not met')
 }
 
-const fetchMock = vi.fn()
+function lastSocket(): FakeWebSocket {
+  const socket = FakeWebSocket.instances[FakeWebSocket.instances.length - 1]
+  if (!socket) throw new Error('no websocket created')
+  return socket
+}
+
+async function completeReady(socket: FakeWebSocket, token = 'access-1'): Promise<void> {
+  socket.open()
+  await waitFor(() => socket.framesOfType('auth').length > 0)
+  expect(socket.framesOfType('auth')[0]).toEqual({ type: 'auth', token })
+  socket.receive({ type: 'ready', protocol: 1, project_id: 3 })
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
   localStorage.clear()
   localStorage.setItem('access_token', 'access-1')
-  vi.stubGlobal('fetch', fetchMock)
+  FakeWebSocket.instances = []
+  vi.stubGlobal('WebSocket', FakeWebSocket)
 })
 
 afterEach(() => {
+  closeAgentSocket()
   vi.unstubAllGlobals()
 })
 
 describe('streamAgentMessage', () => {
-  it('按契约拼接 URL、携带鉴权头，并把分片 SSE 转为页面事件', async () => {
-    fetchMock.mockResolvedValue(
-      sseResponse([
-        'event: delta\ndata: {"text":"你',
-        '好"}\n\nevent: tool\ndata: {"id":"call_1","name":"purchase_search_plans","title":"查询申购计划","status":"running"}\n\n',
-        'event: done\ndata: {"conversation_id":7,"message_id":9,"status":"COMPLETE"}\n\n',
-      ]),
-    )
+  it('连接 WS、首帧鉴权并按 turn_id 转发流式事件', async () => {
     const events: AgentStreamEvent[] = []
-    await streamAgentMessage(
+    const promise = streamAgentMessage(
       7,
       { content: '查计划' },
       { projectId: 3, onEvent: (event) => events.push(event) },
     )
+    const socket = lastSocket()
+    expect(socket.url).toBe(agentWebSocketUrl(3))
+    expect(socket.url).toContain('/api/v1/agent/ws?project_id=3')
+    expect(socket.url.startsWith('ws://')).toBe(true)
 
-    expect(fetchMock).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe(`${activeBackendUrl()}/agent/conversations/7/messages?project_id=3`)
-    expect(init).toMatchObject({
-      method: 'POST',
-      headers: {
-        Authorization: 'Bearer access-1',
-        'Content-Type': 'application/json',
-        Accept: 'text/event-stream',
-        'Idempotency-Key': expect.any(String),
-      },
-      body: JSON.stringify({ content: '查计划' }),
+    await completeReady(socket)
+    await waitFor(() => socket.framesOfType('turn.start').length > 0)
+    const start = socket.framesOfType('turn.start')[0]
+    expect(start).toMatchObject({ conversation_id: 7, content: '查计划' })
+    expect(typeof start.turn_id).toBe('string')
+
+    socket.receive({
+      type: 'turn.event',
+      turn_id: start.turn_id,
+      conversation_id: 7,
+      event: 'delta',
+      data: { text: '你好' },
     })
+    socket.receive({
+      type: 'turn.event',
+      turn_id: start.turn_id,
+      conversation_id: 7,
+      event: 'tool',
+      data: {
+        id: 'call_1',
+        name: 'purchase_search_plans',
+        title: '查询申购计划',
+        status: 'running',
+      },
+    })
+    socket.receive({
+      type: 'turn.event',
+      turn_id: start.turn_id,
+      conversation_id: 7,
+      event: 'done',
+      data: { conversation_id: 7, message_id: 9, status: 'COMPLETE' },
+    })
+    await promise
     expect(events).toEqual([
       { type: 'delta', text: '你好' },
       {
@@ -92,63 +149,79 @@ describe('streamAgentMessage', () => {
     ])
   })
 
-  it('401 时刷新令牌并重试一次', async () => {
-    vi.mocked(refreshAccessToken).mockResolvedValue('access-2')
-    fetchMock
-      .mockResolvedValueOnce(
-        jsonResponse(401, {
-          code: 'INVALID_TOKEN',
-          message: '令牌无效',
-          details: {},
-          request_id: 'req-1',
-        }),
-      )
-      .mockResolvedValueOnce(
-        sseResponse([
-          'event: delta\ndata: {"text":"ok"}\n\nevent: done\ndata: {"conversation_id":7,"message_id":9,"status":"COMPLETE"}\n\n',
-        ]),
-      )
+  it('首帧鉴权失败时刷新令牌并重连，沿用同一个 turn_id', async () => {
+    vi.mocked(refreshAccessToken).mockImplementation(async () => {
+      localStorage.setItem('access_token', 'access-2')
+      return 'access-2'
+    })
+    const promise = streamAgentMessage(7, { content: 'hi' }, { projectId: 3, onEvent: () => {} })
+    const first = lastSocket()
+    first.open()
+    await waitFor(() => first.framesOfType('auth').length > 0)
+    first.receive({ type: 'error', code: 'INVALID_TOKEN', message: '令牌无效' })
 
-    const events: AgentStreamEvent[] = []
-    await streamAgentMessage(
-      7,
-      { content: 'hi' },
-      { projectId: 3, onEvent: (event) => events.push(event) },
-    )
+    await waitFor(() => FakeWebSocket.instances.length === 2)
+    const second = lastSocket()
+    await completeReady(second, 'access-2')
+    await waitFor(() => second.framesOfType('turn.start').length > 0)
+    const start = second.framesOfType('turn.start')[0]
+    expect(typeof start.turn_id).toBe('string')
+    expect(vi.mocked(refreshAccessToken)).toHaveBeenCalledTimes(1)
 
-    expect(refreshAccessToken).toHaveBeenCalledTimes(1)
-    expect(fetchMock).toHaveBeenCalledTimes(2)
-    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe('Bearer access-2')
-    expect(fetchMock.mock.calls[1][1].headers['Idempotency-Key']).toBe(
-      fetchMock.mock.calls[0][1].headers['Idempotency-Key'],
-    )
-    expect(fetchMock.mock.calls[0][1].headers['Idempotency-Key']).toEqual(expect.any(String))
-    expect(events.map((event) => event.type)).toEqual(['delta', 'done'])
+    second.receive({
+      type: 'turn.event',
+      turn_id: start.turn_id,
+      conversation_id: 7,
+      event: 'done',
+      data: { conversation_id: 7, message_id: 9, status: 'COMPLETE' },
+    })
+    await promise
   })
 
-  it('非 2xx JSON 错误抛出带 code / message 的 AppError', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse(503, {
-        code: 'AGENT_NOT_CONFIGURED',
-        message: '内置智能体模型接口尚未配置',
-        details: {},
-        request_id: 'req-2',
-      }),
-    )
+  it('turn.rejected 转成带 code / message 的 AppError', async () => {
+    const promise = streamAgentMessage(7, { content: 'hi' }, { projectId: 3, onEvent: () => {} })
+    const socket = lastSocket()
+    await completeReady(socket)
+    await waitFor(() => socket.framesOfType('turn.start').length > 0)
+    const start = socket.framesOfType('turn.start')[0]
+    socket.receive({
+      type: 'turn.rejected',
+      turn_id: start.turn_id,
+      code: 'AGENT_NOT_CONFIGURED',
+      message: '内置智能体模型接口尚未配置',
+    })
+    await expect(promise).rejects.toMatchObject({
+      name: 'AppError',
+      code: 'AGENT_NOT_CONFIGURED',
+      message: '内置智能体模型接口尚未配置',
+    })
+  })
 
-    await expect(
-      streamAgentMessage(7, { content: 'hi' }, { projectId: 3, onEvent: () => undefined }),
-    ).rejects.toBeInstanceOf(AppError)
-    const error = await streamAgentMessage(
+  it('停止生成发送 turn.cancel 并以 AbortError 结束本轮', async () => {
+    const controller = new AbortController()
+    const promise = streamAgentMessage(
       7,
       { content: 'hi' },
-      { projectId: 3, onEvent: () => undefined },
-    ).then(
-      () => null,
-      (caught: unknown) => caught,
+      { projectId: 3, signal: controller.signal, onEvent: () => {} },
     )
-    expect(error).toBeInstanceOf(AppError)
-    expect((error as AppError).code).toBe('AGENT_NOT_CONFIGURED')
-    expect((error as AppError).message).toBe('内置智能体模型接口尚未配置')
+    const socket = lastSocket()
+    await completeReady(socket)
+    await waitFor(() => socket.framesOfType('turn.start').length > 0)
+    const start = socket.framesOfType('turn.start')[0]
+
+    controller.abort()
+    await expect(promise).rejects.toMatchObject({ name: 'AbortError' })
+    expect(socket.framesOfType('turn.cancel')).toEqual([
+      { type: 'turn.cancel', turn_id: start.turn_id },
+    ])
+  })
+
+  it('连接异常断开时本轮以 NETWORK_ERROR 失败', async () => {
+    const promise = streamAgentMessage(7, { content: 'hi' }, { projectId: 3, onEvent: () => {} })
+    const socket = lastSocket()
+    await completeReady(socket)
+    await waitFor(() => socket.framesOfType('turn.start').length > 0)
+    socket.close()
+    await expect(promise).rejects.toMatchObject({ name: 'AppError', code: 'NETWORK_ERROR' })
   })
 })

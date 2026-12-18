@@ -2,35 +2,28 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 import uuid
 from collections import deque
+from contextlib import asynccontextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, AsyncIterator
+from urllib.parse import urlsplit
 
 from httpx import AsyncClient
+from websockets.asyncio.client import connect
 
 from tests.conftest import auth_headers
-
-
-def parse_sse(text: str) -> list[tuple[str, dict]]:
-    events: list[tuple[str, dict]] = []
-    event = ""
-    for raw in text.splitlines():
-        line = raw.strip()
-        if line.startswith("event:"):
-            event = line[len("event:") :].strip()
-        elif line.startswith("data:"):
-            payload = line[len("data:") :].strip()
-            if payload:
-                events.append((event, json.loads(payload)))
-    return events
+from tests.testkit import settings
 
 
 class LLMStub:
     """最小 OpenAI 兼容流式模型桩：按队列返回预设 SSE 分片并记录请求。"""
 
-    def __init__(self) -> None:
+    def __init__(self, delay: float = 0.0) -> None:
         self.responses: deque[list[dict]] = deque()
         self.requests: list[dict] = []
+        self.delay = delay
         self._lock = threading.Lock()
         stub = self
 
@@ -48,11 +41,18 @@ class LLMStub:
                 self.send_header("Content-Type", "text/event-stream")
                 self.send_header("Connection", "close")
                 self.end_headers()
-                for chunk in chunks:
-                    self.wfile.write(f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode())
+                try:
+                    for chunk in chunks:
+                        if stub.delay:
+                            time.sleep(stub.delay)
+                        self.wfile.write(
+                            f"data: {json.dumps(chunk, ensure_ascii=False)}\n\n".encode()
+                        )
+                        self.wfile.flush()
+                    self.wfile.write(b"data: [DONE]\n\n")
                     self.wfile.flush()
-                self.wfile.write(b"data: [DONE]\n\n")
-                self.wfile.flush()
+                except (BrokenPipeError, ConnectionResetError, OSError):
+                    return
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -111,11 +111,61 @@ async def _point_llm_at_stub(client: AsyncClient, base_url: str) -> None:
     assert response.status_code == 200, response.text
 
 
+def agent_ws_url(project_id: int | None = 1) -> str:
+    parts = urlsplit(settings.API_BASE_URL)
+    scheme = "wss" if parts.scheme == "https" else "ws"
+    query = "" if project_id is None else f"?project_id={project_id}"
+    return f"{scheme}://{parts.netloc}/api/v1/agent/ws{query}"
+
+
+@asynccontextmanager
+async def agent_ws(token: str, project_id: int | None = 1) -> AsyncIterator[Any]:
+    async with connect(agent_ws_url(project_id), max_size=1 << 20) as ws:
+        await ws.send(json.dumps({"type": "auth", "token": token}))
+        ready = json.loads(await ws.recv())
+        assert ready["type"] == "ready", ready
+        yield ws
+
+
+def bearer(headers: dict[str, str]) -> str:
+    return headers["Authorization"].split(" ", 1)[1]
+
+
+async def run_turn(
+    ws: Any,
+    *,
+    conversation_id: int,
+    content: str,
+    turn_id: str,
+) -> list[tuple[str, dict]]:
+    await ws.send(
+        json.dumps(
+            {
+                "type": "turn.start",
+                "turn_id": turn_id,
+                "conversation_id": conversation_id,
+                "content": content,
+            }
+        )
+    )
+    events: list[tuple[str, dict]] = []
+    while True:
+        frame = json.loads(await ws.recv())
+        if frame["type"] == "turn.started":
+            assert frame["turn_id"] == turn_id
+            continue
+        if frame["type"] == "turn.rejected":
+            raise AssertionError(f"turn rejected: {frame}")
+        assert frame["type"] == "turn.event", frame
+        assert frame["turn_id"] == turn_id
+        events.append((frame["event"], frame["data"]))
+        if frame["event"] == "done":
+            return events
+
+
 async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncClient) -> None:
     stub = LLMStub()
-    stub.responses.append(
-        tool_call_chunks("purchase_search_plans", {"query": "SSE 测试物资"})
-    )
+    stub.responses.append(tool_call_chunks("purchase_search_plans", {"query": "WS 测试物资"}))
     stub.responses.append(content_chunks("查询完成。"))
     await _point_llm_at_stub(client, stub.base_url)
     try:
@@ -132,8 +182,8 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
             "/api/v1/procurement/plans",
             headers=purchase_headers,
             json={
-                "name": "SSE 测试物资",
-                "model_spec": "SSE-1",
+                "name": "WS 测试物资",
+                "model_spec": "WS-1",
                 "unit_name": "个",
                 "planned_qty": "1",
                 "usage": "测试",
@@ -149,36 +199,93 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         conversation_id = conversation.json()["id"]
 
         turn_key = f"turn-{uuid.uuid4().hex}"
-        stream_headers = {**purchase_headers, "Idempotency-Key": turn_key}
-        message = await client.post(
-            f"/api/v1/agent/conversations/{conversation_id}/messages?project_id=1",
-            headers=stream_headers,
-            json={"content": "查询 SSE 测试物资的申购计划"},
-        )
-        assert message.status_code == 200, message.text
-        assert message.headers["content-type"].startswith("text/event-stream")
-        events = parse_sse(message.text)
-        kinds = [event for event, _ in events]
-        assert "tool" in kinds and "delta" in kinds and "done" in kinds
-        tool_events = [data for event, data in events if event == "tool"]
-        assert any(item["status"] == "running" for item in tool_events)
-        assert any(item["status"] == "done" for item in tool_events)
-        assert "".join(data["text"] for event, data in events if event == "delta") == "查询完成。"
-        done = next(data for event, data in events if event == "done")
-        assert done["status"] == "COMPLETE"
+        async with agent_ws(bearer(purchase_headers)) as ws:
+            events = await run_turn(
+                ws,
+                conversation_id=conversation_id,
+                content="查询 WS 测试物资的申购计划",
+                turn_id=turn_key,
+            )
+            kinds = [event for event, _ in events]
+            assert "tool" in kinds and "delta" in kinds and "done" in kinds
+            tool_events = [data for event, data in events if event == "tool"]
+            assert any(item["status"] == "running" for item in tool_events)
+            assert any(item["status"] == "done" for item in tool_events)
+            assert "".join(data["text"] for event, data in events if event == "delta") == "查询完成。"
+            done = next(data for event, data in events if event == "done")
+            assert done["status"] == "COMPLETE"
 
-        assert len(stub.requests) == 2
-        first_request = stub.requests[0]
-        assert any(tool["function"]["name"] == "purchase_search_plans" for tool in first_request["tools"])
-        second_messages = stub.requests[1]["messages"]
-        assert any(msg.get("role") == "tool" and "items" in msg.get("content", "") for msg in second_messages)
+            assert len(stub.requests) == 2
+            first_request = stub.requests[0]
+            assert any(
+                tool["function"]["name"] == "purchase_search_plans"
+                for tool in first_request["tools"]
+            )
+            second_messages = stub.requests[1]["messages"]
+            assert any(
+                msg.get("role") == "tool" and "items" in msg.get("content", "")
+                for msg in second_messages
+            )
+
+            # 同一 turn_id 重放：不再请求模型，直接回放已保存结果。
+            replay_events = await run_turn(
+                ws,
+                conversation_id=conversation_id,
+                content="查询 WS 测试物资的申购计划",
+                turn_id=turn_key,
+            )
+            assert len(stub.requests) == 2
+            assert (
+                "".join(data["text"] for event, data in replay_events if event == "delta")
+                == "查询完成。"
+            )
+
+            # 同一连接并发第二个回合：直接拒绝，不影响已有连接。
+            slow_stub = LLMStub(delay=0.5)
+            slow_stub.responses.append(content_chunks("慢"))
+            await _point_llm_at_stub(client, slow_stub.base_url)
+            second_key = f"turn-{uuid.uuid4().hex}"
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "turn.start",
+                        "turn_id": second_key,
+                        "conversation_id": conversation_id,
+                        "content": "继续",
+                    }
+                )
+            )
+            started = json.loads(await ws.recv())
+            assert started["type"] == "turn.started", started
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "turn.start",
+                        "turn_id": f"turn-{uuid.uuid4().hex}",
+                        "conversation_id": conversation_id,
+                        "content": "并发",
+                    }
+                )
+            )
+            rejected = None
+            while rejected is None:
+                frame = json.loads(await ws.recv())
+                if frame["type"] == "turn.rejected":
+                    rejected = frame
+            assert rejected["code"] == "RESOURCE_BUSY"
+            while True:
+                frame = json.loads(await ws.recv())
+                if frame["type"] == "turn.event" and frame["event"] == "done":
+                    break
+            slow_stub.close()
+            await _point_llm_at_stub(client, stub.base_url)
 
         detail = await client.get(
             f"/api/v1/agent/conversations/{conversation_id}", headers=purchase_headers
         )
         assert detail.status_code == 200, detail.text
         data = detail.json()
-        assert [msg["role"] for msg in data["messages"]] == ["user", "assistant"]
+        assert [msg["role"] for msg in data["messages"][:2]] == ["user", "assistant"]
         answer = data["messages"][1]
         assert answer["content"] == "查询完成。"
         assert answer["status"] == "COMPLETE"
@@ -186,19 +293,22 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert answer["tool_trace"][0]["status"] == "done"
         assert answer["error_message"] is None
 
-        # 同一 Idempotency-Key 重放：不再请求模型，直接回放已保存结果。
-        replay = await client.post(
-            f"/api/v1/agent/conversations/{conversation_id}/messages?project_id=1",
-            headers=stream_headers,
-            json={"content": "查询 SSE 测试物资的申购计划"},
-        )
-        assert replay.status_code == 200, replay.text
-        assert len(stub.requests) == 2
-        replay_events = parse_sse(replay.text)
-        assert "".join(data["text"] for event, data in replay_events if event == "delta") == "查询完成。"
-
-        # 其它用户看不到这个会话。
+        # 其它用户不能在 WS 中向该会话发送消息，也看不到会话。
         readonly_headers = await auth_headers(client, "readonly")
+        async with agent_ws(bearer(readonly_headers)) as ws:
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "turn.start",
+                        "turn_id": f"turn-{uuid.uuid4().hex}",
+                        "conversation_id": conversation_id,
+                        "content": "越权访问",
+                    }
+                )
+            )
+            rejected = json.loads(await ws.recv())
+            assert rejected["type"] == "turn.rejected"
+            assert rejected["code"] == "NOT_FOUND"
         hidden = await client.get(
             f"/api/v1/agent/conversations/{conversation_id}", headers=readonly_headers
         )
@@ -221,6 +331,71 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
     finally:
         await _point_llm_at_stub(client, "")
         stub.close()
+
+
+async def test_agent_turn_cancel_persists_interrupted(client: AsyncClient) -> None:
+    stub = LLMStub(delay=0.5)
+    stub.responses.append(content_chunks("不会完成"))
+    await _point_llm_at_stub(client, stub.base_url)
+    try:
+        purchase_headers = await auth_headers(client, "purchase")
+        conversation = await client.post(
+            "/api/v1/agent/conversations",
+            headers=purchase_headers,
+        )
+        conversation_id = conversation.json()["id"]
+        turn_key = f"turn-{uuid.uuid4().hex}"
+        async with agent_ws(bearer(purchase_headers)) as ws:
+            await ws.send(
+                json.dumps(
+                    {
+                        "type": "turn.start",
+                        "turn_id": turn_key,
+                        "conversation_id": conversation_id,
+                        "content": "停止测试",
+                    }
+                )
+            )
+            started = json.loads(await ws.recv())
+            assert started["type"] == "turn.started", started
+            await ws.send(json.dumps({"type": "turn.cancel", "turn_id": turn_key}))
+            events: list[tuple[str, dict]] = []
+            while True:
+                frame = json.loads(await ws.recv())
+                if frame["type"] == "turn.event":
+                    events.append((frame["event"], frame["data"]))
+                    if frame["event"] == "done":
+                        break
+            done = next(data for event, data in events if event == "done")
+            assert done["status"] == "INTERRUPTED"
+            assert any(
+                event == "error" and data["code"] == "AGENT_INTERRUPTED"
+                for event, data in events
+            )
+
+        detail = await client.get(
+            f"/api/v1/agent/conversations/{conversation_id}", headers=purchase_headers
+        )
+        assistant = detail.json()["messages"][1]
+        assert assistant["status"] == "INTERRUPTED"
+    finally:
+        await _point_llm_at_stub(client, "")
+        stub.close()
+
+
+async def test_agent_ws_rejects_bad_token_and_missing_project(client: AsyncClient) -> None:
+    async with connect(agent_ws_url(1), max_size=1 << 20) as ws:
+        await ws.send(json.dumps({"type": "auth", "token": "not-a-valid-token"}))
+        frame = json.loads(await ws.recv())
+        assert frame["type"] == "error"
+        assert frame["code"] in ("INVALID_TOKEN", "UNAUTHORIZED")
+
+    purchase_headers = await auth_headers(client, "purchase")
+    async with connect(agent_ws_url(None), max_size=1 << 20) as ws:
+        await ws.send(json.dumps({"type": "auth", "token": bearer(purchase_headers)}))
+        frame = json.loads(await ws.recv())
+        assert frame["type"] == "error"
+        assert frame["code"] == "PROJECT_REQUIRED"
 
 
 async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None:

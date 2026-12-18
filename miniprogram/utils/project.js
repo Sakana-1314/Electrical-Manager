@@ -169,18 +169,25 @@ async function ensureProject(options = {}) {
 }
 
 /**
- * 切换当前项目：先持久化，再整页重启回首页。
+ * 切换当前项目：先持久化，再整页重启（默认回首页；智能体页可传 reLaunchUrl 重启到自身）。
  *
  * 整页重启与网页端切换项目后整页刷新的语义一致：列表 / 详情等页面都可能缓存了上一个项目的
- * 数据，重启最稳妥。重启前落一个一次性提示标记，由首页提示「已切换项目」。
+ * 数据，重启最稳妥。回首页时落一个一次性提示标记，由首页提示「已切换项目」。
  * id 非法时不切换也不重启，返回 null。
  */
-function switchProject(id) {
+function switchProject(id, options = {}) {
   const value = setCurrentProjectId(id);
   if (!value) return null;
-  writeStorage(PROJECT_SWITCH_NOTICE_KEY, 1);
+  const target =
+    typeof options.reLaunchUrl === 'string' &&
+    /^\/(pages|packages)\/[A-Za-z0-9_/-]+(\?.*)?$/.test(options.reLaunchUrl)
+      ? options.reLaunchUrl
+      : '/pages/home/home';
+  if (target === '/pages/home/home') {
+    writeStorage(PROJECT_SWITCH_NOTICE_KEY, 1);
+  }
   if (hasWx() && typeof wx.reLaunch === 'function') {
-    wx.reLaunch({ url: '/pages/home/home' });
+    wx.reLaunch({ url: target });
   }
   return value;
 }

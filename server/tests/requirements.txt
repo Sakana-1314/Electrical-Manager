@@ -4,6 +4,8 @@ pytest>=8.3,<9
 pytest-asyncio>=0.25,<1
 # HTTP 客户端（调用被测服务、上游桩）
 httpx>=0.28,<1
+# WebSocket 客户端（智能体流式对话黑盒测试）
+websockets>=13,<16
 # 直连被测服务的 PostgreSQL：造种子数据、核对落库结果
 sqlalchemy[asyncio]>=2.0.36,<3
 asyncpg>=0.30,<1

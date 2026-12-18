@@ -292,14 +292,16 @@ func RunTurn(ctx context.Context, turn *PreparedTurn, emit func(event string, da
 			errCode = "AGENT_INTERRUPTED"
 		}
 		assistant, persistErr := persistAssistant(ctx, turn, content.String(), status, message, trace)
-		if status == MessageInterrupted || emitErr != nil {
-			// 客户端已断开或主动停止，无法再推送事件。
+		if emitErr != nil {
+			// 传输已断开，无法再推送事件；中断状态仍已落库。
 			return runErr
 		}
 		if persistErr != nil && assistant == nil {
 			_ = safeEmit("error", map[string]any{"code": "AGENT_EXECUTION_FAILED", "message": "保存对话失败"})
+			_ = safeEmit("done", donePayload(turn.Conversation.ID, 0, status))
 			return persistErr
 		}
+		// 连接仍可写时（例如主动停止但连接保持）推送最终失败 / 中断事件与 done，便于客户端确认持久化状态。
 		_ = safeEmit("error", map[string]any{"code": errCode, "message": message})
 		_ = safeEmit("done", donePayload(turn.Conversation.ID, messageID(assistant), status))
 		return runErr
@@ -308,6 +310,7 @@ func RunTurn(ctx context.Context, turn *PreparedTurn, emit func(event string, da
 	assistant, err := persistAssistant(ctx, turn, content.String(), MessageComplete, "", trace)
 	if err != nil {
 		_ = safeEmit("error", map[string]any{"code": "AGENT_EXECUTION_FAILED", "message": "保存对话失败"})
+		_ = safeEmit("done", donePayload(turn.Conversation.ID, 0, MessageFailed))
 		return err
 	}
 	_ = safeEmit("done", donePayload(turn.Conversation.ID, messageID(assistant), MessageComplete))

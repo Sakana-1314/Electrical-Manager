@@ -27,6 +27,8 @@
 | code | HTTP | 含义 | 主要来源 |
 | --- | --- | --- | --- |
 | `AGENT_NOT_CONFIGURED` | 503 | 内置智能体模型接口尚未配置（需设置 `APP_AGENT_LLM_*` 环境变量） | `service/agent` |
+| `INVALID_MESSAGE` | 400 | 智能体 WebSocket 帧不是有效 JSON / 缺少 `type` / 首帧不是 `auth` / 使用了未知消息类型 | `api/agent`（WS 协议） |
+| `IDLE_TIMEOUT` | 无固定 | 智能体 WebSocket 连接空闲超时（60 秒未收到任何帧），连接随后关闭 | `api/agent`（WS 协议） |
 
 ## 申购项目（数据隔离）
 

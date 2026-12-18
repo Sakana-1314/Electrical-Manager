@@ -9,7 +9,7 @@ import type {
   AgentPromptTemplateRead,
   AgentToolTraceEntry,
 } from '@/api/generated'
-import { agentApi, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
+import { agentApi, closeAgentSocket, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
 import LoadingMask from '@/components/LoadingMask.vue'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
 import { renderMarkdown } from '@/utils/markdown'
@@ -466,6 +466,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   abortController?.abort()
+  closeAgentSocket()
 })
 </script>
 

@@ -336,10 +336,8 @@ const maxIdempotentBodyBytes = 32 << 20
 // 幂等键格式：1-64 位可见 ASCII 字符（不含空白 / 控制字符）。
 const maxIdempotencyKeyLen = 64
 
-// RequireIdempotencyKey 校验并返回写请求的 Idempotency-Key。
-// 所有非安全方法（POST/PUT/PATCH/DELETE）都必须携带；流式接口也复用同一请求头做轮次幂等键。
-func RequireIdempotencyKey(c *Ctx) (string, error) {
-	raw := c.GetHeader("Idempotency-Key")
+// ValidateIdempotencyKey 校验幂等键格式；HTTP 写请求头与 WebSocket 回合 turn_id 共用同一规则。
+func ValidateIdempotencyKey(raw string) (string, error) {
 	key := strings.TrimSpace(raw)
 	if key == "" {
 		return "", apperr.New("IDEMPOTENCY_KEY_REQUIRED", "写请求必须携带 Idempotency-Key 请求头").WithStatus(400)
@@ -348,6 +346,12 @@ func RequireIdempotencyKey(c *Ctx) (string, error) {
 		return "", apperr.New("IDEMPOTENCY_KEY_INVALID", "Idempotency-Key 格式无效：仅支持 1-64 位可见 ASCII 字符").WithStatus(400)
 	}
 	return key, nil
+}
+
+// RequireIdempotencyKey 校验并返回写请求的 Idempotency-Key。
+// 所有非安全方法（POST/PUT/PATCH/DELETE）都必须携带；流式接口也复用同一规则做轮次幂等键。
+func RequireIdempotencyKey(c *Ctx) (string, error) {
+	return ValidateIdempotencyKey(c.GetHeader("Idempotency-Key"))
 }
 
 func validIdempotencyKey(key string) bool {

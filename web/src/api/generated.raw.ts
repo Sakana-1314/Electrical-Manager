@@ -451,26 +451,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent/conversations/{conversation_id}/messages": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 发送消息（流式 SSE）
-         * @description 向会话发送一条用户消息，并以 SSE 流式返回模型回复与工具调用事件。`project_id` 必填，作为申购类工具的当前项目上下文；`Idempotency-Key` 请求头（1-64 位）作为本轮消息的幂等键，同一键仍在生成中返回 409 REQUEST_IN_PROGRESS，已完成重放已保存的事件。流式响应开始前的校验 / 认证 / 权限 / 冲突 / 模型未配置错误仍以 JSON 返回。
-         */
-        post: operations["stream_message_api_v1_agent_conversations__conversation_id__messages_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/warehouse/materials": {
         parameters: {
             query?: never;
@@ -2784,20 +2764,6 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
-        };
-        /**
-         * AgentMessageCreate
-         * @description 发送一条消息；幂等键由 Idempotency-Key 请求头提供（同时作为本轮 turn_id）。
-         * @example {
-         *       "content": "查一下最近的申购计划"
-         *     }
-         */
-        AgentMessageCreate: {
-            /**
-             * Content
-             * @description 用户消息内容（去掉首尾空白后不能为空）
-             */
-            content: string;
         };
         /**
          * AgentMessageRead
@@ -15044,141 +15010,6 @@ export interface operations {
                      *       "message": "请求字段或筛选参数不合法",
                      *       "details": {},
                      *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    stream_message_api_v1_agent_conversations__conversation_id__messages_post: {
-        parameters: {
-            query: {
-                /** @description 当前申购项目 id（申购类工具需要项目上下文；缺失返回 400 PROJECT_REQUIRED，项目不存在 / 停用返回 400 PROJECT_NOT_FOUND / PROJECT_DISABLED） */
-                project_id: number;
-            };
-            header: {
-                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                /** @description 会话 id（仅可访问当前登录用户自己的会话） */
-                conversation_id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AgentMessageCreate"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/event-stream": string;
-                };
-            };
-            /** @description 业务校验失败（缺少 project_id 返回 400 PROJECT_REQUIRED；会话或项目不存在返回 400 NOT_FOUND） */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足（没有使用该智能体的权限或当前账号没有可用工具） */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 同一 Idempotency-Key 的消息仍在生成中（REQUEST_IN_PROGRESS），请稍后重试 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED） */
-            503: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "AGENT_NOT_CONFIGURED",
-                     *       "message": "内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];
