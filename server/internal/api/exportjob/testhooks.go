@@ -6,7 +6,6 @@ import (
 	"os"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/exportjob"
@@ -23,7 +22,7 @@ import (
 //	POST /__test__/export-jobs/mark-stale            → {"count": n}
 //	POST /__test__/export-jobs/cleanup               {"retention_days": 30} → {"count": n}
 //	POST /__test__/export-jobs/run                   {"job_id": 1, "processor": "ok|app_error|invalid|crash", "result": {...}}
-//	POST /__test__/export-jobs/enqueue (?project_id=) {"export_type": "UNIT", "params": {...}, "result": {...}}
+//	POST /__test__/export-jobs/enqueue {"export_type": "UNIT", "params": {...}, "result": {...}}
 func registerTestHooks(r *web.Router) {
 	if os.Getenv("APP_TEST_HOOKS") != "1" {
 		return
@@ -110,7 +109,7 @@ func registerTestHooks(r *web.Router) {
 			return err
 		}
 		return c.OK(job)
-	}, auth.RequireProject)
+	})
 }
 
 type hookRun struct {

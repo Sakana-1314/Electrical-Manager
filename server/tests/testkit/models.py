@@ -110,7 +110,6 @@ class DomainEvent(Base):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     event_id: Mapped[str] = mapped_column(String(36))
     event_type: Mapped[str] = mapped_column(String(64))
-    project_id: Mapped[int | None] = mapped_column(BigInteger, ForeignKey("project.id"))
     payload: Mapped[dict[str, Any]] = mapped_column(JSON)
     status: Mapped[DomainEventStatus] = mapped_column(
         _enum(DomainEventStatus), server_default="PENDING"
@@ -172,7 +171,7 @@ class FileObject(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
-class ExcelImportJob(ProjectScoped, Base):
+class ExcelImportJob(Base):
     __tablename__ = "excel_import_job"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -191,7 +190,7 @@ class ExcelImportJob(ProjectScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
-class ExcelExportJob(ProjectScoped, Base):
+class ExcelExportJob(Base):
     __tablename__ = "excel_export_job"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -212,7 +211,7 @@ class ExcelExportJob(ProjectScoped, Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
-class ShareLink(ProjectScoped, Base):
+class ShareLink(Base):
     __tablename__ = "share_link"
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
@@ -283,7 +282,7 @@ class PurchaseMaterial(ProjectScoped, AuditColumns, Base):
     )
 
 
-class PurchaseMaterialImage(ProjectScoped, Base):
+class PurchaseMaterialImage(Base):
     __tablename__ = "purchase_material_image"
 
     material_id: Mapped[int] = mapped_column(
@@ -355,7 +354,7 @@ class PurchaseRequestLine(ProjectScoped, AuditColumns, Base):
 
 
 
-class PurchaseRequestLineImage(ProjectScoped, Base):
+class PurchaseRequestLineImage(Base):
     __tablename__ = "purchase_request_line_image"
 
     line_id: Mapped[int] = mapped_column(
@@ -380,12 +379,7 @@ class Ledger(AuditColumns, Base):
 
 
 PROJECT_SCOPED_MODELS: tuple[type[Any], ...] = (
-    ExcelExportJob,
-    ExcelImportJob,
     PurchaseMaterial,
-    PurchaseMaterialImage,
     PurchaseRequest,
     PurchaseRequestLine,
-    PurchaseRequestLineImage,
-    ShareLink,
 )

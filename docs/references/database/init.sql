@@ -243,7 +243,6 @@ CREATE TABLE IF NOT EXISTS domain_event (
   id BIGSERIAL NOT NULL,
   event_id VARCHAR(36) NOT NULL,
   event_type VARCHAR(64) NOT NULL,
-  project_id BIGINT NULL,
   payload JSON NOT NULL,
   status domaineventstatus NOT NULL DEFAULT 'PENDING',
   attempts SMALLINT NOT NULL DEFAULT 0,
@@ -253,15 +252,11 @@ CREATE TABLE IF NOT EXISTS domain_event (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_domain_event PRIMARY KEY (id),
   CONSTRAINT uq_domain_event_event_id UNIQUE (event_id),
-  CONSTRAINT fk_domain_event_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id) ON DELETE SET NULL,
   CONSTRAINT ck_domain_event_attempts_nonnegative CHECK (attempts >= 0)
 );
 
 CREATE INDEX IF NOT EXISTS ix_domain_event_pending
   ON domain_event (status, next_retry_at, id);
-CREATE INDEX IF NOT EXISTS ix_domain_event_project
-  ON domain_event (project_id);
 
 CREATE TABLE IF NOT EXISTS file_object (
   id VARCHAR(36) NOT NULL,
@@ -305,7 +300,6 @@ CREATE TABLE IF NOT EXISTS material_price (
 
 CREATE TABLE IF NOT EXISTS excel_import_job (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   import_type VARCHAR(32) NOT NULL,
   status excelimportjobstatus NOT NULL DEFAULT 'PENDING',
   original_filename VARCHAR(255) NOT NULL,
@@ -317,18 +311,14 @@ CREATE TABLE IF NOT EXISTS excel_import_job (
   started_at TIMESTAMP WITHOUT TIME ZONE NULL,
   finished_at TIMESTAMP WITHOUT TIME ZONE NULL,
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
-  CONSTRAINT pk_excel_import_job PRIMARY KEY (id),
-  CONSTRAINT fk_excel_import_job_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+  CONSTRAINT pk_excel_import_job PRIMARY KEY (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_excel_import_job_type_status
   ON excel_import_job (import_type, status, id);
-CREATE INDEX IF NOT EXISTS ix_excel_import_job_project_id ON excel_import_job (project_id);
 
 CREATE TABLE IF NOT EXISTS excel_export_job (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   export_type VARCHAR(32) NOT NULL,
   status excelexportjobstatus NOT NULL DEFAULT 'PENDING',
   download_filename VARCHAR(255) NULL,
@@ -344,18 +334,14 @@ CREATE TABLE IF NOT EXISTS excel_export_job (
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   CONSTRAINT pk_excel_export_job PRIMARY KEY (id),
   CONSTRAINT fk_excel_export_job_created_by_user
-    FOREIGN KEY (created_by) REFERENCES app_user (id),
-  CONSTRAINT fk_excel_export_job_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (created_by) REFERENCES app_user (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_excel_export_job_type_status
   ON excel_export_job (export_type, status, id);
-CREATE INDEX IF NOT EXISTS ix_excel_export_job_project_id ON excel_export_job (project_id);
 
 CREATE TABLE IF NOT EXISTS share_link (
   id BIGSERIAL NOT NULL,
-  project_id BIGINT NOT NULL,
   token VARCHAR(36) NOT NULL,
   share_type sharetype NOT NULL,
   item_ids JSON NOT NULL,
@@ -367,13 +353,10 @@ CREATE TABLE IF NOT EXISTS share_link (
   CONSTRAINT pk_share_link PRIMARY KEY (id),
   CONSTRAINT uq_share_link_token UNIQUE (token),
   CONSTRAINT fk_share_link_created_by_user
-    FOREIGN KEY (created_by) REFERENCES app_user (id),
-  CONSTRAINT fk_share_link_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (created_by) REFERENCES app_user (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_share_link_expires_at ON share_link (expires_at);
-CREATE INDEX IF NOT EXISTS ix_share_link_project_id ON share_link (project_id);
 
 CREATE TABLE IF NOT EXISTS huaxing_inventory (
   id BIGSERIAL NOT NULL,
@@ -547,20 +530,15 @@ CREATE TABLE IF NOT EXISTS stock_replenishment_policy (
 
 CREATE TABLE IF NOT EXISTS purchase_material_image (
   material_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_purchase_material_image PRIMARY KEY (material_id, file_id),
   CONSTRAINT fk_purchase_material_image_material_id_purchase_material
     FOREIGN KEY (material_id) REFERENCES purchase_material (id) ON DELETE CASCADE,
   CONSTRAINT fk_purchase_material_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_purchase_material_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_purchase_material_image_project_id
-  ON purchase_material_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_purchase_material_image_file_id ON purchase_material_image (file_id);
 
@@ -644,20 +622,15 @@ CREATE INDEX IF NOT EXISTS ix_purchase_request_line_project_status
 
 CREATE TABLE IF NOT EXISTS purchase_request_line_image (
   line_id BIGINT NOT NULL,
-  project_id BIGINT NOT NULL,
   file_id VARCHAR(36) NOT NULL,
   sort_order SMALLINT NOT NULL DEFAULT 0,
   CONSTRAINT pk_purchase_request_line_image PRIMARY KEY (line_id, file_id),
   CONSTRAINT fk_purchase_request_line_image_line_id_purchase_request_line
     FOREIGN KEY (line_id) REFERENCES purchase_request_line (id) ON DELETE CASCADE,
   CONSTRAINT fk_purchase_request_line_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id),
-  CONSTRAINT fk_purchase_request_line_image_project_id_project
-    FOREIGN KEY (project_id) REFERENCES project (id)
+    FOREIGN KEY (file_id) REFERENCES file_object (id)
 );
 
-CREATE INDEX IF NOT EXISTS ix_purchase_request_line_image_project_id
-  ON purchase_request_line_image (project_id);
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_purchase_request_line_image_file_id ON purchase_request_line_image (file_id);
 
@@ -1370,7 +1343,6 @@ COMMENT ON TABLE domain_event IS '领域事件 outbox（业务事务内写入，
 COMMENT ON COLUMN domain_event."id" IS '主键';
 COMMENT ON COLUMN domain_event."event_id" IS '事件唯一 id（UUID），订阅方按它幂等';
 COMMENT ON COLUMN domain_event."event_type" IS '事件类型（如 purchase.plan.created）';
-COMMENT ON COLUMN domain_event."project_id" IS '申购项目 id；全局业务事件为 NULL';
 COMMENT ON COLUMN domain_event."payload" IS '事件载荷（JSON）';
 COMMENT ON COLUMN domain_event."status" IS '投递状态（PENDING / PROCESSING / DONE / FAILED）';
 COMMENT ON COLUMN domain_event."attempts" IS '已尝试投递次数';
@@ -1406,7 +1378,6 @@ COMMENT ON COLUMN material_price."unit_price" IS '全成本单价-人民币；�
 COMMENT ON COLUMN material_price."created_at" IS '创建时间';
 COMMENT ON TABLE excel_import_job IS 'Excel 导入任务';
 COMMENT ON COLUMN excel_import_job."id" IS '主键';
-COMMENT ON COLUMN excel_import_job."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN excel_import_job."import_type" IS '导入类型标识';
 COMMENT ON COLUMN excel_import_job."status" IS '任务状态';
 COMMENT ON COLUMN excel_import_job."original_filename" IS '上传文件名';
@@ -1420,7 +1391,6 @@ COMMENT ON COLUMN excel_import_job."finished_at" IS '结束时间';
 COMMENT ON COLUMN excel_import_job."updated_at" IS '更新时间';
 COMMENT ON TABLE excel_export_job IS 'Excel 导出任务（`file_uuid` 为派生属性，无独立列）';
 COMMENT ON COLUMN excel_export_job."id" IS '主键';
-COMMENT ON COLUMN excel_export_job."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN excel_export_job."export_type" IS '导出类型标识';
 COMMENT ON COLUMN excel_export_job."status" IS '任务状态';
 COMMENT ON COLUMN excel_export_job."download_filename" IS '下载文件名';
@@ -1436,7 +1406,6 @@ COMMENT ON COLUMN excel_export_job."finished_at" IS '结束时间';
 COMMENT ON COLUMN excel_export_job."updated_at" IS '更新时间';
 COMMENT ON TABLE share_link IS '匿名分享链接';
 COMMENT ON COLUMN share_link."id" IS '主键';
-COMMENT ON COLUMN share_link."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN share_link."token" IS '分享令牌（UUID，唯一，不可猜解）';
 COMMENT ON COLUMN share_link."share_type" IS '分享数据类型，接口值为 `purchase_plan` / `purchase_record`';
 COMMENT ON COLUMN share_link."item_ids" IS '被分享数据行 id 数组（弱关联）';
@@ -1547,7 +1516,6 @@ COMMENT ON COLUMN stock_replenishment_policy."updated_at" IS '更新时间';
 COMMENT ON COLUMN stock_replenishment_policy."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
 COMMENT ON TABLE purchase_material_image IS '申购计划图片关联';
 COMMENT ON COLUMN purchase_material_image."material_id" IS '主键之一，关联申购计划';
-COMMENT ON COLUMN purchase_material_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_material_image."file_id" IS '主键之一，关联文件';
 COMMENT ON COLUMN purchase_material_image."sort_order" IS '展示排序';
 COMMENT ON TABLE purchase_plan_template IS '周期性申购计划模板';
@@ -1601,7 +1569,6 @@ COMMENT ON COLUMN purchase_request_line."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_request_line."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
 COMMENT ON TABLE purchase_request_line_image IS '申购记录行图片关联';
 COMMENT ON COLUMN purchase_request_line_image."line_id" IS '主键之一，关联申购记录行';
-COMMENT ON COLUMN purchase_request_line_image."project_id" IS '所属项目（业务数据按项目隔离）';
 COMMENT ON COLUMN purchase_request_line_image."file_id" IS '主键之一，关联文件';
 COMMENT ON COLUMN purchase_request_line_image."sort_order" IS '展示排序';
 COMMENT ON TABLE stock_operation_line IS '出入库单据明细行';

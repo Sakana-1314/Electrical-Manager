@@ -76,15 +76,12 @@ export class AppError extends Error {
   }
 }
 
-/** 申购域接口前缀：只有这些请求携带 ?project_id=；仓库 / 隐患 / 台账等全局接口不带。 */
+/** 申购接口前缀：只有这些请求可能携带 ?project_id=（周期模板生成计划仍用默认项目兜底）；其余全局接口不带。 */
 const PROJECT_SCOPED_API_PREFIXES = [
   '/procurement/plans',
   '/procurement/plan-templates',
   '/procurement/records',
   '/procurement/record-sync',
-  '/procurement/material-codes',
-  '/procurement/shares',
-  '/procurement/export-jobs',
 ]
 
 function isProjectScopedApi(url: string | undefined): boolean {
@@ -104,8 +101,8 @@ apiClient.interceptors.request.use((config) => {
   config.baseURL = activeBackendUrl()
   const token = localStorage.getItem('access_token')
   if (token) config.headers.Authorization = `Bearer ${token}`
-  // 申购数据按项目隔离：项目是业务查询字段 ?project_id=，不再放在请求头。
-  // 只有申购 / 编码库 / 分享 / 导出任务带该参数，全局接口保持干净。
+  // 项目是申购计划 / 记录的业务查询字段 ?project_id=，不再放在请求头。
+  // 只有申购计划 / 记录与周期模板生成计划带该参数，全局接口保持干净。
   const projectId = localStorage.getItem(CURRENT_PROJECT_STORAGE_KEY)
   const params = config.params as Record<string, unknown> | undefined
   // 显式传入 project_id（包括空串 / 'all'）时不再注入默认项目：申购列表用它表示「全部项目」。

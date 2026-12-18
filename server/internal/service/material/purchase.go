@@ -364,7 +364,7 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
 	if err := apperr.ValidateVersion(version, locked.Version); err != nil {
 		return err
 	}
-	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ? AND project_id = ?", locked.ID, locked.ProjectID); err != nil {
+	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ?", locked.ID); err != nil {
 		return err
 	}
 	var res sql.Result

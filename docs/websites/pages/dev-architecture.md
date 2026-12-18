@@ -170,7 +170,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：由 `web/src/api/client.ts` 注入 `?project_id=`；申购计划 / 申购记录在筛选面板提供项目筛选项（默认全部项目），智能体连接静默沿用当前项目（缺省回退默认项目）；全局接口忽略该参数 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：项目仅作为申购计划 / 记录列表筛选条件（默认全部项目），当前项目用于未显式指定项目的申购请求 / 周期模板生成计划兜底，以及智能体工具上下文 / MCP 链接；全局接口忽略该参数 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -187,7 +187,7 @@ web/src/
 | `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
-- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时注入 `?project_id=` 查询参数（只有申购接口使用，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
+- 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时仅给申购计划 / 记录 / 模板生成等申购接口注入 `?project_id=`（显式传 `project_id` 时不覆盖，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
 - 版本头：客户端**不统一注入**，由业务模块按需传 `If-Match`（值均为 `String(version)`），共 13 处：
   `procurement.deleteMaterial`、`procurement.restoreRecordToPlan`、`purchasePlanTemplates.deleteTemplate`、
   `inventory.deleteMaterial`、`dictionaries.deleteUser`、`projects.deleteProject`、
@@ -455,7 +455,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
   { id: 'be-layers', title: '分层与请求链' },
   { id: 'be-auth', title: '认证与权限' },
   { id: 'be-errors', title: '错误与响应头' },
-  { id: 'be-data', title: '项目隔离与数据库' },
+  { id: 'be-data', title: '项目归属与数据库' },
   { id: 'be-ops', title: '日志、配置与后台任务' },
   { id: 'be-mcp', title: '智能体、MCP、契约与部署' }
 ]">
@@ -506,7 +506,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | 事件目录 | `server/internal/domain/events.go` 的 `EventCatalog`：事件值、中文名、所属模块、说明；管理端自定义推送按目录勾选 |
 | 投递 | `domain-event-dispatcher` 用 `FOR UPDATE SKIP LOCKED` 认领 `PENDING` 事件，交给订阅者（环境变量 Webhook、管理端自定义推送），成功后标 `DONE`，失败按 1/5/15/60/180 分钟退避，最多 5 次 |
 | 幂等 | `domain_event.event_id` 唯一；`webhook_delivery` 以 `(event_id, platform)` 唯一，重复投递不会重复发送 |
-| 项目 | 申购事件带可空 `project_id`；仓库 / 隐患 / 台账 / 工作 / 用户事件为全局事件，项目为空 |
+| 项目 | `domain_event` 是全局 outbox，不带 `project_id`；事件载荷按业务需要携带项目信息 |
 | 选型 | 同事务强一致 → service 门面；异步副作用 / 通知 → 事件；对外客户端 → HTTP API；禁止模块间在进程内互发 HTTP |
 
 已接入事件：库存入库 / 出库、小程序用户绑定、用户创建 / 合并、申购计划创建 / 更新、申购记录创建、隐患登记 / 更新、台账建档 / 更新、工作任务创建 / 更新。
@@ -563,12 +563,12 @@ server/
 | `api/organization` | `/organizations*` | 读：`auth.CurrentUserOrRegistration`（用户编辑与报修表单要选组织；注册页可持注册凭证读取）；写：`auth.SystemAdmin` |
 | `api/settings` | `/system/settings/advanced` | 高级设置读写均需系统管理位（公开运行模式端点已移除） |
 | `api/stock` | `/warehouse/materials*`、`/warehouse/inventory/*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目参数 |
-| `api/codelib` | `/procurement/material-codes*` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |
+| `api/codelib` | `/procurement/material-codes*` | `auth.PurchaseReader`、`auth.PurchaseWriter`（全局数据） |
 | `api/huaxing` | `/warehouse/huaxing-inventory*` | `auth.HuaxingReader`、`auth.HuaxingWriter`（全局库存） |
 | `api/secondary` | `/warehouse/lite-inventory*` | `auth.LiteReader`、`auth.LiteWriter`（全局库存） |
-| `api/purchase` | `/procurement/plans*`、`/procurement/plan-templates*`、`/procurement/record-sync/*`、`/procurement/records*` | `auth.RequireProject`、`auth.PurchaseReader`、`auth.PurchaseWriter` |
-| `api/share` | `/procurement/shares` | 管理端点 `auth.RequireProject`、`auth.CurrentUser`；`GET /procurement/shares/{token}` 匿名 |
-| `api/exportjob` | `/procurement/export-jobs` | `GET /{job_id}` 挂 `auth.RequireProject`、`auth.CurrentUser`；`GET /files/{file_uuid}` 匿名 |
+| `api/purchase` | `/procurement/plans*`、`/procurement/plan-templates*`、`/procurement/record-sync/*`、`/procurement/records*` | `auth.OptionalProject`（需要归属项目的动作再挂 `auth.RequireProject` 或 service 校验）、`auth.PurchaseReader`、`auth.PurchaseWriter` |
+| `api/share` | `/procurement/shares` | 管理端点 `auth.CurrentUser`；`GET /procurement/shares/{token}` 匿名（全局表） |
+| `api/exportjob` | `/procurement/export-jobs` | `GET /{job_id}` 挂 `auth.CurrentUser`；`GET /files/{file_uuid}` 匿名（全局任务表） |
 | `api/files` | `/files/images` | 分组挂 `auth.SystemScope`；上传 / 查重用各写权限位（`auth.FileWriter`），附件治理用 `auth.SystemAdmin`；读图公开 |
 | `api/hazard` | `/hazards*`、`/hazards/types*`、`/hazards/units*` | `auth.HazardReader`、`auth.HazardWriter`（全局数据） |
 | `api/ledger` | `/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
@@ -652,7 +652,8 @@ sequenceDiagram
 | 图片上传 | `auth.FileWriter`（任一业务写权限位） | 图片上传与上传前查重 |
 | `auth.RegistrationCredential` | 依赖 | 校验微信注册凭证（`token_type=registration`），`auth.Registration(c)` 返回 `(app_id, openid)`，供 `/auth/registration` 完成注册用 |
 | `auth.CurrentUserOrRegistration` | 依赖 | 已登录用户或有效注册凭证（仅 `/organizations` 列表在读注册页组织选项时使用，不能访问业务接口） |
-| `auth.RequireProject` | 依赖 | 校验 `?project_id=` 并设为本请求会话的项目上下文（项目只由查询参数传递，见「项目隔离与数据库」） |
+| `auth.OptionalProject` | 依赖 | 读取可选的 `?project_id=`：数字时校验并设为项目上下文，缺省 / 空 / `all` 时进入系统上下文（跨全部项目） |
+| `auth.RequireProject` | 依赖 | 校验必须提供的 `?project_id=` 并设为本请求会话的项目上下文（项目只由查询参数传递，见「项目隔离与数据库」） |
 | `auth.SystemScope` | 依赖 | 把整个请求切到系统（跨项目）上下文，用于全局附件池接口 |
 | `c.DB` | `*db.Session` | 请求级会话，由 `web.H` 创建 |
 | `p.IfMatch()` | 参数读取 | 从 `If-Match` 头读乐观锁版本 |
@@ -825,44 +826,43 @@ CORS 的 `Access-Control-Expose-Headers` 暴露 `Content-Disposition`、`X-Reque
 
 <TabsContent id="be-data">
 
-### 项目隔离（只属于申购模块）
+### 项目归属与筛选（只属于申购计划 / 记录）
 
-项目不是全局多租户：只有**申购管理**的 12 张表带 `project_id`，仓库、华星、二级库 Lite、隐患、台账、工作管理都是全局数据。项目维度由「申购路由依赖 + 会话上的项目上下文 + 申购 SQL 显式按 `project_id` 过滤」实现，不参与全局中间件。
+项目不是全局多租户：只有**申购计划**（`purchase_material`）与**申购记录**（`purchase_request` / `purchase_request_line`）3 张表带 `project_id`，并且项目是这两类列表的普通筛选条件（默认全部项目）。物料编码库、价格、周期计划模板及其图片、图片关联表、分享链接、导入导出任务、`domain_event`，以及仓库、华星、二级库 Lite、隐患、台账、工作管理都是全局数据。项目维度由「可选项目查询参数 → 会话上的项目上下文 → 项目域 SQL 按 `project_id` 过滤」实现，不参与全局中间件。
 
 | 机制 | 实现 |
 | --- | --- |
-| 项目上下文 | `auth.RequireProject` 读取业务查询参数 `?project_id=`（缺省 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`）后 `c.DB.SetProject(id)`；只挂在申购 / 编码库 / 价格 / 分享 / 导出任务等申购域路由上 |
-| 读写过滤 | 申购域表的每条 SQL 都显式写 `project_id = ?`，项目 id 取 `s.ProjectID()`；列表查询用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件；INSERT 写入当前项目 id |
-| fail-closed | 申购服务调用 `s.ProjectID()` 时未设定项目返回 400 `PROJECT_REQUIRED`，不会静默变成「看到全部项目」 |
-| 全局数据 | 仓库 / 隐患 / 台账 / 工作服务不再读取项目上下文，SQL 不带 `project_id`，也不挂 `auth.RequireProject` |
-| 系统上下文 | 申购域里确实跨项目的入口显式进入系统上下文：`s.System()`、`db.SystemSession(ctx)`、`auth.SystemScope`；系统上下文里 `ScopeFilter` 不加项目条件 |
-| 切换项目 | `s.WithProject(pid)` 返回共享同一事务、处于指定项目的副本；后台任务用 `db.ProjectSession(ctx, job.ProjectID)` 按任务行恢复项目 |
-| 唯一键 | 申购域唯一键带 `project_id`（如 `(project_id, material_code)`），编码按项目独立维护；仓库 / 隐患的编号全局唯一 |
+| 项目上下文 | `auth.OptionalProject` 读取 `?project_id=`：数字时校验存在且启用后 `c.DB.SetProject(id)`，缺省 / 空 / `all` 时 `c.DB.SetSystem()` 跨全部项目；`auth.RequireProject` 用于必须归属项目的动作（缺失 400 `PROJECT_REQUIRED`，非整数 422，项目不存在 / 停用 400 `PROJECT_NOT_FOUND` / `PROJECT_DISABLED`） |
+| 读写过滤 | 项目域表的 SQL 用 `common.Where.Scope(s, alias)` / `s.ScopeFilter(alias)` 追加条件，项目 id 取 `s.ProjectID()`；写入时把项目 id 写入记录（如从计划转入记录沿用计划所属项目）；按 id 跨项目操作在系统上下文执行 |
+| fail-closed | 需要项目的写入调用 `s.ProjectID()` 时未设定项目返回 400 `PROJECT_REQUIRED`，不会静默变成「写入任意项目」 |
+| 全局数据 | 编码库 / 价格 / 周期模板 / 分享 / 导入导出任务 / 仓库 / 隐患 / 台账 / 工作服务不读取项目上下文，SQL 不带 `project_id`，也不挂项目依赖 |
+| 系统上下文 | `s.System()`、`db.SystemSession(ctx)`、`auth.SystemScope`；系统上下文里 `ScopeFilter` 不加项目条件 |
+| 唯一键 | 只有项目域表带 `project_id` 唯一键（`purchase_request_line` 的 `(project_id, source_plan_id)`）；全局表唯一键不按项目拆分 |
 
 ```mermaid
 flowchart LR
-    H["查询参数 ?project_id="] --> R["申购路由依赖 auth.RequireProject：校验项目存在且启用"]
-    R --> S["web.H：会话设定项目"]
-    S --> Q["申购 service：s.ProjectID() + SQL 显式 project_id = ?"]
+    H["查询参数 ?project_id="] --> R["申购路由 auth.OptionalProject / auth.RequireProject：数字→项目上下文；缺省/all→系统上下文"]
+    R --> S["web.H：会话设定项目或系统上下文"]
+    S --> Q["申购 service：ScopeFilter / s.ProjectID() + SQL 显式 project_id = ?"]
     Q --> DB[("PostgreSQL")]
-    G["仓库 / 隐患 / 台账 / 工作路由：不读项目参数"] --> DB
-    SYS["申购域系统级入口：s.System() / db.SystemSession / auth.SystemScope"] --> DB
+    G["全局接口 / 仓库 / 隐患 / 台账 / 工作路由：不读项目参数"] --> DB
+    SYS["后台任务 / 匿名分享与下载 / 清理：db.SystemSession / s.System"] --> DB
 ```
 
-项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（12 张，删除项目前的数据统计依赖它）；新增**申购**表必须带 `project_id` 并登记进该清单，同时改 `init.sql` 与 Go 模型。新增仓库 / 隐患 / 台账 / 工作表则不登记。
+项目域表清单在 `server/internal/model` 的 `ProjectScopedTables`（3 张，删除项目前的数据统计依赖它）；新增表默认全局，确属按项目维护的申购表才带 `project_id` 并登记，同时改 `init.sql` 与 Go 模型。
 
 上下文来源：
 
 | 入口 | 项目从哪来 |
 | --- | --- |
-| 网页端申购接口 | `?project_id=`（前端 `web/src/api/client.ts` 统一注入；申购计划 / 申购记录筛选面板提供项目筛选（默认全部项目）） |
-| 编码库 / 价格 / 分享 / 导出任务 | 同属申购域，路由显式挂 `auth.RequireProject` |
-| 小程序申购接口 | 与网页端共用 `auth.RequireProject`：客户端请求前自动解析当前项目并带 `?project_id=`，缺失按 `PROJECT_REQUIRED` 拒绝 |
+| 申购计划 / 记录列表与筛选 | 筛选面板显式传 `?project_id=`（默认 `all` 全部项目，或具体项目 id）；筛选选项随项目筛选刷新 |
+| 必须归属项目的写操作 | 网页端创建计划弹窗 / 行操作带目标项目 id；小程序详情页从列表行路由参数带上 `project_id`；周期模板生成计划使用当前默认项目 |
+| 全局接口（编码库 / 价格 / 周期模板 CRUD / 分享 / 导出任务查询） | 不读取项目参数，路由无项目依赖 |
 | MCP | 连接链接上的 `?project_id=`（须为存在且启用的项目，否则回退默认项目），缺省时用默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `GET /agent/ws?project_id=` 作为申购类工具上下文（静默使用申购模块当前项目，缺省/无效/停用回退默认项目），页面不提供项目切换 |
-| 匿名分享页 | 先在系统上下文里按 token 取 `share_link`，再 `s.WithProject(link.ProjectID)` 读数据 |
-| 导入 / 导出任务 | 任务行记录 `project_id`，后台 goroutine 用 `db.ProjectSession(ctx, job.ProjectID)` 恢复上下文；华星 / 二级库 Lite 的全局导入任务落在默认项目下，仅用于任务归属与去重 |
-| 清理任务、附件引用统计、匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
+| 匿名分享页 | 在系统上下文里按 token 取全局 `share_link`，再按 `item_ids` 读取计划 / 记录数据 |
+| 导入 / 导出后台任务 | 任务表是全局表，后台 goroutine 使用 `db.SystemSession` 系统上下文执行，不保存项目 |
+| 事件投递 / 清理任务 / 附件引用统计 / 匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
 
 ### 数据库会话与事务
 | 项 | 真实配置（`server/internal/db`） |
@@ -879,8 +879,8 @@ flowchart LR
 | 自行提交的示例 | 说明 |
 | --- | --- |
 | `service/file` 上传 | 上传是独立提交，只有数据库记录真正提交后才返回成功；提交失败回收已写磁盘文件。软删除 / 撤销删除 / 清理悬空文件同样自行提交 |
-| `service/importjob.EnqueueImport`、`service/exportjob` 登记任务 | 在独立的 `db.ProjectSession` 里登记任务并立即提交，再启动后台 goroutine |
-| 后台任务（常驻任务、导入 / 导出子任务、Webhook 投递） | 不使用请求会话，而是 `db.SystemSession` / `db.ProjectSession` 自建会话并自行 `Commit()` |
+| `service/importjob.EnqueueImport`、`service/exportjob` 登记任务 | 在独立的 `db.SystemSession` 里登记任务并立即提交，再启动后台 goroutine |
+| 后台任务（常驻任务、导入 / 导出子任务、Webhook 投递） | 不使用请求会话，而是 `db.SystemSession` 自建会话并自行 `Commit()` |
 | 并发控制 | 关键互斥写路径（申购计划转记录、导入登记、智能体会话轮次）先取 Redis 锁（fail-closed），锁覆盖到事务提交或整轮流式结束；数据库内库存余额 / 物资按 id 升序 `FOR UPDATE`，申购计划 / 记录批量操作按 id 加锁，Webhook 投递认领、附件清理用 `FOR UPDATE SKIP LOCKED` |
 #### DB 计时实现（`server/internal/db` 的 `Timing`）
 | 阶段 | 行为 |
@@ -1248,18 +1248,17 @@ flowchart LR
 
 不使用 `@media (prefers-color-scheme)` 切换主题（媒体查询只跟随系统，与显式档并存会互相覆盖），也不引入 `tdesign-miniprogram` 自带的 `common/style/theme/*` 媒体查询主题；页面样式只引用令牌，颜色字面量只允许出现在 `app.wxss` 的令牌定义里，以上均由 `node scripts/check.js` 校验。
 
-### 当前项目（多项目数据隔离）
+### 当前项目（申购筛选条件）
 
-只有申购数据按项目隔离，小程序一次只处理一个申购项目：默认使用默认项目，只在申购管理模块列表页顶部用 `project-switcher` 组件切换（`t-picker` 滚轮选择器，确认后 `wx.reLaunch` 回当前申购页面并保留查询串）。仓库 / 隐患 / 台账 / 工作 / 检修作业 / 智能体 / 个人信息 / 组织架构都不提供也不随项目切换；智能体连接只静默沿用已选申购项目作为申购工具上下文（缺省回退默认项目）。
+只有申购计划 / 申购记录按项目归属，项目是这两类列表的普通筛选条件（筛选面板首项为「全部项目」，默认 `all` 跨全部项目）。小程序不提供全局项目切换条或顶部 `project-switcher`；仓库 / 隐患 / 台账 / 工作 / 检修作业 / 智能体 / 个人信息 / 组织架构都使用全局数据，物料编码库 / 价格 / 周期计划模板也是全局数据。智能体连接只静默沿用当前项目作为申购工具上下文（缺省回退默认项目）。
 
 | 项 | 实现 |
 | --- | --- |
-| 列表来源 | `GET /projects`（统一访问令牌鉴权，返回全部项目含停用项，前端只展示启用项） |
-| 存储 | storage 键 `currentProjectId`，不落库；本机切换不影响网页端 |
-| 查询参数 | `utils/request.js` 在请求与图片上传时都带上 `?project_id=`（每次尝试重新读取，重登/重试后仍生效）；只有申购接口使用，全局接口忽略 |
-| 默认兜底 | 不带项目参数时服务端使用默认项目 |
-| 切换入口 | 仅申购管理模块列表页顶部 `components/project-switcher`：打开 `t-picker` + `t-picker-item`（选项按组件的 `label` / `value` 契约传入），取消 / 确认文案来自 `utils/i18n.js`；确认后 `wx.reLaunch` 重启回当前申购页面并保留查询串 |
-| 失效恢复 | 服务端返回 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时，小程序清掉已存项目、重新解析默认项目并重试一次 |
+| 列表来源 | `GET /projects`（统一访问令牌鉴权，返回全部项目含停用项，前端只展示启用项作为筛选选项） |
+| 存储 | storage 键 `currentProjectId`，用于未显式指定项目的申购请求兜底；本机修改不影响网页端 |
+| 查询参数 | `utils/request.js` 只给申购计划 / 记录 / 记录同步请求注入当前项目（调用方显式传 `project_id` 时以调用方为准，列表默认传 `all`）；全局接口不注入 |
+| 筛选入口 | 申购计划 / 申购记录筛选面板的 `project` 分区（`kind: single`，首项「全部项目」`value: 'all'`（列表请求默认传 `all`））；切换项目时重拉筛选选项 |
+| 失效恢复 | 显式筛选或详情请求返回 `PROJECT_DISABLED` / `PROJECT_NOT_FOUND` 时，由页面提示并重置筛选为全部项目；自动注入的请求会清掉旧缓存并重试一次 |
 
 ### 登录与建档
 

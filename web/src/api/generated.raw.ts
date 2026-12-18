@@ -19349,7 +19349,6 @@ export interface operations {
                 name?: string | null;
                 model_spec?: string | null;
                 material_code?: string | null;
-                project_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -19698,7 +19697,6 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
-                project_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -19811,7 +19809,6 @@ export interface operations {
         parameters: {
             query: {
                 material_code: string;
-                project_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -19925,7 +19922,6 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
-                project_id?: number | null;
             };
             header: {
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
@@ -20056,7 +20052,6 @@ export interface operations {
         parameters: {
             query?: {
                 table?: components["schemas"]["MaterialCodeImportTable"];
-                project_id?: number | null;
             };
             header?: never;
             path: {
@@ -24209,7 +24204,6 @@ export interface operations {
                 category?: string | null;
                 sort_by?: string | null;
                 sort_order?: "asc" | "desc";
-                project_id?: number | null;
             };
             header?: never;
             path?: never;
@@ -24412,9 +24406,7 @@ export interface operations {
     };
     create_template_api_v1_procurement_plan_templates_post: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header: {
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
@@ -24550,9 +24542,7 @@ export interface operations {
     };
     filter_options_api_v1_procurement_plan_templates_filter_options_get: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -24675,9 +24665,7 @@ export interface operations {
     };
     template_detail_api_v1_procurement_plan_templates__template_id__get: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header?: never;
             path: {
                 template_id: number;
@@ -24808,9 +24796,7 @@ export interface operations {
     };
     delete_template_api_v1_procurement_plan_templates__template_id__delete: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header: {
                 "if-match"?: string | null;
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
@@ -24919,9 +24905,7 @@ export interface operations {
     };
     update_template_api_v1_procurement_plan_templates__template_id__patch: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header: {
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];

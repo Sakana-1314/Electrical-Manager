@@ -28,14 +28,10 @@ func Publish(s *db.Session, eventType string, data map[string]any) error {
 	if err != nil {
 		return err
 	}
-	var projectID *int64
-	if pid := s.ProjectIDOrZero(); pid > 0 {
-		projectID = &pid
-	}
 	now := common.UTCNow()
 	_, err = s.Insert(
-		"INSERT INTO domain_event (event_id, event_type, project_id, payload, status, attempts, next_retry_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		security.UUID4(), eventType, projectID, payload, StatusPending, 0, now, now, now,
+		"INSERT INTO domain_event (event_id, event_type, payload, status, attempts, next_retry_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		security.UUID4(), eventType, payload, StatusPending, 0, now, now, now,
 	)
 	return err
 }

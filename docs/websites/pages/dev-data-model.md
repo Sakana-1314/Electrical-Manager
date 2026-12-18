@@ -116,13 +116,13 @@ flowchart TD
 
 ### 项目：只属于申购模块的隔离维度
 
-只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；二级库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。同一用户可访问全部项目，但同一时刻只处理一个项目下的申购数据（网页端在申购管理模块顶部切换，小程序在申购列表页顶部切换；其他模块不提供项目切换）。
+只有申购计划与申购记录按项目区分：物料编码库、价格、周期计划模板、分享链接、导入导出任务、图片关联以及二级库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。项目是申购计划 / 申购记录列表的普通筛选项，默认显示全部项目（网页端与小程序均在申购列表筛选面板中选择项目；其他模块不提供项目切换）。
 
 ```mermaid
 erDiagram
     project ||--o{ purchase_material : "归属项目"
     project ||--o{ purchase_request : "归属项目"
-    project ||--o{ share_link : "归属项目"
+    project ||--o{ purchase_request_line : "归属项目"
 ```
 
 | 列 | 类型 | 说明 |
@@ -138,15 +138,15 @@ erDiagram
 
 默认项目不能停用、不能删除，也不能直接取消默认（把别的项目设为默认即可）；项目下已有申购数据时不能删除，只能停用。
 
-### 项目域表（8 张）
+### 项目域表（3 张）
 
-`excel_import_job`、`excel_export_job`、`purchase_material`、`purchase_material_image`、`purchase_request`、`purchase_request_line`、`purchase_request_line_image`、`share_link`。
+`purchase_material`、`purchase_request`、`purchase_request_line`。
 
 每张表都有 `project_id BIGINT NOT NULL` + 索引 + 外键 `fk_<表>_project_id_project`（`ON DELETE` 不级联：有申购数据的项目删不掉）。Go 侧清单登记在 `server/internal/model` 的 `ProjectScopedTables`，申购业务 SQL 显式按 `project_id` 过滤。`project` 表本身是全局表。
 
-### 全局表（40 张，不隔离）
+### 全局表（45 张，不隔离）
 
-`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`。
+`project`、`app_user`、`third_party_account`、`system_setting`、`organization`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`push_channel`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`，以及原来的仓库 / 隐患 / 台账 / 工作表：`stock_material`、`stock_balance`、`stock_operation`、`stock_operation_line`、`stock_material_image`、`stock_replenishment_policy`、`huaxing_inventory`、`lite_inventory`、`hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image`、`ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image`、`work_task`、`work_task_image`、`repair_order`、`repair_report_image`、`repair_completion_image`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`、`excel_import_job`、`excel_export_job`、`purchase_material_image`、`purchase_request_line_image`、`share_link`。
 
 | 表 | 不隔离的原因 |
 | --- | --- |
@@ -157,7 +157,7 @@ erDiagram
 | `system_setting` | 系统配置类（高级设置：小程序注册开关、默认用户权限位） |
 | `webhook_delivery` | 集成投递队列（环境变量渠道与管理端自定义渠道共用，`channel_id` 为空表示环境变量渠道） |
 | `push_channel` | 管理端自定义推送渠道（WebHook URL / Secret 加密入库、读取回显；事件按渠道勾选） |
-| `domain_event` | 领域事件 outbox：申购事件带可空 `project_id`，全局业务事件为空，由 dispatcher 异步投递 |
+| `domain_event` | 领域事件 outbox：全局事件表，由 dispatcher 异步投递 |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
 | `agent_resource` / `agent_prompt_template` | 智能体资源与提示词模板是全局能力目录，按权限键控制可见性，不随项目切换 |
@@ -176,11 +176,11 @@ erDiagram
 
 ```mermaid
 flowchart TD
-    H["查询参数 ?project_id="] --> P["申购接口：缺失即 400 PROJECT_REQUIRED"]
-    M["小程序：申购接口缺失时落默认项目"] --> D["默认项目 is_default"]
-    MCP["MCP：申购操作请求头优先，缺省用默认项目"] --> D
-    ANON["匿名分享页：按 share_link.project_id"] --> R["读取时切到该分享所属项目"]
-    JOB["导入 / 导出后台任务：按任务行的 project_id"] --> R
+    H["查询参数 ?project_id="] --> P["申购接口：缺省或 all 时跨全部项目；数字时限定该项目"]
+    M["小程序：申购请求未显式传 project_id 时落当前项目"] --> D["默认项目 is_default"]
+    MCP["MCP：链接 project_id 优先，缺省用默认项目"] --> D
+    ANON["匿名分享页：按分享行 item_ids 在系统上下文读取数据"] --> ALL["不限制项目，直接按行 id 读取"]
+    JOB["导入 / 导出后台任务：系统上下文执行"] --> ALL
     G["仓库 / 隐患 / 台账 / 工作接口"] --> ALL["不读取项目参数，直接读写全局数据"]
 ```
 
@@ -198,7 +198,7 @@ flowchart TD
 | `organization` | `Organization` | 组织架构树（一级组织 + 二级单位，至多 3 层；`is_default` 标记新用户默认归属） | 用户 |
 | `third_party_account` | `ThirdPartyAccount` | 三方账号（一个用户可绑定多个；provider + app_id + openid 唯一） | 用户 |
 | `system_setting` | `SystemSetting` | 系统设置键值表 | 系统配置 |
-| `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、可空项目、载荷、投递状态） | 平台 |
+| `domain_event` | `DomainEvent` | 领域事件 outbox（事件值、载荷、投递状态） | 平台 |
 | `webhook_delivery` | `WebhookDelivery` | Webhook 投递记录与重试状态（环境变量渠道或 `push_channel`） | Webhook |
 | `push_channel` | `PushChannel` | 管理端自定义推送渠道（加密凭证、启用状态、订阅事件） | Webhook |
 | `file_object` | `FileObject` | 文件对象元数据（图片等） | 文件 |
@@ -432,7 +432,7 @@ erDiagram
 | `excel_import_job` | `error_message` | VARCHAR(1000) | 是 | NULL | 错误信息 |
 | `excel_import_job` | `started_at` | DATETIME(6) | 是 | NULL | 开始执行时间 |
 | `excel_import_job` | `finished_at` | DATETIME(6) | 是 | NULL | 结束时间 |
-| `excel_import_job` | *索引 / 外键* | — | — | — | 索引 `pk_excel_import_job(id)`、`ix_excel_import_job_type_status(import_type, status, id)`；外键 `project_id → project.id`（无 `ON DELETE` 子句，即 RESTRICT） |
+| `excel_import_job` | *索引 / 外键* | — | — | — | 索引 `pk_excel_import_job(id)`、`ix_excel_import_job_type_status(import_type, status, id)` |
 | `excel_export_job` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `excel_export_job` | `export_type` | VARCHAR(32) | 否 | 无 | 导出类型标识 |
 | `excel_export_job` | `status` | ENUM('PENDING','RUNNING','SUCCEEDED','FAILED') | 否 | `'PENDING'` | 任务状态 |

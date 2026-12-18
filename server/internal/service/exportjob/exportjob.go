@@ -34,7 +34,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
 
-// Processor 是导出处理器：s 是任务所属项目的独立会话（只读查询即可，调用方负责关闭），
+// Processor 是导出处理器：s 是任务使用的系统上下文独立会话（只读查询即可，调用方负责关闭），
 // target 是待写入的目标文件路径（用 excelexport.WriteExportFile 原子写入）。
 type Processor func(ctx context.Context, s *db.Session, target string) (map[string]any, error)
 
@@ -98,31 +98,26 @@ func removeFile(path string) {
 }
 
 // EnqueueExport 登记 PENDING 任务并启动后台执行（导出只读，允许并发，不做 409 限制）。
-// s 只用于取当前请求的项目上下文；params 是请求参数快照（序列化为 JSON，nil 存 NULL）。
+// params 是请求参数快照（序列化为 JSON，nil 存 NULL）；任务本身是全局表，不保存项目。
 func EnqueueExport(s *db.Session, exportType string, params any, processor Processor, createdBy *int64) (schema.ExcelExportJobRead, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.ExcelExportJobRead{}, err
-	}
 	paramsJSON, err := jtype.ToJSON(params)
 	if err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
-	ss := db.ProjectSession(context.Background(), pid)
+	ss := db.SystemSession(context.Background())
 	defer ss.Close()
 	now := common.UTCNow()
 	id, err := ss.Insert(
-		"INSERT INTO excel_export_job (project_id, export_type, status, params, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		pid, exportType, domain.JobPending, paramsJSON, createdBy, now, now)
+		"INSERT INTO excel_export_job (export_type, status, params, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+		exportType, domain.JobPending, paramsJSON, createdBy, now, now)
 	if err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
 	if err := ss.Commit(); err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
-	// 读回（params 以数据库 JSON 列的规范形式返回，与 refresh 一致）。
 	var job model.ExcelExportJob
-	if err := ss.Get(&job, "SELECT "+model.ColsExcelExportJob+" FROM excel_export_job WHERE id = ? AND project_id = ?", id, pid); err != nil {
+	if err := ss.Get(&job, "SELECT "+model.ColsExcelExportJob+" FROM excel_export_job WHERE id = ?", id); err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
 	_ = ss.Commit()
@@ -140,14 +135,10 @@ func visibleTo(s *db.Session, job *model.ExcelExportJob, user *model.User) bool 
 		domain.Permission(user.Permissions).Has(domain.PermSystemAdmin)
 }
 
-// GetExportJob 读取当前项目的导出任务（属主校验，不可见按不存在处理）。
+// GetExportJob 按 id 读取导出任务（属主校验，不可见按不存在处理）。
 func GetExportJob(s *db.Session, jobID int64, user *model.User) (schema.ExcelExportJobRead, error) {
-	pid, err := s.ProjectID()
-	if err != nil {
-		return schema.ExcelExportJobRead{}, err
-	}
 	var job model.ExcelExportJob
-	ok, err := s.Find(&job, "SELECT "+model.ColsExcelExportJob+" FROM excel_export_job WHERE id = ? AND project_id = ?", jobID, pid)
+	ok, err := s.System().Find(&job, "SELECT "+model.ColsExcelExportJob+" FROM excel_export_job WHERE id = ?", jobID)
 	if err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
@@ -346,10 +337,10 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 		return
 	}
 
-	result, downloadFilename, errCode, errMsg := runProcessor(ctx, jobID, job.ProjectID, filePath, processor)
+	result, downloadFilename, errCode, errMsg := runProcessor(ctx, jobID, filePath, processor)
 
 	func() {
-		s := db.ProjectSession(ctx, job.ProjectID)
+		s := db.SystemSession(ctx)
 		defer s.Close()
 		status := domain.JobSucceeded
 		if errCode != nil {
@@ -361,8 +352,8 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 		}
 		now := common.UTCNow()
 		if _, err := s.Exec(
-			"UPDATE excel_export_job SET status = ?, download_filename = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND project_id = ?",
-			status, downloadFilename, resultJSON, errCode, errMsg, now, now, jobID, job.ProjectID); err != nil {
+			"UPDATE excel_export_job SET status = ?, download_filename = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ?",
+			status, downloadFilename, resultJSON, errCode, errMsg, now, now, jobID); err != nil {
 			slog.Error(fmt.Sprintf("export job finalize failed job_id=%d error=%v", jobID, err))
 			return
 		}
@@ -376,7 +367,7 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	}
 }
 
-func runProcessor(ctx context.Context, jobID, projectID int64, target string, processor Processor) (result map[string]any, downloadFilename, errCode, errMsg *string) {
+func runProcessor(ctx context.Context, jobID int64, target string, processor Processor) (result map[string]any, downloadFilename, errCode, errMsg *string) {
 	internal := func() {
 		downloadFilename = nil
 		errCode = common.StrPtr("INTERNAL_EXPORT_ERROR")
@@ -388,7 +379,7 @@ func runProcessor(ctx context.Context, jobID, projectID int64, target string, pr
 			internal()
 		}
 	}()
-	s := db.ProjectSession(ctx, projectID)
+	s := db.SystemSession(ctx)
 	defer s.Close()
 	res, err := processor(ctx, s, target)
 	if err == nil {

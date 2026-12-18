@@ -105,17 +105,16 @@ npm run build             # 类型检查 + 生产构建
 
 ## 申购项目隔离约定（必须遵守）
 
-只有**申购管理**区分项目：申购计划、申购记录、物料编码库、价格、分享链接、导入导出任务带 `project_id`；
-仓库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。实现集中在 `server/internal/db`（会话上的项目上下文）
-与 `server/internal/auth`（`RequireProject` 依赖）：业务查询参数 `?project_id=` → 申购请求会话的项目上下文 → 申购 SQL 显式按 `project_id` 过滤。项目只认查询参数 `?project_id=`。改代码时遵守以下约定：
+项目只属于**申购计划**（`purchase_material`）与**申购记录**（`purchase_request` / `purchase_request_line`），同时也是这两类列表的普通筛选项（默认全部项目）。
+物料编码库、物料价格、周期计划模板及其图片、图片关联表、分享链接、Excel 导入导出任务、领域事件，以及仓库、华星总库存、二级库 Lite、隐患、台账、工作管理都是全局数据。
+实现集中在 `server/internal/db`（会话上的项目上下文）与 `server/internal/auth`（`OptionalProject` / `RequireProject` 依赖）：查询参数 `?project_id=` 为数字时进入该项目上下文，缺省、空或 `all` 时进入系统上下文（跨全部项目）。项目只认查询参数 `?project_id=`。改代码时遵守以下约定：
 
-- **新增申购表才带 `project_id` 并登记到 `server/internal/model` 的 `ProjectScopedTables`**（同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。新增仓库 / 隐患 / 台账 / 工作表**不要**带 `project_id`，也不要登记。
-- **申购路由必须声明项目依赖**：路由分组挂 `auth.RequireProject`（`share` / `excel_export_jobs` 这类含匿名端点的路由按端点声明），让缺项目参数时返回 400 `PROJECT_REQUIRED`。仓库 / 隐患 / 台账 / 工作路由**不要**挂该依赖。
-- **申购表的每条 SQL 都显式带 `project_id = ?`**：项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 时写入当前项目；只有显式跨项目语义的地方（按 id 反查任意项目的数据）才不加过滤，并放在系统上下文（`s.System()` / `db.SystemSession`）里。
-- **后台任务与匿名入口必须显式声明上下文**：按行记录恢复用 `db.ProjectSession(ctx, job.ProjectID)` / `s.WithProject(pid)`；系统级（清理、附件引用统计、匿名导出下载）用 `db.SystemSession(ctx)` / `s.System()`。
-- **申购唯一键要带 `project_id`**（如 `(project_id, material_code)`）：编码按项目独立维护，跨项目必须允许同码；仓库 / 隐患的编号是全局唯一。
-- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
-- **匿名分享/导出下载按记录自身解析项目**：分享页先在系统上下文取 `share_link`，再切到该分享的项目读数据。
+- **只有申购计划 / 申购记录表带 `project_id`** 并登记到 `server/internal/model` 的 `ProjectScopedTables`（当前为 3 张表，同时改 `init.sql` 与 Go 模型，Go 测试能过），否则删除项目前的数据统计会漏掉该表。新增表默认全局；确属按项目维护的申购数据才带 `project_id` 并登记，仓库 / 隐患 / 台账 / 工作 / 分享 / 任务 / 事件表**不要**带。
+- **路由依赖按语义声明**：允许跨项目查询 / 按 id 操作 / 筛选的申购分组挂 `auth.OptionalProject`；必须指定项目的动作（创建申购计划、周期模板生成计划、批量更新单独项目、转入申购记录、记录同步等）使用 `auth.RequireProject` 或由 service 取 `s.ProjectID()`，缺失时返回 400 `PROJECT_REQUIRED`。编码库、价格、周期模板 CRUD、分享链接、导出任务查询与仓库 / 隐患 / 台账 / 工作路由**不要**挂项目依赖。
+- **项目域表的 SQL**：用 `s.ScopeFilter` / `common.Where.Scope` 或记录自身的 `project_id` 限定项目；项目 id 一律取 `s.ProjectID()`（未设定上下文时返回 `PROJECT_REQUIRED`，fail-closed），INSERT 写入记录所属项目；跨项目查询 / 按 id 反查 / 匿名读取在系统上下文（`s.System()` / `db.SystemSession`）里执行。
+- **后台任务与匿名入口统一使用系统上下文**：导入 / 导出后台任务、domain event dispatcher、匿名分享、匿名导出下载、清理任务、附件引用统计都用 `db.SystemSession(ctx)` / `s.System()`；分享链接、图片关联、导入导出任务、`domain_event` 都不再保存 `project_id`。
+- **带 `project_id` 的唯一键只出现在项目域表**（如 `purchase_request_line` 的 `(project_id, source_plan_id)`）；全局表唯一键不按项目拆分。
+- **全局表与全局业务**（`project`、`app_user`、`third_party_account`、`system_setting`、`file_object`、`memo`、`webhook_delivery`、`domain_event`、`material_code_library`、`material_price`、`purchase_plan_template`、`purchase_plan_template_image`、`purchase_material_image`、`purchase_request_line_image`、`share_link`、`excel_import_job`、`excel_export_job`，以及全部仓库 / 隐患 / 台账 / 工作表）不带 `project_id`、不按项目过滤，也不读取 `project_id` 查询参数。
 - **老库升级**：仓库不提交迁移脚本；已有库的升级 SQL 放在 PR 描述或对话里（`outputs/` 下的脚本不入库），新库直接用 `init.sql`。
 
 ## 事件驱动约定（必须遵守）
@@ -162,7 +161,7 @@ npm run build             # 类型检查 + 生产构建
 - **专用工具能力，不复用网页接口**：工具直接调用业务 service（同一 `*db.Session` 短事务提交），不使用 OpenAPI 目录、不按 `operationId` 转发、不提供 `find_api_operations` / `describe_api_operation` / `call_api_operation`，也不在 `internal/api` 里写 SQL。新增能力按业务流程设计独立的输入 / 输出，不要按网页接口参数机械镜像。
 - **注册表是唯一来源**：每个工具在 `registry.go` 注册，声明名称、中文标题、模块、说明、权限键、是否依赖项目、只读 / 破坏性标记、输入 / 输出 JSON Schema 与 handler；同一份清单同时供 MCP 与内置智能体使用。执行统一走 `agent.ExecuteTool`：校验权限 → 校验启停 → 设置项目上下文 → 调用 service → 提交事务；写工具同时复制网页端默认值、归档限制与缓存失效等业务规则。
 - **权限与启停**：工具按声明的权限键对调用者的现有业务权限位校验（MCP 令牌用户与站内登录用户一致）；工具启停存 `system_setting` 的 `agent_tool_settings`，仅系统管理员可通过 `PATCH /api/v1/agent/tools/{tool_name}` 修改并带版本校验。停用的工具在 MCP `tools/list`、智能体工具集中隐藏，直接调用返回 `TOOL_DISABLED`。
-- **项目上下文**：智能体会话与消息不按项目隔离；MCP 连接按 `?project_id=` → 默认项目解析，站内 WebSocket 连接只在客户端带入申购模块当前项目时使用它，缺省 / 无效 / 停用回退默认项目。依赖项目的工具从 `Caller.ProjectID` 取项目，全局工具忽略项目；项目切换只在申购管理模块内部提供。MCP 链接参数顺序保持 `project_id` 在 `token` 之前。
+- **项目上下文**：智能体会话与消息不按项目隔离；MCP 连接按 `?project_id=` → 默认项目解析，站内 WebSocket 连接只在客户端带入申购模块当前项目时使用它，缺省 / 无效 / 停用回退默认项目。依赖项目的工具从 `Caller.ProjectID` 取项目，全局工具忽略项目；项目仅作为申购计划 / 记录列表的筛选条件。MCP 链接参数顺序保持 `project_id` 在 `token` 之前。
 - **工具清单（13 个，面向业务任务而非网页接口）**：11 个申购工具（`purchase_get_workbench`、`purchase_search_plans`、`purchase_get_plan`、`purchase_lookup_material_code`、`purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`、`purchase_search_records`、`purchase_get_record`、`purchase_update_record`、`purchase_search_templates`）与 `resource_search`、`resource_read`；后续模块按同一模式增量注册，不恢复网页接口转发。
 - **资源与提示词模板**：`agent_resource` / `agent_prompt_template` 归 `agent` 模块（全局表、不设 `project_id`），名称创建后不可修改；管理员通过 `/api/v1/agent/resources*`、`/api/v1/agent/prompt-templates*` 维护，权限键为空表示登录即可。模板只做 `{{参数名}}` 文本替换；资源按 `electrical://agent-resources/{name}` 暴露给 MCP `resources/list` / `resources/read`，模板通过 `prompts/list` / `prompts/get` 暴露；停用、无权限或无权访问的正文不得返回。
 - **AI 友好约定**：工具按用户意图命名与输入（阶段 `bucket`、业务引用、游标分页，不照搬网页筛选）；返回精简视图、阶段 / 阻塞原因 / 可执行动作 / `suggested_next`；错误返回 `{code, message, details, suggested_next}`，歧义给候选、版本冲突给当前版本、批量转入先 `dry_run` 预检；修改前取最新 `version`。
