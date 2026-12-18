@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.4.4
+// @version      4.5.0
 // @description  从华友印尼数据平台“物料申购跟踪”同步采购人、申购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；支持把抓包的物资平台 JWT 写入平台站点登录态 cookie（fine_auth_token）。本系统登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台可粘贴抓包 JWT 或自行登录。
 // @match        http://43.154.152.157:8080/*
-// @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
-// @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
+// @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-sync.user.js
+// @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-sync.user.js
 // @connect      electrical.yangrucheng.top
 // @connect      electrical.797966.xyz
 // @connect      43.154.152.157
@@ -91,8 +91,6 @@
   const WORKER_PARAM = "huaxingSyncTask";
   // 平台限频：任意两次报表查询（每个申购单号一次）之间固定间隔 1 秒。
   const MIN_PLATFORM_GAP_MS = 1000;
-  // 自动模式在凌晨窗口内重复触发的最小间隔（不再提供设置项）。
-  const AUTO_RUN_INTERVAL_MS = 10 * 60 * 1000;
   const REPORT_LOAD_DEADLINE_MS = 60000;
   const ORDER_QUERY_DEADLINE_MS = 120000;
   // 物料编码整表导出 + 上传导入的等待上限；平台同一 IP 导出限流约 60 秒，失败会等待后重试一次。
@@ -105,11 +103,7 @@
     sessionUsername: "",
     // 抓包得到的物资平台 JWT：保存后写入平台站点 cookie fine_auth_token 作为网页登录态。
     platformJwt: "",
-    // 当前项目 id（0 = 未选择）：后端按项目隔离申购数据，业务接口都要带 ?project_id=。
-    projectId: 0,
     minPurchaseOrderNo: "P05SG0300",
-    autoEnabled: false,
-    dryRun: false,
     minimized: false,
     panelRight: 20,
     panelBottom: 20,
@@ -132,14 +126,6 @@
   const saveField = (name, value) => {
     config = { ...config, [name]: value };
     GM_setValue(key(name), value);
-  };
-  // 当前项目 id（0 = 未选择）：本地同步状态（翻页游标、3 天冷却记录）一律按项目隔离。
-  const projectStateId = () => Number(config.projectId) || 0;
-  const int = (value, fallback, min, max) => {
-    const parsed = Number.parseInt(String(value), 10);
-    return Number.isFinite(parsed)
-      ? Math.min(max, Math.max(min, parsed))
-      : fallback;
   };
   const clean = (value) =>
     String(value ?? "")
@@ -231,7 +217,7 @@
     if (!written) return { ok: false, error: "浏览器禁止写入 cookie" };
     return { ok: true, exp: status.exp };
   };
-  const applyPlatformJwt = (raw, { previous = "", reloadOnLogin = false } = {}) => {
+  const applyPlatformJwt = (raw, { redirect = false } = {}) => {
     const token = normalizePlatformJwt(raw);
     if (!token) return { ok: false, error: "平台 JWT 为空" };
     const result = writePlatformJwtCookie(token);
@@ -240,13 +226,9 @@
       ? `，有效期至 ${formatPlatformJwtExpiry(result.exp)}`
       : "";
     log(`已写入平台站点登录态（cookie ${PLATFORM_JWT_COOKIE}${expiry}）`, "success");
-    if (
-      reloadOnLogin &&
-      token !== previous &&
-      location.pathname.startsWith("/webroot/decision/login")
-    ) {
-      location.reload();
-      return { ...result, reloaded: true };
+    if (redirect) {
+      location.href = PLATFORM_BASE;
+      return { ...result, redirected: true };
     }
     return result;
   };
@@ -326,34 +308,16 @@
   // 结构性错误：报表模板/接口契约与脚本不符，属于系统性问题，出现即应终止本次同步。
   const structuralError = (message) =>
     Object.assign(new Error(`【结构异常】${message}`), { structural: true });
-  // 项目相关问题（后端多项目隔离）：请求失败时只给一条中文提示并终止本次同步，
-  // 不把原始「HTTP 400：{"code":"PROJECT_REQUIRED",…}」报文抛给用户。
-  const PROJECT_ERROR_CODES = [
-    "PROJECT_REQUIRED",
-    "PROJECT_NOT_FOUND",
-    "PROJECT_DISABLED",
-  ];
-  const PROJECT_ERROR_TEXT =
-    "项目未选择或已失效：请在悬浮窗的“设置”里重新选择项目后重试";
-  const projectError = (message) => {
-    const code = PROJECT_ERROR_CODES.find((item) =>
-      String(message ?? "").includes(item),
-    );
-    return code
-      ? Object.assign(new Error(PROJECT_ERROR_TEXT), { project: code })
-      : null;
-  };
 
   // —— 本地更新记录（IndexedDB）：每个申购单记录最近成功同步时间，冷却期内不再请求平台 ——
-  // 记录按「项目 + 申购单号」隔离：同一申购单号可能同时存在于多个项目（项目域唯一键带
-  // project_id、跨项目允许同号），共享去重记录会把另一个项目里没同步过的单当成「已更新」跳过。
+  // 申购单按申购单号全局共享冷却记录（脚本不再区分项目）。
   const IDB_NAME = `${PREFIX}order_sync`;
   const IDB_STORE = "orders";
-  // 2 = 记录键改为「项目 + 申购单号」（多项目隔离），升级时重建该 store。
-  const IDB_VERSION = 2;
+  // 3 = 记录键改为申购单号（全局去重），升级时重建该 store。
+  const IDB_VERSION = 3;
   const ORDER_COOLDOWN_DAYS = 3;
   const ORDER_COOLDOWN_MS = ORDER_COOLDOWN_DAYS * 24 * 60 * 60 * 1000;
-  const idbRecordKey = (projectId, orderNo) => `${projectId}\u0000${orderNo}`;
+  const idbRecordKey = (orderNo) => String(orderNo);
   // 油猴隔离沙箱里可能拿不到页面的 indexedDB，需回退到 unsafeWindow（同源页面）。
   const idbFactory = () => {
     if (typeof indexedDB !== "undefined") return indexedDB;
@@ -379,7 +343,7 @@
       }
       openRequest.onupgradeneeded = () => {
         const db = openRequest.result;
-        // 旧结构（keyPath=orderNo，跨项目共享去重）直接重建：冷却记录本身只有 3 天，丢了无妨。
+        // 旧结构（按项目隔离）直接重建：冷却记录本身只有 3 天，丢了无妨。
         if (db.objectStoreNames.contains(IDB_STORE)) db.deleteObjectStore(IDB_STORE);
         db.createObjectStore(IDB_STORE, { keyPath: "key" });
       };
@@ -387,7 +351,7 @@
       openRequest.onerror = () =>
         reject(openRequest.error || new Error("IndexedDB 打开失败"));
     });
-  const idbRecentOrderNos = async (projectId, cooldownMs) => {
+  const idbRecentOrderNos = async (cooldownMs) => {
     const db = await openIdb();
     try {
       return await new Promise((resolve, reject) => {
@@ -398,8 +362,6 @@
           const now = Date.now();
           const recent = new Set();
           for (const record of request.result || []) {
-            // 只认当前项目的记录，避免跨项目“误判已同步”。
-            if (Number(record.projectId) !== Number(projectId)) continue;
             if (now - Number(record.updatedAt) < cooldownMs) {
               recent.add(String(record.orderNo));
             }
@@ -413,14 +375,13 @@
       db.close();
     }
   };
-  const idbRememberOrder = async (projectId, orderNo) => {
+  const idbRememberOrder = async (orderNo) => {
     const db = await openIdb();
     try {
       return await new Promise((resolve, reject) => {
         const transaction = db.transaction(IDB_STORE, "readwrite");
         transaction.objectStore(IDB_STORE).put({
-          key: idbRecordKey(projectId, orderNo),
-          projectId: Number(projectId),
+          key: idbRecordKey(orderNo),
           orderNo: String(orderNo),
           updatedAt: Date.now(),
         });
@@ -432,8 +393,8 @@
       db.close();
     }
   };
-  // 清除当前项目的 3 天冷却记录（只删本项目，别的项目的去重状态不受影响），返回删除条数。
-  const idbClearCooldown = async (projectId) => {
+  // 清除全部 3 天冷却记录，返回删除条数。
+  const idbClearCooldown = async () => {
     const db = await openIdb();
     try {
       return await new Promise((resolve, reject) => {
@@ -443,10 +404,8 @@
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) return;
-          if (Number(cursor.value?.projectId) === Number(projectId)) {
-            cursor.delete();
-            removed += 1;
-          }
+          cursor.delete();
+          removed += 1;
           cursor.continue();
         };
         request.onerror = () =>
@@ -898,10 +857,7 @@
         type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
       }),
     );
-    const projectId = Number(task.projectId) || 0;
-    const url = `${API_BASE}/procurement/material-codes/import?table=material${
-      projectId > 0 ? `&project_id=${encodeURIComponent(String(projectId))}` : ""
-    }`;
+    const url = `${API_BASE}/procurement/material-codes/import?table=material`;
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -1024,7 +980,6 @@
 
   let config = loadConfig();
   let running = false;
-  let timer = null;
   let host;
   let ui;
   const logs = [];
@@ -1036,31 +991,18 @@
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
   const apiRequest = async (options) => {
-    let result;
-    try {
-      const projectQuery =
-        Number(config.projectId) > 0
-          ? `project_id=${encodeURIComponent(String(config.projectId))}`
-          : "";
-      const url = projectQuery
-        ? `${options.url}${options.url.includes("?") ? "&" : "?"}${projectQuery}`
-        : options.url;
-      const method = String(options.method || "GET").toUpperCase();
-      result = await json({
-        ...options,
-        url,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${config.sessionToken}`,
-          ...(method === "GET" ? {} : { "Idempotency-Key": newIdempotencyKey() }),
-          ...(options.headers || {}),
-        },
-      });
-    } catch (error) {
-      throw projectError(error?.message) || error;
-    }
+    const method = String(options.method || "GET").toUpperCase();
+    const result = await json({
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${config.sessionToken}`,
+        ...(method === "GET" ? {} : { "Idempotency-Key": newIdempotencyKey() }),
+        ...(options.headers || {}),
+      },
+    });
     if (result?.code && result?.message) {
-      throw projectError(result.code) || new Error(result.message);
+      throw new Error(result.message);
     }
     return result;
   };
@@ -1125,25 +1067,28 @@
     );
   };
   const renderAuthState = () => {
-    if (!ui?.authState) return;
+    if (!ui?.authButton) return;
+    const authorized = hasSession();
     const name = clean(config.sessionUsername);
-    ui.authState.textContent = hasSession()
+    ui.authButton.textContent = authorized
       ? name
         ? `已授权：${name}`
         : "已授权"
-      : "未授权";
-    ui.authState.dataset.kind = hasSession() ? "success" : "idle";
+      : "网页授权登录";
+    ui.authButton.disabled = authorized;
+    ui.authButton.dataset.kind = authorized ? "success" : "idle";
   };
   let pendingAuth = null;
   /**
    * 打开授权弹窗并等待登录态。
    *
    * 先建会话再把 session id 带进弹窗地址：网页确认后由这里轮询取走令牌，
-   * 因此发起窗口被刷新 / opener 被切断也不影响送达。
-   * 成功后写入 sessionToken 并刷新项目列表；失败把原因抛给调用方。
+   * 因此发起窗口被刷新 / opener 被切断也不受影响，送达后写入 sessionToken。
+   * 成功后刷新登录态按钮；失败把原因抛给调用方。
    */
   const openWebAuth = async () => {
     if (pendingAuth) return pendingAuth;
+    if (hasSession()) return null;
     const sessionId = await createAuthSession();
     let popup = null;
     try {
@@ -1210,97 +1155,14 @@
     pendingAuth = state;
     return state.promise;
   };
-  // —— 项目（多项目隔离）——
-  // 项目列表接口本身不带 project_id；业务接口通过 apiRequest 统一带上。
-  let projects = [];
-  const enabledProjects = () => projects.filter((item) => item?.enabled === true);
-  // 项目没有编码，界面一律只显示名称（下拉项本身就是名称，状态栏是「项目：<名称>」）。
-  const projectOptionLabel = (project) =>
-    clean(project?.name) || `#${project?.id ?? ""}`;
-  const projectLabel = (project) =>
-    project ? `项目：${clean(project?.name) || `#${project.id}`}` : "项目：未选择";
-  const activeProject = () =>
-    projects.find((item) => Number(item.id) === Number(config.projectId)) || null;
-  const fetchProjects = async () => {
-    if (!hasSession()) return projects;
-    const payload = await json({
-      method: "GET",
-      url: `${API_BASE}/projects`,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.sessionToken}`,
-      },
-    });
-    if (!Array.isArray(payload)) throw new Error("项目列表接口返回的不是数组");
-    projects = payload.filter((item) => item && Number.isFinite(Number(item.id)));
-    return projects;
-  };
-  // 解析本次同步使用的项目：已保存的项目仍启用则沿用；否则回退到系统默认项目，
-  // 再退到第一个启用项目，并把结果写回本地存储（与网页端右上角项目切换器一致）。
-  const resolveProject = async () => {
-    if (!hasSession()) return null;
-    if (!projects.length) await fetchProjects();
-    const enabled = enabledProjects();
-    const picked =
-      enabled.find((item) => Number(item.id) === Number(config.projectId)) ||
-      enabled.find((item) => item.is_default === true) ||
-      enabled[0] ||
-      null;
-    if (!picked) throw new Error("没有已启用的项目，请在管理端启用项目后重试");
-    if (Number(config.projectId) !== Number(picked.id)) {
-      saveField("projectId", Number(picked.id));
-    }
-    return picked;
-  };
-  const renderProjectOptions = () => {
-    if (!ui?.project) return;
-    const enabled = enabledProjects();
-    const options = enabled.map((project) => {
-      const option = document.createElement("option");
-      option.value = String(project.id);
-      option.textContent = projectOptionLabel(project);
-      return option;
-    });
-    if (!options.length) {
-      const option = document.createElement("option");
-      option.value = "0";
-      option.textContent = projects.length
-        ? "（无已启用项目）"
-        : hasSession()
-          ? "（项目未加载）"
-          : "（请先点「网页授权登录」）";
-      options.push(option);
-    }
-    const values = options.map((option) => option.value);
-    ui.project.replaceChildren(...options);
-    ui.project.value = values.includes(String(config.projectId))
-      ? String(config.projectId)
-      : values[0];
-    ui.project.disabled = !enabled.length;
-  };
-  // 面板打开 / 保存设置后重新拉取项目列表并刷新下拉框；失败只提示，不影响其余功能。
-  const refreshProjects = async () => {
-    if (hasSession()) {
-      try {
-        await fetchProjects();
-        await resolveProject();
-      } catch (error) {
-        log(`项目列表获取失败：${error.message}`, "warn");
-      }
-    }
-    renderProjectOptions();
-    renderStats();
-  };
+  // —— 同步游标（全局，按申购单号 / 追溯号执行）——
   const requireShape = (payload, label) => {
     if (!payload || typeof payload !== "object")
       throw structuralError(`${label}不是 JSON 对象`);
     return payload;
   };
-  // 翻页游标按项目隔离：line.id 游标只在同一个项目里有意义，跨项目共享会让切项目后跳过一片目标。
-  const readCursor = () =>
-    Number(GM_getValue(`${key("cursor")}_${projectStateId()}`, 0)) || 0;
-  const writeCursor = (value) =>
-    GM_setValue(`${key("cursor")}_${projectStateId()}`, Number(value) || 0);
+  const readCursor = () => Number(GM_getValue(key("cursor"), 0)) || 0;
+  const writeCursor = (value) => GM_setValue(key("cursor"), Number(value) || 0);
   const orderTargets = async (cursorValue = readCursor()) => {
     const limit = ORDER_TARGETS_PAGE_SIZE;
     const cursor = Math.max(0, Number(cursorValue) || 0);
@@ -1393,7 +1255,7 @@
       }
       return payload;
     } catch (error) {
-      if (attempt < 2 && !error?.structural && !error?.project) {
+      if (attempt < 2 && !error?.structural) {
         log(`申购单 ${orderNo}：回写请求失败（${error.message}），短暂等待后重试一次`, "warn");
         await sleep(1500);
         return applyOrder(orderNo, items, attempt + 1, idempotencyKey);
@@ -1471,11 +1333,6 @@
     );
     ui.logs.scrollTop = ui.logs.scrollHeight;
   };
-  const renderStats = () => {
-    if (ui) {
-      ui.stats.textContent = `${projectLabel(activeProject())} · 申购单 ${stats.scanned} · 追溯号命中 ${stats.found} · 更新 ${stats.updated} · 跳过 ${stats.skipped} · 失败 ${stats.failed}`;
-    }
-  };
   const status = (text, kind = "idle") => {
     if (!ui) return;
     ui.status.textContent = text;
@@ -1486,21 +1343,6 @@
       throw new Error("请先点「网页授权登录」完成本系统授权");
     }
   };
-  const summarize = (result) =>
-    [
-      ["采购人", result.salesperson],
-      ["实际需求人", result.purchaseResponsible],
-      ["状态", result.status],
-      ["合同号", result.contractNo],
-      ["合同签订日期", result.contractSignDate],
-      ["单价", result.unitPrice],
-      ["集港日期", result.consolidationDate],
-      ["集港港口", result.consolidationPort],
-      ["船名", result.vesselNo],
-    ]
-      .filter(([, value]) => value)
-      .map(([label, value]) => `${label}=${value}`)
-      .join("，");
   const buildItem = (trace, result) => {
     const payload = {};
     for (const [field, value] of [
@@ -1524,26 +1366,22 @@
       ? { trace_no: trace, ...payload }
       : null;
   };
-  const run = async (trigger = "manual") => {
+  const run = async () => {
     if (running) return log("已有同步任务正在执行", "warn");
     running = true;
-    clearTimeout(timer);
     stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
-    renderStats();
     ui.run.disabled = true;
     ui.syncCodes.disabled = true;
     ui.run.textContent = "同步中…";
     status("连接中", "running");
     try {
       credentials();
-      const project = await resolveProject();
-      if (project) log(`项目：${clean(project.name)}`);
-      log(`${trigger === "auto" ? "自动" : "手动"}同步开始（按申购单号整单同步，不设单次数量上限）`);
+      log("同步开始（按申购单号整单同步，不设单次数量上限）");
       // 3 天冷却去重：最近一次成功同步过的申购单本次跳过，避免频繁请求平台。
       let recentOrderNos = new Set();
       let idbAvailable = true;
       try {
-        recentOrderNos = await idbRecentOrderNos(projectStateId(), ORDER_COOLDOWN_MS);
+        recentOrderNos = await idbRecentOrderNos(ORDER_COOLDOWN_MS);
       } catch (error) {
         idbAvailable = false;
         log(`本地更新记录不可用（${error.message}），本次不做 3 天去重`, "warn");
@@ -1589,7 +1427,6 @@
           }
         }
         stats.scanned += pOrders.length;
-        renderStats();
         let pendingOrders = pOrders;
         if (idbAvailable) {
           pendingOrders = pOrders.filter((order) => {
@@ -1602,7 +1439,6 @@
             return true;
           });
         }
-        renderStats();
         if (pendingOrders.length) {
           for (const order of pendingOrders) {
             orderIndex += 1;
@@ -1642,12 +1478,6 @@
                   continue;
                 }
                 stats.found += 1;
-                const summary = summarize(result);
-                if (config.dryRun) {
-                  stats.skipped += 1;
-                  log(`${orderNo} ${traceNo}：演练模式，${summary}`);
-                  continue;
-                }
                 const item = buildItem(traceNo, result);
                 if (!item) {
                   stats.skipped += 1;
@@ -1657,17 +1487,10 @@
                 items.push(item);
               }
               if (!items.length) {
-                if (config.dryRun) {
-                  log(
-                    `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：演练完成，未写库`,
-                    "success",
-                  );
-                } else {
-                  log(
-                    `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：本单无需回写`,
-                    "warn",
-                  );
-                }
+                log(
+                  `申购单 ${orderNo}（${orderTargetsCount} 个追溯号）：本单无需回写`,
+                  "warn",
+                );
               } else {
                 const applied = await applyOrder(orderNo, items);
                 const changed = applied.affected_headers + applied.affected_lines;
@@ -1686,23 +1509,14 @@
                   log(`申购单 ${orderNo}：${applied.not_found} 个追溯号未命中本地记录`, "warn");
                 }
               }
-              // 查询与（如需）回写都成功后才记录最近更新时间；演练模式不记，避免挡住后续正式同步。
-              if (!config.dryRun) {
-                try {
-                  await idbRememberOrder(projectStateId(), orderNo);
-                } catch (error) {
-                  log(`申购单 ${orderNo}：写入本地更新记录失败：${error.message}`, "warn");
-                }
+              // 查询与回写都成功后才记录最近更新时间。
+              try {
+                await idbRememberOrder(orderNo);
+              } catch (error) {
+                log(`申购单 ${orderNo}：写入本地更新记录失败：${error.message}`, "warn");
               }
             } catch (error) {
               stats.failed += 1;
-              if (error?.project) {
-                aborted = true;
-                status("同步中止", "error");
-                log(`申购单 ${orderNo}：${error.message}`, "error");
-                log("项目已失效，已终止本次同步", "error");
-                break;
-              }
               if (error?.structural) {
                 aborted = true;
                 status("同步中止", "error");
@@ -1722,7 +1536,6 @@
                 "error",
               );
             }
-            renderStats();
           }
         }
         if (aborted) break;
@@ -1779,23 +1592,13 @@
       }
     } catch (error) {
       stats.failed += 1;
-      renderStats();
-      if (error?.project) {
-        // 项目失效（未选择 / 已停用 / 不存在）：只提示一次，清掉本地选择并重新解析项目。
-        status("同步中止", "error");
-        log(error.message, "error");
-        saveField("projectId", 0);
-        await refreshProjects();
-      } else {
-        status("同步失败", "error");
-        log(error.message, "error");
-      }
+      status("同步失败", "error");
+      log(error.message, "error");
     } finally {
       running = false;
       ui.run.disabled = false;
       ui.syncCodes.disabled = false;
-      ui.run.textContent = "同步一次";
-      if (config.autoEnabled) schedule();
+      ui.run.textContent = "同步物资申购";
     }
   };
   const materialCodeReportUrl = (task) =>
@@ -1805,7 +1608,6 @@
     const task = {
       id,
       kind: "material-code",
-      projectId: projectStateId(),
       token: clean(config.sessionToken),
     };
     const responseKey = `${RESPONSE_PREFIX}${id}`;
@@ -1831,10 +1633,7 @@
         const response = GM_getValue(responseKey, null);
         if (response?.id === id) {
           if (!response.ok) {
-            const detail = response.error || "物料编码库同步失败";
-            const pe = projectError(detail);
-            if (pe) throw pe;
-            throw new Error(detail);
+            throw new Error(response.error || "物料编码库同步失败");
           }
           return response.job;
         }
@@ -1877,15 +1676,12 @@
   const syncMaterialCodes = async () => {
     if (running) return log("已有同步任务正在执行", "warn");
     running = true;
-    clearTimeout(timer);
     ui.run.disabled = true;
     ui.syncCodes.disabled = true;
     ui.syncCodes.textContent = "同步中…";
     status("准备导出物料编码…", "running");
     try {
       credentials();
-      const project = await resolveProject();
-      if (project) log(`项目：${clean(project.name)}`);
       log("开始同步物料编码库（从平台“物料编码”报表整表导出）");
       const job = await queryMaterialCodeExport();
       const result = await importMaterialCodeJob(job);
@@ -1906,71 +1702,29 @@
       status("物料编码同步完成", "success");
       log(`物料编码库同步完成：${notes}`, "success");
     } catch (error) {
-      if (error?.project) {
-        status("同步中止", "error");
-        log(error.message, "error");
-        saveField("projectId", 0);
-        await refreshProjects();
-      } else {
-        status("同步失败", "error");
-        log(error.message || String(error), "error");
-      }
+      status("同步失败", "error");
+      log(error.message || String(error), "error");
     } finally {
       running = false;
       ui.run.disabled = false;
       ui.syncCodes.disabled = false;
-      ui.syncCodes.textContent = "同步编码库";
-      if (config.autoEnabled) schedule();
-    }
-  };
-  // 自动模式执行窗口：仅北京时间 02:00–06:00（UTC+8，无夏令时）。
-  // 返回距下次应执行的时间（毫秒）：窗口内返回 0；否则返回距下一个窗口开始
-  // （当日或次日北京时间 02:00）的毫秒数。
-  const autoWindowDelayMs = (nowMs) => {
-    const bj = nowMs + 8 * 3600 * 1000; // 北京时间 = UTC+8
-    const hour = new Date(bj).getUTCHours();
-    if (hour >= 2 && hour < 6) return 0;
-    const start = new Date(bj);
-    start.setUTCHours(2, 0, 0, 0);
-    let next = start.getTime();
-    if (next <= bj) next += 24 * 3600 * 1000;
-    return next - bj;
-  };
-  const schedule = (delay) => {
-    clearTimeout(timer);
-    if (!config.autoEnabled) return;
-    const wait = autoWindowDelayMs(Date.now());
-    if (wait > 0) {
-      timer = setTimeout(() => run("auto"), wait);
-      status(`自动模式：等北京时间凌晨2点（约 ${Math.ceil(wait / 60000)} 分钟后）`);
-    } else {
-      timer = setTimeout(
-        () => run("auto"),
-        typeof delay === "number" ? delay : AUTO_RUN_INTERVAL_MS,
-      );
-      status("自动模式：北京时间 2-6 点，每 10 分钟");
+      ui.syncCodes.textContent = "同步物料编码";
     }
   };
   const formConfig = () => ({
-    projectId: int(ui.project.value, config.projectId, 0, 2147483647),
     platformJwt: normalizePlatformJwt(ui.platformJwt.value),
     minPurchaseOrderNo: ui.minPurchaseOrderNo.value.trim(),
-    dryRun: ui.dryRun.checked,
-    autoEnabled: ui.auto.checked,
   });
   const fillForm = () => {
     ui.platformJwt.value = config.platformJwt;
     ui.minPurchaseOrderNo.value = config.minPurchaseOrderNo;
-    ui.dryRun.checked = config.dryRun;
-    ui.auto.checked = config.autoEnabled;
   };
-  // 设置独立成弹窗（不再折叠在悬浮窗里）：打开时按已保存配置回填并刷新项目下拉框。
+  // 设置独立成弹窗：打开时按已保存配置回填并刷新登录态按钮。
   const setSettingsOpen = (open) => {
     ui.modalMask.hidden = !open;
     if (!open) return;
     fillForm();
     renderAuthState();
-    refreshProjects();
   };
   const debounce = (fn, milliseconds = 500) => {
     let pending = null;
@@ -1991,10 +1745,10 @@
     }
     if (ui.authButton) {
       ui.authButton.addEventListener("click", async () => {
+        if (hasSession()) return;
         try {
           status("等待网页授权…", "warn");
           await openWebAuth();
-          await refreshProjects();
           status("授权成功", "success");
           log(`网页授权成功${clean(config.sessionUsername) ? `：${clean(config.sessionUsername)}` : ""}`);
         } catch (error) {
@@ -2004,25 +1758,6 @@
         }
       });
     }
-    ui.dryRun.addEventListener("change", () =>
-      saveConfig({ dryRun: ui.dryRun.checked }),
-    );
-    ui.project.addEventListener("change", () => {
-      saveField("projectId", Number(ui.project.value) || 0);
-      renderStats();
-      log(`已选择${projectLabel(activeProject())}`);
-    });
-    ui.auto.addEventListener("change", () => {
-      saveConfig({ autoEnabled: ui.auto.checked });
-      if (config.autoEnabled) {
-        log("自动模式已开启（仅北京时间 02:00–06:00 执行）");
-        schedule(1500);
-      } else {
-        clearTimeout(timer);
-        status("自动模式已关闭");
-        log("自动模式已关闭");
-      }
-    });
   };
   const minimize = (value = host.dataset.minimized !== "true") => {
     host.dataset.minimized = String(value);
@@ -2066,32 +1801,28 @@
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = `
 <style>
-:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.settings-open,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.run{border:0;color:#fff;background:#3f63d8}.save,.settings-open,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.switch{display:flex;align-items:center;gap:6px;margin-left:auto;font-size:12px;color:#5b6472}.switch input,.check input{accent-color:#3f63d8}.stats{margin:10px 0;padding:8px 10px;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:12px}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.check{display:flex;align-items:center;gap:6px}.auth-row{display:flex;align-items:center;justify-content:space-between;gap:10px}.auth-line{display:flex;align-items:center;gap:8px}.web-auth{height:30px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.auth-state{color:#6b7280;font-size:11px}.auth-state[data-kind=success]{color:#0f9d58}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
+:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.toolbar .run,.toolbar .sync-codes{flex:1}.run{border:0;color:#fff;background:#3f63d8}.save,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.auth-row{display:flex;align-items:center;gap:10px}.web-auth{flex:1;height:34px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.web-auth:disabled{opacity:1;cursor:default;border-color:#10b981;color:#0f9d58;background:#ecfdf5}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
 </style>
-<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步一次</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新当前项目的物料编码库">同步编码库</button><label class="switch"><input class="auto" type="checkbox">自动模式</label><button class="settings-open" title="连接与同步设置">设置</button></div><div class="stats">项目：未选择 · 申购单 0 · 追溯号命中 0 · 更新 0 · 跳过 0 · 失败 0</div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full">项目<select class="project"></select></label><label class="full auth-row"><span>登录态</span><div class="auth-line"><button class="web-auth" type="button">网页授权登录</button><span class="auth-state">未授权</span></div></label><label class="full">平台 JWT<input class="platform-jwt" type="text" autocomplete="off" placeholder="粘贴抓包的 JWT（写入 fine_auth_token 登录 cookie）"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label><label class="check full"><input class="dry-run" type="checkbox">演练模式</label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
+<section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini settings-open" title="连接与同步设置" aria-label="连接与同步设置">⚙</button><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步物资申购</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新物料编码库">同步物料编码</button></div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full auth-row"><span>登录态</span><button class="web-auth" type="button">网页授权登录</button></label><label class="full">平台 JWT<input class="platform-jwt" type="text" autocomplete="off" placeholder="粘贴抓包的 JWT（写入 fine_auth_token 登录 cookie）"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
     document.documentElement.append(host);
     ui = {
       status: shadow.querySelector(".status"),
-      minimize: shadow.querySelector(".mini"),
+      minimize: shadow.querySelector(".mini:not(.settings-open)"),
       run: shadow.querySelector(".run"),
       syncCodes: shadow.querySelector(".sync-codes"),
-      auto: shadow.querySelector(".auto"),
-      stats: shadow.querySelector(".stats"),
       logs: shadow.querySelector(".logs"),
       settingsOpen: shadow.querySelector(".settings-open"),
       modalMask: shadow.querySelector(".modal-mask"),
       modalClose: shadow.querySelector(".modal-close"),
       clearCooldown: shadow.querySelector(".clear-cooldown"),
       authButton: shadow.querySelector(".web-auth"),
-      authState: shadow.querySelector(".auth-state"),
-      project: shadow.querySelector(".project"),
       platformJwt: shadow.querySelector(".platform-jwt"),
       minPurchaseOrderNo: shadow.querySelector(".min-po-no"),
-      dryRun: shadow.querySelector(".dry-run"),
       save: shadow.querySelector(".save"),
     };
     fillForm();
     bindAutosave();
+    renderAuthState();
     minimize(Boolean(config.minimized));
     drag(shadow.querySelector(".head"));
     ui.minimize.addEventListener("click", () => minimize());
@@ -2106,18 +1837,13 @@
       if (event.key === "Escape" && !ui.modalMask.hidden) setSettingsOpen(false);
     });
     ui.clearCooldown.addEventListener("click", async () => {
-      const project = activeProject();
-      if (!projectStateId() || !project) {
-        log("请先在设置弹窗的“项目”下拉框选择项目，再清除该项目的冷却记录", "warn");
-        return;
-      }
       ui.clearCooldown.disabled = true;
       try {
-        const removed = await idbClearCooldown(projectStateId());
+        const removed = await idbClearCooldown();
         // 冷却记录清掉后游标也一并重置：否则上次因冷却被跳过的整批不会重新处理。
         writeCursor(0);
         log(
-          `已清除项目「${projectOptionLabel(project)}」的 ${removed} 条 3 天冷却记录，批次游标已重置；下次同步会重新查询平台`,
+          `已清除 ${removed} 条 3 天冷却记录，批次游标已重置；下次同步会重新查询平台`,
           "success",
         );
       } catch (error) {
@@ -2127,17 +1853,13 @@
       }
     });
     ui.save.addEventListener("click", () => {
-      const previousPlatformJwt = normalizePlatformJwt(config.platformJwt);
       const values = formConfig();
       saveConfig(values);
       fillForm();
       log("设置已保存", "success");
       setSettingsOpen(false);
       if (values.platformJwt) {
-        const result = applyPlatformJwt(values.platformJwt, {
-          previous: previousPlatformJwt,
-          reloadOnLogin: true,
-        });
+        const result = applyPlatformJwt(values.platformJwt, { redirect: true });
         if (!result.ok) {
           log(
             result.expired
@@ -2146,22 +1868,14 @@
             result.expired ? "warn" : "error",
           );
         }
-        if (result.reloaded) return;
+        if (result.redirected) return;
       }
-      refreshProjects();
-      if (config.autoEnabled) schedule(1500);
-      else {
-        clearTimeout(timer);
-        status("待机");
-      }
+      status("待机");
     });
-    renderStats();
-    refreshProjects();
-    if (config.autoEnabled) schedule(3000);
   };
 
-  GM_registerMenuCommand("印尼数据平台：同步一次", () => run());
-  GM_registerMenuCommand("印尼数据平台：同步物料编码库", () => syncMaterialCodes());
+  GM_registerMenuCommand("印尼数据平台：同步物资申购", () => run());
+  GM_registerMenuCommand("印尼数据平台：同步物料编码", () => syncMaterialCodes());
   GM_registerMenuCommand("印尼数据平台：写入平台 JWT", () => {
     const input = window.prompt("粘贴抓包的物资平台 JWT（fine_auth_token）：", "");
     if (input == null) return;
@@ -2170,7 +1884,7 @@
       log("平台 JWT 为空，未写入", "warn");
       return;
     }
-    const result = applyPlatformJwt(token, { reloadOnLogin: false });
+    const result = applyPlatformJwt(token);
     if (!result.ok) {
       log(
         result.expired
@@ -2182,14 +1896,7 @@
     }
     saveField("platformJwt", token);
     if (ui?.platformJwt) ui.platformJwt.value = token;
-    if (location.pathname.startsWith("/webroot/decision/login")) location.reload();
-  });
-  GM_registerMenuCommand("印尼数据平台：切换自动模式", () => {
-    saveConfig({ autoEnabled: !config.autoEnabled });
-    if (ui) ui.auto.checked = config.autoEnabled;
-    if (config.autoEnabled) schedule(1000);
-    else clearTimeout(timer);
-    log(`自动模式已${config.autoEnabled ? "开启" : "关闭"}`);
+    location.href = PLATFORM_BASE;
   });
 
   createPanel();
