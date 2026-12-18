@@ -1950,8 +1950,39 @@ async def test_purchase_excel_exports_use_json_template_specs(client: AsyncClien
     assert str(purchase_sheet["C2"].value) == coded["planned_qty"]
     assert purchase_sheet["D2"].value == "应导出的申购负责人"
     assert purchase_sheet["E2"].value == "HXNI 检修维护部"
-    assert purchase_sheet["G2"].value.date() == date.today() + timedelta(days=90)
-    assert purchase_sheet["H2"].value == "正常"
+    assert purchase_sheet["F1"].value == "需求单号"
+    assert purchase_sheet["F2"].value is None
+    assert purchase_sheet["G1"].value == "用途"
+    assert purchase_sheet["H2"].value.date() == date.today() + timedelta(days=90)
+    assert purchase_sheet["I2"].value == "正常"
+    assert purchase_sheet["J2"].value == "首次申购"
+
+
+@pytest.mark.asyncio
+async def test_purchase_application_export_marks_repeat_material_as_demand_increase(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    recorded = await create_purchase_plan(
+        client, headers, "已申购过的物资", code="DQ-XLSX-REPEAT"
+    )
+    await move_to_record(client, headers, int(recorded["id"]))
+    repeated = await create_purchase_plan(
+        client, headers, "同编码新计划", code="DQ-XLSX-REPEAT"
+    )
+    fresh = await create_purchase_plan(
+        client, headers, "首次申购计划", code="DQ-XLSX-FRESH"
+    )
+
+    response = await client.post(
+        "/api/v1/procurement/plans/export-purchase-application",
+        headers=headers,
+        json={"material_ids": [repeated["id"], fresh["id"]]},
+    )
+    assert response.status_code == 200, response.text
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet["J2"].value == "物料需求增加"
+    assert sheet["J3"].value == "首次申购"
 
 
 @pytest.mark.asyncio

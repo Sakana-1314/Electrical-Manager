@@ -256,17 +256,21 @@ func TestPurchaseApplicationTemplateDefaultsAndValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	f, sheet := openBook(t, content)
-	for cell, want := range map[string]string{"A2": "Y001", "C2": "5", "H2": "正常", "I2": "首次申购"} {
+	for cell, want := range map[string]string{
+		"F1": "需求单号", "G1": "用途", "H1": "要求到现场日期（必填）",
+		"I1": "紧急程度", "J1": "超限申请原因", "K1": "超限申请备注", "L1": "技改项目编码/子项号",
+		"A2": "Y001", "C2": "5", "F2": "", "I2": "正常", "J2": "首次申购",
+	} {
 		if got := readCell(t, f, sheet, cell); got != want {
 			t.Errorf("%s = %q, want %q", cell, got, want)
 		}
 	}
 	dvs, err := f.GetDataValidations(sheet)
-	if err != nil || len(dvs) != 2 || dvs[0].Sqref != "H2:H2" {
+	if err != nil || len(dvs) != 2 || dvs[0].Sqref != "I2:I2" || dvs[1].Sqref != "J2:J2" {
 		t.Fatalf("data validations = %+v %v", dvs, err)
 	}
 	x := sheetXML(t, content)
-	for _, want := range []string{`<autoFilter ref="A1:K2"`, `LEN($A2)=0`, `topLeftCell="A2"`} {
+	for _, want := range []string{`<autoFilter ref="A1:L2"`, `LEN($A2)=0`, `topLeftCell="A2"`} {
 		if !strings.Contains(x, want) {
 			t.Errorf("sheet xml missing %s", want)
 		}
