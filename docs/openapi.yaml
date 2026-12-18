@@ -792,6 +792,315 @@ paths:
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
       parameters:
       - $ref: '#/components/parameters/IdempotencyKey'
+  /api/v1/agent/agents:
+    get:
+      tags:
+      - 智能体
+      summary: 智能体列表
+      description: 需要 `ai:use` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt`
+        仅系统管理员返回内容，其他账号为空串。
+      operationId: list_agents_api_v1_agent_agents_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentListRead'
+              example:
+                items:
+                - id: 1
+                  name: 申购助手
+                  description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+                  system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+                  enabled: true
+                  usable: true
+                  version: 1
+                  updated_at: '2026-09-13T10:30:00+08:00'
+                llm_configured: true
+                tool_count: 13
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（缺少 ai:use 权限位）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+    post:
+      tags:
+      - 智能体
+      summary: 新建智能体
+      description: 系统管理员新建智能体配置；名称唯一且不能为空，提示词不能为空；`enabled` 缺省为 true。
+      operationId: create_agent_api_v1_agent_agents_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentCreate'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRead'
+              example:
+                id: 1
+                name: 申购助手
+                description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+                system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+                enabled: true
+                usable: true
+                version: 1
+                updated_at: '2026-09-13T10:30:00+08:00'
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（仅系统管理员可操作）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 智能体名称已存在（DATA_CONFLICT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agent/agents/{agent_id}:
+    patch:
+      tags:
+      - 智能体
+      summary: 修改智能体
+      description: 系统管理员修改智能体名称、说明、提示词与启用状态；`version` 为当前版本（乐观锁），名称与提示词不能为空。
+      operationId: update_agent_api_v1_agent_agents__agent_id__patch
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Agent Id
+        description: 智能体配置 id（来自 GET /api/v1/agent/agents 的 items[].id）
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentRead'
+              example:
+                id: 1
+                name: 申购助手
+                description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+                system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+                enabled: true
+                usable: true
+                version: 1
+                updated_at: '2026-09-13T10:30:00+08:00'
+        '400':
+          description: 智能体不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（仅系统管理员可操作）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本冲突或名称冲突（VERSION_CONFLICT / DATA_CONFLICT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+    delete:
+      tags:
+      - 智能体
+      summary: 删除智能体
+      description: 系统管理员删除智能体配置；已有会话引用时返回 409 AGENT_IN_USE（请改为停用）；`version` 用于乐观锁校验。
+      operationId: delete_agent_api_v1_agent_agents__agent_id__delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: agent_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          title: Agent Id
+        description: 智能体配置 id
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 0
+          title: Version
+        description: 当前版本号（乐观锁）
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 智能体不存在（NOT_FOUND）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足（仅系统管理员可操作）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本冲突或智能体已有会话（VERSION_CONFLICT / AGENT_IN_USE）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/agent/tools:
     get:
       tags:
@@ -1000,8 +1309,9 @@ paths:
     get:
       tags:
       - 智能体
-      summary: 唯一智能体设定
-      description: 需要 `ai:use` 权限位；返回唯一的代码内置智能体设定、当前账号可用工具数量、模型配置状态与不可用原因；不提供修改接口。
+      summary: 默认智能体概要（兼容旧客户端）
+      description: 需要 `ai:use` 权限位；返回默认可用智能体的名称与说明、当前账号可用工具数量、模型配置状态与不可用原因；新版客户端使用
+        GET /api/v1/agent/agents 获取智能体列表。
       operationId: get_agent_profile_api_v1_agent_profile_get
       security:
       - HTTPBearer: []
@@ -1715,7 +2025,7 @@ paths:
       tags:
       - 智能体
       summary: 我的会话列表
-      description: 分页列出当前登录用户自己的会话，按最近更新倒序；只有一份内置智能体，不再按智能体过滤。
+      description: 分页列出当前登录用户自己的会话，按最近更新倒序；每条会话返回所属智能体的 id 与名称。
       operationId: list_conversations_api_v1_agent_conversations_get
       security:
       - HTTPBearer: []
@@ -1748,6 +2058,8 @@ paths:
               example:
                 items:
                 - id: 1
+                  agent_id: 1
+                  agent_name: 申购助手
                   title: 查一下最近的申购计划
                   created_at: '2026-09-13T10:25:00+08:00'
                   updated_at: '2026-09-13T10:25:04+08:00'
@@ -1780,12 +2092,18 @@ paths:
       tags:
       - 智能体
       summary: 新建智能体会话
-      description: 需要 `ai:use` 权限位；在当前登录用户名下创建会话；只有一份内置智能体，无需请求体；需已配置模型接口，未配置时返回 503
-        AGENT_NOT_CONFIGURED。
+      description: 需要 `ai:use` 权限位；在当前登录用户名下创建会话并绑定所选智能体（请求体可省略，此时使用默认可用智能体；指定智能体已停用或未配置提示词返回
+        400 AGENT_UNAVAILABLE）；需已配置模型接口，未配置时返回 503 AGENT_NOT_CONFIGURED。
       operationId: create_conversation_api_v1_agent_conversations_post
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentConversationCreate'
       responses:
         '201':
           description: Successful Response
@@ -1795,11 +2113,13 @@ paths:
                 $ref: '#/components/schemas/AgentConversationRead'
               example:
                 id: 1
+                agent_id: 1
+                agent_name: 申购助手
                 title: 查一下最近的申购计划
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
         '400':
-          description: 业务校验失败（智能体不存在时返回 400 NOT_FOUND）
+          description: 业务校验失败（智能体不存在返回 400 NOT_FOUND；已停用或未配置提示词返回 400 AGENT_UNAVAILABLE）
           content:
             application/json:
               schema:
@@ -1843,14 +2163,14 @@ paths:
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
         '503':
-          description: 内置智能体模型接口尚未配置（AGENT_NOT_CONFIGURED）
+          description: 智能体模型接口尚未配置（AGENT_NOT_CONFIGURED）
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
               example:
                 code: AGENT_NOT_CONFIGURED
-                message: 内置智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量
+                message: 智能体模型接口尚未配置，请联系管理员设置 APP_AGENT_LLM_* 环境变量
                 details: {}
                 request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
       parameters:
@@ -1882,6 +2202,8 @@ paths:
                 $ref: '#/components/schemas/AgentConversationDetail'
               example:
                 id: 1
+                agent_id: 1
+                agent_name: 申购助手
                 title: 查一下最近的申购计划
                 created_at: '2026-09-13T10:25:00+08:00'
                 updated_at: '2026-09-13T10:25:04+08:00'
@@ -21713,11 +22035,33 @@ components:
         - lite:read
         - purchase:read
         - huaxing:read
+    AgentConversationCreate:
+      properties:
+        agent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Agent Id
+          description: 要使用的智能体配置 id；缺省或 null 时使用默认可用智能体
+      additionalProperties: false
+      type: object
+      title: AgentConversationCreate
+      description: 新建会话请求体；可省略整个请求体以使用默认可用智能体。
+      examples:
+      - agent_id: 1
     AgentConversationDetail:
       properties:
         id:
           type: integer
           title: Id
+        agent_id:
+          type: integer
+          title: Agent Id
+          description: 会话使用的智能体配置 id
+        agent_name:
+          type: string
+          title: Agent Name
+          description: 会话使用的智能体名称
         title:
           type: string
           title: Title
@@ -21737,6 +22081,8 @@ components:
       type: object
       required:
       - id
+      - agent_id
+      - agent_name
       - title
       - created_at
       - updated_at
@@ -21745,6 +22091,8 @@ components:
       description: 会话详情：当前登录用户自己的会话字段 + 按顺序排列的全部消息。
       examples:
       - id: 1
+        agent_id: 1
+        agent_name: 申购助手
         title: 查一下最近的申购计划
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
@@ -21794,6 +22142,8 @@ components:
       examples:
       - items:
         - id: 1
+          agent_id: 1
+          agent_name: 申购助手
           title: 查一下最近的申购计划
           created_at: '2026-09-13T10:25:00+08:00'
           updated_at: '2026-09-13T10:25:04+08:00'
@@ -21805,6 +22155,14 @@ components:
         id:
           type: integer
           title: Id
+        agent_id:
+          type: integer
+          title: Agent Id
+          description: 会话使用的智能体配置 id
+        agent_name:
+          type: string
+          title: Agent Name
+          description: 会话使用的智能体名称
         title:
           type: string
           title: Title
@@ -21819,16 +22177,172 @@ components:
       type: object
       required:
       - id
+      - agent_id
+      - agent_name
       - title
       - created_at
       - updated_at
       title: AgentConversationRead
-      description: 智能体会话（归属当前登录用户；title 由首条用户消息生成，未发送消息时为空串）。
+      description: 智能体会话（归属当前登录用户；绑定一个智能体配置，title 由首条用户消息生成，未发送消息时为空串）。
       examples:
       - id: 1
+        agent_id: 1
+        agent_name: 申购助手
         title: 查一下最近的申购计划
         created_at: '2026-09-13T10:25:00+08:00'
         updated_at: '2026-09-13T10:25:04+08:00'
+    AgentCreate:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+          description: 智能体名称（唯一）
+        description:
+          type: string
+          maxLength: 1000
+          title: Description
+          description: 说明
+        system_prompt:
+          type: string
+          minLength: 1
+          title: System Prompt
+          description: 系统提示词（不能为空，最多 50000 字符）
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+          description: 是否启用，缺省为 true
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - system_prompt
+      title: AgentCreate
+      examples:
+      - name: 采购分析助手
+        description: 协助梳理申购记录与采购进度
+        system_prompt: 你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。
+        enabled: true
+    AgentListRead:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgentRead'
+          type: array
+          title: Items
+        llm_configured:
+          type: boolean
+          title: Llm Configured
+          description: 模型接口是否已配置
+        tool_count:
+          type: integer
+          title: Tool Count
+          description: 当前账号可用的工具数量
+      type: object
+      required:
+      - items
+      - llm_configured
+      - tool_count
+      title: AgentListRead
+      examples:
+      - items:
+        - id: 1
+          name: 申购助手
+          description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+          system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+          enabled: true
+          usable: true
+          version: 1
+          updated_at: '2026-09-13T10:30:00+08:00'
+        llm_configured: true
+        tool_count: 13
+    AgentRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        system_prompt:
+          type: string
+          title: System Prompt
+          description: 系统提示词（仅系统管理员返回内容，其他账号为空串）
+        enabled:
+          type: boolean
+          title: Enabled
+        usable:
+          type: boolean
+          title: Usable
+          description: 是否可用（已启用且配置了非空提示词）
+        version:
+          type: integer
+          title: Version
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+      type: object
+      required:
+      - id
+      - name
+      - description
+      - system_prompt
+      - enabled
+      - usable
+      - version
+      - updated_at
+      title: AgentRead
+      examples:
+      - id: 1
+        name: 申购助手
+        description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+        system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+        enabled: true
+        usable: true
+        version: 1
+        updated_at: '2026-09-13T10:30:00+08:00'
+    AgentUpdate:
+      properties:
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+        system_prompt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: System Prompt
+        enabled:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Enabled
+        version:
+          type: integer
+          minimum: 0
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - version
+      title: AgentUpdate
+      examples:
+      - description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+        enabled: true
+        version: 2
     AgentMessageRead:
       properties:
         id:

@@ -1,7 +1,8 @@
-// Package agent 是智能体相关的管理端接口：工具能力目录 / 启停、内置智能体、会话与流式对话。
+// Package agent 是智能体相关的管理端接口：工具能力目录 / 启停、智能体配置、会话与流式对话。
 package agent
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"os"
@@ -19,11 +20,17 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册 /agent/profile、/agent/tools、资源与提示词模板、/agent/conversations 路由。
+// Register 注册 /agent/profile、/agent/agents、/agent/tools、资源与提示词模板、/agent/conversations 路由。
 func Register(r *web.Router) {
 	// AI 能力：智能体对话、能力目录与资源 / 提示词模板都要求 ai:use 权限位。
 	ai := r.Group("/agent", auth.AIUser)
 	ai.GET("/profile", getAgentProfile)
+
+	agents := ai.Group("/agents")
+	agents.GET("", listAgents)
+	agents.POST("", createAgent, auth.SystemAdmin)
+	agents.PATCH("/{agent_id}", updateAgent, auth.SystemAdmin)
+	agents.DELETE("/{agent_id}", deleteAgent, auth.SystemAdmin)
 
 	tools := ai.Group("/tools")
 	tools.GET("", listAgentTools)
@@ -141,26 +148,131 @@ func updateAgentTool(c *web.Ctx) error {
 	return c.OK(schema.AgentToolUpdateRead{Name: name, Enabled: *data.Enabled, Version: next.Version})
 }
 
-// ---------------- 唯一智能体 ----------------
+// ---------------- 智能体配置 ----------------
 
+func agentRead(row model.AgentProfile, caller agent.Caller) schema.AgentRead {
+	systemPrompt := ""
+	if caller.IsSystemAdmin() {
+		systemPrompt = row.SystemPrompt
+	}
+	return schema.AgentRead{
+		ID: row.ID, Name: row.Name, Description: row.Description, SystemPrompt: systemPrompt,
+		Enabled: row.Enabled, Usable: agent.ProfileUsable(&row), Version: row.Version,
+		UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
+	}
+}
+
+func listAgents(c *web.Ctx) error {
+	caller := callerOf(c)
+	rows, err := agent.ListProfiles(c.DB)
+	if err != nil {
+		return err
+	}
+	visible, _, err := agent.VisibleTools(c.DB, caller)
+	if err != nil {
+		return err
+	}
+	items := make([]schema.AgentRead, len(rows))
+	for i, row := range rows {
+		items[i] = agentRead(row, caller)
+	}
+	return c.OK(schema.AgentListRead{
+		Items: items, LLMConfigured: agent.LLMConfigured(), ToolCount: len(visible),
+	})
+}
+
+func createAgent(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.AgentCreate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	enabled := true
+	if data.Enabled != nil {
+		enabled = *data.Enabled
+	}
+	row, err := agent.CreateProfile(c.DB, agent.ProfileInput{
+		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt, Enabled: enabled,
+	})
+	if err != nil {
+		return err
+	}
+	return c.Created(agentRead(*row, callerOf(c)))
+}
+
+func updateAgent(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("agent_id")
+	var data schema.AgentUpdate
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	row, err := agent.UpdateProfile(c.DB, id, agent.ProfilePatch{
+		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt,
+		Enabled: data.Enabled, Version: data.Version,
+	})
+	if err != nil {
+		return err
+	}
+	return c.OK(agentRead(*row, callerOf(c)))
+}
+
+func deleteAgent(c *web.Ctx) error {
+	p := c.Params()
+	id := p.PathInt("agent_id")
+	version := p.QueryIntRequired("version", "ge=0")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if err := agent.DeleteProfile(c.DB, id, version); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
+// getAgentProfile 返回默认智能体概要（兼容旧版单智能体客户端；新版使用 GET /agent/agents）。
 func getAgentProfile(c *web.Ctx) error {
 	visible, _, err := agent.VisibleTools(c.DB, callerOf(c))
 	if err != nil {
 		return err
 	}
+	rows, err := agent.ListProfiles(c.DB)
+	if err != nil {
+		return err
+	}
+	var profile *model.AgentProfile
+	for i := range rows {
+		if agent.ProfileUsable(&rows[i]) {
+			profile = &rows[i]
+			break
+		}
+	}
+	display := profile
+	if display == nil && len(rows) > 0 {
+		display = &rows[0]
+	}
+	name, description := "", ""
+	if display != nil {
+		name, description = display.Name, display.Description
+	}
 	llmConfigured := agent.LLMConfigured()
 	available := true
 	reason := ""
-	if !llmConfigured {
+	switch {
+	case !llmConfigured:
 		available = false
 		reason = "模型接口未配置"
-	} else if len(visible) == 0 {
+	case profile == nil:
+		available = false
+		reason = "暂无可用的智能体（已停用或未配置提示词）"
+	case len(visible) == 0:
 		available = false
 		reason = "当前账号没有可用的工具（无权限或工具已停用）"
 	}
-	def := agent.AgentProfile()
 	return c.OK(schema.AgentProfileRead{
-		Name: def.Name, Description: def.Description, Available: available,
+		Name: name, Description: description, Available: available,
 		UnavailableReason: reason, ToolCount: len(visible), LLMConfigured: llmConfigured,
 	})
 }
@@ -361,9 +473,42 @@ func renderAgentPromptTemplate(c *web.Ctx) error {
 
 // ---------------- 会话 ----------------
 
-func conversationRead(row model.AgentConversation) schema.AgentConversationRead {
+func profileLookup(rows []model.AgentProfile) (map[int64]model.AgentProfile, *model.AgentProfile) {
+	byID := make(map[int64]model.AgentProfile, len(rows))
+	for _, row := range rows {
+		byID[row.ID] = row
+	}
+	var fallback *model.AgentProfile
+	for i := range rows {
+		if agent.ProfileUsable(&rows[i]) {
+			fallback = &rows[i]
+			break
+		}
+	}
+	if fallback == nil && len(rows) > 0 {
+		fallback = &rows[0]
+	}
+	return byID, fallback
+}
+
+func conversationProfile(row model.AgentConversation, byID map[int64]model.AgentProfile, fallback *model.AgentProfile) *model.AgentProfile {
+	if row.AgentProfileID != nil {
+		if profile, ok := byID[*row.AgentProfileID]; ok {
+			return &profile
+		}
+	}
+	return fallback
+}
+
+func conversationRead(row model.AgentConversation, profile *model.AgentProfile) schema.AgentConversationRead {
+	var agentID int64
+	agentName := ""
+	if profile != nil {
+		agentID = profile.ID
+		agentName = profile.Name
+	}
 	return schema.AgentConversationRead{
-		ID: row.ID, Title: row.Title,
+		ID: row.ID, AgentID: agentID, AgentName: agentName, Title: row.Title,
 		CreatedAt: schema.NewAwareTime(row.CreatedAt), UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
 	}
 }
@@ -393,11 +538,25 @@ func createConversation(c *web.Ctx) error {
 	if !agent.LLMConfigured() {
 		return agent.LLMNotConfiguredError()
 	}
-	row, err := agent.CreateConversation(c.DB, c.UserID)
+	var data schema.AgentConversationCreate
+	raw, err := c.RawBody()
 	if err != nil {
 		return err
 	}
-	return c.Created(conversationRead(*row))
+	if len(bytes.TrimSpace(raw)) > 0 {
+		if errs := web.DecodeJSONBody(raw, &data, []any{"body"}); len(errs) > 0 {
+			return &web.ValidationError{Errors: errs}
+		}
+	}
+	profile, err := agent.ResolveProfileForConversation(c.DB, data.AgentID)
+	if err != nil {
+		return err
+	}
+	row, err := agent.CreateConversation(c.DB, c.UserID, profile)
+	if err != nil {
+		return err
+	}
+	return c.Created(conversationRead(*row, profile))
 }
 
 func listConversations(c *web.Ctx) error {
@@ -410,9 +569,14 @@ func listConversations(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	profiles, err := agent.ListProfiles(c.DB)
+	if err != nil {
+		return err
+	}
+	byID, fallback := profileLookup(profiles)
 	items := make([]schema.AgentConversationRead, len(rows))
 	for i, row := range rows {
-		items[i] = conversationRead(row)
+		items[i] = conversationRead(row, conversationProfile(row, byID, fallback))
 	}
 	return c.OK(schema.NewPage(items, page, size, total))
 }
@@ -431,7 +595,14 @@ func getConversation(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	out := schema.AgentConversationDetail{AgentConversationRead: conversationRead(*row)}
+	profiles, err := agent.ListProfiles(c.DB)
+	if err != nil {
+		return err
+	}
+	byID, fallback := profileLookup(profiles)
+	out := schema.AgentConversationDetail{
+		AgentConversationRead: conversationRead(*row, conversationProfile(*row, byID, fallback)),
+	}
 	out.Messages = make([]schema.AgentMessageRead, len(messages))
 	for i, msg := range messages {
 		out.Messages[i] = messageRead(msg)

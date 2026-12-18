@@ -147,7 +147,11 @@ export type RepairVerifyRequest = components['schemas']['RepairVerifyRequest']
 export type RepairCancelRequest = components['schemas']['RepairCancelRequest']
 export type RepairStats = components['schemas']['RepairStatsRead']
 
-/* 智能体：唯一设定、工具、资源、提示词模板、会话与流式消息。 */
+/* 智能体：配置、工具、资源、提示词模板、会话与流式消息。 */
+export type AgentRead = components['schemas']['AgentRead']
+export type AgentListRead = components['schemas']['AgentListRead']
+export type AgentCreate = components['schemas']['AgentCreate']
+export type AgentUpdate = components['schemas']['AgentUpdate']
 export type AgentToolRead = components['schemas']['AgentToolRead']
 export type AgentToolListRead = components['schemas']['AgentToolListRead']
 export type AgentToolUpdateRequest = components['schemas']['AgentToolUpdateRequest']
@@ -164,6 +168,7 @@ export type AgentPromptTemplateCreate = components['schemas']['AgentPromptTempla
 export type AgentPromptTemplateUpdate = components['schemas']['AgentPromptTemplateUpdate']
 export type AgentPromptRenderRequest = components['schemas']['AgentPromptRenderRequest']
 export type AgentPromptRenderRead = components['schemas']['AgentPromptRenderRead']
+export type AgentConversationCreate = components['schemas']['AgentConversationCreate']
 export type AgentConversationRead = components['schemas']['AgentConversationRead']
 export type AgentConversationPage = components['schemas']['AgentConversationPage']
 export type AgentConversationDetail = components['schemas']['AgentConversationDetail']

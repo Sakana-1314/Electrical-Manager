@@ -29,20 +29,27 @@ type MessageTraceEntry struct {
 	Error      string `json:"error,omitempty"`
 }
 
-// Conversation 是一张会话与它归属的用户；agent_id 写入历史占位值，不再参与区分。
-func CreateConversation(s *db.Session, userID int64) (*model.AgentConversation, error) {
+// CreateConversation 新建会话并绑定使用的智能体；agent_id 写入历史占位值，实际关联在 agent_profile_id。
+func CreateConversation(s *db.Session, userID int64, profile *model.AgentProfile) (*model.AgentConversation, error) {
 	now := common.UTCNow()
+	profileID := profile.ID
 	row := &model.AgentConversation{
-		UserID: userID, AgentID: AgentLegacyID, Title: "",
+		UserID: userID, AgentID: AgentLegacyID, AgentProfileID: &profileID, Title: "",
 		CreatedAt: now, UpdatedAt: now,
 	}
-	id, err := s.Insert("INSERT INTO agent_conversation (user_id, agent_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?)",
-		row.UserID, row.AgentID, row.Title, row.CreatedAt, row.UpdatedAt)
+	id, err := s.Insert("INSERT INTO agent_conversation (user_id, agent_id, agent_profile_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+		row.UserID, row.AgentID, row.AgentProfileID, row.Title, row.CreatedAt, row.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
 	row.ID = id
 	return row, nil
+}
+
+// SetConversationProfile 为历史会话（agent_profile_id 为空）绑定智能体。
+func SetConversationProfile(s *db.Session, conversationID, profileID int64) error {
+	_, err := s.Exec("UPDATE agent_conversation SET agent_profile_id = ? WHERE id = ? AND agent_profile_id IS NULL", profileID, conversationID)
+	return err
 }
 
 // GetConversation 读取当前用户自己的会话；不存在或不属于该用户都按 NOT_FOUND。

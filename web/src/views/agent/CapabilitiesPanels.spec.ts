@@ -3,15 +3,20 @@ import { NAlert, NButton, NCard, NEmpty, NInput, NMessageProvider, NSwitch, NTag
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
-import type { AgentPromptTemplateRead, AgentResourceRead } from '@/api/generated'
+import type { AgentPromptTemplateRead, AgentRead, AgentResourceRead } from '@/api/generated'
 import { agentApi } from '@/api/agent'
 import { permissionApi } from '@/api/dictionaries'
 import { useAuthStore } from '@/stores/auth'
+import AgentsPanel from './AgentsPanel.vue'
 import ResourceCapabilitiesPanel from './ResourceCapabilitiesPanel.vue'
 import PromptTemplatesPanel from './PromptTemplatesPanel.vue'
 
 vi.mock('@/api/agent', () => ({
   agentApi: {
+    listAgents: vi.fn(),
+    createAgent: vi.fn(),
+    updateAgent: vi.fn(),
+    deleteAgent: vi.fn(),
     listResources: vi.fn(),
     updateResource: vi.fn(),
     listPromptTemplates: vi.fn(),
@@ -49,6 +54,18 @@ const template = (overrides: Partial<AgentPromptTemplateRead> = {}): AgentPrompt
   permission_label: '',
   enabled: true,
   allowed: true,
+  version: 1,
+  updated_at: '2026-09-13T10:30:00+08:00',
+  ...overrides,
+})
+
+const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
+  id: 1,
+  name: '申购助手',
+  description: '查询申购计划与记录',
+  system_prompt: '你是智能助手',
+  enabled: true,
+  usable: true,
   version: 1,
   updated_at: '2026-09-13T10:30:00+08:00',
   ...overrides,
@@ -118,5 +135,39 @@ describe('提示词模板面板', () => {
       enabled: false,
       version: 1,
     })
+  })
+})
+
+describe('智能体配置面板', () => {
+  it('管理员可查看提示词并启停智能体', async () => {
+    api.listAgents.mockResolvedValue({
+      items: [agent()],
+      llm_configured: true,
+      tool_count: 13,
+      legacy: false,
+    })
+    api.updateAgent.mockResolvedValue(agent({ enabled: false, usable: false, version: 2 }))
+    const wrapper = mountWithAuth(AgentsPanel)
+    await flushPromises()
+    expect(wrapper.text()).toContain('你是智能助手')
+    const toggle = wrapper.findComponent(NSwitch)
+    toggle.vm.$emit('update:value', false)
+    await flushPromises()
+    expect(api.updateAgent).toHaveBeenCalledWith(1, { enabled: false, version: 1 })
+    expect(wrapper.text()).toContain('已停用')
+  })
+
+  it('非管理员只读且不显示提示词与操作按钮', async () => {
+    api.listAgents.mockResolvedValue({
+      items: [agent({ system_prompt: '' })],
+      llm_configured: true,
+      tool_count: 13,
+      legacy: false,
+    })
+    const wrapper = mountWithAuth(AgentsPanel, ['ai:use'])
+    await flushPromises()
+    expect(wrapper.findAll('.capability-switch')).toHaveLength(0)
+    expect(wrapper.text()).toContain('只读')
+    expect(wrapper.text()).not.toContain('你是智能助手')
   })
 })

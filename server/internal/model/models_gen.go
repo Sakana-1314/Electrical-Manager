@@ -755,6 +755,21 @@ var ProjectScopedTables = []string{
 	"purchase_request_line",
 }
 
+// AgentProfile ↔ 表 `agent_profile`（全局）。
+type AgentProfile struct {
+	ID           int64     `db:"id" json:"id"`
+	Name         string    `db:"name" json:"name"`
+	Description  string    `db:"description" json:"description"`
+	SystemPrompt string    `db:"system_prompt" json:"system_prompt"`
+	Enabled      bool      `db:"enabled" json:"enabled"`
+	Version      int64     `db:"version" json:"version"`
+	CreatedAt    time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt    time.Time `db:"updated_at" json:"updated_at"`
+}
+
+const TableAgentProfile = "agent_profile"
+const ColsAgentProfile = `"id", "name", "description", "system_prompt", "enabled", "version", "created_at", "updated_at"`
+
 // AgentResource ↔ 表 `agent_resource`（全局）。
 type AgentResource struct {
 	ID          int64     `db:"id" json:"id"`
@@ -793,16 +808,17 @@ const ColsAgentPromptTemplate = `"id", "name", "title", "description", "content"
 
 // AgentConversation ↔ 表 `agent_conversation`（全局）。
 type AgentConversation struct {
-	ID        int64     `db:"id" json:"id"`
-	UserID    int64     `db:"user_id" json:"user_id"`
-	AgentID   string    `db:"agent_id" json:"agent_id"`
-	Title     string    `db:"title" json:"title"`
-	CreatedAt time.Time `db:"created_at" json:"created_at"`
-	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
+	ID             int64     `db:"id" json:"id"`
+	UserID         int64     `db:"user_id" json:"user_id"`
+	AgentID        string    `db:"agent_id" json:"agent_id"`
+	AgentProfileID *int64    `db:"agent_profile_id" json:"agent_profile_id"`
+	Title          string    `db:"title" json:"title"`
+	CreatedAt      time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at" json:"updated_at"`
 }
 
 const TableAgentConversation = "agent_conversation"
-const ColsAgentConversation = `"id", "user_id", "agent_id", "title", "created_at", "updated_at"`
+const ColsAgentConversation = `"id", "user_id", "agent_id", "agent_profile_id", "title", "created_at", "updated_at"`
 
 // AgentMessage ↔ 表 `agent_message`（全局）。
 type AgentMessage struct {

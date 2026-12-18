@@ -24,6 +24,7 @@ var tableOwner = map[string]string{
 	"push_channel":          "platform",
 	"webhook_delivery":      "platform",
 	"memo":                  "platform",
+	"agent_profile":         "agent",
 	"agent_resource":        "agent",
 	"agent_prompt_template": "agent",
 	"agent_conversation":    "agent",

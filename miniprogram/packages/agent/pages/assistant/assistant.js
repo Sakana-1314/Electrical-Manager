@@ -120,6 +120,8 @@ Page({
     loadError: '',
     noPermission: false,
     llmConfigured: true,
+    agents: [],
+    activeAgentId: 0,
     agentName: '',
     agentAvailable: false,
     conversations: [],
@@ -225,13 +227,58 @@ Page({
       }
       // 项目切换只在申购模块内部；这里静默沿用已选申购项目作为申购工具上下文。
       await ensureProject();
-      const profile = await request({ url: '/agent/profile' });
-      const agentAvailable = Boolean(profile && profile.available);
-      const llmConfigured = Boolean(profile && profile.llm_configured);
+      let agentList = null;
+      try {
+        agentList = await request({ url: '/agent/agents' });
+      } catch (error) {
+        const code = error && error.code;
+        const status = error && error.status;
+        const message = String((error && error.message) || '');
+        const unsupported =
+          code === 'NOT_FOUND' ||
+          code === 'ROUTE_NOT_FOUND' ||
+          status === 404 ||
+          message.includes('HTTP 404');
+        if (!unsupported) throw error;
+      }
+      let usableAgents = [];
+      let llmConfigured = false;
+      let baseAvailable = false;
+      if (agentList) {
+        const items = Array.isArray(agentList.items) ? agentList.items : [];
+        usableAgents = items
+          .filter((item) => item && item.enabled && item.usable)
+          .map((item) => ({
+            id: Number(item.id) || 0,
+            name: item.name || t('agentTitle'),
+            description: item.description || '',
+          }));
+        llmConfigured = Boolean(agentList.llm_configured);
+        const toolCount =
+          typeof agentList.tool_count === 'number' ? agentList.tool_count : 0;
+        baseAvailable = llmConfigured && toolCount > 0;
+      } else {
+        // 兼容旧后端：读取单智能体概要并当作唯一可选智能体。
+        const profile = await request({ url: '/agent/profile' });
+        llmConfigured = Boolean(profile && profile.llm_configured);
+        usableAgents = [
+          {
+            id: 0,
+            name: (profile && profile.name) || t('agentTitle'),
+            description: (profile && profile.description) || '',
+          },
+        ];
+        baseAvailable = Boolean(profile && profile.available);
+      }
+      this.usableAgents = usableAgents;
+      this.baseAvailable = baseAvailable;
+      const activeAgent = usableAgents[0] || null;
       this.setData({
         loading: false,
-        agentName: (profile && profile.name) || t('agentTitle'),
-            agentAvailable,
+        agents: usableAgents,
+        activeAgentId: activeAgent ? activeAgent.id : 0,
+        agentName: (activeAgent && activeAgent.name) || t('agentTitle'),
+        agentAvailable: Boolean(activeAgent && baseAvailable),
         llmConfigured,
       });
       this.refreshCanSend();
@@ -316,12 +363,41 @@ Page({
   newConversation() {
     if (this.data.streaming) return;
     this.detailRequestToken += 1;
-    this.setData({
+    const patch = {
       historyVisible: false,
       activeConversationId: 0,
       messages: [],
       detailLoading: false,
+    };
+    const availableAgents = this.usableAgents || [];
+    if (!availableAgents.some((item) => item.id === this.data.activeAgentId)) {
+      const first = availableAgents[0] || null;
+      if (first) {
+        patch.activeAgentId = first.id;
+        patch.agentName = first.name;
+        patch.agentAvailable = Boolean(this.baseAvailable);
+      }
+    }
+    this.setData(patch);
+    this.refreshCanSend();
+    this.scrollToBottom();
+  },
+
+  selectAgent(event) {
+    const id = Number(event.currentTarget.dataset.id);
+    if (!id || this.data.streaming) return;
+    const target = (this.usableAgents || []).find((item) => item.id === id);
+    if (!target || id === this.data.activeAgentId) return;
+    this.detailRequestToken += 1;
+    this.setData({
+      activeAgentId: id,
+      agentName: target.name,
+      agentAvailable: Boolean(this.baseAvailable),
+      activeConversationId: 0,
+      messages: [],
+      detailLoading: false,
     });
+    this.refreshCanSend();
     this.scrollToBottom();
   },
 
@@ -339,13 +415,31 @@ Page({
     try {
       const detail = await request({ url: `/agent/conversations/${id}` });
       if (token !== this.detailRequestToken || this.destroyed) return;
-      this.setData({
+      const patch = {
         detailLoading: false,
         activeConversationId: id,
         messages: (detail && Array.isArray(detail.messages) ? detail.messages : []).map(
           decorateMessage,
         ),
-      });
+      };
+      const detailAgentId =
+        detail && detail.agent_id !== undefined && detail.agent_id !== null
+          ? Number(detail.agent_id)
+          : NaN;
+      if (Number.isFinite(detailAgentId) && detailAgentId > 0) {
+        const target = (this.usableAgents || []).find((item) => item.id === detailAgentId);
+        if (target) {
+          patch.activeAgentId = target.id;
+          patch.agentName = target.name;
+          patch.agentAvailable = Boolean(this.baseAvailable);
+        } else if (detail.agent_name) {
+          patch.activeAgentId = detailAgentId;
+          patch.agentName = detail.agent_name;
+          patch.agentAvailable = false;
+        }
+      }
+      this.setData(patch);
+      this.refreshCanSend();
       this.scrollToBottom();
     } catch (error) {
       if (token !== this.detailRequestToken || this.destroyed) return;
@@ -845,10 +939,14 @@ Page({
     const streamState = { error: null, doneReceived: false };
     try {
       if (!conversationId) {
-        const created = await request({
+        const createOptions = {
           url: '/agent/conversations',
           method: 'POST',
-        });
+        };
+        if (this.data.activeAgentId > 0) {
+          createOptions.data = { agent_id: this.data.activeAgentId };
+        }
+        const created = await request(createOptions);
         conversationId = created.id;
         const conversation = decorateConversation(created);
         this.setData({

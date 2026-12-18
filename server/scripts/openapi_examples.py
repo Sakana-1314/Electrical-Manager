@@ -1141,30 +1141,28 @@ def _agent_tool_read() -> dict[str, Any]:
     }
 
 def _agent_read() -> dict[str, Any]:
-    """内置智能体示例：当前只有一个「申购助手」。"""
+    """智能体配置示例：默认「申购助手」。"""
     return {
-        "id": "purchase-assistant",
+        "id": 1,
         "name": "申购助手",
-        "description": (
-            "查询申购计划、申购记录、物料编码与周期性计划，也可以在明确要求下新建或编辑计划、转入申购记录。"
+        "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+        "system_prompt": (
+            "你是华星镍业检修维护部电气自动化车间的智能助手，"
+            "帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，"
+            "并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。"
         ),
-        "suggested_prompts": [
-            "查一下最近的申购计划",
-            "有哪些还没有物料编码的物资？",
-            "查看最近的申购记录采购进度",
-        ],
-        "permission": "purchase:read",
-        "permission_label": "申购计划 / 申购记录 / 物料编码库查看",
-        "available": True,
-        "unavailable_reason": "",
-        "tool_count": 11,
+        "enabled": True,
+        "usable": True,
+        "version": 1,
+        "updated_at": "2026-09-13T10:30:00+08:00",
     }
 
 
 def _agent_conversation_read() -> dict[str, Any]:
     return {
         "id": 1,
-        "agent_id": "purchase-assistant",
+        "agent_id": 1,
+        "agent_name": "申购助手",
         "title": "查一下最近的申购计划",
         "created_at": "2026-09-13T10:25:00+08:00",
         "updated_at": "2026-09-13T10:25:04+08:00",
@@ -2302,9 +2300,21 @@ def _build_schema_examples() -> dict[str, Any]:
         "AgentListRead": {
             "items": [_ref("AgentRead")],
             "llm_configured": True,
+            "tool_count": 13,
+        },
+        "AgentCreate": {
+            "name": "采购分析助手",
+            "description": "协助梳理申购记录与采购进度",
+            "system_prompt": "你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。",
+            "enabled": True,
+        },
+        "AgentUpdate": {
+            "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+            "enabled": True,
+            "version": 2,
         },
         "AgentConversationCreate": {
-            "agent_id": "purchase-assistant",
+            "agent_id": 1,
         },
         "AgentConversationRead": _agent_conversation_read(),
         "AgentConversationPage": {
