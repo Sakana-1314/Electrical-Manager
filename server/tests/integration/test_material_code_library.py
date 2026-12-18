@@ -86,6 +86,7 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
                 ["生效", "Y001", "交流接触器", "个", "CJX2-2510", "忽略"],
                 ["生效", "Y002", "控制电缆", "米", "KVV 4×1.5", "忽略"],
                 ["生效", "Y003", "", "箱", "", "忽略"],
+                ["停用", "Y009", "旧按钮(停)", "个", "LA38", "忽略"],
             ]
         ),
     )
@@ -99,7 +100,16 @@ async def test_import_replaces_and_searches_material_code_library(client: AsyncC
         "blank_name_count": 1,
         "blank_model_spec_count": 1,
         "truncated_model_spec_count": 0,
+        "excluded_stopped_count": 1,
     }
+
+    stopped = await client.get(
+        "/api/v1/procurement/material-codes",
+        headers=purchase_headers,
+        params={"material_code": "Y009"},
+    )
+    assert stopped.status_code == 200, stopped.text
+    assert stopped.json()["items"] == []
 
     by_name = await client.get(
         "/api/v1/procurement/material-codes",

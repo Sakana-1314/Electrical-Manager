@@ -52,6 +52,21 @@ func normalizeHeader(v string) string {
 	return v
 }
 
+// 停用编码在名称末尾带「(停)」标记：仓储管理 / 平台导出里停用物料的名称以它结尾。
+// 半角与全角括号都识别，导入时自动排除。
+var stoppedNameSuffixes = []string{"(停)", "（停）"}
+
+// isStoppedName 判断名称是否以停用后缀结尾（名称可能带首尾空白）。
+func isStoppedName(name string) bool {
+	name = importfile.PyStrip(name)
+	for _, suffix := range stoppedNameSuffixes {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return false
+}
+
 const (
 	MaxImportBytes = 50 * 1024 * 1024
 	// maxModelSpec 与 material_code_library.model_spec 的 VARCHAR(255) 保持一致。
@@ -71,30 +86,37 @@ type Row struct {
 }
 
 // ParseRows 对应 _parse_material_codes；表头同时兼容旧模板与仓储导出的物料编码表。
-func ParseRows(rows [][]any) ([]Row, error) {
+// 名称以「(停)」结尾的停用编码直接跳过（不参与校验 / 去重），并返回跳过条数。
+func ParseRows(rows [][]any) ([]Row, int, error) {
 	headerRow, idx, ok := importfile.FindHeaders(rows, ExpectedHeaders, normalizeHeader)
 	if !ok {
-		return nil, apperr.New("MATERIAL_CODE_IMPORT_HEADERS_MISSING", "表格缺少必需列：编码（物料编码）、名称（物料名称）、型号、记账单位名称（单位）")
+		return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_HEADERS_MISSING", "表格缺少必需列：编码（物料编码）、名称（物料名称）、型号、记账单位名称（单位）")
 	}
 	var parsed []Row
 	seen := map[string]int{}
+	excludedStopped := 0
 	for index := headerRow + 1; index < len(rows); index++ {
 		rowNumber := index + 1
 		values, empty := importfile.RowValues(rows[index], idx)
 		if empty {
 			continue
 		}
+		name := values[NameHeader]
+		if isStoppedName(name) {
+			excludedStopped++
+			continue
+		}
 		code := values[CodeHeader]
 		if code == "" {
-			return nil, apperr.New("MATERIAL_CODE_IMPORT_CODE_REQUIRED", fmt.Sprintf("第 %d 行缺少编码", rowNumber)).
+			return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_CODE_REQUIRED", fmt.Sprintf("第 %d 行缺少编码", rowNumber)).
 				WithDetails(apperr.D{"row": rowNumber})
 		}
 		if values[UnitHeader] == "" {
-			return nil, apperr.New("MATERIAL_CODE_IMPORT_UNIT_REQUIRED", fmt.Sprintf("第 %d 行缺少记账单位名称", rowNumber)).
+			return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_UNIT_REQUIRED", fmt.Sprintf("第 %d 行缺少记账单位名称", rowNumber)).
 				WithDetails(apperr.D{"row": rowNumber})
 		}
 		if first, dup := seen[code]; dup {
-			return nil, apperr.New("MATERIAL_CODE_IMPORT_DUPLICATE",
+			return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_DUPLICATE",
 				fmt.Sprintf("编码“%s”在第 %d 行和第 %d 行重复", code, first, rowNumber)).
 				WithDetails(apperr.D{"material_code": code, "first_row": first, "duplicate_row": rowNumber})
 		}
@@ -103,7 +125,7 @@ func ParseRows(rows [][]any) ([]Row, error) {
 			max int
 		}{{CodeHeader, 64}, {NameHeader, 128}, {UnitHeader, 32}} {
 			if err := importfile.ValidateLength("MATERIAL_CODE_IMPORT_VALUE_TOO_LONG", values[c.h], c.max, rowNumber, c.h); err != nil {
-				return nil, err
+				return nil, 0, err
 			}
 		}
 		// 型号是自由文本，仓储导出表里有超过 255 字符的长描述：截断保存并在结果里回报条数，
@@ -116,30 +138,30 @@ func ParseRows(rows [][]any) ([]Row, error) {
 		seen[code] = rowNumber
 		parsed = append(parsed, Row{
 			MaterialCode:       code,
-			Name:               importfile.NilIfEmpty(values[NameHeader]),
+			Name:               importfile.NilIfEmpty(name),
 			ModelSpec:          importfile.NilIfEmpty(modelSpec),
 			UnitName:           values[UnitHeader],
 			ModelSpecTruncated: truncated,
 		})
 	}
 	if len(parsed) == 0 {
-		return nil, apperr.New("MATERIAL_CODE_IMPORT_EMPTY", "表格中没有可导入的物料编码数据")
+		return nil, 0, apperr.New("MATERIAL_CODE_IMPORT_EMPTY", "表格中没有可导入的物料编码数据")
 	}
-	return parsed, nil
+	return parsed, excludedStopped, nil
 }
 
 // ParseFile 对应 parse_material_code_file。
-func ParseFile(path string) ([]Row, error) {
+func ParseFile(path string) ([]Row, int, error) {
 	rows, err := importfile.ReadTabularRows(path)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	return ParseRows(rows)
 }
 
 // ProcessImportFile 是异步导入处理器：解析（任何变更之前，坏文件不动现有数据）→ 全量替换 → 返回结果摘要。
 func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map[string]any, error) {
-	rows, err := ParseFile(filePath)
+	rows, excludedStopped, err := ParseFile(filePath)
 	if err != nil {
 		return nil, err
 	}
@@ -165,6 +187,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		"blank_name_count":           blankName,
 		"blank_model_spec_count":     blankModel,
 		"truncated_model_spec_count": truncatedModel,
+		"excluded_stopped_count":     excludedStopped,
 	}, nil
 }
 

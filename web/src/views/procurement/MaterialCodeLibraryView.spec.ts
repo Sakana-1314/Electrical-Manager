@@ -209,8 +209,38 @@ describe('MaterialCodeLibraryView', () => {
 
     await pickFile('materials.xlsx')
     expect(document.body.textContent).toContain('全量更新物料编码库')
+    expect(document.body.textContent).toContain('名称以 (停) 结尾的停用编码会自动排除')
 
     await clickDialogButton('确认全量更新')
     expect(api.importMaterialCodes.mock.calls[0]?.[1]).toBe('material')
+  })
+
+  it('物料表导入完成提示回报名称以 (停) 结尾被排除的条数', async () => {
+    await mountView()
+    api.importMaterialCodes.mockResolvedValueOnce({
+      id: 2,
+      import_type: 'MATERIAL_CODE_LIBRARY',
+      status: 'SUCCEEDED',
+      original_filename: 'materials.xlsx',
+      result: {
+        imported_count: 3,
+        blank_name_count: 0,
+        blank_model_spec_count: 0,
+        truncated_model_spec_count: 0,
+        excluded_stopped_count: 2,
+      },
+      error_code: null,
+      error_message: null,
+      created_at: '2026-09-01T02:00:00+00:00',
+      started_at: null,
+      finished_at: null,
+    })
+
+    await pickFile('materials.xlsx')
+    await clickDialogButton('确认全量更新')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('已全量更新 3 条物料编码')
+    expect(document.body.textContent).toContain('2 条名称以“(停)”结尾，已自动排除。')
   })
 })

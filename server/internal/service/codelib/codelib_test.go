@@ -36,9 +36,12 @@ func TestParseRowsOldTemplate(t *testing.T) {
 		{"", "", "", "", ""},
 		{"", "N004-00006", "", "", "kg"},
 	}
-	parsed, err := ParseRows(rows)
+	parsed, excluded, err := ParseRows(rows)
 	if err != nil {
 		t.Fatalf("ParseRows: %v", err)
+	}
+	if excluded != 0 {
+		t.Errorf("excluded = %d, want 0", excluded)
 	}
 	if len(parsed) != 2 {
 		t.Fatalf("len = %d, want 2", len(parsed))
@@ -54,26 +57,48 @@ func TestParseRowsOldTemplate(t *testing.T) {
 }
 
 // TestParseRowsWarehouseExport 覆盖仓储管理导出的物料编码表：表头叫法与旧模板不同，
-// 「型号」列头还带尾部 Tab，其余多余列全部忽略。
+// 「型号」列头还带尾部 Tab，其余多余列全部忽略；名称以 (停) 结尾的停用编码自动排除。
 func TestParseRowsWarehouseExport(t *testing.T) {
 	rows := [][]any{
 		{"序号", "物料编码", "物料名称", "旧物料编码", "物料大类", "物料小类", "型号\t", "单位", "启用状态", "资产类型", "是否一次性申购", "参考美元单价", "原厂件号", "适配设备型号", "设备厂商"},
 		{"1", "C011-00001", "吨袋(停)", "L110501-00001", "包装储运物资", "生产用包装", "Φ115×120cm", "个", "停用", "非资产", "否", "11.428571428571429", "", "", ""},
-		{"2", "N004-00012", "葡萄糖酸钠(停)", "L110301-00015", "生产原料及产品", "小宗辅料", "98.5%\\25kg/袋", "kg", "停用", "非资产", "否", "", "", "", ""},
+		{"2", "C011-00002", "吨袋", "L110501-00002", "包装储运物资", "生产用包装", "Φ115×120cm", "个", "启用", "非资产", "否", "11.428571428571429", "", "", ""},
+		{"3", "N004-00012", "葡萄糖酸钠（停）", "L110301-00015", "生产原料及产品", "小宗辅料", "98.5%\\25kg/袋", "kg", "停用", "非资产", "否", "", "", "", ""},
+		{"4", "N004-00013", "葡萄糖酸钠", "L110301-00016", "生产原料及产品", "小宗辅料", "98.5%\\25kg/袋", "kg", "启用", "非资产", "否", "", "", "", ""},
 	}
-	parsed, err := ParseRows(rows)
+	parsed, excluded, err := ParseRows(rows)
 	if err != nil {
 		t.Fatalf("ParseRows: %v", err)
+	}
+	if excluded != 2 {
+		t.Errorf("excluded = %d, want 2", excluded)
 	}
 	if len(parsed) != 2 {
 		t.Fatalf("len = %d, want 2", len(parsed))
 	}
-	if parsed[0].MaterialCode != "C011-00001" || parsed[0].Name == nil || *parsed[0].Name != "吨袋(停)" ||
+	if parsed[0].MaterialCode != "C011-00002" || parsed[0].Name == nil || *parsed[0].Name != "吨袋" ||
 		parsed[0].ModelSpec == nil || *parsed[0].ModelSpec != "Φ115×120cm" || parsed[0].UnitName != "个" {
 		t.Errorf("first row = %+v", parsed[0])
 	}
-	if parsed[1].MaterialCode != "N004-00012" || parsed[1].UnitName != "kg" {
+	if parsed[1].MaterialCode != "N004-00013" || parsed[1].UnitName != "kg" {
 		t.Errorf("second row = %+v", parsed[1])
+	}
+}
+
+func TestParseRowsSkipsStoppedBeforeValidation(t *testing.T) {
+	rows := [][]any{
+		{"物料编码", "物料名称", "型号\t", "单位"},
+		// 停用行缺单位也不报错；停用行重复编码也不参与去重
+		{"C011-00001", "吨袋(停)", "Φ115×120cm", ""},
+		{"C011-00001", " 吨袋 (停) ", "Φ115×120cm", "个"},
+		{"C011-00001", "吨袋", "Φ115×120cm", "个"},
+	}
+	parsed, excluded, err := ParseRows(rows)
+	if err != nil {
+		t.Fatalf("ParseRows: %v", err)
+	}
+	if excluded != 2 || len(parsed) != 1 || parsed[0].Name == nil || *parsed[0].Name != "吨袋" {
+		t.Fatalf("parsed = %+v, excluded = %d", parsed, excluded)
 	}
 }
 
@@ -84,7 +109,7 @@ func TestParseRowsTruncatesLongModelSpec(t *testing.T) {
 		{"A001", "长型号", long, "个"},
 		{"A002", "短型号", "10×20mm", "个"},
 	}
-	parsed, err := ParseRows(rows)
+	parsed, _, err := ParseRows(rows)
 	if err != nil {
 		t.Fatalf("ParseRows: %v", err)
 	}
@@ -143,7 +168,7 @@ func TestParseRowsErrors(t *testing.T) {
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := ParseRows(c.rows)
+			_, _, err := ParseRows(c.rows)
 			var ae *apperr.Error
 			if !errors.As(err, &ae) || ae.Code != c.code {
 				t.Fatalf("err = %v, want %s", err, c.code)
