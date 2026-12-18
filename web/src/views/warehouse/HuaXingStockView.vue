@@ -16,6 +16,7 @@ import { downloadBlob } from '@/utils/download'
 import { routeQueryString } from '@/utils/routeQuery'
 import { formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
+import ExportButton from '@/components/ExportButton.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import LoadingMask from '@/components/LoadingMask.vue'
 import PinyinSelect from '@/components/PinyinSelect.vue'
@@ -163,8 +164,8 @@ async function exportBatchQuery() {
     exportingBatchQuery.value = false
   }
 }
-function handleExport(payload: { key: string }) {
-  if (payload.key === 'batch-query') void exportBatchQuery()
+function handleExport(key: string) {
+  if (key === 'batch-query') void exportBatchQuery()
 }
 const importing = computed(() => importJob.running.value)
 const confirmImport = useImportConfirm(dialog)
@@ -449,6 +450,11 @@ function onFileChange(event: Event) {
               >共 {{ total.toLocaleString() }} 条 · 上次导入：{{ lastImportAt || '—' }}</span
             >
             <div class="filter-action-buttons">
+              <ExportButton
+                :options="exportOptions"
+                :loading="exportingBatchQuery"
+                @select="handleExport"
+              />
               <n-button
                 v-if="auth.can('huaxing:write')"
                 secondary
@@ -478,9 +484,6 @@ function onFileChange(event: Event) {
         :data="items"
         :loading="loading"
         :row-key="(row: HuaXingInventory) => row.id"
-        :export-options="exportOptions"
-        :export-loading="exportingBatchQuery"
-        @export="handleExport"
       />
       <div class="pagination-bar">
         <n-pagination
