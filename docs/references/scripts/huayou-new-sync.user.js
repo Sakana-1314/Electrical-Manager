@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.4.1
-// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
+// @version      4.4.2
+// @description  从华友印尼数据平台“物料申购跟踪”同步采购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；可将授权 JWT 登录态写入当前平台站点 localStorage。登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台由用户自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
 // @downloadURL  https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-new-sync.user.js
@@ -908,6 +908,42 @@
   const logs = [];
   let stats = { scanned: 0, found: 0, updated: 0, skipped: 0, failed: 0 };
 
+  // —— JWT 登录态写入 ——
+  // 把已授权的 JWT 登录态写入当前运行站点（平台 origin）的 localStorage：键与网页端登录态一致，
+  // 只写一个 access_token 字符串（不写 refresh_token / 用户信息），供同源页面或工具读取。
+  // 隔离沙箱里 localStorage 可能拿不到页面存储，同时尝试 unsafeWindow.localStorage。
+  const PAGE_JWT_KEY = "access_token";
+  const writePageJwt = (token) => {
+    const value = clean(token);
+    if (!value) return false;
+    let written = false;
+    for (const storage of [
+      (() => {
+        try {
+          return localStorage;
+        } catch {
+          return null;
+        }
+      })(),
+      (() => {
+        try {
+          return typeof unsafeWindow !== "undefined" ? unsafeWindow.localStorage : null;
+        } catch {
+          return null;
+        }
+      })(),
+    ]) {
+      try {
+        if (!storage) continue;
+        storage.setItem(PAGE_JWT_KEY, value);
+        written = true;
+      } catch {}
+    }
+    return written;
+  };
+  // 页面加载时先把已保存的 JWT 写入站点 localStorage，刷新后也能立即读到。
+  writePageJwt(config.sessionToken);
+
   /** 已登录授权：拿到 JWT 才算就绪。 */
   const hasSession = () => Boolean(clean(config.sessionToken));
   const apiRequest = async (options) => {
@@ -993,7 +1029,9 @@
     return `${FRONTEND_ORIGIN}/login?${params.toString()}`;
   };
   const rememberSession = (session) => {
-    saveField("sessionToken", clean(session?.token));
+    const token = clean(session?.token);
+    saveField("sessionToken", token);
+    writePageJwt(token);
     saveField(
       "sessionUsername",
       clean(session?.user?.display_name || session?.user?.username),
@@ -2005,6 +2043,19 @@
 
   GM_registerMenuCommand("印尼数据平台：同步一次", () => run());
   GM_registerMenuCommand("印尼数据平台：同步物料编码库", () => syncMaterialCodes());
+  GM_registerMenuCommand("印尼数据平台：写入 JWT 登录态", () => {
+    if (!hasSession()) {
+      log("尚未授权，无法写入 JWT 登录态", "warn");
+      return;
+    }
+    const ok = writePageJwt(config.sessionToken);
+    log(
+      ok
+        ? `已将 JWT 登录态写入当前站点 localStorage（${PAGE_JWT_KEY}）`
+        : "写入 JWT 登录态失败（localStorage 不可用）",
+      ok ? "success" : "error",
+    );
+  });
   GM_registerMenuCommand("印尼数据平台：切换自动模式", () => {
     saveConfig({ autoEnabled: !config.autoEnabled });
     if (ui) ui.auto.checked = config.autoEnabled;
