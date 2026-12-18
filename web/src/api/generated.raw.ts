@@ -810,7 +810,7 @@ export interface paths {
         put?: never;
         /**
          * 导入物料编码或物料价格
-         * @description 按 `table` 分流：物料表整表替换物料编码库，若含可选「参考美元单价」列则同步写入或更新非零美元价（0.00 或空值跳过并保留已有价格，旧模板无该列时不改美元价）；价格表整表替换人民币全成本价格。
+         * @description 按 `table` 分流：物料表整表替换物料编码库，若含可选「参考美元单价」列则乘以 7 折算为人民币全成本单价并写入或更新价格库（0.00 或空值跳过并保留已有价格，旧模板无该列时不改价格库）；价格表整表替换人民币全成本价格。
          */
         post: operations["import_material_codes_api_v1_procurement_material_codes_import_post"];
         delete?: never;
@@ -5338,8 +5338,7 @@ export interface components {
          *       "name": "交流接触器",
          *       "model_spec": "CJX2-2510 AC220V",
          *       "unit_name": "个",
-         *       "unit_price": "46.55",
-         *       "reference_usd_price": "11.428571"
+         *       "unit_price": "46.55"
          *     }
          */
         MaterialCodeLibraryRead: {
@@ -5353,13 +5352,11 @@ export interface components {
             model_spec: string | null;
             /** Unit Name */
             unit_name: string;
-            /** Unit Price */
-            unit_price?: string | null;
             /**
-             * Reference Usd Price
-             * @description 物料表导入时同步的参考美元单价；没有价格时为 null
+             * Unit Price
+             * @description 价格库全成本单价-人民币（价格表导入或物料表参考美元单价 × 7 折算）；没有价格时为 null
              */
-            reference_usd_price?: string | null;
+            unit_price?: string | null;
         };
         /**
          * MemoCreate

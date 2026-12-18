@@ -33,15 +33,14 @@ type LiteInventoryRead struct {
 	Remark    *string        `json:"remark"`
 }
 
-// MaterialCodeLibraryRead 是物料编码库行；unit_price 来自「价格表」，reference_usd_price 来自物料表同步的参考美元单价，无匹配时为 null。
+// MaterialCodeLibraryRead 是物料编码库行；unit_price 来自价格库（价格表导入或物料表参考美元单价折算），无匹配时为 null。
 type MaterialCodeLibraryRead struct {
-	ID                int64          `json:"id"`
-	MaterialCode      string         `json:"material_code"`
-	Name              *string        `json:"name"`
-	ModelSpec         *string        `json:"model_spec"`
-	UnitName          string         `json:"unit_name"`
-	UnitPrice         *jtype.Decimal `json:"unit_price"`
-	ReferenceUSDPrice *jtype.Decimal `json:"reference_usd_price"`
+	ID           int64          `json:"id"`
+	MaterialCode string         `json:"material_code"`
+	Name         *string        `json:"name"`
+	ModelSpec    *string        `json:"model_spec"`
+	UnitName     string         `json:"unit_name"`
+	UnitPrice    *jtype.Decimal `json:"unit_price"`
 }
 
 // MaterialCodeExistsRead 是编码存在性软校验结果。

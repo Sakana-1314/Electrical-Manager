@@ -51,7 +51,7 @@ func TestParseRowsOldTemplate(t *testing.T) {
 		first.ModelSpec == nil || *first.ModelSpec != "Φ115×120cm" || first.UnitName != "个" {
 		t.Errorf("first row = %+v", first)
 	}
-	if first.ReferenceUSDPrice != nil || first.ReferenceUSDPriceColumn {
+	if first.ConvertedUnitPrice != nil || first.ReferenceUSDPriceColumn {
 		t.Errorf("old template should not carry USD price column: %+v", first)
 	}
 	if parsed[1].Name != nil || parsed[1].ModelSpec != nil || parsed[1].UnitName != "kg" {
@@ -83,15 +83,15 @@ func TestParseRowsWarehouseExport(t *testing.T) {
 		parsed[0].ModelSpec == nil || *parsed[0].ModelSpec != "Φ115×120cm" || parsed[0].UnitName != "个" {
 		t.Errorf("first row = %+v", parsed[0])
 	}
-	if parsed[0].ReferenceUSDPrice == nil || parsed[0].ReferenceUSDPrice.String() != "11.428571" ||
+	if parsed[0].ConvertedUnitPrice == nil || parsed[0].ConvertedUnitPrice.String() != "80" ||
 		!parsed[0].ReferenceUSDPriceColumn {
-		t.Errorf("first row USD price = %+v", parsed[0])
+		t.Errorf("first row converted price = %+v", parsed[0])
 	}
 	if parsed[1].MaterialCode != "N004-00013" || parsed[1].UnitName != "kg" {
 		t.Errorf("second row = %+v", parsed[1])
 	}
-	if parsed[1].ReferenceUSDPrice != nil || !parsed[1].ReferenceUSDPriceColumn {
-		t.Errorf("second row USD price should be empty: %+v", parsed[1])
+	if parsed[1].ConvertedUnitPrice != nil || !parsed[1].ReferenceUSDPriceColumn {
+		t.Errorf("second row converted price should be empty: %+v", parsed[1])
 	}
 }
 
@@ -109,13 +109,13 @@ func TestParseRowsReferenceUSDPriceZeroAndBlank(t *testing.T) {
 	if len(parsed) != 3 || !parsed[0].ReferenceUSDPriceColumn {
 		t.Fatalf("parsed = %+v", parsed)
 	}
-	if parsed[0].ReferenceUSDPrice == nil || !parsed[0].ReferenceUSDPrice.IsZero() {
+	if parsed[0].ConvertedUnitPrice == nil || !parsed[0].ConvertedUnitPrice.IsZero() {
 		t.Errorf("zero price should be parsed as zero: %+v", parsed[0])
 	}
-	if parsed[1].ReferenceUSDPrice == nil || parsed[1].ReferenceUSDPrice.String() != "12.5" {
-		t.Errorf("valid price = %+v", parsed[1])
+	if parsed[1].ConvertedUnitPrice == nil || parsed[1].ConvertedUnitPrice.String() != "87.5" {
+		t.Errorf("converted price = %+v", parsed[1])
 	}
-	if parsed[2].ReferenceUSDPrice != nil {
+	if parsed[2].ConvertedUnitPrice != nil {
 		t.Errorf("blank price should be nil: %+v", parsed[2])
 	}
 }

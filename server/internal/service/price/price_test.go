@@ -65,30 +65,30 @@ func TestCellPrice(t *testing.T) {
 	}
 }
 
-func TestParseReferenceUSDPrice(t *testing.T) {
+func TestParseReferenceUSDUnitPrice(t *testing.T) {
 	cases := []struct {
 		in   any
 		want string
 	}{
-		{"11.428571428571429", "11.428571"}, {" 1,234.50 ", "1234.5"}, {"$8.125", "8.125"},
-		{"0.00", "0"}, {1.0000005, "1"}, {1.0000015, "1.000002"},
+		{"11.428571428571429", "80"}, {" 1,234.50 ", "8641.5"}, {"$8.125", "56.875"},
+		{"0.00", "0"}, {"0.00000009", "0.000001"},
 	}
 	for _, c := range cases {
-		got, err := ParseReferenceUSDPrice(c.in, 2)
+		got, err := ParseReferenceUSDUnitPrice(c.in, 2)
 		if err != nil || got == nil || got.String() != c.want {
-			t.Errorf("ParseReferenceUSDPrice(%v) = %v %v, want %s", c.in, got, err, c.want)
+			t.Errorf("ParseReferenceUSDUnitPrice(%v) = %v %v, want %s", c.in, got, err, c.want)
 		}
 	}
 	for _, in := range []any{nil, "", " ", "-", "—", "暂无", true, "NaN", "inf"} {
-		if got, err := ParseReferenceUSDPrice(in, 2); err != nil || got != nil {
-			t.Errorf("ParseReferenceUSDPrice(%v) should skip, got %v %v", in, got, err)
+		if got, err := ParseReferenceUSDUnitPrice(in, 2); err != nil || got != nil {
+			t.Errorf("ParseReferenceUSDUnitPrice(%v) should skip, got %v %v", in, got, err)
 		}
 	}
-	for _, in := range []any{-12.5, 1e12, "1000000000000"} {
-		_, err := ParseReferenceUSDPrice(in, 3)
+	for _, in := range []any{-12.5, 1e12, "1000000000000", "200000000000"} {
+		_, err := ParseReferenceUSDUnitPrice(in, 3)
 		var ae *apperr.Error
 		if !errors.As(err, &ae) || ae.Code != "MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE" {
-			t.Errorf("ParseReferenceUSDPrice(%v) should fail, got %v", in, err)
+			t.Errorf("ParseReferenceUSDUnitPrice(%v) should fail, got %v", in, err)
 		}
 	}
 }

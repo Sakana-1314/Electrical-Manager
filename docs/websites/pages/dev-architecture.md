@@ -487,7 +487,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
 | **agent**（能力 / 智能体） | agent（`server/internal/service/agent`：工具能力注册表、资源与提示词模板、智能体配置、LLM 运行时） | `agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
-| **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price`、`material_usd_price` |
+| **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
 | **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
 | **ledger** | ledger | `ledger`、`ledger_tag`、`ledger_image`、`ledger_tag_image` |
 | **work** | work | `work_task`、`work_task_image` |

@@ -239,11 +239,11 @@ stateDiagram-v2
 | `import_type` | 必需表头 | 写入方式 |
 | --- | --- | --- |
 | `LITE_INVENTORY` | 物资名称、型号规格、单位、数量、备注 | 全量替换（`DELETE` 全表 + 分批 2000 行 `INSERT`，单次 `commit`），无逐行状态 |
-| `MATERIAL_CODE_LIBRARY` | 编码（物料编码）、名称（物料名称）、型号、记账单位名称（单位）；可选「参考美元单价」 | 编码库全量替换；含可选列时在同一事务内按编码增量新增/更新 `material_usd_price`（0.00/空值跳过并保留旧值） |
+| `MATERIAL_CODE_LIBRARY` | 编码（物料编码）、名称（物料名称）、型号、记账单位名称（单位）；可选「参考美元单价」 | 编码库全量替换；含可选列时在同一事务内按编码增量新增/更新 `material_price.unit_price`（参考美元单价 × 7 换算，0.00/空值跳过并保留旧值） |
 | `MATERIAL_PRICE` | 货品编码、全成本单价-人民币（价格表里「货品编码」即物料编码） | 同上（写 `material_price`，按编码在物料编码库页面展示） |
 | `HUAXING_INVENTORY` | 见导入模板 | 同上 |
 
-`MATERIAL_CODE_LIBRARY` 同时兼容两种表头：旧模板的「编码 / 名称 / 型号 / 记账单位名称」与仓储管理导出表的「物料编码 / 物料名称 / 型号 / 单位」；表头里的空白忽略（导出表的「型号」列头带尾部 Tab 也能识别），其余列（序号、旧物料编码、启用状态等）一律忽略。名称以 `(停)`（兼容全角 `（停）` 与首尾空白）结尾的停用编码在解析阶段自动排除（不参与校验与去重），条数随任务结果（`excluded_stopped_count`）回报；Excel 导入与油猴脚本同步共用同一导入接口，两种入口都会排除。型号是自由文本，超过 `VARCHAR(255)` 的部分截断保存，截断条数随任务结果（`truncated_model_spec_count`）回报。读取器还把 `<dimension>` 只当提示（仓储导出文件会错写成 `A1`），并把 `t="n"` 单元格里的非数值文本按文本兜底，避免个别坏单元格让整表读取失败。若表头含「参考美元单价」列，非零值按 6 位小数银行家舍入后写入 `material_usd_price`（同事务、按编码 upsert，不删除其它编码），0.00、空值与非数值跳过并保留已有价格（`reference_usd_price_imported_count` / `reference_usd_price_skipped_count`），负数或超范围整表失败（`MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE`）；旧模板没有该列时不动美元价格表。
+`MATERIAL_CODE_LIBRARY` 同时兼容两种表头：旧模板的「编码 / 名称 / 型号 / 记账单位名称」与仓储管理导出表的「物料编码 / 物料名称 / 型号 / 单位」；表头里的空白忽略（导出表的「型号」列头带尾部 Tab 也能识别），其余列（序号、旧物料编码、启用状态等）一律忽略。名称以 `(停)`（兼容全角 `（停）` 与首尾空白）结尾的停用编码在解析阶段自动排除（不参与校验与去重），条数随任务结果（`excluded_stopped_count`）回报；Excel 导入与油猴脚本同步共用同一导入接口，两种入口都会排除。型号是自由文本，超过 `VARCHAR(255)` 的部分截断保存，截断条数随任务结果（`truncated_model_spec_count`）回报。读取器还把 `<dimension>` 只当提示（仓储导出文件会错写成 `A1`），并把 `t="n"` 单元格里的非数值文本按文本兜底，避免个别坏单元格让整表读取失败。若表头含「参考美元单价」列，非零值先乘以 7 并按 6 位小数银行家舍入后写入 `material_price.unit_price`（同事务、按编码 upsert，不删除其它编码），0.00、空值与非数值跳过并保留已有价格（`reference_usd_price_imported_count` / `reference_usd_price_skipped_count`），负数或折算后超范围整表失败（`MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE`）；旧模板没有该列时不动价格库。
 
 物料编码库与价格表的「上次导入时间」（`GET /procurement/material-codes/last-import`）直接取数据表行的最新 `created_at`：整表替换导入时由后端把当前时刻写入每行 `created_at`，即使 `excel_import_job` 历史任务按保留期清理后导入时间也不会丢失，Excel 导入与油猴脚本同步都会刷新该时间。
 

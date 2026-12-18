@@ -86,9 +86,9 @@ type Row struct {
 	UnitName     string
 	// ModelSpecTruncated 表示型号超出 VARCHAR(255)，保存时截断了尾部。
 	ModelSpecTruncated bool
-	// ReferenceUSDPrice 是平台物料表里可选的「参考美元单价」；为空或 0 时本次跳过写入。
-	ReferenceUSDPrice *decimal.Decimal
-	// ReferenceUSDPriceColumn 表示表头存在「参考美元单价」列（旧模板为 false，不触碰美元价格表）。
+	// ConvertedUnitPrice 是平台物料表里「参考美元单价」乘以 7 折算后的人民币全成本单价；为空或 0 时本次跳过写入。
+	ConvertedUnitPrice *decimal.Decimal
+	// ReferenceUSDPriceColumn 表示表头存在「参考美元单价」列（旧模板为 false，不触碰价格库）。
 	ReferenceUSDPriceColumn bool
 }
 
@@ -155,13 +155,13 @@ func ParseRows(rows [][]any) ([]Row, int, error) {
 		if truncated {
 			modelSpec = string([]rune(modelSpec)[:maxModelSpec])
 		}
-		var usdPrice *decimal.Decimal
+		var unitPrice *decimal.Decimal
 		if usdIndex >= 0 {
-			parsedUSD, usdErr := price.ParseReferenceUSDPrice(importfile.Cell(rows[index], usdIndex), rowNumber)
+			parsedPrice, usdErr := price.ParseReferenceUSDUnitPrice(importfile.Cell(rows[index], usdIndex), rowNumber)
 			if usdErr != nil {
 				return nil, 0, usdErr
 			}
-			usdPrice = parsedUSD
+			unitPrice = parsedPrice
 		}
 		seen[code] = rowNumber
 		parsed = append(parsed, Row{
@@ -170,7 +170,7 @@ func ParseRows(rows [][]any) ([]Row, int, error) {
 			ModelSpec:               importfile.NilIfEmpty(modelSpec),
 			UnitName:                values[UnitHeader],
 			ModelSpecTruncated:      truncated,
-			ReferenceUSDPrice:       usdPrice,
+			ConvertedUnitPrice:      unitPrice,
 			ReferenceUSDPriceColumn: usdIndex >= 0,
 		})
 	}
@@ -198,8 +198,8 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	args := make([][]any, len(rows))
 	blankName, blankModel, truncatedModel := 0, 0, 0
 	hasUSDColumn := len(rows) > 0 && rows[0].ReferenceUSDPriceColumn
-	usdRows := make([]price.ReferenceUSDPriceRow, 0)
-	usdSkipped := 0
+	priceRows := make([]price.UnitPriceRow, 0)
+	priceSkipped := 0
 	for i, r := range rows {
 		args[i] = []any{r.MaterialCode, r.Name, r.ModelSpec, r.UnitName}
 		if r.Name == nil {
@@ -212,12 +212,12 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 			truncatedModel++
 		}
 		if hasUSDColumn {
-			if r.ReferenceUSDPrice == nil || r.ReferenceUSDPrice.IsZero() {
-				usdSkipped++
+			if r.ConvertedUnitPrice == nil || r.ConvertedUnitPrice.IsZero() {
+				priceSkipped++
 			} else {
-				usdRows = append(usdRows, price.ReferenceUSDPriceRow{
-					MaterialCode:      r.MaterialCode,
-					ReferenceUSDPrice: *r.ReferenceUSDPrice,
+				priceRows = append(priceRows, price.UnitPriceRow{
+					MaterialCode: r.MaterialCode,
+					UnitPrice:    *r.ConvertedUnitPrice,
 				})
 			}
 		}
@@ -226,7 +226,7 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		return nil, err
 	}
 	if hasUSDColumn {
-		if err := price.UpsertReferenceUSDPrices(s, usdRows); err != nil {
+		if err := price.UpsertUnitPrices(s, priceRows); err != nil {
 			return nil, err
 		}
 	}
@@ -239,8 +239,8 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 		"blank_model_spec_count":             blankModel,
 		"truncated_model_spec_count":         truncatedModel,
 		"excluded_stopped_count":             excludedStopped,
-		"reference_usd_price_imported_count": len(usdRows),
-		"reference_usd_price_skipped_count":  usdSkipped,
+		"reference_usd_price_imported_count": len(priceRows),
+		"reference_usd_price_skipped_count":  priceSkipped,
 	}, nil
 }
 
@@ -299,18 +299,11 @@ func Search(s *db.Session, p SearchParams) ([]schema.MaterialCodeLibraryRead, in
 	if err != nil {
 		return nil, 0, err
 	}
-	usdPrices, err := price.LoadReferenceUSDPrices(s, codes)
-	if err != nil {
-		return nil, 0, err
-	}
 	items := make([]schema.MaterialCodeLibraryRead, len(rows))
 	for i, r := range rows {
 		item := schema.MaterialCodeLibraryRead{ID: r.ID, MaterialCode: r.MaterialCode, Name: r.Name, ModelSpec: r.ModelSpec, UnitName: r.UnitName}
 		if v, ok := prices[r.MaterialCode]; ok {
 			item.UnitPrice = &v
-		}
-		if v, ok := usdPrices[r.MaterialCode]; ok {
-			item.ReferenceUSDPrice = &v
 		}
 		items[i] = item
 	}

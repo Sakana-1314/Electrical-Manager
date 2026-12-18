@@ -446,7 +446,7 @@ async def test_import_warehouse_export_headers(client: AsyncClient) -> None:
     items = {item["material_code"]: item for item in listed.json()["items"]}
     assert set(items) == {"N004-00012"}
     assert items["N004-00012"]["model_spec"] == "型" * 255
-    assert items["N004-00012"]["reference_usd_price"] is None
+    assert items["N004-00012"]["unit_price"] is None
 
 
 @pytest.mark.asyncio
@@ -475,8 +475,8 @@ async def test_material_import_syncs_reference_usd_price_and_keeps_old_on_blank(
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     items = {item["material_code"]: item for item in listed.json()["items"]}
-    assert items["A001"]["reference_usd_price"] == "11.428571"
-    assert items["A002"]["reference_usd_price"] is None
+    assert items["A001"]["unit_price"] == "80"
+    assert items["A002"]["unit_price"] is None
 
     second = await _submit_import(
         client,
@@ -498,8 +498,8 @@ async def test_material_import_syncs_reference_usd_price_and_keeps_old_on_blank(
 
     listed = await client.get("/api/v1/procurement/material-codes", headers=purchase_headers)
     items = {item["material_code"]: item for item in listed.json()["items"]}
-    assert items["A001"]["reference_usd_price"] == "11.428571"
-    assert items["A002"]["reference_usd_price"] == "5.5"
+    assert items["A001"]["unit_price"] == "80"
+    assert items["A002"]["unit_price"] == "38.5"
 
 
 @pytest.mark.asyncio

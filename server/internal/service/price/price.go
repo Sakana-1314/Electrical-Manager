@@ -1,8 +1,8 @@
-// Package price 对应原 services/material_price_service.py：物料编码库页面「价格表」的导入与查询。
+// Package price 对应原 services/material_price_service.py：物料编码库页面「价格库」的导入与查询。
 //
-// 价格表里「货品编码」才是真实的物料编码，「全成本单价-人民币」才是单价：导入只取这两列。
-// 没有货品编码（含占位文本）的行、单价不是有效数值的行跳过并分别计数；单价能解析成数值但超出
-// DECIMAL(18, 6) 可存范围（负数 / 整数超过 12 位）才整表失败。表头只做书写层面的归一化。
+// 价格表导入取「货品编码 + 全成本单价-人民币」两列并整表替换；物料表导入的「参考美元单价」按 1 美元 = 7 元
+// 折算为人民币后按编码 upsert 到同一单价字段。没有货品编码（含占位文本）的行、单价不是有效数值的行跳过并分别计数；
+// 单价能解析成数值但超出 DECIMAL(18, 6) 可存范围（负数 / 整数超过 12 位）才整表失败。表头只做书写层面的归一化。
 package price
 
 import (
@@ -28,7 +28,9 @@ const (
 	CodeHeader              = "货品编码"
 	PriceHeader             = "全成本单价-人民币"
 	ReferenceUSDPriceHeader = "参考美元单价"
-	MaxImportBytes          = 50 * 1024 * 1024
+	// ReferenceUSDRMBRate 物料表「参考美元单价」折算人民币的固定汇率。
+	ReferenceUSDRMBRate = 7
+	MaxImportBytes      = 50 * 1024 * 1024
 	// JobType 是导入任务类型。
 	JobType = "MATERIAL_PRICE"
 )
@@ -114,13 +116,13 @@ func invalidReferenceUSDPrice(rowNumber int, value any) error {
 		text = "空值"
 	}
 	return apperr.New("MATERIAL_CODE_IMPORT_INVALID_REFERENCE_USD_PRICE",
-		fmt.Sprintf("第 %d 行“%s”超出可存范围（需为 0 到 999999999999 之间的数值）：%s", rowNumber, ReferenceUSDPriceHeader, text)).
+		fmt.Sprintf("第 %d 行“%s”折算为人民币后超出可存范围（需为 0 到 999999999999 之间的数值）：%s", rowNumber, ReferenceUSDPriceHeader, text)).
 		WithDetails(apperr.D{"row": rowNumber, "column": ReferenceUSDPriceHeader})
 }
 
-// ParseReferenceUSDPrice 解析物料表里的可选「参考美元单价」：
-// 空值 / 非数值返回 nil（跳过该行价格），负数或超出可存范围报错；按 6 位银行家舍入。
-func ParseReferenceUSDPrice(value any, rowNumber int) (*decimal.Decimal, error) {
+// ParseReferenceUSDUnitPrice 解析物料表里的可选「参考美元单价」，按 1 美元 = 7 元折算为人民币全成本单价：
+// 空值 / 非数值返回 nil（跳过该行价格），负数为非法；折算后超出可存范围报错；按 6 位银行家舍入。
+func ParseReferenceUSDUnitPrice(value any, rowNumber int) (*decimal.Decimal, error) {
 	var text string
 	switch v := value.(type) {
 	case bool:
@@ -138,10 +140,13 @@ func ParseReferenceUSDPrice(value any, rowNumber int) (*decimal.Decimal, error) 
 	if !ok || kind != importfile.DecimalFinite {
 		return nil, nil
 	}
-	if d.Sign() < 0 || d.GreaterThanOrEqual(maxPrice) {
+	if d.Sign() < 0 {
 		return nil, invalidReferenceUSDPrice(rowNumber, value)
 	}
-	q := d.RoundBank(6)
+	q := d.Mul(decimal.NewFromInt(ReferenceUSDRMBRate)).RoundBank(6)
+	if q.GreaterThanOrEqual(maxPrice) {
+		return nil, invalidReferenceUSDPrice(rowNumber, value)
+	}
 	return &q, nil
 }
 
@@ -259,15 +264,15 @@ func LoadUnitPrices(s *db.Session, codes []string) (map[string]jtype.Decimal, er
 	return out, nil
 }
 
-// ReferenceUSDPriceRow 是物料编码导入时写入的一条参考美元单价。
-type ReferenceUSDPriceRow struct {
-	MaterialCode      string
-	ReferenceUSDPrice decimal.Decimal
+// UnitPriceRow 是物料编码导入时按参考美元单价折算写入的一条人民币全成本单价。
+type UnitPriceRow struct {
+	MaterialCode string
+	UnitPrice    decimal.Decimal
 }
 
-// UpsertReferenceUSDPrices 只新增或更新本次提供的物料编码，不删除其它已有美元价（0/空值跳过时保留旧值）。
+// UpsertUnitPrices 按物料编码新增或更新价格库单价，不删除其它已有价格（0/空值跳过时保留旧值）。
 // 不提交事务，由调用方与物料编码库整表替换一起提交。
-func UpsertReferenceUSDPrices(s *db.Session, rows []ReferenceUSDPriceRow) error {
+func UpsertUnitPrices(s *db.Session, rows []UnitPriceRow) error {
 	if len(rows) == 0 {
 		return nil
 	}
@@ -275,38 +280,19 @@ func UpsertReferenceUSDPrices(s *db.Session, rows []ReferenceUSDPriceRow) error 
 	for off := 0; off < len(rows); off += importjob.InsertBatchSize {
 		batch := rows[off:min(off+importjob.InsertBatchSize, len(rows))]
 		var sb strings.Builder
-		sb.WriteString("INSERT INTO material_usd_price (material_code, reference_usd_price, created_at) VALUES ")
+		sb.WriteString("INSERT INTO material_price (material_code, unit_price, created_at) VALUES ")
 		args := make([]any, 0, len(batch)*3)
 		for i, r := range batch {
 			if i > 0 {
 				sb.WriteString(", ")
 			}
 			sb.WriteString("(?, ?, ?)")
-			args = append(args, r.MaterialCode, r.ReferenceUSDPrice.StringFixed(6), now)
+			args = append(args, r.MaterialCode, r.UnitPrice.StringFixed(6), now)
 		}
-		sb.WriteString(" ON CONFLICT (material_code) DO UPDATE SET reference_usd_price = EXCLUDED.reference_usd_price")
+		sb.WriteString(" ON CONFLICT (material_code) DO UPDATE SET unit_price = EXCLUDED.unit_price")
 		if _, err := s.Exec(sb.String(), args...); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-// LoadReferenceUSDPrices 按物料编码批量取参考美元单价（没有价格的编码不出现在结果里）。
-func LoadReferenceUSDPrices(s *db.Session, codes []string) (map[string]jtype.Decimal, error) {
-	out := map[string]jtype.Decimal{}
-	if len(codes) == 0 {
-		return out, nil
-	}
-	var rows []struct {
-		MaterialCode      string        `db:"material_code"`
-		ReferenceUSDPrice jtype.Decimal `db:"reference_usd_price"`
-	}
-	if err := s.SelectIn(&rows, "SELECT material_code, reference_usd_price FROM material_usd_price WHERE material_code IN (?)", codes); err != nil {
-		return nil, err
-	}
-	for _, r := range rows {
-		out[r.MaterialCode] = r.ReferenceUSDPrice
-	}
-	return out, nil
 }
