@@ -119,6 +119,27 @@ func TestExpiredSessionDoesNotAcceptCode(t *testing.T) {
 	}
 }
 
+func TestSchemeCache(t *testing.T) {
+	mr, ctx := newTestRedis(t)
+	id, _, err := Create(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := Scheme(ctx, id); ok {
+		t.Fatal("no scheme yet")
+	}
+	if ok, err := SetScheme(ctx, id, "weixin://dl/business/?t=abc"); err != nil || !ok {
+		t.Fatalf("set scheme = %v %v", ok, err)
+	}
+	if scheme, ok, err := Scheme(ctx, id); err != nil || !ok || scheme != "weixin://dl/business/?t=abc" {
+		t.Fatalf("scheme = %q %v %v", scheme, ok, err)
+	}
+	mr.FastForward(SessionTTL + time.Second)
+	if ok, err := SetScheme(ctx, id, "weixin://dl/business/?t=late"); err != nil || ok {
+		t.Fatalf("expired session set scheme = %v %v", ok, err)
+	}
+}
+
 func TestCacheUnavailableWithoutRedis(t *testing.T) {
 	redisx.Default = nil
 	if _, _, err := Create(context.Background()); err == nil {

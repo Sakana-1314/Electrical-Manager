@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, watch, type Component } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useMediaQuery } from '@vueuse/core'
 import { NIcon, useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { CubeOutline, GitNetworkOutline, ShieldCheckmarkOutline } from '@vicons/ionicons5'
 import { useAuthStore } from '@/stores/auth'
@@ -91,11 +92,21 @@ const terminalScenes: TerminalScene[] = [
 ]
 
 type QrStatus = 'idle' | 'loading' | 'ready' | 'expired' | 'error'
+type QrSchemeStatus = 'idle' | 'loading' | 'ready' | 'error'
 const activeTab = ref<'password' | 'qr'>('qr')
 const qrStatus = ref<QrStatus>('idle')
 const qrImageUrl = ref('')
 const qrImageFailed = ref(false)
 const qrSessionId = ref('')
+const qrSchemeUrl = ref('')
+const qrSchemeStatus = ref<QrSchemeStatus>('idle')
+const narrowScreen = useMediaQuery('(max-width: 768px)')
+const mobileUserAgent =
+  typeof navigator !== 'undefined' &&
+  /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(navigator.userAgent || '')
+/** 手机端扫码不方便，改为一键通过 URL Scheme 拉起小程序授权页。 */
+const isMobile = computed(() => mobileUserAgent || narrowScreen.value)
+const qrTabLabel = computed(() => (isMobile.value ? '小程序授权' : '小程序扫码'))
 let qrStreamAbort: AbortController | undefined
 let qrReconnectTimer: number | undefined
 let disposed = false
@@ -134,6 +145,27 @@ function stopQrStream() {
     window.clearTimeout(qrReconnectTimer)
     qrReconnectTimer = undefined
   }
+  qrSchemeUrl.value = ''
+  qrSchemeStatus.value = 'idle'
+}
+
+/** 获取当前会话的小程序 URL Scheme（weixin:// 链接，点击直接打开小程序授权页）。 */
+async function loadQrScheme(
+  sessionId: string = qrSessionId.value,
+  generation: number = qrGeneration,
+) {
+  if (!sessionId) return
+  qrSchemeUrl.value = ''
+  qrSchemeStatus.value = 'loading'
+  try {
+    const data = await authApi.qrScheme(sessionId)
+    if (disposed || generation !== qrGeneration || qrSessionId.value !== sessionId) return
+    qrSchemeUrl.value = data.url_scheme
+    qrSchemeStatus.value = data.url_scheme ? 'ready' : 'error'
+  } catch {
+    if (disposed || generation !== qrGeneration || qrSessionId.value !== sessionId) return
+    qrSchemeStatus.value = 'error'
+  }
 }
 
 /** 创建扫码会话并建立 SSE 长连接；同一时间只保留一个会话。 */
@@ -151,6 +183,7 @@ async function startQrLogin() {
     qrImageUrl.value = authApi.qrCodeUrl(session.session_id)
     qrStatus.value = 'ready'
     void watchQrSession(session.session_id, generation)
+    if (isMobile.value) void loadQrScheme(session.session_id, generation)
   } catch {
     if (disposed || generation !== qrGeneration) return
     qrStatus.value = 'error'
@@ -214,6 +247,17 @@ watch(activeTab, (tab) => {
   } else {
     stopQrStream()
     qrStatus.value = 'idle'
+  }
+})
+
+// 桌面窄窗切换为移动端布局（或反过来）时补取 / 清理 URL Scheme。
+watch(isMobile, (mobile) => {
+  if (activeTab.value !== 'qr' || qrStatus.value !== 'ready' || !qrSessionId.value) return
+  if (mobile) {
+    if (qrSchemeStatus.value === 'idle' || qrSchemeStatus.value === 'error') void loadQrScheme()
+  } else {
+    qrSchemeUrl.value = ''
+    qrSchemeStatus.value = 'idle'
   }
 })
 
@@ -341,25 +385,72 @@ onBeforeUnmount(() => {
             </div>
             <template v-else>
               <n-tabs v-model:value="activeTab" type="segment" animated>
-                <n-tab-pane name="qr" tab="小程序扫码">
+                <n-tab-pane name="qr" :tab="qrTabLabel">
                   <div class="qr-login">
-                    <div v-if="qrStatus === 'loading'" class="qr-state">
-                      <n-spin size="small" />
-                      <span>正在生成二维码…</span>
-                    </div>
-                    <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
-                      <img
-                        class="qr-image"
-                        :src="qrImageUrl"
-                        alt="小程序扫码登录二维码"
-                        @error="qrImageFailed = true"
-                      />
-                      <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
+                    <template v-if="isMobile">
+                      <div
+                        v-if="
+                          qrStatus === 'loading' ||
+                          (qrStatus === 'ready' &&
+                            (qrSchemeStatus === 'loading' || qrSchemeStatus === 'idle'))
+                        "
+                        class="qr-state"
+                      >
+                        <n-spin size="small" />
+                        <span>正在准备小程序授权…</span>
+                      </div>
+                      <template v-else-if="qrStatus === 'ready' && qrSchemeStatus === 'ready'">
+                        <n-button
+                          tag="a"
+                          class="qr-scheme-button"
+                          type="primary"
+                          block
+                          size="large"
+                          :href="qrSchemeUrl"
+                          >打开小程序授权登录</n-button
+                        >
+                        <p class="qr-hint">点击后将在微信小程序中确认登录</p>
+                        <p class="qr-subhint">授权请求 5 分钟内有效</p>
+                      </template>
+                      <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
+                        <p>授权请求已过期</p>
+                        <n-button size="small" type="primary" secondary @click="startQrLogin"
+                          >重新获取</n-button
+                        >
+                      </div>
+                      <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
+                        <p>小程序授权暂时不可用，请使用账号密码登录。</p>
+                        <n-button size="small" @click="startQrLogin">重试</n-button>
+                      </div>
+                      <div v-else class="qr-state qr-error">
+                        <p>授权链接获取失败，请重试或使用账号密码登录。</p>
+                        <div class="qr-actions">
+                          <n-button size="small" @click="loadQrScheme()">重试</n-button>
+                          <n-button size="small" secondary @click="activeTab = 'password'"
+                            >账号密码登录</n-button
+                          >
+                        </div>
+                      </div>
                     </template>
-                    <div v-else class="qr-state qr-error">
-                      <p>二维码暂时不可用，请使用账号密码登录。</p>
-                      <n-button size="small" @click="startQrLogin">重试</n-button>
-                    </div>
+                    <template v-else>
+                      <div v-if="qrStatus === 'loading'" class="qr-state">
+                        <n-spin size="small" />
+                        <span>正在生成二维码…</span>
+                      </div>
+                      <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
+                        <img
+                          class="qr-image"
+                          :src="qrImageUrl"
+                          alt="小程序扫码登录二维码"
+                          @error="qrImageFailed = true"
+                        />
+                        <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
+                      </template>
+                      <div v-else class="qr-state qr-error">
+                        <p>二维码暂时不可用，请使用账号密码登录。</p>
+                        <n-button size="small" @click="startQrLogin">重试</n-button>
+                      </div>
+                    </template>
                   </div>
                 </n-tab-pane>
                 <n-tab-pane name="password" tab="账号密码">
@@ -415,36 +506,83 @@ onBeforeUnmount(() => {
                   >
                 </n-form>
               </n-tab-pane>
-              <n-tab-pane name="qr" tab="小程序扫码">
+              <n-tab-pane name="qr" :tab="qrTabLabel">
                 <div class="qr-login">
-                  <div v-if="qrStatus === 'loading'" class="qr-state">
-                    <n-spin size="small" />
-                    <span>正在生成二维码…</span>
-                  </div>
-                  <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
-                    <img
-                      class="qr-image"
-                      :src="qrImageUrl"
-                      alt="小程序扫码登录二维码"
-                      @error="qrImageFailed = true"
-                    />
-                    <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
-                    <p class="qr-subhint">二维码 5 分钟内有效</p>
-                  </template>
-                  <div v-else-if="qrStatus === 'ready'" class="qr-state qr-error">
-                    <p>二维码生成失败，请重试或使用账号密码登录。</p>
-                    <n-button size="small" @click="startQrLogin">重新生成</n-button>
-                  </div>
-                  <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
-                    <p>二维码已过期</p>
-                    <n-button size="small" type="primary" secondary @click="startQrLogin"
-                      >刷新二维码</n-button
+                  <template v-if="isMobile">
+                    <div
+                      v-if="
+                        qrStatus === 'loading' ||
+                        (qrStatus === 'ready' &&
+                          (qrSchemeStatus === 'loading' || qrSchemeStatus === 'idle'))
+                      "
+                      class="qr-state"
                     >
-                  </div>
-                  <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
-                    <p>扫码登录暂时不可用，请使用账号密码登录。</p>
-                    <n-button size="small" @click="startQrLogin">重试</n-button>
-                  </div>
+                      <n-spin size="small" />
+                      <span>正在准备小程序授权…</span>
+                    </div>
+                    <template v-else-if="qrStatus === 'ready' && qrSchemeStatus === 'ready'">
+                      <n-button
+                        tag="a"
+                        class="qr-scheme-button"
+                        type="primary"
+                        block
+                        size="large"
+                        :href="qrSchemeUrl"
+                        >打开小程序授权登录</n-button
+                      >
+                      <p class="qr-hint">点击后将在微信小程序中确认登录</p>
+                      <p class="qr-subhint">授权请求 5 分钟内有效</p>
+                    </template>
+                    <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
+                      <p>授权请求已过期</p>
+                      <n-button size="small" type="primary" secondary @click="startQrLogin"
+                        >重新获取</n-button
+                      >
+                    </div>
+                    <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
+                      <p>小程序授权暂时不可用，请使用账号密码登录。</p>
+                      <n-button size="small" @click="startQrLogin">重试</n-button>
+                    </div>
+                    <div v-else class="qr-state qr-error">
+                      <p>授权链接获取失败，请重试或使用账号密码登录。</p>
+                      <div class="qr-actions">
+                        <n-button size="small" @click="loadQrScheme()">重试</n-button>
+                        <n-button size="small" secondary @click="activeTab = 'password'"
+                          >账号密码登录</n-button
+                        >
+                      </div>
+                    </div>
+                  </template>
+                  <template v-else>
+                    <div v-if="qrStatus === 'loading'" class="qr-state">
+                      <n-spin size="small" />
+                      <span>正在生成二维码…</span>
+                    </div>
+                    <template v-else-if="qrStatus === 'ready' && !qrImageFailed">
+                      <img
+                        class="qr-image"
+                        :src="qrImageUrl"
+                        alt="小程序扫码登录二维码"
+                        @error="qrImageFailed = true"
+                      />
+                      <p class="qr-hint">请使用微信扫一扫，在小程序中确认登录</p>
+                      <p class="qr-subhint">二维码 5 分钟内有效</p>
+                    </template>
+                    <div v-else-if="qrStatus === 'ready'" class="qr-state qr-error">
+                      <p>二维码生成失败，请重试或使用账号密码登录。</p>
+                      <n-button size="small" @click="startQrLogin">重新生成</n-button>
+                    </div>
+                    <div v-else-if="qrStatus === 'expired'" class="qr-state qr-error">
+                      <p>二维码已过期</p>
+                      <n-button size="small" type="primary" secondary @click="startQrLogin"
+                        >刷新二维码</n-button
+                      >
+                    </div>
+                    <div v-else-if="qrStatus === 'error'" class="qr-state qr-error">
+                      <p>扫码登录暂时不可用，请使用账号密码登录。</p>
+                      <n-button size="small" @click="startQrLogin">重试</n-button>
+                    </div>
+                  </template>
                 </div>
               </n-tab-pane>
             </n-tabs>
@@ -709,6 +847,14 @@ h2 {
   margin: 0;
   color: var(--color-text-muted);
   font-size: 12px;
+}
+.qr-scheme-button {
+  margin-top: 4px;
+  text-decoration: none;
+}
+.qr-actions {
+  display: flex;
+  gap: 8px;
 }
 .handoff-hint {
   margin: 0 0 16px;

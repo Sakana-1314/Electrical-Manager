@@ -476,6 +476,53 @@ paths:
                 message: 小程序码生成服务暂时不可用，请稍后重试
                 details: {}
                 request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+  /api/v1/auth/qr-sessions/{session_id}/scheme:
+    get:
+      tags:
+      - 认证
+      summary: 扫码登录小程序 URL Scheme
+      description: 生成可拉起小程序 pages/web-login/web-login 授权页的 weixin:// 链接，供手机端网页点击直接打开小程序；同一会话缓存生成结果。
+      operationId: qr_login_scheme_api_v1_auth_qr_sessions__session_id__scheme_get
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          maxLength: 36
+          minLength: 32
+          title: Session Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QrLoginSchemeRead'
+              example:
+                url_scheme: weixin://dl/business/?t=xxxx
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '503':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_MINI_PROGRAM_SCHEME_UNAVAILABLE
+                message: 小程序授权链接生成服务暂时不可用，请稍后重试
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
   /api/v1/auth/qr-sessions/{session_id}/events:
     get:
       tags:
@@ -26013,6 +26060,19 @@ components:
       examples:
       - session_id: 0198f3a7-2c00-7000-8000-000000000001
         expires_at: '2026-09-13T10:35:00+08:00'
+    QrLoginSchemeRead:
+      properties:
+        url_scheme:
+          type: string
+          title: Url Scheme
+          description: 微信小程序 URL Scheme（weixin://dl/business/?t=…）
+      type: object
+      required:
+      - url_scheme
+      title: QrLoginSchemeRead
+      description: 移动端网页登录用的小程序 URL Scheme，点击后打开 pages/web-login/web-login 授权页。
+      examples:
+      - url_scheme: weixin://dl/business/?t=xxxx
     QrLoginResultRead:
       properties:
         status:

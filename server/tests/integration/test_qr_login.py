@@ -45,6 +45,7 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
     client: AsyncClient, go_wechat: StartWechat
 ) -> None:
     code_requests: list[dict[str, object]] = []
+    scheme_requests: list[dict[str, object]] = []
 
     def fake_login_code(body: dict[str, object]) -> bytes:
         code_requests.append(body)
@@ -53,7 +54,19 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
         assert re.fullmatch(r"[0-9a-f]{32}", str(body["scene"]))
         return b"qr-login-png"
 
-    await go_wechat(material_code=fake_login_code)
+    def fake_login_scheme(body: dict[str, object]) -> str:
+        scheme_requests.append(body)
+        jump = body["jump_wxa"]
+        assert isinstance(jump, dict)
+        assert jump["path"] == "/pages/web-login/web-login"
+        assert re.fullmatch(r"scene=[0-9a-f]{32}", str(jump["query"]))
+        assert jump["env_version"] == "trial"
+        assert body["is_expire"] is True
+        assert body["expire_type"] == 1
+        assert body["expire_interval"] == 1
+        return "weixin://dl/business/?t=qr-login"
+
+    await go_wechat(material_code=fake_login_code, login_scheme=fake_login_scheme)
 
     created = await client.post("/api/v1/auth/qr-sessions")
     assert created.status_code == 201, created.text
@@ -74,6 +87,15 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
     again = await client.get(f"/api/v1/auth/qr-sessions/{session_id}/code")
     assert again.content == b"qr-login-png"
     assert len(code_requests) == 1
+
+    scheme = await client.get(f"/api/v1/auth/qr-sessions/{session_id}/scheme")
+    assert scheme.status_code == 200, scheme.text
+    assert scheme.json() == {"url_scheme": "weixin://dl/business/?t=qr-login"}
+    # 小程序 URL Scheme 同样按会话缓存，且 scene 与二维码一致。
+    scheme_again = await client.get(f"/api/v1/auth/qr-sessions/{session_id}/scheme")
+    assert scheme_again.json() == scheme.json()
+    assert len(scheme_requests) == 1
+    assert scheme_requests[0]["jump_wxa"]["query"] == f"scene={session_id.replace('-', '')}"
 
     headers = await mini_headers("扫码登录用户")
     events_url = f"/api/v1/auth/qr-sessions/{session_id}/events"
@@ -141,6 +163,12 @@ async def test_qr_login_conflict_and_unknown_session(client: AsyncClient) -> Non
     )
     assert expired_confirm.status_code == 400
     assert expired_confirm.json()["code"] == "QR_SESSION_EXPIRED"
+
+    expired_scheme = await client.get(
+        "/api/v1/auth/qr-sessions/0198f3a72c0070008000000000000001/scheme"
+    )
+    assert expired_scheme.status_code == 400
+    assert expired_scheme.json()["code"] == "QR_SESSION_EXPIRED"
 
     created = await client.post("/api/v1/auth/qr-sessions")
     session_id = created.json()["session_id"]

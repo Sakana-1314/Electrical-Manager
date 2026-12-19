@@ -239,7 +239,7 @@ web/src/
 #### `web/src/api/` 模块职责
 | 模块 | 接口域 | 职责 |
 | --- | --- | --- |
-| `auth.ts` | `/auth/login`、`/auth/refresh`、`/auth/me`、`/auth/me/api-token`、`/auth/me/password`、`/auth/qr-sessions*`、`/auth/userscript-sessions/{id}/confirm`、`/auth/handoff-codes/{code}/exchange` | 登录、刷新令牌、取当前用户、读取自己的 MCP 令牌、修改自己的密码、创建扫码会话、SSE 监听扫码结果与小程序码地址、确认油猴脚本授权会话、兑换小程序登录交接码 |
+| `auth.ts` | `/auth/login`、`/auth/refresh`、`/auth/me`、`/auth/me/api-token`、`/auth/me/password`、`/auth/qr-sessions*`、`/auth/userscript-sessions/{id}/confirm`、`/auth/handoff-codes/{code}/exchange` | 登录、刷新令牌、取当前用户、读取自己的 MCP 令牌、修改自己的密码、创建扫码会话、SSE 监听扫码结果、取小程序码地址 / 手机端授权 URL Scheme、确认油猴脚本授权会话、兑换小程序登录交接码 |
 | `inventory.ts` | `/dashboard/summary`、`/warehouse/materials*`、`/warehouse/inventory/*` | 工作台汇总、物资档案 CRUD + 小程序码、安全库存策略、库存查询、低库存预警、出入库、流水查询/修改/冲减 |
 | `procurement.ts` | `/procurement/material-codes*`、`/procurement/plans*`、`/procurement/records*`、`/procurement/export-jobs/:id` | 申购计划/记录 CRUD 与批量操作、筛选选项、计划转记录、未编码物资、物料编码库导入（`table=material` 物料表 / `table=price` 价格表）与编码检查、各类导出与导出任务轮询 |
 | `purchasePlanTemplates.ts` | `/procurement/plan-templates*` | 周期性计划模板 CRUD 与「生成申购计划」 |
@@ -682,7 +682,7 @@ sequenceDiagram
 
 #### 小程序扫码登录（Redis 会话 + SSE）
 
-网页登录页的「小程序扫码」页签调用匿名接口创建会话，服务把会话放在 Redis（`service/qrlogin`），**不写数据库、不写审计**；多副本共享，进程重启后已发起的会话仍可继续：
+网页登录页的「小程序扫码 / 小程序授权」页签调用匿名接口创建会话，服务把会话放在 Redis（`service/qrlogin`），**不写数据库、不写审计**；多副本共享，进程重启后已发起的会话仍可继续。电脑端默认展示小程序码，手机端改为按钮点击 URL Scheme 直接拉起小程序授权页：
 
 ```mermaid
 sequenceDiagram
@@ -693,15 +693,24 @@ sequenceDiagram
     W->>API: POST /auth/qr-sessions
     API->>R: HSET qr:sess:<id> status=pending，TTL 5 分钟
     API-->>W: session_id（UUID）+ expires_at（5 分钟）
-    W->>API: GET /auth/qr-sessions/{id}/code
-    API->>R: GET qr:code:<id>（命中直接返回）
-    API->>微信: getwxacodeunlimit（scene=紧凑 UUID，page=pages/web-login/web-login）
-    API->>R: SET qr:code:<id>（TTL 5 分钟）
-    API-->>W: 小程序码 PNG
+    alt 电脑端：微信扫码
+        W->>API: GET /auth/qr-sessions/{id}/code
+        API->>R: GET qr:code:<id>（命中直接返回）
+        API->>微信: getwxacodeunlimit（scene=紧凑 UUID，page=pages/web-login/web-login）
+        API->>R: SET qr:code:<id>（TTL 5 分钟）
+        API-->>W: 小程序码 PNG
+        W->>M: 用户用微信扫码
+    else 手机端：URL Scheme
+        W->>API: GET /auth/qr-sessions/{id}/scheme
+        API->>R: GET qr:sess:<id>:scheme（命中直接返回）
+        API->>微信: generatescheme（jump_wxa=/pages/web-login/web-login?scene=紧凑 UUID）
+        API->>R: SET qr:sess:<id>:scheme（TTL 5 分钟）
+        API-->>W: weixin://dl/business/?t=… 链接
+        W->>M: 点击按钮打开小程序授权页
+    end
     W->>API: GET /auth/qr-sessions/{id}/events（SSE）
     API->>R: SUBSCRIBE qr:sess:<id>:events，并 Take 检查当前状态
     API-->>W: 200 text/event-stream（`: connected`，等待期间每 15 秒 `: heartbeat`）
-    W->>M: 用户用微信扫码
     M->>API: POST /auth/qr-sessions/{id}/confirm（统一访问令牌，路径带 session_id）
     API->>R: Lua 校验状态并写 user_id，PUBLISH qr:sess:<id>:events
     API-->>M: 会话标记 confirmed（记录 user_id）
@@ -711,9 +720,10 @@ sequenceDiagram
 
 - 会话状态只有 `pending` / `confirmed` / `expired`；SSE 取走登录结果后立即删除（一次性）；5 分钟未确认由 Redis TTL 自动过期，等待中的 SSE 收到 `expired` 事件后关闭。
 - SSE 等待期间每 15 秒发送 `: heartbeat` 注释（连接建立即发 `: connected`），响应头带 `Cache-Control: no-cache, no-transform` 与 `X-Accel-Buffering: no`，防止 CDN / 反向代理因空闲超时或缓冲中断；客户端断线后自动重连，会话状态仍在 Redis。
-- Redis 不可用时创建 / 取码 / 确认返回 503 `CACHE_UNAVAILABLE`（SSE 流开始前返回 JSON 503，流开始后直接关闭连接由客户端重连），不降级为进程内存。
+- Redis 不可用时创建 / 取码 / 取 URL Scheme / 确认返回 503 `CACHE_UNAVAILABLE`（SSE 流开始前返回 JSON 503，流开始后直接关闭连接由客户端重连），不降级为进程内存。
 - 确认接口要求小程序登录态；同一会话被不同账号重复确认返回 `QR_SESSION_CONFLICT`，过期/已消费返回 `QR_SESSION_EXPIRED`。
-- 小程序码 `scene` 是去掉连字符的 32 位 UUID；网页展示的是微信小程序码，微信扫码直接打开 `pages/web-login/web-login` 确认页；已在小程序内时用首页「扫一扫」扫同一张码会进入同一个确认页。
+- 小程序码与 URL Scheme 的 `scene` 都是去掉连字符的 32 位 UUID；电脑端展示微信小程序码，微信扫码直接打开 `pages/web-login/web-login` 确认页；手机端点击按钮用 `weixin://dl/business/?t=…` 打开同一个确认页（会话本身 5 分钟过期，Scheme 1 天失效，按会话缓存）；已在小程序内时用首页「扫一扫」扫同一张码会进入同一个确认页。
+- 确认页统一用一套图标 + title + description 展示加载 / 确认 / 已确认 / 失效状态，已确认或失效后提供「返回首页」按钮回到小程序首页。
 - 登录成功后服务端签发统一的 `access` / `refresh` 令牌对（与密码登录、微信登录、交接码兑换完全相同），网页共享同一套权限位与项目选择逻辑。
 
 #### 乐观锁版本（`If-Match`）
@@ -902,7 +912,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 
 | 用途 | Key | TTL | 故障行为 |
 | --- | --- | --- | --- |
-| 扫码登录会话 / 小程序码 | `qr:sess:<id>` / `qr:code:<id>`（确认通知频道 `qr:sess:<id>:events`，Pub/Sub 无键无 TTL） | 5 分钟 | 创建/取码/确认/等待 SSE 返回 503 `CACHE_UNAVAILABLE` |
+| 扫码登录会话 / 小程序码 / URL Scheme | `qr:sess:<id>` / `qr:code:<id>` / `qr:sess:<id>:scheme`（确认通知频道 `qr:sess:<id>:events`，Pub/Sub 无键无 TTL） | 5 分钟 | 创建/取码/取 Scheme/确认/等待 SSE 返回 503 `CACHE_UNAVAILABLE` |
 | 油猴授权会话 | `userscript:sess:<id>` | 5 分钟 | 同上 |
 | 登录失败计数 / 锁定 | `login:fail:<ip>` / `login:lock:<ip>` | 锁定分钟数 | fail-open（不锁定、不计数） |
 | 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |

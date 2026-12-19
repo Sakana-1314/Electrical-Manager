@@ -66,6 +66,7 @@ func Scene(id string) string {
 
 func sessionKey(id string) string { return redisx.Key("qr", "sess", id) }
 func codeKey(id string) string    { return redisx.Key("qr", "code", id) }
+func schemeKey(id string) string  { return redisx.Key("qr", "sess", id, "scheme") }
 func eventsKey(id string) string  { return redisx.Key("qr", "sess", id, "events") }
 
 func cacheUnavailable() error {
@@ -327,6 +328,54 @@ func Code(ctx context.Context, rawID string) ([]byte, bool, error) {
 		return nil, false, nil
 	}
 	return []byte(value), true, nil
+}
+
+// SetScheme 缓存小程序 URL Scheme（同一会话重复获取不再调微信接口）。
+func SetScheme(ctx context.Context, rawID, scheme string) (bool, error) {
+	id, ok := CanonicalID(rawID)
+	if !ok {
+		return false, nil
+	}
+	if !redisx.Ready() {
+		return false, cacheUnavailable()
+	}
+	exists, err := redisx.Default.Exists(ctx, sessionKey(id))
+	if err != nil {
+		return false, cacheUnavailable()
+	}
+	if !exists {
+		return false, nil
+	}
+	if err := redisx.Default.Set(ctx, schemeKey(id), scheme, SessionTTL); err != nil {
+		return false, cacheUnavailable()
+	}
+	return true, nil
+}
+
+// Scheme 读取已缓存的小程序 URL Scheme。
+func Scheme(ctx context.Context, rawID string) (string, bool, error) {
+	id, ok := CanonicalID(rawID)
+	if !ok {
+		return "", false, nil
+	}
+	if !redisx.Ready() {
+		return "", false, cacheUnavailable()
+	}
+	exists, err := redisx.Default.Exists(ctx, sessionKey(id))
+	if err != nil {
+		return "", false, cacheUnavailable()
+	}
+	if !exists {
+		return "", false, nil
+	}
+	value, found, err := redisx.Default.Get(ctx, schemeKey(id))
+	if err != nil {
+		return "", false, cacheUnavailable()
+	}
+	if !found {
+		return "", false, nil
+	}
+	return value, true, nil
 }
 
 func sessionExpired() error {

@@ -47,6 +47,7 @@ export type WechatLoginResponse = components['schemas']['WechatLoginResponse']
 export type RegistrationRequest = components['schemas']['RegistrationRequest']
 export type HandoffCodeRead = components['schemas']['HandoffCodeRead']
 export type QrLoginSession = components['schemas']['QrLoginSessionRead']
+export type QrLoginScheme = components['schemas']['QrLoginSchemeRead']
 export type QrLoginResult = components['schemas']['QrLoginResultRead']
 /** 油猴脚本弹窗授权：网页确认会话的响应。 */
 export type UserScriptAuthSessionConfirmRead =

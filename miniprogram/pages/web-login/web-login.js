@@ -18,18 +18,64 @@ function readSessionId(options = {}) {
 Page({
   data: {
     i18n: getMessages(),
+    state: 'loading',
     loading: true,
     invalid: false,
     confirming: false,
     confirmed: false,
     user: null,
+    title: '',
+    description: '',
+    icon: 'scan',
+  },
+
+  /** 统一各状态的 title / description / icon，模板只渲染这一套结构。 */
+  setView(state, extra = {}) {
+    const i18n = this.data.i18n;
+    const views = {
+      loading: {
+        loading: true,
+        invalid: false,
+        confirmed: false,
+        title: i18n.webLoginTitle,
+        description: i18n.loadingGeneric,
+        icon: 'scan',
+      },
+      confirm: {
+        loading: false,
+        invalid: false,
+        confirmed: false,
+        title: i18n.webLoginConfirmTitle,
+        description: i18n.webLoginConfirmHint,
+        icon: 'scan',
+      },
+      confirmed: {
+        loading: false,
+        invalid: false,
+        confirmed: true,
+        title: i18n.webLoginSuccess,
+        description: i18n.webLoginSuccessHint,
+        icon: 'check-circle',
+      },
+      invalid: {
+        loading: false,
+        invalid: true,
+        confirmed: false,
+        title: i18n.webLoginInvalidTitle,
+        description: i18n.webLoginInvalid,
+        icon: 'error-circle',
+        user: null,
+      },
+    };
+    this.setData({ ...views[state], state, ...extra });
   },
 
   async onLoad(options = {}) {
+    this.setView('loading');
     const sessionId = readSessionId(options);
     this.sessionId = sessionId;
     if (!sessionId) {
-      this.setData({ loading: false, invalid: true });
+      this.setView('invalid');
       return;
     }
     try {
@@ -46,12 +92,11 @@ Page({
         return;
       }
       const rawUser = session.user || app.globalData.user;
-      this.setData({
-        loading: false,
+      this.setView('confirm', {
         user: rawUser ? cleanStringFields(rawUser) : null,
       });
     } catch (error) {
-      this.setData({ loading: false, invalid: true });
+      this.setView('invalid');
       this.showError(error);
     }
   },
@@ -59,7 +104,7 @@ Page({
   async confirm() {
     if (this.data.confirming || this.data.confirmed) return;
     if (!this.sessionId) {
-      this.setData({ invalid: true });
+      this.setView('invalid');
       return;
     }
     this.setData({ confirming: true });
@@ -68,19 +113,16 @@ Page({
         url: `/auth/qr-sessions/${encodeURIComponent(this.sessionId)}/confirm`,
         method: 'POST',
       });
-      this.setData({ confirmed: true });
-      Toast({
-        context: this,
-        selector: '#web-login-toast',
-        message: t('webLoginSuccess'),
-        theme: 'success',
-        direction: 'column',
-      });
+      this.setView('confirmed');
     } catch (error) {
       this.showError(error);
     } finally {
       this.setData({ confirming: false });
     }
+  },
+
+  goHome() {
+    wx.reLaunch({ url: '/pages/home/home' });
   },
 
   showError(error) {

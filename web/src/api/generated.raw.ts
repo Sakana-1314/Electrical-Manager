@@ -129,6 +129,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/qr-sessions/{session_id}/scheme": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 扫码登录小程序 URL Scheme
+         * @description 生成可拉起小程序 pages/web-login/web-login 授权页的 weixin:// 链接，供手机端网页点击直接打开小程序；同一会话缓存生成结果。
+         */
+        get: operations["qr_login_scheme_api_v1_auth_qr_sessions__session_id__scheme_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/qr-sessions/{session_id}/events": {
         parameters: {
             query?: never;
@@ -5591,6 +5611,20 @@ export interface components {
              * Format: date-time
              */
             expires_at: string;
+        };
+        /**
+         * QrLoginSchemeRead
+         * @description 移动端网页登录用的小程序 URL Scheme，点击后打开 pages/web-login/web-login 授权页。
+         * @example {
+         *       "url_scheme": "weixin://dl/business/?t=xxxx"
+         *     }
+         */
+        QrLoginSchemeRead: {
+            /**
+             * Url Scheme
+             * @description 微信小程序 URL Scheme（weixin://dl/business/?t=…）
+             */
+            url_scheme: string;
         };
         /**
          * QrLoginResultRead
@@ -13319,6 +13353,67 @@ export interface operations {
                      * @example {
                      *       "code": "WECHAT_MINI_PROGRAM_CODE_UNAVAILABLE",
                      *       "message": "小程序码生成服务暂时不可用，请稍后重试",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    qr_login_scheme_api_v1_auth_qr_sessions__session_id__scheme_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "url_scheme": "weixin://dl/business/?t=xxxx"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["QrLoginSchemeRead"];
+                };
+            };
+            /** @description Error */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description Error */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_MINI_PROGRAM_SCHEME_UNAVAILABLE",
+                     *       "message": "小程序授权链接生成服务暂时不可用，请稍后重试",
                      *       "details": {},
                      *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
                      *     }

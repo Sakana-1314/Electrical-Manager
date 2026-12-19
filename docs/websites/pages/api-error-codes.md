@@ -169,6 +169,9 @@
 | `WECHAT_MINI_PROGRAM_CODE_FAILED` | 502 | 小程序码生成失败 | `service/miniprogram` |
 | `WECHAT_MINI_PROGRAM_CODE_INVALID_RESPONSE` | 502 | 小程序码生成服务返回异常 | `service/miniprogram` |
 | `WECHAT_MINI_PROGRAM_CODE_UNAVAILABLE` | 503 | 小程序码生成服务暂时不可用 | `service/miniprogram` |
+| `WECHAT_MINI_PROGRAM_SCHEME_FAILED` | 502 | 小程序授权链接生成失败 | `service/miniprogram` |
+| `WECHAT_MINI_PROGRAM_SCHEME_INVALID_RESPONSE` | 502 | 小程序授权链接生成服务返回异常 | `service/miniprogram` |
+| `WECHAT_MINI_PROGRAM_SCHEME_UNAVAILABLE` | 503 | 小程序授权链接生成服务暂时不可用 | `service/miniprogram` |
 
 ## Webhook / 自定义推送
 

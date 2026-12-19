@@ -42,6 +42,7 @@ vi.mock('@/api/auth', () => ({
     createQrSession: vi.fn(),
     streamQrSession: vi.fn(),
     qrCodeUrl: vi.fn(() => ''),
+    qrScheme: vi.fn(),
     confirmUserScriptSession: vi.fn(),
   },
 }))
@@ -88,6 +89,22 @@ async function mountLogin(path = SESSION_PATH) {
   return wrapper
 }
 
+function mockMatchMedia(matches: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  })
+}
+
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
@@ -96,6 +113,8 @@ beforeEach(() => {
   api.streamQrSession.mockReset()
   api.qrCodeUrl.mockReset()
   api.qrCodeUrl.mockReturnValue('')
+  api.qrScheme.mockReset()
+  mockMatchMedia(false)
   // 会话通道不依赖 window.opener。
   Object.defineProperty(window, 'opener', { value: null, configurable: true, writable: true })
 })
@@ -201,6 +220,70 @@ describe('登录页的油猴授权模式', () => {
 
       expect(wrapper.text()).toContain('二维码已过期')
       expect(wrapper.text()).toContain('刷新二维码')
+
+      wrapper.unmount()
+    })
+
+    it('电脑端默认展示小程序码，不请求 URL Scheme', async () => {
+      api.createQrSession.mockResolvedValue({
+        session_id: SESSION_ID,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      api.qrCodeUrl.mockReturnValue('qr-code.png')
+
+      const wrapper = await mountLogin('/login')
+      await flushPromises()
+
+      expect(wrapper.find('img.qr-image').attributes('src')).toBe('qr-code.png')
+      expect(api.qrScheme).not.toHaveBeenCalled()
+      expect(wrapper.text()).not.toContain('打开小程序授权登录')
+
+      wrapper.unmount()
+    })
+
+    it('手机端点击按钮用 URL Scheme 打开小程序授权', async () => {
+      mockMatchMedia(true)
+      api.createQrSession.mockResolvedValue({
+        session_id: SESSION_ID,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      api.qrScheme.mockResolvedValue({ url_scheme: 'weixin://dl/business/?t=mobile' })
+
+      const wrapper = await mountLogin('/login')
+      await flushPromises()
+
+      expect(api.qrScheme).toHaveBeenCalledWith(SESSION_ID)
+      expect(wrapper.find('img.qr-image').exists()).toBe(false)
+      const link = wrapper.find('a.qr-scheme-button')
+      expect(link.exists()).toBe(true)
+      expect(link.attributes('href')).toBe('weixin://dl/business/?t=mobile')
+      expect(link.text()).toContain('打开小程序授权登录')
+
+      wrapper.unmount()
+    })
+
+    it('手机端 URL Scheme 获取失败时可重试', async () => {
+      mockMatchMedia(true)
+      api.createQrSession.mockResolvedValue({
+        session_id: SESSION_ID,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      api.qrScheme
+        .mockRejectedValueOnce(new Error('scheme failed'))
+        .mockResolvedValueOnce({ url_scheme: 'weixin://dl/business/?t=retry' })
+
+      const wrapper = await mountLogin('/login')
+      await flushPromises()
+
+      expect(wrapper.text()).toContain('授权链接获取失败')
+      const retry = wrapper.findAll('button').find((btn) => btn.text().includes('重试'))!
+      await retry.trigger('click')
+      await flushPromises()
+
+      expect(api.qrScheme).toHaveBeenCalledTimes(2)
+      expect(wrapper.find('a.qr-scheme-button').attributes('href')).toBe(
+        'weixin://dl/business/?t=retry',
+      )
 
       wrapper.unmount()
     })

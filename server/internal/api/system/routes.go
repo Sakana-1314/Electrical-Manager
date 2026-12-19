@@ -37,6 +37,7 @@ func Register(r *web.Router) {
 	// 扫码登录：会话存 Redis，创建 / 取码 / SSE 等待匿名；小程序确认需登录。
 	a.POST("/qr-sessions", createQrSession)
 	a.GET("/qr-sessions/{session_id}/code", qrSessionCode)
+	a.GET("/qr-sessions/{session_id}/scheme", qrSessionScheme)
 	a.Stream("GET", "/qr-sessions/{session_id}/events", qrSessionEvents)
 	a.POST("/qr-sessions/{session_id}/confirm", confirmQrSession, auth.CurrentUser)
 	// 油猴脚本「网页弹窗授权」：创建与轮询匿名（脚本在外部平台运行），确认需登录。

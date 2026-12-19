@@ -6,6 +6,7 @@ import type {
   LoginResponse,
   PasswordChangeRequest,
   QrLoginResult,
+  QrLoginScheme,
   QrLoginSession,
   TokenPairResponse,
   User,
@@ -147,6 +148,13 @@ export const authApi = {
   /** 扫码登录小程序码图片地址（直接给 <img>，无需鉴权）。 */
   qrCodeUrl: (sessionId: string) =>
     `${activeBackendUrl()}/auth/qr-sessions/${encodeURIComponent(sessionId)}/code`,
+  /** 手机端网页登录：获取拉起小程序授权页的 URL Scheme（weixin://dl/business/?t=…）。 */
+  qrScheme: (sessionId: string) =>
+    apiClient
+      .get<QrLoginScheme>(`/auth/qr-sessions/${encodeURIComponent(sessionId)}/scheme`, {
+        retry: false,
+      })
+      .then((r) => r.data),
   /**
    * 油猴脚本弹窗授权：把当前登录用户登记到脚本创建的一次性会话里。
    *
