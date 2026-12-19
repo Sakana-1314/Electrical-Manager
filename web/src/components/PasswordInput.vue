@@ -78,6 +78,8 @@ function update(value: string) {
 <style scoped>
 .password-input {
   position: relative;
+  width: 100%;
+  min-width: 0;
 }
 
 /* 诱饵输入框不能 display:none，否则密码管理器会跳过它们继续填真实输入框。
