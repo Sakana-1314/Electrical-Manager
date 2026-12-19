@@ -5,6 +5,7 @@ import { authApi } from '@/api/auth'
 import { activeBackendUrl } from '@/api/backend'
 import type { UserApiTokenRead } from '@/api/generated'
 import { resolveMcpUrl } from '@/config/env'
+import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 
@@ -142,18 +143,18 @@ watch(
       <div class="dialog-section-title">修改密码</div>
       <p class="dialog-hint">当前登录状态下可直接修改密码，无需输入旧密码。</p>
       <n-form-item label="新密码">
-        <n-input
+        <PasswordInput
           v-model:value="form.new_password"
-          type="password"
-          show-password-on="click"
+          autocomplete="new-password"
+          name-prefix="new-password"
           placeholder="至少 6 位"
         />
       </n-form-item>
       <n-form-item label="确认新密码">
-        <n-input
+        <PasswordInput
           v-model:value="form.confirm_password"
-          type="password"
-          show-password-on="click"
+          autocomplete="new-password"
+          name-prefix="confirm-password"
           placeholder="再次输入新密码"
         />
       </n-form-item>
