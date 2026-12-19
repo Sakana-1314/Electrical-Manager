@@ -5,6 +5,7 @@ import {
   publicUrl,
   resolveApiBaseUrl,
   resolveApiBaseUrls,
+  resolveEffectiveApiBaseUrls,
   resolveMcpUrl,
 } from './env'
 
@@ -56,6 +57,31 @@ describe('构建环境配置', () => {
   it('地址列表为空（纯空白 / 逗号）时退回缺省地址', () => {
     expect(resolveApiBaseUrls(' , ,', undefined)).toEqual(['/api/v1'])
     expect(resolveApiBaseUrls(undefined, undefined)).toEqual(['/api/v1'])
+  })
+
+  it('部署期运行时配置优先于构建期环境变量，空值回退构建期配置', () => {
+    expect(
+      resolveEffectiveApiBaseUrls(
+        { apiBaseUrls: 'https://runtime.example.com' },
+        'https://build.example.com',
+        undefined,
+      ),
+    ).toEqual(['https://runtime.example.com/api/v1'])
+    expect(
+      resolveEffectiveApiBaseUrls(
+        { apiBaseUrls: '  ' },
+        'https://build.example.com',
+        'https://legacy.example.com',
+      ),
+    ).toEqual(['https://build.example.com/api/v1'])
+    expect(
+      resolveEffectiveApiBaseUrls(
+        { apiBaseUrl: 'https://runtime-legacy.example.com' },
+        undefined,
+        'https://legacy.example.com',
+      ),
+    ).toEqual(['https://runtime-legacy.example.com/api/v1'])
+    expect(resolveEffectiveApiBaseUrls({}, undefined, undefined)).toEqual(['/api/v1'])
   })
 
   it('把 public 资源按构建 base 拼成路径', () => {

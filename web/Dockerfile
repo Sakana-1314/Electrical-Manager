@@ -1,3 +1,4 @@
+# 通用构建：从源码构建网页端静态资源（本地 / docker build 默认目标）。
 FROM node:22-alpine AS build
 
 WORKDIR /app
@@ -14,11 +15,24 @@ ENV VITE_API_BASE_URLS=${VITE_API_BASE_URLS}
 
 RUN npm run build
 
-FROM nginx:1.27-alpine
+# CI 专用：直接复用部署工作流里构建好的 dist（放到构建上下文 web/dist），
+# 避免同一份网页端为了 Workers 与镜像两个目标重复 npm build。
+FROM nginx:1.27-alpine AS prebuilt
 
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 # 安全响应头与 CSP：nginx.conf 在各 location 里 include 这两个文件
 # （location 自己声明 add_header 后不再继承 server 级 add_header）。
+COPY security-headers.conf csp.conf /etc/nginx/snippets/
+COPY dist /usr/share/nginx/html
+
+EXPOSE 80
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD wget -q --spider http://127.0.0.1/ || exit 1
+
+# 默认（最后阶段）：运行通用构建产物。
+FROM nginx:1.27-alpine AS runtime
+
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf csp.conf /etc/nginx/snippets/
 COPY --from=build /app/dist /usr/share/nginx/html
 

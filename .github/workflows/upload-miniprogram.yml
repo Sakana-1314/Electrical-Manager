@@ -1,5 +1,6 @@
 name: 自动上传微信小程序代码
 
+# 合并后只做上传：代码检查与冒烟测试已在 PR 阶段由 miniprogram-test.yml 完成。
 on:
   push:
     branches: [main]
@@ -87,12 +88,6 @@ jobs:
             exit 1
           fi
           printf "module.exports = { apiBaseUrl: '%s' };\n" "$API_ORIGIN" > config/index.js
-
-      - name: 检查小程序代码
-        run: npm run check
-
-      - name: 页面逻辑冒烟测试
-        run: npm test
 
       - name: 生成上传信息
         run: |

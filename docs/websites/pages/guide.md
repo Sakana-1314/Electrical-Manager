@@ -77,7 +77,7 @@ docker compose up -d
 
 ## 前后端分离部署
 
-前端用 Vite 构建，后端地址在**构建阶段**注入并写进静态产物，部署后改服务器环境变量不生效，必须重新构建。图片直接走当前后端线路的 `/api/v1/files/images`。
+前端用 Vite 构建，后端地址默认在**构建阶段**注入并写进静态产物（Cloudflare Workers 发布时还会覆写 `dist/scripts/app-config.js` 作为部署期运行时配置）；部署后改服务器环境变量不生效，必须重新构建或更新运行时配置。图片直接走当前后端线路的 `/api/v1/files/images`。
 
 ### 构建变量
 
@@ -201,10 +201,10 @@ curl -I https://api.example.com/api/v1/system/version       # API：基础头 + 
 | 项 | 值 |
 | --- | --- |
 | 部署配置 | `web/wrangler.jsonc`（Workers Static Assets，`assets.directory = ./dist`，`not_found_handling = single-page-application`；SPA 深链回退到 `index.html`） |
-| 访问域名 | 自定义域名 `electrical.yangrucheng.top`（`routes` 中 `custom_domain: true`，部署时自动绑定到 Worker `electrical-manager-web`） |
-| 后端地址 | 默认 `https://electrical.797966.xyz`，由 `web/scripts/deploy-worker.mjs` 注入 `VITE_API_BASE_URLS`；可用同名环境变量覆盖 |
-| 构建与发布 | `cd web && npm run build:worker` 只构建并准备 `dist/_headers`；`npm run deploy:worker` 构建后通过 `npx --yes wrangler@latest deploy` 发布（需要 Node.js 22+，CI 使用最新 LTS Node 26；另需 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`） |
-| CI 自动发布 | `.github/workflows/deploy-web-worker.yml`（Node 26）：PR 只构建校验；push 到 `main` 或手动触发时构建并部署（仓库 Secret `CLOUDFLARE_API_TOKEN`、仓库变量 `CLOUDFLARE_ACCOUNT_ID`） |
+| 访问域名 | 自定义域名 `electrical.yangrucheng.top`（`routes` 中 `custom_domain: true`，部署时自动绑定到 Worker `electrical-manager`） |
+| 后端地址 | 部署时由 `web/scripts/deploy-worker.mjs` 写入 `dist/scripts/app-config.js` 的运行时配置 `window.__APP_CONFIG__.apiBaseUrls`，默认 `https://electrical.797966.xyz`；可用 `VITE_API_BASE_URLS`（或兼容旧变量 `VITE_API_BASE_URL`）覆盖。不写运行时配置时回退构建期变量或同源 `/api/v1`（`:web` 镜像走 nginx 反代，与 Workers 复用同一份 `dist`） |
+| 构建与发布 | `cd web && npm run build:worker` 构建并准备 `dist`（含运行时配置与 `dist/_headers`）；`npm run deploy:worker` 构建后通过 `npx --yes wrangler@latest deploy` 发布（需要 Node.js 22+，CI 使用最新 LTS Node 26；另需 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`）；CI 用 `node scripts/deploy-worker.mjs --deploy-only` 复用已构建产物直接部署 |
+| CI 自动发布 | `.github/workflows/deploy.yml`（Node 26）：PR 阶段只跑测试；push 到 `main` 或手动触发时构建一次业务网页端产物，分发给 Cloudflare Workers 与 `:web` 镜像，并构建发布站点（仓库 Secret `CLOUDFLARE_API_TOKEN`、仓库变量 `CLOUDFLARE_ACCOUNT_ID`） |
 | 安全响应头与缓存 | `web/cloudflare/_headers` 复制为 `dist/_headers` 后由 Workers 下发：`/*` → 基础安全头 + SPA CSP + `Cache-Control: no-cache`；`/yangrucheng-assets/*` → `public, max-age=31536000, immutable`；`/*.png`、`/*.jpg` → `public, max-age=1209600`（14 天） |
 
 `_headers` 的规则按路径 UTF-8 字节序匹配，`/*` 会先于 `/yangrucheng-assets/*` 与 `/*.png` 生效，因此长缓存规则里用 `! Cache-Control` 先移除全局的 `no-cache`，再写入自己的 `Cache-Control`。部署后应检查响应头与深链回退：

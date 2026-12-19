@@ -1,0 +1,50 @@
+name: 小程序检查与冒烟测试
+
+# 合并前的小程序检查：代码规范检查 + 页面逻辑冒烟测试。
+# 合并后的自动上传（upload-miniprogram.yml）只负责生成配置并上传，不再重复测试。
+on:
+  pull_request:
+    paths:
+      - "miniprogram/**"
+      - ".github/workflows/miniprogram-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # 连续往同一个 PR 推提交时取消旧的那次，只验证最新提交。
+  group: miniprogram-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: 检查小程序代码并运行冒烟测试
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: miniprogram
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: miniprogram/package-lock.json
+
+      - name: 生成测试用接口域名配置
+        # config/index.js 不入库；PR 上不读取仓库 Secret，用格式合法的保留域名占位。
+        run: |
+          printf "module.exports = { apiBaseUrl: 'https://miniprogram.ci.invalid' };\n" > config/index.js
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 检查小程序代码
+        run: npm run check
+
+      - name: 页面逻辑冒烟测试
+        run: npm test

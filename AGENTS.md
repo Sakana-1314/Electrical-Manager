@@ -25,7 +25,7 @@
 - `docs/openapi.yaml` — 接口契约；改后端接口时同步契约，并用 `npm run generate:api`（在 `web/` 目录）重新生成前端类型。
 - `docs/websites/pages/ui-design-guidelines.md` — UI 组件与样式约定。
 - `docs/websites/pages/api-conventions.md`（接口约定：错误响应与状态码规则）、`docs/websites/pages/api-error-codes.md`（全部错误码总表，改错误码必须同步，由 `server` 目录下 `go test ./...` 的文档一致性测试校验）。
-- `.github/workflows/` — CI 流水线（契约一致性校验 / 前端单测 / 后端接口测试 / 构建镜像 / 发布站点）。
+- `.github/workflows/` — CI 流水线（PR 测试：契约一致性校验 / 前端单测 / 后端接口测试 / 端到端模拟 / 小程序检查；合并后构建与部署：`deploy.yml` 统一构建镜像、Cloudflare Workers 与项目站点，`upload-miniprogram.yml`、`apifox.yml` 各自发布）。
 
 ## 项目站点（必须遵守）
 
@@ -33,7 +33,7 @@
 - 已发布的文档（部署指南、接口约定、系统设计：数据模型 / 状态机 / 数据流 / 架构设计 / UI 设计）都在 `pages/` 下，**不要再放回 `docs/` 根目录**；`docs/` 根只保留 `openapi.yaml`、`env/`、`references/` 与 `websites/`。
 - `base` 必须与仓库路径一致（`/Electrical-Manager/`）；**仓库改名后要同步改** `.vitepress/config.ts` 的 `base` 与 README／AGENTS 里的站点地址。
 - 站点地址统一写作 `https://Sakana-1314.github.io/Electrical-Manager/`（大小写按账号名书写；域名解析本身不区分大小写，但文档里保持一致更易读）。
-- 发布由 `.github/workflows/website.yml` 在 `main` 变更时自动完成：构建 `docs/websites` 后推送到 `gh-pages` 分支，由 GitHub Pages 发布；不要手工提交构建产物。
+- 发布由 `.github/workflows/deploy.yml` 在 `main` 变更时自动完成：构建 `docs/websites` 与演示产物后推送到 `gh-pages` 分支，由 GitHub Pages 发布；不要手工提交构建产物。
 - 本地预览：`cd docs/websites && npm install && npm run dev`；提交前跑一次 `npm run build` 确认能构建。
 - **长页面必须拆成二级 tab**：用站点自带的 `<Tabs>` / `<TabsContent>` 组件（见 `.vitepress/theme/components/`），
   不要把一个主题写成几百行的滚动长文。tab 列表写在 `<Tabs :tabs="[{ id, title }, …]">` 上，面板用同名 id：
@@ -220,7 +220,7 @@ PR 标题与 commit 标题一致（squash 后作为最终 commit 标题）。
 ### 4. 检查通过后才合并
 
 - 本地验证通过（见「验证命令」）。
-- `gh pr checks <编号> --watch` 等 CI 全部通过（含契约一致性校验、前端单测、后端接口测试、构建镜像）。
+- `gh pr checks <编号> --watch` 等 CI 全部通过（含契约一致性校验、前端单测、后端接口测试、端到端模拟、小程序检查）。
 - 自查 `gh pr diff <编号>` 确认改动只涉及本功能点。
 - 通过后合并：本仓库只允许 squash：
 

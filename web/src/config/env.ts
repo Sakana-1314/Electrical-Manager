@@ -66,8 +66,25 @@ export function resolveMcpUrl(
   return url.toString()
 }
 
+/**
+ * 解析最终生效的后端线路：
+ * 部署期运行时配置（public/scripts/app-config.js 的 window.__APP_CONFIG__）优先于构建期环境变量，
+ * 便于同一份 dist 在 Cloudflare Workers（部署时写入后端地址）与 :web 镜像（同源 /api/v1）间复用。
+ */
+export function resolveEffectiveApiBaseUrls(
+  runtime: AppRuntimeConfig | undefined,
+  listValue: string | undefined,
+  singleValue: string | undefined,
+): string[] {
+  return resolveApiBaseUrls(
+    runtime?.apiBaseUrls?.trim() || listValue,
+    runtime?.apiBaseUrl?.trim() || singleValue,
+  )
+}
+
 /** 后端线路候选（至少一条）：实际使用哪条由 `api/backend.ts` 在启动时探测决定。 */
-export const apiBaseUrls = resolveApiBaseUrls(
+export const apiBaseUrls = resolveEffectiveApiBaseUrls(
+  typeof window === 'undefined' ? undefined : window.__APP_CONFIG__,
   import.meta.env.VITE_API_BASE_URLS,
   import.meta.env.VITE_API_BASE_URL,
 )
