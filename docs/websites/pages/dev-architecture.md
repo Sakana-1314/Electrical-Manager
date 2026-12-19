@@ -268,7 +268,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 38 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 39 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -299,6 +299,7 @@ web/src/
 | `StockMaterialFormModal.vue` | 二级库物资详情 / 新建 / 编辑弹窗（当前库存、安全库存策略、出库小程序码预览与下载、删除；无写权限时只读） | props：`show: boolean`、`materialId?: number \| null`（默认 null，null 为新建）；emits：`update:show`、`saved` |
 | `MobileTableCards.vue` | 移动端「表格 → 卡片」渲染（≤768px 时由 `PersistentDataTable` 挂载）：第一列做标题、其余列「标签 + 值」、操作列放卡片底部，与桌面表格共用 columns / data / row-key / row-props；支持多选复选框与紧凑密度 | props：`columns`、`data`、`rowKey?`、`rowProps?`、`density?`、`selectable?`、`checkedKeys?`、`onToggleCheck?` |
 | `PermissionMatrix.vue` | 权限位勾选矩阵（用户编辑弹窗与高级设置「默认用户权限」共用）：按模块分卡，权限做成「查看 / 读写 / 导入 / 可管理」胶囊；勾写自动带查看、取消查看同时取消写，支持模块级与全局全选 | props：`options: PermissionRead[]`、`modelValue: string[]`；emit：`update:modelValue` |
+| `PasswordInput.vue` | 修改 / 重置密码场景统一密码输入框：真实输入框逐字段声明 `autocomplete`（`new-password` / `current-password`），前置 0 尺寸绝对定位的 text + password 诱饵输入框（`tabindex="-1"`），name / id 带随机后缀避免浏览器按历史字段名自动填充 | props：`value: string`、`autocomplete: 'current-password' \| 'new-password'`、`namePrefix?`、`placeholder?`、`disabled?`；emit：`update:value` |
 | `PersistentDataTable.vue` | 低层可拖动列宽数据表格包装：按页面 `storage-key` 把列宽写入 localStorage（`table-column-widths:v1:*`），刷新后恢复；`scroll-x` 按当前列宽实时求和；≤768px 切换 `MobileTableCards` | props：`columns`、`storageKey`；`data` / `rowKey` / `rowProps` / `selectable` / `density` 等走 `$attrs`，其它 DataTable props / events 原样透传 |
 | `PinyinSelect.vue` | 带拼音筛选的 `n-select` 包装：`filterable` 时除原有文本匹配外，输入全拼（`luoshuan`）或首字母（`ls`）也能命中；其余 props / events / 插槽原样透传（远程搜索的下拉不套用） | props：`filter?: SelectFilter \| null`（调用方过滤先执行）；其它走 `$attrs` |
 | `PinyinTreeSelect.vue` | 带拼音筛选的 `n-tree-select` 包装，规则与 `PinyinSelect` 相同 | props：`filter?: (pattern, option) => boolean \| null`；其它走 `$attrs` |

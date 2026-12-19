@@ -17,6 +17,7 @@ import PinyinSelect from '@/components/PinyinSelect.vue'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import PermissionMatrix from '@/components/PermissionMatrix.vue'
 import FormSurface from '@/components/FormSurface.vue'
+import PasswordInput from '@/components/PasswordInput.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 
@@ -519,10 +520,10 @@ function remove(row: ManagedUser) {
             :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'security' }"
           >
             <n-form-item :label="editing ? '重置密码' : '初始密码'" :required="!editing"
-              ><n-input
+              ><PasswordInput
                 v-model:value="form.password"
-                type="password"
-                show-password-on="click"
+                autocomplete="new-password"
+                name-prefix="reset-password"
                 :placeholder="editing ? '留空表示不修改' : '输入初始密码'" /></n-form-item
             ><template v-if="editing"
               ><n-form-item label="接口令牌"
