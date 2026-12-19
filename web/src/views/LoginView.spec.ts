@@ -235,6 +235,8 @@ describe('登录页的油猴授权模式', () => {
       await flushPromises()
 
       expect(wrapper.find('img.qr-image').attributes('src')).toBe('qr-code.png')
+      expect(wrapper.find('.qr-state__title').text()).toBe('小程序扫码登录')
+      expect(wrapper.find('.qr-state__desc').text()).toContain('请使用微信扫一扫')
       expect(api.qrScheme).not.toHaveBeenCalled()
       expect(wrapper.text()).not.toContain('打开小程序授权登录')
 
@@ -254,6 +256,8 @@ describe('登录页的油猴授权模式', () => {
 
       expect(api.qrScheme).toHaveBeenCalledWith(SESSION_ID)
       expect(wrapper.find('img.qr-image').exists()).toBe(false)
+      expect(wrapper.find('.qr-state__title').text()).toBe('小程序授权登录')
+      expect(wrapper.find('.qr-state__desc').text()).toContain('在微信小程序中确认登录')
       const link = wrapper.find('a.qr-scheme-button')
       expect(link.exists()).toBe(true)
       expect(link.attributes('href')).toBe('weixin://dl/business/?t=mobile')
@@ -262,7 +266,7 @@ describe('登录页的油猴授权模式', () => {
       wrapper.unmount()
     })
 
-    it('手机端 URL Scheme 获取失败时可重试', async () => {
+    it('手机端 URL Scheme 获取失败时统一展示标题与说明并可重试', async () => {
       mockMatchMedia(true)
       api.createQrSession.mockResolvedValue({
         session_id: SESSION_ID,
@@ -275,7 +279,8 @@ describe('登录页的油猴授权模式', () => {
       const wrapper = await mountLogin('/login')
       await flushPromises()
 
-      expect(wrapper.text()).toContain('授权链接获取失败')
+      expect(wrapper.find('.qr-state__title').text()).toBe('小程序授权暂时不可用')
+      expect(wrapper.find('.qr-state__desc').text()).toContain('账号密码登录')
       const retry = wrapper.findAll('button').find((btn) => btn.text().includes('重试'))!
       await retry.trigger('click')
       await flushPromises()
