@@ -1688,6 +1688,11 @@ async function run() {
   });
   assert(webLogin.data.user && webLogin.data.user.display_name === '张三', 'web login reads current user');
   assert(webLogin.data.confirmed === false, 'web login starts unconfirmed');
+  assert(
+    webLogin.data.title === webLogin.data.i18n.webLoginConfirmTitle &&
+      webLogin.data.description === webLogin.data.i18n.webLoginConfirmHint,
+    'web login confirm state uses unified title and description',
+  );
   await webLogin.confirm();
   const confirmRequest = requests.find(
     (item) => item.url === '/auth/qr-sessions/0198f3a72c0070008000000000000001/confirm',
@@ -1698,9 +1703,27 @@ async function run() {
     'web login confirm carries session id in the path',
   );
   assert(webLogin.data.confirmed === true, 'web login must switch to confirmed state');
+  assert(
+    webLogin.data.title === webLogin.data.i18n.webLoginSuccess &&
+      webLogin.data.description === webLogin.data.i18n.webLoginSuccessHint,
+    'web login confirmed state uses unified title and description',
+  );
+  let homeRelaunch = '';
+  const originalRelaunch = global.wx.reLaunch;
+  global.wx.reLaunch = (options) => {
+    homeRelaunch = options.url;
+  };
+  webLogin.goHome();
+  global.wx.reLaunch = originalRelaunch;
+  assert(homeRelaunch === '/pages/home/home', 'web login confirmed state must offer return home');
 
   const invalidWebLogin = await mountPage('pages/web-login/web-login.js', { scene: '' });
   assert(invalidWebLogin.data.invalid === true, 'web login without scene must show invalid state');
+  assert(
+    invalidWebLogin.data.title === invalidWebLogin.data.i18n.webLoginInvalidTitle &&
+      invalidWebLogin.data.description === invalidWebLogin.data.i18n.webLoginInvalid,
+    'web login invalid state uses unified title and description',
+  );
 
   // ===== 导入时间：绝对时间 + 括号相对时间 =====
   const { importTimeLabel, relativeLabel } = require(path.join(root, 'utils/time.js'));

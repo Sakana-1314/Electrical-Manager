@@ -1,18 +1,6 @@
-/* 网页扫码登录确认页：只做身份确认，不展示业务数据。 */
+/* 网页登录确认页：统一 title / description 结构，只做身份确认，不展示业务数据。 */
 .web-login-page {
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
-}
-
-.detail-state {
-  display: flex;
-  min-height: 420rpx;
-  align-items: center;
-  justify-content: center;
-}
-
-.failed-state {
-  flex-direction: column;
-  gap: 24rpx;
 }
 
 .web-login-card {
@@ -64,10 +52,4 @@
   color: var(--app-text-secondary);
   font-size: 24rpx;
   font-weight: 400;
-}
-
-.web-login-success {
-  color: var(--app-brand-text);
-  font-size: 24rpx;
-  line-height: 1.5;
 }
