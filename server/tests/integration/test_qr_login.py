@@ -60,7 +60,7 @@ async def test_qr_login_flow_uses_memory_session_and_mini_program_code(
         assert isinstance(jump, dict)
         assert jump["path"] == "/pages/web-login/web-login"
         assert re.fullmatch(r"scene=[0-9a-f]{32}", str(jump["query"]))
-        assert jump["env_version"] == "release"
+        assert jump["env_version"] == "trial"
         assert body["is_expire"] is True
         assert body["expire_type"] == 1
         assert body["expire_interval"] == 1
