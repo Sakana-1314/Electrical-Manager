@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { cpSync, existsSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,28 +8,25 @@ import { fileURLToPath } from 'node:url'
  * 构建并部署网页端到 Cloudflare Workers（Workers Static Assets）。
  *
  * 用法：
- *   node scripts/deploy-worker.mjs --prepare-only   # 只构建并准备 dist/_headers（CI 的 PR 校验）
+ *   node scripts/deploy-worker.mjs --prepare-only   # 构建并准备 dist（含运行时配置与 _headers）
+ *   node scripts/deploy-worker.mjs --deploy-only    # 复用已有 dist（CI 预构建产物），写入配置后直接部署
  *   node scripts/deploy-worker.mjs                  # 构建后执行 wrangler deploy
  *
- * 构建时注入的生产后端地址默认 https://electrical.797966.xyz（与线上一致），
- * 需要覆盖时设置 VITE_API_BASE_URLS（或兼容旧变量 VITE_API_BASE_URL）。
+ * 后端地址通过 dist/scripts/app-config.js（window.__APP_CONFIG__.apiBaseUrls）在部署期注入，
+ * 默认 https://electrical.797966.xyz（与线上一致），可用 VITE_API_BASE_URLS（或兼容旧变量
+ * VITE_API_BASE_URL）覆盖。这样同一份构建产物也可直接用于 :web 镜像（默认走同源 /api/v1）。
  */
 
 const webDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const prepareOnly = process.argv.includes('--prepare-only')
+const deployOnly = process.argv.includes('--deploy-only')
 const isWindows = process.platform === 'win32'
 
-// 与线上 Worker 构建保持一致：未显式指定时指向生产后端。
-// 只设置默认值，不影响本地开发（npm run dev 不经过本脚本）。
+// 生产后端地址：未显式指定时指向线上后端。
 const apiBaseUrls =
   process.env.VITE_API_BASE_URLS?.trim() ||
   process.env.VITE_API_BASE_URL?.trim() ||
   'https://electrical.797966.xyz'
-
-const buildEnv = {
-  ...process.env,
-  VITE_API_BASE_URLS: apiBaseUrls,
-}
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -46,17 +43,29 @@ function run(command, args, options = {}) {
   }
 }
 
-console.log(`构建网页端（VITE_API_BASE_URLS=${apiBaseUrls}）`)
-run(isWindows ? 'npm.cmd' : 'npm', ['run', 'build'], {
-  env: buildEnv,
-  shell: isWindows,
-})
+if (!deployOnly) {
+  console.log('构建网页端（同源 /api/v1 默认产物）')
+  run(isWindows ? 'npm.cmd' : 'npm', ['run', 'build'], {
+    env: process.env,
+    shell: isWindows,
+  })
+}
 
 const distDir = path.join(webDir, 'dist')
 if (!existsSync(path.join(distDir, 'index.html'))) {
   console.error('构建产物缺少 dist/index.html，无法部署到 Cloudflare Workers')
   process.exit(1)
 }
+
+// 写入运行时后端配置：不重新构建就能切换同一份产物的后端地址。
+const configDir = path.join(distDir, 'scripts')
+mkdirSync(configDir, { recursive: true })
+writeFileSync(
+  path.join(configDir, 'app-config.js'),
+  `window.__APP_CONFIG__ = ${JSON.stringify({ apiBaseUrls })};\n`,
+  'utf8',
+)
+console.log(`已写入运行时配置 dist/scripts/app-config.js（apiBaseUrls=${apiBaseUrls}）`)
 
 const headersSource = path.join(webDir, 'cloudflare', '_headers')
 cpSync(headersSource, path.join(distDir, '_headers'))

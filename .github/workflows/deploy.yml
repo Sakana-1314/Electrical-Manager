@@ -1,0 +1,433 @@
+name: 构建并部署
+
+# 合并到 main 后（以及手动触发 / v* 标签）的构建与发布入口。
+# PR 阶段只跑测试（api-test / web-test / contract-check / e2e-simulation），这里不会在 PR 上触发，
+# 避免同一份代码在合并前后反复构建。
+#
+# 同一次运行内每个产物只构建一次，再分发到各部署目标：
+#   - 业务网页端：构建一次（裸 dist）→ Cloudflare Workers（部署前写入运行时后端地址）
+#     与 :web 镜像（预构建产物直接进 nginx，不再在 Dockerfile 里重复 npm build）
+#   - 在线演示：base 与 Mock 地址和业务产物不同，单独用 --mode demo 构建，随 VitePress 站点发布到 gh-pages
+#   - 服务端镜像 / 网页端镜像：构建并推送到 ghcr.io
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths:
+      - "server/**"
+      - "web/**"
+      - "docs/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  # 推送镜像到 GitHub Container Registry（ghcr.io）需要 packages 写权限。
+  packages: write
+
+concurrency:
+  # 同一时刻只跑一次发布（不取消进行中的运行，避免部署被中途打断）。
+  group: deploy-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAMESPACE: ${{ github.repository_owner }}
+  SITE_OUT_DIR: ${{ github.workspace }}/.site-dist
+
+jobs:
+  changes:
+    name: 检测变更范围
+    runs-on: ubuntu-latest
+    outputs:
+      server: ${{ steps.scope.outputs.server }}
+      web: ${{ steps.scope.outputs.web }}
+      docs: ${{ steps.scope.outputs.docs }}
+    steps:
+      - name: 检出代码（完整历史，供变更比对）
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 检测服务端 / 网页端 / 文档文件变更
+        id: filter
+        if: github.event_name == 'push' && !startsWith(github.ref, 'refs/tags/')
+        uses: dorny/paths-filter@v3
+        with:
+          # 只输出 true/false，不列出具体文件
+          list-files: none
+          filters: |
+            server:
+              - 'server/**'
+              - '.github/workflows/deploy.yml'
+            web:
+              - 'web/**'
+              - '.github/workflows/deploy.yml'
+            docs:
+              - 'docs/**'
+              - '.github/workflows/deploy.yml'
+
+      - name: 汇总本次需要构建与部署的范围
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SERVER: ${{ steps.filter.outputs.server }}
+          WEB: ${{ steps.filter.outputs.web }}
+          DOCS: ${{ steps.filter.outputs.docs }}
+        run: |
+          # 手动触发部署全部目标；v* 标签只发布镜像（与原来的镜像发布口径一致）。
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            SERVER=true
+            WEB=true
+            DOCS=true
+          elif [[ "$REF" == refs/tags/* ]]; then
+            SERVER=true
+            WEB=true
+            DOCS=false
+          fi
+          {
+            echo "server=${SERVER:-false}"
+            echo "web=${WEB:-false}"
+            echo "docs=${DOCS:-false}"
+          } >> "$GITHUB_OUTPUT"
+
+  build-web:
+    name: 构建网页端产物
+    needs: changes
+    if: needs.changes.outputs.web == 'true' || needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          # 统一用 Node 26 LTS（与 Cloudflare wrangler 的要求一致）。
+          node-version: 26
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: 安装前端依赖
+        working-directory: web
+        run: npm ci
+
+      - name: 构建业务网页端
+        # 默认构建为同源 /api/v1：Cloudflare Workers 部署时由脚本写入运行时配置指向生产后端，
+        # :web 镜像直接使用同一份 dist 由 nginx 反代 /api。
+        if: needs.changes.outputs.web == 'true'
+        working-directory: web
+        run: npm run build
+
+      - name: 上传业务网页端产物
+        if: needs.changes.outputs.web == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: 构建在线演示（--mode demo）
+        if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/')
+        working-directory: web
+        run: npx vite build --mode demo --outDir "${{ github.workspace }}/.demo-dist" --emptyOutDir
+
+      # 演示站要处理「深层路由被直接刷新」：站点 404 页把原路径回传，入口自带的引导脚本据此还原。
+      # 标记名 data-demo-base 只在演示产物里出现；业务构建没有它，引导脚本直接 return，行为不变。
+      - name: 给演示入口标记 base（启用深链回退）
+        if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/')
+        run: |
+          set -e
+          python3 - <<'PYEOF'
+          import pathlib
+
+          path = pathlib.Path(".demo-dist/index.html")
+          html = path.read_text(encoding="utf-8")
+          html = html.replace(
+              "<html lang=\"zh-CN\">",
+              '<html lang="zh-CN" data-demo-base="/Electrical-Manager/demo/">',
+              1,
+          )
+          assert 'data-demo-base="/Electrical-Manager/demo/"' in html
+          path.write_text(html, encoding="utf-8")
+          print("演示入口已标记 data-demo-base")
+          PYEOF
+
+      - name: 上传演示产物
+        if: github.event_name == 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/')
+        uses: actions/upload-artifact@v4
+        with:
+          name: demo-dist
+          path: .demo-dist
+          if-no-files-found: error
+          retention-days: 1
+
+  deploy-cloudflare:
+    name: 部署网页端到 Cloudflare Workers
+    needs: [changes, build-web]
+    if: needs.changes.outputs.web == 'true' && (github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          # wrangler 要求 Node >= 22.19。
+          node-version: 26
+
+      - name: 下载业务网页端产物
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: 校验 Cloudflare 配置是否齐全
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "缺少仓库 Secret：CLOUDFLARE_API_TOKEN" >&2
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "缺少仓库变量：CLOUDFLARE_ACCOUNT_ID" >&2
+            exit 1
+          fi
+
+      - name: 写入运行时后端地址并部署到 Cloudflare Workers
+        working-directory: web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          # 生产后端地址：由 scripts/deploy-worker.mjs 写入 dist/scripts/app-config.js（运行时生效）。
+          VITE_API_BASE_URLS: https://electrical.797966.xyz
+        run: node scripts/deploy-worker.mjs --deploy-only
+
+  publish-server-image:
+    name: 构建并推送服务端镜像
+    needs: changes
+    if: needs.changes.outputs.server == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 生成构建信息
+        id: buildinfo
+        run: echo "build_time=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 计算镜像命名空间（转小写）
+        id: owner
+        env:
+          OWNER: ${{ env.IMAGE_NAMESPACE }}
+        run: echo "name=${OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: 生成镜像元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/electrical-manager
+          tags: |
+            type=raw,value=server,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=server-sha-
+            type=ref,event=tag,prefix=server-
+
+      - name: 构建并推送服务端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          file: ./server/Dockerfile
+          build-args: |
+            BUILD_TIME=${{ steps.buildinfo.outputs.build_time }}
+            GIT_SHA=${{ github.sha }}
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
+          provenance: false
+          sbom: false
+
+  publish-web-image:
+    name: 构建并推送网页端镜像
+    needs: [changes, build-web]
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 下载业务网页端产物
+        uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+
+      - name: 配置 Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: 登录 GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: 计算镜像命名空间（转小写）
+        id: owner
+        env:
+          OWNER: ${{ env.IMAGE_NAMESPACE }}
+        run: echo "name=${OWNER,,}" >> "$GITHUB_OUTPUT"
+
+      - name: 生成镜像元数据
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ steps.owner.outputs.name }}/electrical-manager
+          tags: |
+            type=raw,value=web,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=web-sha-
+            type=ref,event=tag,prefix=web-
+
+      - name: 用预构建产物构建并推送网页端镜像
+        uses: docker/build-push-action@v6
+        with:
+          context: ./web
+          file: ./web/Dockerfile
+          # 只复制工作流里已经构建好的 dist，不在镜像构建阶段重复 npm build。
+          target: prebuilt
+          push: true
+          platforms: linux/amd64
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+          provenance: false
+          sbom: false
+
+  deploy-website:
+    name: 构建并发布项目站点
+    needs: [changes, build-web]
+    if: (needs.changes.outputs.docs == 'true' || needs.changes.outputs.web == 'true') && (github.event_name == 'workflow_dispatch' || !startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 配置 Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: docs/websites/package-lock.json
+
+      - name: 安装站点依赖
+        working-directory: docs/websites
+        run: npm ci
+
+      - name: 构建站点
+        working-directory: docs/websites
+        run: npx vitepress build --outDir "$SITE_OUT_DIR"
+
+      - name: 下载演示产物
+        uses: actions/download-artifact@v4
+        with:
+          name: demo-dist
+          path: ${{ github.workspace }}/.site-dist/demo
+
+      - name: 校验演示产物已放进站点输出
+        run: |
+          set -e
+          test -f "$SITE_OUT_DIR/demo/index.html"
+          echo "demo/：$(find "$SITE_OUT_DIR/demo" -type f | wc -l) 个文件"
+
+      # 站点与演示都是「index.html 引用带 hash 的资源」，hash 不匹配时页面会白屏而
+      # 构建仍然成功（曾因此误判过线上状态）。这里在发布前把每个 HTML 引用的本地资源逐个校验。
+      # 站点的二级 tab 是自定义组件，只认 <Tabs>/<TabsContent>；写成 VitePress 的 ::: tabs 容器语法
+      # 不会报错，但会把内容当普通文本渲染出来（曾线上出现过）。这里做一次静态检查。
+      # 站点 404 页由 VitePress 生成，而它会在 markdown 里剥掉 inline script，
+      # 所以演示深链回退脚本注入在构建产物上。
+      - name: 把演示深链回退脚本注入站点 404
+        run: python3 "${{ github.workspace }}/docs/websites/scripts/inject_demo_fallback.py" "$SITE_OUT_DIR"
+
+      - name: "校验文档没有用不支持的 ::: tabs 语法"
+        run: |
+          set -e
+          if grep -rn --include='*.md' -E '^::: *tabs' docs/websites/pages/; then
+            echo '❌ 请改用 Tabs 组件形式：<Tabs :tabs=[...]><TabsContent id=...></TabsContent></Tabs>' >&2
+            exit 1
+          fi
+          echo "✅ 文档未使用 ::: tabs 语法"
+
+      - name: 校验页面引用的资源都存在
+        run: |
+          set -e
+          python3 - "$SITE_OUT_DIR" <<'PYEOF'
+          import re, sys, pathlib
+          root = pathlib.Path(sys.argv[1])
+
+          def resolves(rel: str) -> bool:
+              """按静态托管的解析顺序判断引用是否存在。
+
+              - 直接命中文件（带 hash 的资源、图片等）
+              - `foo` -> `foo.html`（站点开了 cleanUrls，链接不带 .html）
+              - `foo/` -> `foo/index.html`
+              """
+              target = root / rel
+              if target.is_file():
+                  return True
+              if not rel.endswith("/") and (root / f"{rel}.html").is_file():
+                  return True
+              if (target / "index.html").is_file():
+                  return True
+              return False
+
+          missing, checked = [], 0
+          for html in root.rglob("*.html"):
+              text = html.read_text(encoding="utf-8", errors="ignore")
+              for ref in re.findall(r'(?:src|href)="(/Electrical-Manager/[^"]*)"', text):
+                  rel = ref[len("/Electrical-Manager/"):].split("?")[0].split("#")[0]
+                  if not rel or rel.startswith("http"):
+                      continue
+                  checked += 1
+                  if not resolves(rel):
+                      missing.append(f"{html.relative_to(root)} -> {ref}")
+          print(f"校验 {checked} 个站内引用，缺失 {len(missing)} 个")
+          for item in sorted(set(missing))[:20]:
+              print("  缺失:", item)
+          if missing:
+              raise SystemExit(1)
+          PYEOF
+
+      - name: 发布到 gh-pages 分支
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          cd "$SITE_OUT_DIR"
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git add -A
+          git commit -q -m "docs: 发布站点（${GITHUB_SHA::7}）"
+          # gh-pages 只承载构建产物，每次整体替换。
+          git push --force origin gh-pages
+          echo "已发布到 gh-pages"

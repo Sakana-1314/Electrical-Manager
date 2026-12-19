@@ -61,7 +61,7 @@ Electrical-Manager/
 | `npm run test` / `npm run test:watch` | `vitest run` / 监听模式单测 |
 | `npm run lint` / `npm run format` | `eslint . --max-warnings 0` / `prettier --write .` |
 | `npm run generate:api` | `openapi-typescript ../docs/openapi.yaml -o src/api/generated.raw.ts` |
-测试文件为 `*.spec.ts`，共 91 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。CI 由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
+测试文件为 `*.spec.ts`，共 91 个；`web/vitest.config.ts` 中 `setupFiles: ['./src/test/setup.ts']`（仅 `afterEach(() => vi.restoreAllMocks())`）。PR 上由 `.github/workflows/web-test.yml` 在 `web/**` 变更时跑 `npm run test`。
 
 > **`NODE_ENV` 必须是 `test`**：Vue 的 `package.json` exports 在 `require` 条件下按 `NODE_ENV` 选构建产物，`production` 会解析到 `vue.cjs.prod.js`，而 prod 构建**移除了 devtools hook**——`@vue/test-utils` 的 `wrapper.emitted()` 正是靠这个 hook 捕获自定义事件。外部若是 `NODE_ENV=production`（CI / 生产 shell / Docker），所有断 `emit` 的用例都会静默失败、看起来像代码 bug。`vitest.config.ts` 已在加载 Vue 前强制改回 `test`，因此本地与 CI 结果一致；改动该文件时不要去掉这行。
 
@@ -1171,7 +1171,7 @@ flowchart LR
 | 静态检查 | `gofmt -l .`（应无输出）、`go vet ./...` |
 | Go 单元测试 | `go test ./...`：中间件、健康检查与未知路由、契约 / 路由一致性、MCP / 工具能力注册表与文档一致性、各 service 的纯逻辑（Excel 渲染、导入解析、图片重编码、附件保留期、Webhook 等）；少数需要 PostgreSQL 的用例默认连本机 `em_go_test` 库（可用 `GO_TEST_DATABASE_URL` 覆盖，CI 指向服务容器），连不上时跳过 |
 | 黑盒契约测试 | `server/tools/run_contract_tests.sh`：重建本地 PostgreSQL 测试库（导入 `init.sql`）→ 清空独立 Redis 库（`APP_REDIS_URL` 默认 `redis://127.0.0.1:6379/1`）→ 编译并启动 Go 服务（独立上传 / 日志目录，`APP_DISABLE_WORKERS=1`、`APP_TEST_HOOKS=1`）→ 运行 `server/tests/` 下的 pytest 用例，通过 HTTP 调用服务并直连同一数据库校验落库结果；`PGHOST` / `PGPORT` / `PGUSER` / `PGPASSWORD` 可覆盖连接 |
-| CI | `.github/workflows/api-test.yml`：PostgreSQL 16 + Redis 7 服务容器 + 静态检查 + `go test ./...` + 黑盒契约测试；`contract-check.yml`：契约与内嵌副本、路由一致，前端生成类型未漂移；`e2e-simulation.yml`：编译后端连真实 PostgreSQL + Redis 跑 `server/scripts/e2e_simulation.py` 模拟用户操作 |
+| CI | PR 阶段只跑测试：`api-test.yml`（PostgreSQL 16 + Redis 7 服务容器 + 静态检查 + `go test ./...` + 黑盒契约测试）、`contract-check.yml`（契约与内嵌副本、路由一致，前端生成类型未漂移与类型检查）、`e2e-simulation.yml`（编译后端连真实 PostgreSQL + Redis 跑 `server/scripts/e2e_simulation.py` 模拟用户操作）、`web-test.yml`（前端 lint + vitest）、`miniprogram-test.yml`（小程序检查 + 页面逻辑冒烟）；合并后由 `deploy.yml` 构建并发布（网页端产物只构建一次，复用到 Cloudflare Workers 与 `:web` 镜像；服务端镜像推送 ghcr.io；演示与站点发布 gh-pages），不再重复跑测试 |
 #### Docker 与部署
 | 项 | 内容（`server/Dockerfile`、`docker-compose.yml`） |
 | --- | --- |
@@ -1458,7 +1458,7 @@ flowchart LR
 
 - 依赖：`npm install` + 微信开发者工具「构建 npm」（TDesign 组件库）。
 - 检查：`node scripts/check.js`；上传：`node scripts/upload.js`（`miniprogram-ci`）。
-- CI 在 `miniprogram/` 变更时检查并上传开发版本，版本号取北京时间日期（如 `v2026.07.26`），版本描述取触发构建的 main 提交标题（squash 合并后即 PR 标题），同一版本依次上传到两个小程序；`AppID` 与上传私钥只存在于仓库 Secret，运行时由小程序上报自身 AppID，服务端据此选择对应 AppSecret。
+- CI 在 `miniprogram/` 变更时：PR 由 `miniprogram-test.yml` 做检查与冒烟测试；合并到 `main` 后由 `upload-miniprogram.yml` 上传开发版本，版本号取北京时间日期（如 `v2026.07.26`），版本描述取触发构建的 main 提交标题（squash 合并后即 PR 标题），同一版本依次上传到两个小程序；`AppID` 与上传私钥只存在于仓库 Secret，运行时由小程序上报自身 AppID，服务端据此选择对应 AppSecret。
 - 请求合法域名需在小程序后台配置为 `apiBaseUrl` 的域名。
 
 接口清单以[接口文档](/api)为准，库存与申购的数据模型见[数据模型](/dev-data-model)。

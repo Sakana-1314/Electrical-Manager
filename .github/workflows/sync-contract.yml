@@ -64,7 +64,3 @@ jobs:
             git commit -m "chore: 自动同步 openapi 与前端类型"
             git push
           fi
-
-      - name: 类型检查（generated.ts 引用映射是否仍成立）
-        working-directory: web
-        run: npx vue-tsc -b
