@@ -1,0 +1,1 @@
+import{ay as i,bK as r}from"./index-DLM3Hznh.js";import{i as n}from"./vendor-vue-Di_EGS4a.js";function t(){const o=n(r,null);return o===null&&i("use-dialog","No outer <n-dialog-provider /> founded."),o}export{t as u};

@@ -1,0 +1,1 @@
+import{E as s,H as a,I as p}from"./index-DLM3Hznh.js";import{p as i}from"./light-B00NWjB1.js";const c={padding:"8px 14px"};function n(e){const{borderRadius:t,boxShadow2:r,baseColor:o}=e;return Object.assign(Object.assign({},c),{borderRadius:t,boxShadow:r,color:p(o,"rgba(0, 0, 0, .85)"),textColor:o})}const b=s({name:"Tooltip",common:a,peers:{Popover:i},self:n});export{c,b as t};
