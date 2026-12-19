@@ -13395,8 +13395,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "QR_SESSION_EXPIRED",
-                     *       "message": "登录二维码已过期，请刷新后重新扫码",
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
                      *     }
