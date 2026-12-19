@@ -7,6 +7,8 @@
     "dev": "vite",
     "build": "node scripts/build.mjs",
     "build:ci": "vue-tsc -b && vite build",
+    "build:worker": "node scripts/deploy-worker.mjs --prepare-only",
+    "deploy:worker": "node scripts/deploy-worker.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
