@@ -35,20 +35,6 @@ const MODULE_LABELS: Record<string, string> = {
   repair: '检修作业',
   ai: 'AI 能力',
 }
-/** 模块的一句话说明：告诉使用者这组权限能打开哪些页面。 */
-const MODULE_HINTS: Record<string, string> = {
-  system: '用户 / 项目 / 高级设置 / 附件池 / 分享链接',
-  warehouse: '库存查询、物资档案、入库出库与流水',
-  lite: 'Excel 全量导入的只读台账',
-  purchase: '申购计划、申购记录、物料编码库',
-  huaxing: '平台总库存与导入',
-  codes: '物料编码库',
-  ledger: '台账条目与标签',
-  hazard: '隐患登记、整改与复查',
-  work: '工作任务与图片',
-  repair: '报修、接单与统计（自己 / 全部两种范围）',
-  ai: '智能体对话与能力管理',
-}
 /** 权限胶囊文案：导入型写权限、检修作业的范围权限单独区分。 */
 function actionLabel(item: PermissionRead): string {
   if (item.module === 'repair') {
@@ -78,7 +64,6 @@ const groups = computed(() => {
   return Array.from(map, ([module, items]) => ({
     module,
     label: MODULE_LABELS[module] ?? module,
-    hint: MODULE_HINTS[module] ?? '',
     items,
     checkedCount: items.filter((item) => selected.value.has(item.key)).length,
   })).sort((a, b) => (a.module === 'system' ? -1 : b.module === 'system' ? 1 : 0))
@@ -168,7 +153,6 @@ function toggleAll(): void {
         <n-tag size="small" round :type="selected.size ? 'info' : 'default'" :bordered="false">
           已选 {{ selected.size }} / {{ allKeys.length }} 项
         </n-tag>
-        <span class="matrix-hint">勾选自动带上依赖的查看权限</span>
       </div>
       <div class="matrix-actions">
         <n-button size="tiny" quaternary @click="toggleAll">
@@ -204,7 +188,6 @@ function toggleAll(): void {
             {{ group.checkedCount === group.items.length ? '取消' : '全选' }}
           </button>
         </div>
-        <div v-if="group.hint" class="matrix-card-hint">{{ group.hint }}</div>
         <div class="matrix-pills">
           <button
             v-for="item in group.items"
@@ -247,12 +230,6 @@ function toggleAll(): void {
   gap: var(--dialog-footer-gap);
   flex-wrap: wrap;
 }
-.matrix-hint {
-  color: var(--color-text-muted);
-  font-size: var(--dialog-caption-size);
-  line-height: var(--dialog-caption-line-height);
-}
-
 .matrix-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -312,11 +289,6 @@ function toggleAll(): void {
 }
 .matrix-group-toggle:hover {
   text-decoration: underline;
-}
-.matrix-card-hint {
-  color: var(--color-text-muted);
-  font-size: var(--dialog-caption-size);
-  line-height: var(--dialog-caption-line-height);
 }
 
 .matrix-pills {

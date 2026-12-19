@@ -32,31 +32,6 @@ onMounted(async () => {
 
       <section class="about-section">
         <div class="section-heading">
-          <h3>使用小贴士</h3>
-          <p>通过以下功能可以更高效地查看和定位数据。</p>
-        </div>
-        <div class="tips-list">
-          <div class="tip-item">
-            <span class="tip-index">01</span>
-            <div>
-              <strong>自定义列表字段</strong>
-              <p>使用列表右上角的字段设置，只展示当前工作需要关注的信息。</p>
-            </div>
-          </div>
-          <div class="tip-item">
-            <span class="tip-index">02</span>
-            <div>
-              <strong>组合搜索</strong>
-              <p>部分搜索框支持使用竖线分隔多个关键词，快速匹配任意一项。</p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <n-divider />
-
-      <section class="about-section">
-        <div class="section-heading">
           <h3>版权信息</h3>
         </div>
         <div class="copyright-panel">
@@ -129,8 +104,6 @@ onMounted(async () => {
 }
 
 .product-copy p,
-.section-heading p,
-.tip-item p,
 .copyright-panel p {
   margin: 0;
   color: var(--color-text-muted);
@@ -150,55 +123,9 @@ onMounted(async () => {
   font-weight: 600;
 }
 
-.section-heading p {
-  margin-top: 4px;
+.copyright-panel {
   font-size: 13px;
-}
-
-.tips-list {
-  overflow: hidden;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-surface-soft);
-}
-
-.tip-item {
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
   padding: 16px 18px;
-}
-
-.tip-item + .tip-item {
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.tip-index {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  place-items: center;
-  border-radius: 8px;
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.tip-item strong {
-  display: block;
-  margin-bottom: 3px;
-  color: var(--color-text-strong);
-  font-size: 14px;
-}
-
-.tip-item p,
-.copyright-panel {
-  font-size: 13px;
-}
-
-.copyright-panel {
   padding: 16px 18px;
   border-left: 3px solid var(--color-primary);
   border-radius: 0 10px 10px 0;

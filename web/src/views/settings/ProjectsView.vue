@@ -187,10 +187,7 @@ function remove(row: Project) {
           <n-switch v-model:value="form.enabled" />
         </n-form-item>
         <n-form-item label="设为默认项目">
-          <div class="form-switch-row">
-            <n-switch v-model:value="form.is_default" />
-            <span class="dialog-hint">默认项目用于小程序 / MCP 未指定项目时的兜底归属</span>
-          </div>
+          <n-switch v-model:value="form.is_default" />
         </n-form-item>
         <n-form-item label="备注">
           <n-input v-model:value="form.remark" type="textarea" :rows="3" placeholder="可留空" />
@@ -207,11 +204,3 @@ function remove(row: Project) {
     </FormSurface>
   </div>
 </template>
-
-<style scoped>
-.form-switch-row {
-  display: flex;
-  align-items: center;
-  gap: var(--dialog-block-gap);
-}
-</style>

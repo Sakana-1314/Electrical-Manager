@@ -72,7 +72,6 @@ async function handleSubmit(): Promise<void> {
         <span>报修人：{{ auth.user?.display_name || '当前用户' }}</span>
         <n-tag size="tiny" :bordered="false" round>自动带出</n-tag>
       </div>
-      <div class="questionnaire-hint">提交后车间接单会联系您，处理进度可在下方记录里查看</div>
     </div>
 
     <n-form ref="formRef" :model="form" :rules="rules" label-placement="top" size="medium">
@@ -189,11 +188,6 @@ async function handleSubmit(): Promise<void> {
   gap: var(--list-inline-gap);
   color: var(--color-text);
   font-size: var(--list-body-size);
-}
-.questionnaire-hint {
-  color: var(--color-text-muted);
-  font-size: var(--list-caption-size);
-  line-height: var(--list-caption-line-height);
 }
 .questionnaire-extra {
   margin-bottom: var(--list-inline-gap);

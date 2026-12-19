@@ -151,9 +151,6 @@ async function copyLink() {
         <n-input :value="shareUrl" readonly class="share-url-input" />
         <n-button type="primary" @click="copyLink">复制链接</n-button>
       </n-input-group>
-      <n-alert type="info" :bordered="false" style="margin-top: var(--dialog-block-gap)">
-        链接失效时间为 {{ expiryLabels[expiry] }}。可在链接有效期内随时撤回，撤回后链接立即失效。
-      </n-alert>
     </template>
 
     <template #footer>

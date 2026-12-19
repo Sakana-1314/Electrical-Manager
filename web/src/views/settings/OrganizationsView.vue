@@ -245,9 +245,6 @@ function remove(): void {
       <div>
         <div class="title-row">
           <n-tag round size="small" type="info">{{ items.length }} 个节点</n-tag>
-          <span class="organization-hint"
-            >一级组织 + 二级单位，至多 {{ ORGANIZATION_MAX_LEVEL }} 层；默认组织用于新用户归口</span
-          >
         </div>
       </div>
       <div class="page-actions">
@@ -346,10 +343,7 @@ function remove(): void {
             <n-input-number v-model:value="form.sort_order" :step="10" style="width: 100%" />
           </n-form-item>
           <n-form-item label="设为默认组织">
-            <div class="form-switch-row">
-              <n-switch v-model:value="form.is_default" />
-              <span class="dialog-hint">新用户未指定组织时归到这里</span>
-            </div>
+            <n-switch v-model:value="form.is_default" />
           </n-form-item>
         </div>
         <n-form-item label="备注">
@@ -379,11 +373,6 @@ function remove(): void {
   align-items: center;
   flex-wrap: wrap;
   gap: var(--list-inline-gap);
-}
-.organization-hint {
-  color: var(--color-text-muted);
-  font-size: var(--list-caption-size);
-  line-height: var(--list-caption-line-height);
 }
 /* 横向树容器：树比卡片宽时容器内横向滚动，页面整体不出现横向滚动条。 */
 .organization-tree {

@@ -9,7 +9,6 @@
       <view class="section-heading">
         <view class="section-title">{{repairId ? i18n.repairEditTitle : i18n.repairCreateTitle}}</view>
         <view wx:if="{{reporterName}}" class="section-description">{{i18n.repairReporter}}：{{reporterName}}</view>
-        <view class="section-description">{{i18n.repairQuickHint}}</view>
       </view>
       <view class="section-divider"></view>
 
