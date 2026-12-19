@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { mount } from '@vue/test-utils'
 import { NInput } from 'naive-ui'
 import { describe, expect, it } from 'vitest'
@@ -71,5 +72,12 @@ describe('PasswordInput', () => {
     await real.setValue('secret-123')
     expect(wrapper.emitted('update:value')?.[0]).toEqual(['secret-123'])
     wrapper.unmount()
+  })
+
+  it('外层容器占满表单项宽度，避免 flex 布局下宽度收缩', () => {
+    const source = readFileSync(`${process.cwd()}/src/components/PasswordInput.vue`, 'utf8')
+    const rule = source.match(/\.password-input\s*\{([^}]*)\}/)?.[1] ?? ''
+    expect(rule).toMatch(/\bwidth:\s*100%/)
+    expect(rule).toMatch(/\bmin-width:\s*0/)
   })
 })
