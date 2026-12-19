@@ -181,3 +181,38 @@ func qrCodeResponse(c *web.Ctx, code []byte) error {
 		"Content-Disposition": `inline; filename="qr-login.png"`,
 	})
 }
+
+// qrSessionScheme 返回移动端网页登录用的小程序 URL Scheme（匿名，同一会话缓存生成结果）。
+// 手机扫码不方便，前端用 weixin:// 链接直接拉起小程序授权页。
+func qrSessionScheme(c *web.Ctx) error {
+	p := c.Params()
+	raw := p.PathStr("session_id", "min=32,max=36")
+	if err := p.Err(); err != nil {
+		return err
+	}
+	session, status, err := qrlogin.Poll(c.Std(), raw)
+	if err != nil {
+		return err
+	}
+	if status == qrlogin.StatusExpired || session == nil {
+		return apperr.New("QR_SESSION_EXPIRED", "登录二维码已过期，请刷新后重新扫码").WithStatus(400)
+	}
+	if scheme, ok, err := qrlogin.Scheme(c.Std(), session.ID); err != nil {
+		return err
+	} else if ok {
+		return c.OK(schema.QrLoginSchemeRead{URLScheme: scheme})
+	}
+	env := appsettings.GetMiniProgramCodeEnv()
+	appID, err := appsettings.GetMiniProgramCodeAppID()
+	if err != nil {
+		return err
+	}
+	scheme, err := miniprogram.GenerateLoginScheme(c.DB.Ctx(), session.ID, env, appID)
+	if err != nil {
+		return err
+	}
+	if _, err := qrlogin.SetScheme(c.Std(), session.ID, scheme); err != nil {
+		return err
+	}
+	return c.OK(schema.QrLoginSchemeRead{URLScheme: scheme})
+}

@@ -165,6 +165,100 @@ func TestMaterialCodeErrors(t *testing.T) {
 	}
 }
 
+func TestGenerateLoginScheme(t *testing.T) {
+	withWechatConfig(t, defaultIDs, defaultSecrets)
+	type captured struct {
+		Path   string
+		Params map[string]string
+		JSON   map[string]any
+	}
+	var calls []captured
+	withStub(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/cgi-bin/token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "token-" + r.URL.Query().Get("appid"), "expires_in": 7200})
+		case "/wxa/generatescheme":
+			body, _ := io.ReadAll(r.Body)
+			var payload map[string]any
+			_ = json.Unmarshal(body, &payload)
+			calls = append(calls, captured{
+				Path:   r.URL.Path,
+				Params: map[string]string{"access_token": r.URL.Query().Get("access_token")},
+				JSON:   payload,
+			})
+			_ = json.NewEncoder(w).Encode(map[string]any{"errcode": 0, "errmsg": "ok", "openlink": "weixin://dl/business/?t=stub"})
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	ctx := context.Background()
+	scheme, err := GenerateLoginScheme(ctx, "10000000-0000-4000-8000-000000000009", "release", "wx-test-primary")
+	if err != nil || scheme != "weixin://dl/business/?t=stub" {
+		t.Fatalf("scheme = %q, err = %v", scheme, err)
+	}
+	want := []captured{{
+		Path:   "/wxa/generatescheme",
+		Params: map[string]string{"access_token": "token-wx-test-primary"},
+		JSON: map[string]any{
+			"jump_wxa": map[string]any{
+				"path":        "/pages/web-login/web-login",
+				"query":       "scene=10000000000040008000000000000009",
+				"env_version": "release",
+			},
+			"is_expire":       true,
+			"expire_type":     float64(1),
+			"expire_interval": float64(1),
+		},
+	}}
+	if !reflect.DeepEqual(calls, want) {
+		t.Fatalf("calls = %#v\nwant %#v", calls, want)
+	}
+}
+
+func TestGenerateLoginSchemeErrors(t *testing.T) {
+	withWechatConfig(t, defaultIDs, defaultSecrets)
+	mode := "errcode"
+	withStub(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/cgi-bin/token" {
+			_, _ = w.Write([]byte(`{"access_token":"tk"}`))
+			return
+		}
+		switch mode {
+		case "errcode":
+			_, _ = w.Write([]byte(`{"errcode":40001,"errmsg":"invalid credential"}`))
+		case "empty":
+			_, _ = w.Write([]byte(`{"errcode":0,"errmsg":"ok","openlink":""}`))
+		case "garbage":
+			_, _ = w.Write([]byte(`not json`))
+		case "500":
+			w.WriteHeader(500)
+		}
+	})
+	ctx := context.Background()
+	_, err := GenerateLoginScheme(ctx, "10000000-0000-4000-8000-000000000010", "release", "wx-test-primary")
+	if ae := appErr(t, err); ae.Code != "WECHAT_MINI_PROGRAM_SCHEME_FAILED" || ae.Status != 502 {
+		t.Fatalf("got %v", ae)
+	} else if b, _ := json.Marshal(ae.Details); string(b) != `{"wechat_errcode":40001}` {
+		t.Fatalf("details %s", b)
+	}
+	for _, next := range []string{"empty", "garbage"} {
+		mode = next
+		_, err = GenerateLoginScheme(ctx, "10000000-0000-4000-8000-000000000010", "release", "wx-test-primary")
+		if ae := appErr(t, err); ae.Code != "WECHAT_MINI_PROGRAM_SCHEME_INVALID_RESPONSE" || ae.Status != 502 {
+			t.Fatalf("%s: got %v", next, ae)
+		}
+	}
+	mode = "500"
+	_, err = GenerateLoginScheme(ctx, "10000000-0000-4000-8000-000000000010", "release", "wx-test-primary")
+	if ae := appErr(t, err); ae.Code != "WECHAT_MINI_PROGRAM_SCHEME_UNAVAILABLE" || ae.Status != 503 {
+		t.Fatalf("got %v", ae)
+	}
+	_, err = GenerateLoginScheme(ctx, "", "release", "wx-test-primary")
+	if ae := appErr(t, err); ae.Code != "QR_SESSION_EXPIRED" || ae.Status != 400 {
+		t.Fatalf("empty session: got %v", ae)
+	}
+}
+
 func TestAccessTokenCacheIsIsolatedByAppID(t *testing.T) {
 	withWechatConfig(t, defaultIDs, defaultSecrets)
 	var mu sync.Mutex

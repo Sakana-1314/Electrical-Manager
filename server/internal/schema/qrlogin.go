@@ -24,3 +24,8 @@ type QrLoginResultRead struct {
 type QrLoginConfirmRead struct {
 	Status string `json:"status"`
 }
+
+// QrLoginSchemeRead 移动端网页登录用的小程序 URL Scheme。
+type QrLoginSchemeRead struct {
+	URLScheme string `json:"url_scheme"`
+}

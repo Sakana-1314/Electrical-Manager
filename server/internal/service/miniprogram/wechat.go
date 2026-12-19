@@ -446,6 +446,83 @@ func GenerateLoginCode(ctx context.Context, sessionID, env, appID string) ([]byt
 	return generateUnlimitedCode(ctx, scene, "pages/web-login/web-login", env, appID)
 }
 
+// loginSchemeRequest 是 generatescheme 的请求体：跳转 pages/web-login/web-login 并带 scene 查询参数，
+// 1 天后失效（会话本身只有 5 分钟）。
+type loginSchemeRequest struct {
+	JumpWxa        loginSchemeJumpWxa `json:"jump_wxa"`
+	IsExpire       bool               `json:"is_expire"`
+	ExpireType     int                `json:"expire_type"`
+	ExpireInterval int                `json:"expire_interval"`
+}
+
+type loginSchemeJumpWxa struct {
+	Path       string `json:"path"`
+	Query      string `json:"query"`
+	EnvVersion string `json:"env_version"`
+}
+
+// GenerateLoginScheme 生成移动端网页登录用的小程序 URL Scheme（weixin://dl/business/?t=…）：
+// 点击后直接打开小程序 pages/web-login/web-login?scene=<紧凑 UUID> 授权页。
+// 与登录小程序码共用会话 scene 与小程序环境配置，登录会话短命，scheme 由调用方按会话缓存。
+func GenerateLoginScheme(ctx context.Context, sessionID, env, appID string) (string, error) {
+	scene := strings.ReplaceAll(strings.ToLower(sessionID), "-", "")
+	if scene == "" {
+		return "", apperr.New("QR_SESSION_EXPIRED", "登录二维码已过期，请刷新后重新扫码").WithStatus(400)
+	}
+	accessToken, err := getWechatAccessToken(ctx, appID)
+	if err != nil {
+		return "", err
+	}
+	unavailable := apperr.New("WECHAT_MINI_PROGRAM_SCHEME_UNAVAILABLE", "小程序授权链接生成服务暂时不可用，请稍后重试").WithStatus(503)
+	payload, err := json.Marshal(loginSchemeRequest{
+		JumpWxa: loginSchemeJumpWxa{
+			Path:       "/pages/web-login/web-login",
+			Query:      "scene=" + scene,
+			EnvVersion: env,
+		},
+		IsExpire:       true,
+		ExpireType:     1,
+		ExpireInterval: 1,
+	})
+	if err != nil {
+		return "", err
+	}
+	params := url.Values{}
+	params.Set("access_token", accessToken)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, wechatAPIBase()+"/wxa/generatescheme?"+params.Encode(), bytes.NewReader(payload))
+	if err != nil {
+		return "", unavailable
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := codeClient.Do(req)
+	if err != nil {
+		return "", unavailable
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", unavailable
+	}
+	raw, err := decodeJSON(body)
+	if err != nil {
+		return "", apperr.New("WECHAT_MINI_PROGRAM_SCHEME_INVALID_RESPONSE", "小程序授权链接生成服务返回异常").WithStatus(502)
+	}
+	obj, err := asObject(raw)
+	if err != nil {
+		return "", apperr.New("WECHAT_MINI_PROGRAM_SCHEME_INVALID_RESPONSE", "小程序授权链接生成服务返回异常").WithStatus(502)
+	}
+	if pyTruthy(obj["errcode"]) {
+		return "", apperr.New("WECHAT_MINI_PROGRAM_SCHEME_FAILED", "小程序授权链接生成失败").
+			WithStatus(502).
+			WithDetails(apperr.D{"wechat_errcode": obj["errcode"]})
+	}
+	openlink, _ := obj["openlink"].(string)
+	if openlink == "" {
+		return "", apperr.New("WECHAT_MINI_PROGRAM_SCHEME_INVALID_RESPONSE", "小程序授权链接生成服务返回异常").WithStatus(502)
+	}
+	return openlink, nil
+}
+
 // generateUnlimitedCode 是不限量小程序码的公共实现（登录码与物资码共用）。
 func generateUnlimitedCode(ctx context.Context, scene, page, env, appID string) ([]byte, error) {
 	accessToken, err := getWechatAccessToken(ctx, appID)

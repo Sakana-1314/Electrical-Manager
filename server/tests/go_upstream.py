@@ -117,17 +117,21 @@ async def deliver_pending_once(client: AsyncClient) -> bool:
 
 ExchangeFake = Callable[..., Awaitable[tuple[str, str]]]
 CodeFake = Callable[[dict[str, Any]], bytes | Awaitable[bytes]]
+SchemeFake = Callable[[dict[str, Any]], str | Awaitable[str]]
 StartWechat = Callable[..., Awaitable[UpstreamStub]]
 
 
 def wechat_handler(
-    exchange: ExchangeFake | None = None, material_code: CodeFake | None = None
+    exchange: ExchangeFake | None = None,
+    material_code: CodeFake | None = None,
+    login_scheme: SchemeFake | None = None,
 ) -> Handler:
     """把用例里伪造的 `exchange_wechat_code` / 小程序码生成函数包装成微信接口桩。
 
     - `GET /sns/jscode2session`：调用 `exchange(js_code, appid)`，返回 `{"openid": ...}`；
     - `GET /cgi-bin/token`：返回固定的 access_token；
-    - `POST /wxa/getwxacodeunlimit`：调用 `material_code(请求体)`，以 image/png 返回其字节。
+    - `POST /wxa/getwxacodeunlimit`：调用 `material_code(请求体)`，以 image/png 返回其字节；
+    - `POST /wxa/generatescheme`：调用 `login_scheme(请求体)`，返回 `openlink`。
     """
 
     async def handler(request: httpx.Request) -> httpx.Response:
@@ -145,6 +149,11 @@ def wechat_handler(
             if inspect.isawaitable(result):
                 result = await result
             return httpx.Response(200, content=result, headers={"content-type": "image/png"})
+        if path == "/wxa/generatescheme" and login_scheme is not None:
+            result = login_scheme(json.loads(request.content))
+            if inspect.isawaitable(result):
+                result = await result
+            return httpx.Response(200, json={"errcode": 0, "errmsg": "ok", "openlink": result})
         return httpx.Response(200, json={"errcode": 40001, "errmsg": f"unexpected {path}"})
 
     return handler
@@ -152,14 +161,17 @@ def wechat_handler(
 
 @pytest_asyncio.fixture
 async def go_wechat(client: AsyncClient) -> AsyncIterator[StartWechat]:
-    """返回 `start(exchange=..., material_code=...)`：启动微信接口桩，并通过
+    """返回 `start(exchange=..., material_code=..., login_scheme=...)`：启动微信接口桩，并通过
     `/api/v1/__test__/mini-program/upstream` 让服务改投；用例结束时恢复并关闭桩服务。"""
     started: list[UpstreamStub] = []
 
     async def start(
-        *, exchange: ExchangeFake | None = None, material_code: CodeFake | None = None
+        *,
+        exchange: ExchangeFake | None = None,
+        material_code: CodeFake | None = None,
+        login_scheme: SchemeFake | None = None,
     ) -> UpstreamStub:
-        stub = UpstreamStub(wechat_handler(exchange, material_code))
+        stub = UpstreamStub(wechat_handler(exchange, material_code, login_scheme))
         stub.start()
         response = await client.post(
             "/api/v1/__test__/mini-program/upstream", json={"base_url": stub.base_url}
