@@ -118,7 +118,6 @@ watch(
             @{{ user?.username || '—' }}
             <template v-if="user?.organization_name"> · {{ user.organization_name }}</template>
           </span>
-          <span class="account-hint">个人资料由管理员维护，这里只能修改密码。</span>
         </div>
       </n-form-item>
       <n-form-item label="MCP 地址">
@@ -138,10 +137,8 @@ watch(
           </n-button>
         </n-input-group>
       </n-form-item>
-      <p class="dialog-hint token-hint">MCP 地址已包含令牌，请勿公开分享；令牌仅供本人使用。</p>
       <n-divider />
       <div class="dialog-section-title">修改密码</div>
-      <p class="dialog-hint">当前登录状态下可直接修改密码，无需输入旧密码。</p>
       <n-form-item label="新密码">
         <PasswordInput
           v-model:value="form.new_password"
@@ -185,14 +182,5 @@ watch(
   font-size: var(--dialog-caption-size);
   line-height: var(--dialog-caption-line-height);
   word-break: break-all;
-}
-.account-hint {
-  margin-top: 2px;
-  color: var(--color-text-muted);
-  font-size: var(--dialog-caption-size);
-  line-height: var(--dialog-caption-line-height);
-}
-.token-hint {
-  margin: -4px 0 0;
 }
 </style>

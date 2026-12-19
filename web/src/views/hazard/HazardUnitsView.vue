@@ -254,9 +254,6 @@ function confirmDelete(): void {
         </n-form-item>
         <n-form-item label="启用">
           <n-switch v-model:value="form.enabled" />
-          <span class="dialog-hint switch-hint">
-            {{ form.enabled ? '启用：登记隐患时可选择该单位' : '停用：登记隐患时不可选' }}
-          </span>
         </n-form-item>
       </n-form>
       <template #footer>
@@ -277,9 +274,3 @@ function confirmDelete(): void {
     </FormSurface>
   </div>
 </template>
-
-<style scoped>
-.switch-hint {
-  margin-left: var(--dialog-footer-gap);
-}
-</style>

@@ -266,16 +266,6 @@ const columns = preventTableColumnCompression<ShareListRead>([
       @esc="requestClose"
     >
       <template v-if="editingShare">
-        <n-alert type="info" :bordered="false">
-          该「{{ shareTypeLabels[editingShare.share_type] }}」分享链接当前
-          <b>{{
-            editingShare.columns == null
-              ? '使用默认展示列（不含「状态」）'
-              : `展示 ${editingShare.columns.length} 列`
-          }}</b
-          >。取消勾选的列在公开页不再展示，且其数据不会随分享响应下发。
-        </n-alert>
-
         <h3 class="dialog-section-title">展示列</h3>
         <div class="column-card-grid">
           <button
@@ -294,7 +284,6 @@ const columns = preventTableColumnCompression<ShareListRead>([
             <span class="column-card-label">{{ option.label }}</span>
           </button>
         </div>
-        <p class="column-card-hint">至少保留 1 列</p>
 
         <h3 class="dialog-section-title edit-section-title--expiry">到期时间</h3>
         <p class="expiry-current">当前到期：{{ currentExpiryLabel }}</p>
@@ -405,13 +394,6 @@ const columns = preventTableColumnCompression<ShareListRead>([
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.column-card-hint {
-  margin: var(--dialog-section-title-gap) 0 0;
-  color: var(--color-text-muted);
-  font-size: var(--dialog-caption-size);
-  line-height: var(--dialog-caption-line-height);
 }
 
 .edit-section-title--expiry {

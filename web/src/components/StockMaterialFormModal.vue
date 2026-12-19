@@ -375,7 +375,6 @@ watch(
         <div class="switch-field">
           <n-switch v-model:value="policy.enabled" :disabled="!canWrite" />
           <span>{{ policy.enabled ? '已启用' : '已停用' }}</span>
-          <span class="muted">库存低于安全库存时进入低库存清单</span>
         </div>
       </n-form-item>
       <n-form-item label="备注" class="wide-form-item">
@@ -391,7 +390,6 @@ watch(
           />
           <div class="mini-program-code-details">
             <strong>微信扫码直达出库</strong>
-            <span class="muted">扫一扫，领料出库快人一步</span>
             <code>{{ material.uuid.toUpperCase() }}</code>
             <n-button
               tag="a"

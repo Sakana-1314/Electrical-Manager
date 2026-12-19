@@ -4,7 +4,6 @@
   <view class="section-card">
     <view class="section-heading">
       <view class="section-title">{{i18n.watermarkSettingsFieldsTitle}}</view>
-      <view class="section-description">{{i18n.watermarkSettingsFieldsHint}}</view>
     </view>
     <view class="section-divider"></view>
     <view class="switch-row {{index === fieldRows.length - 1 ? 'switch-row-last' : ''}}" wx:for="{{fieldRows}}" wx:key="key">
@@ -25,7 +24,6 @@
   <view class="section-card">
     <view class="section-heading">
       <view class="section-title">{{i18n.watermarkWordListTitle}}</view>
-      <view class="section-description">{{i18n.watermarkSettingsPinHint}}</view>
     </view>
     <view class="section-divider"></view>
 

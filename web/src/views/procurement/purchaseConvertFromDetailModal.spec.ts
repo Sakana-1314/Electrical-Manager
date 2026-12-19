@@ -301,7 +301,6 @@ describe('申购计划详情弹窗 →「转入申购记录」（原详情页能
 
     await clickButton('转入申购记录')
     // 转入弹窗：原详情页的那张表单（申购单号 / 状态 / 申购日期 / 记录备注都在）
-    expect(bodyText()).toContain('计划信息将带入申购记录')
     expect(bodyText()).toContain('申购单号')
     expect(bodyText()).toContain('记录备注')
 
