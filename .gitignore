@@ -15,6 +15,7 @@ web/node_modules/
 # worktree 里 node_modules 常以软链复用主检出，尾斜杠匹配不到软链，这里单独兜一条
 web/node_modules
 web/dist/
+web/.wrangler/
 web/.env
 web/.env.local
 

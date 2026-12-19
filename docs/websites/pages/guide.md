@@ -149,6 +149,7 @@ Vary: Origin, Referer
 | 层 | 下发位置 | 响应头 |
 | --- | --- | --- |
 | 静态站（Docker / nginx） | `web/security-headers.conf`、`web/csp.conf`，由 `web/nginx.conf` 各 location include | 基础安全头 + SPA CSP |
+| 静态站（Cloudflare Workers） | `web/cloudflare/_headers`（部署时复制为 `dist/_headers`，由 Workers Static Assets 下发） | 基础安全头 + SPA CSP |
 | 静态站（EdgeOne Pages） | `web/edgeone.json` 的 `/*` 规则 | 基础安全头 + SPA CSP |
 | 后端接口 | `server/internal/middleware` 的安全头中间件 | 基础安全头 + 接口 CSP + `Cache-Control: no-store` |
 
@@ -161,7 +162,7 @@ Referrer-Policy: strict-origin-when-cross-origin
 Strict-Transport-Security: max-age=31536000; includeSubDomains
 ```
 
-静态站的 CSP（`web/csp.conf` 与 `web/edgeone.json` 的 `/*` 规则保持一致）：
+静态站的 CSP（`web/csp.conf`、`web/cloudflare/_headers` 与 `web/edgeone.json` 的 `/*` 规则保持一致）：
 
 ```text
 default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';
@@ -194,6 +195,25 @@ curl -I https://api.example.com/api/v1/system/version       # API：基础头 + 
 ```
 
 若站点前面还有一层反向代理或 CDN，注意 nginx 的 `add_header` 不会自动穿透到带自己 `add_header` 的 location，新增响应头时每个 location 都要 include；CDN 也不要把这些头覆盖或删除。
+
+### Cloudflare Workers
+
+| 项 | 值 |
+| --- | --- |
+| 部署配置 | `web/wrangler.jsonc`（Workers Static Assets，`assets.directory = ./dist`，`not_found_handling = single-page-application`；SPA 深链回退到 `index.html`） |
+| 访问域名 | 自定义域名 `electrical.yangrucheng.top`（`routes` 中 `custom_domain: true`，部署时自动绑定到 Worker `electrical-manager-web`） |
+| 后端地址 | 默认 `https://electrical.797966.xyz`，由 `web/scripts/deploy-worker.mjs` 注入 `VITE_API_BASE_URLS`；可用同名环境变量覆盖 |
+| 构建与发布 | `cd web && npm run build:worker` 只构建并准备 `dist/_headers`；`npm run deploy:worker` 构建后通过 `npx --yes wrangler@latest deploy` 发布（需要 Node.js 22+，CI 使用最新 LTS Node 26；另需 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`） |
+| CI 自动发布 | `.github/workflows/deploy-web-worker.yml`（Node 26）：PR 只构建校验；push 到 `main` 或手动触发时构建并部署（仓库 Secret `CLOUDFLARE_API_TOKEN`、仓库变量 `CLOUDFLARE_ACCOUNT_ID`） |
+| 安全响应头与缓存 | `web/cloudflare/_headers` 复制为 `dist/_headers` 后由 Workers 下发：`/*` → 基础安全头 + SPA CSP + `Cache-Control: no-cache`；`/yangrucheng-assets/*` → `public, max-age=31536000, immutable`；`/*.png`、`/*.jpg` → `public, max-age=1209600`（14 天） |
+
+`_headers` 的规则按路径 UTF-8 字节序匹配，`/*` 会先于 `/yangrucheng-assets/*` 与 `/*.png` 生效，因此长缓存规则里用 `! Cache-Control` 先移除全局的 `no-cache`，再写入自己的 `Cache-Control`。部署后应检查响应头与深链回退：
+
+```bash
+curl -I https://electrical.yangrucheng.top/dashboard                 # 200 + no-cache + CSP + 基础头
+curl -I https://electrical.yangrucheng.top/yangrucheng-assets/x.js   # immutable 长缓存 + 安全头（无 no-cache）
+curl -I https://electrical.yangrucheng.top/logo.png                  # 14 天缓存 + 安全头
+```
 
 ### EdgeOne Pages
 

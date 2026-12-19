@@ -1,0 +1,26 @@
+# Cloudflare Workers 静态资源响应头（部署时由 scripts/deploy-worker.mjs 复制为 dist/_headers）。
+# 与 web/nginx.conf、web/edgeone.json 保持一致：基础安全头 + SPA CSP、入口协商缓存、
+# 带内容 hash 的构建资源长缓存、public/ 下的图片 14 天缓存。
+#
+# 规则按路径的 UTF-8 字节序匹配：/* 先于更具体的规则执行，因此长缓存规则里先用
+# `! Cache-Control` 移除全局的 no-cache，再写入自己的 Cache-Control。
+
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+  Cache-Control: no-cache
+
+/yangrucheng-assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.png
+  ! Cache-Control
+  Cache-Control: public, max-age=1209600
+
+/*.jpg
+  ! Cache-Control
+  Cache-Control: public, max-age=1209600
