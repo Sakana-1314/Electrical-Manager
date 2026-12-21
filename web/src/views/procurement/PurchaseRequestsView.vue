@@ -978,10 +978,6 @@ onMounted(() => {
       <div class="filter-panel">
         <div class="filter-grid" :class="{ 'is-collapsed': !filterExpanded }">
           <label class="filter-field">
-            <span>项目</span>
-            <n-select v-model:value="filters.project_id" :options="projectOptions" />
-          </label>
-          <label class="filter-field">
             <span>物资名称</span>
             <n-input
               v-model:value="filters.name"
@@ -1075,6 +1071,10 @@ onMounted(() => {
               clearable
               @keyup.enter="query"
             />
+          </label>
+          <label class="filter-field">
+            <span>项目</span>
+            <n-select v-model:value="filters.project_id" :options="projectOptions" />
           </label>
         </div>
         <div class="filter-extras-actions">
