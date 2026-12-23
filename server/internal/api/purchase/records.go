@@ -122,7 +122,7 @@ func exportPurchaseRecordResults(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	job, err := exportjob.EnqueueExport(c.DB, "PURCHASE_RECORD_RESULTS", data, recordExportProcessor(data), userIDPtr(c))
+	job, err := exportjob.EnqueueExport(c.DB, "PURCHASE_RECORD_RESULTS", data, recordExportProcessor(data, c.ProjectID), userIDPtr(c))
 	if err != nil {
 		return err
 	}
@@ -138,9 +138,10 @@ func searchRecordsForExport(s *db.Session, q purchaserequest.RecordSearch) ([]*p
 }
 
 // recordExportProcessor 申购记录导出处理器：查库 + 拼行 + 渲染图片 Excel。
-func recordExportProcessor(data schema.PurchaseRecordResultExportRequest) exportjob.Processor {
+// projectID 为请求时筛选的项目（0 表示全部项目）。
+func recordExportProcessor(data schema.PurchaseRecordResultExportRequest, projectID int64) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
-		lines, total, err := searchRecordsForExport(s, purchaserequest.RecordSearch{
+		lines, total, err := searchRecordsForExport(exportSession(s, projectID), purchaserequest.RecordSearch{
 			Status: data.Status, EmptyStatus: data.EmptyStatus, PurchaseOrderNo: data.PurchaseOrderNo,
 			TraceNo: data.TraceNo, Category: data.Category, Name: data.Name, ModelSpec: data.ModelSpec, Usage: data.Usage,
 			ActualDemandPerson: data.ActualDemandPerson, PurchaseResponsible: data.PurchaseResponsible,

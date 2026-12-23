@@ -9296,14 +9296,6 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
@@ -9390,14 +9382,6 @@ paths:
       - HTTPBearer: []
       - APIKeyHeader: []
       parameters:
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true

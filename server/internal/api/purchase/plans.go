@@ -204,11 +204,20 @@ func exportMaterialResults(c *web.Ctx) error {
 			exportStatus = []string{domain.PlanStatusNormal}
 		}
 	}
-	job, err := exportjob.EnqueueExport(c.DB, "PURCHASE_PLAN_RESULTS", data, materialExportProcessor(data, exportStatus), userIDPtr(c))
+	job, err := exportjob.EnqueueExport(c.DB, "PURCHASE_PLAN_RESULTS", data, materialExportProcessor(data, exportStatus, c.ProjectID), userIDPtr(c))
 	if err != nil {
 		return err
 	}
 	return c.JSON(202, job)
+}
+
+// exportSession 按导出请求捕获的项目上下文返回查询会话：0 表示全部项目（系统上下文）。
+// 导出任务在后台用系统会话执行，必须显式恢复请求时的项目筛选。
+func exportSession(s *db.Session, projectID int64) *db.Session {
+	if projectID > 0 {
+		return s.WithProject(projectID)
+	}
+	return s
 }
 
 func exportLimitExceeded(total int64) error {
@@ -217,9 +226,10 @@ func exportLimitExceeded(total int64) error {
 }
 
 // materialExportProcessor 申购计划导出处理器：查库 + 拼行 + 渲染图片 Excel。
-func materialExportProcessor(data schema.PurchasePlanResultExportRequest, exportStatus []string) exportjob.Processor {
+// projectID 为请求时筛选的项目（0 表示全部项目）。
+func materialExportProcessor(data schema.PurchasePlanResultExportRequest, exportStatus []string, projectID int64) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
-		items, total, err := material.SearchPurchases(s, material.PurchaseSearch{
+		items, total, err := material.SearchPurchases(exportSession(s, projectID), material.PurchaseSearch{
 			Name: data.Name, ModelSpec: data.ModelSpec, ActualDemandPerson: data.ActualDemandPerson,
 			EmptyActualDemandPerson: data.EmptyActualDemandPerson, SubitemNo: data.SubitemNo,
 			EmptySubitemNo: data.EmptySubitemNo, Category: data.Category, Status: exportStatus,
@@ -297,7 +307,7 @@ func exportPurchaseApplication(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: normalStatusFor(c)})
+	materials, err := material.PurchasesForExport(c.DB.System(), material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: normalStatusFor(c)})
 	if err != nil {
 		return err
 	}
@@ -310,7 +320,7 @@ func exportPurchaseApplication(c *web.Ctx) error {
 			codes = append(codes, *it.MaterialCode)
 		}
 	}
-	recorded, err := purchaserequest.RecordedMaterialCodes(c.DB, codes)
+	recorded, err := purchaserequest.RecordedMaterialCodes(c.DB.System(), codes)
 	if err != nil {
 		return err
 	}
@@ -343,7 +353,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 		return err
 	}
 	exportStatus := normalStatusFor(c)
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
+	materials, err := material.PurchasesForExport(c.DB.System(), material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
 	if err != nil {
 		return err
 	}

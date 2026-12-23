@@ -24163,9 +24163,7 @@ export interface operations {
     };
     export_purchase_application_api_v1_procurement_plans_export_purchase_application_post: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header: {
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
@@ -24277,9 +24275,7 @@ export interface operations {
     };
     export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post: {
         parameters: {
-            query?: {
-                project_id?: number | null;
-            };
+            query?: never;
             header: {
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
