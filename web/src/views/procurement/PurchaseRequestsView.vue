@@ -206,7 +206,7 @@ const showShare = ref(false)
 // 异步导出（含图片渲染耗时较长）：提交 202 秒回 → 轮询 → 下载
 const { running: resultExporting, run: runResultExport } =
   useExportJob<PurchaseRecordResultExportRequest>({
-    start: procurementApi.exportRecordResults,
+    start: (payload) => procurementApi.exportRecordResults(payload, filters.project_id),
     poll: procurementApi.excelExportJob,
   })
 // 单条详情弹窗（点击行打开，与申购计划一致）；详情 id 写成 URL 的 ?detail=

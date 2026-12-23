@@ -2387,6 +2387,106 @@ async def test_purchase_result_exports_follow_filters_and_visible_columns(
 
 
 @pytest.mark.asyncio
+async def test_purchase_result_exports_respect_project_filter(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    second_headers = {**headers, "X-Test-Project-Id": str(SECOND_PROJECT_ID)}
+    first = await create_purchase_plan(client, headers, "跨项目导出电机", code="DQ-PROJ-1")
+    second = await create_purchase_plan(
+        client, second_headers, "跨项目导出电机", code="DQ-PROJ-2"
+    )
+
+    plan_export = await client.post(
+        "/api/v1/procurement/plans/export-results",
+        headers=headers,
+        params={"project_id": SECOND_PROJECT_ID},
+        json={"columns": ["name", "material_code"], "name": "跨项目导出电机"},
+    )
+    assert plan_export.status_code == 202, plan_export.text
+    plan_job = await await_export_job(client, headers, plan_export.json()["id"])
+    assert plan_job["status"] == "SUCCEEDED"
+    plan_file = await client.get(
+        f"/api/v1/procurement/export-jobs/files/{plan_job['file_uuid']}"
+    )
+    plan_sheet = load_workbook(BytesIO(plan_file.content)).active
+    assert plan_sheet.max_row == 2
+    assert plan_sheet["B2"].value == "DQ-PROJ-2"
+
+    all_export = await client.post(
+        "/api/v1/procurement/plans/export-results",
+        headers=headers,
+        params={"project_id": "all"},
+        json={"columns": ["material_code"], "name": "跨项目导出电机"},
+    )
+    assert all_export.status_code == 202, all_export.text
+    all_job = await await_export_job(client, headers, all_export.json()["id"])
+    assert all_job["status"] == "SUCCEEDED"
+    all_file = await client.get(f"/api/v1/procurement/export-jobs/files/{all_job['file_uuid']}")
+    all_sheet = load_workbook(BytesIO(all_file.content)).active
+    assert all_sheet.max_row == 3
+    assert {all_sheet["A2"].value, all_sheet["A3"].value} == {"DQ-PROJ-1", "DQ-PROJ-2"}
+
+    await move_to_record(
+        client, headers, int(first["id"]), trace_no="ZS-PROJ-1", purchase_order_no="SG-PROJ-1"
+    )
+    await move_to_record(
+        client,
+        second_headers,
+        int(second["id"]),
+        trace_no="ZS-PROJ-2",
+        purchase_order_no="SG-PROJ-2",
+    )
+    record_export = await client.post(
+        "/api/v1/procurement/records/export-results",
+        headers=headers,
+        params={"project_id": SECOND_PROJECT_ID},
+        json={"columns": ["material_name", "material_code"], "name": "跨项目导出电机"},
+    )
+    assert record_export.status_code == 202, record_export.text
+    record_job = await await_export_job(client, headers, record_export.json()["id"])
+    assert record_job["status"] == "SUCCEEDED"
+    record_file = await client.get(
+        f"/api/v1/procurement/export-jobs/files/{record_job['file_uuid']}"
+    )
+    record_sheet = load_workbook(BytesIO(record_file.content)).active
+    assert record_sheet.max_row == 2
+    assert record_sheet["B2"].value == "DQ-PROJ-2"
+
+
+@pytest.mark.asyncio
+async def test_purchase_by_id_exports_include_selected_plans_across_projects(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    second_headers = {**headers, "X-Test-Project-Id": str(SECOND_PROJECT_ID)}
+    first = await create_purchase_plan(client, headers, "跨项目申请表甲", code="DQ-X-APP-1")
+    second = await create_purchase_plan(
+        client, second_headers, "跨项目申请表乙", code="DQ-X-APP-2"
+    )
+
+    application = await client.post(
+        "/api/v1/procurement/plans/export-purchase-application",
+        headers=headers,
+        json={"material_ids": [first["id"], second["id"]]},
+    )
+    assert application.status_code == 200, application.text
+    application_sheet = load_workbook(BytesIO(application.content)).active
+    assert application_sheet.max_row == 3
+    assert {
+        application_sheet["A2"].value,
+        application_sheet["A3"].value,
+    } == {"DQ-X-APP-1", "DQ-X-APP-2"}
+
+    job, approval_sheet = await run_purchase_approval_export(
+        client, headers, [int(first["id"]), int(second["id"])]
+    )
+    assert job["result"]["rows"] == 2
+    assert {approval_sheet["B2"].value, approval_sheet["B3"].value} == {
+        "DQ-X-APP-1",
+        "DQ-X-APP-2",
+    }
+
+
+@pytest.mark.asyncio
 async def test_purchase_record_export_includes_subitem_no(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     plan = await create_purchase_plan(
