@@ -141,7 +141,9 @@ function rowProps(row: PurchaseMaterial) {
 async function exportExcel() {
   exporting.value = true
   try {
-    const content = await procurementApi.exportUncodedMaterials()
+    // 列表固定查询全部项目（project_id: 'all'），导出也显式传 all，
+    // 否则请求拦截器会按 localStorage 里的当前项目注入 project_id，导出可能与列表不一致甚至为空。
+    const content = await procurementApi.exportUncodedMaterials({ project_id: 'all' })
     const date = toShanghaiDate(Date.now()).replace(/-/g, '')
     downloadBlob(content, `物料编码申请表_${date}.xlsx`)
     message.success('物料编码申请表已导出')

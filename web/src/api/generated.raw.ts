@@ -24058,7 +24058,6 @@ export interface operations {
         parameters: {
             query?: {
                 keyword?: string | null;
-                project_id?: number | null;
             };
             header?: never;
             path?: never;

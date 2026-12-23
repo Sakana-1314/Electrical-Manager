@@ -16,12 +16,17 @@ import { defineComponent, h } from 'vue'
 import type { PurchaseMaterial } from '@/api/generated'
 import { procurementApi } from '@/api/procurement'
 import { useAuthStore } from '@/stores/auth'
+import ExportButton from '@/components/ExportButton.vue'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
+import { downloadBlob } from '@/utils/download'
 import UncodedMaterialsView from './UncodedMaterialsView.vue'
+
+vi.mock('@/utils/download', () => ({ downloadBlob: vi.fn() }))
 
 vi.mock('@/api/procurement', () => ({
   procurementApi: {
     uncodedMaterials: vi.fn(),
+    exportUncodedMaterials: vi.fn(),
     material: vi.fn(),
     materialCodeExists: vi.fn(),
     updateMaterial: vi.fn(),
@@ -121,7 +126,6 @@ async function mountView(): Promise<Router> {
         MaterialSelector: true,
         QuantityInput: true,
         ImageThumbnails: true,
-        ExportButton: true,
         ColumnVisibilityPicker: true,
         PurchaseRecordHistoryDialog: true,
       },
@@ -182,5 +186,19 @@ describe('未编码物资 → 申购计划详情', () => {
 
     expect(wrapper!.findComponent(PurchasePlanDetailModal).props('show')).toBe(false)
     expect(router.currentRoute.value.name).toBe('uncoded-materials')
+  })
+})
+
+describe('未编码物资 → 导出物料编码申请表', () => {
+  it('导出显式按全部项目查询，与列表范围一致', async () => {
+    await mountView()
+    api.exportUncodedMaterials.mockResolvedValue(new Blob(['xlsx']))
+    const exportButton = wrapper!.findComponent(ExportButton)
+
+    exportButton.vm.$emit('select', 'application')
+    await flushPromises()
+
+    expect(api.exportUncodedMaterials).toHaveBeenCalledWith({ project_id: 'all' })
+    expect(downloadBlob).toHaveBeenCalledTimes(1)
   })
 })
