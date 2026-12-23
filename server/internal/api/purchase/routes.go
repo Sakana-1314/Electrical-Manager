@@ -10,17 +10,18 @@ import (
 
 // Register 注册申购模块全部路由（顺序与原 api/v1/__init__.py 一致）。
 func Register(r *web.Router) {
-	// 未编码物资导出是跨全部项目的全局导出，不按申购项目筛选（不接受 project_id 上下文）。
+	// 未编码物资 / 采购申请表 / 申购审批表导出是跨全部项目的全局导出，不按申购项目筛选
+	// （未编码物资按全局状态查询，后两者按勾选的物料 id 查询）。
 	u := r.Group("/procurement/plans", auth.SystemScope)
 	u.GET("/export-uncoded", exportUncodedMaterials, auth.PurchaseReader)
+	u.POST("/export-purchase-application", exportPurchaseApplication, auth.PurchaseReader)
+	u.POST("/export-purchase-approval", exportPurchaseApproval, auth.PurchaseReader)
 
 	m := r.Group("/procurement/plans", auth.OptionalProject)
 	m.GET("", listMaterials, auth.PurchaseReader)
 	m.GET("/filter-options", materialFilterOptions, auth.PurchaseReader)
 	m.POST("", createMaterial, auth.PurchaseWriter)
 	m.POST("/export-results", exportMaterialResults, auth.PurchaseReader)
-	m.POST("/export-purchase-application", exportPurchaseApplication, auth.PurchaseReader)
-	m.POST("/export-purchase-approval", exportPurchaseApproval, auth.PurchaseReader)
 	m.POST("/batch-move-to-record", batchMoveToRecord, auth.PurchaseWriter)
 	m.PATCH("/batch", batchUpdateMaterials, auth.PurchaseWriter)
 	m.GET("/{material_id}", materialDetail, auth.PurchaseReader)

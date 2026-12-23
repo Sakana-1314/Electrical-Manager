@@ -197,7 +197,7 @@ const {
 // 异步导出（含图片渲染耗时较长）：提交 202 秒回 → 轮询 → 下载
 const { running: resultExporting, run: runResultExport } =
   useExportJob<PurchasePlanResultExportRequest>({
-    start: procurementApi.exportMaterialResults,
+    start: (payload) => procurementApi.exportMaterialResults(payload, filters.project_id),
     poll: procurementApi.excelExportJob,
   })
 // 申购审批表同样嵌图、文件可能很大：一律走异步任务，避免请求超时被网关掐断

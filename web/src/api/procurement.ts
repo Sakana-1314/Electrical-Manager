@@ -226,19 +226,28 @@ export const procurementApi = {
       .post<Blob>(
         '/procurement/plans/export-purchase-application',
         { material_ids: materialIds },
-        { responseType: 'blob' },
+        // 按勾选 id 跨项目导出；显式传 all 跳过客户端默认项目注入（兼容旧后端按项目过滤）。
+        { params: { project_id: 'all' }, responseType: 'blob' },
       )
       .then((r) => r.data),
   /** 申购审批表导出（嵌入原图，文件可能很大）：202 秒回任务，前端轮询后下载。 */
   exportPurchaseApproval: (materialIds: number[]) =>
     apiClient
-      .post<ExcelExportJob>('/procurement/plans/export-purchase-approval', {
-        material_ids: materialIds,
-      })
+      .post<ExcelExportJob>(
+        '/procurement/plans/export-purchase-approval',
+        { material_ids: materialIds },
+        // 与采购申请表一致：按勾选 id 跨项目导出，不走客户端默认项目注入。
+        { params: { project_id: 'all' } },
+      )
       .then((r) => r.data),
-  exportMaterialResults: (payload: PurchasePlanResultExportRequest) =>
+  exportMaterialResults: (
+    payload: PurchasePlanResultExportRequest,
+    projectId?: ProcurementProjectFilter,
+  ) =>
     apiClient
-      .post<ExcelExportJob>('/procurement/plans/export-results', payload)
+      .post<ExcelExportJob>('/procurement/plans/export-results', payload, {
+        params: projectQuery(projectId),
+      })
       .then((r) => r.data),
   exportUncodedMaterials: (params?: UncodedMaterialListQuery) =>
     apiClient
@@ -270,9 +279,14 @@ export const procurementApi = {
         params: projectQuery(projectId),
       })
       .then((r) => r.data),
-  exportRecordResults: (payload: PurchaseRecordResultExportRequest) =>
+  exportRecordResults: (
+    payload: PurchaseRecordResultExportRequest,
+    projectId?: ProcurementProjectFilter,
+  ) =>
     apiClient
-      .post<ExcelExportJob>('/procurement/records/export-results', payload)
+      .post<ExcelExportJob>('/procurement/records/export-results', payload, {
+        params: projectQuery(projectId),
+      })
       .then((r) => r.data),
   /** 异步导出任务状态轮询 */
   excelExportJob: (jobId: number) =>
