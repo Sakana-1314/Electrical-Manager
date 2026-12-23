@@ -9225,14 +9225,6 @@ paths:
           - type: string
           - type: 'null'
           title: Keyword
-      - name: project_id
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - type: integer
-          - type: 'null'
-          title: Project Id
       responses:
         '200':
           description: Successful Response

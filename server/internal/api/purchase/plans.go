@@ -265,7 +265,8 @@ func exportUncodedMaterials(c *web.Ctx) error {
 	}
 	coded := false
 	normal := domain.PlanStatusNormal
-	materials, err := material.PurchasesForExport(c.DB, material.PurchaseExportFilter{Keyword: keyword, Coded: &coded, Status: &normal})
+	// 未编码物资导出是跨全部项目的全局导出，固定使用系统上下文，不按 project_id 筛选。
+	materials, err := material.PurchasesForExport(c.DB.System(), material.PurchaseExportFilter{Keyword: keyword, Coded: &coded, Status: &normal})
 	if err != nil {
 		return err
 	}
