@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         华友印尼数据平台同步脚本
 // @namespace    https://materials-manager.qcloud.19890605.xyz/
-// @version      4.5.0
+// @version      4.5.1
 // @description  从华友印尼数据平台“物料申购跟踪”同步采购人、申购人、状态、合同号、合同签订日期、采购单价、集港日期、集港港口和船名（按申购单号整单查询、整单批量回写，平台每 1 秒至多查询 1 次），并可从“物料编码”报表导出整表同步本系统物料编码库（自动排除名称以 (停) 结尾的停用编码）；支持把抓包的物资平台 JWT 写入平台站点登录态 cookie（fine_auth_token）。本系统登录态通过网页弹窗授权获取，无需手工粘贴令牌；物资平台可粘贴抓包 JWT 或自行登录。
 // @match        http://43.154.152.157:8080/*
 // @updateURL    https://raw.githubusercontent.com/Sakana-1314/Electrical-Manager/main/docs/references/scripts/huayou-sync.user.js
@@ -101,6 +101,8 @@
     // 网页弹窗授权拿到的会话（JWT）：只存脚本管理器私有存储，不写页面 localStorage。
     sessionToken: "",
     sessionUsername: "",
+    // 服务端判定登录态失效（如返回 401）时置位，重新授权成功后清除。
+    sessionExpired: false,
     // 抓包得到的物资平台 JWT：保存后写入平台站点 cookie fine_auth_token 作为网页登录态。
     platformJwt: "",
     minPurchaseOrderNo: "P05SG0300",
@@ -148,7 +150,7 @@
       .replace(/^bearer/i, "")
       .replace(/^fine_auth_token=/i, "");
   };
-  const decodePlatformJwtPayload = (token) => {
+  const decodeJwtPayload = (token) => {
     const parts = token.split(".");
     if (parts.length !== 3) return null;
     try {
@@ -165,7 +167,7 @@
   const platformJwtStatus = (raw) => {
     const token = normalizePlatformJwt(raw);
     if (!token) return null;
-    const payload = decodePlatformJwtPayload(token);
+    const payload = decodeJwtPayload(token);
     if (!payload) return null;
     const exp = Number(payload.exp) || 0;
     const now = Math.floor(Date.now() / 1000);
@@ -462,7 +464,16 @@
           if (response.status >= 200 && response.status < 300) resolve(response);
           else {
             const detail = text.slice(0, 300);
-            reject(new Error(`HTTP ${response.status}：${detail}`));
+            let payload = null;
+            try {
+              payload = JSON.parse(text);
+            } catch {}
+            const error = new Error(
+              clean(payload?.message) || `HTTP ${response.status}：${detail}`,
+            );
+            error.status = response.status;
+            error.code = clean(payload?.code);
+            reject(error);
           }
         },
         ontimeout: () => {
@@ -988,23 +999,69 @@
   // 页面加载时如果平台登录 cookie 缺失/过期，用已保存的抓包 JWT 自动补写。
   syncPlatformJwtOnLoad();
 
-  /** 已登录授权：拿到 JWT 才算就绪。 */
-  const hasSession = () => Boolean(clean(config.sessionToken));
+  /**
+   * 本系统登录态：JWT 未过期才算就绪。
+   * 到期或被服务端判定失效（401）后标记为 expired，允许重新点「网页授权登录」。
+   */
+  const sessionTokenStatus = () => {
+    const token = clean(config.sessionToken);
+    if (!token) return { state: "none", token: "", exp: 0 };
+    const payload = decodeJwtPayload(token);
+    const exp = Number(payload?.exp) || 0;
+    const expired =
+      Boolean(config.sessionExpired) ||
+      (exp > 0 && exp <= Math.floor(Date.now() / 1000));
+    return { state: expired ? "expired" : "valid", token, exp };
+  };
+  const hasSession = () => sessionTokenStatus().state === "valid";
+  const sessionExpiredError = () =>
+    Object.assign(new Error("登录态已到期，请重新点「网页授权登录」"), {
+      sessionExpired: true,
+    });
+  const isAuthError = (error) =>
+    Number(error?.status) === 401 ||
+    ["INVALID_TOKEN", "UNAUTHORIZED"].includes(clean(error?.code));
+  const isSessionExpiredError = (error) =>
+    Boolean(error?.sessionExpired) ||
+    isAuthError(error) ||
+    /\[(?:INVALID_TOKEN|UNAUTHORIZED)\]|登录凭证无效或已过期/.test(
+      String(error?.message || ""),
+    );
+  /** 把登录态置为到期并刷新界面（只在首次置位时提示一次）。 */
+  const markSessionExpired = () => {
+    if (config.sessionExpired) {
+      renderAuthState();
+      return false;
+    }
+    saveField("sessionExpired", true);
+    renderAuthState();
+    log("登录态已到期，请重新点「网页授权登录」", "warn");
+    if (!running) status("登录态已到期", "warn");
+    return true;
+  };
   const apiRequest = async (options) => {
     const method = String(options.method || "GET").toUpperCase();
-    const result = await json({
-      ...options,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${config.sessionToken}`,
-        ...(method === "GET" ? {} : { "Idempotency-Key": newIdempotencyKey() }),
-        ...(options.headers || {}),
-      },
-    });
-    if (result?.code && result?.message) {
-      throw new Error(result.message);
+    try {
+      const result = await json({
+        ...options,
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${config.sessionToken}`,
+          ...(method === "GET" ? {} : { "Idempotency-Key": newIdempotencyKey() }),
+          ...(options.headers || {}),
+        },
+      });
+      if (result?.code && result?.message) {
+        throw new Error(result.message);
+      }
+      return result;
+    } catch (error) {
+      if (isAuthError(error)) {
+        markSessionExpired();
+        throw sessionExpiredError();
+      }
+      throw error;
     }
-    return result;
   };
   // —— 网页弹窗授权（替代手工粘贴接口令牌）——
   // 先建服务端一次性会话，再打开本系统登录页（带 userscript=1 / origin / session）；
@@ -1061,6 +1118,7 @@
   };
   const rememberSession = (session) => {
     saveField("sessionToken", clean(session?.token));
+    saveField("sessionExpired", false);
     saveField(
       "sessionUsername",
       clean(session?.user?.display_name || session?.user?.username),
@@ -1068,15 +1126,26 @@
   };
   const renderAuthState = () => {
     if (!ui?.authButton) return;
-    const authorized = hasSession();
+    const state = sessionTokenStatus();
     const name = clean(config.sessionUsername);
-    ui.authButton.textContent = authorized
-      ? name
-        ? `已授权：${name}`
-        : "已授权"
-      : "网页授权登录";
-    ui.authButton.disabled = authorized;
-    ui.authButton.dataset.kind = authorized ? "success" : "idle";
+    if (state.state === "valid") {
+      ui.authButton.textContent = name ? `已授权：${name}` : "已授权";
+      ui.authButton.title = "";
+      ui.authButton.disabled = true;
+      ui.authButton.dataset.kind = "success";
+      return;
+    }
+    if (state.state === "expired") {
+      ui.authButton.textContent = "登录态已到期，点击重新授权";
+      ui.authButton.title = name ? `原授权用户：${name}` : "";
+      ui.authButton.disabled = false;
+      ui.authButton.dataset.kind = "expired";
+      return;
+    }
+    ui.authButton.textContent = "网页授权登录";
+    ui.authButton.title = "";
+    ui.authButton.disabled = false;
+    ui.authButton.dataset.kind = "idle";
   };
   let pendingAuth = null;
   /**
@@ -1255,7 +1324,7 @@
       }
       return payload;
     } catch (error) {
-      if (attempt < 2 && !error?.structural) {
+      if (attempt < 2 && !error?.structural && !error?.sessionExpired) {
         log(`申购单 ${orderNo}：回写请求失败（${error.message}），短暂等待后重试一次`, "warn");
         await sleep(1500);
         return applyOrder(orderNo, items, attempt + 1, idempotencyKey);
@@ -1339,7 +1408,12 @@
     ui.status.dataset.kind = kind;
   };
   const credentials = () => {
-    if (!hasSession()) {
+    const state = sessionTokenStatus().state;
+    if (state === "expired") {
+      markSessionExpired();
+      throw sessionExpiredError();
+    }
+    if (state !== "valid") {
       throw new Error("请先点「网页授权登录」完成本系统授权");
     }
   };
@@ -1524,6 +1598,13 @@
                 log("报表结构异常属系统性问题，已终止本次同步", "error");
                 break;
               }
+              if (isSessionExpiredError(error)) {
+                aborted = true;
+                markSessionExpired();
+                status("登录态已到期", "warn");
+                setSettingsOpen(true);
+                break;
+              }
               if (error?.auth) {
                 aborted = true;
                 status("同步中止", "error");
@@ -1592,8 +1673,14 @@
       }
     } catch (error) {
       stats.failed += 1;
-      status("同步失败", "error");
-      log(error.message, "error");
+      if (isSessionExpiredError(error)) {
+        markSessionExpired();
+        status("登录态已到期", "warn");
+        setSettingsOpen(true);
+      } else {
+        status("同步失败", "error");
+        log(error.message, "error");
+      }
     } finally {
       running = false;
       ui.run.disabled = false;
@@ -1706,8 +1793,14 @@
       status("物料编码同步完成", "success");
       log(`物料编码库同步完成：${notes}`, "success");
     } catch (error) {
-      status("同步失败", "error");
-      log(error.message || String(error), "error");
+      if (isSessionExpiredError(error)) {
+        markSessionExpired();
+        status("登录态已到期", "warn");
+        setSettingsOpen(true);
+      } else {
+        status("同步失败", "error");
+        log(error.message || String(error), "error");
+      }
     } finally {
       running = false;
       ui.run.disabled = false;
@@ -1805,7 +1898,7 @@
     const shadow = host.attachShadow({ mode: "open" });
     shadow.innerHTML = `
 <style>
-:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.toolbar .run,.toolbar .sync-codes{flex:1}.run{border:0;color:#fff;background:#3f63d8}.save,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.auth-row{display:flex;align-items:center;gap:10px}.web-auth{flex:1;height:34px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.web-auth:disabled{opacity:1;cursor:default;border-color:#10b981;color:#0f9d58;background:#ecfdf5}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
+:host{all:initial;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#12161d}*{box-sizing:border-box}.panel{width:380px;overflow:hidden;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 18px 45px #0f172a38}.head{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 14px;color:#fff;background:#3f63d8;cursor:move;user-select:none}.title{flex:1;font-size:14px;font-weight:700}.status{max-width:170px;overflow:hidden;padding:3px 8px;border-radius:6px;background:#ffffff2e;font-size:11px;text-overflow:ellipsis;white-space:nowrap}.status[data-kind=success]{background:#10b98155}.status[data-kind=warn]{background:#f59e0b66}.status[data-kind=error]{background:#ef444466}.mini{width:28px;height:28px;border:0;border-radius:6px;color:#fff;background:#ffffff22;cursor:pointer}.body{padding:12px}:host([data-minimized=true]) .body{display:none}:host([data-minimized=true]) .panel{width:260px}.toolbar{display:flex;align-items:center;gap:9px}.run,.sync-codes,.save,.clear-cooldown{height:34px;border-radius:6px;padding:0 14px;font-weight:650;cursor:pointer}.toolbar .run,.toolbar .sync-codes{flex:1}.run{border:0;color:#fff;background:#3f63d8}.save,.sync-codes{border:1px solid #e2e7ef;color:#2b3340;background:#fff}.sync-codes{color:#3f63d8}.clear-cooldown{border:1px solid #fecaca;color:#b91c1c;background:#fff}.settings{display:grid;grid-template-columns:1fr 1fr;gap:9px}label{display:grid;gap:4px;color:#6b7280;font-size:11px}input[type=text],input[type=number],select{width:100%;height:34px;border:1px solid #e2e7ef;border-radius:6px;padding:0 8px;background:#fff;color:#12161d}.full{grid-column:1/-1}.auth-row{display:flex;align-items:center;gap:10px}.web-auth{flex:1;height:34px;border:1px solid #3f63d8;border-radius:6px;padding:0 12px;color:#3f63d8;background:#fff;font-weight:650;cursor:pointer}.web-auth:hover{background:#eef2fd}.web-auth[data-kind=expired]{border-color:#f59e0b;color:#b45309;background:#fffbeb}.web-auth[data-kind=expired]:hover{background:#fef3c7}.web-auth:disabled{opacity:1;cursor:default;border-color:#10b981;color:#0f9d58;background:#ecfdf5}.logs{height:170px;margin-top:10px;overflow:auto;border-radius:4px;padding:8px;color:#e2e7ef;background:#20252b;font:11px/1.55 Consolas,"Microsoft YaHei",monospace}.logs div{margin-bottom:2px;overflow-wrap:anywhere}.logs .success{color:#6ee7b7}.logs .warn{color:#fcd34d}.logs .error{color:#fca5a5}button:disabled{opacity:.55;cursor:wait}.modal-mask{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:#0f172a66}.modal-mask[hidden]{display:none}.modal{display:flex;flex-direction:column;width:min(520px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;border:1px solid #e2e7ef;border-radius:10px;background:#fff;box-shadow:0 24px 60px #0f172a55}.modal-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef1f6;font-size:14px;font-weight:700}.modal-close{width:28px;height:28px;border:0;border-radius:4px;color:#5b6472;background:#f7f9fc;font-size:18px;line-height:1;cursor:pointer}.modal-body{padding:12px 14px}.modal-foot{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
 </style>
 <section class="panel"><header class="head"><div class="title">华友印尼数据平台同步</div><div class="status">待机</div><button class="mini settings-open" title="连接与同步设置" aria-label="连接与同步设置">⚙</button><button class="mini" title="最小化">—</button></header><div class="body"><div class="toolbar"><button class="run">同步物资申购</button><button class="sync-codes" title="从平台“物料编码”报表导出并整表更新物料编码库">同步物料编码</button></div><div class="logs"></div></div></section><div class="modal-mask" hidden><section class="modal" role="dialog" aria-modal="true" aria-label="连接与同步设置"><header class="modal-head"><span>连接与同步设置</span><button class="modal-close" title="关闭">×</button></header><div class="modal-body"><div class="settings"><label class="full auth-row"><span>登录态</span><button class="web-auth" type="button">网页授权登录</button></label><label class="full">平台 JWT<input class="platform-jwt" type="text" autocomplete="off" placeholder="粘贴抓包的 JWT（写入 fine_auth_token 登录 cookie）"></label><label class="full">申购单号起始<input class="min-po-no" type="text" placeholder="如 P05SG0300"></label></div></div><div class="modal-foot"><button class="clear-cooldown">清除冷却</button><button class="save">保存设置</button></div></section></div>`;
     document.documentElement.append(host);
@@ -1827,6 +1920,7 @@
     fillForm();
     bindAutosave();
     renderAuthState();
+    if (sessionTokenStatus().state === "expired") markSessionExpired();
     minimize(Boolean(config.minimized));
     drag(shadow.querySelector(".head"));
     ui.minimize.addEventListener("click", () => minimize());
@@ -1904,4 +1998,16 @@
   });
 
   createPanel();
+  // 悬浮窗常驻时定时检查本系统登录态到期，及时把按钮与状态切换为「已到期」。
+  let lastSessionState = sessionTokenStatus().state;
+  setInterval(() => {
+    const current = sessionTokenStatus().state;
+    if (current === lastSessionState) return;
+    lastSessionState = current;
+    renderAuthState();
+    if (current === "expired") {
+      markSessionExpired();
+      if (!running) status("登录态已到期", "warn");
+    }
+  }, 10000);
 })();
