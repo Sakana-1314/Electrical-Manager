@@ -72,6 +72,13 @@ const projectOptions = computed(() =>
     value: item.id,
   })),
 )
+/** 详情里展示计划所属项目（不可修改）：名称取自全部项目列表，缺失时退回项目 id。 */
+const editingProjectName = computed(() => {
+  const id = editing.value?.project_id
+  if (!id) return '\\'
+  const name = projectStore.projects.find((item) => item.id === id)?.name?.trim()
+  return name || `项目 ${id}`
+})
 const categoryOptions = computed(() => {
   const values = new Set([
     ...purchaseCategoryOptions.map((option) => option.value),
@@ -620,12 +627,14 @@ function openHistoryRecord(record: PurchaseRecord) {
           :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'info' }"
         >
           <div class="form-grid">
-            <n-form-item v-if="!editing" label="项目" required>
+            <n-form-item label="项目" :required="!editing">
               <n-select
+                v-if="!editing"
                 v-model:value="createProjectId"
                 :options="projectOptions"
                 placeholder="选择项目"
               />
+              <n-input v-else :value="editingProjectName" readonly />
             </n-form-item>
             <n-form-item label="需求日期" required>
               <n-date-picker v-model:value="createPlanDate" type="date" class="full-width" />

@@ -1,0 +1,267 @@
+/**
+ * 申购计划导出菜单与跨项目提醒的回归守卫：
+ * - 导出菜单顺序固定为 查询结果 / 链接分享 / 申购评审表 / WMS 申购表；
+ * - 勾选跨项目的计划导出 WMS 申购表时先弹窗确认，取消不请求，继续才调用导出；
+ * - 项目列展示在列表与详情弹窗「更多信息」里。
+ */
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import * as naiveUi from 'naive-ui'
+import { NDialogProvider, NMessageProvider } from 'naive-ui'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { defineComponent, h } from 'vue'
+import { procurementApi } from '@/api/procurement'
+import ExportButton from '@/components/ExportButton.vue'
+import { useAuthStore } from '@/stores/auth'
+import { useProjectStore } from '@/stores/project'
+import PurchaseMaterialsView from './PurchaseMaterialsView.vue'
+
+vi.mock('@/api/procurement', () => ({
+  procurementApi: {
+    materials: vi.fn(),
+    material: vi.fn(),
+    materialFilterOptions: vi.fn(),
+    materialCodeExists: vi.fn(),
+    createMaterial: vi.fn(),
+    updateMaterial: vi.fn(),
+    deleteMaterial: vi.fn(),
+    batchUpdateMaterials: vi.fn(),
+    movePlanToRecord: vi.fn(),
+    batchMovePlansToRecord: vi.fn(),
+    exportPurchaseApplication: vi.fn(),
+    exportPurchaseApproval: vi.fn(),
+    exportMaterialResults: vi.fn(),
+  },
+}))
+
+const api = vi.mocked(procurementApi)
+
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+
+globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver
+
+const naiveComponents = Object.fromEntries(
+  Object.entries(naiveUi).filter(([name, value]) => /^N[A-Z]/.test(name) && value !== null),
+) as Record<string, never>
+
+const plan = (overrides: Record<string, unknown> = {}) => ({
+  id: 1,
+  project_id: 1,
+  plan_date: '2026-09-25',
+  material_code: 'E011-00237',
+  category: '备品备件',
+  urgency: '一般',
+  demand_department: '检修维护部电气自动化车间',
+  name: '交流接触器',
+  model_spec: 'CJX2-2510 AC220V',
+  unit_name: '个',
+  actual_demand_person: '李建军',
+  purchase_responsible: '吴德海',
+  planned_qty: '12',
+  usage: '启停控制回路',
+  subitem_no: '01-01',
+  remark: '',
+  status: '正常',
+  images: [],
+  created_at: '2026-09-25T01:00:00Z',
+  updated_at: '2026-09-25T02:00:00Z',
+  version: 3,
+  ...overrides,
+})
+
+const PLAN_FILTER_OPTIONS = {
+  actual_demand_persons: [],
+  purchase_responsibles: [],
+  subitem_nos: [],
+  categories: [],
+  demand_departments: [],
+  usages: [],
+  statuses: [],
+  salespersons: [],
+  projects: [],
+}
+
+let wrapper: VueWrapper | null = null
+
+function hostFor() {
+  return defineComponent({
+    render: () =>
+      h(NDialogProvider, null, {
+        default: () => h(NMessageProvider, null, { default: () => h(PurchaseMaterialsView) }),
+      }),
+  })
+}
+
+async function mountList(plans: Array<Record<string, unknown>>, path = '/procurement/materials') {
+  useAuthStore().user = {
+    id: 7,
+    username: 'tester',
+    permissions: ['purchase:read', 'purchase:write'],
+  } as never
+  const projectStore = useProjectStore()
+  projectStore.projects = [
+    { id: 1, name: '一期项目', enabled: true, is_default: true },
+    { id: 2, name: '二期项目', enabled: true, is_default: false },
+  ] as never
+  api.materials.mockResolvedValue({
+    items: plans,
+    page: 1,
+    page_size: 20,
+    total: plans.length,
+  } as never)
+  api.material.mockImplementation(
+    async (id: number) => plans.find((item) => Number(item.id) === id) as never,
+  )
+  api.materialFilterOptions.mockResolvedValue(PLAN_FILTER_OPTIONS as never)
+  api.materialCodeExists.mockResolvedValue({ exists: true } as never)
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/procurement/materials', name: 'purchase-materials', component: { template: '' } },
+      { path: '/procurement/records', name: 'purchase-records', component: { template: '' } },
+    ],
+  })
+  await router.push(path)
+  await router.isReady()
+  wrapper = mount(hostFor(), {
+    attachTo: document.body,
+    global: {
+      plugins: [router],
+      components: naiveComponents,
+      stubs: {
+        ImageUploader: true,
+        MaterialCodeSelector: true,
+        MaterialSelector: true,
+        QuantityInput: true,
+        ImageThumbnails: true,
+        FilterExpandButton: true,
+        ColumnVisibilityPicker: true,
+        ExportLoadingOverlay: true,
+        ShareLinkDialog: true,
+        PurchaseRecordHistoryDialog: true,
+        SortableHeader: true,
+      },
+    },
+  })
+  await flushPromises()
+  await flushPromises()
+}
+
+async function clickCheckbox(index: number) {
+  const boxes = wrapper!.findAll('.n-checkbox')
+  await boxes[index]!.trigger('click')
+  await flushPromises()
+}
+
+async function selectBothPlans() {
+  await clickCheckbox(1)
+  await clickCheckbox(2)
+}
+
+async function clickDialogButton(label: string) {
+  const button = Array.from(document.body.querySelectorAll('.n-dialog button')).find((item) =>
+    item.textContent?.includes(label),
+  )
+  if (!button) throw new Error(`未找到弹窗按钮「${label}」`)
+  ;(button as HTMLButtonElement).click()
+  await flushPromises()
+}
+
+function emitExport(key: string) {
+  wrapper!.findComponent(ExportButton).vm.$emit('select', key)
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  vi.clearAllMocks()
+  URL.createObjectURL = vi.fn(() => 'blob:test')
+  URL.revokeObjectURL = vi.fn()
+})
+
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  document.body.innerHTML = ''
+  localStorage.clear()
+})
+
+describe('申购计划导出菜单', () => {
+  it('导出菜单按 查询结果 / 链接分享 / 申购评审表 / WMS 申购表 排序', async () => {
+    await mountList([plan()])
+
+    const options = wrapper!.findComponent(ExportButton).props('options') as Array<{
+      key: string
+      label: string
+    }>
+    expect(options.map((option) => option.key)).toEqual([
+      'results',
+      'share',
+      'purchase-approval',
+      'purchase-application',
+    ])
+    expect(options[3]?.label).toBe('导出 WMS 申购表（已选 0 条）')
+    expect(options.some((option) => option.label.includes('采购申请表'))).toBe(false)
+  })
+
+  it('跨项目勾选导出 WMS 申购表时先弹窗确认，取消不导出、继续才导出', async () => {
+    api.exportPurchaseApplication.mockResolvedValue(new Blob(['xlsx']))
+    await mountList([
+      plan({ id: 1, project_id: 1 }),
+      plan({ id: 2, project_id: 2, name: '断路器' }),
+    ])
+    await selectBothPlans()
+
+    emitExport('purchase-application')
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('跨项目导出')
+    expect(document.body.textContent).toContain('一期项目')
+    expect(document.body.textContent).toContain('二期项目')
+    expect(api.exportPurchaseApplication).not.toHaveBeenCalled()
+
+    await clickDialogButton('取消')
+    expect(api.exportPurchaseApplication).not.toHaveBeenCalled()
+
+    emitExport('purchase-application')
+    await flushPromises()
+    await clickDialogButton('继续导出')
+    expect(api.exportPurchaseApplication).toHaveBeenCalledWith([1, 2])
+  })
+
+  it('同项目勾选导出 WMS 申购表不弹跨项目确认', async () => {
+    api.exportPurchaseApplication.mockResolvedValue(new Blob(['xlsx']))
+    await mountList([
+      plan({ id: 1, project_id: 1 }),
+      plan({ id: 2, project_id: 1, name: '断路器' }),
+    ])
+    await selectBothPlans()
+
+    emitExport('purchase-application')
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('跨项目导出')
+    expect(api.exportPurchaseApplication).toHaveBeenCalledWith([1, 2])
+  })
+
+  it('列表与详情弹窗「更多信息」均显示所属项目', async () => {
+    await mountList([plan({ id: 1, project_id: 1 })], '/procurement/materials?detail=1')
+
+    expect(wrapper!.text()).toContain('一期项目')
+
+    const infoTab = Array.from(document.body.querySelectorAll<HTMLElement>('.n-tabs-tab')).find(
+      (item) => item.textContent?.trim() === '更多信息',
+    )
+    infoTab!.click()
+    await flushPromises()
+
+    const values = Array.from(document.body.querySelectorAll<HTMLInputElement>('input')).map(
+      (input) => input.value,
+    )
+    expect(values).toContain('一期项目')
+  })
+})

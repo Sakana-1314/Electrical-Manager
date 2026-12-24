@@ -9645,7 +9645,7 @@ paths:
     post:
       tags:
       - 申购计划
-      summary: 导出采购申请表
+      summary: 导出 WMS 申购表
       operationId: export_purchase_application_api_v1_procurement_plans_export_purchase_application_post
       security:
       - HTTPBearer: []

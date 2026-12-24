@@ -38,7 +38,7 @@ flowchart LR
 | 安全库存 | `stock_replenishment_policy.minimum_qty` | 每物资一条策略，可单独启用；`enabled=false` 时不计入低库存，`CHECK (minimum_qty >= 0)` |
 | 低库存 | `is_low_stock` | 查询时实时计算、不落库：`policy.enabled && current_qty <= minimum_qty`；只做仓库自身预警，不读取申购数据 |
 | 申购计划 | `purchase_material` | 一条记录代表一次申购计划；不再关联二级库物资 |
-| 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出采购申请表 |
+| 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出 WMS 申购表 |
 | 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上 |
 | 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」（同一天重复默认生成时自动追加 `-2`、`-3` 保证唯一），可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
 | 子项号 | `subitem_no` | 自由文本，用于标识设备/系统子项，非唯一键 |
@@ -839,7 +839,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A["物料编码为空"] --> A1["视为未编码：不能转入申购记录，也不能导出采购申请表"]
+    A["物料编码为空"] --> A1["视为未编码：不能转入申购记录，也不能导出 WMS 申购表"]
     B["二级库物资去重"] --> B1["名称 + 型号规格 + 单位归一化后取 SHA-256<br/>唯一索引防重"]
     C["出入库单号"] --> C2["前缀 IN / OUT + 日期 + 序号"]
 ```

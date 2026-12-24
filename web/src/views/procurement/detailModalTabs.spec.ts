@@ -315,7 +315,14 @@ describe('申购计划详情弹窗的字段分组', () => {
       '实际需求人',
     ])
     await clickTab('更多信息')
-    expect(activePaneFieldLabels()).toEqual(['需求日期', '紧急程度', '状态', '类别', '需求部门'])
+    expect(activePaneFieldLabels()).toEqual([
+      '项目',
+      '需求日期',
+      '紧急程度',
+      '状态',
+      '类别',
+      '需求部门',
+    ])
   })
 
   it('弹窗里不渲染多余的尖括号文本', async () => {

@@ -236,7 +236,7 @@ export const procurementApi = {
       .post<ExcelExportJob>(
         '/procurement/plans/export-purchase-approval',
         { material_ids: materialIds },
-        // 与采购申请表一致：按勾选 id 跨项目导出，不走客户端默认项目注入。
+        // 与 WMS 申购表一致：按勾选 id 跨项目导出，不走客户端默认项目注入。
         { params: { project_id: 'all' } },
       )
       .then((r) => r.data),

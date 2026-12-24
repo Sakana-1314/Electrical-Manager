@@ -2074,10 +2074,11 @@ async def test_purchase_excel_exports_use_json_template_specs(client: AsyncClien
         json={"material_ids": [coded["id"]]},
     )
     assert purchase_export.status_code == 200, purchase_export.text
-    assert f"采购申请表_{date.today():%Y%m%d}.xlsx" in unquote(
+    assert f"WMS 申购表_{date.today():%Y%m%d}.xlsx" in unquote(
         purchase_export.headers["content-disposition"]
     )
     purchase_sheet = load_workbook(BytesIO(purchase_export.content)).active
+    assert purchase_sheet.title == "WMS 申购表"
     assert purchase_sheet["A1"].value == "物料编码（必填）"
     assert purchase_sheet["A2"].value == coded["material_code"]
     assert purchase_sheet["B2"].value == "已编码接触器"
@@ -2090,6 +2091,12 @@ async def test_purchase_excel_exports_use_json_template_specs(client: AsyncClien
     assert purchase_sheet["H2"].value.date() == date.today() + timedelta(days=90)
     assert purchase_sheet["I2"].value == "正常"
     assert purchase_sheet["J2"].value == "首次申购"
+    assert purchase_sheet["M1"].value in (None, "")
+    assert purchase_sheet["M2"].value in (None, "")
+    assert purchase_sheet["N1"].value == "物料型号"
+    assert purchase_sheet["N2"].value in (None, "")
+    assert purchase_sheet["O1"].value == "计划型号"
+    assert purchase_sheet["O2"].value == coded["model_spec"]
 
 
 @pytest.mark.asyncio
@@ -2159,7 +2166,7 @@ async def test_purchase_application_export_requires_code_subitem_and_usage(
     assert response.status_code == 409, response.text
     payload = response.json()
     assert payload["code"] == "PURCHASE_APPLICATION_EXPORT_FIELDS_REQUIRED"
-    assert payload["message"] == "导出采购申请表前请补全：编码、子项号、用途"
+    assert payload["message"] == "导出 WMS 申购表前请补全：编码、子项号、用途"
     assert payload["details"]["missing_fields"] == {
         "material_code": [missing_code["id"]],
         "subitem_no": [missing_subitem["id"]],
@@ -2210,7 +2217,7 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert job["download_filename"] == f"申购评审表_{date.today():%Y%m%d}.xlsx"
     assert job["result"]["rows"] == 1
     assert job["result"]["image_count"] == 0
-    assert [sheet.cell(1, column).value for column in range(1, 20)] == [
+    assert [sheet.cell(1, column).value for column in range(1, 17)] == [
         "序号",
         "物料编码",
         "物料名称",
@@ -2227,10 +2234,8 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         "备注",
         "子项号",
         "图片",
-        None,
-        "物料型号",
-        "计划型号",
     ]
+    assert sheet.max_column == 16
     assert sheet["A2"].value == 1
     assert sheet["B2"].value == "DQ-APP-1"
     assert sheet["C2"].value == "审批表测试物资"
@@ -2249,15 +2254,12 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert sheet["O2"].value == "GX-99"
     assert sheet["Q1"].value in (None, "")
     assert sheet["Q2"].value in (None, "")
-    # 编码库未收录时物料型号留空，计划型号仍显示计划自身型号。
-    assert sheet["R1"].value == "物料型号"
-    assert sheet["R2"].value in (None, "")
-    assert sheet["S1"].value == "计划型号"
-    assert sheet["S2"].value == "CJX2-2510"
+    assert sheet["R1"].value is None
+    assert sheet["S1"].value is None
 
 
 @pytest.mark.asyncio
-async def test_purchase_approval_export_compares_material_and_plan_models(
+async def test_purchase_application_export_compares_material_and_plan_models(
     client: AsyncClient,
 ) -> None:
     headers = await auth_headers(client, "purchase")
@@ -2279,14 +2281,18 @@ async def test_purchase_approval_export_compares_material_and_plan_models(
     diff = await create_purchase_plan(
         client, headers, "型号不一致物资", code="DQ-APP-DIFF", model_spec="PLAN-M2"
     )
-    _, sheet = await run_purchase_approval_export(
-        client, headers, [same["id"], diff["id"]]
+    response = await client.post(
+        "/api/v1/procurement/plans/export-purchase-application",
+        headers=headers,
+        json={"material_ids": [same["id"], diff["id"]]},
     )
-    assert sheet["R2"].value == "CODE-M1"
-    assert sheet["S2"].value == "一致"
-    assert sheet["R3"].value == "CODE-M2"
-    assert sheet["S3"].value == "PLAN-M2"
-    for cell in ("R2", "S2", "R3", "S3"):
+    assert response.status_code == 200, response.text
+    sheet = load_workbook(BytesIO(response.content)).active
+    assert sheet["N2"].value == "CODE-M1"
+    assert sheet["O2"].value == "一致"
+    assert sheet["N3"].value == "CODE-M2"
+    assert sheet["O3"].value == "PLAN-M2"
+    for cell in ("N2", "O2", "N3", "O3"):
         assert sheet[cell].fill.fill_type == "solid"
         assert sheet[cell].fill.fgColor.rgb in ("00D9EAD3", "FFD9EAD3", "D9EAD3")
 

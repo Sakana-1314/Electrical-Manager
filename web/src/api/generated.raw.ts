@@ -1256,7 +1256,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 导出采购申请表 */
+        /** 导出 WMS 申购表 */
         post: operations["export_purchase_application_api_v1_procurement_plans_export_purchase_application_post"];
         delete?: never;
         options?: never;
