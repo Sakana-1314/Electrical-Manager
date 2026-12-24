@@ -40,8 +40,8 @@ func listHazards(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	f := svc.HazardFilter{
-		Status:        p.QueryStr("status", schema.HazardStatusQuery),
-		Level:         p.QueryStr("level", schema.HazardLevelQuery),
+		Status:        p.QueryStrNonEmpty("status", schema.HazardStatusQuery),
+		Level:         p.QueryStrNonEmpty("level", schema.HazardLevelQuery),
 		HazardTypeID:  p.QueryIntPtr("hazard_type_id", "ge=1"),
 		HazardUnitID:  p.QueryIntPtr("hazard_unit_id", "ge=1"),
 		Area:          p.QueryStr("area", "max=128"),

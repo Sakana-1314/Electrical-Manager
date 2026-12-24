@@ -108,6 +108,16 @@ func (p *Params) QueryStr(name, tag string) *string {
 	return &raw
 }
 
+// QueryStrNonEmpty 可选非空字符串查询参数：显式传空串（?status=）按未传处理，不参与 oneof 等校验。
+func (p *Params) QueryStrNonEmpty(name, tag string) *string {
+	raw, ok := p.rawQuery(name)
+	if !ok || raw == "" {
+		return nil
+	}
+	p.checkStr([]any{"query", name}, raw, tag)
+	return &raw
+}
+
 // QueryStrDefault 带默认值的字符串查询参数。
 func (p *Params) QueryStrDefault(name, def, tag string) string {
 	raw, ok := p.rawQuery(name)

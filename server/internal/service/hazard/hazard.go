@@ -184,7 +184,7 @@ var (
 )
 
 func applyFilter(w *common.Where, f HazardFilter) {
-	if f.Status != nil {
+	if f.Status != nil && *f.Status != "" {
 		w.Add("status = ?", domain.HazardStatus.ToDB(*f.Status))
 	}
 	if f.Level != nil && *f.Level != "" {

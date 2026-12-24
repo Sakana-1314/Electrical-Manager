@@ -10,8 +10,9 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 )
 
-// 已入库视为申购记录已完成，其余状态都算在途（同步状态可随平台数据回退，因此并非终点）。
-const purchaseLineDone = "已入库"
+// 在途申购只统计采购流转中的三个状态：已申购 / 已采购 / 部分入库。
+// 不能写成 status <> '已入库'，否则已取消、已领用或任意错字状态都会被算在途。
+var purchaseInProgressStatuses = []string{"已申购", "已采购", "部分入库"}
 
 // todayRange 上海时区「今天」对应的 UTC 区间 [start, end)：stock_operation.occurred_at 按 UTC 无时区存储。
 func todayRange(now time.Time) (time.Time, time.Time) {
@@ -39,14 +40,14 @@ func Summary(s *db.Session) (schema.DashboardSummaryRead, error) {
 		"(SELECT COUNT(id) FROM purchase_material WHERE material_code IS NULL AND status = ?) AS uncoded_purchase_material_count, " +
 		"(SELECT COUNT(id) FROM purchase_request_line) AS purchase_record_count, " +
 		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ?) AS pending_purchase_plan_count, " +
-		"(SELECT COUNT(id) FROM purchase_request_line WHERE status <> ?) AS purchase_in_progress_count, " +
+		"(SELECT COUNT(id) FROM purchase_request_line WHERE status IN (?, ?, ?)) AS purchase_in_progress_count, " +
 		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_inbound_count, " +
 		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_outbound_count"
 	args := []any{
 		true,
 		normal,
 		normal,
-		purchaseLineDone,
+		purchaseInProgressStatuses[0], purchaseInProgressStatuses[1], purchaseInProgressStatuses[2],
 		inbound, start, end,
 		outbound, start, end,
 	}
