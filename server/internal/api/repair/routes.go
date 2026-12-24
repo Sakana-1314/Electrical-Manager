@@ -137,7 +137,7 @@ func acceptRepair(c *web.Ctx) error {
 func completeRepair(c *web.Ctx) error {
 	p := c.Params()
 	id := p.PathInt("repair_id")
-	data := schema.NewRepairCompleteRequest()
+	var data schema.RepairCompleteRequest
 	p.Body(&data)
 	if err := p.Err(); err != nil {
 		return err

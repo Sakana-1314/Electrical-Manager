@@ -122,7 +122,7 @@ type RepairAcceptRequest struct {
 	Version                int64   `json:"version" v:"required"`
 }
 
-// RepairCompleteRequest 完成检修：处理办法必填，完成时间默认当前。
+// RepairCompleteRequest 完成检修：处理办法必填，完成时间默认当前；未传的确认项与完工图片保持原值。
 type RepairCompleteRequest struct {
 	MaintenanceDepartment      *string        `json:"maintenance_department" v:"max=128"`
 	MaintenanceWorkshop        *string        `json:"maintenance_workshop" v:"max=128"`
@@ -134,21 +134,16 @@ type RepairCompleteRequest struct {
 	HandlingMethod             string         `json:"handling_method" v:"required,min=1,max=2000"`
 	MaintenanceResult          *string        `json:"maintenance_result" v:"max=500"`
 	FaultCategory              *string        `json:"fault_category" v:"max=64"`
-	PersonnelEvacuated         bool           `json:"personnel_evacuated"`
-	MaterialsChecked           bool           `json:"materials_checked"`
-	TemporaryFacilitiesRemoved bool           `json:"temporary_facilities_removed"`
-	SiteCleaned                bool           `json:"site_cleaned"`
-	TrialRun                   bool           `json:"trial_run"`
-	Delivered                  bool           `json:"delivered"`
+	PersonnelEvacuated         *bool          `json:"personnel_evacuated"`
+	MaterialsChecked           *bool          `json:"materials_checked"`
+	TemporaryFacilitiesRemoved *bool          `json:"temporary_facilities_removed"`
+	SiteCleaned                *bool          `json:"site_cleaned"`
+	TrialRun                   *bool          `json:"trial_run"`
+	Delivered                  *bool          `json:"delivered"`
 	LeaderSignature            *string        `json:"leader_signature" v:"max=128"`
 	FinishedAt                 *jtype.UTCTime `json:"finished_at"`
-	CompletionImageIDs         []string       `json:"completion_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
+	CompletionImageIDs         *[]string      `json:"completion_image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	Version                    int64          `json:"version" v:"required"`
-}
-
-// NewRepairCompleteRequest 解码前预填默认值（完工图片为空列表）。
-func NewRepairCompleteRequest() RepairCompleteRequest {
-	return RepairCompleteRequest{CompletionImageIDs: []string{}}
 }
 
 // RepairVerifyRequest 报修人验收：验收结果必填，验收时间默认当前。

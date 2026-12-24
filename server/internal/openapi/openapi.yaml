@@ -29692,29 +29692,41 @@ components:
           - type: 'null'
           title: Fault Category
         personnel_evacuated:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Personnel Evacuated
-          default: false
+          description: 不传时保持原值
         materials_checked:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Materials Checked
-          default: false
+          description: 不传时保持原值
         temporary_facilities_removed:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Temporary Facilities Removed
-          default: false
+          description: 不传时保持原值
         site_cleaned:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Site Cleaned
-          default: false
+          description: 不传时保持原值
         trial_run:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Trial Run
-          default: false
+          description: 不传时保持原值
         delivered:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Delivered
-          default: false
+          description: 不传时保持原值
         leader_signature:
           anyOf:
           - type: string
@@ -29734,6 +29746,7 @@ components:
           type: array
           maxItems: 9
           title: Completion Image Ids
+          description: 不传时保持原完工图片；传空数组清空
         version:
           type: integer
           title: Version
@@ -30228,6 +30241,7 @@ components:
             format: date-time
           - type: 'null'
           title: Reported At
+          description: 修改报修时间时会按新时间重算任务单号
         fault_description:
           anyOf:
           - type: string
