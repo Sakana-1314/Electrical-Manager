@@ -71,6 +71,7 @@ function projectSummary(project) {
     id: project.id,
     name: project.name,
     label: (project.name || '').trim() || '未命名项目',
+    is_default: project.is_default === true,
   };
 }
 
