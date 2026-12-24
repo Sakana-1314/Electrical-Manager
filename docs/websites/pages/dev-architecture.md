@@ -172,7 +172,7 @@ web/src/
 | store | state | getters | actions | 持久化 | 职责 |
 | --- | --- | --- | --- | --- | --- |
 | `stores/auth.ts`（`useAuthStore`） | `user: User \| null`、`token: string \| null` | `isAuthenticated`（`Boolean(token && user)`） | `login(payload)`、`adoptSession(response)`（扫码登录写登录态）、`refresh()`（调 `/auth/me` 回填 user）、`logout()`、`can(permission)` | 读写 `localStorage`：`access_token`、`refresh_token`、`auth_user`；`user`/`token` 初值在 store 定义时就读取 `auth_user` / `access_token` | 登录态与权限位门禁 |
-| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：项目仅作为申购计划 / 记录列表筛选条件（默认全部项目），当前项目用于未显式指定项目的申购请求 / 周期模板生成计划兜底，以及智能体工具上下文 / MCP 链接；全局接口忽略该参数 |
+| `stores/project.ts`（`useProjectStore`） | `projects: Project[]`、`currentProjectId: number \| null`（初值读本地 `current_project_id`）、`loaded: boolean` | `enabledProjects`、`currentProject` | `ensureLoaded()`（首次导航前拉 `projectApi.list()`，失败不抛出）、`select(id)`（写本地并 `location.reload()`）、`clear()`、`fetchProjects()` | `localStorage` key `current_project_id`；已存项目被停用/删除时回退默认项目 | 申购项目：项目仅作为申购计划 / 记录列表筛选条件（默认全部项目），当前项目用于未显式指定项目的申购请求 / 周期模板生成计划兜底，以及智能体工具上下文；全局接口忽略该参数 |
 | `stores/theme.ts`（`useThemeStore`） | `mode: ThemeMode`（初值读本地 `theme.mode`，缺省 `'auto'`） | `isDark`（`auto` 时取 `usePreferredDark()`，否则看档位） | `setMode(mode)`（写本地并立即生效）、`apply()`（把解析结果写到 `<html data-theme>` + `color-scheme` + `meta[name=theme-color]`） | `localStorage` key `theme.mode`（`auto` / `light` / `dark`）；系统外观变化由 `watch(isDark)` 实时同步 | 界面外观，供 App.vue 切 Naive UI 主题、styles.css 切令牌 |
 `main.ts` 在 `app.mount('#app')` 之前先 `await ensureBackendSelected()`（多后端时探测选路，见下文），同一处 `useThemeStore(pinia).apply()` 先把外观落到 `<html>`，与 `index.html` 首屏预置脚本结果一致，避免闪主题。
 
@@ -186,7 +186,7 @@ web/src/
 | --- | --- | --- |
 | `apiBaseUrls` | `VITE_API_BASE_URLS` / `VITE_API_BASE_URL` | 逗号分隔的线路列表；未配置 `VITE_API_BASE_URLS` 时兼容旧的单地址变量 `VITE_API_BASE_URL`；都未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
 | `buildTime` | 构建期注入的 `__BUILD_TIME__` | — |
-| `resolveMcpUrl(resolvedApiBaseUrl, token, projectId?, origin?)` | — | 拼出 `mcp/?project_id=&token=` 地址（`project_id` 在前，未选项目时不带该参数） |
+| `resolveMcpUrl(resolvedApiBaseUrl, token, origin?)` | — | 拼出 `mcp/?token=` 地址（只带接口令牌，不带 project 参数） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
 - 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时仅给申购计划 / 记录 / 模板生成等申购接口注入 `?project_id=`（显式传 `project_id` 时不覆盖，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
@@ -874,7 +874,7 @@ flowchart LR
 | 申购计划 / 记录列表与筛选 | 筛选面板显式传 `?project_id=`（默认 `all` 全部项目，或具体项目 id）；筛选选项随项目筛选刷新 |
 | 必须归属项目的写操作 | 网页端创建计划弹窗 / 行操作带目标项目 id；小程序详情页从列表行路由参数带上 `project_id`；周期模板生成计划使用当前默认项目 |
 | 全局接口（编码库 / 价格 / 周期模板 CRUD / 分享 / 导出任务查询） | 不读取项目参数，路由无项目依赖 |
-| MCP | 连接链接上的 `?project_id=`（须为存在且启用的项目，否则回退默认项目），缺省时用默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
+| MCP | 连接链接只携带 `?token=`，不带 `project_id` 参数；全部申购工具固定使用默认项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `GET /agent/ws?project_id=` 作为申购类工具上下文（静默使用申购模块当前项目，缺省/无效/停用回退默认项目），页面不提供项目切换 |
 | 匿名分享页 | 在系统上下文里按 token 取全局 `share_link`，再按 `item_ids` 读取计划 / 记录数据 |
 | 导入 / 导出后台任务 | 任务表是全局表，后台 goroutine 使用 `db.SystemSession` 系统上下文执行，不保存项目 |
@@ -1143,19 +1143,19 @@ flowchart LR
 | 管理接口 | `GET /api/v1/agent/profile`（兼容默认智能体概要）；`GET /api/v1/agent/agents`、`POST /api/v1/agent/agents`、`PATCH /api/v1/agent/agents/{agent_id}`、`DELETE /api/v1/agent/agents/{agent_id}?version=`（写只允许系统管理员）；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页；新建身体可省略，缺省用默认可用智能体，可选 `{agent_id}` 绑定指定智能体，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`，智能体不可用 400 `AGENT_UNAVAILABLE`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`GET /api/v1/agent/ws`（WebSocket 升级握手；`Origin` 按 CORS 白名单校验，首帧 `auth` 鉴权并校验 `ai:use` 权限位，可选 `project_id` 回退默认项目）。以上接口均要求 `ai:use` 权限位。 |
 | 流式对话（WebSocket） | 连接后 5 秒内首帧 `{"type":"auth","token"}`；通过后返回 `ready`（`protocol`、实际工具项目 `project_id`，无可用项目时省略），之后客户端发 `turn.start`（`turn_id` 1-64 位 ASCII、`conversation_id`、`content` 1-8000 字）、`turn.cancel`、`ping`。每次 `turn.start` 前检查令牌是否过期；单连接同一时间只运行一个回合（第二个返回 `turn.rejected` + `RESOURCE_BUSY`），处理前获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮）。服务端返回 `turn.started`，随后以 `turn.event` 包装 `delta`（`{text}`）、`tool`（`{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}`）、`done`（`{conversation_id,message_id,status}`）；回合开始前校验失败为 `turn.rejected`（连接保持），鉴权 / 协议级错误为 `error` 后关闭。`turn.cancel` 或断连取消生成并落库 `INTERRUPTED`，连接仍可写时推送 `error` + `done`；客户端每 20 秒 `ping`，服务端 60 秒无帧关闭连接。 |
 | 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`turn_id` 即幂等键：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 `REQUEST_IN_PROGRESS` / `RESOURCE_BUSY`。 |
-| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接 `project_id` 参数在 `token` 之前；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 智能体可用性校验与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩与 WebSocket 客户端验证流式文本、工具调用、智能体配置与选择、取消中断、并发拒绝、持久化、重放、鉴权与用户隔离。 |
+| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接只带 `token`、不带 `project_id` 参数；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 智能体可用性校验与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩与 WebSocket 客户端验证流式文本、工具调用、智能体配置与选择、取消中断、并发拒绝、持久化、重放、鉴权与用户隔离。 |
 
 #### MCP 服务（`server/internal/api/mcp`）
 | 项 | 内容 |
 | --- | --- |
 | 职责与传输 | `api/mcp` 只负责 Streamable HTTP 传输、接口令牌认证与项目解析；`tools/list` / `tools/call` 直接使用 `service/agent` 的工具能力注册表（不再维护 OpenAPI 操作目录、字段中文名或通用接口调用层）。传输为**无状态 JSON** 模式：只接受 `POST`（`GET` / `DELETE` 返回 405，不提供 SSE 流与会话），`Content-Type` 必须是 `application/json`，`Accept` 需含 `application/json` 或 `*/*`；响应为 JSON，支持 JSON-RPC 批量请求，纯通知返回 202；请求体上限 16 MB；协议版本 `2024-11-05` / `2025-03-26` / `2025-06-18` / `2025-11-25`；`serverInfo.name` 为 `spare-parts-management`、version `2.0.0`。 |
 | 认证 | 取 `?token=`、`X-API-Token` 或 `Authorization: Bearer`，经 `auth.FindUserByAPIToken` 命中启用用户；无效时返回 `401` + `{"code":"INVALID_TOKEN", ...}`。 |
-| 项目上下文 | 链接上的 `?project_id=` 优先（须为存在且启用的项目），缺省或无效时回退默认项目；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 返回当前用户、项目名称与项目来源。 |
+| 项目上下文 | 链接只带 `?token=`，固定的默认项目作为项目上下文（不读取 `project_id` 参数）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 返回当前用户、项目名称与项目来源。 |
 | 工具（申购读） | `purchase_get_workbench`、`purchase_search_plans`（`bucket` 业务阶段）、`purchase_get_plan`、`purchase_lookup_material_code`、`purchase_search_records`、`purchase_get_record`、`purchase_search_templates`；要求 `purchase:read`。 |
 | 工具（申购写） | `purchase_create_plan`、`purchase_update_plan`、`purchase_transfer_plans`（支持 `dry_run` 预检）、`purchase_update_record`；要求 `purchase:write`；修改类工具用参数里的 `version` 做乐观锁。 |
 | 工具（资源） | `resource_search`、`resource_read` 读取按权限过滤且已启用的资源；`initialize.capabilities` 同时声明 `resources` 与 `prompts`，并提供 `resources/list`、`resources/read`（URI `electrical://agent-resources/{名称}`）与 `prompts/list`、`prompts/get`（校验参数并渲染为一条用户消息）。停用、无权限或不存在的资源 / 模板不会出现在列表，读取时按协议返回错误。 |
 | 调用行为 | 工具直接调用业务 service（不经过 HTTP / Gin 中间件）；`initialize.instructions` 引导先调 `purchase_get_workbench`、用 `bucket` 表达查询意图、优先用 `id` + `version`，写操作只在用户明确要求时执行。工具成功时返回紧凑 JSON 文本与 `structuredContent`；失败时 `isError: true` 且文本为 JSON 错误对象（`code` / `message` / `details` / `suggested_next`），不再带 `Error executing tool ...` 前缀；权限不足或管理员停用的工具不会出现在 `tools/list`，直接调用也会被拒绝。工具注解同时输出 `readOnlyHint` / `destructiveHint` / `idempotentHint`。 |
-| 一致性测试 | `internal/api/mcp` 的 Go 测试校验注册表与 `toolDefinition`（名称 / 标题 / 描述 / `inputSchema` / `annotations` / `outputSchema`）一致；`docs_test.go` 校验本节列出注册表全部 13 个工具名、含「工具能力」与 `service` 说明、不描述已移除的通用接口调用工具，并校验链接 `project_id` 在 `token` 之前；改工具、资源 / 提示词协议或启停配置时同步本小节。 |
+| 一致性测试 | `internal/api/mcp` 的 Go 测试校验注册表与 `toolDefinition`（名称 / 标题 / 描述 / `inputSchema` / `annotations` / `outputSchema`）一致；`docs_test.go` 校验本节列出注册表全部 13 个工具名、含「工具能力」与 `service` 说明、不描述已移除的通用接口调用工具，并校验 MCP 链接只带 `token`、不带 `project_id`；改工具、资源 / 提示词协议或启停配置时同步本小节。 |
 #### 健康检查与接口文档
 | 项 | 内容 |
 | --- | --- |

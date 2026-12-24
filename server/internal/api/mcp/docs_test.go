@@ -3,7 +3,7 @@ package mcp
 // 校验 dev-architecture.md 的「MCP 服务」小节与代码一致：
 //  1. 注册表里的每个工具都在文档里出现；
 //  2. 文档明确说明工具直连 service（不再转发网页接口）；
-//  3. MCP 链接参数顺序：project_id 在 token 之前（文档与 web/src/config/env.ts 的 resolveMcpUrl）。
+//  3. MCP 链接只携带 token，不带 project 参数（文档与 web/src/config/env.ts 的 resolveMcpUrl）。
 
 import (
 	"os"
@@ -82,10 +82,10 @@ func TestDocumentedMCPToolsMatchCode(t *testing.T) {
 	}
 }
 
-func TestDocumentedMCPLinkPutsProjectBeforeToken(t *testing.T) {
+func TestDocumentedMCPLinkHasNoProjectParameter(t *testing.T) {
 	text := architectureDoc(t)
-	if strings.Contains(text, "mcp/?token=") {
-		t.Fatal("MCP 链接已改为 project_id 在 token 之前，dev-architecture.md 里仍有旧写法")
+	if strings.Contains(text, "mcp/?project_id=") {
+		t.Fatal("dev-architecture.md 里仍有带 project_id 的 MCP 链接写法")
 	}
 	var row string
 	for _, line := range strings.Split(text, "\n") {
@@ -96,15 +96,21 @@ func TestDocumentedMCPLinkPutsProjectBeforeToken(t *testing.T) {
 	if row == "" {
 		t.Fatal("dev-architecture.md 缺少 resolveMcpUrl 行")
 	}
-	if !strings.Contains(row, "project_id") {
-		t.Fatal("resolveMcpUrl 行没有说明 project_id 参数")
+	if !strings.Contains(row, "token") {
+		t.Fatal("resolveMcpUrl 行没有说明 token 参数")
+	}
+	if strings.Contains(row, "project_id") {
+		t.Fatal("resolveMcpUrl 行不应再说明 project_id 参数")
 	}
 	_, body, ok := strings.Cut(readRepoFile(t, "web/src/config/env.ts"), "export function resolveMcpUrl")
 	if !ok {
 		t.Fatal("web/src/config/env.ts 缺少 resolveMcpUrl")
 	}
-	p, k := strings.Index(body, "'project_id'"), strings.Index(body, "'token'")
-	if p < 0 || k < 0 || p > k {
-		t.Fatal("env.ts 的 resolveMcpUrl 必须把 project_id 写在 token 参数之前")
+	funcBody, _, _ := strings.Cut(body, "\n}\n")
+	if !strings.Contains(funcBody, "token") {
+		t.Fatal("env.ts 的 resolveMcpUrl 必须携带 token 参数")
+	}
+	if strings.Contains(funcBody, "project_id") || strings.Contains(funcBody, "projectId") {
+		t.Fatal("env.ts 的 resolveMcpUrl 不应再带 project 参数")
 	}
 }

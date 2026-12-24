@@ -31,7 +31,7 @@ const instructions = "先用 purchase_get_workbench 了解当前用户、当前�
 	"按 id 查看详情用 purchase_get_plan / purchase_get_record，按名称或单号查找时如果返回 AMBIGUOUS 请从候选中选择 id。" +
 	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检。" +
 	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 id、version 或结果。" +
-	"当前申购项目由 MCP 连接决定（链接 ?project_id= 优先，缺省时用默认项目）；写操作只在用户明确要求时执行。" +
+	"当前申购项目固定使用默认项目（MCP 链接只携带 token，不传 project 参数）；写操作只在用户明确要求时执行。" +
 	"知识资源可通过 resources/list 与 resources/read 读取；可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
 
 // Register 挂载 /api/v1/mcp/。
@@ -99,7 +99,7 @@ func authenticate(c *gin.Context) (*identity, bool) {
 		web.WriteError(c, err)
 		return nil, false
 	}
-	pid, source, err := resolveProject(s, query.Get("project_id"))
+	pid, source, err := resolveProject(s)
 	if err != nil {
 		web.WriteError(c, err)
 		return nil, false
@@ -114,22 +114,8 @@ func authenticate(c *gin.Context) (*identity, bool) {
 	}, true
 }
 
-// resolveProject MCP 请求的项目：链接 ?project_id= → 默认项目。
-// 合法但已停用 / 不存在的 id 不回退到它，而是继续按下一档解析。
-func resolveProject(s *db.Session, link string) (*int64, *string, error) {
-	if raw := strings.TrimSpace(link); raw != "" {
-		id, err := strconv.ParseInt(raw, 10, 64)
-		if err == nil && id > 0 {
-			p, err := auth.GetProject(s, id)
-			if err != nil {
-				return nil, nil, err
-			}
-			if p != nil && p.Enabled {
-				src := "link"
-				return &p.ID, &src, nil
-			}
-		}
-	}
+// resolveProject MCP 请求固定使用默认项目（链接不携带 project_id，传了也忽略）。
+func resolveProject(s *db.Session) (*int64, *string, error) {
 	p, err := auth.DefaultProject(s)
 	if err != nil || p == nil {
 		return nil, nil, err

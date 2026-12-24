@@ -136,7 +136,7 @@ async def client() -> AsyncIterator[AsyncClient]:
             if request.method.upper() in ("POST", "PUT", "PATCH", "DELETE"):
                 if "/__test__/" not in request.url.path and "Idempotency-Key" not in request.headers:
                     request.headers["Idempotency-Key"] = str(uuid.uuid4())
-            # MCP 链接的 project_id 有「缺省 → 默认项目」自己的解析语义，不自动注入。
+            # MCP 固定使用默认项目（链接不携带 project_id），不自动注入项目参数。
             if request.url.path.startswith("/api/v1/mcp"):
                 return
             override = request.headers.get("X-Test-Project-Id")

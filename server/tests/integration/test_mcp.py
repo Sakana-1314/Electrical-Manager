@@ -4,7 +4,7 @@ import json
 
 from httpx import AsyncClient
 
-from tests.conftest import auth_headers
+from tests.conftest import SECOND_PROJECT_ID, auth_headers
 
 MCP_HEADERS = {
     "Accept": "application/json, text/event-stream",
@@ -104,7 +104,7 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert search_tool["annotations"]["idempotentHint"] is True
     assert search_tool["inputSchema"]["type"] == "object"
 
-    # 工作台：项目解析按「链接 ?project_id= → 默认项目」并回显在上下文里。
+    # 工作台：MCP 固定使用默认项目，链接里的 project_id 参数不再生效。
     default = await _mcp_call(client, token, "purchase_get_workbench", {})
     assert default["isError"] is False, default
     workbench = default["structuredContent"]
@@ -113,11 +113,11 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert workbench["context"]["project"]["source"] == "default"
     assert workbench["counts"]["active"] == 0
 
-    from_link = await _mcp_call(
+    ignored = await _mcp_call(
         client, token, "purchase_get_workbench", {}, url="/api/v1/mcp/?project_id=2"
     )
-    assert from_link["structuredContent"]["context"]["project"]["id"] == 2
-    assert from_link["structuredContent"]["context"]["project"]["source"] == "link"
+    assert ignored["structuredContent"]["context"]["project"]["id"] == 1
+    assert ignored["structuredContent"]["context"]["project"]["source"] == "default"
 
     # 新建申购计划（无物料编码）→ 按 query 查看 → 待编码阶段。
     created = await _mcp_call(
@@ -315,21 +315,24 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert ambiguous_payload["code"] == "PLAN_AMBIGUOUS"
     assert len(ambiguous_payload["details"]["candidates"]) == 2
 
-    # 项目隔离：在二期项目新建的计划不会出现在默认项目查询里。
-    created2 = await _mcp_call(
-        client,
-        token,
-        "purchase_create_plan",
-        {
+    # 项目隔离：在二期项目新建的计划不会出现在 MCP 默认项目查询里。
+    admin = await auth_headers(client, "admin")
+    created2 = await client.post(
+        "/api/v1/procurement/plans",
+        headers={**admin, "X-Test-Project-Id": str(SECOND_PROJECT_ID)},
+        json={
+            "plan_date": "2026-12-24",
+            "category": "备品备件",
             "name": "MCP 二期物资",
             "model_spec": "P2",
             "unit_name": "个",
             "planned_qty": "1",
             "usage": "测试",
+            "actual_demand_person": "测试员",
+            "purchase_responsible": "测试采购",
         },
-        url="/api/v1/mcp/?project_id=2",
     )
-    assert created2["isError"] is False, created2
+    assert created2.status_code == 201, created2.text
     default_search = await _mcp_call(
         client, token, "purchase_search_plans", {"query": "MCP 二期物资", "bucket": "all"}
     )

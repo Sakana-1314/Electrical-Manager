@@ -7,13 +7,11 @@ import type { UserApiTokenRead } from '@/api/generated'
 import { resolveMcpUrl } from '@/config/env'
 import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useProjectStore } from '@/stores/project'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 
 const auth = useAuthStore()
-const project = useProjectStore()
 const message = useMessage()
 
 const visible = computed({
@@ -31,7 +29,7 @@ const user = computed(() => auth.user)
 const mcpUrl = computed(() => {
   const token = tokenInfo.value?.api_token
   if (!token) return ''
-  return resolveMcpUrl(activeBackendUrl(), token, project.currentProjectId)
+  return resolveMcpUrl(activeBackendUrl(), token)
 })
 const tokenText = computed(() => {
   if (tokenInfo.value?.api_token) return tokenInfo.value.api_token
