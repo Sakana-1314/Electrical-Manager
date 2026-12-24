@@ -85,6 +85,7 @@ class ILinkStub:
 
     def __init__(self) -> None:
         self.qr_statuses: deque[str] = deque()
+        self.qr_failures: deque[str] = deque()
         self.updates: deque[tuple[list[dict], str]] = deque()
         self.sent: list[dict] = []
         self.status_requests: list[dict] = []
@@ -120,6 +121,29 @@ class ILinkStub:
                     stub.requests.append(("GET", parsed.path, query))
                     if parsed.path == "/ilink/bot/get_qrcode_status":
                         stub.status_requests.append(query)
+                        if stub.qr_failures:
+                            mode = stub.qr_failures.popleft()
+                            if mode == "empty":
+                                self.send_response(200)
+                                self.send_header("Content-Length", "0")
+                                self.end_headers()
+                                return
+                            if mode == "502":
+                                raw = b"bad gateway"
+                                self.send_response(502)
+                                self.send_header("Content-Type", "text/plain")
+                                self.send_header("Content-Length", str(len(raw)))
+                                self.end_headers()
+                                self.wfile.write(raw)
+                                return
+                            if mode == "html":
+                                raw = b"<html>gateway</html>"
+                                self.send_response(200)
+                                self.send_header("Content-Type", "text/html")
+                                self.send_header("Content-Length", str(len(raw)))
+                                self.end_headers()
+                                self.wfile.write(raw)
+                                return
                         status = stub.qr_statuses.popleft() if stub.qr_statuses else "wait"
                         payload: dict[str, Any] = {"ret": 0, "status": status}
                         if status == "confirmed":
@@ -248,7 +272,7 @@ async def _ai_headers(client: AsyncClient, username: str) -> dict[str, str]:
 
 
 async def _bind(client: AsyncClient, headers: dict[str, str], stub: ILinkStub) -> dict:
-    response = await client.post("/api/v1/agent/bots/wechat/qr-sessions", headers=headers)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
     assert response.status_code == 201, response.text
     session = response.json()
     assert session["qrcode_image"].startswith("data:image/png;base64,")
@@ -259,7 +283,7 @@ async def _bind(client: AsyncClient, headers: dict[str, str], stub: ILinkStub) -
         status = await _poll(client, headers, session["session_id"])
         if status["verify_required"]:
             verify = await client.post(
-                f"/api/v1/agent/bots/wechat/qr-sessions/{session['session_id']}/verify",
+                f"/api/v1/agent/wechat-bot/qr-sessions/{session['session_id']}/verify",
                 headers=headers,
                 json={"code": "2468"},
             )
@@ -274,7 +298,7 @@ async def _bind(client: AsyncClient, headers: dict[str, str], stub: ILinkStub) -
 
 async def _poll(client: AsyncClient, headers: dict[str, str], session_id: str) -> dict:
     response = await client.get(
-        f"/api/v1/agent/bots/wechat/qr-sessions/{session_id}", headers=headers
+        f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}", headers=headers
     )
     assert response.status_code == 200, response.text
     return response.json()
@@ -323,7 +347,7 @@ async def test_bind_chat_and_commands(client: AsyncClient, ilink_stub: ILinkStub
         assert row.token_enc != ilink_stub.bot_token
         assert row.external_user_id == ilink_stub.user_id
         assert row.bot_id == ilink_stub.bot_id
-    read = await client.get("/api/v1/agent/bots/wechat", headers=headers)
+    read = await client.get("/api/v1/agent/wechat-bot", headers=headers)
     assert read.json()["bound"] is True
 
     llm = LLMStub()
@@ -387,7 +411,7 @@ async def test_bind_chat_and_commands(client: AsyncClient, ilink_stub: ILinkStub
         await _point_llm_at_stub(client, "")
 
     # 解绑删除绑定与会话映射，历史会话保留
-    response = await client.delete("/api/v1/agent/bots/wechat", headers=headers)
+    response = await client.delete("/api/v1/agent/wechat-bot", headers=headers)
     assert response.status_code == 204, response.text
     async with system_session() as session:
         assert (await session.scalar(select(AgentBotBinding.id))) is None
@@ -399,7 +423,7 @@ async def test_bind_chat_and_commands(client: AsyncClient, ilink_stub: ILinkStub
 async def test_verify_code_and_session_expiry(client: AsyncClient, ilink_stub: ILinkStub) -> None:
     headers = await _ai_headers(client, "admin")
     await _point_bot_at_stub(client, ilink_stub)
-    response = await client.post("/api/v1/agent/bots/wechat/qr-sessions", headers=headers)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
     session_id = response.json()["session_id"]
 
     ilink_stub.qr_statuses.append("need_verifycode")
@@ -407,7 +431,7 @@ async def test_verify_code_and_session_expiry(client: AsyncClient, ilink_stub: I
     assert status["verify_required"] is True
 
     bad = await client.post(
-        f"/api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify",
+        f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify",
         headers=headers,
         json={"code": "abcd"},
     )
@@ -419,16 +443,32 @@ async def test_verify_code_and_session_expiry(client: AsyncClient, ilink_stub: I
     # token 失效 → 绑定标记 EXPIRED
     ilink_stub.expired = True
     await _run_once(client)
-    binding = (await client.get("/api/v1/agent/bots/wechat", headers=headers)).json()
+    binding = (await client.get("/api/v1/agent/wechat-bot", headers=headers)).json()
     assert binding["status"] == "EXPIRED"
     assert binding["last_error"]
+
+
+async def test_qr_status_transient_failures_are_waited_out(
+    client: AsyncClient, ilink_stub: ILinkStub
+) -> None:
+    """上游长轮询 502 / 空响应 / 非 JSON 不应把绑定流程打断成 502。"""
+    headers = await _ai_headers(client, "admin")
+    await _point_bot_at_stub(client, ilink_stub)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["session_id"]
+
+    for mode in ("502", "empty", "html"):
+        ilink_stub.qr_failures.append(mode)
+        status = await _poll(client, headers, session_id)
+        assert status["status"] == "wait", status
 
 
 async def _bind_after_verify(
     client: AsyncClient, headers: dict[str, str], stub: ILinkStub, session_id: str
 ) -> None:
     verify = await client.post(
-        f"/api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify",
+        f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify",
         headers=headers,
         json={"code": "2468"},
     )
@@ -445,11 +485,11 @@ async def test_unbind_and_isolation(client: AsyncClient, ilink_stub: ILinkStub) 
     await _bind(client, headers, ilink_stub)
 
     # 其他用户看不到、也解绑不了我的绑定
-    assert (await client.get("/api/v1/agent/bots/wechat", headers=other)).json()["bound"] is False
+    assert (await client.get("/api/v1/agent/wechat-bot", headers=other)).json()["bound"] is False
     assert (
-        await client.delete("/api/v1/agent/bots/wechat", headers=other)
+        await client.delete("/api/v1/agent/wechat-bot", headers=other)
     ).status_code == 204
-    assert (await client.get("/api/v1/agent/bots/wechat", headers=headers)).json()["bound"] is True
+    assert (await client.get("/api/v1/agent/wechat-bot", headers=headers)).json()["bound"] is True
 
     # 非本人微信发送：只提示不处理
     ilink_stub.push_text("你好", message_id="201", sender="someone-else@im.wechat")
@@ -458,9 +498,9 @@ async def test_unbind_and_isolation(client: AsyncClient, ilink_stub: ILinkStub) 
 
     # 解绑：绑定与会话映射删除，历史会话保留
     # 有绑定但还没收到消息时没有会话映射；解绑后映射被级联删除。
-    response = await client.delete("/api/v1/agent/bots/wechat", headers=headers)
+    response = await client.delete("/api/v1/agent/wechat-bot", headers=headers)
     assert response.status_code == 204, response.text
-    assert (await client.get("/api/v1/agent/bots/wechat", headers=headers)).json()["bound"] is False
+    assert (await client.get("/api/v1/agent/wechat-bot", headers=headers)).json()["bound"] is False
     async with system_session() as session:
         assert (await session.scalar(select(AgentBotBinding.id))) is None
         assert (await session.scalar(select(AgentBotChat.id))) is None
@@ -469,7 +509,7 @@ async def test_unbind_and_isolation(client: AsyncClient, ilink_stub: ILinkStub) 
 async def test_requires_ai_permission(client: AsyncClient, ilink_stub: ILinkStub) -> None:
     headers = await auth_headers(client, "readonly")
     await _point_bot_at_stub(client, ilink_stub)
-    response = await client.get("/api/v1/agent/bots/wechat", headers=headers)
+    response = await client.get("/api/v1/agent/wechat-bot", headers=headers)
     assert response.status_code == 403, response.text
-    response = await client.post("/api/v1/agent/bots/wechat/qr-sessions", headers=headers)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
     assert response.status_code == 403, response.text

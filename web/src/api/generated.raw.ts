@@ -523,7 +523,7 @@ export interface paths {
         patch: operations["update_conversation_api_v1_agent_conversations__conversation_id__patch"];
         trace?: never;
     };
-    "/api/v1/agent/bots/wechat": {
+    "/api/v1/agent/wechat-bot": {
         parameters: {
             query?: never;
             header?: never;
@@ -534,20 +534,20 @@ export interface paths {
          * 微信 Bot 绑定概要
          * @description 读取当前用户自己的微信 ClawBot 绑定：未绑定时 `bound=false`，其余字段为空；已绑定时返回状态、脱敏微信号、 绑定 / 最近消息时间、最近错误与微信内可用命令。凭证与游标不返回。
          */
-        get: operations["get_wechat_bot_binding_api_v1_agent_bots_wechat_get"];
+        get: operations["get_wechat_bot_binding_api_v1_agent_wechat_bot_get"];
         put?: never;
         post?: never;
         /**
          * 解绑微信 Bot
          * @description 删除当前用户自己的微信 Bot 绑定并停止消息轮询；渠道会话映射随之删除，已有智能体会话历史保留。重复解绑幂等返回 204。
          */
-        delete: operations["delete_wechat_bot_binding_api_v1_agent_bots_wechat_delete"];
+        delete: operations["delete_wechat_bot_binding_api_v1_agent_wechat_bot_delete"];
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent/bots/wechat/qr-sessions": {
+    "/api/v1/agent/wechat-bot/qr-sessions": {
         parameters: {
             query?: never;
             header?: never;
@@ -560,14 +560,14 @@ export interface paths {
          * 创建微信 Bot 扫码会话
          * @description 向微信 ClawBot（iLink Bot API）申请绑定二维码，返回可直接放进 `<img>` 的 PNG data URL 与 10 分钟有效的会话 id； 前端随后立即轮询二维码状态，直到 confirmed / expired。
          */
-        post: operations["create_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions_post"];
+        post: operations["create_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent/bots/wechat/qr-sessions/{session_id}": {
+    "/api/v1/agent/wechat-bot/qr-sessions/{session_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -576,9 +576,9 @@ export interface paths {
         };
         /**
          * 轮询微信 Bot 扫码状态
-         * @description 服务端代持一次微信二维码状态长轮询（最多等待约 20 秒）；返回 `wait` / `scaned` / `need_verifycode` / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify 提交手机上的配对数字； `confirmed` 时响应携带最新绑定概要。
+         * @description 服务端代持一次微信二维码状态长轮询（最多等待约 35 秒）；返回 `wait` / `scaned` / `need_verifycode` / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify 提交手机上的配对数字； `confirmed` 时响应携带最新绑定概要。
          */
-        get: operations["poll_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions__session_id__get"];
+        get: operations["poll_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions__session_id__get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -587,7 +587,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify": {
+    "/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify": {
         parameters: {
             query?: never;
             header?: never;
@@ -600,7 +600,7 @@ export interface paths {
          * 提交微信配对数字
          * @description 扫码后手机微信显示配对数字（状态 `need_verifycode`）时提交；服务端保存后由下一次状态轮询带给微信。
          */
-        post: operations["verify_wechat_bot_code_api_v1_agent_bots_wechat_qr_sessions__session_id__verify_post"];
+        post: operations["verify_wechat_bot_code_api_v1_agent_wechat_bot_qr_sessions__session_id__verify_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16262,7 +16262,7 @@ export interface operations {
             };
         };
     };
-    get_wechat_bot_binding_api_v1_agent_bots_wechat_get: {
+    get_wechat_bot_binding_api_v1_agent_wechat_bot_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -16352,7 +16352,7 @@ export interface operations {
             };
         };
     };
-    delete_wechat_bot_binding_api_v1_agent_bots_wechat_delete: {
+    delete_wechat_bot_binding_api_v1_agent_wechat_bot_delete: {
         parameters: {
             query?: never;
             header: {
@@ -16424,7 +16424,7 @@ export interface operations {
             };
         };
     };
-    create_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions_post: {
+    create_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions_post: {
         parameters: {
             query?: never;
             header: {
@@ -16540,7 +16540,7 @@ export interface operations {
             };
         };
     };
-    poll_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions__session_id__get: {
+    poll_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions__session_id__get: {
         parameters: {
             query?: never;
             header?: never;
@@ -16638,23 +16638,6 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 微信 Bot 服务返回无法解析的响应 */
-            502: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "WECHAT_BOT_INVALID_RESPONSE",
-                     *       "message": "微信 Bot 服务返回了无法解析的响应",
-                     *       "details": {},
-                     *       "request_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
             /** @description 微信 Bot 服务或 Redis 暂时不可用 */
             503: {
                 headers: {
@@ -16674,7 +16657,7 @@ export interface operations {
             };
         };
     };
-    verify_wechat_bot_code_api_v1_agent_bots_wechat_qr_sessions__session_id__verify_post: {
+    verify_wechat_bot_code_api_v1_agent_wechat_bot_qr_sessions__session_id__verify_post: {
         parameters: {
             query?: never;
             header: {

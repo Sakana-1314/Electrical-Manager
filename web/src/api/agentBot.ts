@@ -1,7 +1,7 @@
 import { AppError, apiClient } from './client'
 import type { AgentBotBindingRead, AgentBotQrSessionRead, AgentBotQrStatusRead } from './generated'
 
-const BASE = '/agent/bots/wechat'
+const BASE = '/agent/wechat-bot'
 
 /** 旧后端没有微信 Bot 接口时返回 404：前端据此隐藏入口。 */
 export function isAgentBotUnsupported(error: unknown): boolean {
@@ -25,8 +25,8 @@ export const agentBotApi = {
       .get<AgentBotQrStatusRead>(`${BASE}/qr-sessions/${encodeURIComponent(sessionId)}`, {
         retry: false,
         signal,
-        // 服务端最多挂 20 秒，留出网络余量；不要触发客户端的短超时重试。
-        timeout: 28_000,
+        // 服务端代持一次最长 35 秒的长轮询，留出网络余量；不要触发短超时重试。
+        timeout: 45_000,
       })
       .then((r) => r.data),
   verifyCode: (sessionId: string, code: string) =>

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 type captured struct {
@@ -211,6 +212,40 @@ func TestSessionExpiredAndAPIError(t *testing.T) {
 	})
 	if _, err := New("t", server4.URL, "3.0.0").GetUpdates(context.Background(), ""); !errors.Is(err, ErrInvalidResponse) {
 		t.Fatalf("err = %v, want ErrInvalidResponse", err)
+	}
+}
+
+func TestQRCodeStatusEmptyBodyIsWait(t *testing.T) {
+	server, _ := stubServer(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) (int, string) {
+		return 200, ""
+	})
+	status, err := New("", server.URL, "3.0.0").GetQRCodeStatus(context.Background(), "qr", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.Status != QRStatusWait {
+		t.Fatalf("空响应应按 wait 处理，实际 %+v", status)
+	}
+
+	server2, _ := stubServer(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) (int, string) {
+		return 200, `{"ret":0}`
+	})
+	status, err = New("", server2.URL, "3.0.0").GetQRCodeStatus(context.Background(), "qr", "")
+	if err != nil || status.Status != QRStatusWait {
+		t.Fatalf("缺 status 应按 wait 处理：%+v %v", status, err)
+	}
+}
+
+func TestQRCodeStatusContextDeadlineIsPreserved(t *testing.T) {
+	server, _ := stubServer(t, func(w http.ResponseWriter, r *http.Request, body map[string]any) (int, string) {
+		time.Sleep(300 * time.Millisecond)
+		return 200, `{"ret":0,"status":"wait"}`
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	_, err := New("", server.URL, "3.0.0").GetQRCodeStatus(ctx, "qr", "")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err = %v, want context deadline preserved", err)
 	}
 }
 

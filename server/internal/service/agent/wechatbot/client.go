@@ -91,7 +91,8 @@ func New(token, baseURL, clientVersion string) *Client {
 		baseURL: ResolveBaseURL(baseURL),
 		version: version,
 		token:   strings.TrimSpace(token),
-		http:    &http.Client{Timeout: 30 * time.Second},
+		// 扫码状态与 getupdates 都是 30~35 秒长轮询，HTTP 超时留在服务端超时之后。
+		http: &http.Client{Timeout: 40 * time.Second},
 	}
 }
 
@@ -182,17 +183,18 @@ func (c *Client) doJSON(ctx context.Context, method, path string, query url.Valu
 	}
 	req, err := http.NewRequestWithContext(ctx, method, target, reader)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	c.setHeaders(req, authorized)
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		// 同时保留 ctx 错误（超时 / 取消），供调用方区分「长轮询无变化」与真实网络故障。
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrUnavailable, err)
+		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		if resp.StatusCode >= 400 && resp.StatusCode < 500 {
