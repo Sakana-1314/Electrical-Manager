@@ -253,6 +253,37 @@ func MaterialCodeExists(s *db.Session, materialCode string) (bool, error) {
 	return s.Find(&id, "SELECT id FROM material_code_library WHERE material_code = ? LIMIT 1", materialCode)
 }
 
+// ModelSpecsByCodes 批量读取物料编码库中的型号（按编码索引）；未收录或型号为空的编码不出现在结果里。
+func ModelSpecsByCodes(s *db.Session, codes []string) (map[string]string, error) {
+	out := map[string]string{}
+	seen := map[string]bool{}
+	unique := make([]string, 0, len(codes))
+	for _, code := range codes {
+		code = strings.TrimSpace(code)
+		if code == "" || seen[code] {
+			continue
+		}
+		seen[code] = true
+		unique = append(unique, code)
+	}
+	if len(unique) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		MaterialCode string  `db:"material_code"`
+		ModelSpec    *string `db:"model_spec"`
+	}
+	if err := s.Select(&rows, "SELECT material_code, model_spec FROM material_code_library WHERE material_code IN ("+common.Placeholders(len(unique))+")", common.AnyArgs(unique)...); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		if row.ModelSpec != nil && strings.TrimSpace(*row.ModelSpec) != "" {
+			out[strings.TrimSpace(row.MaterialCode)] = strings.TrimSpace(*row.ModelSpec)
+		}
+	}
+	return out, nil
+}
+
 // LastImportAt 返回当前项目最近一次物料编码库导入时间。
 // 导入是整表替换且每次写入都会把 created_at 设为导入时刻，因此直接取数据表里最新的
 // created_at，即使 excel_import_job 历史任务被定期清理也不会丢失导入时间；从未导入返回 nil。

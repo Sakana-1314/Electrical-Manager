@@ -309,12 +309,20 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
     throw new Error('The profile page must resolve the current project before opening the web version.');
   }
   if (
-    !appConfig.pages.includes('pages/web-view/web-view') ||
-    !profileScript.includes('/pages/web-view/web-view') ||
+    !appConfig.pages.includes('pages/web-open/web-open') ||
+    !profileScript.includes('/pages/web-open/web-open') ||
     profileScript.includes('openEmbeddedMiniProgram') ||
-    !read('pages/web-view/web-view.wxml').includes('<web-view')
+    !read('pages/web-open/web-open.wxml').includes('<web-view')
   ) {
-    throw new Error('The web version must open in the current Mini Program web-view page.');
+    throw new Error('The web version must open in the Mini Program web-open page.');
+  }
+  if (
+    !appConfig.pages.includes('pages/share/share') ||
+    !read('pages/share/share.wxml').includes('<web-view') ||
+    !read('pages/share/share.js').includes('shareViewUrlFromScene') ||
+    read('pages/share/share.js').includes('authPromise')
+  ) {
+    throw new Error('Shared links must open in the standalone anonymous share web-view page.');
   }
   if (fs.existsSync(path.join(root, 'components/project-switcher'))) {
     throw new Error('components/project-switcher must be removed: project is a list filter.');

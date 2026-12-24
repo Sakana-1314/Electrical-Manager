@@ -83,7 +83,7 @@ Page({
    * 换取与密码登录一致的 access + refresh 令牌对，不把长期令牌放进地址栏。
    * 网页地址来自登录响应（`web_base_url`，后端 `APP_WEB_BASE_URL`）。
    *
-   * 用本小程序的 `pages/web-view` 页面承载 `web-view`（需在小程序后台配置业务域名），
+   * 用本小程序的 `pages/web-open` 页面承载 `web-view`（需在小程序后台配置业务域名），
    * 不再唤起中转小程序；同时把已解析的当前项目 id 一并带给网页，避免申购写操作缺 project_id。
    */
   async openWebVersion() {
@@ -110,7 +110,7 @@ Page({
       const url = `${webBaseUrl}/web-open?${query.join('&')}`;
       const opened = await new Promise((resolve) => {
         wx.navigateTo({
-          url: `/pages/web-view/web-view?url=${encodeURIComponent(url)}`,
+          url: `/pages/web-open/web-open?url=${encodeURIComponent(url)}`,
           success: () => resolve(true),
           fail: () => resolve(false),
         });

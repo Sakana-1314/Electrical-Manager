@@ -1,5 +1,5 @@
 // Package excelexport 对应原 services/excel_export_service.py：按 JSON 模板渲染 Excel（物料编码申请表 /
-// 采购申请表 / 申购审批表）与查询结果导出（含嵌入图片）。
+// 采购申请表 / 申购评审表）与查询结果导出（含嵌入图片）。
 //
 // 行数据用 map[string]any 传入，值的类型约定（对应 Python 侧的值类型）：
 //

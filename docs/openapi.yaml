@@ -9368,15 +9368,15 @@ paths:
     post:
       tags:
       - 申购计划
-      summary: 导出申购审批表
-      description: '申购审批表导出（嵌入原图，单文件可能很大）：请求期做必填校验，202 秒回任务。
+      summary: 导出申购评审表
+      description: '申购评审表导出（嵌入原图，单文件可能很大）：请求期做必填校验，202 秒回任务。
 
 
         渲染耗时不可控（图片按原始字节嵌入，200 条计划可能上百 MB），必须异步执行，
 
         否则会被网关 / 浏览器超时掐断；请求期只做「必填字段」这类能秒回的校验，
 
-        让用户立刻拿到「导出申购审批表前请补全」的提示。'
+        让用户立刻拿到「导出申购评审表前请补全」的提示。'
       operationId: export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post
       security:
       - HTTPBearer: []
@@ -12852,7 +12852,7 @@ paths:
       tags:
       - 链接分享
       summary: 分享链接列表
-      description: 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部。
+      description: 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部；mine=true 时任何人都只看自己创建的。
       operationId: list_shares_api_v1_procurement_shares_get
       security:
       - HTTPBearer: []
@@ -12875,6 +12875,14 @@ paths:
           minimum: 1
           default: 20
           title: Page Size
+      - name: mine
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+          title: Mine
+        description: 为 true 时仅返回当前用户创建的分享（超管同样只返回自己的）。
       responses:
         '200':
           description: Successful Response
@@ -13325,6 +13333,74 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/procurement/shares/{token}/mini-program-code:
+    get:
+      tags:
+      - 链接分享
+      summary: 分享查看页小程序码
+      description: 匿名生成分享查看页的小程序码（PNG），扫码后由小程序 pages/share/share 在 web-view 中打开公开分享页。
+      operationId: share_mini_program_code_api_v1_procurement_shares__token__mini_program_code_get
+      parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+          title: Token
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: 分享链接不存在或已失效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '502':
+          description: 小程序码生成服务返回异常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_MINI_PROGRAM_CODE_FAILED
+                message: 小程序码生成失败
+                details:
+                  wechat_errcode: 41030
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '503':
+          description: 小程序码生成服务暂时不可用或未配置
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_MINI_PROGRAM_CODE_UNAVAILABLE
+                message: 小程序码生成服务暂时不可用，请稍后重试
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
   /api/v1/users:
     get:
       tags:

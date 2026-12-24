@@ -7,6 +7,7 @@ from httpx import AsyncClient
 from sqlalchemy import select
 
 from tests.conftest import auth_headers, project_session
+from tests.go_upstream import go_wechat as _go_wechat_fixture
 from tests.integration.test_procurement import (
     create_purchase_plan,
     move_to_record,
@@ -14,6 +15,8 @@ from tests.integration.test_procurement import (
 from tests.testkit.constants import utcnow
 from tests.testkit.enums import ShareType
 from tests.testkit.models import ShareLink
+
+go_wechat = _go_wechat_fixture  # 微信接口桩（pytest fixture）
 
 
 async def _create_plan_share(
@@ -459,6 +462,25 @@ async def test_list_shares_scoped_to_owner_and_super_admin(client: AsyncClient) 
     assert all_shares.status_code == 200, all_shares.text
     assert all_shares.json()["total"] == 2
 
+    # mine=true 时超管也只看自己创建的（此时还没有）。
+    admin_mine_empty = await client.get(
+        "/api/v1/procurement/shares", headers=admin_headers, params={"mine": "true"}
+    )
+    assert admin_mine_empty.status_code == 200, admin_mine_empty.text
+    assert admin_mine_empty.json()["total"] == 0
+
+    admin_plan = await create_purchase_plan(client, admin_headers, "超管自己的分享")
+    admin_share = await _create_plan_share(client, admin_headers, [int(admin_plan["id"])])
+    admin_mine = await client.get(
+        "/api/v1/procurement/shares", headers=admin_headers, params={"mine": "true"}
+    )
+    assert admin_mine.status_code == 200, admin_mine.text
+    assert admin_mine.json()["total"] == 1
+    assert admin_mine.json()["items"][0]["token"] == admin_share["token"]
+    # 不传 mine 时超管仍看全部 3 条。
+    all_after_admin = await client.get("/api/v1/procurement/shares", headers=admin_headers)
+    assert all_after_admin.json()["total"] == 3
+
     # 分页：page_size=1 时应有两页。
     paged = await client.get(
         "/api/v1/procurement/shares", headers=purchase_headers, params={"page": 1, "page_size": 1}
@@ -466,3 +488,44 @@ async def test_list_shares_scoped_to_owner_and_super_admin(client: AsyncClient) 
     assert paged.status_code == 200, paged.text
     assert paged.json()["total"] == 2
     assert len(paged.json()["items"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_share_mini_program_code_is_public_and_uses_share_page(
+    client: AsyncClient, go_wechat
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    plan = await create_purchase_plan(client, headers, "分享码计划")
+    created = await _create_plan_share(client, headers, [int(plan["id"])])
+    token = created["token"]
+    payloads: list[dict] = []
+
+    def fake_code(payload: dict) -> bytes:
+        payloads.append(payload)
+        return b"share-code-png"
+
+    await go_wechat(material_code=fake_code)
+
+    response = await client.get(f"/api/v1/procurement/shares/{token}/mini-program-code")
+    assert response.status_code == 200, response.text
+    assert response.headers["content-type"] == "image/png"
+    assert response.content == b"share-code-png"
+    assert payloads == [
+        {
+            "scene": token.replace("-", ""),
+            "page": "pages/share/share",
+            "check_path": False,
+            "env_version": "trial",
+            "width": 430,
+        }
+    ]
+    # 同一分享再次获取复用缓存，不再调用微信接口。
+    again = await client.get(f"/api/v1/procurement/shares/{token}/mini-program-code")
+    assert again.status_code == 200
+    assert len(payloads) == 1
+
+    missing = await client.get(
+        "/api/v1/procurement/shares/00000000-0000-7000-8000-000000000000/mini-program-code"
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "SHARE_NOT_FOUND"

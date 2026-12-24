@@ -8,6 +8,7 @@ import { shareApi } from '@/api/share'
 import { AppError } from '@/api/client'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import LoadingMask from '@/components/LoadingMask.vue'
+import ShareImageExportDialog from '@/components/ShareImageExportDialog.vue'
 import { defaultShareColumnKeys } from '@/constants/shareColumns'
 import { formatDate, formatShanghaiTime } from '@/utils/time'
 
@@ -16,6 +17,8 @@ const route = useRoute()
 const loading = ref(true)
 const error = ref('')
 const data = ref<SharePublicView | null>(null)
+const showImageExport = ref(false)
+const token = computed(() => String(route.params.token ?? ''))
 
 const isRecord = computed(() => data.value?.share_type === 'purchase_record')
 const title = computed(() => (isRecord.value ? '申购记录' : '申购计划'))
@@ -250,14 +253,13 @@ const scrollX = computed(() =>
 const rowKey = (row: ShareRow) => String(isRecord.value ? row.line_id : row.id)
 
 onMounted(async () => {
-  const token = String(route.params.token ?? '')
-  if (!token) {
+  if (!token.value) {
     error.value = '分享链接无效'
     loading.value = false
     return
   }
   try {
-    data.value = await shareApi.getShare(token)
+    data.value = await shareApi.getShare(token.value)
   } catch (err) {
     error.value = err instanceof AppError ? err.message : '链接不存在或已失效'
   } finally {
@@ -296,6 +298,15 @@ onMounted(async () => {
           <n-tag v-if="data?.columns?.length" :bordered="false" size="small" round type="info">
             已展示 {{ data.columns.length }} 列
           </n-tag>
+          <n-button
+            size="small"
+            type="primary"
+            secondary
+            :disabled="!data"
+            @click="showImageExport = true"
+          >
+            导出图片
+          </n-button>
         </div>
       </header>
 
@@ -326,6 +337,7 @@ onMounted(async () => {
         <span>电气无忧 · 数据仅供参考，请以系统内为准</span>
       </footer>
     </div>
+    <ShareImageExportDialog v-model:show="showImageExport" :token="token" :view="data" />
   </div>
 </template>
 

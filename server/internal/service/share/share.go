@@ -212,6 +212,22 @@ func CreateShare(s *db.Session, shareType string, itemIDs []int64, expiresIn str
 	return &Link{ShareLink: row, Type: shareType, ItemIDs: ids, Cols: cols}, nil
 }
 
+// EnsureActiveShare 校验分享 token 存在且未过期（供小程序码等匿名入口使用，不读取分享条目）。
+func EnsureActiveShare(s *db.Session, token string) error {
+	var row model.ShareLink
+	ok, err := s.System().Find(&row, "SELECT "+model.ColsShareLink+" FROM share_link WHERE token = ?", token)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return apperr.New("SHARE_NOT_FOUND", "分享链接不存在或已失效").WithStatus(400)
+	}
+	if row.ExpiresAt != nil && row.ExpiresAt.Before(common.UTCNow()) {
+		return apperr.New("SHARE_EXPIRED", "分享链接已失效，请联系分享人重新分享").WithStatus(400)
+	}
+	return nil
+}
+
 // GetPublicShare 对应 get_public_share：先在系统上下文按 token 定位分享行，再切到该分享的项目读取数据快照。
 func GetPublicShare(s *db.Session, token string) (schema.SharePublicView, error) {
 	var row model.ShareLink
@@ -362,10 +378,11 @@ func RevokeShare(s *db.Session, token string, user *model.User) error {
 	return err
 }
 
-// ListShares 对应 list_shares：普通用户只看自己创建的，系统管理员看全部；按创建时间倒序。
-func ListShares(s *db.Session, user *model.User, page, pageSize int64) ([]schema.ShareListRead, int64, error) {
+// ListShares 对应 list_shares：普通用户只看自己创建的，系统管理员看全部；mine=true 时任何人都只看自己创建的。
+// 按创建时间倒序。
+func ListShares(s *db.Session, user *model.User, page, pageSize int64, mine bool) ([]schema.ShareListRead, int64, error) {
 	w := common.Where{}
-	if !domain.Permission(user.Permissions).Has(domain.PermSystemAdmin) {
+	if mine || !domain.Permission(user.Permissions).Has(domain.PermSystemAdmin) {
 		w.Add("s.created_by = ?", user.ID)
 	}
 	var total int64

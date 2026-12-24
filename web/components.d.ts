@@ -97,6 +97,8 @@ declare module 'vue' {
     RouteProgress: typeof import('./src/components/RouteProgress.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
+    ShareColumnPicker: typeof import('./src/components/ShareColumnPicker.vue')['default']
+    ShareImageExportDialog: typeof import('./src/components/ShareImageExportDialog.vue')['default']
     ShareLinkDialog: typeof import('./src/components/ShareLinkDialog.vue')['default']
     SortableHeader: typeof import('./src/components/SortableHeader.vue')['default']
     StockMaterialFormModal: typeof import('./src/components/StockMaterialFormModal.vue')['default']

@@ -3,6 +3,9 @@ import { computed, ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'
 import type { ShareExpiryOption, ShareRead, ShareType } from '@/api/generated'
 import { shareApi } from '@/api/share'
+import ShareColumnPicker from '@/components/ShareColumnPicker.vue'
+import ShareImageExportDialog from '@/components/ShareImageExportDialog.vue'
+import { defaultShareColumnKeys, shareColumnOptions } from '@/constants/shareColumns'
 
 const props = withDefaults(
   defineProps<{
@@ -34,8 +37,12 @@ const expiryLabels = Object.fromEntries(expiryOptions.map((item) => [item.value,
 // step: confirm（确认信息 + 选择失效时间）→ final（再次确认）→ done（生成链接）
 const step = ref<'confirm' | 'final' | 'done'>('confirm')
 const expiry = ref<ShareExpiryOption>('7d')
+const selectedColumns = ref<string[]>(defaultShareColumnKeys(props.shareType))
 const creating = ref(false)
 const shareResult = ref<ShareRead | null>(null)
+const showImageExport = ref(false)
+
+const columnOptions = computed(() => shareColumnOptions(props.shareType))
 
 const shareUrl = computed(() => {
   if (!shareResult.value) return ''
@@ -48,8 +55,10 @@ watch(
     if (visible) {
       step.value = 'confirm'
       expiry.value = '7d'
+      selectedColumns.value = defaultShareColumnKeys(props.shareType)
       creating.value = false
       shareResult.value = null
+      showImageExport.value = false
     }
   },
 )
@@ -71,10 +80,14 @@ async function confirmShare() {
   if (creating.value) return
   creating.value = true
   try {
+    const orderedColumns = columnOptions.value
+      .map((option) => option.key)
+      .filter((key) => selectedColumns.value.includes(key))
     shareResult.value = await shareApi.createShare({
       share_type: props.shareType,
       item_ids: props.itemIds,
       expires_in: expiry.value,
+      columns: orderedColumns,
     })
     step.value = 'done'
   } catch (error) {
@@ -125,6 +138,9 @@ async function copyLink() {
             </n-space>
           </n-radio-group>
         </n-form-item>
+        <n-form-item label="展示列">
+          <ShareColumnPicker v-model="selectedColumns" :options="columnOptions" />
+        </n-form-item>
       </n-form>
     </template>
 
@@ -139,6 +155,7 @@ async function copyLink() {
         <n-descriptions-item label="分享内容">
           {{ itemIds.length }} 条{{ title }}
         </n-descriptions-item>
+        <n-descriptions-item label="展示列"> {{ selectedColumns.length }} 列 </n-descriptions-item>
         <n-descriptions-item label="失效时间">{{ expiryLabels[expiry] }}</n-descriptions-item>
         <n-descriptions-item label="访问方式">公开链接，无需登录</n-descriptions-item>
       </n-descriptions>
@@ -150,6 +167,7 @@ async function copyLink() {
       <n-input-group style="margin-top: var(--dialog-section-title-gap)">
         <n-input :value="shareUrl" readonly class="share-url-input" />
         <n-button type="primary" @click="copyLink">复制链接</n-button>
+        <n-button secondary @click="showImageExport = true">导出图片</n-button>
       </n-input-group>
     </template>
 
@@ -173,6 +191,7 @@ async function copyLink() {
       </template>
     </template>
   </n-modal>
+  <ShareImageExportDialog v-model:show="showImageExport" :token="shareResult?.token ?? ''" />
 </template>
 
 <style scoped>

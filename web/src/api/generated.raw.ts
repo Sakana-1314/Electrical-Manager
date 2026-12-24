@@ -1190,12 +1190,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 导出申购审批表
-         * @description 申购审批表导出（嵌入原图，单文件可能很大）：请求期做必填校验，202 秒回任务。
+         * 导出申购评审表
+         * @description 申购评审表导出（嵌入原图，单文件可能很大）：请求期做必填校验，202 秒回任务。
          *
          *     渲染耗时不可控（图片按原始字节嵌入，200 条计划可能上百 MB），必须异步执行，
          *     否则会被网关 / 浏览器超时掐断；请求期只做「必填字段」这类能秒回的校验，
-         *     让用户立刻拿到「导出申购审批表前请补全」的提示。
+         *     让用户立刻拿到「导出申购评审表前请补全」的提示。
          */
         post: operations["export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post"];
         delete?: never;
@@ -1561,7 +1561,7 @@ export interface paths {
         };
         /**
          * 分享链接列表
-         * @description 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部。
+         * @description 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部；mine=true 时任何人都只看自己创建的。
          */
         get: operations["list_shares_api_v1_procurement_shares_get"];
         put?: never;
@@ -1602,6 +1602,26 @@ export interface paths {
          * @description 更新分享链接：展示列与到期时间；仅创建者本人或超级管理员可执行。
          */
         patch: operations["update_share_api_v1_procurement_shares__token__patch"];
+        trace?: never;
+    };
+    "/api/v1/procurement/shares/{token}/mini-program-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 分享查看页小程序码
+         * @description 匿名生成分享查看页的小程序码（PNG），扫码后由小程序 pages/share/share 在 web-view 中打开公开分享页。
+         */
+        get: operations["share_mini_program_code_api_v1_procurement_shares__token__mini_program_code_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/users": {
@@ -28182,6 +28202,8 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                /** @description 为 true 时仅返回当前用户创建的分享（超管同样只返回自己的）。 */
+                mine?: boolean;
             };
             header?: never;
             path?: never;
@@ -28809,6 +28831,98 @@ export interface operations {
                      *       "message": "请求字段或筛选参数不合法",
                      *       "details": {},
                      *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    share_mini_program_code_api_v1_procurement_shares__token__mini_program_code_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
+                };
+            };
+            /** @description 分享链接不存在或已失效 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 小程序码生成服务返回异常 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_MINI_PROGRAM_CODE_FAILED",
+                     *       "message": "小程序码生成失败",
+                     *       "details": {
+                     *         "wechat_errcode": 41030
+                     *       },
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 小程序码生成服务暂时不可用或未配置 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_MINI_PROGRAM_CODE_UNAVAILABLE",
+                     *       "message": "小程序码生成服务暂时不可用，请稍后重试",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

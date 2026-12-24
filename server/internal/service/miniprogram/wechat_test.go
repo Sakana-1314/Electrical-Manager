@@ -121,6 +121,40 @@ func TestGenerateUnlimitedMaterialCodeUsesCompactUUIDScene(t *testing.T) {
 	}
 }
 
+func TestGenerateShareCodeUsesSharePageAndCaches(t *testing.T) {
+	withWechatConfig(t, defaultIDs, defaultSecrets)
+	var calls int
+	var payload map[string]any
+	withStub(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/cgi-bin/token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"access_token": "token", "expires_in": 7200})
+		case "/wxa/getwxacodeunlimit":
+			calls++
+			body, _ := io.ReadAll(r.Body)
+			_ = json.Unmarshal(body, &payload)
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write([]byte("share-code"))
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	ctx := context.Background()
+	token := "10000000-0000-4000-8000-000000000099"
+	code, err := GenerateShareCode(ctx, token, "release", "wx-test-primary")
+	if err != nil || string(code) != "share-code" {
+		t.Fatalf("code = %q, err = %v", code, err)
+	}
+	again, err := GenerateShareCode(ctx, token, "release", "wx-test-primary")
+	if err != nil || string(again) != "share-code" || calls != 1 {
+		t.Fatalf("again = %q, err = %v, calls = %d", again, err, calls)
+	}
+	want := map[string]any{"scene": "10000000000040008000000000000099", "page": "pages/share/share", "check_path": false, "env_version": "release", "width": float64(430)}
+	if !reflect.DeepEqual(payload, want) {
+		t.Fatalf("payload = %#v, want %#v", payload, want)
+	}
+}
+
 func TestMaterialCodeRequestBodyFieldOrder(t *testing.T) {
 	raw, _ := json.Marshal(unlimitedCodeRequest{Scene: "s", Page: "pages/outbound/outbound", EnvVersion: "trial", Width: 430})
 	want := `{"scene":"s","page":"pages/outbound/outbound","check_path":false,"env_version":"trial","width":430}`

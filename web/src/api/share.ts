@@ -20,8 +20,8 @@ export const shareApi = {
     apiClient
       .get<SharePublicView>(`/procurement/shares/${encodeURIComponent(token)}`)
       .then((r) => r.data),
-  /** 管理端「分享链接」列表：普通用户只看自己创建的，超管看全部。 */
-  listShares: (query: { page?: number; page_size?: number }) =>
+  /** 分享列表：普通用户只看自己创建的，超管默认看全部；传 mine=true 时超管也只看自己。 */
+  listShares: (query: { page?: number; page_size?: number; mine?: boolean }) =>
     apiClient
       .get<Page<ShareListRead>>('/procurement/shares', { params: query })
       .then((r) => r.data),
@@ -33,4 +33,11 @@ export const shareApi = {
   /** 撤回/删除分享（仅创建者本人或超级管理员）。 */
   revokeShare: (token: string) =>
     apiClient.delete(`/procurement/shares/${encodeURIComponent(token)}`).then((r) => r.data),
+  /** 获取分享查看页的小程序码（公开接口，返回 PNG blob）。 */
+  getShareMiniProgramCode: (token: string) =>
+    apiClient
+      .get<Blob>(`/procurement/shares/${encodeURIComponent(token)}/mini-program-code`, {
+        responseType: 'blob',
+      })
+      .then((r) => r.data),
 }

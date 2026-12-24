@@ -1541,10 +1541,10 @@ async function run() {
     };
     await page.openWebVersion();
     global.wx.navigateTo = originalNavigateTo;
-    assert(navigated.length === 1, 'profile must navigate to the in-app web-view page');
+    assert(navigated.length === 1, 'profile must navigate to the in-app web-open page');
     assert(
-      navigated[0].startsWith('/pages/web-view/web-view?url='),
-      'web version must open in the current Mini Program web-view page',
+      navigated[0].startsWith('/pages/web-open/web-open?url='),
+      'web version must open in the Mini Program web-open page',
     );
     const openedUrl = decodeURIComponent(navigated[0].split('url=')[1] || '');
     assert(
@@ -1562,19 +1562,39 @@ async function run() {
     else storage.set('currentProjectId', savedProjectId);
   }
 
-  // ===== web-view 页：只接受 http(s) 地址，加载失败给出错误态 =====
+  // ===== web-open 页：进入网页版专用，只接受 http(s) 地址，加载失败给出错误态 =====
   {
-    const webViewPage = loadPage('pages/web-view/web-view.js');
-    await webViewPage.onLoad({ url: encodeURIComponent('https://web.example.com/web-open?code=x') });
+    const webOpenPage = loadPage('pages/web-open/web-open.js');
+    await webOpenPage.onLoad({ url: encodeURIComponent('https://web.example.com/web-open?code=x') });
     assert(
-      webViewPage.data.url === 'https://web.example.com/web-open?code=x' && !webViewPage.data.failed,
-      'web-view page must decode http(s) url',
+      webOpenPage.data.url === 'https://web.example.com/web-open?code=x' && !webOpenPage.data.failed,
+      'web-open page must decode http(s) url',
     );
-    webViewPage.onError();
-    assert(webViewPage.data.failed === true, 'web-view error must switch to failed state');
-    const invalidViewPage = loadPage('pages/web-view/web-view.js');
+    webOpenPage.onError();
+    assert(webOpenPage.data.failed === true, 'web-open error must switch to failed state');
+    const invalidViewPage = loadPage('pages/web-open/web-open.js');
     await invalidViewPage.onLoad({ url: encodeURIComponent('javascript:alert(1)') });
-    assert(invalidViewPage.data.failed === true, 'web-view page must reject non-http(s) urls');
+    assert(invalidViewPage.data.failed === true, 'web-open page must reject non-http(s) urls');
+  }
+
+  // ===== 分享查看页：scene 还原公开分享地址，不等待登录态 =====
+  {
+    const originalAuthPromise = global.getApp().globalData.authPromise;
+    global.getApp().globalData.authPromise = new Promise(() => {});
+    const sharePage = loadPage('pages/share/share.js');
+    sharePage.onLoad({ scene: '0198f3a72c0070008000000000000001' });
+    assert(
+      sharePage.data.url ===
+        'https://electrical.yangrucheng.top/share/0198f3a7-2c00-7000-8000-000000000001' &&
+        sharePage.data.failed === false,
+      'share page must open the public share url without waiting for login',
+    );
+    sharePage.onError();
+    assert(sharePage.data.failed === true, 'share page error must switch to failed state');
+    const invalidSharePage = loadPage('pages/share/share.js');
+    invalidSharePage.onLoad({ scene: 'not-a-share-token' });
+    assert(invalidSharePage.data.failed === true, 'share page must reject invalid scene');
+    global.getApp().globalData.authPromise = originalAuthPromise;
   }
 
   // ===== 绑定页：回跳目标 = 显式参数 > 启动参数；首次注册后一键回到分享目的页 =====

@@ -13,8 +13,18 @@ import { preventTableColumnCompression, tableColumnWidths } from '@/constants/ta
 import { usePagedTable } from '@/composables/usePagedTable'
 import { formatShanghaiTime } from '@/utils/time'
 import FormSurface from '@/components/FormSurface.vue'
+import ShareColumnPicker from '@/components/ShareColumnPicker.vue'
+import ShareImageExportDialog from '@/components/ShareImageExportDialog.vue'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
+
+const props = withDefaults(
+  defineProps<{
+    /** 「我的分享」：只列当前用户创建的分享，并隐藏创建人列。 */
+    mineOnly?: boolean
+  }>(),
+  { mineOnly: false },
+)
 
 const message = useMessage()
 const dialog = useDialog()
@@ -22,7 +32,12 @@ const { items, total, page, pageSize, loading, load, changePage, changePageSize 
   ShareListRead,
   Record<string, never>
 >({
-  fetch: (_filters, pager) => shareApi.listShares({ page: pager.page, page_size: pager.page_size }),
+  fetch: (_filters, pager) =>
+    shareApi.listShares({
+      page: pager.page,
+      page_size: pager.page_size,
+      ...(props.mineOnly ? { mine: true } : {}),
+    }),
   initialFilters: () => ({}),
   defaultPageSize: 20,
 })
@@ -38,6 +53,8 @@ const editingShare = ref<ShareListRead | null>(null)
 const selectedColumns = ref<string[]>([])
 const selectedExpiry = ref<ShareExpiryOption | 'keep'>('keep')
 const saving = ref(false)
+const showImageExport = ref(false)
+const imageExportToken = ref('')
 
 const {
   changedCount: changedFieldCount,
@@ -84,16 +101,6 @@ function openEditModal(row: ShareListRead) {
   selectedExpiry.value = 'keep'
   showEditModal.value = true
   markFormClean()
-}
-
-function toggleColumn(key: string) {
-  const selected = selectedColumns.value
-  if (selected.includes(key)) {
-    if (selected.length === 1) return
-    selectedColumns.value = selected.filter((current) => current !== key)
-  } else {
-    selectedColumns.value = [...selected, key]
-  }
 }
 
 async function saveEdit() {
@@ -152,6 +159,11 @@ function columnLabels(row: ShareListRead): string {
   const options = shareColumnOptions(row.share_type)
   const keys = row.columns ?? defaultShareColumnKeys(row.share_type)
   return keys.map((key) => options.find((option) => option.key === key)?.label ?? key).join('、')
+}
+
+function openImageExport(row: ShareListRead) {
+  imageExportToken.value = row.token
+  showImageExport.value = true
 }
 
 async function copyLink(token: string) {
@@ -220,22 +232,31 @@ const columns = preventTableColumnCompression<ShareListRead>([
     width: tableColumnWidths.datetime,
     render: (row) => formatShanghaiTime(row.created_at),
   },
-  {
-    title: '创建人',
-    key: 'created_by_name',
-    width: tableColumnWidths.person,
-    render: (row) => row.created_by_name ?? '—',
-  },
+  ...(props.mineOnly
+    ? []
+    : [
+        {
+          title: '创建人',
+          key: 'created_by_name',
+          width: tableColumnWidths.person,
+          render: (row: ShareListRead) => row.created_by_name ?? '—',
+        },
+      ]),
   {
     title: '操作',
     key: 'action',
-    width: 160,
+    width: 250,
     render: (row) =>
       h('div', { style: 'display:flex;gap:8px' }, [
         h(
           NButton,
           { size: 'small', secondary: true, onClick: () => void copyLink(row.token) },
           { default: () => '复制链接' },
+        ),
+        h(
+          NButton,
+          { size: 'small', secondary: true, onClick: () => openImageExport(row) },
+          { default: () => '导出图片' },
         ),
         h(NButton, { size: 'small', onClick: () => openEditModal(row) }, { default: () => '编辑' }),
       ]),
@@ -267,23 +288,7 @@ const columns = preventTableColumnCompression<ShareListRead>([
     >
       <template v-if="editingShare">
         <h3 class="dialog-section-title">展示列</h3>
-        <div class="column-card-grid">
-          <button
-            v-for="option in columnOptions"
-            :key="option.key"
-            type="button"
-            class="column-card"
-            :class="{ selected: selectedColumns.includes(option.key) }"
-            :disabled="selectedColumns.length === 1 && selectedColumns[0] === option.key"
-            :aria-pressed="selectedColumns.includes(option.key)"
-            @click="toggleColumn(option.key)"
-          >
-            <span class="column-card-check">
-              <span v-if="selectedColumns.includes(option.key)" class="column-card-check-icon" />
-            </span>
-            <span class="column-card-label">{{ option.label }}</span>
-          </button>
-        </div>
+        <ShareColumnPicker v-model="selectedColumns" :options="columnOptions" />
 
         <h3 class="dialog-section-title edit-section-title--expiry">到期时间</h3>
         <p class="expiry-current">当前到期：{{ currentExpiryLabel }}</p>
@@ -311,91 +316,11 @@ const columns = preventTableColumnCompression<ShareListRead>([
         </n-space>
       </template>
     </FormSurface>
+    <ShareImageExportDialog v-model:show="showImageExport" :token="imageExportToken" />
   </div>
 </template>
 
 <style scoped>
-.column-card-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.column-card {
-  display: flex;
-  align-items: center;
-  gap: var(--dialog-footer-gap);
-  min-height: 46px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--dialog-block-radius);
-  background: var(--color-surface-soft);
-  color: var(--color-text);
-  font-size: var(--dialog-body-size);
-  line-height: var(--dialog-body-line-height);
-  cursor: pointer;
-  text-align: left;
-  transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.column-card:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-}
-
-.column-card:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 1px;
-}
-
-.column-card.selected {
-  border-color: var(--color-primary);
-  background: var(--color-primary-soft);
-  box-shadow: 0 0 0 1px var(--color-primary) inset;
-  color: var(--color-primary);
-  font-weight: 600;
-}
-
-.column-card:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.column-card-check {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  flex: none;
-  place-items: center;
-  border: 1.5px solid var(--color-border);
-  border-radius: 6px;
-  background: var(--color-surface);
-}
-
-.column-card.selected .column-card-check {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-}
-
-.column-card-check-icon {
-  width: 10px;
-  height: 6px;
-  /* 勾选态底色是主色，勾选记号固定用白色，深色下同样清晰 */
-  border-left: 2px solid #fff;
-  border-bottom: 2px solid #fff;
-  transform: rotate(-45deg) translateY(-1px);
-}
-
-.column-card-label {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .edit-section-title--expiry {
   margin-top: var(--dialog-section-gap);
 }
@@ -405,11 +330,5 @@ const columns = preventTableColumnCompression<ShareListRead>([
   color: var(--color-text-muted);
   font-size: var(--dialog-body-size);
   line-height: var(--dialog-body-line-height);
-}
-
-@media (max-width: 640px) {
-  .column-card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 </style>
