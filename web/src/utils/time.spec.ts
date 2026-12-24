@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { dateToTimestamp, formatDate, formatElapsed, toShanghaiDate } from './time'
+import {
+  dateToTimestamp,
+  formatDate,
+  formatElapsed,
+  toIsoWithTimezone,
+  toShanghaiDate,
+} from './time'
+
+describe('东八区 ISO 输出', () => {
+  it('本地东八区时间往返不偏移（不受浏览器时区影响）', () => {
+    const timestamp = Date.parse('2026-12-24T11:11:41+08:00')
+    expect(toIsoWithTimezone(timestamp)).toBe('2026-12-24T11:11:41+08:00')
+  })
+
+  it('UTC 时间戳转换为东八区墙上时间', () => {
+    const timestamp = Date.parse('2026-12-24T03:11:41Z')
+    expect(toIsoWithTimezone(timestamp)).toBe('2026-12-24T11:11:41+08:00')
+  })
+
+  it('零点输出 00 而不是 24', () => {
+    const timestamp = Date.parse('2026-12-24T00:00:00+08:00')
+    expect(toIsoWithTimezone(timestamp)).toBe('2026-12-24T00:00:00+08:00')
+  })
+})
 
 describe('日期工具', () => {
   it('空日期返回 null，不回落到今天（可选日期必须保持留空）', () => {

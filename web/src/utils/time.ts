@@ -12,13 +12,26 @@ export const formatShanghaiTime = (value?: string): string => {
   }).format(new Date(value))
 }
 
+/**
+ * 时间戳 → 东八区带偏移的 ISO 字符串（`YYYY-MM-DDTHH:mm:ss+08:00`）。
+ *
+ * 直接用 Intl 取上海的墙上时间，不能先把墙上时间拼成字符串再用 `new Date(string)` 解析：
+ * 那样会按浏览器本地时区解析，在 UTC+8 浏览器上会把结果再整体减掉 8 小时。
+ */
 export const toIsoWithTimezone = (timestamp: number): string => {
-  const date = new Date(timestamp)
-  const shanghai = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Shanghai' }))
-  const offsetMs = shanghai.getTime() - date.getTime()
-  const adjusted = new Date(date.getTime() + offsetMs)
-  const base = adjusted.toISOString().slice(0, 19)
-  return `${base}+08:00`
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Shanghai',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(new Date(timestamp))
+  const value = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value || ''
+  return `${value('year')}-${value('month')}-${value('day')}T${value('hour')}:${value('minute')}:${value('second')}+08:00`
 }
 
 export const toShanghaiDate = (timestamp: number): string => {
