@@ -72,6 +72,7 @@ func init() {
 		}
 		return nil
 	})
+	lifecycle.OnShutdown(Wait)
 }
 
 // Wait 等待当前全部后台导入任务结束。
@@ -133,7 +134,7 @@ func RemoveFile(path string) {
 }
 
 // EnqueueImport 登记 PENDING 任务并启动后台执行；同类任务进行中时报 409 IMPORT_IN_PROGRESS。
-// 任务表是全局表，登记在独立会话里立即提交。
+// 任务表是全局表，任务行写在请求事务内，提交后再启动后台执行；请求回滚时清理已落盘的临时文件。
 func EnqueueImport(s *db.Session, importType, originalFilename, filePath string, processor Processor) (schema.ExcelImportJobRead, error) {
 	// 用 Redis 锁把「检查进行中 + 登记」串行化，保证多实例下 409 判断原子；
 	// Redis 不可用时 fail-closed，绝不退回可能重复登记的单实例语义。
@@ -145,49 +146,45 @@ func EnqueueImport(s *db.Session, importType, originalFilename, filePath string,
 		}
 		return schema.ExcelImportJobRead{}, err
 	}
-	job, err := func() (*model.ExcelImportJob, error) {
-		ss := db.SystemSession(context.Background())
-		defer ss.Close()
-		var active int64
-		found, err := ss.Find(&active,
-			"SELECT id FROM excel_import_job WHERE import_type = ? AND status IN ('PENDING', 'RUNNING') LIMIT 1",
-			importType)
-		if err != nil {
-			return nil, err
-		}
-		if found {
-			return nil, apperr.New("IMPORT_IN_PROGRESS", "同类导入任务正在进行中，请稍后再试").WithStatus(409)
-		}
-		now := common.UTCNow()
-		job := &model.ExcelImportJob{
-			ImportType:       importType,
-			Status:           domain.JobPending,
-			OriginalFilename: common.TruncateRunes(originalFilename, 255),
-			FilePath:         filePath,
-			CreatedAt:        now,
-			UpdatedAt:        now,
-		}
-		id, err := ss.Insert(
-			"INSERT INTO excel_import_job (import_type, status, original_filename, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-			job.ImportType, job.Status, job.OriginalFilename, job.FilePath, now, now)
-		if err != nil {
-			return nil, err
-		}
-		job.ID = id
-		if err := ss.Commit(); err != nil {
-			return nil, err
-		}
-		return job, nil
-	}()
+	s.AfterRollback(func() { RemoveFile(filePath) })
+	ss := s.System()
+	var active int64
+	found, err := ss.Find(&active,
+		"SELECT id FROM excel_import_job WHERE import_type = ? AND status IN ('PENDING', 'RUNNING') LIMIT 1",
+		importType)
 	if err != nil {
 		return schema.ExcelImportJobRead{}, err
 	}
+	if found {
+		return schema.ExcelImportJobRead{}, apperr.New("IMPORT_IN_PROGRESS", "同类导入任务正在进行中，请稍后再试").WithStatus(409)
+	}
+	now := common.UTCNow()
+	job := &model.ExcelImportJob{
+		ImportType:       importType,
+		Status:           domain.JobPending,
+		OriginalFilename: common.TruncateRunes(originalFilename, 255),
+		FilePath:         filePath,
+		CreatedAt:        now,
+		UpdatedAt:        now,
+	}
+	id, err := ss.Insert(
+		"INSERT INTO excel_import_job (import_type, status, original_filename, file_path, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
+		job.ImportType, job.Status, job.OriginalFilename, job.FilePath, now, now)
+	if err != nil {
+		return schema.ExcelImportJobRead{}, err
+	}
+	job.ID = id
+	s.AfterCommit(func() { startImportJob(id, processor) })
+	return schema.NewExcelImportJobRead(job), nil
+}
+
+func startImportJob(jobID int64, processor Processor) {
+	ctx := lifecycle.Context()
 	running.Add(1)
 	go func() {
 		defer running.Done()
-		RunJob(context.Background(), job.ID, processor)
+		RunJob(ctx, jobID, processor)
 	}()
-	return schema.NewExcelImportJobRead(job), nil
 }
 
 // GetImportJob 按 id + 类型读取导入任务。
@@ -283,6 +280,10 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	}()
 	if err != nil {
 		slog.Error(fmt.Sprintf("import job crashed job_id=%d error=%v", jobID, err))
+		if job.FilePath != "" {
+			RemoveFile(job.FilePath)
+		}
+		markImportFailed(ctx, jobID, "IMPORT_INIT_FAILED", fmt.Sprintf("导入任务启动失败：%v", err))
 		return
 	}
 	if !ok {
@@ -293,8 +294,6 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 
 	result, errCode, errMsg := runProcessor(ctx, jobID, filePath, processor)
 
-	s := db.SystemSession(ctx)
-	defer s.Close()
 	status := domain.JobSucceeded
 	if errCode != nil {
 		status = domain.JobFailed
@@ -305,15 +304,41 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 			slog.Error(fmt.Sprintf("import job result encode failed job_id=%d error=%v", jobID, err))
 		}
 	}
+	if finalizeErr := finalizeImportJob(ctx, jobID, status, resultJSON, errCode, errMsg); finalizeErr != nil {
+		slog.Error(fmt.Sprintf("import job finalize failed job_id=%d error=%v", jobID, finalizeErr))
+		markImportFailed(ctx, jobID, "IMPORT_FINALIZE_FAILED", fmt.Sprintf("导入任务收尾失败：%v", finalizeErr))
+	}
+}
+
+func finalizeImportJob(ctx context.Context, jobID int64, status string, resultJSON jtype.JSON, errCode, errMsg *string) error {
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	s := db.SystemSession(fctx)
+	defer s.Close()
 	now := common.UTCNow()
 	if _, err := s.Exec(
 		"UPDATE excel_import_job SET status = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ?",
 		status, resultJSON, errCode, errMsg, now, now, jobID); err != nil {
-		slog.Error(fmt.Sprintf("import job finalize failed job_id=%d error=%v", jobID, err))
+		return err
+	}
+	return s.Commit()
+}
+
+func markImportFailed(ctx context.Context, jobID int64, code, message string) {
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	s := db.SystemSession(fctx)
+	defer s.Close()
+	now := common.UTCNow()
+	text := common.TruncateRunes(message, 1000)
+	if _, err := s.Exec(
+		"UPDATE excel_import_job SET status = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status IN (?, ?)",
+		domain.JobFailed, code, text, now, now, jobID, domain.JobPending, domain.JobRunning); err != nil {
+		slog.Error(fmt.Sprintf("import job mark failed error job_id=%d error=%v", jobID, err))
 		return
 	}
 	if err := s.Commit(); err != nil {
-		slog.Error(fmt.Sprintf("import job finalize failed job_id=%d error=%v", jobID, err))
+		slog.Error(fmt.Sprintf("import job mark failed commit error job_id=%d error=%v", jobID, err))
 	}
 }
 

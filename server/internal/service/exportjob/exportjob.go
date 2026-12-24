@@ -68,6 +68,7 @@ func init() {
 		return nil
 	})
 	lifecycle.Worker("excel-export-cleanup-worker", nil, RunCleanupWorker)
+	lifecycle.OnShutdown(Wait)
 }
 
 // Wait 等待当前全部后台导出任务结束。
@@ -99,13 +100,13 @@ func removeFile(path string) {
 
 // EnqueueExport 登记 PENDING 任务并启动后台执行（导出只读，允许并发，不做 409 限制）。
 // params 是请求参数快照（序列化为 JSON，nil 存 NULL）；任务本身是全局表，不保存项目。
+// 任务行写在请求事务内：请求失败回滚时不会留下孤儿任务，也不会启动后台执行。
 func EnqueueExport(s *db.Session, exportType string, params any, processor Processor, createdBy *int64) (schema.ExcelExportJobRead, error) {
 	paramsJSON, err := jtype.ToJSON(params)
 	if err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
-	ss := db.SystemSession(context.Background())
-	defer ss.Close()
+	ss := s.System()
 	now := common.UTCNow()
 	id, err := ss.Insert(
 		"INSERT INTO excel_export_job (export_type, status, params, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
@@ -113,20 +114,21 @@ func EnqueueExport(s *db.Session, exportType string, params any, processor Proce
 	if err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
-	if err := ss.Commit(); err != nil {
-		return schema.ExcelExportJobRead{}, err
-	}
 	var job model.ExcelExportJob
 	if err := ss.Get(&job, "SELECT "+model.ColsExcelExportJob+" FROM excel_export_job WHERE id = ?", id); err != nil {
 		return schema.ExcelExportJobRead{}, err
 	}
-	_ = ss.Commit()
+	s.AfterCommit(func() { startExportJob(id, processor) })
+	return schema.NewExcelExportJobRead(&job), nil
+}
+
+func startExportJob(jobID int64, processor Processor) {
+	ctx := lifecycle.Context()
 	running.Add(1)
 	go func() {
 		defer running.Done()
-		RunJob(context.Background(), id, processor)
+		RunJob(ctx, jobID, processor)
 	}()
-	return schema.NewExcelExportJobRead(&job), nil
 }
 
 // visibleTo 任务可见性：创建者本人或系统管理员（无创建者的任务所有人可见）。
@@ -331,6 +333,8 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 	}()
 	if err != nil {
 		slog.Error(fmt.Sprintf("export job crashed job_id=%d error=%v", jobID, err))
+		removeFile(filePath)
+		markExportFailed(ctx, jobID, "EXPORT_INIT_FAILED", fmt.Sprintf("导出任务启动失败：%v", err))
 		return
 	}
 	if !ok {
@@ -339,31 +343,56 @@ func RunJob(ctx context.Context, jobID int64, processor Processor) {
 
 	result, downloadFilename, errCode, errMsg := runProcessor(ctx, jobID, filePath, processor)
 
-	func() {
-		s := db.SystemSession(ctx)
-		defer s.Close()
-		status := domain.JobSucceeded
-		if errCode != nil {
-			status = domain.JobFailed
-		}
-		resultJSON, err := jtype.ToJSON(result)
-		if err != nil {
-			slog.Error(fmt.Sprintf("export job result encode failed job_id=%d error=%v", jobID, err))
-		}
-		now := common.UTCNow()
-		if _, err := s.Exec(
-			"UPDATE excel_export_job SET status = ?, download_filename = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ?",
-			status, downloadFilename, resultJSON, errCode, errMsg, now, now, jobID); err != nil {
-			slog.Error(fmt.Sprintf("export job finalize failed job_id=%d error=%v", jobID, err))
-			return
-		}
-		if err := s.Commit(); err != nil {
-			slog.Error(fmt.Sprintf("export job finalize failed job_id=%d error=%v", jobID, err))
-		}
-	}()
+	status := domain.JobSucceeded
+	if errCode != nil {
+		status = domain.JobFailed
+	}
+	resultJSON, err := jtype.ToJSON(result)
+	if err != nil {
+		slog.Error(fmt.Sprintf("export job result encode failed job_id=%d error=%v", jobID, err))
+	}
+	if finalizeErr := finalizeExportJob(ctx, jobID, status, downloadFilename, resultJSON, errCode, errMsg); finalizeErr != nil {
+		slog.Error(fmt.Sprintf("export job finalize failed job_id=%d error=%v", jobID, finalizeErr))
+		removeFile(filePath)
+		markExportFailed(ctx, jobID, "EXPORT_FINALIZE_FAILED", fmt.Sprintf("导出任务收尾失败：%v", finalizeErr))
+		return
+	}
 	if errCode != nil {
 		// 失败即删：不留残缺 / 完成态文件；成功则保留至保留期由清理任务收敛。
 		removeFile(filePath)
+	}
+}
+
+func finalizeExportJob(ctx context.Context, jobID int64, status string, downloadFilename *string, resultJSON jtype.JSON, errCode, errMsg *string) error {
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	s := db.SystemSession(fctx)
+	defer s.Close()
+	now := common.UTCNow()
+	if _, err := s.Exec(
+		"UPDATE excel_export_job SET status = ?, download_filename = ?, result = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ?",
+		status, downloadFilename, resultJSON, errCode, errMsg, now, now, jobID); err != nil {
+		return err
+	}
+	return s.Commit()
+}
+
+// markExportFailed 在初始化 / 收尾失败时把任务尽力收敛到终态，避免前端轮询永远停在 PENDING / RUNNING。
+func markExportFailed(ctx context.Context, jobID int64, code, message string) {
+	fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	s := db.SystemSession(fctx)
+	defer s.Close()
+	now := common.UTCNow()
+	text := common.TruncateRunes(message, 1000)
+	if _, err := s.Exec(
+		"UPDATE excel_export_job SET status = ?, error_code = ?, error_message = ?, finished_at = ?, updated_at = ? WHERE id = ? AND status IN (?, ?)",
+		domain.JobFailed, code, text, now, now, jobID, domain.JobPending, domain.JobRunning); err != nil {
+		slog.Error(fmt.Sprintf("export job mark failed error job_id=%d error=%v", jobID, err))
+		return
+	}
+	if err := s.Commit(); err != nil {
+		slog.Error(fmt.Sprintf("export job mark failed commit error job_id=%d error=%v", jobID, err))
 	}
 }
 

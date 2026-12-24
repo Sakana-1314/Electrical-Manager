@@ -28,7 +28,22 @@ var (
 	startups []startup
 	workers  []worker
 	closers  []func()
+	rootCtx  = context.Background()
 )
+
+// Context 返回服务生命周期根 context（随进程退出取消）；后台任务用它代替 context.Background()，
+// 既能随停机取消，也便于 OnShutdown 等待收尾。
+func Context() context.Context {
+	mu.Lock()
+	defer mu.Unlock()
+	return rootCtx
+}
+
+func setRootContext(ctx context.Context) {
+	mu.Lock()
+	rootCtx = ctx
+	mu.Unlock()
+}
 
 // OnStartup 登记启动任务；order 越小越先执行（与原 lifespan 中的顺序一致）。
 func OnStartup(order int, name string, fn func(ctx context.Context) error) {
@@ -53,6 +68,7 @@ func OnShutdown(fn func()) {
 
 // RunStartup 执行全部启动任务（单个失败只记日志，不阻止启动）。
 func RunStartup(ctx context.Context) {
+	setRootContext(ctx)
 	mu.Lock()
 	items := append([]startup{}, startups...)
 	mu.Unlock()
@@ -66,6 +82,7 @@ func RunStartup(ctx context.Context) {
 
 // StartWorkers 启动后台任务，返回等待全部退出的函数。
 func StartWorkers(ctx context.Context) (wait func()) {
+	setRootContext(ctx)
 	mu.Lock()
 	items := append([]worker{}, workers...)
 	mu.Unlock()

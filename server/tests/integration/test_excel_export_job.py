@@ -447,3 +447,39 @@ async def test_export_limit_exceeded_surfaces_as_job_failure(
     assert job["status"] == "FAILED"
     assert job["error_code"] == "EXPORT_RESULT_LIMIT_EXCEEDED"
     assert "10000" in (job["error_message"] or "")
+
+
+@pytest.mark.asyncio
+async def test_enqueue_export_rolls_back_with_request(client: AsyncClient) -> None:
+    response = await client.post("/api/v1/__test__/export-jobs/enqueue-rollback", json={})
+    assert response.status_code >= 400, response.text
+    assert response.json()["code"] == "TEST_ROLLBACK"
+    async with project_session() as session:
+        rows = list(
+            (
+                await session.scalars(
+                    select(ExcelExportJob).where(ExcelExportJob.export_type == "ROLLBACK_TEST")
+                )
+            ).all()
+        )
+    assert rows == []
+
+
+@pytest.mark.asyncio
+async def test_export_job_init_failure_reaches_failed(
+    client: AsyncClient, tmp_path
+) -> None:
+    blocker = tmp_path / "not-a-dir"
+    blocker.write_text("x", encoding="utf-8")
+    job_id = await _insert_job(export_type="INIT_FAIL", status=ExcelExportJobStatus.PENDING)
+    await _test_hook(
+        client,
+        "run-init-fail",
+        {"job_id": job_id, "upload_dir": str(blocker)},
+    )
+    async with project_session() as session:
+        row = await session.get(ExcelExportJob, job_id)
+    assert row is not None
+    assert row.status == ExcelExportJobStatus.FAILED
+    assert row.error_code == "EXPORT_INIT_FAILED"
+    assert row.finished_at is not None
