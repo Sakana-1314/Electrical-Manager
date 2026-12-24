@@ -509,7 +509,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | --- | --- |
 | 发布 | `events.Publish(s, eventType, data)` 在业务事务内写 `domain_event`；事务回滚时事件不落库 |
 | 事件目录 | `server/internal/domain/events.go` 的 `EventCatalog`：事件值、中文名、所属模块、说明；管理端自定义推送按目录勾选 |
-| 投递 | `domain-event-dispatcher` 用 `FOR UPDATE SKIP LOCKED` 认领 `PENDING` 事件，交给订阅者（环境变量 Webhook、管理端自定义推送），成功后标 `DONE`，失败按 1/5/15/60/180 分钟退避，最多 5 次 |
+| 投递 | `domain-event-dispatcher` 用 `FOR UPDATE SKIP LOCKED` 认领 `PENDING` 事件（以及超过 5 分钟租约的 `PROCESSING` 事件），交给订阅者（环境变量 Webhook、管理端自定义推送），成功后标 `DONE`，失败按 1/5/15/60/180 分钟退避（最多 5 次重试、共 6 次尝试）；终态事件保留 30 天后由清理任务删除 |
 | 幂等 | `domain_event.event_id` 唯一；`webhook_delivery` 以 `(event_id, platform)` 唯一，重复投递不会重复发送 |
 | 项目 | `domain_event` 是全局 outbox，不带 `project_id`；事件载荷按业务需要携带项目信息 |
 | 选型 | 同事务强一致 → service 门面；异步副作用 / 通知 → 事件；对外客户端 → HTTP API；禁止模块间在进程内互发 HTTP |
@@ -1109,8 +1109,9 @@ flowchart LR
 #### 常驻任务（`lifecycle.StartWorkers`，每个一个 goroutine，panic 会被记录而不拖垮进程）
 | 任务名 | 实现 | 触发/周期 | 关键参数 |
 | --- | --- | --- | --- |
-| `domain-event-dispatcher` | `events.RunWorker` | 循环认领 `domain_event` 并投递，空闲时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`FOR UPDATE SKIP LOCKED` |
-| `webhook-delivery-worker` | `webhook.RunDeliveryWorker` | 循环投递待发送 webhook，无可投递时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=5`；退避 `retryMinutes=(1,5,15,60,180)`；`sendingLease=5m`；HTTP 读写超时 8s / 连接 3s，不跟随重定向 |
+| `domain-event-dispatcher` | `events.RunWorker` | 循环认领 `domain_event` 并投递，空闲时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=6`（5 次重试）；退避 `retryMinutes=(1,5,15,60,180)`；`processingLease=5m`；`FOR UPDATE SKIP LOCKED` |
+| `domain-event-cleanup-worker` | `events.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 删除终态（`DONE`/`FAILED`）且超过 30 天的事件 |
+| `webhook-delivery-worker` | `webhook.RunDeliveryWorker` | 循环投递待发送 webhook，无可投递时等待 2 秒再轮询 | `pollInterval=2s`；`maxAttempts=6`（5 次重试）；退避 `retryMinutes=(1,5,15,60,180)`；`sendingLease=5m`；HTTP 读写超时 8s / 连接 3s，不跟随重定向 |
 | `attachment-cleanup` | `attachment.RunCleanupWorker` | 睡到下一个北京时间 02:00（`file.AttachmentPurgeHour`，`common.Shanghai` 时区）后循环清理（一轮什么都没清也没撤销就结束） | 仅当 `APP_ATTACHMENT_CLEANUP_ENABLED` 为真时启动；批次上限 200；对 `file_object.deleted_at` 非空的待删除附件**逐张复查被引用次数**：复查到新增引用即撤销删除（不等保留期），仍无引用且已过保留期（提交删除的完整 7 天后的第一个 2 点，`file.AttachmentRetentionDays=7`）才物理删除数据库行与磁盘文件，保留期未满的继续留着；批量标记（`file.SoftDeleteUnreferenced`）另有**新人保护期**：上传未满 `file.AttachmentUnreferencedMinAgeDays=7` 天且从未被引用过的附件不会被标记，只在回执的 `skipped_recent_count` 里回报；`FOR UPDATE SKIP LOCKED`。物理清除只能由本任务完成，**没有手动物理删除接口** |
 | `excel-export-cleanup-worker` | `exportjob.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 终态任务保留 3 天；顺带清理 `<upload_dir>/exports` 下超过 24 小时的 `.tmp` 孤儿文件 |
 | `share-link-cleanup-worker` | `share.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 删除 `expires_at < now` 的行 |

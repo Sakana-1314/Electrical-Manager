@@ -9,6 +9,25 @@ import (
 	"time"
 )
 
+func TestRetryDelaySchedule(t *testing.T) {
+	want := []time.Duration{
+		1 * time.Minute,
+		5 * time.Minute,
+		15 * time.Minute,
+		60 * time.Minute,
+		180 * time.Minute,
+	}
+	for attempt := int64(1); attempt <= int64(len(want)); attempt++ {
+		delay, ok := retryDelay(attempt)
+		if !ok || delay != want[attempt-1] {
+			t.Fatalf("attempt %d delay = %v ok=%v, want %v", attempt, delay, ok, want[attempt-1])
+		}
+	}
+	if _, ok := retryDelay(int64(len(want) + 1)); ok {
+		t.Fatal("第 6 次尝试失败后不应再安排重试")
+	}
+}
+
 func testPayload() map[string]any {
 	return map[string]any{
 		"event_id":    "10000000-0000-4000-8000-000000000001",
