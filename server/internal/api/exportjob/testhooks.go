@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/exportjob"
@@ -109,6 +110,28 @@ func registerTestHooks(r *web.Router) {
 			return err
 		}
 		return c.OK(job)
+	})
+	g.POST("/export-jobs/enqueue-rollback", func(c *web.Ctx) error {
+		if _, err := exportjob.EnqueueExport(c.DB, "ROLLBACK_TEST", map[string]any{},
+			exportHookProcessor(hookRun{Processor: "ok", Result: map[string]any{}, Content: "xlsx"}), nil); err != nil {
+			return err
+		}
+		return apperr.New("TEST_ROLLBACK", "模拟请求失败回滚")
+	})
+	g.POST("/export-jobs/run-init-fail", func(c *web.Ctx) error {
+		var body struct {
+			JobID     int64  `json:"job_id"`
+			UploadDir string `json:"upload_dir"`
+		}
+		if err := hookBody(c, &body); err != nil {
+			return err
+		}
+		oldUploadDir := config.S.UploadDir
+		config.S.UploadDir = body.UploadDir
+		defer func() { config.S.UploadDir = oldUploadDir }()
+		exportjob.RunJob(context.Background(), body.JobID,
+			exportHookProcessor(hookRun{Processor: "ok", Result: map[string]any{}}))
+		return c.OK(map[string]any{"ok": true})
 	})
 }
 
