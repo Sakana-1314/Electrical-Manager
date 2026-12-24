@@ -402,36 +402,38 @@ async function saveEditRecord() {
   }
   editSaving.value = true
   try {
+    const payload = {
+      ...editForm,
+      plan_date: toShanghaiDate(planDate),
+      purchase_date: toShanghaiDate(purchaseDate),
+      consolidation_date: editConsolidationDate.value
+        ? toShanghaiDate(editConsolidationDate.value)
+        : undefined,
+      sailing_date: editSailingDate.value ? toShanghaiDate(editSailingDate.value) : undefined,
+      contract_sign_date: editContractSignDate.value
+        ? toShanghaiDate(editContractSignDate.value)
+        : undefined,
+      // 单价可留空：留空即清空该字段（后端 PATCH 是全量覆盖）。
+      unit_price: editUnitPrice.value === null ? null : editUnitPrice.value.toFixed(2),
+      material_code: editForm.material_code?.trim() || undefined,
+      category: editForm.category?.trim() || undefined,
+      subitem_no: editForm.subitem_no?.trim() || undefined,
+      plan_remark: editForm.plan_remark?.trim() || undefined,
+      record_remark: editForm.record_remark?.trim() || undefined,
+      purchase_order_no: editForm.purchase_order_no?.trim() || null,
+      trace_no: editForm.trace_no?.trim() || null,
+      contract_no: editForm.contract_no?.trim() || null,
+      vessel_no: editForm.vessel_no?.trim() || null,
+      consolidation_port: editForm.consolidation_port?.trim() || null,
+      salesperson: editForm.salesperson?.trim() || undefined,
+      image_ids: editImages.value.map((image) => image.id),
+      version: editForm.version,
+    }
     await procurementApi.updateRecord(
       editing.value.line_id,
-      {
-        ...editForm,
-        plan_date: toShanghaiDate(planDate),
-        purchase_date: toShanghaiDate(purchaseDate),
-        consolidation_date: editConsolidationDate.value
-          ? toShanghaiDate(editConsolidationDate.value)
-          : undefined,
-        sailing_date: editSailingDate.value ? toShanghaiDate(editSailingDate.value) : undefined,
-        contract_sign_date: editContractSignDate.value
-          ? toShanghaiDate(editContractSignDate.value)
-          : undefined,
-        // 单价可留空：留空即清空该字段（后端 PATCH 是全量覆盖）。
-        unit_price: editUnitPrice.value === null ? null : editUnitPrice.value.toFixed(2),
-        material_code: editForm.material_code?.trim() || undefined,
-        category: editForm.category?.trim() || undefined,
-        subitem_no: editForm.subitem_no?.trim() || undefined,
-        plan_remark: editForm.plan_remark?.trim() || undefined,
-        record_remark: editForm.record_remark?.trim() || undefined,
-        purchase_order_no: editForm.purchase_order_no?.trim() || null,
-        trace_no: editForm.trace_no?.trim() || null,
-        contract_no: editForm.contract_no?.trim() || null,
-        vessel_no: editForm.vessel_no?.trim() || null,
-        consolidation_port: editForm.consolidation_port?.trim() || null,
-        salesperson: editForm.salesperson?.trim() || undefined,
-        image_ids: editImages.value.map((image) => image.id),
-      },
+      payload,
       editing.value.project_id,
-      submitConfig(submitKey.current()),
+      submitConfig(submitKey.current(payload)),
     )
     submitKey.reset()
     markFormClean()

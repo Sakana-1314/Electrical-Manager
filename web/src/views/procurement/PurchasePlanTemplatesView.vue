@@ -605,7 +605,7 @@ async function submitBatchGenerate() {
     const created = await purchasePlanTemplateApi.batchGeneratePurchasePlans(
       selectedTemplateIds.value,
       projectId,
-      submitConfig(batchSubmitKey.current()),
+      submitConfig(batchSubmitKey.current({ template_ids: selectedTemplateIds.value, projectId })),
     )
     message.success(`已生成 ${created.length} 条申购计划（需求日期为今天）`)
     showBatchGenerate.value = false
