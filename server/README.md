@@ -18,8 +18,8 @@ https://<服务域名>/api/v1/mcp/?token=<接口令牌>
 ```
 
 支持自定义请求头的 MCP 客户端也可以把地址设为不含查询参数的 `/api/v1/mcp/`，并发送
-`X-API-Token` 或 `Authorization: Bearer <接口令牌>`。连接上的 `?project_id=` 决定申购类工具的项目
-上下文（缺省用默认项目）。
+`X-API-Token` 或 `Authorization: Bearer <接口令牌>`。MCP 链接只携带 `token`，不带 `project_id`
+参数；申购类工具固定使用默认项目作为项目上下文。
 
 MCP 工具不再转发网页接口，而是来自 `internal/service/agent` 的专用「工具能力」注册表：工具直接调用
 业务 service，按当前用户权限位与管理员启停状态过滤，并同时供站内智能体使用。13 个工具（11 个申购工具 + 资源查找 / 读取）按 AI

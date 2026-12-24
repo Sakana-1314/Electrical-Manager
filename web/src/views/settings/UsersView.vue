@@ -10,7 +10,6 @@ import { preventTableColumnCompression } from '@/constants/table'
 import { activeBackendUrl } from '@/api/backend'
 import { resolveMcpUrl } from '@/config/env'
 import { usePagedTable } from '@/composables/usePagedTable'
-import { useProjectStore } from '@/stores/project'
 import { formatShanghaiTime } from '@/utils/time'
 import { buildOrganizationOptions } from '@/utils/organization'
 import PinyinSelect from '@/components/PinyinSelect.vue'
@@ -114,12 +113,9 @@ const mergeSource = computed(
 const boundCount = computed(
   () => items.value.filter((item) => (item.third_party_account_count ?? 0) > 0).length,
 )
-const project = useProjectStore()
-// MCP 地址带上当前项目：Agent 连上后就按这个项目读写数据（不带则用系统默认项目）
+// MCP 地址只带接口令牌，不带 project 参数（申购工具固定使用系统默认项目）
 const mcpUrl = computed(() =>
-  editing.value?.api_token
-    ? resolveMcpUrl(activeBackendUrl(), editing.value.api_token, project.currentProjectId)
-    : '',
+  editing.value?.api_token ? resolveMcpUrl(activeBackendUrl(), editing.value.api_token) : '',
 )
 const form = reactive({
   username: '',

@@ -253,7 +253,7 @@
 | 匿名分享页 `GET /procurement/shares/{token}` | 不带项目参数，系统上下文按分享行的 `item_ids` 读取数据 |
 | 匿名导出下载 `GET /procurement/export-jobs/files/{file_uuid}` | 不带项目参数（uuid 不可猜解） |
 | 小程序 | 与网页端共用统一接口：申购计划 / 记录列表筛选面板显式传 `project_id`（默认 `all`）；其余申购请求未显式指定时由请求层带当前项目，全局接口不注入该参数 |
-| MCP | 连接链接 `?project_id=` 决定项目（合法且启用的项目优先，缺省或无效时用默认项目）；全部申购工具使用该项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
+| MCP | 连接链接只携带 `?token=`，不带 `project_id` 参数；全部申购工具固定使用默认项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 内置智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `?project_id=` 仅作为连接内申购类工具的项目上下文（静默使用申购模块当前项目，缺省 / 无效 / 停用回退默认项目） |
 | 后台任务（导入 / 导出 / 清理、事件投递） | 任务表与事件表是全局表，不保存 `project_id`；后台 goroutine 用 `db.SystemSession` 系统上下文执行 |
 
