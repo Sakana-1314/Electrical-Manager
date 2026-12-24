@@ -47,6 +47,7 @@ const {
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选/重新激活时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
   },
+  refreshKeys: ['stock-materials'],
 })
 
 // 详情弹窗：materialId 为 null 即新建

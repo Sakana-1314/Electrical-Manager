@@ -68,6 +68,7 @@ const {
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
   },
+  refreshKeys: ['warehouse-operations'],
 })
 
 // 流水详情弹窗（原 /warehouse/operations/:id 详情页）
