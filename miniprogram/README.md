@@ -62,9 +62,16 @@
 个人信息页「进入网页版」先等当前项目解析完成，再调 `POST /auth/handoff-codes` 创建一次性登录交接码
 （60 秒有效），把交接码、当前项目 `project_id` 与目标路径拼成
 `{web_base_url}/web-open?code=…&path=/&project_id=…`，然后通过 `wx.navigateTo` 在当前小程序内打开
-`pages/web-view/web-view?url=…`，由该页的 `<web-view>` 加载网页版。网页端用一次性交接码兑换与密码登录
+`pages/web-open/web-open?url=…`，由该页的 `<web-view>` 加载网页版。网页端用一次性交接码兑换与密码登录
 相同的完整会话（`access` + `refresh` + 用户信息），并先解析写回当前项目再落到工作台，避免进入业务页后
 因缺少 `project_id` 报 `PROJECT_REQUIRED`。需要在小程序后台把 `APP_WEB_BASE_URL` 的域名配置为业务域名。
+
+## 分享查看（小程序内 web-view）
+
+公开分享页仍无需登录。分享图片右下角的小程序码指向 `pages/share/share`，`scene` 为去掉连字符的分享 token；
+该页不等待登录态、不申请交接码，直接用 `<web-view>` 打开 `{WEB_ORIGIN}/share/{token}`。
+需要在后台把网页端域名配置为业务域名，并先发布包含 `pages/share/share` 的小程序版本（或把
+`APP_WECHAT_MINI_PROGRAM_CODE_ENV` 配置为 `trial` 联调）。
 
 ## 智能体语音输入（WechatSI 插件）
 

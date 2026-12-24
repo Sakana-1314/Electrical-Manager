@@ -1,8 +1,8 @@
-// 小程序内 web-view：在当前小程序里承载网页版，网页自己完成登录。
+// 「进入网页版」专用 web-view 页面：在当前小程序里承载网页版，网页自己完成登录。
 //
 // web-view 只能加载配置在业务域名里的地址，且小程序不能直接改网页的 localStorage；
 // 地址由个人信息页拼好（`/web-open?code=…&path=…&project_id=…`），
-// 本页只负责「打开 + 出错兜底」。
+// 本页只负责「打开 + 出错兜底」。公开分享查看使用独立页面 pages/share/share，不经过这里。
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { buildRedirectQuery } = require('../../utils/navigation');
 const { getMessages, t } = require('../../utils/i18n');
@@ -36,7 +36,7 @@ Page({
       }
       if (session.requires_profile) {
         const redirect = buildRedirectQuery(
-          `/pages/web-view/web-view?url=${encodeURIComponent(url)}`,
+          `/pages/web-open/web-open?url=${encodeURIComponent(url)}`,
         );
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;

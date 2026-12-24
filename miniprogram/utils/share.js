@@ -1,3 +1,5 @@
+const { WEB_ORIGIN } = require('./assets');
+
 /**
  * 分享链接里的搜索与筛选参数。
  *
@@ -78,8 +80,27 @@ function isAllowedShareValue(value, allowed) {
   return allowed.indexOf(value) !== -1;
 }
 
+/**
+ * 分享查看页小程序码的 scene 是去掉连字符的 32 位 token：还原成标准 UUID 后再拼公开分享页地址。
+ * @param {string} rawScene 小程序码 / 页面参数里的 scene
+ * @returns {string} 形如 https://<web>/share/<uuid>；scene 无效时返回空串。
+ */
+function shareViewUrlFromScene(rawScene) {
+  let scene = String(rawScene || '').trim();
+  try {
+    scene = decodeURIComponent(scene);
+  } catch (_error) {
+    // 保留原值，交给下面的格式校验兜底。
+  }
+  const compact = scene.toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(compact)) return '';
+  const uuid = `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+  return `${String(WEB_ORIGIN).replace(/\/+$/, '')}/share/${uuid}`;
+}
+
 module.exports = {
   buildSharePath,
+  shareViewUrlFromScene,
   decodeShareValue,
   isAllowedShareValue,
   readShareParams,
