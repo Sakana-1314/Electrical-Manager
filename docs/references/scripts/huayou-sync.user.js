@@ -1968,7 +1968,11 @@
         }
         if (result.redirected) return;
       }
-      status("待机");
+      if (sessionTokenStatus().state === "expired") {
+        status("登录态已到期", "warn");
+      } else {
+        status("待机");
+      }
     });
   };
 
