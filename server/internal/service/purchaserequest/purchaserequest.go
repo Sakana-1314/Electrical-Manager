@@ -354,8 +354,8 @@ func imagesFromFiles(files []model.FileObject) []material.Image {
 // ---------------- 转入申购记录 ----------------
 
 // MovePlanToRecord 对应 move_plan_to_record。
-func MovePlanToRecord(s *db.Session, materialID int64, data schema.MovePurchasePlanRequest) (*Line, error) {
-	lines, err := MovePlansToRecord(s, []int64{materialID}, data)
+func MovePlanToRecord(s *db.Session, materialID int64, data schema.MovePurchasePlanRequest, isAdmin bool) (*Line, error) {
+	lines, err := MovePlansToRecord(s, []int64{materialID}, data, isAdmin)
 	if err != nil {
 		return nil, err
 	}
@@ -363,13 +363,13 @@ func MovePlanToRecord(s *db.Session, materialID int64, data schema.MovePurchaseP
 }
 
 // BatchMovePlansToRecord 对应 batch_move_plans_to_record。
-func BatchMovePlansToRecord(s *db.Session, data schema.BatchMovePurchasePlansRequest) ([]*Line, error) {
-	return MovePlansToRecord(s, data.MaterialIDs, data.MovePurchasePlanRequest)
+func BatchMovePlansToRecord(s *db.Session, data schema.BatchMovePurchasePlansRequest, isAdmin bool) ([]*Line, error) {
+	return MovePlansToRecord(s, data.MaterialIDs, data.MovePurchasePlanRequest, isAdmin)
 }
 
 // MovePlansToRecord 实时把计划转成记录：加项目级互斥锁后，校验/幂等判断 → 锁定计划 → 新建记录与快照 →
 // 同事务删除计划。同一批次重试会按 source_plan_id 返回已生成的记录。
-func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurchasePlanRequest) ([]*Line, error) {
+func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurchasePlanRequest, isAdmin bool) ([]*Line, error) {
 	seen := map[int64]bool{}
 	ids := []int64{}
 	for _, id := range materialIDs {
@@ -419,6 +419,13 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	}
 	if err := material.LoadPurchaseRelations(s, materials); err != nil {
 		return nil, err
+	}
+	if !isAdmin {
+		for _, m := range materials {
+			if m.StatusValue() == domain.PlanStatusArchived {
+				return nil, apperr.New("ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN", "仅系统管理员可操作已归档申购计划").WithStatus(403)
+			}
+		}
 	}
 	uncoded := []int64{}
 	for _, m := range materials {

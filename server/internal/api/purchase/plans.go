@@ -175,7 +175,7 @@ func createMaterial(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	item, err := material.CreatePurchase(c.DB, data)
+	item, err := material.CreatePurchase(c.DB, data, isSystemAdmin(c))
 	if err != nil {
 		return err
 	}
@@ -406,7 +406,7 @@ func batchMoveToRecord(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	lines, err := purchaserequest.BatchMovePlansToRecord(c.DB, data)
+	lines, err := purchaserequest.BatchMovePlansToRecord(c.DB, data, isSystemAdmin(c))
 	if err != nil {
 		return err
 	}
@@ -420,7 +420,7 @@ func batchUpdateMaterials(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	items, err := material.BatchUpdatePurchases(c.DB, data)
+	items, err := material.BatchUpdatePurchases(c.DB, data, isSystemAdmin(c))
 	if err != nil {
 		return err
 	}
@@ -455,7 +455,7 @@ func updateMaterial(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if item, err = material.UpdatePurchase(c.DB, item, data); err != nil {
+	if item, err = material.UpdatePurchase(c.DB, item, data, isSystemAdmin(c)); err != nil {
 		return err
 	}
 	return c.OK(material.PurchaseRead(item))
@@ -472,7 +472,7 @@ func deleteMaterial(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	if err := material.DeletePurchase(c.DB, item, ifMatch); err != nil {
+	if err := material.DeletePurchase(c.DB, item, ifMatch, isSystemAdmin(c)); err != nil {
 		return err
 	}
 	return c.NoContent()
@@ -486,7 +486,7 @@ func moveToRecord(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	line, err := purchaserequest.MovePlanToRecord(c.DB, id, data)
+	line, err := purchaserequest.MovePlanToRecord(c.DB, id, data, isSystemAdmin(c))
 	if err != nil {
 		return err
 	}

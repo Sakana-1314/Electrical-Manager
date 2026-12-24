@@ -100,7 +100,7 @@ async def test_purchase_plan_status_filter_and_batch_archive(client: AsyncClient
 
     archive_response = await client.patch(
         "/api/v1/procurement/plans/batch",
-        headers=purchase_headers,
+        headers=admin_headers,
         json={
             "materials": [{"id": archived["id"], "version": archived["version"]}],
             "status": "已归档",
@@ -108,6 +108,7 @@ async def test_purchase_plan_status_filter_and_batch_archive(client: AsyncClient
     )
     assert archive_response.status_code == 200, archive_response.text
     assert archive_response.json()[0]["status"] == "已归档"
+    archived_row = archive_response.json()[0]
 
     normal_list = await client.get(
         "/api/v1/procurement/plans",
@@ -160,6 +161,40 @@ async def test_purchase_plan_status_filter_and_batch_archive(client: AsyncClient
         f"/api/v1/procurement/plans/{archived['id']}", headers=admin_headers
     )
     assert admin_detail.status_code == 200
+
+    # 归档计划的写入保护：非管理员不能归档、修改、删除或转入已归档计划
+    non_admin_archive = await client.patch(
+        "/api/v1/procurement/plans/batch",
+        headers=purchase_headers,
+        json={
+            "materials": [{"id": normal["id"], "version": normal["version"]}],
+            "status": "已归档",
+        },
+    )
+    assert non_admin_archive.status_code == 403, non_admin_archive.text
+    assert non_admin_archive.json()["code"] == "ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN"
+
+    for response in (
+        await client.patch(
+            "/api/v1/procurement/plans/batch",
+            headers=purchase_headers,
+            json={
+                "materials": [{"id": archived["id"], "version": archived_row["version"]}],
+                "status": "正常",
+            },
+        ),
+        await client.delete(
+            f"/api/v1/procurement/plans/{archived['id']}",
+            headers={**purchase_headers, "If-Match": str(archived_row["version"])},
+        ),
+        await client.post(
+            f"/api/v1/procurement/plans/{archived['id']}/move-to-record",
+            headers=purchase_headers,
+            json={"purchase_date": "2026-07-18"},
+        ),
+    ):
+        assert response.status_code == 403, response.text
+        assert response.json()["code"] == "ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN"
 
     invalid = await client.get(
         "/api/v1/procurement/plans",
