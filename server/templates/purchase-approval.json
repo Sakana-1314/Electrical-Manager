@@ -23,10 +23,7 @@
       "M": 13.33,
       "N": 13.33,
       "O": 7.33,
-      "P": 14.0,
-      "Q": 12.0,
-      "R": 22.0,
-      "S": 22.0
+      "P": 14.0
     }
   },
   "styles": {
@@ -54,15 +51,6 @@
       "horizontal": "center",
       "vertical": "center",
       "number_format": "yyyy/m/d",
-      "border": true
-    },
-    "highlight": {
-      "font_name": "等线",
-      "font_size": 11,
-      "fill": "D9EAD3",
-      "horizontal": "center",
-      "vertical": "center",
-      "wrap_text": true,
       "border": true
     }
   },
@@ -145,22 +133,6 @@
       "column": "P",
       "header": "图片",
       "field": "images"
-    },
-    {
-      "column": "Q",
-      "empty": true
-    },
-    {
-      "column": "R",
-      "header": "物料型号",
-      "field": "material_model",
-      "style": "highlight"
-    },
-    {
-      "column": "S",
-      "header": "计划型号",
-      "field": "plan_model_display",
-      "style": "highlight"
     }
   ]
 }

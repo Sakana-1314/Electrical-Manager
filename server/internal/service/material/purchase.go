@@ -737,7 +737,7 @@ func ValidatePurchaseApplicationExport(materials []*Purchase) error {
 		{"material_code", "编码", func(p *Purchase) bool { return blankPtr(p.MaterialCode) }},
 		{"subitem_no", "子项号", func(p *Purchase) bool { return blankPtr(p.SubitemNo) }},
 		{"usage", "用途", func(p *Purchase) bool { return blankStr(p.Usage) }},
-	}, "PURCHASE_APPLICATION_EXPORT_FIELDS_REQUIRED", "导出采购申请表前请补全：")
+	}, "PURCHASE_APPLICATION_EXPORT_FIELDS_REQUIRED", "导出 WMS 申购表前请补全：")
 }
 
 // ValidatePurchaseApprovalExport 对应 validate_purchase_approval_export：子项号、物资名称、型号、申请数量、单位、用途必填。

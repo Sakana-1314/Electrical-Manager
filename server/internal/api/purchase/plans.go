@@ -326,17 +326,23 @@ func exportPurchaseApplication(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
+	materialModels, err := codelib.ModelSpecsByCodes(c.DB.System(), codes)
+	if err != nil {
+		return err
+	}
 	rows := make([]map[string]any, len(materials))
 	for i, it := range materials {
 		overLimitReason := "首次申购"
 		if it.MaterialCode != nil && recorded[*it.MaterialCode] {
 			overLimitReason = "物料需求增加"
 		}
+		materialModel, planModelDisplay := purchaseModelFields(it, materialModels)
 		rows[i] = map[string]any{
 			"material_code": it.MaterialCode, "name": it.Name, "planned_qty": it.PlannedQty,
 			"purchase_responsible": it.PurchaseResponsible, "demand_department": it.DemandDepartment,
 			"required_arrival_date": localDatePlus(90), "urgency": it.Urgency, "usage": it.Usage,
 			"over_limit_reason": overLimitReason, "remark": it.Remark, "subitem_no": it.SubitemNo,
+			"material_model": materialModel, "plan_model_display": planModelDisplay,
 		}
 	}
 	content, filename, err := excelexport.RenderExcel("purchase-application.json", rows)
@@ -344,6 +350,20 @@ func exportPurchaseApplication(c *web.Ctx) error {
 		return err
 	}
 	return excelexport.ExcelResponse(c, content, filename)
+}
+
+// purchaseModelFields 取导出表格的「物料型号」「计划型号」：物料型号来自编码库，
+// 计划型号与之一致（去除首尾空白后）时显示「一致」，编码未收录或物料型号为空时保留计划型号。
+func purchaseModelFields(it *material.Purchase, materialModels map[string]string) (string, string) {
+	materialModel := ""
+	if it.MaterialCode != nil {
+		materialModel = materialModels[strings.TrimSpace(*it.MaterialCode)]
+	}
+	planModelDisplay := it.ModelSpec
+	if materialModel != "" && materialModel == strings.TrimSpace(it.ModelSpec) {
+		planModelDisplay = "一致"
+	}
+	return materialModel, planModelDisplay
 }
 
 // exportPurchaseApproval 申购评审表导出（嵌入原图）：请求期做必填校验，202 秒回任务。
@@ -369,7 +389,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 	return c.JSON(202, job)
 }
 
-// approvalExportProcessor 申购评审表导出处理器：查库 + 必填校验 + 型号比对 + 渲染（含图片）后写盘。
+// approvalExportProcessor 申购评审表导出处理器：查库 + 必填校验 + 渲染（含图片）后写盘。
 func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus *string) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
 		materials, err := material.PurchasesForExport(s, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
@@ -379,33 +399,14 @@ func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus
 		if err := material.ValidatePurchaseApprovalExport(materials); err != nil {
 			return nil, err
 		}
-		codes := make([]string, 0, len(materials))
-		for _, it := range materials {
-			if it.MaterialCode != nil && strings.TrimSpace(*it.MaterialCode) != "" {
-				codes = append(codes, *it.MaterialCode)
-			}
-		}
-		materialModels, err := codelib.ModelSpecsByCodes(s, codes)
-		if err != nil {
-			return nil, err
-		}
 		rows := make([]map[string]any, 0, len(materials))
 		for i, it := range materials {
-			materialModel := ""
-			if it.MaterialCode != nil {
-				materialModel = materialModels[strings.TrimSpace(*it.MaterialCode)]
-			}
-			planModelDisplay := it.ModelSpec
-			if materialModel != "" && materialModel == strings.TrimSpace(it.ModelSpec) {
-				planModelDisplay = "一致"
-			}
 			rows = append(rows, map[string]any{
 				"serial": i + 1, "material_code": it.MaterialCode, "name": it.Name, "model_spec": it.ModelSpec,
 				"planned_qty": it.PlannedQty, "unit_name": it.UnitName, "purchase_responsible": it.PurchaseResponsible,
 				"department": "HXNI 检修维护部", "usage": it.Usage,
 				"required_arrival_date": localDatePlus(80), "urgency": it.Urgency, "remark": it.Remark,
 				"subitem_no": it.SubitemNo, "images": imagePaths(it.Images),
-				"material_model": materialModel, "plan_model_display": planModelDisplay,
 			})
 		}
 		var filename string

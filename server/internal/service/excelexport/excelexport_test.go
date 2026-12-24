@@ -98,7 +98,7 @@ func TestLoadSpecReadsConfiguredRuntimeTemplate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec["template_name"] != "采购申请模板" {
+	if spec["template_name"] != "WMS 申购表模板" {
 		t.Fatalf("template_name = %v", spec["template_name"])
 	}
 }
@@ -140,7 +140,6 @@ func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 		"planned_qty": 5, "unit_name": "个", "purchase_responsible": "张三", "department": "HXNI 检修维护部",
 		"usage":                 "检修备用",
 		"required_arrival_date": jtype.NewDate(2026, 11, 15), "urgency": "正常", "remark": "备注", "subitem_no": "GX-001",
-		"material_model": "CJX2-2510", "plan_model_display": "一致",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -153,27 +152,16 @@ func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 		t.Fatalf("sheet = %q, want 申购评审表", sheet)
 	}
 	headers := []string{"序号", "物料编码", "物料名称", "型号", "申请数量", "单位", "实际需求人", "使用部门", "用途",
-		"单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片", "", "物料型号", "计划型号"}
+		"单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片"}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		if got := readCell(t, f, sheet, cell); got != h {
 			t.Errorf("%s = %q, want %q", cell, got, h)
 		}
 	}
-	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "", "K2": "", "Q1": "", "Q2": "", "R1": "物料型号", "R2": "CJX2-2510", "S1": "计划型号", "S2": "一致"} {
+	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "", "K2": ""} {
 		if got := readCell(t, f, sheet, cell); got != want {
 			t.Errorf("%s = %q, want %q", cell, got, want)
-		}
-	}
-	// 空分隔列不写样式，两个型号列的数据单元格使用浅绿色底色。
-	if styleID, _ := f.GetCellStyle(sheet, "Q2"); styleID != 0 {
-		t.Errorf("Q2 style = %d, want 0", styleID)
-	}
-	for _, cell := range []string{"R2", "S2"} {
-		styleID, _ := f.GetCellStyle(sheet, cell)
-		style, _ := f.GetStyle(styleID)
-		if len(style.Fill.Color) == 0 || !strings.EqualFold(style.Fill.Color[0], "D9EAD3") {
-			t.Errorf("%s fill = %+v, want D9EAD3", cell, style.Fill)
 		}
 	}
 	// 到现场日期写成日期序列值 + 日期格式（openpyxl 读回为 datetime）。
@@ -183,8 +171,8 @@ func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 	if got, _ := f.GetCellValue(sheet, "L2"); got != "2026/11/15" {
 		t.Errorf("L2 formatted = %q", got)
 	}
-	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:S2"`) {
-		t.Error("auto filter ref should be A1:S2")
+	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:P2"`) {
+		t.Error("auto filter ref should be A1:P2")
 	}
 }
 
@@ -263,21 +251,41 @@ func TestMaterialCodeTemplateRendersMinimumRows(t *testing.T) {
 
 func TestPurchaseApplicationTemplateDefaultsAndValidation(t *testing.T) {
 	withTemplateDir(t, sourceTemplateDir(t))
-	content, _, err := RenderExcel("purchase-application.json", []map[string]any{
+	content, filename, err := RenderExcel("purchase-application.json", []map[string]any{
 		{"material_code": "Y001", "name": "按钮", "planned_qty": jtype.MustDecimal("5.0"), "urgency": "",
-			"required_arrival_date": jtype.NewDate(2026, 1, 2)},
+			"required_arrival_date": jtype.NewDate(2026, 1, 2),
+			"material_model":        "LA38-11", "plan_model_display": "一致"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
+	if want := "WMS 申购表_" + today() + ".xlsx"; filename != want {
+		t.Fatalf("filename = %s, want %s", filename, want)
+	}
 	f, sheet := openBook(t, content)
+	if sheet != "WMS 申购表" {
+		t.Fatalf("sheet = %q, want WMS 申购表", sheet)
+	}
 	for cell, want := range map[string]string{
 		"F1": "需求单号", "G1": "用途", "H1": "要求到现场日期（必填）",
 		"I1": "紧急程度", "J1": "超限申请原因", "K1": "超限申请备注", "L1": "技改项目编码/子项号",
+		"M1": "", "N1": "物料型号", "O1": "计划型号",
 		"A2": "Y001", "C2": "5", "F2": "", "I2": "正常", "J2": "首次申购",
+		"M2": "", "N2": "LA38-11", "O2": "一致",
 	} {
 		if got := readCell(t, f, sheet, cell); got != want {
 			t.Errorf("%s = %q, want %q", cell, got, want)
+		}
+	}
+	// 空分隔列不写样式，两个型号列的数据单元格使用浅绿色底色。
+	if styleID, _ := f.GetCellStyle(sheet, "M2"); styleID != 0 {
+		t.Errorf("M2 style = %d, want 0", styleID)
+	}
+	for _, cell := range []string{"N2", "O2"} {
+		styleID, _ := f.GetCellStyle(sheet, cell)
+		style, _ := f.GetStyle(styleID)
+		if len(style.Fill.Color) == 0 || !strings.EqualFold(style.Fill.Color[0], "D9EAD3") {
+			t.Errorf("%s fill = %+v, want D9EAD3", cell, style.Fill)
 		}
 	}
 	dvs, err := f.GetDataValidations(sheet)
@@ -285,7 +293,7 @@ func TestPurchaseApplicationTemplateDefaultsAndValidation(t *testing.T) {
 		t.Fatalf("data validations = %+v %v", dvs, err)
 	}
 	x := sheetXML(t, content)
-	for _, want := range []string{`<autoFilter ref="A1:L2"`, `LEN($A2)=0`, `topLeftCell="A2"`} {
+	for _, want := range []string{`<autoFilter ref="A1:O2"`, `LEN($A2)=0`, `topLeftCell="A2"`} {
 		if !strings.Contains(x, want) {
 			t.Errorf("sheet xml missing %s", want)
 		}

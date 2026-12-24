@@ -25,7 +25,7 @@ describe('ExportButton', () => {
       props: {
         options: [
           { label: '导出查询结果', key: 'results' },
-          { label: '导出采购申请表', key: 'purchase-application' },
+          { label: '导出 WMS 申购表', key: 'purchase-application' },
         ],
       },
     })

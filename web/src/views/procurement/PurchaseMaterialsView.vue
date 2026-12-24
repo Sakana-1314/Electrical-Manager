@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import { useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
+import { useDialog, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
   PurchaseFilterOptions,
@@ -53,6 +53,7 @@ const route = useRoute()
 const auth = useAuthStore()
 const projectStore = useProjectStore()
 const message = useMessage()
+const dialog = useDialog()
 const rowClickGuard = createTableRowClickGuard()
 const filterExpanded = ref(false)
 const EMPTY_DEMAND_PERSON_FILTER = '__empty_actual_demand_person__'
@@ -78,6 +79,7 @@ function parseProjectFilter(value: Parameters<typeof routeQueryString>[0]): numb
   const id = Number(raw)
   return Number.isInteger(id) && id > 0 ? id : 'all'
 }
+type PlanSortKey = Exclude<PlanColumnKey, 'project'>
 type PurchaseFilters = {
   project_id: number | 'all'
   name: string
@@ -86,12 +88,12 @@ type PurchaseFilters = {
   subitem_no: string | null
   category: string | null
   status: PurchasePlanStatus[]
-  sort_by: PlanColumnKey | null
+  sort_by: PlanSortKey | null
   sort_order: 'asc' | 'desc' | null
 }
 // fromQuery 在 usePagedTable setup 期同步执行，早于 availableColumns 定义，
 // 需在 hook 调用前声明运行时值用于校验 URL 恢复的 sort_by 合法性。
-const PLAN_SORTABLE_KEYS: readonly PlanColumnKey[] = [
+const PLAN_SORTABLE_KEYS: readonly PlanSortKey[] = [
   'plan_date',
   'material_code',
   'category',
@@ -175,8 +177,8 @@ const {
             .length > 0
             ? routeStatuses.filter((status) => canViewArchivedPlans.value || status !== '已归档')
             : [defaultPurchasePlanStatus],
-        sort_by: PLAN_SORTABLE_KEYS.includes(sortBy as PlanColumnKey)
-          ? (sortBy as PlanColumnKey)
+        sort_by: PLAN_SORTABLE_KEYS.includes(sortBy as PlanSortKey)
+          ? (sortBy as PlanSortKey)
           : null,
         sort_order: sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : null,
       }
@@ -324,13 +326,13 @@ const exportOptions = computed<ExportOption[]>(() => {
   })
   if (auth.can('purchase:write')) {
     options.push({
-      label: `导出采购申请表（已选 ${selectedPlans.value.length} 条）`,
-      key: 'purchase-application',
+      label: `导出申购评审表（已选 ${selectedPlans.value.length} 条）`,
+      key: 'purchase-approval',
       disabled: !selectedPlans.value.length,
     })
     options.push({
-      label: `导出申购评审表（已选 ${selectedPlans.value.length} 条）`,
-      key: 'purchase-approval',
+      label: `导出 WMS 申购表（已选 ${selectedPlans.value.length} 条）`,
+      key: 'purchase-application',
       disabled: !selectedPlans.value.length,
     })
   }
@@ -341,6 +343,7 @@ const exportLoading = computed(
   () => resultExporting.value || approvalExporting.value || batchExporting.value,
 )
 type PlanColumnKey =
+  | 'project'
   | 'plan_date'
   | 'material_code'
   | 'category'
@@ -356,11 +359,22 @@ type PlanColumnKey =
   | 'usage'
   | 'images'
 
+/** 按项目 id 取项目名称（包含停用项目）；项目列表未加载或缺失时退回项目 id。 */
+function projectName(id: number | null | undefined): string | null {
+  if (!id) return null
+  const name = projectStore.projects.find((item) => item.id === id)?.name?.trim()
+  return name || `项目 ${id}`
+}
+
 const availableColumns: Array<{
   key: PlanColumnKey
   label: string
   /** 只用于导出、不在列表与列显隐里出现的列（如并入「数量」的计量单位）。 */
   hidden?: boolean
+  /** 是否允许表头排序（默认 true）；项目列不参与后端排序白名单。 */
+  sortable?: boolean
+  /** 是否随查询结果一起导出（默认 true）；项目列只做列表展示。 */
+  exportable?: boolean
   column: DataTableBaseColumn<PurchaseMaterial>
 }> = [
   {
@@ -371,6 +385,18 @@ const availableColumns: Array<{
       key: 'plan_date',
       width: tableColumnWidths.date,
       render: (row) => formatDate(row.plan_date),
+    },
+  },
+  {
+    key: 'project',
+    label: '项目',
+    sortable: false,
+    exportable: false,
+    column: {
+      title: '项目',
+      key: 'project',
+      width: tableColumnWidths.department,
+      render: (row) => renderTwoLineText(projectName(row.project_id)),
     },
   },
   {
@@ -527,19 +553,24 @@ const columns = computed<DataTableColumns<PurchaseMaterial>>(() => {
         ...item.column,
         // 移动端卡片用纯文本标签（列头已改成渲染函数，不能直接取 title）
         mobileLabel: item.label,
-        // 列头改为下拉菜单（默认/升序/降序），不再用 Naive UI 的内置点击循环
-        title: () =>
-          h(SortableHeader, {
-            label: item.label,
-            sortByKey: item.key,
-            sortBy,
-            sortOrder,
-            onSelect: (order) => handleSortSelect(item.key, order),
-          }),
+        // 列头改为下拉菜单（默认/升序/降序），不再用 Naive UI 的内置点击循环；
+        // 非排序列（项目）保持纯文本列头。
+        title:
+          item.sortable === false
+            ? item.label
+            : () =>
+                h(SortableHeader, {
+                  label: item.label,
+                  sortByKey: item.key,
+                  sortBy,
+                  sortOrder,
+                  onSelect: (order) => handleSortSelect(item.key, order),
+                }),
       })),
   ])
 })
 function handleSortSelect(key: PlanColumnKey, order: SortOptionKey) {
+  if (key === 'project') return
   if (order === 'default') {
     filters.sort_by = null
     filters.sort_order = null
@@ -606,8 +637,8 @@ async function exportResults() {
   // 但导出沿用后端模板的列键与顺序，不能因为显示合并而少给下游一列。
   const exportColumns = mergeExportColumns(
     visibleColumnKeys.value,
-    availableColumns.map((item) => item.key),
-  )
+    availableColumns.filter((item) => item.exportable !== false).map((item) => item.key),
+  ).filter((key): key is PurchasePlanResultExportRequest['columns'][number] => key !== 'project')
   if (!exportColumns.length) {
     message.warning('请至少显示一个字段')
     return
@@ -928,7 +959,29 @@ async function batchMove() {
     batchMoving.value = false
   }
 }
-async function exportPurchaseApplication() {
+function selectedProjectIds(): number[] {
+  const ids = new Set<number>()
+  for (const item of selectedPlans.value) {
+    if (typeof item.project_id === 'number' && item.project_id > 0) ids.add(item.project_id)
+  }
+  return [...ids]
+}
+async function runExportPurchaseApplication() {
+  batchExporting.value = true
+  try {
+    const content = await procurementApi.exportPurchaseApplication(
+      selectedPlans.value.map((item) => item.id),
+    )
+    const date = toShanghaiDate(Date.now()).replace(/-/g, '')
+    downloadBlob(content, `WMS 申购表_${date}.xlsx`)
+    message.success('WMS 申购表已导出')
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '导出失败')
+  } finally {
+    batchExporting.value = false
+  }
+}
+function exportPurchaseApplication() {
   if (!selectedPlans.value.length) return
   const requiredFields = [
     { label: '编码', missing: (item: PurchaseMaterial) => !item.material_code?.trim() },
@@ -939,22 +992,25 @@ async function exportPurchaseApplication() {
     .filter(({ missing }) => selectedPlans.value.some(missing))
     .map(({ label }) => label)
   if (missingLabels.length) {
-    message.warning(`导出采购申请表前请补全：${missingLabels.join('、')}`)
+    message.warning(`导出 WMS 申购表前请补全：${missingLabels.join('、')}`)
     return
   }
-  batchExporting.value = true
-  try {
-    const content = await procurementApi.exportPurchaseApplication(
-      selectedPlans.value.map((item) => item.id),
-    )
-    const date = toShanghaiDate(Date.now()).replace(/-/g, '')
-    downloadBlob(content, `采购申请表_${date}.xlsx`)
-    message.success('采购申请表已导出')
-  } catch (error) {
-    message.error(error instanceof Error ? error.message : '导出失败')
-  } finally {
-    batchExporting.value = false
+  const projectIds = selectedProjectIds()
+  if (projectIds.length > 1) {
+    const names = projectIds.map((id) => projectName(id) ?? `项目 ${id}`).join('、')
+    dialog.warning({
+      draggable: true,
+      title: '跨项目导出',
+      content: `所选申购计划来自多个项目（${names}），将合并导出为一份 WMS 申购表，是否继续导出？`,
+      positiveText: '继续导出',
+      negativeText: '取消',
+      onPositiveClick: () => {
+        void runExportPurchaseApplication()
+      },
+    })
+    return
   }
+  void runExportPurchaseApplication()
 }
 async function exportPurchaseApproval() {
   if (!selectedPlans.value.length) return
@@ -1095,7 +1151,7 @@ onBeforeUnmount(() => {
             <ColumnVisibilityPicker
               :value="visibleColumnKeys"
               :options="fieldOptions"
-              storage-key="procurement.purchase-materials.visible-columns.v4"
+              storage-key="procurement.purchase-materials.visible-columns.v5"
               @update:value="setVisibleColumnKeys"
             />
             <div class="filter-action-buttons">
