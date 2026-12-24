@@ -26,6 +26,7 @@ import { formatDate, toShanghaiDate } from '@/utils/time'
 import { downloadFromUrl, exportDownloadUrl } from '@/utils/download'
 import { routeQueryString } from '@/utils/routeQuery'
 import { useExportJob } from '@/composables/useExportJob'
+import { markListStale } from '@/composables/useListRefresh'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderTwoLineText } from '@/utils/tableText'
@@ -189,6 +190,7 @@ const {
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选/keepAlive 重新激活时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
   },
+  refreshKeys: ['purchase-records'],
 })
 const batchUpdating = ref(false)
 const showBatchEdit = ref(false)
@@ -801,11 +803,13 @@ async function onRecordDeleted() {
 }
 
 async function onRecordRestored(planId: number) {
+  markListStale('purchase-plans')
   await closeDetail()
   await router.push({ name: 'purchase-materials', query: { detail: String(planId) } })
 }
 
 async function onReapplyCreated(planId: number) {
+  markListStale('purchase-plans')
   await closeDetail()
   await router.push({ name: 'purchase-materials', query: { detail: String(planId) } })
 }

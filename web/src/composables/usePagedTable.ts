@@ -3,6 +3,7 @@ import { useRoute, useRouter, type RouteLocationNormalizedLoaded } from 'vue-rou
 import { useMessage } from 'naive-ui'
 import { compactRouteQuery, routeQueryPositiveInteger, routeQueryString } from '@/utils/routeQuery'
 import type { Page } from '@/api/generated'
+import { listVersion } from './useListRefresh'
 
 /** 传给 fetch 的分页状态（由 composable 合成，调用方据此构造 typed query） */
 export interface PagedFetchParams {
@@ -60,6 +61,11 @@ export interface UsePagedTableOptions<T, F extends object> {
   immediate?: boolean
   /** 分页器可选每页条数，默认 [10, 20, 50, 100, 200] */
   pageSizeOptions?: number[]
+  /**
+   * 失效键：其他页面执行 mutation 后调 markListStale(key)，
+   * 本页 keepAlive 重新激活时发现版本变化就自动 load()（未变化保持不请求）。
+   */
+  refreshKeys?: string[]
 }
 
 /** usePagedTable 返回值 */
@@ -120,6 +126,7 @@ export function usePagedTable<T, F extends object>(
     urlSync,
     immediate = true,
     pageSizeOptions = [10, 20, 50, 100, 200],
+    refreshKeys,
   } = options
 
   // 仅 urlSync 页面才需要路由上下文（useRoute/useRouter 必须在 setup 期调用）
@@ -249,9 +256,28 @@ export function usePagedTable<T, F extends object>(
     await query()
   }
 
-  if (urlSync)
+  const lastRefreshVersions = new Map<string, number>()
+  function takeRefreshDue(): boolean {
+    if (!refreshKeys?.length) return false
+    let due = false
+    for (const key of refreshKeys) {
+      const current = listVersion(key)
+      if (lastRefreshVersions.has(key) && lastRefreshVersions.get(key) !== current) due = true
+      lastRefreshVersions.set(key, current)
+    }
+    return due
+  }
+
+  if (urlSync || refreshKeys?.length)
     onActivated(() => {
-      if (!adoptRouteIfNavigatedWithFilters()) void syncRoute()
+      const refreshDue = takeRefreshDue()
+      const adopted = adoptRouteIfNavigatedWithFilters()
+      if (adopted) return
+      if (refreshDue) {
+        void load()
+        return
+      }
+      if (urlSync) void syncRoute()
     })
   if (immediate) onMounted(() => void load())
 

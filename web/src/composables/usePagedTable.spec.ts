@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RouteLocationNormalizedLoaded } from 'vue-router'
 import { usePagedTable, type PagedFetchParams } from './usePagedTable'
+import { markListStale } from './useListRefresh'
 import type { Page } from '@/api/generated'
 
 type Item = { id: number }
@@ -405,6 +406,32 @@ describe('usePagedTable', () => {
       expect(filters.keyword).toBe('旧')
       expect(fetchMock).not.toHaveBeenCalled()
       expect(mocks.replace).toHaveBeenCalledWith({ name: 'list', query: { keyword: '旧' } })
+    })
+
+    it('刷新键版本变化时重新激活自动 load，未变化不请求', async () => {
+      const key = 'spec-refresh-key'
+      const fetchMock = vi.fn().mockResolvedValue(pageOf([], 1, 20, 0))
+      usePagedTable<Item, Filters>({
+        fetch: (f, p) => fetchMock(f, p),
+        initialFilters: () => ({ keyword: '' }),
+        immediate: false,
+        urlSync,
+        refreshKeys: [key],
+      })
+      mocks.activated[0]!()
+      await Promise.resolve()
+      fetchMock.mockClear()
+
+      // 未失效时激活不触发请求
+      mocks.activated[0]!()
+      await Promise.resolve()
+      expect(fetchMock).not.toHaveBeenCalled()
+
+      markListStale(key)
+      mocks.activated[0]!()
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(fetchMock).toHaveBeenCalledTimes(1)
     })
   })
 })

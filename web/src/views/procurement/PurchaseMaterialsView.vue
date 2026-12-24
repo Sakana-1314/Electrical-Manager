@@ -13,6 +13,7 @@ import { procurementApi, type PurchaseMaterialRow as PurchaseMaterial } from '@/
 import { AppError } from '@/api/client'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
+import { markListStale } from '@/composables/useListRefresh'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
@@ -197,6 +198,7 @@ const {
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选/keepAlive 重新激活时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
   },
+  refreshKeys: ['purchase-plans'],
 })
 // 异步导出（含图片渲染耗时较长）：提交 202 秒回 → 轮询 → 下载
 const { running: resultExporting, run: runResultExport } =
@@ -717,6 +719,7 @@ async function handlePlanDeleted() {
 
 async function handlePlanMoved(recordLineId: number) {
   await Promise.all([load(), loadFilterOptions()])
+  markListStale('purchase-records')
   // 原详情页转入后直接落到新记录的详情；记录详情同样是弹窗，因此跳记录列表并由 ?detail= 打开它
   await router.push({ name: 'purchase-records', query: { detail: String(recordLineId) } })
 }
@@ -917,6 +920,7 @@ async function batchMove() {
     message.success(`已将 ${selectedPlans.value.length} 条计划转为申购记录`)
     checkedRowKeys.value = []
     showBatch.value = false
+    markListStale('purchase-plans', 'purchase-records')
     await router.push('/procurement/records')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '批量转入失败')

@@ -9,6 +9,7 @@ import { inventoryApi } from '@/api/inventory'
 import { isDecimalString } from '@/utils/decimal'
 import { toIsoWithTimezone } from '@/utils/time'
 import { invalidateStockMaterialCache } from '@/utils/stockMaterialCache'
+import { markListStale } from '@/composables/useListRefresh'
 
 const props = defineProps<{ operationType: 'INBOUND' | 'OUTBOUND' }>()
 const route = useRoute()
@@ -82,6 +83,7 @@ async function submit() {
         : await inventoryApi.outbound(payload)
     submitted.value = true
     invalidateStockMaterialCache()
+    markListStale('warehouse-operations', 'stock-materials')
     message.success(`${title.value}成功：${result.operation_no}`)
     // 流水详情已改为弹窗：跳到操作记录列表并由 ?detail= 打开这条流水
     await router.replace({ name: 'operations', query: { detail: String(result.id) } })
