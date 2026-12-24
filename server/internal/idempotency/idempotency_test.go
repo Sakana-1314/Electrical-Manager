@@ -128,6 +128,33 @@ func TestCompleteRejectsLargeBody(t *testing.T) {
 	}
 }
 
+func TestCorruptRecordIsDeleted(t *testing.T) {
+	mr, store := newTestStore(t)
+	ctx := context.Background()
+	key := Key(1, 2, "POST", "/x", "k")
+	hash := RequestHash("POST", "/x", "", nil)
+	if err := mr.Set(key, "d:{broken-json"); err != nil {
+		t.Fatal(err)
+	}
+	state, stored, err := store.Begin(ctx, key, hash)
+	if err != nil || state != StateNew || stored != nil {
+		t.Fatalf("corrupt begin = %v,%v,%v", state, stored, err)
+	}
+	if mr.Exists(key) {
+		t.Fatal("损坏的 d: 记录应被删除")
+	}
+	// 删除后可正常重新占用并完成。
+	if state, _, _ := store.Begin(ctx, key, hash); state != StateNew {
+		t.Fatalf("after corrupt cleanup = %v", state)
+	}
+	if err := store.Complete(ctx, key, hash, StoredResponse{Status: 200}); err != nil {
+		t.Fatal(err)
+	}
+	if state, _, _ := store.Begin(ctx, key, hash); state != StateDone {
+		t.Fatalf("after complete = %v", state)
+	}
+}
+
 func TestUnavailableWithoutClient(t *testing.T) {
 	store := New(nil)
 	if _, _, err := store.Begin(context.Background(), "k", "h"); err == nil {
