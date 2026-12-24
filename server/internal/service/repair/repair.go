@@ -324,11 +324,18 @@ func resolveOrganization(s *db.Session, organizationID *int64, actor Actor) (*mo
 }
 
 // nextOrderNo 生成任务单号：报修时间（上海时区）yyyymmddHHMMSS；撞号时顺延一秒。
-func nextOrderNo(s *db.Session, base time.Time) (string, error) {
+// excludeID 非 0 时忽略该单据自身（编辑报修时间重算单号时使用）。
+func nextOrderNo(s *db.Session, base time.Time, excludeID int64) (string, error) {
 	for i := 0; i < 10; i++ {
 		no := base.Add(time.Duration(i) * time.Second).In(common.Shanghai).Format("20060102150405")
+		query := "SELECT COUNT(id) FROM repair_order WHERE order_no = ?"
+		args := []any{no}
+		if excludeID > 0 {
+			query += " AND id != ?"
+			args = append(args, excludeID)
+		}
 		var n int64
-		if err := s.Get(&n, "SELECT COUNT(id) FROM repair_order WHERE order_no = ?", no); err != nil {
+		if err := s.Get(&n, query, args...); err != nil {
 			return "", err
 		}
 		if n == 0 {
@@ -393,21 +400,35 @@ func Create(s *db.Session, data schema.RepairCreate, actor Actor) (schema.Repair
 		CreatedAt:   now, UpdatedAt: now, Version: 1,
 	}
 	for attempt := 0; ; attempt++ {
-		no, err := nextOrderNo(s, reportedAt.Add(time.Duration(attempt)*time.Second))
+		no, err := nextOrderNo(s, reportedAt.Add(time.Duration(attempt)*time.Second), 0)
 		if err != nil {
 			return schema.RepairRead{}, err
 		}
 		item.OrderNo = no
+		// 撞唯一键会让 PostgreSQL 事务进入 aborted 状态，必须用保存点回滚后再顺延重试。
+		if _, err := s.Exec("SAVEPOINT repair_order_no"); err != nil {
+			return schema.RepairRead{}, err
+		}
 		duplicate, err := createOnce(s, item, files)
 		if err != nil {
 			return schema.RepairRead{}, err
 		}
-		if !duplicate {
-			break
+		if duplicate {
+			if _, err := s.Exec("ROLLBACK TO SAVEPOINT repair_order_no"); err != nil {
+				return schema.RepairRead{}, err
+			}
+			if _, err := s.Exec("RELEASE SAVEPOINT repair_order_no"); err != nil {
+				return schema.RepairRead{}, err
+			}
+			if attempt >= 9 {
+				return schema.RepairRead{}, apperr.New("DATA_CONFLICT", "任务单号生成冲突，请稍后重试").WithStatus(409)
+			}
+			continue
 		}
-		if attempt >= 9 {
-			return schema.RepairRead{}, apperr.New("DATA_CONFLICT", "任务单号生成冲突，请稍后重试").WithStatus(409)
+		if _, err := s.Exec("RELEASE SAVEPOINT repair_order_no"); err != nil {
+			return schema.RepairRead{}, err
 		}
+		break
 	}
 	return GetRead(s, item.ID, actor)
 }
@@ -458,6 +479,7 @@ func Update(s *db.Session, id int64, data schema.RepairUpdate, actor Actor) (sch
 		}
 	}
 	// 报修字段
+	orderNoChanged := false
 	if data.SubItemNo != nil {
 		item.SubItemNo = trim(data.SubItemNo)
 	}
@@ -485,7 +507,11 @@ func Update(s *db.Session, id int64, data schema.RepairUpdate, actor Actor) (sch
 		item.ReportDepartment = trim(data.ReportDepartment)
 	}
 	if data.ReportedAt != nil {
-		item.ReportedAt = data.ReportedAt.Time.UTC().Truncate(time.Microsecond)
+		newReported := data.ReportedAt.Time.UTC().Truncate(time.Microsecond)
+		if !newReported.Equal(item.ReportedAt) {
+			item.ReportedAt = newReported
+			orderNoChanged = true
+		}
 	}
 	if data.FaultDescription != nil {
 		item.FaultDescription = trimValue(*data.FaultDescription)
@@ -566,16 +592,52 @@ func Update(s *db.Session, id int64, data schema.RepairUpdate, actor Actor) (sch
 	}
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	if err := updateOrder(s, item); err != nil {
+	if orderNoChanged {
+		if err := updateOrderWithNewNo(s, item, item.ReportedAt); err != nil {
+			return schema.RepairRead{}, err
+		}
+	} else if err := updateOrder(s, item); err != nil {
 		return schema.RepairRead{}, err
 	}
 	return GetRead(s, item.ID, actor)
 }
 
+// updateOrderWithNewNo 在报修时间变更后重算任务单号并写回；并发撞号时用保存点回滚重试。
+func updateOrderWithNewNo(s *db.Session, item *model.RepairOrder, base time.Time) error {
+	for attempt := 0; ; attempt++ {
+		no, err := nextOrderNo(s, base, item.ID)
+		if err != nil {
+			return err
+		}
+		item.OrderNo = no
+		if _, err := s.Exec("SAVEPOINT repair_order_no_update"); err != nil {
+			return err
+		}
+		err = updateOrder(s, item)
+		if err == nil {
+			_, relErr := s.Exec("RELEASE SAVEPOINT repair_order_no_update")
+			return relErr
+		}
+		if db.IsDuplicate(err) {
+			if _, rbErr := s.Exec("ROLLBACK TO SAVEPOINT repair_order_no_update"); rbErr != nil {
+				return rbErr
+			}
+			if _, relErr := s.Exec("RELEASE SAVEPOINT repair_order_no_update"); relErr != nil {
+				return relErr
+			}
+			if attempt >= 9 {
+				return apperr.New("DATA_CONFLICT", "任务单号生成冲突，请稍后重试").WithStatus(409)
+			}
+			continue
+		}
+		return err
+	}
+}
+
 func updateOrder(s *db.Session, item *model.RepairOrder) error {
 	prevVersion := item.Version - 1
-	res, err := s.Exec("UPDATE repair_order SET sub_item_no = ?, sub_item_name = ?, equipment_no = ?, equipment_name = ?, organization_id = ?, organization_name = ?, reporter_phone = ?, report_department = ?, reported_at = ?, fault_description = ?, risk_control = ?, status = ?, maintenance_department = ?, maintenance_workshop = ?, maintenance_leader_name = ?, maintenance_leader_phone = ?, accepted_at = ?, maintenance_participants = ?, workshop_support = ?, fault_phenomenon = ?, fault_cause = ?, handling_method = ?, maintenance_result = ?, fault_category = ?, personnel_evacuated = ?, materials_checked = ?, temporary_facilities_removed = ?, site_cleaned = ?, trial_run = ?, delivered = ?, leader_signature = ?, finished_at = ?, acceptance_result = ?, service_quality = ?, acceptor_signature = ?, verified_at = ?, cancel_reason = ?, cancelled_at = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
-		item.SubItemNo, item.SubItemName, item.EquipmentNo, item.EquipmentName,
+	res, err := s.Exec("UPDATE repair_order SET order_no = ?, sub_item_no = ?, sub_item_name = ?, equipment_no = ?, equipment_name = ?, organization_id = ?, organization_name = ?, reporter_phone = ?, report_department = ?, reported_at = ?, fault_description = ?, risk_control = ?, status = ?, maintenance_department = ?, maintenance_workshop = ?, maintenance_leader_name = ?, maintenance_leader_phone = ?, accepted_at = ?, maintenance_participants = ?, workshop_support = ?, fault_phenomenon = ?, fault_cause = ?, handling_method = ?, maintenance_result = ?, fault_category = ?, personnel_evacuated = ?, materials_checked = ?, temporary_facilities_removed = ?, site_cleaned = ?, trial_run = ?, delivered = ?, leader_signature = ?, finished_at = ?, acceptance_result = ?, service_quality = ?, acceptor_signature = ?, verified_at = ?, cancel_reason = ?, cancelled_at = ?, version = ?, updated_at = ? WHERE id = ? AND version = ?",
+		item.OrderNo, item.SubItemNo, item.SubItemName, item.EquipmentNo, item.EquipmentName,
 		item.OrganizationID, item.OrganizationName, item.ReporterPhone, item.ReportDepartment,
 		item.ReportedAt, item.FaultDescription, item.RiskControl, item.Status,
 		item.MaintenanceDepartment, item.MaintenanceWorkshop, item.MaintenanceLeaderName,
@@ -658,9 +720,15 @@ func Complete(s *db.Session, id int64, data schema.RepairCompleteRequest, actor 
 	if data.FinishedAt != nil {
 		finishedAt = data.FinishedAt.Time.UTC().Truncate(time.Microsecond)
 	}
-	fs, err := files(s, data.CompletionImageIDs)
-	if err != nil {
-		return schema.RepairRead{}, err
+	var completionFiles []model.FileObject
+	var replaceCompletionImages bool
+	if data.CompletionImageIDs != nil {
+		replaceCompletionImages = true
+		fs, err := files(s, *data.CompletionImageIDs)
+		if err != nil {
+			return schema.RepairRead{}, err
+		}
+		completionFiles = fs
 	}
 	if data.MaintenanceDepartment != nil {
 		item.MaintenanceDepartment = trim(data.MaintenanceDepartment)
@@ -691,12 +759,24 @@ func Complete(s *db.Session, id int64, data schema.RepairCompleteRequest, actor 
 	}
 	method := trimValue(data.HandlingMethod)
 	item.HandlingMethod = &method
-	item.PersonnelEvacuated = data.PersonnelEvacuated
-	item.MaterialsChecked = data.MaterialsChecked
-	item.TemporaryFacilitiesRemoved = data.TemporaryFacilitiesRemoved
-	item.SiteCleaned = data.SiteCleaned
-	item.TrialRun = data.TrialRun
-	item.Delivered = data.Delivered
+	if data.PersonnelEvacuated != nil {
+		item.PersonnelEvacuated = *data.PersonnelEvacuated
+	}
+	if data.MaterialsChecked != nil {
+		item.MaterialsChecked = *data.MaterialsChecked
+	}
+	if data.TemporaryFacilitiesRemoved != nil {
+		item.TemporaryFacilitiesRemoved = *data.TemporaryFacilitiesRemoved
+	}
+	if data.SiteCleaned != nil {
+		item.SiteCleaned = *data.SiteCleaned
+	}
+	if data.TrialRun != nil {
+		item.TrialRun = *data.TrialRun
+	}
+	if data.Delivered != nil {
+		item.Delivered = *data.Delivered
+	}
 	if data.LeaderSignature != nil {
 		item.LeaderSignature = trim(data.LeaderSignature)
 	}
@@ -709,8 +789,10 @@ func Complete(s *db.Session, id int64, data schema.RepairCompleteRequest, actor 
 	}
 	item.Version++
 	item.UpdatedAt = common.UTCNow()
-	if err := replaceImages(s, tableCompletionImage, "repair_id", item.ID, fs); err != nil {
-		return schema.RepairRead{}, err
+	if replaceCompletionImages {
+		if err := replaceImages(s, tableCompletionImage, "repair_id", item.ID, completionFiles); err != nil {
+			return schema.RepairRead{}, err
+		}
 	}
 	if err := updateOrder(s, item); err != nil {
 		return schema.RepairRead{}, err

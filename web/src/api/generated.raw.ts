@@ -9457,34 +9457,34 @@ export interface components {
             fault_category?: string | null;
             /**
              * Personnel Evacuated
-             * @default false
+             * @description 不传时保持原值
              */
-            personnel_evacuated: boolean;
+            personnel_evacuated?: boolean | null;
             /**
              * Materials Checked
-             * @default false
+             * @description 不传时保持原值
              */
-            materials_checked: boolean;
+            materials_checked?: boolean | null;
             /**
              * Temporary Facilities Removed
-             * @default false
+             * @description 不传时保持原值
              */
-            temporary_facilities_removed: boolean;
+            temporary_facilities_removed?: boolean | null;
             /**
              * Site Cleaned
-             * @default false
+             * @description 不传时保持原值
              */
-            site_cleaned: boolean;
+            site_cleaned?: boolean | null;
             /**
              * Trial Run
-             * @default false
+             * @description 不传时保持原值
              */
-            trial_run: boolean;
+            trial_run?: boolean | null;
             /**
              * Delivered
-             * @default false
+             * @description 不传时保持原值
              */
-            delivered: boolean;
+            delivered?: boolean | null;
             /** Leader Signature */
             leader_signature?: string | null;
             /**
@@ -9492,7 +9492,10 @@ export interface components {
              * @description 检修完成时间；不传时取当前时间
              */
             finished_at?: string | null;
-            /** Completion Image Ids */
+            /**
+             * Completion Image Ids
+             * @description 不传时保持原完工图片；传空数组清空
+             */
             completion_image_ids?: string[];
             /** Version */
             version: number;
@@ -9786,7 +9789,10 @@ export interface components {
             reporter_phone?: string | null;
             /** Report Department */
             report_department?: string | null;
-            /** Reported At */
+            /**
+             * Reported At
+             * @description 修改报修时间时会按新时间重算任务单号
+             */
             reported_at?: string | null;
             /** Fault Description */
             fault_description?: string | null;
