@@ -28866,8 +28866,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "SHARE_NOT_FOUND",
-                     *       "message": "分享链接不存在或已失效",
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
                      *     }
