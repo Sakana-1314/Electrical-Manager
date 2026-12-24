@@ -2,7 +2,7 @@
 //
 // 渠道地址、签名密钥与订阅事件由服务端环境变量提供（APP_FEISHU_WEBHOOK_* / APP_DINGTALK_WEBHOOK_*），
 // 管理端不再保存 Webhook 配置。业务事件在请求事务内写入 webhook_delivery（EnqueueEvent），
-// 由常驻投递任务异步认领并发送，失败按 1/5/15/60/180 分钟退避重试，最多 5 次。
+// 由常驻投递任务异步认领并发送，失败按 1/5/15/60/180 分钟退避重试，最多 5 次重试（共 6 次尝试）。
 package webhook
 
 import (

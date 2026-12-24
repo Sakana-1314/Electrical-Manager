@@ -2,9 +2,29 @@ package events
 
 import (
 	"testing"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 )
+
+func TestRetryDelaySchedule(t *testing.T) {
+	want := []time.Duration{
+		1 * time.Minute,
+		5 * time.Minute,
+		15 * time.Minute,
+		60 * time.Minute,
+		180 * time.Minute,
+	}
+	for attempt := int64(1); attempt <= int64(len(want)); attempt++ {
+		delay, ok := retryDelay(attempt)
+		if !ok || delay != want[attempt-1] {
+			t.Fatalf("attempt %d delay = %v ok=%v, want %v", attempt, delay, ok, want[attempt-1])
+		}
+	}
+	if _, ok := retryDelay(int64(len(want) + 1)); ok {
+		t.Fatal("第 6 次尝试失败后不应再安排重试")
+	}
+}
 
 func TestEventCatalogMatchesWebhookEnum(t *testing.T) {
 	seen := map[string]bool{}

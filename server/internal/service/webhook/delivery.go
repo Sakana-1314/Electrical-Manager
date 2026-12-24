@@ -28,7 +28,8 @@ import (
 )
 
 const (
-	maxAttempts         = 5
+	// maxAttempts 是总尝试次数：首次投递 + 5 次重试，对应 1/5/15/60/180 分钟五档退避。
+	maxAttempts         = 6
 	pollInterval        = 2 * time.Second
 	sendingLease        = 5 * time.Minute
 	connectTimeout      = 3 * time.Second
@@ -37,6 +38,21 @@ const (
 )
 
 var retryMinutes = []int{1, 5, 15, 60, 180}
+
+// retryDelay 返回当前已尝试 attempts 次后再次投递前的等待时间；超过总尝试次数返回 ok=false。
+func retryDelay(attempts int64) (time.Duration, bool) {
+	if attempts >= maxAttempts {
+		return 0, false
+	}
+	index := int(attempts - 1)
+	if index < 0 {
+		index = 0
+	}
+	if index >= len(retryMinutes) {
+		index = len(retryMinutes) - 1
+	}
+	return time.Duration(retryMinutes[index]) * time.Minute, true
+}
 
 // ---------------- HTTP 客户端（httpx.Timeout(8.0, connect=3.0)，不跟随重定向） ----------------
 
@@ -281,14 +297,15 @@ func finishDelivery(ctx context.Context, c *claimedDelivery, sendErr error) erro
 		return err
 	}
 	now := common.UTCNow()
+	delay, retryable := retryDelay(c.attempts)
 	if sendErr == nil {
 		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ? WHERE id = ?",
 			now, domain.DeliverySucceeded, c.deliveryID)
-	} else if c.attempts >= maxAttempts {
+	} else if !retryable {
 		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ? WHERE id = ?",
 			now, domain.DeliveryFailed, c.deliveryID)
 	} else {
-		next := now.Add(time.Duration(retryMinutes[c.attempts-1]) * time.Minute)
+		next := now.Add(delay)
 		_, err = s.Exec("UPDATE webhook_delivery SET updated_at = ?, status = ?, next_retry_at = ? WHERE id = ?",
 			now, domain.DeliveryPending, next, c.deliveryID)
 	}
