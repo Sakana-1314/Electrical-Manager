@@ -34,7 +34,7 @@ Electrical-Manager/
 ├── server/ Dockerfile（多阶段 Go 构建）、go.mod、Makefile、cmd/server/（入口）、internal/（见「后端目录结构」）、templates/（Excel 布局 JSON）、
 │           data/（uploads/imports/exports、logs/）、scripts/（openapi_examples.py、e2e_simulation.py）、tools/run_contract_tests.sh、tests/（黑盒契约测试）
 ├── web/    Dockerfile（node:22-alpine → nginx:1.27-alpine）、nginx.conf、vite.config.ts、vitest.config.ts、src/（api、router、stores、views、components、composables…）
-└── miniprogram/  app.json（主包 7 页 + 9 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
+└── miniprogram/  app.json（主包 9 页 + 8 个分包）、pages/、packages/（分包）、components/、utils/、scripts/（check.js / test-pages.js / upload.js）
 ```
 
 <Tabs :tabs="[
@@ -121,6 +121,7 @@ web/src/
 | `/procurement/uncoded-materials` | `uncoded-materials` | `views/procurement/UncodedMaterialsView.vue` | 需登录 | 未编码物资（`coded: false`）批量编码与导出 |
 | `/procurement/material-code-library` | `material-code-library` | `views/procurement/MaterialCodeLibraryView.vue` | 需登录 | 编码库列表 + Excel 导入 |
 | `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」成功后跳计划列表并打开重建计划的详情弹窗 |
+| `/my-shares` | `my-shares` | `views/settings/ShareLinksView.vue`（`props: { mineOnly: true }`，`keepAlive`） | 需登录 | 我的分享：只列当前用户创建的分享，可改展示列 / 到期时间、删除、复制链接、导出图片 |
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
 | `/hazard-units` | `hazard-units` | `views/hazard/HazardUnitsView.vue` | 需登录 | 责任单位：单位与责任人一一对应、行内启停 |
@@ -269,7 +270,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 39 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 41 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -310,7 +311,9 @@ web/src/
 | `PurchaseRecordHistoryDialog.vue` | 申购记录历史弹窗（按物料编码 / 名称 / 型号检索；点击行 emit `select`，由父页面决定打开详情弹窗或跳转） | props：`show: boolean`、`initialName?`、`initialMaterialCode?`、`initialModelSpec?`、`reloadToken?`；emits：`update:show`、`select`、`search` |
 | `QuantityInput.vue` | 数量输入框：正则限制 1 位小数，用 `isDecimalString` / `compareDecimal` 校验并显示 error/success 状态 | props：`value: string`、`decimalPlaces?`（默认 1）、`max?`、`disabled?`、`placeholder?`；emit：`update:value` |
 | `ReverseOperationDialog.vue` | 出入库流水冲减弹窗（按行填写冲减数量，`reversed` 回传操作 id） | props：`show: boolean`、`operation: StockOperation \| null`；emits：`update:show`、`reversed: [id: number]` |
-| `ShareLinkDialog.vue` | 分享链接生成弹窗（确认信息与失效时间 → 再次确认 → 生成并复制链接） | props：`show: boolean`、`shareType: ShareType`、`itemIds?: number[]`、`title: string`；emit：`update:show` |
+| `ShareColumnPicker.vue` | 分享展示列卡片多选器（至少保留 1 列），创建分享与编辑分享共用 | props：`modelValue: string[]`、`options: ShareColumnOption[]`、`minSelected?`；emit：`update:modelValue` |
+| `ShareImageExportDialog.vue` | 分享图片导出弹窗：取公开分享数据与小程序码，用 Canvas 生成表格图片（始终排除图片列）并预览 / 保存 | props：`show: boolean`、`token: string`、`view?: SharePublicView \| null`；emit：`update:show` |
+| `ShareLinkDialog.vue` | 分享链接生成弹窗（确认信息、失效时间与展示列 → 再次确认 → 生成、复制链接与导出图片） | props：`show: boolean`、`shareType: ShareType`、`itemIds?: number[]`、`title: string`；emit：`update:show` |
 | `SortableHeader.vue` | 表头排序下拉（默认/升序/降序），高亮当前排序状态 | props：`label: string`、`sortByKey: string`、`sortBy: string \| null`、`sortOrder: 'asc' \| 'desc' \| null`；emit：`select` |
 | `HazardFormModal.vue` | 隐患登记 / 编辑弹窗（新增与编辑共用，删除入口在页脚左下角，责任人由责任单位只读联动） | props：`show: boolean`、`hazardId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
 | `HazardLevelTag.vue` | 隐患等级标签（一般隐患 / 重大隐患），色值取自 `hazardLevelTypes` | props：`level: HazardLevel` |
@@ -322,10 +325,11 @@ web/src/
 | `RepairQuestionnaire.vue` | 移动端报修表单（问卷式）：必填问题按序号排列（设备 / 故障 / 车间 / 时间），选填信息折叠、现场照片上传，提交后自动刷新「我的报修记录」；与桌面弹窗共用 `useRepairReportForm` | props：`repair?: Repair \| null`（传入为编辑）；emits：`saved`、`cancel-edit` |
 | `RepairHandleModal.vue` | 检修任务单详情 / 处理弹窗（报修 / 检修 / 验收 / 撤销分段，按 `repair` 权限与当前状态出现接单、完成检修、确认验收、撤销、编辑报修入口；接单 / 完成 / 验收都带乐观锁） | props：`show: boolean`、`repairId?: number \| null`；emits：`update:show`、`saved`、`edit`（带当前单据回给报修页打开编辑弹窗） |
 ### Composable 清单
-`web/src/composables/` 下 11 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 12 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
+| `useListRefresh.ts` | 列表数据失效标记：mutation 成功后 `markListStale(...keys)` 递增版本号，keepAlive 列表页在 `onActivated` 时用 `listVersion(key)` 比较决定是否重新加载 | `markListStale(...keys)`、`listVersion(key)` | 申购 / 隐患 / 台账 / 工作 / 检修等列表页与写操作弹窗 |
 | `usePagedTable.ts` | 统一列表分页/加载/筛选/URL 同步（仓库 / 申购 / 设置 / 隐患 / 台账 / 工作 / 检修各列表共用）：`load/query/changePage/changePageSize/resetFilters`，可选 `rollbackEmptyPage` 防空页回退、`paginated: false` 全量拉取、`urlSync` 把 page/page_size/筛选写回 URL（`preservedQueryKeys` 声明要原样保留的非筛选参数，如详情弹窗的 `detail`，从当前 `route.query` 实时读）；只采纳最后一次发起的请求（旧响应丢弃）；不传 `onError` 时在组件内默认弹出错误消息，并暴露 `error` 供页面区分「加载失败」与「确实为空」；keepAlive 重新激活时若 URL 带了与本地不同的筛选条件（工作台指标卡等直达）则按 URL 恢复并重查，`create` 视为一次性动作参数不算筛选 | `items`、`total`、`page`、`pageSize`、`loading`、`error`、`filters`、`pageSizeOptions`、`load`、`query`、`changePage`、`changePageSize`、`resetFilters`、`syncRoute` | 19 个列表页（仓库 5、申购 5、设置 5、隐患 3、台账 1） |
 | `useExportJob.ts` | 异步导出任务轮询：提交 → 轮询到 `SUCCEEDED`/`FAILED`（默认 1500ms 间隔），失败抛 `AppError` | `running`、`run(payload)` | `PurchaseRequestsView`、`PurchaseMaterialsView` |
 | `useImportJob.ts` | 异步导入任务轮询：同样的提交+轮询流程，带同步重入保护（重复提交抛 `IMPORT_IN_PROGRESS`），成功返回 `result` | `running`、`run(file)` | `HuaXingStockView`、`SecondaryWarehouseLiteView`、`MaterialCodeLibraryView` |
@@ -368,6 +372,7 @@ web/src/
 | `tableRowNavigation.ts` | `createTableRowClickGuard()`：区分行点击与行内按钮/选择交互，避免误跳转 |
 | `organization.ts` | 组织架构纯逻辑：`ORGANIZATION_MAX_LEVEL`（3 层）、`buildOrganizationTree`（扁平组织 → 横向树，按 sort_order / id 排序）、`buildOrganizationOptions`（组织树选择项，默认组织带「默认」后缀）、`organizationNameOf` |
 | `tableText.ts` | `renderTwoLineText(primary, secondary)`：表格单元格两行文本渲染；`renderMaterialCode(value)`：物料编码列等宽展示 |
+| `shareImage.ts` | 分享图片纯前端 Canvas 渲染：`resolveShareImageColumns`（按配置列过滤并始终排除 `images`）、`shareImageCellText`（日期 / 数量单位格式化）、`renderShareImages`（标题、元信息、表格换行、按页拆分、右下角绘制小程序码，返回 PNG Blob 列表） |
 | `time.ts` | 时间格式化（东八区）：`formatShanghaiTime`、`toIsoWithTimezone`、`toShanghaiDate`、`formatDate`、`dateToTimestamp`（空值返回 null，避免日期选择器默认成今天） |
 | `hazard.ts` | 隐患纯逻辑：`hazardStatuses` / `hazardLevels` / `hazardStatusTypes` / `hazardLevelTypes`（状态与等级选项、标签色）、`initialHazardFilters()` / `hazardQuery(filters)`（筛选默认值与 URL query 互转）、`isHazardOverdue(dueDate, status, today)`（逾期判定）、`buildHazardTypeTree(types)`（扁平「大类 + 小类」→ 两级横向树） |
 | `work.ts` | 工作管理纯逻辑：`initialWorkTaskFilters`（默认不限）/ `splitWorkTags` / `joinWorkTags`（标签英文逗号串与数组互转，去空白、去重）、`workTaskQuery` / `workTaskFiltersFromQuery`（筛选与 URL 互转）、`workTaskStatusOptions`（未完成 / 已完成）、`workProgressText`（完成度百分比展示，夹在 0~100） |
@@ -377,14 +382,14 @@ web/src/
 | 文件 | 职责 |
 | --- | --- |
 | `constants/branding.ts` / `constants/purchase.ts` | `LOGO_URL = publicUrl('logo.png')`（512px，登录页大图；按构建 base 拼前缀，子路径部署也正确）、`LOGO_MARK_URL = publicUrl('logo-96.png')`（侧栏 / 抽屉品牌行用的小图）；申购默认值/选项：`defaultPurchasePlanStatus`、`purchasePlanStatusOptions`、`defaultDemandDepartment`、`defaultPurchaseUrgency`、`purchaseUrgencyOptions`、`purchaseCategoryOptions` |
-| `constants/shareColumns.ts` | 分享页可展示列定义（键名与后端 Literal 严格一致）：`SHARE_PLAN_COLUMNS`、`SHARE_RECORD_COLUMNS`、`shareColumnOptions()`、`SHARE_DEFAULT_HIDDEN_KEYS = ['status']`、`defaultShareColumnKeys()`，供 `ShareView` 渲染与 `ShareLinksView` 勾选共用 |
+| `constants/shareColumns.ts` | 分享页可展示列定义（键名与后端 Literal 严格一致）：`SHARE_PLAN_COLUMNS`、`SHARE_RECORD_COLUMNS`、`shareColumnOptions()`、`SHARE_DEFAULT_HIDDEN_KEYS = ['status']`、`defaultShareColumnKeys()`，供 `ShareView` 渲染、创建分享与「我的分享」编辑勾选共用 |
 | `constants/table.ts` | `tableColumnWidths`（unit/quantity/date/datetime/status/person/code/identifier/name/material/model/text/action）、`preventTableColumnCompression`、`getTableScrollX` |
 | `types/navigation.ts` | `Permission` 字面量联合（`system:admin` + 各模块 `read/write` + 通配 `read`）、`hasPermission(perms, permission)` |
 | `types/export.ts` / `config/env.ts` | `ExportOption = DropdownOption & { label: string; key: string }`；VITE_* 解析（见 API 客户端一节的 baseURL 说明） |
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
-页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体（Ionicons `SparklesOutline` 星芒图标单入口，按 `ai:use` 显示）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 智能体能力 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
+页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体（Ionicons `SparklesOutline` 星芒图标单入口，按 `ai:use` 显示）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 智能体能力 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「我的分享」（进入 `/my-shares`，通过 `mine=true` 只列自己的分享）与「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 
 
 
@@ -1197,7 +1202,7 @@ flowchart LR
 
 原生微信小程序（WXML / WXSS / CommonJS JS），组件库 TDesign Mini Program，通过 `wx.login` 静默登录后使用。
 
-### 页面构成（`miniprogram/app.json`：主包 7 页 + 9 个分包）
+### 页面构成（`miniprogram/app.json`：主包 9 页 + 8 个分包）
 
 页面按功能分组拆成独立分包（目录风格统一为：`packages/<组>/pages/<页面>/<页面>`）。
 主包只保留启动与扫码直达页——物资小程序码固定指向 `pages/outbound/outbound`、网页登录码固定指向
@@ -1206,11 +1211,11 @@ flowchart LR
 `utils/navigation.js` 统一放行。主包装有**完整的 TDesign 组件库**：上传脚本用 `ci.packNpm` 构建后
 **不做组件裁剪**（按 `usingComponents` 裁剪会漏掉组件 JS 的 import 依赖，`t-picker` 曾因此真机加载失败），
 并校验主包 ≤ 2048KB（当前约 1.72MB）。静态资源不在代码包里：分享卡片图等放在网页前端
-`https://electrical.yangrucheng.top/miniprogram/`（仓库 `web/public/miniprogram/`），由 `utils/assets.js` 拼地址引用。进入网页版由当前小程序的 `pages/web-view/web-view` 用 `<web-view>` 加载（需在小程序后台把网页端域名配置为业务域名），不再唤起中转小程序。
+`https://electrical.yangrucheng.top/miniprogram/`（仓库 `web/public/miniprogram/`），由 `utils/assets.js` 拼地址引用。进入网页版由小程序的 `pages/web-open/web-open` 用 `<web-view>` 加载（需在小程序后台把网页端域名配置为业务域名），不再唤起中转小程序；公开分享查看由独立页面 `pages/share/share` 用 `<web-view>` 加载公开分享页，不等待登录态。
 
 | 包 | 页面 |
 | --- | --- |
-| 主包 `pages/` | `pages/home/home`（首页）、`pages/bind/bind`（绑定，回跳中转）、`pages/web-login/web-login`（网页扫码登录确认）、`pages/web-view/web-view`（网页版，小程序内 `web-view`）、`pages/profile/profile`（个人信息）、`pages/outbound/outbound`（扫码出库）、`pages/outbound-success/outbound-success`、`pages/registration-closed/registration-closed` |
+| 主包 `pages/` | `pages/home/home`（首页）、`pages/bind/bind`（绑定，回跳中转）、`pages/web-login/web-login`（网页扫码登录确认）、`pages/web-open/web-open`（进入网页版，小程序内 `web-view`）、`pages/share/share`（公开分享查看，小程序内 `web-view`）、`pages/profile/profile`（个人信息）、`pages/outbound/outbound`（扫码出库）、`pages/outbound-success/outbound-success`、`pages/registration-closed/registration-closed` |
 | `packages/warehouse` | 二级库库存（Pro / Lite 同页，`source=pro|lite`）、物资详情、物资档案、物资表单、扫码入库、出入库记录 |
 | `packages/procurement` | 申购计划 / 计划详情、申购记录 / 记录详情、物料编码 / 编码详情、该物料的申购记录 |
 | `packages/ledger` | 台账查看、台账详情 |

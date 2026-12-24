@@ -152,6 +152,13 @@ const router = createRouter({
           meta: { title: '申购记录', parent: '申购管理', keepAlive: true },
         },
         {
+          path: 'my-shares',
+          name: 'my-shares',
+          component: () => import('@/views/settings/ShareLinksView.vue'),
+          props: { mineOnly: true },
+          meta: { title: '我的分享', keepAlive: true },
+        },
+        {
           path: 'hazards',
           name: 'hazard-records',
           component: () => import('@/views/hazard/HazardRecordsView.vue'),

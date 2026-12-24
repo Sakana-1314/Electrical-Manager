@@ -2,7 +2,12 @@
 import { computed, h, ref, type Component as VueComponent } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon, type MenuOption } from 'naive-ui'
-import { LogOutOutline, PersonCircleOutline, SettingsOutline } from '@vicons/ionicons5'
+import {
+  LogOutOutline,
+  PersonCircleOutline,
+  SettingsOutline,
+  ShareSocialOutline,
+} from '@vicons/ionicons5'
 import AccountSettingsModal from '@/components/AccountSettingsModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
@@ -81,12 +86,18 @@ const userMenuOptions = computed<MenuOption[]>(() => [
   ...buildBackendMenuSubmenu(backendCandidates(), activeBackendIndex(), renderIcon),
   ...buildConsoleSwitchMenu(props.admin, auth.can('system:admin'), renderIcon),
   { type: 'divider', key: 'account-divider' },
+  { label: '我的分享', key: 'my-shares', icon: renderIcon(ShareSocialOutline) },
   { label: '用户设置', key: 'account-settings', icon: renderIcon(SettingsOutline) },
   { label: '退出登录', key: 'logout', icon: renderIcon(LogOutOutline) },
 ])
 
 /** 用户菜单选择：退出登录 + 外观三档 + 线路切换。 */
 function onUserMenuSelect(key: string) {
+  if (key === 'my-shares') {
+    props.onNavigate?.()
+    void router.push({ name: 'my-shares' })
+    return
+  }
   if (key === 'account-settings') {
     showAccountSettings.value = true
     return

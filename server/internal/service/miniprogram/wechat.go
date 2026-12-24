@@ -404,7 +404,24 @@ func waitCachedMaterialCode(ctx context.Context, key codeKey, timeout time.Durat
 // 生成扫码出库页的不限量小程序码（scene 为去掉连字符的 UUID），按 (UUID, 环境, AppID) 在 Redis 缓存 7 天。
 // materialUUID 为规范化的带连字符 UUID；env 为 trial / release。
 func GenerateUnlimitedMaterialCode(ctx context.Context, materialUUID, env, appID string) ([]byte, error) {
-	key := codeKey{uuid: materialUUID, env: env, appID: appID}
+	scene := strings.ReplaceAll(strings.ToLower(materialUUID), "-", "")
+	return generateCachedUnlimitedCode(ctx, materialUUID, scene, "pages/outbound/outbound", env, appID)
+}
+
+// GenerateShareCode 生成分享查看页的小程序码：scene 为分享 token 去掉连字符的紧凑 UUID，
+// page 固定为 pages/share/share，按 (分享 token, 环境, AppID) 在 Redis 缓存 7 天。
+func GenerateShareCode(ctx context.Context, token, env, appID string) ([]byte, error) {
+	scene := strings.ReplaceAll(strings.ToLower(token), "-", "")
+	if scene == "" {
+		return nil, apperr.New("VALIDATION_ERROR", "分享令牌无效").WithStatus(422)
+	}
+	return generateCachedUnlimitedCode(ctx, "share:"+token, scene, "pages/share/share", env, appID)
+}
+
+// generateCachedUnlimitedCode 是不限量小程序码的公共缓存流程：同一 cacheID / 环境 / AppID 复用 Redis 缓存，
+// 并发请求用锁串行化，避免重复调用微信接口。
+func generateCachedUnlimitedCode(ctx context.Context, cacheID, scene, page, env, appID string) ([]byte, error) {
+	key := codeKey{uuid: cacheID, env: env, appID: appID}
 	if code, ok := cachedMaterialCode(ctx, key); ok {
 		return code, nil
 	}
@@ -415,18 +432,17 @@ func GenerateUnlimitedMaterialCode(ctx context.Context, materialUUID, env, appID
 			if code, ok := cachedMaterialCode(ctx, key); ok {
 				return code, nil
 			}
-			return generateAndCacheMaterialCode(ctx, key)
+			return generateAndCacheUnlimitedCode(ctx, key, scene, page)
 		}
 		if code, ok := waitCachedMaterialCode(ctx, key, 5*time.Second); ok {
 			return code, nil
 		}
 	}
-	return generateAndCacheMaterialCode(ctx, key)
+	return generateAndCacheUnlimitedCode(ctx, key, scene, page)
 }
 
-func generateAndCacheMaterialCode(ctx context.Context, key codeKey) ([]byte, error) {
-	code, err := generateUnlimitedCode(ctx, strings.ReplaceAll(strings.ToLower(key.uuid), "-", ""),
-		"pages/outbound/outbound", key.env, key.appID)
+func generateAndCacheUnlimitedCode(ctx context.Context, key codeKey, scene, page string) ([]byte, error) {
+	code, err := generateUnlimitedCode(ctx, scene, page, key.env, key.appID)
 	if err != nil {
 		return nil, err
 	}

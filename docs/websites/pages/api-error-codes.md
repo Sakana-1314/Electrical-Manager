@@ -107,7 +107,7 @@
 | `INVALID_QUANTITY_PRECISION` | 400 | 数量小数位超出限制 | `service/common` |
 | `EXPORT_RESULT_LIMIT_EXCEEDED` | 400 | 查询结果超过导出行数上限，请缩小筛选范围 | `api/purchase`、`api/exportjob` |
 | `PURCHASE_APPLICATION_EXPORT_FIELDS_REQUIRED` | 409 | 导出采购申请表前需补全字段（message 列出缺失项） | `service/material` |
-| `PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED` | 409 | 导出申购审批表前需补全字段 | `service/material` |
+| `PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED` | 409 | 导出申购评审表前需补全字段 | `service/material` |
 | `LEDGER_TAG_MAX_LEVEL` | 400 | 标签最多 3 层：不能在已到第 3 层的节点下新增子标签，也不能把标签移到会超过 3 层的位置或它自己的子孙下 | `service/ledger` |
 | `INVALID_TAG_ID` | 400 | 标签不存在（details 带 `tag_ids`） | `service/ledger` |
 | `WORK_DATE_RANGE` | 400 | 完成时间早于开始时间（两者都填时校验） | `service/work` |
