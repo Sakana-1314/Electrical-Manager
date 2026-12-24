@@ -5,12 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import type {
+  AgentBotBindingRead,
   AgentConversationDetail,
   AgentConversationPage,
   AgentConversationRead,
   AgentRead,
 } from '@/api/generated'
 import { agentApi, streamAgentMessage } from '@/api/agent'
+import { agentBotApi } from '@/api/agentBot'
+import { AppError } from '@/api/client'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
 import AgentsView from './AgentsView.vue'
 
@@ -28,7 +31,37 @@ vi.mock('@/api/agent', () => ({
   streamAgentMessage: vi.fn(),
 }))
 
+vi.mock('@/api/agentBot', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/agentBot')>()
+  return {
+    ...actual,
+    agentBotApi: {
+      get: vi.fn(),
+      createQrSession: vi.fn(),
+      pollQrStatus: vi.fn(),
+      verifyCode: vi.fn(),
+      unbind: vi.fn(),
+    },
+  }
+})
+
 const api = vi.mocked(agentApi)
+const botApi = vi.mocked(agentBotApi)
+
+const botBinding = (overrides: Partial<AgentBotBindingRead> = {}): AgentBotBindingRead => ({
+  provider: 'wechat_clawbot',
+  provider_label: '微信 ClawBot',
+  bound: true,
+  status: 'ACTIVE',
+  bot_id: 'ilink-bot-7f3a1c',
+  external_user_id: 'o9cq80***chat',
+  bound_at: '2026-09-13T10:25:00+08:00',
+  last_active_at: null,
+  last_error: null,
+  llm_configured: true,
+  commands: [{ name: 'help', usage: '/help', description: '查看可用命令' }],
+  ...overrides,
+})
 
 const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
   id: 1,
@@ -130,6 +163,16 @@ beforeEach(() => {
     legacy: false,
   })
   api.listConversations.mockResolvedValue(conversationPage())
+  botApi.get.mockResolvedValue(
+    botBinding({ bound: false, status: '', bot_id: '', external_user_id: '', bound_at: null }),
+  )
+  botApi.createQrSession.mockResolvedValue({
+    session_id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+    qrcode_image: 'data:image/png;base64,AAAA',
+    content_url: 'https://liteapp.weixin.qq.com/q/test',
+    expires_at: '2026-09-13T10:35:00+08:00',
+  })
+  botApi.pollQrStatus.mockReturnValue(new Promise(() => {}))
 })
 
 afterEach(() => {
@@ -430,5 +473,37 @@ describe('AgentsView', () => {
     await flushPromises()
     expect(api.updateConversation).toHaveBeenCalledWith(6, false)
     expect(view.find('.agent-chat-archived').exists()).toBe(false)
+  })
+
+  it('未绑定时显示微信 Bot 入口，点击后展示绑定二维码', async () => {
+    const { view } = await mountView()
+    clickButton(view, '绑定')
+    await flushPromises()
+    expect(botApi.get).toHaveBeenCalled()
+    expect(botApi.createQrSession).toHaveBeenCalled()
+    const qr = document.body.querySelector('.bot-qr') as HTMLImageElement | null
+    expect(qr).toBeTruthy()
+    expect(qr!.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+    expect(document.body.textContent).toContain('等待微信扫码')
+  })
+
+  it('已绑定时入口显示已绑定，弹窗内可解绑', async () => {
+    botApi.get.mockResolvedValue(botBinding())
+    const { view } = await mountView()
+    clickButton(view, '已绑定')
+    await flushPromises()
+    expect(document.body.textContent).toContain('微信 ClawBot')
+    expect(document.body.textContent).toContain('/help')
+    expect(document.body.textContent).toContain('解绑')
+  })
+
+  it('旧后端返回 404 时隐藏微信 Bot 入口', async () => {
+    botApi.get.mockRejectedValue(
+      new AppError({ code: 'NOT_FOUND', message: 'HTTP 404', details: {}, request_id: 'x' }),
+    )
+    const { view } = await mountView()
+    const labels = view.findAllComponents(NButton).map((button) => button.text().trim())
+    expect(labels).not.toContain('绑定')
+    expect(labels).not.toContain('已绑定')
   })
 })

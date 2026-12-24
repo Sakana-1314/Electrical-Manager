@@ -106,7 +106,7 @@ web/src/
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
 | `/memos` | `memos` | `views/MemosView.vue` | 需登录 | 备忘录：左侧列表 + 单编辑区，保存才提交、IndexedDB 草稿、字号偏好（浏览器本地，CSS 变量作用于编辑区） |
-| `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`） | `ai:use` | 智能体对话：左侧「智能体」列表选择可用智能体（名称 / 说明）与会话列表（最近 / 归档切换，手动归档与恢复、新建 / 删除、`?conversation=` 深链回填，历史会话自动切回所属智能体），右侧为当前智能体对话；支持流式回答与 Markdown 渲染、工具调用进度与 `<think>` 思考过程（默认折叠，点击展开；多个 `<think>` 直到 `</think>` 之间的内容全部折叠）、停止生成；已归档会话只读，需先恢复才能继续发送；界面不渲染说明/提示文案与提示词模板（模板只提供给 MCP prompts）；智能体不按项目区分，页面不显示/不切换项目 |
+| `/agents` | `agents` | `views/agent/AgentsView.vue`（`keepAlive`） | `ai:use` | 智能体对话：左侧「智能体」列表选择可用智能体（名称 / 说明）与会话列表（最近 / 归档切换，手动归档与恢复、新建 / 删除、`?conversation=` 深链回填，历史会话自动切回所属智能体），右侧为当前智能体对话；「智能体」标题行右侧是微信 ClawBot 绑定入口（未绑定显示「绑定」、已绑定显示「已绑定」，打开 `views/agent/WeChatBotDialog.vue` 扫码 / 配对数字 / 解绑；旧后端无该接口时整块入口隐藏）；支持流式回答与 Markdown 渲染、工具调用进度与 `<think>` 思考过程（默认折叠，点击展开；多个 `<think>` 直到 `</think>` 之间的内容全部折叠）、停止生成；已归档会话只读，需先恢复才能继续发送；界面不渲染说明/提示文案与提示词模板（模板只提供给 MCP prompts）；智能体不按项目区分，页面不显示/不切换项目 |
 | `/agent-capabilities` | — | 重定向到 `/admin/agent-capabilities` | `system:admin`（目标路由） | 旧业务端能力页入口兼容跳转 |
 | `/agent-tools` | — | 重定向到 `/admin/agent-capabilities` | `system:admin`（目标路由） | 旧能力页别名兼容跳转 |
 | `/warehouse/materials` | `stock-materials` | `views/warehouse/StockMaterialsView.vue` | 需登录 | 物资档案列表；行点击/编辑/新建都打开 `StockMaterialFormModal`（详情、档案与安全库存策略、出库小程序码、删除） |
@@ -256,6 +256,7 @@ web/src/
 | `memos.ts` | `/memos*` | 个人备忘录 CRUD |
 | `hazards.ts` | `/hazards*`、`/hazards/types*`、`/hazards/units*` | 隐患台账 CRUD、概览统计与筛选项（整改员工）、隐患类型与责任单位字典维护 |
 | `agent.ts` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*` | 智能体列表与管理员维护（名称 / 说明 / 提示词 / 启停 / 删除）、能力目录与管理员启停 / 资源 / 模板维护、当前用户会话 CRUD 与读取消息；`/agent/profile` 仅用于兼容旧后端；流式发送与连接管理由 `agentSocket.ts` 承担并在此重导出 |
+| `agentBot.ts` | `/agent/bots/wechat*` | 微信 ClawBot 绑定：读取绑定概要、创建扫码会话、长轮询扫码状态（`retry: false`）、提交配对数字、解绑；旧后端 404 判定为「未提供该能力」 |
 | `agentSocket.ts` | `GET /agent/ws`（可选 `?project_id=` 工具上下文） | 智能体 WebSocket 客户端：`activeBackendUrl()` 转 `ws(s)`、首帧 `auth`、`ready` 后发送 `turn.start`（`turn_id` / `conversation_id` / `content`）；按 `turn_id` 分发 `turn.event`（`delta` / `tool` / `done` / `error`），`turn.rejected` / 连接错误归一成 `AppError`；鉴权失败刷新令牌重连一次，心跳 `ping` / `pong`，停止发送 `turn.cancel`，页面卸载 `closeAgentSocket()` |
 | `ledger.ts` | `/ledger/items*`、`/ledger/tags*` | 台账记录 CRUD 与分层标签维护（含孤立 / 树标签筛选、标签多选） |
 | `work.ts` | `/work/tasks*`、`/work/tags` | 工作任务 CRUD（一行一个任务）与项目内标签清单（筛选下拉与标签输入辅助共用） |
@@ -487,7 +488,7 @@ Go + Gin 单进程服务（PostgreSQL 16+ / pgx），源码在 `server/`，Go �
 | --- | --- | --- |
 | **platform**（身份 / 项目 / 配置 / 集成） | project、organization、dictionary、thirdparty、appsettings、memo、qrlogin、userscriptauth、common、webhook、share；`internal/events` 事件总线 | `project`、`organization`、`app_user`、`third_party_account`、`system_setting`、`domain_event`、`webhook_delivery`、`memo`、`share_link` |
 | **files**（附件） | file、attachment | `file_object`（业务图片关联表归各业务模块） |
-| **agent**（能力 / 智能体） | agent（`server/internal/service/agent`：工具能力注册表、资源与提示词模板、智能体配置、LLM 运行时） | `agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message` |
+| **agent**（能力 / 智能体） | agent（`server/internal/service/agent`：工具能力注册表、资源与提示词模板、智能体配置、LLM 运行时、微信 Bot 绑定与消息中继；`agent/wechatbot` 只做 iLink 协议传输） | `agent_profile`、`agent_resource`、`agent_prompt_template`、`agent_conversation`、`agent_message`、`agent_bot_binding`、`agent_bot_chat` |
 | **warehouse**（二级库 / Lite / 华星） | material、inventory、replenishment、lite、huaxing | `stock_material`、`stock_balance`、`stock_operation(_line)`、`stock_material_image`、`stock_replenishment_policy`、`lite_inventory`、`huaxing_inventory` |
 | **procurement**（申购） | purchaserequest、plantemplate、recordsync、codelib、price | `purchase_material(_image)`、`purchase_plan_template(_image)`、`purchase_request(_line)(_image)`、`material_code_library`、`material_price` |
 | **hazard** | hazard | `hazard`、`hazard_unit`、`hazard_type`、`hazard_before_image`、`hazard_after_image` |
@@ -580,7 +581,7 @@ server/
 | `api/ledger` | `/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
 | `api/work` | `/work/tasks`、`/work/tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/repair` | `/repairs*` | `auth.RepairReader`、`auth.RepairWriter`、`auth.RepairReaderAll`、`auth.RepairWriterAll`（全局数据；自己 / 全局范围在 service 统一判定） |
-| `api/agent` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`（仅供管理端维护与 MCP 模板使用）、`/agent/conversations*`、`/agent/ws` | 能力目录与配置读取挂 `auth.AICapabilityReader`（`ai:use` 或 `system:admin`），智能体配置、能力维护与工具启停写操作需 `auth.SystemAdmin`；`/agent/profile`、会话（含 PATCH 归档）与 `GET /agent/ws` 仍要求 `ai:use`（WS 鉴权在连接首帧 `auth` 完成，缺失返回 `PERMISSION_DENIED`）；`project_id` 仅作工具上下文，缺省/无效/停用回退默认项目（不走 HTTP 依赖链） |
+| `api/agent` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`（仅供管理端维护与 MCP 模板使用）、`/agent/conversations*`、`/agent/bots/wechat*`、`/agent/ws` | 能力目录与配置读取挂 `auth.AICapabilityReader`（`ai:use` 或 `system:admin`），智能体配置、能力维护与工具启停写操作需 `auth.SystemAdmin`；`/agent/profile`、会话（含 PATCH 归档）与 `GET /agent/ws` 仍要求 `ai:use`（WS 鉴权在连接首帧 `auth` 完成，缺失返回 `PERMISSION_DENIED`）；`project_id` 仅作工具上下文，缺省/无效/停用回退默认项目（不走 HTTP 依赖链） |
 | `api/mcp` | `/mcp/` | 自带接口令牌认证（见 MCP 小节） |
 
 路由注册顺序集中在 `internal/api/api.go` 的 `Register`。`/__test__/*` 钩子只在 `APP_TEST_HOOKS=1` 时注册，供契约测试驱动后台任务与上游桩服务，生产环境不存在。
@@ -877,7 +878,7 @@ flowchart LR
 | 必须归属项目的写操作 | 网页端创建计划弹窗 / 行操作带目标项目 id；小程序详情页从列表行路由参数带上 `project_id`；周期模板生成计划使用当前默认项目 |
 | 全局接口（编码库 / 价格 / 周期模板 CRUD / 分享 / 导出任务查询） | 不读取项目参数，路由无项目依赖 |
 | MCP | 连接链接只携带 `?token=`，不带 `project_id` 参数；全部申购工具固定使用默认项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
-| 智能体 | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `GET /agent/ws?project_id=` 作为申购类工具上下文（静默使用申购模块当前项目，缺省/无效/停用回退默认项目），页面不提供项目切换 |
+| 智能体 / 微信 Bot | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `GET /agent/ws?project_id=` 作为申购类工具上下文（静默使用申购模块当前项目，缺省/无效/停用回退默认项目），页面不提供项目切换；微信 Bot 中继没有项目参数，统一使用默认项目作为工具上下文 |
 | 匿名分享页 | 在系统上下文里按 token 取全局 `share_link`，再按 `item_ids` 读取计划 / 记录数据 |
 | 导入 / 导出后台任务 | 任务表是全局表，后台 goroutine 使用 `db.SystemSession` 系统上下文执行，不保存项目 |
 | 事件投递 / 清理任务 / 附件引用统计 / 匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
@@ -920,6 +921,8 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 微信 access_token | `wechat:token:<app_id>` | `expires_in-300s`（≥60s） | fail-open（直接调微信） |
 | 物资小程序码 | `wechat:code:<hash>` | 7 天 | fail-open（直接调微信） |
 | 分布式锁 | `lock:<domain>:<key>` | 短 TTL，令牌比对续期/释放；长任务可续期 | 关键写路径 fail-closed（503 `CACHE_UNAVAILABLE` / 409 `RESOURCE_BUSY`）；仅去重优化 fail-open |
+| 微信 Bot 扫码绑定会话 | `agent-bot:wechat:qr:<session_id>` | 10 分钟 | 创建 / 轮询绑定返回 503 `CACHE_UNAVAILABLE` |
+| 微信 Bot 消息轮询锁 | `lock:agent-bot-binding:<binding_id>` | 90 秒（30 秒续期） | 拿不到锁的实例跳过该绑定（多实例只允许一个轮询）；Redis 不可用时本轮不轮询 |
 
 约束：
 
@@ -1025,6 +1028,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `FeishuWebhook` | `APP_FEISHU_WEBHOOK_ENABLED` / `_URL` / `_SECRET` / `_EVENTS` | `struct` | 关闭 | 飞书机器人推送；事件逗号分隔 |
 | `DingTalkWebhook` | `APP_DINGTALK_WEBHOOK_ENABLED` / `_URL` / `_SECRET` / `_EVENTS` | `struct` | 关闭 | 钉钉机器人推送；事件逗号分隔 |
 | `AgentLLM` | `APP_AGENT_LLM_ENABLED` / `_BASE_URL` / `_API_KEY` / `_MODEL` | `struct` | 关闭 | 内置智能体使用的 OpenAI 兼容模型接口（仅环境变量、管理端不可改）；启用时三项必填，否则启动失败 |
+| `AgentWeChatBotBaseURL` / `AgentWeChatBotClientVersion` | `APP_AGENT_WECHAT_BOT_BASE_URL` / `APP_AGENT_WECHAT_BOT_CLIENT_VERSION` | `string` | `https://ilinkai.weixin.qq.com` / `3.0.0` | 微信 ClawBot（iLink Bot API）地址与协议版本（`x.y.z`，用于 `channel_version` / `iLink-App-ClientVersion`）；地址必须是 http(s)，测试可指向本地桩 |
 | `WechatAPIBase` | `APP_WECHAT_API_BASE` | `string` | `https://api.weixin.qq.com` | 微信接口根地址（去掉末尾 `/`），测试可指向本地桩服务 |
 | `UploadDir` | `APP_UPLOAD_DIR` | `string` | `<server>/data/uploads` | 启动时自动创建；图片、导入临时文件（`imports/`）与导出文件（`exports/`）根目录 |
 | `PreviewCacheDir` | `APP_PREVIEW_CACHE_DIR` | `string` | `<server>/data/preview-cache` | 缩略图缓存目录，独立于上传目录（可单独清理）；读写失败只告警，预览退化为每次渲染 |
@@ -1061,6 +1065,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_WECHAT_MINI_PROGRAM_CODE_ENV` | `trial` / `release`，默认 `release` |
 | `APP_FEISHU_WEBHOOK_*` / `APP_DINGTALK_WEBHOOK_*` | 地址 / 密钥 / 订阅事件 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 智能体模型接口（OpenAI 兼容）；默认 `false`，未开启时站内智能体不可用、MCP 工具能力不受影响 |
+| `APP_AGENT_WECHAT_BOT_BASE_URL` / `APP_AGENT_WECHAT_BOT_CLIENT_VERSION` | 微信 ClawBot 地址与协议版本；默认官方地址 / `3.0.0`，服务端需能访问外网 |
 | `APP_LOG_DIR` / `APP_LOG_BACKUP_COUNT` | `./data/logs` / `90` |
 | `APP_PREVIEW_CONCURRENCY` / `APP_PREVIEW_CACHE_DIR` | `6` / `./data/preview-cache` |
 模板未列出但代码支持的变量：`APP_FERNET_KEY`、`APP_CORS_ORIGINS`、`APP_UPLOAD_DIR`、`APP_TEMPLATE_DIR`、`APP_MAX_IMAGE_BYTES`、`APP_ATTACHMENT_CLEANUP_ENABLED`、`APP_APP_NAME`、`APP_JWT_ALGORITHM`、`APP_WECHAT_API_BASE`、`APP_HOST`、`APP_PORT`、`APP_BASE_DIR`、`APP_BUILD_TIME`、`APP_GIT_SHA`。
@@ -1076,6 +1081,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `20` / `15` |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 默认空 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 默认关闭；启用时由 compose 从宿主环境变量透传 |
+| `APP_AGENT_WECHAT_BOT_BASE_URL` / `APP_AGENT_WECHAT_BOT_CLIENT_VERSION` | 默认官方地址 / `3.0.0`，由 compose 从宿主环境变量透传 |
 | `APP_UPLOAD_DIR` | `/app/data/uploads` |
 | `APP_PREVIEW_CACHE_DIR` | `/app/data/preview-cache` |
 | `APP_LOG_DIR` | `/app/data/logs` |
@@ -1117,6 +1123,7 @@ flowchart LR
 | `excel-export-cleanup-worker` | `exportjob.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 终态任务保留 3 天；顺带清理 `<upload_dir>/exports` 下超过 24 小时的 `.tmp` 孤儿文件 |
 | `share-link-cleanup-worker` | `share.RunCleanupWorker` | 启动后立即清理一次，随后每 24 小时一次 | 删除 `expires_at < now` 的行 |
 | `agent-conversation-maintenance` | `agent.RunConversationMaintenanceWorker` | 睡到下一个北京时间 01:00（`common.Shanghai` 时区）后执行一次 | 未归档且 `updated_at` 超过 3 天的会话写入 `archived_at`；归档超过 7 天的会话连同消息级联删除；单事务、系统上下文 |
+| `agent-wechat-bot` | `agent.RunWeChatBotWorker` | 常驻：启动后立即对账，随后每 30 秒或收到绑定变更通知时对账 | 每个 `ACTIVE` 绑定一个 iLink `getupdates` 长轮询 goroutine（Redis 锁保证单实例）；按绑定用户权限跑一轮智能体并回复微信；`ret=-14` 标记绑定 `EXPIRED`；游标落库以便重启续传；退出时取消并等待全部轮询 |
 
 | 任务 | 生命周期 |
 | --- | --- |
@@ -1143,10 +1150,11 @@ flowchart LR
 | 智能体配置 | 表 `agent_profile`（全局表、归 `agent` 模块）：`name`（唯一）、`description`、`system_prompt`（提示词）、`enabled`、版本与时间戳；默认种子为「申购助手」并沿用原内置提示词。系统管理员通过 `/api/v1/agent/agents*` 增删改（版本乐观锁；名称唯一冲突 409 `DATA_CONFLICT`；已有会话引用时不能删除 409 `AGENT_IN_USE`，需改为停用）；名称与提示词不能为空，已停用或提示词为空的智能体不可用于对话（`AGENT_UNAVAILABLE`），用户不能自定义或修改智能体。每个智能体都使用全部已启用且当前用户有权限的工具；可用性需模型接口已配置、至少一个可见工具且所选智能体可用。`GET /api/v1/agent/agents` 返回全部智能体（`usable` 标记是否可用，`system_prompt` 仅系统管理员可见）与全局 `llm_configured` / `tool_count`；`GET /api/v1/agent/profile` 仅保留为默认可用智能体的兼容概要。能力目录与配置读取接口（agents / tools / resources / prompt-templates）允许 `ai:use` 或 `system:admin`，写操作要求 `system:admin`；`/agent/profile`、会话接口与 `/agent/ws` 首帧鉴权要求 `ai:use`。网页业务侧栏只保留 `SparklesOutline` 星芒图标的「智能体」单入口（按 `ai:use` 显示），能力管理页面位于管理端「智能体能力」（`/admin/agent-capabilities`）。 |
 | 资源与提示词模板 | 表 `agent_resource`（不可变 `name`、标题、说明、`content`、`mime_type`、权限键、启停、版本）与 `agent_prompt_template`（另含 `arguments` JSON 与 `{{参数名}}` 模板正文），均为全局表、归 `agent` 模块。系统管理员通过 `/api/v1/agent/resources*`、`/api/v1/agent/prompt-templates*` 增删改启停（版本乐观锁）；列表按权限键标记 `allowed`，非管理员看不到未授权或停用项的正文。模板渲染只做文本替换，供 MCP `prompts/get` 使用（内置智能体不读取提示词模板）；改名不允许以保持资源 URI 与模板引用稳定。 |
 | 会话与消息 | 表 `agent_conversation`（全局，按 `user_id` 归属，`agent_profile_id` 绑定使用的智能体配置并以外键限制删除，历史会话为空时在读取 / 首次对话时回退默认可用智能体；`agent_id` 仅为历史数据与回滚保留的占位值，`title`、`archived_at`、`created_at`、`updated_at`）与 `agent_message`（全局，`conversation_id`、`turn_id`、`seq`、`role=user / assistant`、`content`、`status=COMPLETE / FAILED / INTERRUPTED`、`error_message`、`tool_trace` JSON、`created_at`）；均归 `agent` 模块。会话只允许本人访问（他人会话按 `NOT_FOUND` 处理），删除会话级联删除消息；标题取自首条用户消息（空白折叠，超过 30 字加省略号）。会话读写返回所属智能体的 `agent_id` / `agent_name`，每轮对话按会话绑定的智能体提示词构造系统上下文并在轮次开始前校验其仍可用。会话列表按 `archived=false`（默认）/`true` 分组；`PATCH /agent/conversations/{id}` 归档只写 `archived_at`，取消归档同时刷新 `updated_at`；已归档会话不可发送新消息（`CONVERSATION_ARCHIVED`）。后台任务每日凌晨 1 点（北京时间）将超过 3 天未更新的未归档会话自动归档，并删除归档超过 7 天的会话。 |
-| 管理接口 | `GET /api/v1/agent/profile`（兼容默认智能体概要）；`GET /api/v1/agent/agents`、`POST /api/v1/agent/agents`、`PATCH /api/v1/agent/agents/{agent_id}`、`DELETE /api/v1/agent/agents/{agent_id}?version=`（写只允许系统管理员）；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页；新建身体可省略，缺省用默认可用智能体，可选 `{agent_id}` 绑定指定智能体，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`，智能体不可用 400 `AGENT_UNAVAILABLE`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`GET /api/v1/agent/ws`（WebSocket 升级握手；`Origin` 按 CORS 白名单校验，首帧 `auth` 鉴权并校验 `ai:use` 权限位，可选 `project_id` 回退默认项目）。以上接口均要求 `ai:use` 权限位。 |
+| 微信 Bot（ClawBot） | 表 `agent_bot_binding`（全局，每个用户每个渠道一条：`provider=wechat_clawbot`、`status=ACTIVE / EXPIRED`、`bot_id`、`external_user_id`（渠道侧绑定者，只接受该发送者）、`base_url`、`token_enc`（Fernet 密文、接口不回显）、`cursor` 游标、`last_error`、`last_active_at`、`version`）与 `agent_bot_chat`（全局，`(binding_id, chat_key)` 唯一 → `conversation_id`，会话删除级联）；均归 `agent` 模块。绑定走腾讯 iLink Bot API：`POST /agent/bots/wechat/qr-sessions` 申请二维码（服务端用 `go-qrcode` 渲染成 PNG data URL），前端立即长轮询 `GET .../qr-sessions/{id}`（服务端最多挂 20 秒，返回 wait / scaned / need_verifycode / confirmed / expired），`need_verifycode` 时先 `POST .../verify` 提交手机上的配对数字；confirmed 后凭证加密入库并通知后台任务。后台任务为每个 ACTIVE 绑定起一个 `getupdates` 长轮询（Redis 锁 `lock:agent-bot-binding:<id>` 保证多实例只轮询一次，游标落库续传），只接受绑定者本人微信的 `message_type=1` 消息：`/help`、`/status`、`/clear`（`/new`）、`/agent [序号|名称]` 直接回复且不进入模型；普通文字按 `turn_id=wechat-<binding_id>-<message_id>` 幂等跑一轮智能体（项目上下文用默认项目），最终文本按 1200 字分片回复（微信 24 小时窗口内），图片 / 文件 / 视频只提示不支持，语音转写文字可用；`ret=-14` 标记 `EXPIRED` 等待重新扫码。 |
+| 管理接口 | `GET/DELETE /api/v1/agent/bots/wechat`、`POST /api/v1/agent/bots/wechat/qr-sessions`、`GET /api/v1/agent/bots/wechat/qr-sessions/{session_id}`（长轮询）、`POST /api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify`（当前用户自己的微信 Bot 绑定与解绑）；`GET /api/v1/agent/profile`（兼容默认智能体概要）；`GET /api/v1/agent/agents`、`POST /api/v1/agent/agents`、`PATCH /api/v1/agent/agents/{agent_id}`、`DELETE /api/v1/agent/agents/{agent_id}?version=`（写只允许系统管理员）；`GET /api/v1/agent/tools`（登录用户读取工具目录、当前账号 `allowed` 与全局 `version`）；`PATCH /api/v1/agent/tools/{tool_name}`（系统管理员，`{enabled, version}`）；资源与提示词模板的列表 / 新建 / 修改 / 删除及 `/render`（写只允许系统管理员）；`GET/POST /api/v1/agent/conversations`（分页；新建身体可省略，缺省用默认可用智能体，可选 `{agent_id}` 绑定指定智能体，需模型已配置 201 或 503 `AGENT_NOT_CONFIGURED`，智能体不可用 400 `AGENT_UNAVAILABLE`）；`GET/DELETE /api/v1/agent/conversations/{conversation_id}`；`GET /api/v1/agent/ws`（WebSocket 升级握手；`Origin` 按 CORS 白名单校验，首帧 `auth` 鉴权并校验 `ai:use` 权限位，可选 `project_id` 回退默认项目）。以上接口均要求 `ai:use` 权限位。 |
 | 流式对话（WebSocket） | 连接后 5 秒内首帧 `{"type":"auth","token"}`；通过后返回 `ready`（`protocol`、实际工具项目 `project_id`，无可用项目时省略），之后客户端发 `turn.start`（`turn_id` 1-64 位 ASCII、`conversation_id`、`content` 1-8000 字）、`turn.cancel`、`ping`。每次 `turn.start` 前检查令牌是否过期；单连接同一时间只运行一个回合（第二个返回 `turn.rejected` + `RESOURCE_BUSY`），处理前获取会话级 Redis 租约（`lock:agent-conversation:<id>`，自动续期，锁丢失会取消本轮）。服务端返回 `turn.started`，随后以 `turn.event` 包装 `delta`（`{text}`）、`tool`（`{id,name,title,status:running / done / error,duration_ms?,error?}`）、`error`（`{code,message}`）、`done`（`{conversation_id,message_id,status}`）；回合开始前校验失败为 `turn.rejected`（连接保持），鉴权 / 协议级错误为 `error` 后关闭。`turn.cancel` 或断连取消生成并落库 `INTERRUPTED`，连接仍可写时推送 `error` + `done`；客户端每 20 秒 `ping`，服务端 60 秒无帧关闭连接。 |
 | 运行时与限制 | 模型配置仅来自环境变量 `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL`（OpenAI 兼容 `/chat/completions` 流式接口 + tools，管理端不可改、不落库）；启用时三项必填，否则启动失败。一次对话最多进行 6 轮工具调用（超出报 `AGENT_TOOL_ROUNDS_EXCEEDED`），历史仅带最近 24 条消息且每条截断 8000 字，只把 `COMPLETE` 且有正文的助手消息送入模型；每次工具调用使用独立短事务执行（`ExecuteTool`），用户消息、助手消息与中断状态也各用独立短事务保存（不跨模型流式响应持有长事务）。`turn_id` 即幂等键：已完成 / 失败的同一 `turn_id` 直接重放已保存的轨迹与文本，用户消息已写入但助手消息未完成时返回 `REQUEST_IN_PROGRESS` / `RESOURCE_BUSY`。 |
-| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接只带 `token`、不带 `project_id` 参数；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 智能体可用性校验与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩与 WebSocket 客户端验证流式文本、工具调用、智能体配置与选择、取消中断、并发拒绝、持久化、重放、鉴权与用户隔离。 |
+| 一致性测试 | `internal/api/mcp/docs_test.go` 校验本小节与下方「MCP 服务」小节：注册表中的每个工具名（13 个）出现在 MCP 小节、含「工具能力」与 `service` 说明、不再出现已移除的通用接口调用工具，且 MCP 链接只带 `token`、不带 `project_id` 参数；`service/agent` 的 Go 测试校验工具数量 / 名称唯一 / 元数据与 Schema / 权限键合法 / 智能体可用性校验与模板渲染；黑盒测试 `tests/integration/test_mcp.py` 覆盖 AI 工作流（工作台、阶段查询、详情解析、预检、写入与可行动错误），`tests/integration/test_agent.py` 用本地模型桩与 WebSocket 客户端验证流式文本、工具调用、智能体配置与选择、取消中断、并发拒绝、持久化、重放、鉴权与用户隔离；`tests/integration/test_agent_wechat_bot.py` 用本地 iLink 桩验证扫码绑定 / 配对数字 / 凭证加密不回显 / 微信消息中继 / 命令 / 解绑 / 过期与权限隔离。 |
 
 #### MCP 服务（`server/internal/api/mcp`）
 | 项 | 内容 |

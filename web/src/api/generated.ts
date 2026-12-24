@@ -175,6 +175,12 @@ export type AgentConversationPage = components['schemas']['AgentConversationPage
 export type AgentConversationDetail = components['schemas']['AgentConversationDetail']
 export type AgentMessageRead = components['schemas']['AgentMessageRead']
 export type AgentToolTraceEntry = components['schemas']['AgentToolTraceEntry']
+/* 智能体 Bot（微信 ClawBot）：绑定概要、扫码会话与状态、配对数字。 */
+export type AgentBotCommandRead = components['schemas']['AgentBotCommandRead']
+export type AgentBotBindingRead = components['schemas']['AgentBotBindingRead']
+export type AgentBotQrSessionRead = components['schemas']['AgentBotQrSessionRead']
+export type AgentBotQrStatusRead = components['schemas']['AgentBotQrStatusRead']
+export type AgentBotVerifyCodeRequest = components['schemas']['AgentBotVerifyCodeRequest']
 
 /* ===== 前端自建视图模型 / 泛型 / Literal（openapi 无对应 schema，手写保留） ===== */
 

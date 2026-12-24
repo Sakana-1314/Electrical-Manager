@@ -29,6 +29,8 @@ var tableOwner = map[string]string{
 	"agent_prompt_template": "agent",
 	"agent_conversation":    "agent",
 	"agent_message":         "agent",
+	"agent_bot_binding":     "agent",
+	"agent_bot_chat":        "agent",
 	"organization":          "platform",
 	"share_link":            "platform",
 	"file_object":           "files",

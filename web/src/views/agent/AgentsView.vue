@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, h, nextTick, onActivated, onBeforeUnmount, onMounted, ref } from 'vue'
 import { NIcon, useDialog, useMessage } from 'naive-ui'
-import { ArchiveOutline, ArrowUndoOutline, TrashOutline } from '@vicons/ionicons5'
+import { ArchiveOutline, ArrowUndoOutline, LogoWechat, TrashOutline } from '@vicons/ionicons5'
 import { useRoute, useRouter } from 'vue-router'
 import type {
+  AgentBotBindingRead,
   AgentConversationRead,
   AgentMessageRead,
   AgentRead,
   AgentToolTraceEntry,
 } from '@/api/generated'
 import { agentApi, closeAgentSocket, streamAgentMessage, type AgentStreamEvent } from '@/api/agent'
+import { agentBotApi, isAgentBotUnsupported } from '@/api/agentBot'
 import LoadingMask from '@/components/LoadingMask.vue'
+import WeChatBotDialog from '@/views/agent/WeChatBotDialog.vue'
 import { CURRENT_PROJECT_STORAGE_KEY, useProjectStore } from '@/stores/project'
 import { renderMarkdown } from '@/utils/markdown'
 import { routeQueryPositiveInteger } from '@/utils/routeQuery'
@@ -64,6 +67,9 @@ const input = ref('')
 const streaming = ref(false)
 const expandedTraces = ref<Record<string, boolean>>({})
 const messageListRef = ref<HTMLElement | null>(null)
+const botBinding = ref<AgentBotBindingRead | null>(null)
+const botSupported = ref(true)
+const botDialogVisible = ref(false)
 
 let abortController: AbortController | null = null
 let conversationLoadToken = 0
@@ -396,6 +402,32 @@ function confirmDeleteConversation(conversation: AgentConversationRead): void {
   })
 }
 
+/** 读取微信 Bot 绑定状态；旧后端没有该接口时隐藏入口，不影响智能体页面。 */
+async function loadBotBinding(): Promise<void> {
+  try {
+    botBinding.value = await agentBotApi.get()
+    botSupported.value = true
+  } catch (error) {
+    if (isAgentBotUnsupported(error)) {
+      botBinding.value = null
+      botSupported.value = false
+    }
+  }
+}
+
+/** 绑定 / 解绑成功后刷新绑定状态与对话列表（微信里新建的会话要立即出现）。 */
+async function onBotChanged(): Promise<void> {
+  await loadBotBinding()
+  await loadConversations()
+}
+
+/** 页面重新可见时补拉对话列表：微信里新开的对话不必刷新整页就能看到。 */
+function onDocumentVisibilityChange(): void {
+  if (document.visibilityState === 'visible' && botBinding.value?.bound) {
+    void loadConversations()
+  }
+}
+
 async function loadInitial(): Promise<void> {
   loading.value = true
   loadError.value = ''
@@ -576,9 +608,16 @@ async function sendMessage(): Promise<void> {
 
 onMounted(() => {
   void loadInitial()
+  void loadBotBinding()
+  document.addEventListener('visibilitychange', onDocumentVisibilityChange)
+})
+
+onActivated(() => {
+  void loadBotBinding()
 })
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onDocumentVisibilityChange)
   abortController?.abort()
   closeAgentSocket()
 })
@@ -604,6 +643,26 @@ onBeforeUnmount(() => {
           <div class="agent-aside-section agent-agent-section">
             <div class="agent-aside-head">
               <span class="agent-aside-title">智能体</span>
+              <n-button
+                v-if="botSupported"
+                size="tiny"
+                secondary
+                :type="
+                  botBinding?.bound
+                    ? botBinding.status === 'ACTIVE'
+                      ? 'success'
+                      : 'warning'
+                    : 'default'
+                "
+                :title="botBinding?.bound ? '微信 Bot 已绑定，查看或解绑' : '绑定微信 Bot'"
+                :aria-label="botBinding?.bound ? '微信 Bot 已绑定' : '绑定微信 Bot'"
+                @click="botDialogVisible = true"
+              >
+                <template #icon>
+                  <n-icon :size="14"><LogoWechat /></n-icon>
+                </template>
+                {{ botBinding?.bound ? '已绑定' : '绑定' }}
+              </n-button>
             </div>
             <div class="agent-list">
               <button
@@ -913,6 +972,8 @@ onBeforeUnmount(() => {
         </section>
       </div>
     </n-card>
+
+    <WeChatBotDialog v-model:show="botDialogVisible" @changed="onBotChanged" />
   </div>
 </template>
 

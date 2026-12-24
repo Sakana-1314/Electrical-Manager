@@ -228,3 +228,45 @@ func TestAgentLLMEnvValidation(t *testing.T) {
 		t.Fatalf("unexpected agent LLM config: %+v", s.AgentLLM)
 	}
 }
+
+func TestAgentWeChatBotSettings(t *testing.T) {
+	preparePreviewEnv(t)
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.AgentWeChatBotBaseURL != "https://ilinkai.weixin.qq.com" {
+		t.Fatalf("AgentWeChatBotBaseURL = %q", s.AgentWeChatBotBaseURL)
+	}
+	if s.AgentWeChatBotClientVersion != "3.0.0" {
+		t.Fatalf("AgentWeChatBotClientVersion = %q", s.AgentWeChatBotClientVersion)
+	}
+
+	t.Setenv("APP_AGENT_WECHAT_BOT_BASE_URL", " http://127.0.0.1:9000/ ")
+	t.Setenv("APP_AGENT_WECHAT_BOT_CLIENT_VERSION", " 3.1.2 ")
+	s, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.AgentWeChatBotBaseURL != "http://127.0.0.1:9000" {
+		t.Fatalf("AgentWeChatBotBaseURL = %q", s.AgentWeChatBotBaseURL)
+	}
+	if s.AgentWeChatBotClientVersion != "3.1.2" {
+		t.Fatalf("AgentWeChatBotClientVersion = %q", s.AgentWeChatBotClientVersion)
+	}
+
+	for _, version := range []string{"3.0", "3.0.0-beta", "3.0.256", "v3.0.0"} {
+		preparePreviewEnv(t)
+		t.Setenv("APP_AGENT_WECHAT_BOT_CLIENT_VERSION", version)
+		if _, err := Load(); err == nil {
+			t.Fatalf("APP_AGENT_WECHAT_BOT_CLIENT_VERSION=%q 应报错", version)
+		}
+	}
+
+	preparePreviewEnv(t)
+	t.Setenv("APP_AGENT_WECHAT_BOT_CLIENT_VERSION", "3.0.0")
+	t.Setenv("APP_AGENT_WECHAT_BOT_BASE_URL", "ilinkai.weixin.qq.com")
+	if _, err := Load(); err == nil {
+		t.Fatal("非 http(s) 的 APP_AGENT_WECHAT_BOT_BASE_URL 应报错")
+	}
+}

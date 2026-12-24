@@ -1084,6 +1084,52 @@ CREATE TABLE IF NOT EXISTS agent_message (
   CONSTRAINT uq_agent_message_seq UNIQUE (conversation_id, seq)
 );
 
+-- 智能体 Bot 绑定（全局表，每个用户每个渠道一条；bot_token 只存 Fernet 密文，接口不回显）。
+-- 当前渠道为 wechat_clawbot（腾讯 iLink Bot API）；cursor 是 getupdates 的 get_updates_buf。
+CREATE TABLE IF NOT EXISTS agent_bot_binding (
+  id BIGSERIAL NOT NULL,
+  user_id BIGINT NOT NULL,
+  provider VARCHAR(32) NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+  bot_id VARCHAR(128) NOT NULL DEFAULT '',
+  external_user_id VARCHAR(128) NOT NULL DEFAULT '',
+  base_url VARCHAR(255) NOT NULL DEFAULT '',
+  token_enc VARCHAR(2048) NOT NULL DEFAULT '',
+  cursor TEXT NOT NULL DEFAULT '',
+  last_error TEXT NULL,
+  last_active_at TIMESTAMP WITHOUT TIME ZONE NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  version INTEGER NOT NULL DEFAULT 1,
+  CONSTRAINT pk_agent_bot_binding PRIMARY KEY (id),
+  CONSTRAINT uq_agent_bot_binding_user_provider UNIQUE (user_id, provider),
+  CONSTRAINT fk_agent_bot_binding_user
+    FOREIGN KEY (user_id) REFERENCES app_user (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_agent_bot_binding_provider_status
+  ON agent_bot_binding (provider, status);
+
+-- 智能体 Bot 会话映射（全局表）：一个绑定里的每个微信会话对应一条智能体会话；
+-- /clear 与 /agent 切换只更新这里的 conversation_id，历史会话保留。
+CREATE TABLE IF NOT EXISTS agent_bot_chat (
+  id BIGSERIAL NOT NULL,
+  binding_id BIGINT NOT NULL,
+  chat_key VARCHAR(128) NOT NULL,
+  conversation_id BIGINT NOT NULL,
+  created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
+  CONSTRAINT pk_agent_bot_chat PRIMARY KEY (id),
+  CONSTRAINT uq_agent_bot_chat_binding_chat UNIQUE (binding_id, chat_key),
+  CONSTRAINT fk_agent_bot_chat_binding
+    FOREIGN KEY (binding_id) REFERENCES agent_bot_binding (id) ON DELETE CASCADE,
+  CONSTRAINT fk_agent_bot_chat_conversation
+    FOREIGN KEY (conversation_id) REFERENCES agent_conversation (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS ix_agent_bot_chat_conversation
+  ON agent_bot_chat (conversation_id);
+
 -- 默认项目（未指定项目的申购数据与后台任务归它）。重复导入不改变已有项目的启用状态。
 INSERT INTO project (name, enabled, is_default, remark)
 VALUES ('华星现有项目', TRUE, TRUE, '系统初始项目')
@@ -1810,3 +1856,26 @@ COMMENT ON COLUMN agent_message."status" IS '助手消息状态：COMPLETE / FAI
 COMMENT ON COLUMN agent_message."error_message" IS '失败原因（仅 FAILED 消息）';
 COMMENT ON COLUMN agent_message."tool_trace" IS '工具调用轨迹 JSON 数组（name / title / status / duration_ms / error）';
 COMMENT ON COLUMN agent_message."created_at" IS '创建时间';
+
+COMMENT ON TABLE agent_bot_binding IS '智能体 Bot 绑定（全局表；每个用户每个渠道一条，bot_token 只存 Fernet 密文）';
+COMMENT ON COLUMN agent_bot_binding."id" IS '主键';
+COMMENT ON COLUMN agent_bot_binding."user_id" IS '所属用户';
+COMMENT ON COLUMN agent_bot_binding."provider" IS '渠道标识，当前为 wechat_clawbot';
+COMMENT ON COLUMN agent_bot_binding."status" IS '绑定状态：ACTIVE / EXPIRED';
+COMMENT ON COLUMN agent_bot_binding."bot_id" IS '渠道侧 Bot 标识（微信 ilink_bot_id）';
+COMMENT ON COLUMN agent_bot_binding."external_user_id" IS '渠道侧绑定者标识（微信 ilink_user_id），只接受该发送者的消息';
+COMMENT ON COLUMN agent_bot_binding."base_url" IS '渠道 API 根地址（登录返回，可覆盖默认值）';
+COMMENT ON COLUMN agent_bot_binding."token_enc" IS '渠道访问令牌 Fernet 密文（接口不回显）';
+COMMENT ON COLUMN agent_bot_binding."cursor" IS '消息长轮询游标（get_updates_buf，落库以便重启续传）';
+COMMENT ON COLUMN agent_bot_binding."last_error" IS '最近一次失败原因（token 失效等）';
+COMMENT ON COLUMN agent_bot_binding."last_active_at" IS '最近一次处理微信消息的时间';
+COMMENT ON COLUMN agent_bot_binding."created_at" IS '创建时间';
+COMMENT ON COLUMN agent_bot_binding."updated_at" IS '更新时间';
+COMMENT ON COLUMN agent_bot_binding."version" IS '乐观锁版本号';
+COMMENT ON TABLE agent_bot_chat IS '智能体 Bot 会话映射（全局表；绑定 + 渠道会话 → 智能体会话）';
+COMMENT ON COLUMN agent_bot_chat."id" IS '主键';
+COMMENT ON COLUMN agent_bot_chat."binding_id" IS '所属绑定（删除绑定时级联删除）';
+COMMENT ON COLUMN agent_bot_chat."chat_key" IS '渠道会话标识（微信发送者 user id）';
+COMMENT ON COLUMN agent_bot_chat."conversation_id" IS '对应的智能体会话（删除会话时级联删除）';
+COMMENT ON COLUMN agent_bot_chat."created_at" IS '创建时间';
+COMMENT ON COLUMN agent_bot_chat."updated_at" IS '更新时间';

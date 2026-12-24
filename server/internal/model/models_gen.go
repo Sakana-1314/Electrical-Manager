@@ -838,3 +838,38 @@ type AgentMessage struct {
 
 const TableAgentMessage = "agent_message"
 const ColsAgentMessage = `"id", "conversation_id", "turn_id", "seq", "role", "content", "status", "error_message", "tool_trace", "created_at"`
+
+// AgentBotBinding ↔ 表 `agent_bot_binding`（全局）。一个用户每个渠道一条绑定；
+// TokenEnc 是 Fernet 密文，读取接口不得回显。
+type AgentBotBinding struct {
+	ID             int64      `db:"id" json:"id"`
+	UserID         int64      `db:"user_id" json:"user_id"`
+	Provider       string     `db:"provider" json:"provider"`
+	Status         string     `db:"status" json:"status"`
+	BotID          string     `db:"bot_id" json:"bot_id"`
+	ExternalUserID string     `db:"external_user_id" json:"external_user_id"`
+	BaseURL        string     `db:"base_url" json:"base_url"`
+	TokenEnc       string     `db:"token_enc" json:"token_enc"`
+	Cursor         string     `db:"cursor" json:"cursor"`
+	LastError      *string    `db:"last_error" json:"last_error"`
+	LastActiveAt   *time.Time `db:"last_active_at" json:"last_active_at"`
+	CreatedAt      time.Time  `db:"created_at" json:"created_at"`
+	UpdatedAt      time.Time  `db:"updated_at" json:"updated_at"`
+	Version        int64      `db:"version" json:"version"`
+}
+
+const TableAgentBotBinding = "agent_bot_binding"
+const ColsAgentBotBinding = `"id", "user_id", "provider", "status", "bot_id", "external_user_id", "base_url", "token_enc", "cursor", "last_error", "last_active_at", "created_at", "updated_at", "version"`
+
+// AgentBotChat ↔ 表 `agent_bot_chat`（全局）。绑定 + 渠道会话 → 智能体会话的映射。
+type AgentBotChat struct {
+	ID             int64     `db:"id" json:"id"`
+	BindingID      int64     `db:"binding_id" json:"binding_id"`
+	ChatKey        string    `db:"chat_key" json:"chat_key"`
+	ConversationID int64     `db:"conversation_id" json:"conversation_id"`
+	CreatedAt      time.Time `db:"created_at" json:"created_at"`
+	UpdatedAt      time.Time `db:"updated_at" json:"updated_at"`
+}
+
+const TableAgentBotChat = "agent_bot_chat"
+const ColsAgentBotChat = `"id", "binding_id", "chat_key", "conversation_id", "created_at", "updated_at"`

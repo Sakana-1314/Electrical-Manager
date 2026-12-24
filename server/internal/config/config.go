@@ -55,6 +55,10 @@ type Settings struct {
 	DingTalkWebhook WebhookConfig
 	// 内置智能体模型接口（仅环境变量）。
 	AgentLLM AgentLLMConfig
+	// 微信 ClawBot（iLink Bot API）绑定与消息中继：地址与协议版本可用环境变量覆盖，
+	// 协议版本用于 channel_version / iLink-App-ClientVersion，腾讯提升最低版本时免发版调整。
+	AgentWeChatBotBaseURL       string
+	AgentWeChatBotClientVersion string
 	// 微信接口根地址（默认官方地址；测试可指向本地桩服务）。
 	WechatAPIBase      string
 	UploadDir          string
@@ -122,12 +126,14 @@ func Load() (*Settings, error) {
 			APIKey:  strings.TrimSpace(env("APP_AGENT_LLM_API_KEY", "")),
 			Model:   strings.TrimSpace(env("APP_AGENT_LLM_MODEL", "")),
 		},
-		WechatAPIBase:   strings.TrimRight(env("APP_WECHAT_API_BASE", "https://api.weixin.qq.com"), "/"),
-		UploadDir:       env("APP_UPLOAD_DIR", filepath.Join(base, "data", "uploads")),
-		PreviewCacheDir: env("APP_PREVIEW_CACHE_DIR", filepath.Join(base, "data", "preview-cache")),
-		TemplateDir:     env("APP_TEMPLATE_DIR", filepath.Join(base, "templates")),
-		LogDir:          env("APP_LOG_DIR", filepath.Join(base, "data", "logs")),
-		Host:            env("APP_HOST", "0.0.0.0"),
+		AgentWeChatBotBaseURL:       strings.TrimRight(strings.TrimSpace(env("APP_AGENT_WECHAT_BOT_BASE_URL", "https://ilinkai.weixin.qq.com")), "/"),
+		AgentWeChatBotClientVersion: strings.TrimSpace(env("APP_AGENT_WECHAT_BOT_CLIENT_VERSION", "3.0.0")),
+		WechatAPIBase:               strings.TrimRight(env("APP_WECHAT_API_BASE", "https://api.weixin.qq.com"), "/"),
+		UploadDir:                   env("APP_UPLOAD_DIR", filepath.Join(base, "data", "uploads")),
+		PreviewCacheDir:             env("APP_PREVIEW_CACHE_DIR", filepath.Join(base, "data", "preview-cache")),
+		TemplateDir:                 env("APP_TEMPLATE_DIR", filepath.Join(base, "templates")),
+		LogDir:                      env("APP_LOG_DIR", filepath.Join(base, "data", "logs")),
+		Host:                        env("APP_HOST", "0.0.0.0"),
 	}
 	if s.WechatMiniProgramCodeEnv != "trial" && s.WechatMiniProgramCodeEnv != "release" {
 		return nil, fmt.Errorf("APP_WECHAT_MINI_PROGRAM_CODE_ENV 只能是 trial 或 release")
@@ -158,6 +164,15 @@ func Load() (*Settings, error) {
 		if s.AgentLLM.Model == "" {
 			return nil, fmt.Errorf("启用 APP_AGENT_LLM_ENABLED 时必须配置 APP_AGENT_LLM_MODEL")
 		}
+	}
+	if s.AgentWeChatBotBaseURL == "" {
+		return nil, fmt.Errorf("APP_AGENT_WECHAT_BOT_BASE_URL 不能为空")
+	}
+	if !strings.HasPrefix(s.AgentWeChatBotBaseURL, "http://") && !strings.HasPrefix(s.AgentWeChatBotBaseURL, "https://") {
+		return nil, fmt.Errorf("APP_AGENT_WECHAT_BOT_BASE_URL 必须是 http(s) 地址")
+	}
+	if err := validateClientVersion(s.AgentWeChatBotClientVersion); err != nil {
+		return nil, err
 	}
 	if s.AccessTokenMinutes, err = envInt("APP_ACCESS_TOKEN_MINUTES", 30, 1); err != nil {
 		return nil, err
@@ -292,6 +307,21 @@ func envBool(key string, fallback bool) (bool, error) {
 		return false, nil
 	}
 	return false, fmt.Errorf("%s 必须是布尔值", key)
+}
+
+// validateClientVersion 校验 iLink 客户端协议版本（形如 3.0.0，三段 0-255 的整数）。
+func validateClientVersion(raw string) error {
+	parts := strings.Split(strings.TrimSpace(raw), ".")
+	if len(parts) < 3 {
+		return fmt.Errorf("APP_AGENT_WECHAT_BOT_CLIENT_VERSION 必须是 x.y.z 形式")
+	}
+	for i := 0; i < 3; i++ {
+		n, err := strconv.Atoi(parts[i])
+		if err != nil || n < 0 || n > 255 {
+			return fmt.Errorf("APP_AGENT_WECHAT_BOT_CLIENT_VERSION 的每段必须是 0-255 的整数")
+		}
+	}
+	return nil
 }
 
 // loadDotEnv 读取 KEY=VALUE 行（不覆盖已存在的环境变量），与 pydantic-settings 的 env_file 行为一致。

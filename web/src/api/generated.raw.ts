@@ -523,6 +523,90 @@ export interface paths {
         patch: operations["update_conversation_api_v1_agent_conversations__conversation_id__patch"];
         trace?: never;
     };
+    "/api/v1/agent/bots/wechat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 微信 Bot 绑定概要
+         * @description 读取当前用户自己的微信 ClawBot 绑定：未绑定时 `bound=false`，其余字段为空；已绑定时返回状态、脱敏微信号、 绑定 / 最近消息时间、最近错误与微信内可用命令。凭证与游标不返回。
+         */
+        get: operations["get_wechat_bot_binding_api_v1_agent_bots_wechat_get"];
+        put?: never;
+        post?: never;
+        /**
+         * 解绑微信 Bot
+         * @description 删除当前用户自己的微信 Bot 绑定并停止消息轮询；渠道会话映射随之删除，已有智能体会话历史保留。重复解绑幂等返回 204。
+         */
+        delete: operations["delete_wechat_bot_binding_api_v1_agent_bots_wechat_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/bots/wechat/qr-sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 创建微信 Bot 扫码会话
+         * @description 向微信 ClawBot（iLink Bot API）申请绑定二维码，返回可直接放进 `<img>` 的 PNG data URL 与 10 分钟有效的会话 id； 前端随后立即轮询二维码状态，直到 confirmed / expired。
+         */
+        post: operations["create_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/bots/wechat/qr-sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 轮询微信 Bot 扫码状态
+         * @description 服务端代持一次微信二维码状态长轮询（最多等待约 20 秒）；返回 `wait` / `scaned` / `need_verifycode` / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify 提交手机上的配对数字； `confirmed` 时响应携带最新绑定概要。
+         */
+        get: operations["poll_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions__session_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 提交微信配对数字
+         * @description 扫码后手机微信显示配对数字（状态 `need_verifycode`）时提交；服务端保存后由下一次状态轮询带给微信。
+         */
+        post: operations["verify_wechat_bot_code_api_v1_agent_bots_wechat_qr_sessions__session_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/warehouse/materials": {
         parameters: {
             query?: never;
@@ -2947,6 +3031,198 @@ export interface components {
              * @description true 归档会话；false 取消归档并刷新 updated_at
              */
             archived: boolean;
+        };
+        /**
+         * AgentBotCommandRead
+         * @description 微信内可用命令（界面提示与 /help 共用同一来源）。
+         * @example {
+         *       "name": "help",
+         *       "usage": "/help",
+         *       "description": "查看可用命令"
+         *     }
+         */
+        AgentBotCommandRead: {
+            /**
+             * Name
+             * @description 命令名（不含斜杠，小写）
+             */
+            name: string;
+            /**
+             * Usage
+             * @description 用法（含斜杠与参数占位）
+             */
+            usage: string;
+            /**
+             * Description
+             * @description 中文说明
+             */
+            description: string;
+        };
+        /**
+         * AgentBotBindingRead
+         * @description 当前用户在微信 ClawBot 渠道上的绑定概要（不包含凭证与消息游标）。
+         * @example {
+         *       "provider": "wechat_clawbot",
+         *       "provider_label": "微信 ClawBot",
+         *       "bound": true,
+         *       "status": "ACTIVE",
+         *       "bot_id": "ilink-bot-7f3a1c",
+         *       "external_user_id": "o9cq80***chat",
+         *       "bound_at": "2026-09-13T10:25:00+08:00",
+         *       "last_active_at": "2026-09-13T10:26:12+08:00",
+         *       "last_error": null,
+         *       "llm_configured": true,
+         *       "commands": [
+         *         {
+         *           "name": "help",
+         *           "usage": "/help",
+         *           "description": "查看可用命令"
+         *         }
+         *       ]
+         *     }
+         */
+        AgentBotBindingRead: {
+            /**
+             * Provider
+             * @description 渠道标识，当前为 wechat_clawbot
+             */
+            provider: string;
+            /**
+             * Provider Label
+             * @description 渠道展示名（微信 ClawBot）
+             */
+            provider_label: string;
+            /**
+             * Bound
+             * @description 当前用户是否已绑定该渠道
+             */
+            bound: boolean;
+            /**
+             * Status
+             * @description 绑定状态：ACTIVE（正常）/ EXPIRED（凭证失效，需要重新扫码）；未绑定时为空串
+             */
+            status: string;
+            /**
+             * Bot Id
+             * @description 渠道侧 Bot 标识（微信 ilink_bot_id）
+             */
+            bot_id: string;
+            /**
+             * External User Id
+             * @description 脱敏后的渠道绑定者标识（只展示前后少量字符）
+             */
+            external_user_id: string;
+            /**
+             * Bound At
+             * @description 首次绑定时间；未绑定为 null
+             */
+            bound_at?: string | null;
+            /**
+             * Last Active At
+             * @description 最近一次处理微信消息的时间；没有消息或未绑定为 null
+             */
+            last_active_at?: string | null;
+            /**
+             * Last Error
+             * @description 最近一次失败原因（如凭证失效）；无错误为 null
+             */
+            last_error?: string | null;
+            /**
+             * Llm Configured
+             * @description 智能体模型接口是否已配置；未配置时绑定可完成但微信对话不可用
+             */
+            llm_configured: boolean;
+            /**
+             * Commands
+             * @description 微信内可用命令
+             */
+            commands: components["schemas"]["AgentBotCommandRead"][];
+        };
+        /**
+         * AgentBotQrSessionRead
+         * @description 新建的微信 Bot 扫码绑定会话。
+         * @example {
+         *       "session_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+         *       "qrcode_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+         *       "content_url": "https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=34e57804cc094652cb8068e093be6eb4&bot_type=3",
+         *       "expires_at": "2026-09-13T10:35:00+08:00"
+         *     }
+         */
+        AgentBotQrSessionRead: {
+            /**
+             * Session Id
+             * @description 扫码会话 id（10 分钟有效）
+             */
+            session_id: string;
+            /**
+             * Qrcode Image
+             * @description 二维码 PNG 的 data URL，可直接用于 img src
+             */
+            qrcode_image: string;
+            /**
+             * Content Url
+             * @description 二维码内容（微信 liteapp 绑定地址），可用于兜底展示
+             */
+            content_url: string;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description 扫码会话过期时间
+             */
+            expires_at: string;
+        };
+        /**
+         * AgentBotQrStatusRead
+         * @description 微信 Bot 扫码状态轮询结果。
+         * @example {
+         *       "session_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+         *       "status": "wait",
+         *       "verify_required": false,
+         *       "expires_at": "2026-09-13T10:35:00+08:00",
+         *       "binding": null
+         *     }
+         */
+        AgentBotQrStatusRead: {
+            /**
+             * Session Id
+             * @description 扫码会话 id
+             */
+            session_id: string;
+            /**
+             * Status
+             * @description wait（等待扫码）/ scaned（已扫码）/ need_verifycode（需输入手机上的配对数字）/ confirmed（已确认）/ expired（二维码过期）
+             */
+            status: string;
+            /**
+             * Verify Required
+             * @description 是否需要提交配对数字
+             */
+            verify_required: boolean;
+            /**
+             * Expires At
+             * Format: date-time
+             * @description 扫码会话过期时间
+             */
+            expires_at: string;
+            /**
+             * Binding
+             * @description confirmed 时的最新绑定概要；其余状态为 null
+             */
+            binding?: components["schemas"]["AgentBotBindingRead"] | null;
+        };
+        /**
+         * AgentBotVerifyCodeRequest
+         * @description 提交微信配对数字的请求体。
+         * @example {
+         *       "code": "1234"
+         *     }
+         */
+        AgentBotVerifyCodeRequest: {
+            /**
+             * Code
+             * @description 手机微信上显示的配对数字
+             */
+            code: string;
         };
         /**
          * AgentCreate
@@ -15942,6 +16218,514 @@ export interface operations {
                      *       "message": "请先登录",
                      *       "details": {},
                      *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    get_wechat_bot_binding_api_v1_agent_bots_wechat_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "provider": "wechat_clawbot",
+                     *       "provider_label": "微信 ClawBot",
+                     *       "bound": true,
+                     *       "status": "ACTIVE",
+                     *       "bot_id": "ilink-bot-7f3a1c",
+                     *       "external_user_id": "o9cq80***chat",
+                     *       "bound_at": "2026-09-13T10:25:00+08:00",
+                     *       "last_active_at": "2026-09-13T10:26:12+08:00",
+                     *       "last_error": null,
+                     *       "llm_configured": true,
+                     *       "commands": [
+                     *         {
+                     *           "name": "help",
+                     *           "usage": "/help",
+                     *           "description": "查看可用命令"
+                     *         },
+                     *         {
+                     *           "name": "status",
+                     *           "usage": "/status",
+                     *           "description": "查看当前智能体与会话"
+                     *         },
+                     *         {
+                     *           "name": "clear",
+                     *           "usage": "/clear（或 /new）",
+                     *           "description": "结束当前会话，重新开始"
+                     *         },
+                     *         {
+                     *           "name": "agent",
+                     *           "usage": "/agent [序号|名称]",
+                     *           "description": "列出或切换智能体"
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentBotBindingRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 没有使用 AI 能力的权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    delete_wechat_bot_binding_api_v1_agent_bots_wechat_delete: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 没有使用 AI 能力的权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    create_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "session_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                     *       "qrcode_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+                     *       "content_url": "https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=34e57804cc094652cb8068e093be6eb4&bot_type=3",
+                     *       "expires_at": "2026-09-13T10:35:00+08:00"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentBotQrSessionRead"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 没有使用 AI 能力的权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 微信 Bot 服务返回无法解析的响应 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_BOT_INVALID_RESPONSE",
+                     *       "message": "微信 Bot 服务返回了无法解析的响应",
+                     *       "details": {},
+                     *       "request_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 微信 Bot 服务或 Redis 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_BOT_UNAVAILABLE",
+                     *       "message": "微信 Bot 服务暂时不可用，请稍后重试",
+                     *       "details": {},
+                     *       "request_id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    poll_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions__session_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 创建扫码会话时返回的 session_id（10 分钟有效） */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "session_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+                     *       "status": "wait",
+                     *       "verify_required": false,
+                     *       "expires_at": "2026-09-13T10:35:00+08:00",
+                     *       "binding": null
+                     *     }
+                     */
+                    "application/json": components["schemas"]["AgentBotQrStatusRead"];
+                };
+            };
+            /** @description 绑定会话不存在或已过期 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 没有使用 AI 能力的权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 微信 Bot 服务返回无法解析的响应 */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_BOT_INVALID_RESPONSE",
+                     *       "message": "微信 Bot 服务返回了无法解析的响应",
+                     *       "details": {},
+                     *       "request_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 微信 Bot 服务或 Redis 暂时不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "WECHAT_BOT_UNAVAILABLE",
+                     *       "message": "微信 Bot 服务暂时不可用，请稍后重试",
+                     *       "details": {},
+                     *       "request_id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    verify_wechat_bot_code_api_v1_agent_bots_wechat_qr_sessions__session_id__verify_post: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                /** @description 创建扫码会话时返回的 session_id */
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentBotVerifyCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 绑定会话过期或配对数字格式错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 没有使用 AI 能力的权限 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];
