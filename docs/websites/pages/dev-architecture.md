@@ -322,7 +322,7 @@ web/src/
 | `RepairQuestionnaire.vue` | 移动端报修表单（问卷式）：必填问题按序号排列（设备 / 故障 / 车间 / 时间），选填信息折叠、现场照片上传，提交后自动刷新「我的报修记录」；与桌面弹窗共用 `useRepairReportForm` | props：`repair?: Repair \| null`（传入为编辑）；emits：`saved`、`cancel-edit` |
 | `RepairHandleModal.vue` | 检修任务单详情 / 处理弹窗（报修 / 检修 / 验收 / 撤销分段，按 `repair` 权限与当前状态出现接单、完成检修、确认验收、撤销、编辑报修入口；接单 / 完成 / 验收都带乐观锁） | props：`show: boolean`、`repairId?: number \| null`；emits：`update:show`、`saved`、`edit`（带当前单据回给报修页打开编辑弹窗） |
 ### Composable 清单
-`web/src/composables/` 下 11 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 12 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -333,6 +333,7 @@ web/src/
 | `useMaskCloseGuard.ts` | 详情弹窗的统一关闭入口（点遮罩 / ESC / 右上角 ×）：无未保存修改直接关，有修改先二次确认；脏判定由调用方实时求值 | `requestClose()` | 4 个详情弹窗（物资 / 流水 / 计划 / 记录） |
 | `useFormDiff.ts` | 按「打开时快照 vs 当前值」计算本次修改了哪些字段（数组按值比较，可忽略 `version` 等服务端列）；`changedCount` 用于按钮「修改（n 项）」，`isDirty` 交给 `useMaskCloseGuard` | `changedKeys`、`changedCount`、`isDirty`、`markClean()` | 一级编辑表单（FormSurface 内的保存按钮与关闭守卫） |
 | `useSubmitKey.ts` | 写表单的幂等键：一次「打开 → 保存成功」周期内复用同一个 `Idempotency-Key`，成功后 `reset()`；响应丢失后用户手动重试仍命中同一次提交，不会重复建档 | `key`、`current()`、`reset()` | 物资 / 隐患 / 台账 / 台账标签 / 工作任务 / 流水 / 申购计划 / 申购记录表单 |
+| `useListRefresh.ts` | keepAlive 列表页的数据失效标记：mutation 成功后 `markListStale(key)` 递增模块级版本号，列表页在 `onActivated` 比较 `listVersion(key)` 决定是否重载；不响应式、不发请求 | `markListStale(...keys)`、`listVersion(key)` | 仓库 / 申购 / 设置 / 隐患 / 台账 / 工作等列表页 |
 | `useShiftWheelHorizontalScroll.ts` | 在表格滚动容器上支持 Shift+滚轮横向滚动 | 无返回值（内部挂/卸 `wheel` 监听，`passive: false`） | 申购 3 个列表页 |
 | `useTableMode.ts` | 全局表格模式（表格模式 / 紧凑列表 / 舒适列表）：模块级 `ref`，所有 `DataTable` 共用；`setMode` 写 `localStorage` 的 `table.mode.v1`，不产生请求 | `mode`、`setMode` | 用户菜单「表格」子菜单、`components/data/DataTable.vue` |
 | `useRepairReportForm.ts` | 报修登记 / 编辑的表单状态与提交逻辑（桌面弹窗与移动端问卷共用）：组织树选项、必填校验、报修默认值（时间当前、单位本人组织）、幂等键、`apply(repair)` / `reset()` / `submit(repair, formRef)` | `form`、`rules`、`saving`、`organizationOptions`、`images`、`imagesUploading`、`submit`、`apply`、`reset` | `RepairFormModal`、`RepairQuestionnaire` |
