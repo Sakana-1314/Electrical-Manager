@@ -2446,6 +2446,372 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agent/bots/wechat:
+    get:
+      tags:
+      - 智能体
+      summary: 微信 Bot 绑定概要
+      description: 读取当前用户自己的微信 ClawBot 绑定：未绑定时 `bound=false`，其余字段为空；已绑定时返回状态、脱敏微信号、
+        绑定 / 最近消息时间、最近错误与微信内可用命令。凭证与游标不返回。
+      operationId: get_wechat_bot_binding_api_v1_agent_bots_wechat_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentBotBindingRead'
+              example:
+                provider: wechat_clawbot
+                provider_label: 微信 ClawBot
+                bound: true
+                status: ACTIVE
+                bot_id: ilink-bot-7f3a1c
+                external_user_id: o9cq80***chat
+                bound_at: '2026-09-13T10:25:00+08:00'
+                last_active_at: '2026-09-13T10:26:12+08:00'
+                last_error: null
+                llm_configured: true
+                commands:
+                - name: help
+                  usage: /help
+                  description: 查看可用命令
+                - name: status
+                  usage: /status
+                  description: 查看当前智能体与会话
+                - name: clear
+                  usage: /clear（或 /new）
+                  description: 结束当前会话，重新开始
+                - name: agent
+                  usage: /agent [序号|名称]
+                  description: 列出或切换智能体
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 没有使用 AI 能力的权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: 8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6
+    delete:
+      tags:
+      - 智能体
+      summary: 解绑微信 Bot
+      description: 删除当前用户自己的微信 Bot 绑定并停止消息轮询；渠道会话映射随之删除，已有智能体会话历史保留。重复解绑幂等返回 204。
+      operationId: delete_wechat_bot_binding_api_v1_agent_bots_wechat_delete
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '204':
+          description: Successful Response
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 没有使用 AI 能力的权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: 8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/agent/bots/wechat/qr-sessions:
+    post:
+      tags:
+      - 智能体
+      summary: 创建微信 Bot 扫码会话
+      description: 向微信 ClawBot（iLink Bot API）申请绑定二维码，返回可直接放进 `<img>` 的 PNG data URL
+        与 10 分钟有效的会话 id； 前端随后立即轮询二维码状态，直到 confirmed / expired。
+      operationId: create_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentBotQrSessionRead'
+              example:
+                session_id: 0f8fad5b-d9cb-469f-a165-70867728950e
+                qrcode_image: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==
+                content_url: https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=34e57804cc094652cb8068e093be6eb4&bot_type=3
+                expires_at: '2026-09-13T10:35:00+08:00'
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 没有使用 AI 能力的权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: 8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '502':
+          description: 微信 Bot 服务返回无法解析的响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_BOT_INVALID_RESPONSE
+                message: 微信 Bot 服务返回了无法解析的响应
+                details: {}
+                request_id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+        '503':
+          description: 微信 Bot 服务或 Redis 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_BOT_UNAVAILABLE
+                message: 微信 Bot 服务暂时不可用，请稍后重试
+                details: {}
+                request_id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+  /api/v1/agent/bots/wechat/qr-sessions/{session_id}:
+    get:
+      tags:
+      - 智能体
+      summary: 轮询微信 Bot 扫码状态
+      description: 服务端代持一次微信二维码状态长轮询（最多等待约 20 秒）；返回 `wait` / `scaned` / `need_verifycode`
+        / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify
+        提交手机上的配对数字； `confirmed` 时响应携带最新绑定概要。
+      operationId: poll_wechat_bot_qr_session_api_v1_agent_bots_wechat_qr_sessions__session_id__get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 36
+          title: Session Id
+        description: 创建扫码会话时返回的 session_id（10 分钟有效）
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentBotQrStatusRead'
+              example:
+                session_id: 0f8fad5b-d9cb-469f-a165-70867728950e
+                status: wait
+                verify_required: false
+                expires_at: '2026-09-13T10:35:00+08:00'
+                binding: null
+        '400':
+          description: 绑定会话不存在或已过期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3c4d5e6f-7a8b-4c9d-0e1f-2a3b4c5d6e7f
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 没有使用 AI 能力的权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: 8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
+        '502':
+          description: 微信 Bot 服务返回无法解析的响应
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_BOT_INVALID_RESPONSE
+                message: 微信 Bot 服务返回了无法解析的响应
+                details: {}
+                request_id: 1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d
+        '503':
+          description: 微信 Bot 服务或 Redis 暂时不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: WECHAT_BOT_UNAVAILABLE
+                message: 微信 Bot 服务暂时不可用，请稍后重试
+                details: {}
+                request_id: 2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e
+  /api/v1/agent/bots/wechat/qr-sessions/{session_id}/verify:
+    post:
+      tags:
+      - 智能体
+      summary: 提交微信配对数字
+      description: 扫码后手机微信显示配对数字（状态 `need_verifycode`）时提交；服务端保存后由下一次状态轮询带给微信。
+      operationId: verify_wechat_bot_code_api_v1_agent_bots_wechat_qr_sessions__session_id__verify_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: session_id
+        in: path
+        required: true
+        schema:
+          type: string
+          minLength: 32
+          maxLength: 36
+          title: Session Id
+        description: 创建扫码会话时返回的 session_id
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgentBotVerifyCodeRequest'
+      responses:
+        '204':
+          description: Successful Response
+        '400':
+          description: 绑定会话过期或配对数字格式错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 4d5e6f7a-8b9c-4d0e-1f2a-3b4c5d6e7f80
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 没有使用 AI 能力的权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: 8f0c1e2a-3b4d-4c5e-9f60-718293a4b5c6
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/warehouse/materials:
     get:
       tags:
@@ -22486,6 +22852,211 @@ components:
       description: 归档 / 取消归档会话请求体。
       examples:
       - archived: true
+    AgentBotCommandRead:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: 命令名（不含斜杠，小写）
+        usage:
+          type: string
+          title: Usage
+          description: 用法（含斜杠与参数占位）
+        description:
+          type: string
+          title: Description
+          description: 中文说明
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - usage
+      - description
+      title: AgentBotCommandRead
+      description: 微信内可用命令（界面提示与 /help 共用同一来源）。
+      examples:
+      - name: help
+        usage: /help
+        description: 查看可用命令
+    AgentBotBindingRead:
+      properties:
+        provider:
+          type: string
+          title: Provider
+          description: 渠道标识，当前为 wechat_clawbot
+        provider_label:
+          type: string
+          title: Provider Label
+          description: 渠道展示名（微信 ClawBot）
+        bound:
+          type: boolean
+          title: Bound
+          description: 当前用户是否已绑定该渠道
+        status:
+          type: string
+          title: Status
+          description: 绑定状态：ACTIVE（正常）/ EXPIRED（凭证失效，需要重新扫码）；未绑定时为空串
+        bot_id:
+          type: string
+          title: Bot Id
+          description: 渠道侧 Bot 标识（微信 ilink_bot_id）
+        external_user_id:
+          type: string
+          title: External User Id
+          description: 脱敏后的渠道绑定者标识（只展示前后少量字符）
+        bound_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Bound At
+          description: 首次绑定时间；未绑定为 null
+        last_active_at:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Last Active At
+          description: 最近一次处理微信消息的时间；没有消息或未绑定为 null
+        last_error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Last Error
+          description: 最近一次失败原因（如凭证失效）；无错误为 null
+        llm_configured:
+          type: boolean
+          title: Llm Configured
+          description: 智能体模型接口是否已配置；未配置时绑定可完成但微信对话不可用
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentBotCommandRead'
+          title: Commands
+          description: 微信内可用命令
+      additionalProperties: false
+      type: object
+      required:
+      - provider
+      - provider_label
+      - bound
+      - status
+      - bot_id
+      - external_user_id
+      - llm_configured
+      - commands
+      title: AgentBotBindingRead
+      description: 当前用户在微信 ClawBot 渠道上的绑定概要（不包含凭证与消息游标）。
+      examples:
+      - provider: wechat_clawbot
+        provider_label: 微信 ClawBot
+        bound: true
+        status: ACTIVE
+        bot_id: ilink-bot-7f3a1c
+        external_user_id: o9cq80***chat
+        bound_at: '2026-09-13T10:25:00+08:00'
+        last_active_at: '2026-09-13T10:26:12+08:00'
+        last_error: null
+        llm_configured: true
+        commands:
+        - name: help
+          usage: /help
+          description: 查看可用命令
+    AgentBotQrSessionRead:
+      properties:
+        session_id:
+          type: string
+          minLength: 32
+          maxLength: 36
+          title: Session Id
+          description: 扫码会话 id（10 分钟有效）
+        qrcode_image:
+          type: string
+          title: Qrcode Image
+          description: 二维码 PNG 的 data URL，可直接用于 img src
+        content_url:
+          type: string
+          title: Content Url
+          description: 二维码内容（微信 liteapp 绑定地址），可用于兜底展示
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+          description: 扫码会话过期时间
+      additionalProperties: false
+      type: object
+      required:
+      - session_id
+      - qrcode_image
+      - content_url
+      - expires_at
+      title: AgentBotQrSessionRead
+      description: 新建的微信 Bot 扫码绑定会话。
+      examples:
+      - session_id: 0f8fad5b-d9cb-469f-a165-70867728950e
+        qrcode_image: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==
+        content_url: https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=34e57804cc094652cb8068e093be6eb4&bot_type=3
+        expires_at: '2026-09-13T10:35:00+08:00'
+    AgentBotQrStatusRead:
+      properties:
+        session_id:
+          type: string
+          minLength: 32
+          maxLength: 36
+          title: Session Id
+          description: 扫码会话 id
+        status:
+          type: string
+          title: Status
+          description: wait（等待扫码）/ scaned（已扫码）/ need_verifycode（需输入手机上的配对数字）/ confirmed（已确认）/
+            expired（二维码过期）
+        verify_required:
+          type: boolean
+          title: Verify Required
+          description: 是否需要提交配对数字
+        expires_at:
+          type: string
+          format: date-time
+          title: Expires At
+          description: 扫码会话过期时间
+        binding:
+          anyOf:
+          - $ref: '#/components/schemas/AgentBotBindingRead'
+          - type: 'null'
+          title: Binding
+          description: confirmed 时的最新绑定概要；其余状态为 null
+      additionalProperties: false
+      type: object
+      required:
+      - session_id
+      - status
+      - verify_required
+      - expires_at
+      title: AgentBotQrStatusRead
+      description: 微信 Bot 扫码状态轮询结果。
+      examples:
+      - session_id: 0f8fad5b-d9cb-469f-a165-70867728950e
+        status: wait
+        verify_required: false
+        expires_at: '2026-09-13T10:35:00+08:00'
+        binding: null
+    AgentBotVerifyCodeRequest:
+      properties:
+        code:
+          type: string
+          minLength: 4
+          maxLength: 8
+          pattern: ^[0-9]{4,8}$
+          title: Code
+          description: 手机微信上显示的配对数字
+      additionalProperties: false
+      type: object
+      required:
+      - code
+      title: AgentBotVerifyCodeRequest
+      description: 提交微信配对数字的请求体。
+      examples:
+      - code: '1234'
     AgentCreate:
       properties:
         name:

@@ -15,7 +15,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, Numeric, SmallInteger, String, text
+from sqlalchemy import JSON, BigInteger, ForeignKey, Integer, Numeric, SmallInteger, String, Text, text
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -103,6 +103,33 @@ class AgentProfile(AuditColumns, Base):
     description: Mapped[str] = mapped_column(server_default="")
     system_prompt: Mapped[str] = mapped_column(server_default="")
     enabled: Mapped[bool] = mapped_column(server_default="true")
+
+
+class AgentBotBinding(AuditColumns, Base):
+    __tablename__ = "agent_bot_binding"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("app_user.id"))
+    provider: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(16), server_default="ACTIVE")
+    bot_id: Mapped[str] = mapped_column(String(128), server_default="")
+    external_user_id: Mapped[str] = mapped_column(String(128), server_default="")
+    base_url: Mapped[str] = mapped_column(String(255), server_default="")
+    token_enc: Mapped[str] = mapped_column(String(2048), server_default="")
+    cursor: Mapped[str] = mapped_column(Text, server_default="")
+    last_error: Mapped[str | None] = mapped_column(Text)
+    last_active_at: Mapped[datetime | None]
+
+
+class AgentBotChat(Base):
+    __tablename__ = "agent_bot_chat"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    binding_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("agent_bot_binding.id"))
+    chat_key: Mapped[str] = mapped_column(String(128))
+    conversation_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("agent_conversation.id"))
+    created_at: Mapped[datetime] = mapped_column(server_default=NOW)
+    updated_at: Mapped[datetime] = mapped_column(server_default=NOW)
 
 
 class SystemSetting(Base):

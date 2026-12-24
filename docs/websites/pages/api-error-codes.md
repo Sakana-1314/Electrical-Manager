@@ -34,6 +34,17 @@
 | `INVALID_MESSAGE` | 400 | 智能体 WebSocket 帧不是有效 JSON / 缺少 `type` / 首帧不是 `auth` / 使用了未知消息类型 | `api/agent`（WS 协议） |
 | `IDLE_TIMEOUT` | 无固定 | 智能体 WebSocket 连接空闲超时（60 秒未收到任何帧），连接随后关闭 | `api/agent`（WS 协议） |
 
+## 智能体 Bot（微信 ClawBot）
+
+| code | HTTP | 含义 | 主要来源 |
+| --- | --- | --- | --- |
+| `WECHAT_BOT_BIND_SESSION_EXPIRED` | 400 | 扫码会话不存在、已过期或不属于当前用户（重新创建二维码） | `service/agent` |
+| `WECHAT_BOT_VERIFY_CODE_INVALID` | 400 | 配对数字不是 4-8 位数字 | `service/agent` |
+| `WECHAT_BOT_SESSION_EXPIRED` | 409 | 微信 Bot 凭证已失效（上游 ret/errcode -14），需要重新扫码绑定 | `service/agent` |
+| `WECHAT_BOT_UPSTREAM_ERROR` | 502 | 微信 Bot 接口返回非 0 ret，`details.ret` 为上游错误码 | `service/agent` |
+| `WECHAT_BOT_INVALID_RESPONSE` | 502 | 微信 Bot 服务返回无法解析的响应 | `service/agent` |
+| `WECHAT_BOT_UNAVAILABLE` | 503 | 访问微信 Bot 服务失败（网络错误 / 上游 5xx） | `service/agent` |
+
 ## 申购项目（数据归属与筛选）
 
 > 项目只属于申购计划与申购记录，并作为这两类列表的普通筛选条件（缺省 / `all` 为全部项目）；必须归属项目的写操作缺少有效 `?project_id=` 时返回 `PROJECT_REQUIRED`。物料编码库、价格、周期模板、分享链接、导入导出任务、图片关联及仓库 / 隐患 / 台账 / 工作等全局接口不读取该参数。

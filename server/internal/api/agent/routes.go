@@ -57,6 +57,7 @@ func Register(r *web.Router) {
 	conv.GET("/{conversation_id}", getConversation)
 	conv.PATCH("/{conversation_id}", updateConversation)
 	conv.DELETE("/{conversation_id}", deleteConversation)
+	registerBotRoutes(ai)
 	registerWS(r)
 
 	if os.Getenv("APP_TEST_HOOKS") == "1" {
@@ -70,6 +71,26 @@ func Register(r *web.Router) {
 				return err
 			}
 			return c.OK(map[string]any{"archived": archived, "deleted": deleted})
+		})
+		// 测试钩子：把微信 Bot 客户端指向本地桩服务，并手动驱动一轮取消息 / 处理。
+		hooks.POST("/wechat/config", func(c *web.Ctx) error {
+			p := c.Params()
+			var data struct {
+				BaseURL string `json:"base_url"`
+			}
+			p.Body(&data)
+			if err := p.Err(); err != nil {
+				return err
+			}
+			agent.SetTestWeChatBotBaseURL(data.BaseURL)
+			return c.OK(map[string]any{"ok": true})
+		})
+		hooks.POST("/wechat/run-once", func(c *web.Ctx) error {
+			bindings, messages, err := agent.RunWeChatBotOnce(c.Std())
+			if err != nil {
+				return err
+			}
+			return c.OK(map[string]any{"bindings": bindings, "messages": messages})
 		})
 	}
 }
