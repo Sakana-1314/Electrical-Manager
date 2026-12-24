@@ -70,11 +70,11 @@ func TestCreatePurchaseSameDateMultiplePlans(t *testing.T) {
 	t.Cleanup(func() { cleanupPlans(t, planDate) })
 
 	s := db.ProjectSession(ctx, testProjectID)
-	first, err := CreatePurchase(s, newPlan(planDate, "同日测试物资1", "RETRY-1", "1", "张三"))
+	first, err := CreatePurchase(s, newPlan(planDate, "同日测试物资1", "RETRY-1", "1", "张三"), false)
 	if err != nil {
 		t.Fatalf("create first: %v", err)
 	}
-	second, err := CreatePurchase(s, newPlan(planDate, "同日测试物资2", "RETRY-2", "2", "李四"))
+	second, err := CreatePurchase(s, newPlan(planDate, "同日测试物资2", "RETRY-2", "2", "李四"), false)
 	if err != nil {
 		t.Fatalf("create second: %v", err)
 	}

@@ -21,6 +21,7 @@
 | `WECHAT_AUTH_FAILED` | 401 | 微信登录凭证无效，请重试 | `service/miniprogram` |
 | `MINI_PROGRAM_REGISTRATION_DISABLED` | 403 | 当前暂未开放新用户绑定 | `service/miniprogram` |
 | `ARCHIVED_PURCHASE_PLAN_FORBIDDEN` | 403 | 仅系统管理员可查询已归档申购计划 | `api/purchase` |
+| `ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN` | 403 | 仅系统管理员可新建、修改、删除、归档或转入已归档申购计划 | `service/material`、`service/purchaserequest`、`service/agent` |
 
 ## 智能体
 

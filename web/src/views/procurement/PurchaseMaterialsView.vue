@@ -1256,7 +1256,7 @@ onBeforeUnmount(() => {
             </template>
             <n-select
               v-model:value="batchEditForm.status"
-              :options="purchasePlanStatusOptions"
+              :options="statusFilterOptions"
               :disabled="!batchEditForm.update_status"
             />
           </n-form-item>

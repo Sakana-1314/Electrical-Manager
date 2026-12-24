@@ -61,6 +61,11 @@ const projectStore = useProjectStore()
 const message = useMessage()
 const dialog = useDialog()
 const canWrite = computed(() => auth.can('purchase:write'))
+const editableStatusOptions = computed(() =>
+  auth.can('system:admin')
+    ? purchasePlanStatusOptions
+    : purchasePlanStatusOptions.filter((option) => option.value !== '已归档'),
+)
 const projectOptions = computed(() =>
   projectStore.enabledProjects.map((item) => ({
     label: item.name?.trim() || '未命名项目',
@@ -629,7 +634,7 @@ function openHistoryRecord(record: PurchaseRecord) {
               <n-select v-model:value="form.urgency" :options="purchaseUrgencyOptions" />
             </n-form-item>
             <n-form-item label="状态" required>
-              <n-select v-model:value="form.status" :options="purchasePlanStatusOptions" />
+              <n-select v-model:value="form.status" :options="editableStatusOptions" />
             </n-form-item>
             <n-form-item label="类别">
               <pinyin-select

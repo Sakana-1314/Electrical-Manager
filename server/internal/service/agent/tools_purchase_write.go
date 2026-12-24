@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
@@ -73,7 +74,7 @@ func purchaseCreatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	data.Remark = args.Remark
 	data.Status = args.Status
 	data.ImageIDs = []string{}
-	item, err := material.CreatePurchase(s, data)
+	item, err := material.CreatePurchase(s, data, caller.IsSystemAdmin())
 	if err != nil {
 		return nil, err
 	}
@@ -230,7 +231,7 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if args.Status != nil {
 		data.Status = web.Opt[string]{Set: true, V: *args.Status}
 	}
-	updated, err := material.UpdatePurchase(s, item, data)
+	updated, err := material.UpdatePurchase(s, item, data, caller.IsSystemAdmin())
 	if err != nil {
 		return nil, err
 	}
@@ -374,13 +375,13 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 			})
 			continue
 		}
-		if stage := planStageOf(read); stage.Stage != planStageReady {
+		if read.Status == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
 			blocked = append(blocked, &blockedPlan{
 				id: item.ID, name: item.Name, modelSpec: item.ModelSpec,
-				codes:   []string{"PLAN_NOT_TRANSFERABLE"},
-				reasons: []string{"计划状态为「" + read.Status + "」，只有状态为正常的计划可转入申购记录"},
+				codes:   []string{"ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN"},
+				reasons: []string{"计划已归档，仅系统管理员可转入申购记录"},
 				next: []map[string]any{
-					nextAction("purchase_update_plan", "如需转入，先把计划状态改为正常", map[string]any{"id": item.ID}),
+					nextAction("purchase_search_plans", "改查正常或暂不申购的计划", map[string]any{"bucket": "active"}),
 				},
 			})
 			continue
@@ -440,7 +441,7 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 		req.PurchaseOrderNo = web.Opt[string]{Set: true, V: *args.PurchaseOrderNo}
 	}
 	data := schema.BatchMovePurchasePlansRequest{MovePurchasePlanRequest: req, MaterialIDs: args.PlanIDs}
-	lines, err := purchaserequest.BatchMovePlansToRecord(s, data)
+	lines, err := purchaserequest.BatchMovePlansToRecord(s, data, caller.IsSystemAdmin())
 	if err != nil {
 		return nil, err
 	}

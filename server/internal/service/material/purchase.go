@@ -27,6 +27,17 @@ type Purchase struct {
 // StatusValue 状态值（正常 / 暂不申购 / 已归档）。
 func (p *Purchase) StatusValue() string { return domain.PurchasePlanStatus.FromDB(p.Status) }
 
+// ensurePlanWritable 阻断非系统管理员对已归档计划的写入或归档状态变更。
+func ensurePlanWritable(currentValue, targetValue string, isAdmin bool) error {
+	if isAdmin {
+		return nil
+	}
+	if currentValue == domain.PlanStatusArchived || targetValue == domain.PlanStatusArchived {
+		return apperr.New("ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN", "仅系统管理员可操作已归档申购计划").WithStatus(403)
+	}
+	return nil
+}
+
 // emptyPersonValues 视为「空」的需求人 / 负责人占位值。
 var emptyPersonValues = []any{"", "\\", "/", "—", "-"}
 
@@ -126,7 +137,7 @@ func firstNonEmpty(p *string, fallback string) string {
 }
 
 // CreatePurchase 对应 create_purchase_material。
-func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchase, error) {
+func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate, isAdmin bool) (*Purchase, error) {
 	responsible := firstNonEmpty(data.PurchaseResponsible, "\\")
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
 		return nil, err
@@ -146,6 +157,9 @@ func CreatePurchase(s *db.Session, data schema.PurchaseMaterialCreate) (*Purchas
 	status := data.Status
 	if status == "" {
 		status = domain.PlanStatusNormal
+	}
+	if err := ensurePlanWritable("", status, isAdmin); err != nil {
+		return nil, err
 	}
 	item, err := insertPurchase(s, pid, planDate, responsible, status, data, files)
 	if err != nil {
@@ -228,13 +242,20 @@ func savePurchase(s *db.Session, item *Purchase) error {
 }
 
 // UpdatePurchase 对应 update_purchase_material：先锁定计划行，image_ids 为 nil 时不动图片；status 只有显式传入才修改。
-func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialUpdate) (*Purchase, error) {
+func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialUpdate, isAdmin bool) (*Purchase, error) {
 	locked, err := lockPurchase(s, item.ID)
 	if err != nil {
 		return nil, err
 	}
 	item = locked
 	if err := apperr.ValidateVersion(&data.Version, item.Version); err != nil {
+		return nil, err
+	}
+	targetStatus := item.StatusValue()
+	if status, ok := data.StatusValue(); ok {
+		targetStatus = status
+	}
+	if err := ensurePlanWritable(item.StatusValue(), targetStatus, isAdmin); err != nil {
 		return nil, err
 	}
 	responsible := firstNonEmpty(data.PurchaseResponsible, item.PurchaseResponsible)
@@ -288,7 +309,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 }
 
 // BatchUpdatePurchases 对应 batch_update_purchase_materials：锁定全部计划后按请求顺序逐条校验版本并更新。
-func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansRequest) ([]*Purchase, error) {
+func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansRequest, isAdmin bool) ([]*Purchase, error) {
 	ids := make([]int64, len(data.Materials))
 	for i, ref := range data.Materials {
 		ids[i] = ref.ID
@@ -317,6 +338,13 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		item := byID[ref.ID]
 		v := ref.Version
 		if err := apperr.ValidateVersion(&v, item.Version); err != nil {
+			return nil, err
+		}
+		targetStatus := item.StatusValue()
+		if data.Status.Present() {
+			targetStatus = data.Status.V
+		}
+		if err := ensurePlanWritable(item.StatusValue(), targetStatus, isAdmin); err != nil {
 			return nil, err
 		}
 		if data.PlanDate.Present() {
@@ -356,12 +384,15 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 }
 
 // DeletePurchase 对应 delete_purchase_material：锁定计划行校验版本后直接删除。
-func DeletePurchase(s *db.Session, item *Purchase, version *int64) error {
+func DeletePurchase(s *db.Session, item *Purchase, version *int64, isAdmin bool) error {
 	locked, err := lockPurchase(s, item.ID)
 	if err != nil {
 		return err
 	}
 	if err := apperr.ValidateVersion(version, locked.Version); err != nil {
+		return err
+	}
+	if err := ensurePlanWritable(locked.StatusValue(), locked.StatusValue(), isAdmin); err != nil {
 		return err
 	}
 	if _, err := s.Exec("DELETE FROM purchase_material_image WHERE material_id = ?", locked.ID); err != nil {
