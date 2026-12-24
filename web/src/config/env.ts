@@ -50,15 +50,43 @@ export function resolveApiBaseUrls(
   return [...new Set((values.length ? values : [fallback]).map(resolveApiBaseUrl))]
 }
 
+function resolveMcpEndpointUrl(
+  resolvedApiBaseUrl: string,
+  origin: string = window.location.origin,
+): string {
+  return new URL(joinUrl(resolvedApiBaseUrl, 'mcp/'), origin).toString()
+}
+
 export function resolveMcpUrl(
   resolvedApiBaseUrl: string,
   token: string,
   origin: string = window.location.origin,
 ): string {
-  const url = new URL(joinUrl(resolvedApiBaseUrl, 'mcp/'), origin)
+  const url = new URL(resolveMcpEndpointUrl(resolvedApiBaseUrl, origin))
   // MCP 链接只携带接口令牌，不带 project 参数；申购工具固定使用系统默认项目。
   url.searchParams.set('token', token)
   return url.toString()
+}
+
+/** MCP 客户端 JSON 配置：地址不带令牌，令牌放请求头（服务端同时支持 ?token= 与请求头）。 */
+export function resolveMcpJson(
+  resolvedApiBaseUrl: string,
+  token: string,
+  origin: string = window.location.origin,
+): string {
+  return JSON.stringify(
+    {
+      mcpServers: {
+        'electrical-manager': {
+          type: 'http',
+          url: resolveMcpEndpointUrl(resolvedApiBaseUrl, origin),
+          headers: { 'X-API-Token': token },
+        },
+      },
+    },
+    null,
+    2,
+  )
 }
 
 /**

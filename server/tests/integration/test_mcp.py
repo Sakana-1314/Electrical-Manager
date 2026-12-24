@@ -36,6 +36,21 @@ async def test_mcp_streamable_http_requires_api_token(client: AsyncClient) -> No
     assert response.json()["code"] == "INVALID_TOKEN"
 
 
+async def test_mcp_accepts_token_in_query_or_headers(client: AsyncClient) -> None:
+    token = await _issue_api_token(client, "admin")
+    payload = mcp_request("tools/list")
+    requests = (
+        ("/api/v1/mcp/", {**MCP_HEADERS, "X-API-Token": token}, None),
+        ("/api/v1/mcp/", {**MCP_HEADERS, "Authorization": f"Bearer {token}"}, None),
+        ("/api/v1/mcp/", MCP_HEADERS, {"token": token}),
+    )
+    for url, headers, params in requests:
+        response = await client.post(url, headers=headers, params=params, json=payload)
+        assert response.status_code == 200, response.text
+        result = response.json()["result"]
+        assert any(item["name"] == "purchase_search_plans" for item in result["tools"])
+
+
 async def _issue_api_token(client: AsyncClient, username: str = "admin") -> str:
     """以管理员身份为指定用户重新生成接口令牌并返回明文。"""
     admin_access = (

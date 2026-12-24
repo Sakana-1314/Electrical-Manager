@@ -4,7 +4,7 @@ import { useMessage } from 'naive-ui'
 import { authApi } from '@/api/auth'
 import { activeBackendUrl } from '@/api/backend'
 import type { UserApiTokenRead } from '@/api/generated'
-import { resolveMcpUrl } from '@/config/env'
+import { resolveMcpJson, resolveMcpUrl } from '@/config/env'
 import PasswordInput from '@/components/PasswordInput.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -30,6 +30,11 @@ const mcpUrl = computed(() => {
   const token = tokenInfo.value?.api_token
   if (!token) return ''
   return resolveMcpUrl(activeBackendUrl(), token)
+})
+const mcpJson = computed(() => {
+  const token = tokenInfo.value?.api_token
+  if (!token) return ''
+  return resolveMcpJson(activeBackendUrl(), token)
 })
 const tokenText = computed(() => {
   if (tokenInfo.value?.api_token) return tokenInfo.value.api_token
@@ -109,19 +114,20 @@ watch(
     style="width: min(540px, calc(100vw - 32px))"
   >
     <n-form label-placement="top" size="small" :show-feedback="false">
-      <n-form-item label="账号">
-        <div class="account-summary">
-          <span class="account-name">{{ user?.display_name || user?.username || '—' }}</span>
-          <span class="account-meta">
-            @{{ user?.username || '—' }}
-            <template v-if="user?.organization_name"> · {{ user.organization_name }}</template>
-          </span>
-        </div>
-      </n-form-item>
+      <div class="account-summary">
+        <span class="account-name">{{ user?.display_name || user?.username || '—' }}</span>
+        <span class="account-meta">
+          @{{ user?.username || '—' }}
+          <template v-if="user?.organization_name"> · {{ user.organization_name }}</template>
+        </span>
+      </div>
       <n-form-item label="MCP 地址">
         <n-input-group>
           <n-input :value="mcpUrl || '（令牌加载后生成）'" readonly />
           <n-button :disabled="!mcpUrl" @click="copy(mcpUrl, 'MCP 地址')">复制地址</n-button>
+          <n-button :disabled="!mcpJson" @click="copy(mcpJson, 'MCP JSON 配置')">
+            复制 JSON
+          </n-button>
         </n-input-group>
       </n-form-item>
       <n-form-item label="MCP 令牌">
@@ -168,6 +174,7 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 2px;
+  margin-bottom: 12px;
 }
 .account-name {
   color: var(--color-text-strong);

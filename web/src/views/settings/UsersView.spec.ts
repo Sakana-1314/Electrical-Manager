@@ -276,6 +276,8 @@ describe('用户详情弹窗的字段分组', () => {
     await clickTab('安全与接入')
     expect(activeTabLabel()).toBe('安全与接入')
     expect(activePaneFieldLabels()).toEqual(['重置密码', '接口令牌', 'MCP 地址'])
+    expect(visiblePane()?.textContent).toContain('复制地址')
+    expect(visiblePane()?.textContent).toContain('复制 JSON')
   })
 
   it('新建用户同样分 3 个 tab，初始密码在「安全与接入」', async () => {

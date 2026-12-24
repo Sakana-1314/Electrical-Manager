@@ -135,7 +135,7 @@ web/src/
 | `/admin/projects` | `projects` | `views/settings/ProjectsView.vue` | `system:admin`（父路由） | 项目管理：项目列表、新增/编辑（名称、启停）、默认项目标记、删除（有数据的项目不可删） |
 | `/admin/agent-capabilities` | `agent-capabilities` | `views/agent/AgentCapabilitiesView.vue` | `system:admin`（父路由） | 智能体能力页（旧业务路径 `/agent-capabilities` / `/agent-tools` 重定向至此）：工具 / 资源 / 提示词模板 / 智能体四个子标签（`?tab=...` 深链）；管理员维护资源 / 提示词模板 / 智能体并启停全部能力（乐观锁）；读取接口允许 `ai:use` 或 `system:admin` |
 | `/admin/push-channels` | `push-channels` | `views/settings/PushChannelsView.vue` | `system:admin`（父路由） | 自定义推送：钉钉 / 飞书 WebHook 列表、凭证加密回显、启停、按事件勾选、测试发送 |
-| `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、组织归属（树选择 + 列表按组织筛选）、部门自由文本、令牌回显/重置、MCP 链接、三方账号数量（统一用户，不区分来源） |
+| `/admin/users` | `users` | `views/settings/UsersView.vue` | `system:admin`（父路由） | 用户管理：权限位勾选、组织归属（树选择 + 列表按组织筛选）、部门自由文本、令牌回显/重置、MCP 地址 / JSON 配置、三方账号数量（统一用户，不区分来源） |
 | `/admin/organizations` | `organizations` | `views/settings/OrganizationsView.vue` | `system:admin`（父路由） | 组织架构：横向树（至多 3 层）、新增一级 / 下级、改名 / 排序 / 备注、默认组织唯一、删除校验（有下级 / 有用户 / 默认组织不可删） |
 | `/admin/third-party-accounts` | `third-party-accounts` | `views/settings/ThirdPartyAccountsView.vue` | `system:admin`（父路由） | 三方账号：列表/筛选、绑定、解绑、转移；一个用户可绑定多个微信小程序账号 |
 | `/admin/attachments` | `attachments` | `views/settings/AttachmentsView.vue` | `system:admin`（父路由） | 附件管理：列出全部图片与引用次数（含待删除，预览列照常显示缩略图、待删除的降透明度区分）、软删除单张、一键删除未引用附件（先调预检接口列出会被标记的清单与保护期跳过数量，再确认执行）、撤销删除 |
@@ -187,6 +187,7 @@ web/src/
 | `apiBaseUrls` | `VITE_API_BASE_URLS` / `VITE_API_BASE_URL` | 逗号分隔的线路列表；未配置 `VITE_API_BASE_URLS` 时兼容旧的单地址变量 `VITE_API_BASE_URL`；都未配置时回退 `/api/v1`；只填域名（纯 origin）时逐项自动补 `/api/v1`，规范化后去重 |
 | `buildTime` | 构建期注入的 `__BUILD_TIME__` | — |
 | `resolveMcpUrl(resolvedApiBaseUrl, token, origin?)` | — | 拼出 `mcp/?token=` 地址（只带接口令牌，不带 project 参数） |
+| `resolveMcpJson(resolvedApiBaseUrl, token, origin?)` | — | 拼出带 `X-API-Token` 请求头的 `mcpServers` JSON 配置（`type: http`，地址不带 `token`） |
 
 位置：`web/src/config/env.ts`；当前线路的运行时状态在 `web/src/api/backend.ts`（`activeBackendUrl()`）。
 - 请求拦截器：先 `config.baseURL = activeBackendUrl()`，再在 `localStorage` 有 `access_token` 时注入 `Authorization: Bearer <token>`；有 `current_project_id` 时仅给申购计划 / 记录 / 模板生成等申购接口注入 `?project_id=`（显式传 `project_id` 时不覆盖，全局接口忽略）；`config.headers['X-Request-ID']` 缺失时生成 `crypto.randomUUID()`（一个逻辑请求一个 id，重试复用同一个，服务端日志里多次尝试能串起来）；非 `GET/HEAD/OPTIONS` 请求再补 `Idempotency-Key`（重试复用同一份 config，键不变；表单可用 `useSubmitKey` 传入跨手动重试的稳定键）。
@@ -195,7 +196,7 @@ web/src/
   `inventory.deleteMaterial`、`dictionaries.deleteUser`、`projects.deleteProject`、
   `hazards.deleteHazard`、`hazards.deleteUnit`、`hazards.deleteType`、`ledger.deleteItem`、`ledger.deleteTag`、
   `work.deleteTask`、`work.deleteRecord`。
-- `X-API-Token`：**前端业务请求不发该头**；接口令牌在「用户管理」与左下角「用户设置」里展示/复制，并用于拼 MCP 链接。用户设置读取自己的令牌时，后端在从未生成过的情况下自动补齐一次（不轮换已有令牌）。
+- `X-API-Token`：**前端业务请求不发该头**；接口令牌在「用户管理」与左下角「用户设置」里展示/复制，并用于拼 MCP 链接与 JSON 配置。用户设置读取自己的令牌时，后端在从未生成过的情况下自动补齐一次（不轮换已有令牌）。
 - 401 处理：仅当 `status === 401 && data.code === 'INVALID_TOKEN' && 未重试过 && localStorage 有 refresh_token`
   时，调用 `renewAccessToken()`（`POST /auth/refresh`，`timeout: 30_000`）并重放原请求；并发请求共用模块级
   `refreshRequest` promise，避免刷新风暴。刷新失败或其余 401：`clearSession()` 后跳登录页。流式请求由 `api/agent.ts` 用 `fetch` 发送，401 时调用导出的 `refreshAccessToken()` 复用同一份刷新逻辑后重放一次。
@@ -281,7 +282,7 @@ web/src/
 
 | 组件 | 职责 | 关键 props / emits |
 | --- | --- | --- |
-| `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读，展示自己的 MCP 地址 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
+| `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读（不显示「账号」标签），展示自己的 MCP 地址 / JSON 配置 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（Naive UI `NDropdown`），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |

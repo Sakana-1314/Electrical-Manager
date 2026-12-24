@@ -39,7 +39,7 @@
 - **登录态续期统一走 `POST /auth/refresh`**（请求体 `{ "refresh_token": "…" }`）。网页端与小程序端都保存并刷新同一对令牌；小程序 401 时先走 refresh，失败再回退微信静默登录。权限只看 `app_user.permissions`，令牌不区分客户端。
 - **扫码 / 油猴授权会话**：创建与等待（扫码走 SSE、油猴走轮询）匿名，确认需登录；`confirmed` 时也只返回同一套令牌对与用户信息，会话一次性消费。
 - **登录交接码（小程序 → 网页版）**：已登录客户端调 `POST /auth/handoff-codes`（需登录）创建 60 秒有效、一次兑换有效的一次性 code；网页打开 `/web-open?code=…` 调 `POST /auth/handoff-codes/{code}/exchange` 换取与密码登录完全一致的完整会话，不再把长期令牌放进 URL。
-- **接口令牌（MCP / 脚本）不是登录态令牌**：`/auth/me/api-token` 与用户管理回显的 36 位长期令牌用于 `Authorization: Bearer` / `X-API-Token` / MCP 链接 `?token=`；与登录态令牌相互独立。
+- **接口令牌（MCP / 脚本）不是登录态令牌**：`/auth/me/api-token` 与用户管理回显的 36 位长期令牌用于 `Authorization: Bearer` / `X-API-Token` / MCP 链接 `?token=`；MCP 的 URL 链接与 JSON 配置分别把令牌放在 `?token=` 与 `X-API-Token` 请求头，两种方式等效；与登录态令牌相互独立。
 - 微信注册凭证（`registration_token`）是 10 分钟有效的 `token_type=registration` JWT，只在 `/auth/registration` 与 `/organizations`（注册页读取组织列表）被接受。
 
 ## 核心约定：禁止 HTTP 404
