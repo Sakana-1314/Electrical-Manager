@@ -44,25 +44,29 @@ async def create_purchase_plan(
     plan_date: str = "2026-07-01",
     image_ids: list[str] | None = None,
     usage: str = "控制柜检修",
+    urgency: str | None = None,
 ) -> dict[str, object]:
+    body: dict[str, object] = {
+        "plan_date": plan_date,
+        "material_code": code,
+        "category": category,
+        "name": name,
+        "model_spec": model_spec,
+        "unit_name": "个",
+        "actual_demand_person": actual_demand_person,
+        "purchase_responsible": purchase_responsible,
+        "planned_qty": planned_qty,
+        "usage": usage,
+        "subitem_no": subitem_no,
+        "remark": "新计划",
+        "image_ids": image_ids or [],
+    }
+    if urgency is not None:
+        body["urgency"] = urgency
     response = await client.post(
         "/api/v1/procurement/plans",
         headers=headers,
-        json={
-            "plan_date": plan_date,
-            "material_code": code,
-            "category": category,
-            "name": name,
-            "model_spec": model_spec,
-            "unit_name": "个",
-            "actual_demand_person": actual_demand_person,
-            "purchase_responsible": purchase_responsible,
-            "planned_qty": planned_qty,
-            "usage": usage,
-            "subitem_no": subitem_no,
-            "remark": "新计划",
-            "image_ids": image_ids or [],
-        },
+        json=body,
     )
     assert response.status_code == 201, response.text
     result = response.json()
@@ -2635,3 +2639,55 @@ async def test_purchase_record_rejects_stale_header_version(client: AsyncClient)
     )
     assert stale.status_code == 409, stale.text
     assert stale.json()["code"] == "VERSION_CONFLICT"
+
+
+@pytest.mark.asyncio
+async def test_default_purchase_order_numbers_are_unique_on_same_day(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(client, headers, "默认单号一", code="DQ-UNIQ-1")
+    second = await create_purchase_plan(client, headers, "默认单号二", code="DQ-UNIQ-2")
+    third = await create_purchase_plan(client, headers, "默认单号三", code="DQ-UNIQ-3")
+
+    moved_first = await client.post(
+        f"/api/v1/procurement/plans/{first['id']}/move-to-record",
+        headers=headers,
+        json={"purchase_date": "2026-07-18"},
+    )
+    moved_second = await client.post(
+        f"/api/v1/procurement/plans/{second['id']}/move-to-record",
+        headers=headers,
+        json={"purchase_date": "2026-07-18"},
+    )
+    assert moved_first.status_code == 200, moved_first.text
+    assert moved_second.status_code == 200, moved_second.text
+    no_first = moved_first.json()["purchase_order_no"]
+    no_second = moved_second.json()["purchase_order_no"]
+    assert no_first != no_second
+    assert no_second == f"{no_first}-2"
+
+    # 前端预填的当天默认值（显式传回）也按自动号处理，不产生重号
+    today = datetime.now(SHANGHAI)
+    default_no = f"申购 {today.year}/{today.month}/{today.day}"
+    moved_third = await client.post(
+        f"/api/v1/procurement/plans/{third['id']}/move-to-record",
+        headers=headers,
+        json={"purchase_order_no": default_no, "purchase_date": "2026-07-18"},
+    )
+    assert moved_third.status_code == 200, moved_third.text
+    assert moved_third.json()["purchase_order_no"] not in {no_first, no_second}
+
+
+@pytest.mark.asyncio
+async def test_restore_purchase_record_preserves_urgency(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    plan = await create_purchase_plan(
+        client, headers, "紧急计划恢复", code="DQ-URGENCY", urgency="紧急"
+    )
+    assert plan["urgency"] == "紧急"
+    record = await move_to_record(client, headers, int(plan["id"]), "ZS-URGENCY")
+    restored = await client.post(
+        f"/api/v1/procurement/records/{record['line_id']}/restore-to-plan",
+        headers={**headers, "If-Match": str(record["version"])},
+    )
+    assert restored.status_code == 200, restored.text
+    assert restored.json()["urgency"] == "紧急"

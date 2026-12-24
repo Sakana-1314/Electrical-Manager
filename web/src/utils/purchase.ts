@@ -12,6 +12,13 @@ export function defaultPurchaseOrderNo(date = new Date()): string {
   return `申购 ${value('year')}/${value('month')}/${value('day')}`
 }
 
+/** 默认单号由后端自动生成并保证唯一；表单未改动的默认值按 null 提交。 */
+export function purchaseOrderNoPayload(value: string): string | null {
+  const trimmed = value.trim()
+  if (!trimmed || trimmed === defaultPurchaseOrderNo()) return null
+  return trimmed
+}
+
 export function getLastPurchaseResponsible(): string {
   return localStorage.getItem(LAST_PURCHASE_RESPONSIBLE_KEY)?.trim() || ''
 }

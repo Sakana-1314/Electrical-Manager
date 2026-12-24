@@ -40,7 +40,7 @@ flowchart LR
 | 申购计划 | `purchase_material` | 一条记录代表一次申购计划；不再关联二级库物资 |
 | 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出采购申请表 |
 | 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上 |
-| 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」，可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
+| 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」（同一天重复默认生成时自动追加 `-2`、`-3` 保证唯一），可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
 | 子项号 | `subitem_no` | 自由文本，用于标识设备/系统子项，非唯一键 |
 | 申购状态 | `purchase_request_line.status` | `VARCHAR(128)`，默认「已申购」；取值由数据决定（筛选项由 `purchase_status_options` 从库中 distinct 得出），同步时以平台数据为准、可进可退 |
 | 计划状态 | `PurchasePlanStatus` | `NORMAL`（正常）/ `DEFERRED`（暂不申购）/ `ARCHIVED`（已归档）；仅系统管理员（`system:admin` 权限位）可查询/打开已归档计划 |
@@ -600,6 +600,7 @@ erDiagram
 | `purchase_request_line` | `plan_date_snapshot` | DATE | 否 | 无 | 计划日期快照 |
 | `purchase_request_line` | `material_code_snapshot` | VARCHAR(64) | 是 | NULL | 物资编码快照；NULL 即未编码 |
 | `purchase_request_line` | `category_snapshot` | VARCHAR(64) | 是 | NULL | 分类快照 |
+| `purchase_request_line` | `urgency_snapshot` | VARCHAR(32) | 否 | `'正常'` | 紧急程度快照（退回计划时还原） |
 | `purchase_request_line` | `demand_department_snapshot` | VARCHAR(128) | 否 | 无 | 需求部门快照 |
 | `purchase_request_line` | `material_name_snapshot` | VARCHAR(128) | 否 | 无 | 名称快照 |
 | `purchase_request_line` | `model_spec_snapshot` | VARCHAR(255) | 否 | 无 | 型号规格快照 |

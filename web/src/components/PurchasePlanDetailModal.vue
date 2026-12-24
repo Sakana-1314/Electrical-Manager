@@ -31,6 +31,7 @@ import { useAuthStore } from '@/stores/auth'
 import {
   defaultPurchaseOrderNo,
   getLastPurchaseResponsible,
+  purchaseOrderNoPayload,
   rememberPurchaseResponsible,
 } from '@/utils/purchase'
 import { dateToTimestamp, formatShanghaiTime, toShanghaiDate } from '@/utils/time'
@@ -455,7 +456,7 @@ async function moveToRecord() {
     const record = await procurementApi.movePlanToRecord(
       target.id,
       {
-        purchase_order_no: moveForm.purchase_order_no.trim() || null,
+        purchase_order_no: purchaseOrderNoPayload(moveForm.purchase_order_no),
         trace_no: moveForm.trace_no.trim() || null,
         contract_no: moveForm.contract_no.trim() || null,
         vessel_no: moveForm.vessel_no.trim() || null,

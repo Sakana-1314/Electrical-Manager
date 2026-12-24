@@ -46,6 +46,30 @@ func DefaultPurchaseOrderNo() string {
 	return fmt.Sprintf("申购 %d/%d/%d", now.Year(), int(now.Month()), now.Day())
 }
 
+// nextDefaultPurchaseOrderNo 生成当天唯一的默认申购单号：基础号未占用直接用，否则依次追加 -2、-3。
+// 用全局 Redis 锁串行化默认号生成，避免同日同项目/跨项目并发转入得到相同单号。
+func nextDefaultPurchaseOrderNo(s *db.Session) (string, error) {
+	if _, err := common.AcquireRequiredLock(s, redisx.Key("lock", "purchase-order-no"), 30*time.Second); err != nil {
+		return "", err
+	}
+	base := DefaultPurchaseOrderNo()
+	for n := 1; n <= 10000; n++ {
+		candidate := base
+		if n > 1 {
+			candidate = fmt.Sprintf("%s-%d", base, n)
+		}
+		var one int
+		found, err := s.Find(&one, "SELECT 1 FROM purchase_request WHERE purchase_order_no = ? LIMIT 1", candidate)
+		if err != nil {
+			return "", err
+		}
+		if !found {
+			return candidate, nil
+		}
+	}
+	return "", apperr.New("DATA_CONFLICT", "申购单号生成冲突，请稍后重试").WithStatus(409)
+}
+
 // PurchaseRecordRead 对应 purchase_record_read（line 的 Request / Images 必须已加载）。
 func PurchaseRecordRead(line *Line) schema.PurchaseRecordRead {
 	req := line.Request
@@ -124,7 +148,7 @@ func loadRequests(s *db.Session, ids []int64, forUpdate bool) (map[int64]*model.
 	if err != nil {
 		return nil, err
 	}
-	q := "SELECT " + model.ColsPurchaseRequest + " FROM purchase_request WHERE id IN (?)" + scope
+	q := "SELECT " + model.ColsPurchaseRequest + " FROM purchase_request WHERE id IN (?)" + scope + " ORDER BY id"
 	if forUpdate {
 		q += " FOR UPDATE"
 	}
@@ -410,10 +434,23 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 	now := common.UTCNow()
 	var orderNo *string
 	if data.PurchaseOrderNo.Set {
-		orderNo = emptyToNil(data.PurchaseOrderNo.Ptr())
+		value := emptyToNil(data.PurchaseOrderNo.Ptr())
+		if value != nil && strings.TrimSpace(*value) == DefaultPurchaseOrderNo() {
+			// 前端预填 / 接口显式携带的「当天默认单号」按自动生成处理，保证同日不重号。
+			generated, err := nextDefaultPurchaseOrderNo(s)
+			if err != nil {
+				return nil, err
+			}
+			orderNo = &generated
+		} else {
+			orderNo = value
+		}
 	} else {
-		v := DefaultPurchaseOrderNo()
-		orderNo = &v
+		generated, err := nextDefaultPurchaseOrderNo(s)
+		if err != nil {
+			return nil, err
+		}
+		orderNo = &generated
 	}
 	req := &model.PurchaseRequest{
 		PurchaseOrderNo: orderNo, ContractNo: emptyToNil(data.ContractNo),
@@ -433,8 +470,9 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 		mid := m.ID
 		l := model.PurchaseRequestLine{
 			PurchaseRequestID: reqID, SourcePlanID: &mid, PlanDateSnapshot: m.PlanDate,
-			MaterialCodeSnapshot: m.MaterialCode, CategorySnapshot: m.Category, DemandDepartmentSnapshot: m.DemandDepartment,
-			MaterialNameSnapshot: m.Name, ModelSpecSnapshot: m.ModelSpec, UnitNameSnapshot: m.UnitName,
+			MaterialCodeSnapshot: m.MaterialCode, CategorySnapshot: m.Category, UrgencySnapshot: m.Urgency,
+			DemandDepartmentSnapshot: m.DemandDepartment,
+			MaterialNameSnapshot:     m.Name, ModelSpecSnapshot: m.ModelSpec, UnitNameSnapshot: m.UnitName,
 			ActualDemandPersonSnapshot: m.ActualDemandPerson, PurchaseResponsibleSnapshot: m.PurchaseResponsible,
 			PlanRemarkSnapshot: m.Remark, PurchaseQty: m.PlannedQty,
 			Status: data.Status, Usage: m.Usage, SubitemNo: m.SubitemNo,
@@ -442,9 +480,9 @@ func MovePlansToRecord(s *db.Session, materialIDs []int64, data schema.MovePurch
 			Salesperson: data.Salesperson, ContractSignDate: data.ContractSignDate,
 			ProjectID: pid, CreatedAt: now, UpdatedAt: now, Version: 1,
 		}
-		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, source_plan_id, plan_date_snapshot, material_code_snapshot, category_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		id, err := s.Insert("INSERT INTO purchase_request_line (purchase_request_id, source_plan_id, plan_date_snapshot, material_code_snapshot, category_snapshot, urgency_snapshot, demand_department_snapshot, material_name_snapshot, model_spec_snapshot, unit_name_snapshot, actual_demand_person_snapshot, purchase_responsible_snapshot, plan_remark_snapshot, purchase_qty, status, `usage`, subitem_no, trace_no, vessel_no, salesperson, contract_sign_date, unit_price, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 			l.PurchaseRequestID, l.SourcePlanID, l.PlanDateSnapshot, l.MaterialCodeSnapshot,
-			l.CategorySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
+			l.CategorySnapshot, l.UrgencySnapshot, l.DemandDepartmentSnapshot, l.MaterialNameSnapshot, l.ModelSpecSnapshot, l.UnitNameSnapshot,
 			l.ActualDemandPersonSnapshot, l.PurchaseResponsibleSnapshot, l.PlanRemarkSnapshot,
 			l.PurchaseQty, l.Status, l.Usage, l.SubitemNo, l.TraceNo, l.VesselNo, l.Salesperson, l.ContractSignDate,
 			l.UnitPrice, l.ProjectID, l.CreatedAt, l.UpdatedAt, l.Version)
@@ -681,8 +719,12 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 // insertPlanFromLine 从记录快照重建申购计划（原计划已被定时清理时使用）。
 func insertPlanFromLine(s *db.Session, line *Line) (int64, error) {
 	now := common.UTCNow()
+	urgency := strings.TrimSpace(line.UrgencySnapshot)
+	if urgency == "" {
+		urgency = "正常"
+	}
 	id, err := s.Insert("INSERT INTO purchase_material (plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		line.PlanDateSnapshot, line.MaterialCodeSnapshot, line.CategorySnapshot, "正常",
+		line.PlanDateSnapshot, line.MaterialCodeSnapshot, line.CategorySnapshot, urgency,
 		line.DemandDepartmentSnapshot, line.MaterialNameSnapshot, line.ModelSpecSnapshot, line.UnitNameSnapshot,
 		line.ActualDemandPersonSnapshot, line.PurchaseResponsibleSnapshot, line.PurchaseQty, line.Usage, line.SubitemNo,
 		line.PlanRemarkSnapshot, domain.PurchasePlanStatus.ToDB(domain.PlanStatusNormal),

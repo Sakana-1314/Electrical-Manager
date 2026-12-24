@@ -279,9 +279,12 @@ func contains(items []string, s string) bool {
 }
 
 // applyMutation 按同步规则把 data 落到 request / line，返回 (affected_headers, affected_lines)。
+// 行级变更也会推进所属单头 version（但不增加 affected_headers 计数），使旧编辑表单必然版本冲突。
 func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, requests map[int64]*model.PurchaseRequest, lines []*model.PurchaseRequestLine) (int64, int64, error) {
 	var headers, linesChanged int64
 	touched := map[int64]bool{}
+	headerChanged := map[int64]bool{}
+	lineChangedRequests := map[int64]bool{}
 	for _, line := range lines {
 		req := requests[line.PurchaseRequestID]
 		if req == nil {
@@ -317,6 +320,7 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 			if changed {
 				req.Version++
 				headers++
+				headerChanged[req.ID] = true
 				if err := purchaserequest.SaveRequest(s, req); err != nil {
 					return 0, 0, err
 				}
@@ -366,9 +370,23 @@ func applyMutation(s *db.Session, data schema.PurchaseRecordSyncTraceUpdate, req
 		if changed {
 			line.Version++
 			linesChanged++
+			lineChangedRequests[line.PurchaseRequestID] = true
 			if err := purchaserequest.SaveLine(s, line); err != nil {
 				return 0, 0, err
 			}
+		}
+	}
+	for reqID := range lineChangedRequests {
+		if headerChanged[reqID] {
+			continue
+		}
+		req := requests[reqID]
+		if req == nil {
+			continue
+		}
+		req.Version++
+		if err := purchaserequest.SaveRequest(s, req); err != nil {
+			return 0, 0, err
 		}
 	}
 	return headers, linesChanged, nil
@@ -396,7 +414,7 @@ func lockRequests(s *db.Session, ids []int64) (map[int64]*model.PurchaseRequest,
 		return nil, err
 	}
 	var rows []model.PurchaseRequest
-	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE id IN (?)"+cond+" FOR UPDATE", append([]any{ids}, sargs...)...); err != nil {
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE id IN (?)"+cond+" ORDER BY id FOR UPDATE", append([]any{ids}, sargs...)...); err != nil {
 		return nil, err
 	}
 	for i := range rows {
@@ -465,35 +483,32 @@ func ApplyOrderSync(s *db.Session, purchaseOrderNo string, data schema.PurchaseR
 	if po == "" {
 		return out, apperr.New("VALIDATION_ERROR", "申购单号不能为空").WithStatus(422)
 	}
+	// 统一加锁顺序：先锁记录行，再锁单头（与 ApplyTraceSync / 删除 / 退回 / 批量编辑一致）。
 	reqCond, reqScopeArgs, err := scopeSuffix(s, "")
 	if err != nil {
 		return out, err
-	}
-	var reqRows []model.PurchaseRequest
-	if err := s.Select(&reqRows, "SELECT "+model.ColsPurchaseRequest+" FROM purchase_request WHERE COALESCE(TRIM(purchase_order_no), '') = ?"+reqCond+" FOR UPDATE", append([]any{po}, reqScopeArgs...)...); err != nil {
-		return out, err
-	}
-	if len(reqRows) == 0 {
-		return out, apperr.NotFound("该申购单的申购记录")
-	}
-	requests := map[int64]*model.PurchaseRequest{}
-	ids := make([]int64, len(reqRows))
-	for i := range reqRows {
-		requests[reqRows[i].ID] = &reqRows[i]
-		ids[i] = reqRows[i].ID
 	}
 	lineCond, lineScopeArgs, err := scopeSuffix(s, "")
 	if err != nil {
 		return out, err
 	}
+	lineArgs := append([]any{po}, reqScopeArgs...)
+	lineArgs = append(lineArgs, lineScopeArgs...)
 	var lineRows []model.PurchaseRequestLine
-	if err := s.SelectIn(&lineRows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE purchase_request_id IN (?)"+lineCond+" ORDER BY id FOR UPDATE", append([]any{ids}, lineScopeArgs...)...); err != nil {
+	if err := s.Select(&lineRows,
+		"SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE purchase_request_id IN "+
+			"(SELECT id FROM purchase_request WHERE COALESCE(TRIM(purchase_order_no), '') = ?"+reqCond+")"+lineCond+
+			" ORDER BY id FOR UPDATE", lineArgs...); err != nil {
 		return out, err
 	}
 	if len(lineRows) == 0 {
 		return out, apperr.NotFound("该申购单的申购记录")
 	}
 	lines := linePtrs(lineRows)
+	requests, err := lockRequests(s, requestIDs(lines))
+	if err != nil {
+		return out, err
+	}
 	for _, item := range data.Items {
 		trace := pyStrip(item.TraceNo)
 		matched := []*model.PurchaseRequestLine{}

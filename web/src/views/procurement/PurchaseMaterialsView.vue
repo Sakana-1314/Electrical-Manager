@@ -24,7 +24,11 @@ import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
-import { defaultPurchaseOrderNo, mergeExportColumns } from '@/utils/purchase'
+import {
+  defaultPurchaseOrderNo,
+  mergeExportColumns,
+  purchaseOrderNoPayload,
+} from '@/utils/purchase'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import {
   defaultDemandDepartment,
@@ -891,7 +895,7 @@ async function batchMove() {
     await procurementApi.batchMovePlansToRecord(
       selectedPlans.value.map((item) => item.id),
       {
-        purchase_order_no: batchForm.purchase_order_no.trim() || null,
+        purchase_order_no: purchaseOrderNoPayload(batchForm.purchase_order_no),
         trace_no: batchForm.trace_no.trim() || null,
         contract_no: batchForm.contract_no.trim() || null,
         vessel_no: batchForm.vessel_no.trim() || null,
