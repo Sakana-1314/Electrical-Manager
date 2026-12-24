@@ -277,12 +277,17 @@ func (s *Session) Commit() error {
 	tx := s.c.tx
 	s.c.tx = nil
 	callbacks := s.c.afterCommit
+	rollbackCallbacks := s.c.afterRollback
 	s.c.afterCommit = nil
 	s.c.afterRollback = nil
 	s.c.mu.Unlock()
 	if tx != nil {
 		// 与原实现一致：只统计业务语句，COMMIT 不计入 X-DB-Time / X-DB-Queries。
 		if err := tx.Commit(); err != nil {
+			// 提交失败等价于回滚：执行 AfterRollback 回调（如释放 Redis 互斥锁、清理临时文件）。
+			for _, fn := range rollbackCallbacks {
+				fn()
+			}
 			return err
 		}
 	}

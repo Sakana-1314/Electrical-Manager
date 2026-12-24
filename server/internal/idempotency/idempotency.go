@@ -141,8 +141,8 @@ func (s *Store) Begin(ctx context.Context, key, requestHash string) (State, *Sto
 	case 3:
 		var stored StoredResponse
 		if err := json.Unmarshal([]byte(payload), &stored); err != nil {
-			// 记录损坏时按未处理对待，避免请求永远拿不到结果。
-			_ = s.Abort(ctx, key, requestHash)
+			// 记录损坏时删除后按未处理对待，避免请求永远拿不到结果；损坏的 d: 记录也要真正清掉。
+			_ = deleteCorruptRecordScript.Run(ctx, s.client.RDB(), []string{key}).Err()
 			return StateNew, nil, nil
 		}
 		if stored.RequestHash != requestHash {
@@ -181,6 +181,13 @@ func (s *Store) Complete(ctx context.Context, key, requestHash string, resp Stor
 
 var abortScript = goredis.NewScript(`
 if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0`)
+
+var deleteCorruptRecordScript = goredis.NewScript(`
+local v = redis.call("GET", KEYS[1])
+if v and string.sub(v, 1, 2) == "d:" then
   return redis.call("DEL", KEYS[1])
 end
 return 0`)

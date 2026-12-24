@@ -268,7 +268,16 @@ func runDeps(c *Ctx, deps []Dep) (err error) {
 	return nil
 }
 
-func run(c *Ctx, fn HandlerFunc, deps []Dep) error {
+func run(c *Ctx, fn HandlerFunc, deps []Dep) (err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			if e, ok := r.(error); ok && isAbortErr(e) {
+				err = e
+				return
+			}
+			err = &panicError{value: r}
+		}
+	}()
 	if err := runDeps(c, deps); err != nil {
 		return err
 	}

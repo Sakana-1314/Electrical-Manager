@@ -143,6 +143,20 @@ func TestIdempotencyAbortsOnError(t *testing.T) {
 	}
 }
 
+func TestIdempotencyAbortsOnHandlerPanic(t *testing.T) {
+	store := &fakeIdempotencyStore{state: idempotency.StateNew}
+	engine := newIdempotentEngine(store, func(c *Ctx) error {
+		panic("boom")
+	})
+	rec := postDemo(engine, `{}`, map[string]string{"Idempotency-Key": "k1"})
+	if rec.Code != 500 {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+	if store.abortCalls != 1 || store.completeArg != nil {
+		t.Fatalf("panic 后应释放幂等占位：abort=%d complete=%+v", store.abortCalls, store.completeArg)
+	}
+}
+
 func TestIdempotencyRequiresKeyAndCoversMultipart(t *testing.T) {
 	store := &fakeIdempotencyStore{state: idempotency.StateNew}
 	engine := newIdempotentEngine(store, func(c *Ctx) error { return c.NoContent() })
