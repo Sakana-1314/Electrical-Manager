@@ -73,15 +73,13 @@ async function generate() {
     const qrImage = await loadImage(qrObjectUrl)
     if (currentRun !== runId) return
     const typeLabel = view.share_type === 'purchase_record' ? '申购记录' : '申购计划'
-    const expiry = view.expires_at ? `失效时间 ${formatShanghaiTime(view.expires_at)}` : '永久有效'
     const blobs = await renderShareImages({
       shareType: view.share_type,
       columns,
       rows: (view.items ?? []) as ShareImageRow[],
-      title: `${typeLabel} · 分享查看`,
-      metaLines: [
-        `共 ${view.item_count} 条 · 分享时间 ${formatShanghaiTime(view.created_at)} · ${expiry}`,
-      ],
+      title: typeLabel,
+      titleSuffix: '分享',
+      metaLines: [`共 ${view.item_count} 条 · 分享时间 ${formatShanghaiTime(view.created_at)}`],
       qrImage,
     })
     if (currentRun !== runId) return
