@@ -77,8 +77,9 @@
 | `MATERIAL_CODE_REQUIRED` | 409 | 未编码物资不能转入申购记录 | `service/purchaserequest` |
 | `BALANCE_MISSING` | 409 | 库存余额记录不存在 | `service/inventory` |
 | `INSUFFICIENT_QUANTITY` | 409 | 冲销数量超过剩余可冲数量 | `service/inventory` |
+| `QUANTITY_BELOW_REVERSED` | 409 | 修改后的数量小于已冲销数量，或删除已冲销的物资行 | `service/inventory` |
 | `INVALID_REVERSAL_LINE` | 400 | 冲销行不在原流水内 | `service/inventory` |
-| `REVERSAL_NOT_ALLOWED` | 409 | 冲销记录不能再被冲销 | `service/inventory` |
+| `REVERSAL_NOT_ALLOWED` | 409 | 冲销记录不能再被冲销或编辑 | `service/inventory` |
 | `CANNOT_DELETE_CURRENT_USER` | 409 | 不能删除当前登录用户 | `service/dictionary` |
 | `IMPORT_IN_PROGRESS` | 409 | 同类导入任务正在进行中 | `service/importjob` |
 | `FILE_IN_USE` | 409 | 图片已被业务引用，不能删除 | `service/file` |

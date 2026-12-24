@@ -266,6 +266,16 @@ describe('OperationDetailModal', () => {
     expect(reverse2?.props('disabled')).toBe(true)
   })
 
+  it('冲销流水不显示编辑流水入口', async () => {
+    api.operation.mockResolvedValue({ ...operation, source_type: 'REVERSAL', is_reversed: true })
+    wrapper = await mountModal({ show: true, operationId: 2 })
+    const labels = modal(wrapper)
+      .findAllComponents(NButton)
+      .map((item) => item.text().trim())
+    expect(labels).toContain('反向冲销')
+    expect(labels).not.toContain('编辑流水')
+  })
+
   it('遮罩点击：只读态直接关闭，编辑态有改动时先二次确认', async () => {
     wrapper = await mountModal({ show: true, operationId: 2 })
     const surface = modal(wrapper).findComponent(FormSurface)

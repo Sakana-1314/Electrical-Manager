@@ -252,7 +252,9 @@ func replayMaterials(s *db.Session, materialIDs []int64, inMemory map[int64]*mod
 		}
 		var rows []row
 		// 锁读：读取最新已提交的流水行（并发出库在余额行锁释放后能看到彼此的行，避免丢失扣减）。
-		if err := s.Select(&rows, "SELECT "+prefixCols(model.ColsStockOperationLine, "l.")+", o.operation_type AS op_operation_type FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id WHERE l.stock_material_id = ? ORDER BY o.occurred_at, o.id, l.id FOR UPDATE",
+		// 只锁流水行，不锁 stock_operation 头：编辑/冲销入口先锁单据头再锁余额，
+		// 新建入口先锁余额再重放；若重放也锁单据头会形成「余额 ↔ 单据头」死锁。
+		if err := s.Select(&rows, "SELECT "+prefixCols(model.ColsStockOperationLine, "l.")+", o.operation_type AS op_operation_type FROM stock_operation_line l JOIN stock_operation o ON o.id = l.operation_id WHERE l.stock_material_id = ? ORDER BY o.occurred_at, o.id, l.id FOR UPDATE OF l",
 			materialID); err != nil {
 			return err
 		}
@@ -326,7 +328,7 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 	if err != nil {
 		return nil, err
 	}
-	if existing, err = findByClientRequestID(s, data.ClientRequestID, true); err != nil {
+	if existing, err = findByClientRequestID(s, data.ClientRequestID, false); err != nil {
 		return nil, err
 	}
 	if existing != nil {
@@ -364,7 +366,7 @@ func CreateOperation(s *db.Session, data schema.OperationCreate, operationType s
 				return nil, rollbackErr
 			}
 			_, _ = s.Exec("RELEASE SAVEPOINT stock_operation_client_request_id")
-			if existing, findErr := findByClientRequestID(s, data.ClientRequestID, true); findErr == nil && existing != nil {
+			if existing, findErr := findByClientRequestID(s, data.ClientRequestID, false); findErr == nil && existing != nil {
 				return existing, nil
 			}
 		}
@@ -476,6 +478,10 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	if err := apperr.ValidateVersion(&data.Version, op.Version); err != nil {
 		return nil, err
 	}
+	// 冲销单的剩余可冲量记录在原流水上；直接改冲销单会让原流水的剩余量失真，因此禁止编辑。
+	if op.ReversalOfID != nil || op.SourceType == domain.SourceReversal {
+		return nil, apperr.New("REVERSAL_NOT_ALLOWED", "冲销流水不能编辑；如需调整请修改原流水或做反向出/入库").WithStatus(409)
+	}
 	if op.MiniProgramUserNameSnapshot != nil && data.SourceType != domain.SourceMiniProgram {
 		return nil, apperr.New("INVALID_SOURCE_TYPE", "小程序流水必须保留小程序来源")
 	}
@@ -488,6 +494,17 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	if err := validateSemantics(data.OperationType, data.SourceType, data.ReceiverUnit, data.ReceiverName); err != nil {
 		return nil, err
 	}
+	occurredAt := data.OccurredAtTime.UTC().Truncate(time.Microsecond)
+	var earliestReversal struct {
+		MinOccurredAt *time.Time `db:"min_occurred_at"`
+	}
+	if _, err := s.Find(&earliestReversal,
+		"SELECT MIN(occurred_at) AS min_occurred_at FROM stock_operation WHERE reversal_of_id = ?", op.ID); err != nil {
+		return nil, err
+	}
+	if earliestReversal.MinOccurredAt != nil && occurredAt.After(earliestReversal.MinOccurredAt.UTC()) {
+		return nil, apperr.New("VALIDATION_ERROR", "发生时间不能晚于冲销流水时间").WithStatus(422)
+	}
 	oldIDs := make([]int64, 0, len(op.Lines))
 	for _, l := range op.Lines {
 		oldIDs = append(oldIDs, l.StockMaterialID)
@@ -497,7 +514,7 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 		return nil, err
 	}
 	op.OperationType = data.OperationType
-	op.OccurredAt = data.OccurredAtTime.UTC().Truncate(time.Microsecond)
+	op.OccurredAt = occurredAt
 	op.SourceType = data.SourceType
 	if op.SourceType == domain.SourceMiniProgram {
 		op.SourceType = domain.SourceManual
@@ -531,10 +548,17 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 		if !ok {
 			stored = &model.StockOperationLine{OperationID: op.ID, StockMaterialID: l.StockMaterialID, BeforeQty: zero, AfterQty: zero, RemainingQty: l.Quantity}
 		}
-		stored.Quantity = l.Quantity
-		if l.Quantity.LessThan(stored.RemainingQty.Decimal) {
-			stored.RemainingQty = l.Quantity
+		// 已冲销量 = 旧数量 - 旧剩余可冲；修改数量后剩余可冲必须扣掉已冲销量，
+		// 不能把剩余量直接重置为新数量（否则可重复冲销超过原数量）。
+		reversed := stored.Quantity.Decimal.Sub(stored.RemainingQty.Decimal)
+		if reversed.IsNegative() {
+			reversed = decimal.Zero
 		}
+		if l.Quantity.Decimal.LessThan(reversed) {
+			return nil, apperr.New("QUANTITY_BELOW_REVERSED", "修改后的数量不能小于已冲销数量 "+pyDecStr(jtype.Decimal{Decimal: reversed})).WithStatus(409)
+		}
+		stored.Quantity = l.Quantity
+		stored.RemainingQty = jtype.Decimal{Decimal: l.Quantity.Decimal.Sub(reversed)}
 		stored.MaterialNameSnapshot = m.Name
 		stored.ModelSpecSnapshot = m.ModelSpec
 		stored.UnitNameSnapshot = m.UnitName
@@ -551,6 +575,10 @@ func UpdateOperation(s *db.Session, op *Operation, data schema.OperationUpdate) 
 	}
 	for _, l := range op.Lines {
 		if !kept[l.ID] {
+			// 已发生冲销的行不能直接删除：删除后原流水的冲销行会失去对应剩余量依据。
+			if l.Quantity.Decimal.Sub(l.RemainingQty.Decimal).IsPositive() {
+				return nil, apperr.New("QUANTITY_BELOW_REVERSED", "已冲销的物资行不能删除").WithStatus(409)
+			}
 			if _, err := s.Exec("DELETE FROM stock_operation_line WHERE id = ?", l.ID); err != nil {
 				return nil, err
 			}
