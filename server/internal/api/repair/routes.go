@@ -51,7 +51,7 @@ func listRepairs(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	f := svc.RepairFilter{
-		Status:         p.QueryStr("status", schema.RepairStatusQuery),
+		Status:         p.QueryStrNonEmpty("status", schema.RepairStatusQuery),
 		OrganizationID: p.QueryIntPtr("organization_id", "ge=1"),
 		Keyword:        p.QueryStr("keyword", "max=255"),
 		DateFrom:       p.QueryDate("date_from"),

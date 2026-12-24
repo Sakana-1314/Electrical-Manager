@@ -700,3 +700,33 @@ async def test_invalid_image_id_is_rejected(client: AsyncClient) -> None:
     )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "INVALID_IMAGE_ID"
+
+
+async def test_update_tag_can_move_up_to_ancestor(client: AsyncClient) -> None:
+    """合法上移（把孙标签挂到祖父下）不能被当成环拒绝；真正的成环仍拒绝。"""
+    headers = await auth_headers(client, "ledger")
+    root = await create_tag(client, headers, name="上移根")
+    child = await create_tag(client, headers, name="上移子", parent_id=root["id"])
+    leaf = await create_tag(client, headers, name="上移孙", parent_id=child["id"])
+
+    moved = await client.patch(
+        f"/api/v1/ledger/tags/{leaf['id']}",
+        headers=headers,
+        json={"parent_id": root["id"], "version": leaf["version"]},
+    )
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["parent_id"] == root["id"]
+    assert moved.json()["level"] == 2
+
+    rows = await _tag_rows(client, headers)
+    assert rows[child["id"]]["child_count"] == 0
+    assert rows[root["id"]]["child_count"] == 2
+
+    # 把根挂到它的子孙下（成环）必须拒绝
+    cycle = await client.patch(
+        f"/api/v1/ledger/tags/{root['id']}",
+        headers=headers,
+        json={"parent_id": moved.json()["id"], "version": root["version"]},
+    )
+    assert cycle.status_code == 400, cycle.text
+    assert cycle.json()["code"] == "LEDGER_TAG_MAX_LEVEL"

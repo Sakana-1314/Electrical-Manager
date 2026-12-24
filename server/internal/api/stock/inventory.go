@@ -34,12 +34,23 @@ func invalidTimeFilter() error {
 	return apperr.New("VALIDATION_ERROR", "日期筛选参数无效").WithStatus(422)
 }
 
-// queryTime 对应 _query_time：毫秒时间戳或 ISO 字符串（Z 视为 +00:00），统一为 naive UTC。
+// queryTime 对应 _query_time：毫秒时间戳或 ISO 字符串（Z 视为 +00:00，支持 YYYYMMDD 日期），统一为 naive UTC。
 func queryTime(value *string) (*time.Time, error) {
 	if value == nil || *value == "" {
 		return nil, nil
 	}
 	v := *value
+	// 8 位纯数字按 YYYYMMDD 日期解析，不能落入毫秒时间戳分支（否则 20260717 会变成 1970 年）。
+	if len(v) == 8 && isDigits(v) {
+		t, aware, ok := parsePyISO(v)
+		if !ok {
+			return nil, invalidTimeFilter()
+		}
+		if aware {
+			t = t.UTC()
+		}
+		return &t, nil
+	}
 	if isDigits(v) {
 		n, err := strconv.ParseInt(v, 10, 64)
 		if err != nil {

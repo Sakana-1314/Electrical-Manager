@@ -611,3 +611,12 @@ def _png_bytes() -> bytes:
     return base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8AAAwAB/AF+7gAAAABJRU5ErkJggg=="
     )
+
+
+async def test_hazard_list_accepts_empty_status_and_level(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "hazard")
+    response = await client.get(
+        "/api/v1/hazards", headers=headers, params={"status": "", "level": ""}
+    )
+    assert response.status_code == 200, response.text
+    assert isinstance(response.json()["items"], list)

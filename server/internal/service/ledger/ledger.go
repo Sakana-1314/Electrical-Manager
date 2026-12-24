@@ -356,7 +356,7 @@ func containsID(items []int64, id int64) bool {
 func maxLevelErr(msg string) error { return apperr.New("LEDGER_TAG_MAX_LEVEL", msg) }
 
 func validatedNewParent(byID tagMap, children map[int64][]int64, tag *model.LedgerTag, parentID int64) (*model.LedgerTag, error) {
-	if parentID == tag.ID || containsID(subtreeIDs(children, parentID), tag.ID) {
+	if parentID == tag.ID || containsID(subtreeIDs(children, tag.ID), parentID) {
 		return nil, maxLevelErr(fmt.Sprintf("标签最多 %d 层，不能把「%s」移到它自己或其子孙标签下", MaxTagLevel, tag.Name))
 	}
 	parent := byID[parentID]
