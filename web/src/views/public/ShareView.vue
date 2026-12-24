@@ -23,10 +23,6 @@ const token = computed(() => String(route.params.token ?? ''))
 const isRecord = computed(() => data.value?.share_type === 'purchase_record')
 const title = computed(() => (isRecord.value ? '申购记录' : '申购计划'))
 const createdLabel = computed(() => (data.value ? formatShanghaiTime(data.value.created_at) : '—'))
-const expiryLabel = computed(() => {
-  if (!data.value) return '—'
-  return data.value.expires_at ? formatShanghaiTime(data.value.expires_at) : '永久有效'
-})
 
 /** 匿名分享行：列配置时为仅含所选列（+行身份键）的字典。 */
 type ShareRow = Record<string, unknown>
@@ -272,42 +268,24 @@ onMounted(async () => {
   <div class="share-page">
     <div class="share-shell">
       <header class="share-header">
-        <div class="share-brand">
-          <span class="brand-dot" aria-hidden="true" />
-          <span>电气无忧</span>
+        <div class="share-header-main">
+          <div class="share-title-row">
+            <h1 class="share-title">{{ title }}</h1>
+            <span class="share-title-suffix">分享</span>
+          </div>
+          <p v-if="data" class="share-meta">
+            共 {{ data.item_count }} 条 · 分享时间 {{ createdLabel }}
+          </p>
         </div>
-        <div class="share-title-row">
-          <h1 class="share-title">{{ title }} · 分享查看</h1>
-          <n-tag :bordered="false" round type="primary" class="share-type-tag">
-            {{ isRecord ? '申购记录' : '申购计划' }}
-          </n-tag>
-        </div>
-        <div class="share-meta">
-          <n-tag :bordered="false" size="small" round> 共 {{ data?.item_count ?? 0 }} 条 </n-tag>
-          <n-tag :bordered="false" size="small" round type="info">
-            分享时间 {{ createdLabel }}
-          </n-tag>
-          <n-tag
-            :bordered="false"
-            size="small"
-            round
-            :type="data?.expires_at ? 'warning' : 'success'"
-          >
-            {{ data?.expires_at ? `失效时间 ${expiryLabel}` : '永久有效' }}
-          </n-tag>
-          <n-tag v-if="data?.columns?.length" :bordered="false" size="small" round type="info">
-            已展示 {{ data.columns.length }} 列
-          </n-tag>
-          <n-button
-            size="small"
-            type="primary"
-            secondary
-            :disabled="!data"
-            @click="showImageExport = true"
-          >
-            导出图片
-          </n-button>
-        </div>
+        <n-button
+          size="small"
+          type="primary"
+          secondary
+          :disabled="!data"
+          @click="showImageExport = true"
+        >
+          导出图片
+        </n-button>
       </header>
 
       <section class="share-table-card">
@@ -332,10 +310,6 @@ onMounted(async () => {
           class="share-table"
         />
       </section>
-
-      <footer class="share-footer">
-        <span>电气无忧 · 数据仅供参考，请以系统内为准</span>
-      </footer>
     </div>
     <ShareImageExportDialog v-model:show="showImageExport" :token="token" :view="data" />
   </div>
@@ -358,32 +332,23 @@ onMounted(async () => {
 }
 
 .share-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   padding: 18px 28px 14px;
   border-bottom: 1px solid var(--color-border-subtle);
   background: var(--color-surface);
 }
 
-.share-brand {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--color-text-muted);
-  font-size: 13px;
-  margin-bottom: 10px;
-}
-
-.brand-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--gradient-brand-dot);
+.share-header-main {
+  min-width: 0;
 }
 
 .share-title-row {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
 }
 
 .share-title {
@@ -393,15 +358,16 @@ onMounted(async () => {
   font-weight: 700;
 }
 
-.share-type-tag {
-  font-weight: 600;
+.share-title-suffix {
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .share-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
+  margin: 8px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 
 .share-table-card {
@@ -439,13 +405,6 @@ onMounted(async () => {
 .share-error-hint {
   color: var(--color-text-muted);
   font-size: 13px;
-}
-
-.share-footer {
-  text-align: center;
-  color: var(--color-text-muted);
-  font-size: 12px;
-  padding: 10px 0 14px;
 }
 
 @media (max-width: 640px) {

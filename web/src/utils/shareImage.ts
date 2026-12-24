@@ -107,9 +107,9 @@ export interface RenderShareImageOptions {
   columns: ShareImageColumn[]
   rows: ShareImageRow[]
   title: string
+  titleSuffix?: string
   metaLines: string[]
   qrImage: CanvasImageSource
-  footerText?: string
 }
 
 interface PreparedRow {
@@ -124,14 +124,15 @@ const CELL_PAD_Y = 8
 const CELL_LINE_HEIGHT = 20
 const MIN_ROW_HEIGHT = 36
 const TABLE_HEADER_HEIGHT = 44
-const QR_SIZE = 112
-const FOOTER_GAP = 16
+const QR_SIZE = 96
+const HEADER_GAP = 18
 const SAFE_PIXEL_COUNT = 15_000_000
 const MAX_LOGICAL_HEIGHT = 3000
 const TITLE_FONT = '700 26px "PingFang SC", "Microsoft YaHei", sans-serif'
 const META_FONT = '14px "PingFang SC", "Microsoft YaHei", sans-serif'
 const CELL_FONT = '14px "PingFang SC", "Microsoft YaHei", sans-serif'
 const HEADER_FONT = '600 14px "PingFang SC", "Microsoft YaHei", sans-serif'
+const TITLE_SUFFIX_FONT = '400 13px "PingFang SC", "Microsoft YaHei", sans-serif'
 
 function wrapText(
   ctx: CanvasRenderingContext2D,
@@ -216,7 +217,7 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 /** 渲染分享图片，返回按页拆分的 PNG Blob 列表（通常只有一张）。 */
 export async function renderShareImages(options: RenderShareImageOptions): Promise<Blob[]> {
-  const { shareType, columns, rows, title, metaLines, qrImage, footerText } = options
+  const { shareType, columns, rows, title, titleSuffix, metaLines, qrImage } = options
   if (columns.length === 0) {
     throw new Error('请至少选择一列非图片列')
   }
@@ -235,19 +236,29 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
 
   const preparedRows = measureAndWrap(measureCtx, columns, widths, rows, shareType)
   const contentWidth = logicalWidth - PADDING * 2
-  const titleLines = wrapText(measureCtx, title, contentWidth, TITLE_FONT)
-  const metaWrapped = metaLines.flatMap((line) =>
-    wrapText(measureCtx, line, contentWidth, META_FONT),
+  const headerLeftWidth = Math.max(240, contentWidth - QR_SIZE - 24)
+  const suffix = String(titleSuffix ?? '').trim()
+  measureCtx.font = TITLE_SUFFIX_FONT
+  const suffixWidth = suffix ? measureCtx.measureText(suffix).width : 0
+  const titleLines = wrapText(
+    measureCtx,
+    title,
+    Math.max(80, headerLeftWidth - suffixWidth - (suffix ? 8 : 0)),
+    TITLE_FONT,
   )
-  const titleBlockHeight =
-    titleLines.length * 36 + (metaWrapped.length > 0 ? 10 + metaWrapped.length * 20 : 0) + 16
-  const footerHeight = FOOTER_GAP + QR_SIZE + 28
+  const metaWrapped = metaLines.flatMap((line) =>
+    wrapText(measureCtx, line, headerLeftWidth, META_FONT),
+  )
+  const headerTextHeight =
+    titleLines.length * 36 + (metaWrapped.length > 0 ? 10 + metaWrapped.length * 20 : 0)
+  const headerHeight = Math.max(headerTextHeight, QR_SIZE)
+  const headerBlockHeight = PADDING + headerHeight + HEADER_GAP
 
   const maxLogicalHeight = Math.min(
     MAX_LOGICAL_HEIGHT,
     Math.max(1200, Math.floor(SAFE_PIXEL_COUNT / (SCALE * SCALE * logicalWidth))),
   )
-  const fixedHeight = titleBlockHeight + TABLE_HEADER_HEIGHT + footerHeight + PADDING * 2
+  const fixedHeight = headerBlockHeight + TABLE_HEADER_HEIGHT + PADDING + 28
   const rowBudget = Math.max(80, maxLogicalHeight - fixedHeight)
 
   const pages: PreparedRow[][] = []
@@ -273,12 +284,13 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
     const pageRows = pages[pageIndex]
     const tableBodyHeight = pageRows.reduce((sum, row) => sum + row.height, 0)
     const emptyHeight = pageRows.length === 0 ? MIN_ROW_HEIGHT : 0
+    const pageIndexHeight = pages.length > 1 ? 28 : 0
     const logicalHeight = Math.ceil(
-      titleBlockHeight +
+      headerBlockHeight +
         TABLE_HEADER_HEIGHT +
         tableBodyHeight +
         emptyHeight +
-        footerHeight +
+        pageIndexHeight +
         PADDING,
     )
     const canvas = document.createElement('canvas')
@@ -294,9 +306,21 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
     ctx.fillStyle = '#111827'
     ctx.font = TITLE_FONT
     ctx.textBaseline = 'alphabetic'
+    let lastTitleLine = ''
+    let lastTitleBaseline = cursorY + 26
     for (const line of titleLines) {
-      ctx.fillText(line, PADDING, cursorY + 26)
+      lastTitleLine = line
+      lastTitleBaseline = cursorY + 26
+      ctx.fillText(line, PADDING, lastTitleBaseline)
       cursorY += 36
+    }
+    if (suffix) {
+      ctx.font = TITLE_FONT
+      const lastTitleWidth = ctx.measureText(lastTitleLine).width
+      ctx.font = TITLE_SUFFIX_FONT
+      ctx.fillStyle = '#6b7280'
+      ctx.fillText(suffix, PADDING + lastTitleWidth + 5, lastTitleBaseline)
+      ctx.font = TITLE_FONT
     }
     if (metaWrapped.length > 0) {
       cursorY += 10
@@ -307,10 +331,10 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
         cursorY += 20
       }
     }
-    cursorY += 16
+    ctx.drawImage(qrImage, logicalWidth - PADDING - QR_SIZE, PADDING, QR_SIZE, QR_SIZE)
 
     const tableStartX = PADDING
-    const tableStartY = cursorY
+    const tableStartY = headerBlockHeight
     ctx.fillStyle = '#f3f4f6'
     ctx.fillRect(tableStartX, tableStartY, contentWidth, TABLE_HEADER_HEIGHT)
     ctx.strokeStyle = '#d1d5db'
@@ -365,24 +389,13 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
       })
     }
 
-    const footerTop = rowY + FOOTER_GAP
-    ctx.font = META_FONT
-    ctx.fillStyle = '#6b7280'
-    const footer = [
-      footerText ?? '电气无忧 · 数据仅供参考，请以系统内为准',
-      pages.length > 1 ? `第 ${pageIndex + 1} / ${pages.length} 页` : '',
-    ].filter(Boolean)
-    footer.forEach((line, index) => {
-      ctx.fillText(line, PADDING, footerTop + 24 + index * 22)
-    })
-    const qrX = logicalWidth - PADDING - QR_SIZE
-    const qrY = footerTop
-    ctx.drawImage(qrImage, qrX, qrY, QR_SIZE, QR_SIZE)
-    ctx.font = META_FONT
-    const qrLabel = '小程序查看'
-    const qrLabelWidth = ctx.measureText(qrLabel).width
-    ctx.fillStyle = '#6b7280'
-    ctx.fillText(qrLabel, qrX + (QR_SIZE - qrLabelWidth) / 2, qrY + QR_SIZE + 20)
+    if (pages.length > 1) {
+      const label = `${pageIndex + 1} / ${pages.length}`
+      ctx.font = META_FONT
+      ctx.fillStyle = '#6b7280'
+      const labelWidth = ctx.measureText(label).width
+      ctx.fillText(label, logicalWidth - PADDING - labelWidth, rowY + 24)
+    }
 
     blobs.push(await canvasToBlob(canvas))
   }

@@ -373,7 +373,7 @@ web/src/
 | `tableRowNavigation.ts` | `createTableRowClickGuard()`：区分行点击与行内按钮/选择交互，避免误跳转 |
 | `organization.ts` | 组织架构纯逻辑：`ORGANIZATION_MAX_LEVEL`（3 层）、`buildOrganizationTree`（扁平组织 → 横向树，按 sort_order / id 排序）、`buildOrganizationOptions`（组织树选择项，默认组织带「默认」后缀）、`organizationNameOf` |
 | `tableText.ts` | `renderTwoLineText(primary, secondary)`：表格单元格两行文本渲染；`renderMaterialCode(value)`：物料编码列等宽展示 |
-| `shareImage.ts` | 分享图片纯前端 Canvas 渲染：`resolveShareImageColumns`（按配置列过滤并始终排除 `images`）、`shareImageCellText`（日期 / 数量单位格式化）、`renderShareImages`（标题、元信息、表格换行、按页拆分、右下角绘制小程序码，返回 PNG Blob 列表） |
+| `shareImage.ts` | 分享图片纯前端 Canvas 渲染：`resolveShareImageColumns`（按配置列过滤并始终排除 `images`）、`shareImageCellText`（日期 / 数量单位格式化）、`renderShareImages`（标题、元信息、表格换行、按页拆分、右上角绘制小程序码，返回 PNG Blob 列表） |
 | `time.ts` | 时间格式化（东八区）：`formatShanghaiTime`、`toIsoWithTimezone`、`toShanghaiDate`、`formatDate`、`dateToTimestamp`（空值返回 null，避免日期选择器默认成今天） |
 | `hazard.ts` | 隐患纯逻辑：`hazardStatuses` / `hazardLevels` / `hazardStatusTypes` / `hazardLevelTypes`（状态与等级选项、标签色）、`initialHazardFilters()` / `hazardQuery(filters)`（筛选默认值与 URL query 互转）、`isHazardOverdue(dueDate, status, today)`（逾期判定）、`buildHazardTypeTree(types)`（扁平「大类 + 小类」→ 两级横向树） |
 | `work.ts` | 工作管理纯逻辑：`initialWorkTaskFilters`（默认不限）/ `splitWorkTags` / `joinWorkTags`（标签英文逗号串与数组互转，去空白、去重）、`workTaskQuery` / `workTaskFiltersFromQuery`（筛选与 URL 互转）、`workTaskStatusOptions`（未完成 / 已完成）、`workProgressText`（完成度百分比展示，夹在 0~100） |
