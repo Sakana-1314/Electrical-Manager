@@ -255,13 +255,14 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
   border-top: 1px solid var(--color-border-subtle);
 }
 /* 顶部导航条：很矮的一条，本体就是标签栏（AppTabs 撑满整条高度，标签上下不留白）；
-   桌面端与内容区左右内边距对齐，内容区在导航条下方独立滚动。 */
+   右侧与内容区对齐（28px），左侧收到 8px 让首个「⋯」入口贴近侧栏、不在左边留大片空白，
+   内容区在导航条下方独立滚动。 */
 .app-topbar {
   display: flex;
   height: 40px;
   align-items: stretch;
   gap: 8px;
-  padding: 0 28px;
+  padding: 0 28px 0 8px;
   background: var(--color-surface-translucent);
   backdrop-filter: blur(12px);
 }
