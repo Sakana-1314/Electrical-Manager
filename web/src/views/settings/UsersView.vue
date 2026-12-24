@@ -8,7 +8,7 @@ import { organizationApi } from '@/api/organizations'
 import { systemSettingsApi } from '@/api/systemSettings'
 import { preventTableColumnCompression } from '@/constants/table'
 import { activeBackendUrl } from '@/api/backend'
-import { resolveMcpUrl } from '@/config/env'
+import { resolveMcpJson, resolveMcpUrl } from '@/config/env'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { formatShanghaiTime } from '@/utils/time'
 import { buildOrganizationOptions } from '@/utils/organization'
@@ -116,6 +116,9 @@ const boundCount = computed(
 // MCP 地址只带接口令牌，不带 project 参数（申购工具固定使用系统默认项目）
 const mcpUrl = computed(() =>
   editing.value?.api_token ? resolveMcpUrl(activeBackendUrl(), editing.value.api_token) : '',
+)
+const mcpJson = computed(() =>
+  editing.value?.api_token ? resolveMcpJson(activeBackendUrl(), editing.value.api_token) : '',
 )
 const form = reactive({
   username: '',
@@ -309,6 +312,15 @@ async function copyMcpUrl() {
     message.success('MCP 地址已复制')
   } catch {
     message.error('复制失败，请手动选择地址')
+  }
+}
+async function copyMcpJson() {
+  if (!mcpJson.value) return
+  try {
+    await navigator.clipboard.writeText(mcpJson.value)
+    message.success('MCP JSON 配置已复制')
+  } catch {
+    message.error('复制失败，请手动选择 JSON 配置')
   }
 }
 function regenerateApiToken() {
@@ -540,7 +552,14 @@ function remove(row: ManagedUser) {
                     secondary
                     :disabled="!mcpUrl"
                     @click="copyMcpUrl"
-                    >复制</n-button
+                    >复制地址</n-button
+                  ><n-button
+                    size="small"
+                    type="primary"
+                    secondary
+                    :disabled="!mcpJson"
+                    @click="copyMcpJson"
+                    >复制 JSON</n-button
                   ></n-input-group
                 ></n-form-item
               ></template

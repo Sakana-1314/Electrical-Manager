@@ -3,7 +3,8 @@ package mcp
 // 校验 dev-architecture.md 的「MCP 服务」小节与代码一致：
 //  1. 注册表里的每个工具都在文档里出现；
 //  2. 文档明确说明工具直连 service（不再转发网页接口）；
-//  3. MCP 链接只携带 token，不带 project 参数（文档与 web/src/config/env.ts 的 resolveMcpUrl）。
+//  3. MCP 链接只携带 token，不带 project 参数（文档与 web/src/config/env.ts 的 resolveMcpUrl）；
+//  4. MCP JSON 配置把令牌放在 X-API-Token 请求头（文档与 env.ts 的 resolveMcpJson）。
 
 import (
 	"os"
@@ -112,5 +113,34 @@ func TestDocumentedMCPLinkHasNoProjectParameter(t *testing.T) {
 	}
 	if strings.Contains(funcBody, "project_id") || strings.Contains(funcBody, "projectId") {
 		t.Fatal("env.ts 的 resolveMcpUrl 不应再带 project 参数")
+	}
+}
+
+func TestDocumentedMCPJsonConfigUsesHeaderToken(t *testing.T) {
+	text := architectureDoc(t)
+	var row string
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "| `resolveMcpJson(") {
+			row = line
+		}
+	}
+	if row == "" {
+		t.Fatal("dev-architecture.md 缺少 resolveMcpJson 行")
+	}
+	if !strings.Contains(row, "X-API-Token") {
+		t.Fatal("resolveMcpJson 行没有说明请求头令牌")
+	}
+	_, body, ok := strings.Cut(readRepoFile(t, "web/src/config/env.ts"), "export function resolveMcpJson")
+	if !ok {
+		t.Fatal("web/src/config/env.ts 缺少 resolveMcpJson")
+	}
+	funcBody, _, _ := strings.Cut(body, "\n}\n")
+	for _, keyword := range []string{"mcpServers", "X-API-Token", "token"} {
+		if !strings.Contains(funcBody, keyword) {
+			t.Fatalf("env.ts 的 resolveMcpJson 缺少 %s", keyword)
+		}
+	}
+	if strings.Contains(funcBody, "project_id") || strings.Contains(funcBody, "projectId") {
+		t.Fatal("env.ts 的 resolveMcpJson 不应带 project 参数")
 	}
 }

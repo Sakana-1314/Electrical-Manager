@@ -6,6 +6,7 @@ import {
   resolveApiBaseUrl,
   resolveApiBaseUrls,
   resolveEffectiveApiBaseUrls,
+  resolveMcpJson,
   resolveMcpUrl,
 } from './env'
 
@@ -107,5 +108,26 @@ describe('构建环境配置', () => {
     expect(resolveMcpUrl('/api/v1', 'token-value', 'https://app.example.com')).not.toContain(
       'project_id',
     )
+  })
+
+  it('生成带请求头令牌的 MCP JSON 配置', () => {
+    expect(JSON.parse(resolveMcpJson('/api/v1', 'token-value', 'https://app.example.com'))).toEqual(
+      {
+        mcpServers: {
+          'electrical-manager': {
+            type: 'http',
+            url: 'https://app.example.com/api/v1/mcp/',
+            headers: { 'X-API-Token': 'token-value' },
+          },
+        },
+      },
+    )
+    const json = resolveMcpJson(
+      'https://api.example.com/api/v1',
+      'token-value',
+      'https://app.example.com',
+    )
+    expect(json).toContain('https://api.example.com/api/v1/mcp/')
+    expect(json).not.toContain('project_id')
   })
 })
