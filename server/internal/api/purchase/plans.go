@@ -68,9 +68,9 @@ func normalStatusFor(c *web.Ctx) *string {
 }
 
 // purchaseOptionsVersion 是申购筛选项（计划 / 记录 / 模板）的缓存版本作用域；
-// 写操作在 service 提交后递增版本，三个接口的所有参数变体一起失效。
+// 写操作（含系统上下文跨项目写入）统一递增全局版本，三个接口的所有参数变体与各项目视图一起失效。
 func purchaseOptionsVersion(c *web.Ctx) string {
-	return common.PurchaseOptionsScope(c.ProjectID)
+	return common.PurchaseOptionsScope(0)
 }
 
 // imagePaths 计划 / 记录附带的、磁盘上真实存在的原图路径（缺失的跳过）。

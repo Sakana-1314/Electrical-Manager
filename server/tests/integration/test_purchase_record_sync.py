@@ -730,3 +730,41 @@ async def test_sync_order_apply_order_not_found(client) -> None:
     )
     assert response.status_code == 400
     assert response.json()["code"] == "NOT_FOUND"
+
+
+async def test_line_only_sync_bumps_record_version_and_blocks_stale_edit(client) -> None:
+    headers = await auth_headers(client, "purchase")
+    plan = await create_purchase_plan(client, headers, "行级同步版本", code="SYNC-VERSION")
+    record = await _move_plan(
+        client, headers, int(plan["id"]), "TR-SYNC-VERSION", purchase_order_no="PO-SYNC-VERSION"
+    )
+    assert record["version"] == 1
+
+    result = await _apply_trace(
+        client, headers, "TR-SYNC-VERSION", {"salesperson": "王经理", "status": "已采购"}
+    )
+    assert result == {"affected_headers": 0, "affected_lines": 1}
+
+    rec = await _record(client, headers, record["line_id"])
+    assert rec["version"] == 2
+    assert rec["salesperson"] == "王经理"
+
+    stale = await client.patch(
+        f"/api/v1/procurement/records/{record['line_id']}",
+        headers=headers,
+        json={
+            "version": int(record["version"]),
+            "plan_date": rec["plan_date"],
+            "material_code": rec["material_code"],
+            "material_name": rec["material_name"],
+            "model_spec": rec["model_spec"],
+            "unit_name": rec["unit_name"],
+            "actual_demand_person": rec["actual_demand_person"],
+            "purchase_responsible": rec["purchase_responsible"],
+            "purchase_qty": rec["purchase_qty"],
+            "usage": rec["usage"],
+            "status": rec["status"],
+        },
+    )
+    assert stale.status_code == 409, stale.text
+    assert stale.json()["code"] == "VERSION_CONFLICT"

@@ -586,6 +586,7 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   plan_date_snapshot DATE NOT NULL,
   material_code_snapshot VARCHAR(64) NULL,
   category_snapshot VARCHAR(64) NULL,
+  urgency_snapshot VARCHAR(32) NOT NULL DEFAULT '正常',
   demand_department_snapshot VARCHAR(128) NOT NULL,
   material_name_snapshot VARCHAR(128) NOT NULL,
   model_spec_snapshot VARCHAR(255) NOT NULL,
@@ -1589,6 +1590,7 @@ COMMENT ON COLUMN purchase_request_line."source_plan_id" IS '来源申购计划 
 COMMENT ON COLUMN purchase_request_line."plan_date_snapshot" IS '计划日期快照';
 COMMENT ON COLUMN purchase_request_line."material_code_snapshot" IS '物资编码快照；NULL 即未编码';
 COMMENT ON COLUMN purchase_request_line."category_snapshot" IS '分类快照';
+COMMENT ON COLUMN purchase_request_line."urgency_snapshot" IS '紧急程度快照（退回计划时还原）';
 COMMENT ON COLUMN purchase_request_line."demand_department_snapshot" IS '需求部门快照';
 COMMENT ON COLUMN purchase_request_line."material_name_snapshot" IS '名称快照';
 COMMENT ON COLUMN purchase_request_line."model_spec_snapshot" IS '型号规格快照';

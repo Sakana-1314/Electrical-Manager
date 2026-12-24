@@ -4,6 +4,7 @@ import {
   formatUnitPrice,
   getLastPurchaseResponsible,
   mergeExportColumns,
+  purchaseOrderNoPayload,
   rememberPurchaseResponsible,
 } from './purchase'
 
@@ -12,6 +13,12 @@ describe('默认申购单号', () => {
 
   it('按上海时区生成日期编号', () => {
     expect(defaultPurchaseOrderNo(new Date('2026-07-16T16:30:05Z'))).toBe('申购 2026/7/17')
+  })
+
+  it('未改动的默认单号按 null 提交，自定义单号原样提交', () => {
+    expect(purchaseOrderNoPayload(defaultPurchaseOrderNo())).toBeNull()
+    expect(purchaseOrderNoPayload('  ')).toBeNull()
+    expect(purchaseOrderNoPayload('  SG-2026  ')).toBe('SG-2026')
   })
 
   it('记住最后一次新增使用的实际需求人', () => {

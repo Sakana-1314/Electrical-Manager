@@ -13,9 +13,7 @@ func PurchaseOptionsScope(projectID int64) string {
 }
 
 // BumpPurchaseOptions 在业务事务提交后递增申购筛选项缓存版本。
+// 所有项目视图共用全局版本号：系统上下文（项目 0）的写入也能同时失效各项目的筛选项缓存。
 func BumpPurchaseOptions(s *db.Session) {
 	cache.BumpAfterCommit(s, PurchaseOptionsScope(0))
-	if pid := s.ProjectIDOrZero(); pid > 0 {
-		cache.BumpAfterCommit(s, PurchaseOptionsScope(pid))
-	}
 }
