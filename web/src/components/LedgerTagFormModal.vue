@@ -142,20 +142,17 @@ async function handleSubmit(): Promise<void> {
       image_ids: images.value.map((file) => file.id),
     }
     if (isEdit.value && props.tag) {
-      await ledgerApi.updateTag(
-        props.tag.id,
-        {
-          parent_id: payload.parent_id,
-          name: payload.name,
-          remark: payload.remark,
-          image_ids: payload.image_ids,
-          version: props.tag.version,
-        },
-        submitConfig(submitKey.current()),
-      )
+      const body = {
+        parent_id: payload.parent_id,
+        name: payload.name,
+        remark: payload.remark,
+        image_ids: payload.image_ids,
+        version: props.tag.version,
+      }
+      await ledgerApi.updateTag(props.tag.id, body, submitConfig(submitKey.current(body)))
       message.success('保存成功')
     } else {
-      await ledgerApi.createTag(payload, submitConfig(submitKey.current()))
+      await ledgerApi.createTag(payload, submitConfig(submitKey.current(payload)))
       message.success('新增成功')
     }
     submitKey.reset()

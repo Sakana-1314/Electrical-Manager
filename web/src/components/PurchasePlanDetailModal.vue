@@ -343,7 +343,7 @@ async function save() {
       subitem_no: form.subitem_no?.trim() || undefined,
     }
     const created = !editing.value
-    const config = submitConfig(submitKey.current())
+    const config = submitConfig(submitKey.current(payload))
     if (editing.value) {
       await procurementApi.updateMaterial(
         editing.value.id,

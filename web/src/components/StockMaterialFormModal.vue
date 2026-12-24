@@ -223,8 +223,14 @@ async function save() {
     }
     const targetId = props.materialId ?? null
     // 同一次「打开 → 保存成功」复用同一个幂等键：安全库存保存失败后用户再点保存，
-    // 服务端会重放已创建的物资，而不是再建一条。
-    const config = submitConfig(submitKey.current())
+    // 服务端会重放已创建的物资，而不是再建一条；内容一改自动换新键。
+    const config = submitConfig(
+      submitKey.current({
+        ...payload,
+        minimum_qty: policy.minimum_qty,
+        enabled: policy.enabled,
+      }),
+    )
     let saved: StockMaterial
     if (targetId === null) {
       saved = createdMaterial.value

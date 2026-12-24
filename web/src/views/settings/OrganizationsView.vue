@@ -195,14 +195,11 @@ async function save(): Promise<void> {
       remark: form.remark.trim() || null,
     }
     if (editing.value) {
-      await organizationApi.update(
-        editing.value.id,
-        { ...payload, version: form.version },
-        submitConfig(submitKey.current()),
-      )
+      const body = { ...payload, version: form.version }
+      await organizationApi.update(editing.value.id, body, submitConfig(submitKey.current(body)))
       message.success('保存成功')
     } else {
-      await organizationApi.create(payload, submitConfig(submitKey.current()))
+      await organizationApi.create(payload, submitConfig(submitKey.current(payload)))
       message.success('组织已创建')
     }
     submitKey.reset()

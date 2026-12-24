@@ -182,17 +182,19 @@ async function handleSubmit(): Promise<void> {
   }
   saving.value = true
   try {
+    const body = payload()
     if (isEdit.value && props.itemId !== null) {
       // 编辑：带上版本号做乐观锁，冲突时后端返回 VERSION_CONFLICT。
       const current = await ledgerApi.item(props.itemId)
+      const updateBody = { ...body, version: current.version }
       await ledgerApi.updateItem(
         props.itemId,
-        { ...payload(), version: current.version },
-        submitConfig(submitKey.current()),
+        updateBody,
+        submitConfig(submitKey.current(updateBody)),
       )
       message.success('保存成功')
     } else {
-      await ledgerApi.createItem(payload(), submitConfig(submitKey.current()))
+      await ledgerApi.createItem(body, submitConfig(submitKey.current(body)))
       message.success('新增成功')
     }
     submitKey.reset()

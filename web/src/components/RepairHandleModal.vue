@@ -175,16 +175,13 @@ async function accept(): Promise<void> {
   if (!repair.value) return
   acting.value = true
   try {
-    await repairApi.accept(
-      repair.value.id,
-      {
-        maintenance_department: acceptForm.maintenanceDepartment.trim() || null,
-        maintenance_workshop: acceptForm.maintenanceWorkshop.trim() || null,
-        maintenance_leader_phone: acceptForm.maintenanceLeaderPhone.trim() || null,
-        version: repair.value.version,
-      },
-      submitConfig(submitKey.current()),
-    )
+    const payload = {
+      maintenance_department: acceptForm.maintenanceDepartment.trim() || null,
+      maintenance_workshop: acceptForm.maintenanceWorkshop.trim() || null,
+      maintenance_leader_phone: acceptForm.maintenanceLeaderPhone.trim() || null,
+      version: repair.value.version,
+    }
+    await repairApi.accept(repair.value.id, payload, submitConfig(submitKey.current(payload)))
     await finish('已接单，任务单进入维修中')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '接单失败')
@@ -201,34 +198,29 @@ async function complete(): Promise<void> {
   }
   acting.value = true
   try {
-    await repairApi.complete(
-      repair.value.id,
-      {
-        maintenance_department: completeForm.maintenanceDepartment.trim() || null,
-        maintenance_workshop: completeForm.maintenanceWorkshop.trim() || null,
-        maintenance_leader_phone: completeForm.maintenanceLeaderPhone.trim() || null,
-        maintenance_participants: completeForm.maintenanceParticipants.trim() || null,
-        workshop_support: completeForm.workshopSupport.trim() || null,
-        fault_phenomenon: completeForm.faultPhenomenon.trim() || null,
-        fault_cause: completeForm.faultCause.trim() || null,
-        handling_method: completeForm.handlingMethod.trim(),
-        maintenance_result: completeForm.maintenanceResult.trim() || null,
-        fault_category: completeForm.faultCategory.trim() || null,
-        personnel_evacuated: completeForm.personnelEvacuated,
-        materials_checked: completeForm.materialsChecked,
-        temporary_facilities_removed: completeForm.temporaryFacilitiesRemoved,
-        site_cleaned: completeForm.siteCleaned,
-        trial_run: completeForm.trialRun,
-        delivered: completeForm.delivered,
-        leader_signature: completeForm.leaderSignature.trim() || null,
-        finished_at: completeForm.finishedAt
-          ? toIsoWithTimezone(completeForm.finishedAt)
-          : undefined,
-        completion_image_ids: completionImages.value.map((file) => file.id),
-        version: repair.value.version,
-      },
-      submitConfig(submitKey.current()),
-    )
+    const payload = {
+      maintenance_department: completeForm.maintenanceDepartment.trim() || null,
+      maintenance_workshop: completeForm.maintenanceWorkshop.trim() || null,
+      maintenance_leader_phone: completeForm.maintenanceLeaderPhone.trim() || null,
+      maintenance_participants: completeForm.maintenanceParticipants.trim() || null,
+      workshop_support: completeForm.workshopSupport.trim() || null,
+      fault_phenomenon: completeForm.faultPhenomenon.trim() || null,
+      fault_cause: completeForm.faultCause.trim() || null,
+      handling_method: completeForm.handlingMethod.trim(),
+      maintenance_result: completeForm.maintenanceResult.trim() || null,
+      fault_category: completeForm.faultCategory.trim() || null,
+      personnel_evacuated: completeForm.personnelEvacuated,
+      materials_checked: completeForm.materialsChecked,
+      temporary_facilities_removed: completeForm.temporaryFacilitiesRemoved,
+      site_cleaned: completeForm.siteCleaned,
+      trial_run: completeForm.trialRun,
+      delivered: completeForm.delivered,
+      leader_signature: completeForm.leaderSignature.trim() || null,
+      finished_at: completeForm.finishedAt ? toIsoWithTimezone(completeForm.finishedAt) : undefined,
+      completion_image_ids: completionImages.value.map((file) => file.id),
+      version: repair.value.version,
+    }
+    await repairApi.complete(repair.value.id, payload, submitConfig(submitKey.current(payload)))
     await finish('检修已完成，等待报修人验收')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '完成检修失败')
@@ -245,17 +237,14 @@ async function verify(): Promise<void> {
   }
   acting.value = true
   try {
-    await repairApi.verify(
-      repair.value.id,
-      {
-        acceptance_result: verifyForm.acceptanceResult.trim(),
-        service_quality: verifyForm.serviceQuality.trim() || null,
-        acceptor_signature: verifyForm.acceptorSignature.trim() || null,
-        verified_at: verifyForm.verifiedAt ? toIsoWithTimezone(verifyForm.verifiedAt) : undefined,
-        version: repair.value.version,
-      },
-      submitConfig(submitKey.current()),
-    )
+    const payload = {
+      acceptance_result: verifyForm.acceptanceResult.trim(),
+      service_quality: verifyForm.serviceQuality.trim() || null,
+      acceptor_signature: verifyForm.acceptorSignature.trim() || null,
+      verified_at: verifyForm.verifiedAt ? toIsoWithTimezone(verifyForm.verifiedAt) : undefined,
+      version: repair.value.version,
+    }
+    await repairApi.verify(repair.value.id, payload, submitConfig(submitKey.current(payload)))
     await finish('验收完成，任务单已关闭')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '验收失败')
@@ -272,11 +261,8 @@ async function cancel(): Promise<void> {
   }
   acting.value = true
   try {
-    await repairApi.cancel(
-      repair.value.id,
-      { cancel_reason: cancelReason.value.trim(), version: repair.value.version },
-      submitConfig(submitKey.current()),
-    )
+    const payload = { cancel_reason: cancelReason.value.trim(), version: repair.value.version }
+    await repairApi.cancel(repair.value.id, payload, submitConfig(submitKey.current(payload)))
     await finish('报修已撤销')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '撤销失败')

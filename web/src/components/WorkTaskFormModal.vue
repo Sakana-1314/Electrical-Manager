@@ -207,17 +207,19 @@ async function handleSubmit(): Promise<void> {
   }
   saving.value = true
   try {
+    const body = payload()
     if (isEdit.value && props.taskId !== null && props.taskId !== undefined) {
       // 编辑：取最新版本号再提交，冲突时后端返回 VERSION_CONFLICT。
       const current = await workApi.task(props.taskId)
+      const updateBody = { ...body, version: current.version }
       await workApi.updateTask(
         props.taskId,
-        { ...payload(), version: current.version },
-        submitConfig(submitKey.current()),
+        updateBody,
+        submitConfig(submitKey.current(updateBody)),
       )
       message.success('保存成功')
     } else {
-      await workApi.createTask(payload(), submitConfig(submitKey.current()))
+      await workApi.createTask(body, submitConfig(submitKey.current(body)))
       message.success('新增成功')
     }
     submitKey.reset()

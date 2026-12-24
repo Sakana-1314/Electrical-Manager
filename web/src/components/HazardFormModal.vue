@@ -283,14 +283,11 @@ async function handleSubmit(): Promise<void> {
     if (props.hazardId !== null && props.hazardId !== undefined) {
       // 编辑：带上版本号做乐观锁，冲突时后端返回 VERSION_CONFLICT。
       const current = await hazardApi.hazard(props.hazardId)
-      await hazardApi.updateHazard(
-        props.hazardId,
-        { ...payload, version: current.version },
-        submitConfig(submitKey.current()),
-      )
+      const body = { ...payload, version: current.version }
+      await hazardApi.updateHazard(props.hazardId, body, submitConfig(submitKey.current(body)))
       message.success('保存成功')
     } else {
-      await hazardApi.createHazard(payload, submitConfig(submitKey.current()))
+      await hazardApi.createHazard(payload, submitConfig(submitKey.current(payload)))
       message.success('登记成功')
     }
     submitKey.reset()

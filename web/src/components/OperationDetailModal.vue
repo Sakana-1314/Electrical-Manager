@@ -57,6 +57,7 @@ const operation = ref<StockOperation | null>(null)
 const loading = ref(false)
 const editing = ref(false)
 const saving = ref(false)
+let loadSeq = 0
 const submitKey = useSubmitKey()
 const canWrite = computed(() => auth.can('warehouse:write'))
 
@@ -123,10 +124,13 @@ function handleCloseClick(): false {
  * 行编辑器需要完整物资对象（选物资、显示型号单位），但流水行只带快照字段，
  * 所以按 `stock_material_id` 逐个补齐——与原来详情页的做法一致。
  */
-async function resetEditor(value: StockOperation) {
+async function resetEditor(value: StockOperation, seq?: number): Promise<boolean> {
   const materials = await Promise.all(
     value.lines.map((line) => inventoryApi.material(line.stock_material_id)),
   )
+  if (seq !== undefined && (seq !== loadSeq || !props.show || props.operationId !== value.id)) {
+    return false
+  }
   Object.assign(edit, {
     operation_type: value.operation_type,
     occurred_at: new Date(value.occurred_at).getTime(),
@@ -143,21 +147,25 @@ async function resetEditor(value: StockOperation) {
   })
   submitKey.reset()
   markFormClean()
+  return true
 }
 
 async function load() {
   const id = props.operationId
   if (id === null || id === undefined) return
+  const seq = ++loadSeq
   loading.value = true
   try {
     const value = await inventoryApi.operation(id)
+    if (seq !== loadSeq || !props.show || props.operationId !== id) return
     operation.value = value
-    await resetEditor(value)
+    await resetEditor(value, seq)
   } catch (error) {
+    if (seq !== loadSeq) return
     message.error(error instanceof Error ? error.message : '流水加载失败')
     showModel.value = false
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
@@ -174,28 +182,36 @@ function validationError(): string | null {
 
 async function save() {
   if (!operation.value) return
+  if (
+    props.operationId !== null &&
+    props.operationId !== undefined &&
+    operation.value.id !== props.operationId
+  ) {
+    return
+  }
   saving.value = true
   try {
+    const payload = {
+      version: operation.value.version,
+      operation_type: edit.operation_type,
+      occurred_at: toIsoWithTimezone(edit.occurred_at),
+      business_reason: edit.business_reason.trim(),
+      receiver_unit:
+        edit.operation_type === 'OUTBOUND' ? edit.receiver_unit.trim() || undefined : undefined,
+      receiver_name:
+        edit.operation_type === 'OUTBOUND' ? edit.receiver_name.trim() || undefined : undefined,
+      subitem_no:
+        edit.operation_type === 'OUTBOUND' ? edit.subitem_no.trim() || undefined : undefined,
+      source_type: edit.source_type,
+      lines: edit.lines.map((line) => ({
+        stock_material_id: line.stock_material_id!,
+        quantity: line.quantity,
+      })),
+    }
     operation.value = await inventoryApi.updateOperation(
       operation.value.id,
-      {
-        version: operation.value.version,
-        operation_type: edit.operation_type,
-        occurred_at: toIsoWithTimezone(edit.occurred_at),
-        business_reason: edit.business_reason.trim(),
-        receiver_unit:
-          edit.operation_type === 'OUTBOUND' ? edit.receiver_unit.trim() || undefined : undefined,
-        receiver_name:
-          edit.operation_type === 'OUTBOUND' ? edit.receiver_name.trim() || undefined : undefined,
-        subitem_no:
-          edit.operation_type === 'OUTBOUND' ? edit.subitem_no.trim() || undefined : undefined,
-        source_type: edit.source_type,
-        lines: edit.lines.map((line) => ({
-          stock_material_id: line.stock_material_id!,
-          quantity: line.quantity,
-        })),
-      },
-      submitConfig(submitKey.current()),
+      payload,
+      submitConfig(submitKey.current(payload)),
     )
     submitKey.reset()
     markFormClean()
@@ -294,6 +310,8 @@ watch(
   () => [props.show, props.operationId] as const,
   ([show]) => {
     if (!show) {
+      loadSeq++
+      loading.value = false
       editing.value = false
       operation.value = null
       return

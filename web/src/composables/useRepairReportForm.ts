@@ -139,14 +139,11 @@ export function useRepairReportForm() {
     try {
       const payload = buildPayload()
       if (repair) {
-        await repairApi.update(
-          repair.id,
-          { ...payload, version: repair.version },
-          submitConfig(submitKey.current()),
-        )
+        const body = { ...payload, version: repair.version }
+        await repairApi.update(repair.id, body, submitConfig(submitKey.current(body)))
         message.success('报修信息已保存')
       } else {
-        await repairApi.create(payload, submitConfig(submitKey.current()))
+        await repairApi.create(payload, submitConfig(submitKey.current(payload)))
         message.success('报修已提交，等待接单')
       }
       submitKey.reset()

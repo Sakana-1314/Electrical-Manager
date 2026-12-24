@@ -24,27 +24,38 @@ watch(
   () => [props.show, props.operation],
   () => {
     if (!props.show || !props.operation) return
-    // 幂等 id 在弹窗打开时生成一次，确认重试复用，成功或彻底失败后作废
-    requestId.value = crypto.randomUUID()
     lines.splice(
       0,
       lines.length,
-      ...props.operation.lines.map((line) => ({
-        stock_material_id: line.stock_material_id,
-        quantity: line.remaining_qty,
-        max: line.remaining_qty,
-      })),
+      ...props.operation.lines
+        .filter((line) => compareDecimal(line.remaining_qty, '0') > 0)
+        .map((line) => ({
+          stock_material_id: line.stock_material_id,
+          quantity: line.remaining_qty,
+          max: line.remaining_qty,
+        })),
     )
+    // 幂等 id 在弹窗打开时生成一次，确认重试复用；表单内容变化时由下方 watcher 换新键
+    requestId.value = crypto.randomUUID()
   },
 )
 
-const allValid = computed(() =>
-  lines.every(
-    (line) =>
-      isDecimalString(line.quantity, 1) &&
-      compareDecimal(line.quantity, '0') > 0 &&
-      compareDecimal(line.quantity, line.max) <= 0,
-  ),
+watch(
+  () => lines.map((line) => `${line.stock_material_id}:${line.quantity}`).join('|'),
+  () => {
+    if (props.show) requestId.value = crypto.randomUUID()
+  },
+)
+
+const allValid = computed(
+  () =>
+    lines.length > 0 &&
+    lines.every(
+      (line) =>
+        isDecimalString(line.quantity, 1) &&
+        compareDecimal(line.quantity, '0') > 0 &&
+        compareDecimal(line.quantity, line.max) <= 0,
+    ),
 )
 
 async function confirm() {

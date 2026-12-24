@@ -16,7 +16,7 @@ const router = useRouter()
 const message = useMessage()
 const dialog = useDialog()
 const submitting = ref(false)
-const occurredAt = ref(Date.now())
+const occurredAt = ref<number | null>(Date.now())
 const requestId = ref<string | null>(null)
 const model = reactive({
   business_reason: '',
@@ -50,6 +50,7 @@ watch(
   { deep: true },
 )
 function validate(): string | null {
+  if (occurredAt.value === null || occurredAt.value === undefined) return '请选择发生时间'
   if (props.operationType === 'OUTBOUND' && !model.business_reason.trim()) return '请填写用途'
   if (props.operationType === 'OUTBOUND' && !model.receiver_name.trim()) return '请填写领用人'
   if (
@@ -64,7 +65,7 @@ async function submit() {
   try {
     const payload = {
       client_request_id: requestId.value,
-      occurred_at: toIsoWithTimezone(occurredAt.value),
+      occurred_at: toIsoWithTimezone(occurredAt.value ?? Date.now()),
       source_type: model.source_type,
       business_reason: model.business_reason.trim(),
       receiver_unit: model.receiver_unit.trim() || undefined,
@@ -159,7 +160,7 @@ onMounted(async () => {
             ><n-date-picker
               v-model:value="occurredAt"
               type="datetime"
-              clearable
+              :clearable="false"
               class="full-width" /></n-form-item
           ><n-form-item v-if="operationType === 'INBOUND'" label="来源类型"
             ><n-select

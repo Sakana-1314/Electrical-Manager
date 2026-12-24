@@ -20,7 +20,7 @@ import {
 } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { h, nextTick } from 'vue'
+import { h, nextTick, ref, type Ref } from 'vue'
 import type { StockMaterial, StockOperation } from '@/api/generated'
 import { inventoryApi } from '@/api/inventory'
 import { useAuthStore } from '@/stores/auth'
@@ -91,6 +91,7 @@ const operation: StockOperation = {
 }
 
 let wrapper: VueWrapper | null = null
+let operationIdRef: Ref<number | null> | null = null
 
 async function mountModal(props: {
   show: boolean
@@ -104,6 +105,8 @@ async function mountModal(props: {
     username: 'tester',
     permissions: props.write === false ? [] : ['warehouse:read', 'warehouse:write'],
   } as never
+  const currentOperationId = ref<number | null>(props.operationId ?? null)
+  operationIdRef = currentOperationId
   wrapper = mount(NDialogProvider, {
     attachTo: document.body,
     slots: {
@@ -112,7 +115,7 @@ async function mountModal(props: {
           default: () =>
             h(OperationDetailModal, {
               show: props.show,
-              operationId: props.operationId ?? null,
+              operationId: currentOperationId.value,
               onSaved: props.onSaved,
               onReversed: props.onReversed,
             }),
@@ -274,6 +277,32 @@ describe('OperationDetailModal', () => {
       .map((item) => item.text().trim())
     expect(labels).toContain('反向冲销')
     expect(labels).not.toContain('编辑流水')
+  })
+
+  it('快速切换流水时丢弃先发后到的旧响应', async () => {
+    let resolveOld: ((value: StockOperation) => void) | undefined
+    let resolveNew: ((value: StockOperation) => void) | undefined
+    api.operation.mockImplementation((id: number) =>
+      id === 2
+        ? new Promise<StockOperation>((resolve) => {
+            resolveOld = resolve
+          })
+        : new Promise<StockOperation>((resolve) => {
+            resolveNew = resolve
+          }),
+    )
+    wrapper = await mountModal({ show: true, operationId: 2 })
+    operationIdRef!.value = 3
+    await nextTick()
+    const newer = { ...operation, id: 3, operation_no: 'OUT20260618000003' }
+    resolveNew!(newer)
+    await flushPromises()
+    resolveOld!(operation)
+    await flushPromises()
+
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('OUT20260618000003')
+    expect(text).not.toContain('OUT20260618000002')
   })
 
   it('遮罩点击：只读态直接关闭，编辑态有改动时先二次确认', async () => {
