@@ -133,32 +133,47 @@ func TestInvalidTemplateRaisesReadableBusinessError(t *testing.T) {
 	}
 }
 
-func TestPurchaseApprovalTemplateRendersSixteenColumns(t *testing.T) {
+func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 	withTemplateDir(t, sourceTemplateDir(t))
 	content, filename, err := RenderExcel("purchase-approval.json", []map[string]any{{
 		"serial": 1, "material_code": "DQ-001", "name": "接触器", "model_spec": "CJX2-2510",
 		"planned_qty": 5, "unit_name": "个", "purchase_responsible": "张三", "department": "HXNI 检修维护部",
 		"usage":                 "检修备用",
 		"required_arrival_date": jtype.NewDate(2026, 11, 15), "urgency": "正常", "remark": "备注", "subitem_no": "GX-001",
+		"material_model": "CJX2-2510", "plan_model_display": "一致",
 	}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "采购申请（审批）_" + today() + ".xlsx"; filename != want {
+	if want := "申购评审表_" + today() + ".xlsx"; filename != want {
 		t.Fatalf("filename = %s, want %s", filename, want)
 	}
 	f, sheet := openBook(t, content)
+	if sheet != "申购评审表" {
+		t.Fatalf("sheet = %q, want 申购评审表", sheet)
+	}
 	headers := []string{"序号", "物料编码", "物料名称", "型号", "申请数量", "单位", "实际需求人", "使用部门", "用途",
-		"单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片"}
+		"单价", "总价", "到现场日期", "紧急程度", "备注", "子项号", "图片", "", "物料型号", "计划型号"}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		if got := readCell(t, f, sheet, cell); got != h {
 			t.Errorf("%s = %q, want %q", cell, got, h)
 		}
 	}
-	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "", "K2": ""} {
+	for cell, want := range map[string]string{"A2": "1", "B2": "DQ-001", "C2": "接触器", "H2": "HXNI 检修维护部", "J2": "", "K2": "", "Q1": "", "Q2": "", "R1": "物料型号", "R2": "CJX2-2510", "S1": "计划型号", "S2": "一致"} {
 		if got := readCell(t, f, sheet, cell); got != want {
 			t.Errorf("%s = %q, want %q", cell, got, want)
+		}
+	}
+	// 空分隔列不写样式，两个型号列的数据单元格使用浅绿色底色。
+	if styleID, _ := f.GetCellStyle(sheet, "Q2"); styleID != 0 {
+		t.Errorf("Q2 style = %d, want 0", styleID)
+	}
+	for _, cell := range []string{"R2", "S2"} {
+		styleID, _ := f.GetCellStyle(sheet, cell)
+		style, _ := f.GetStyle(styleID)
+		if len(style.Fill.Color) == 0 || !strings.EqualFold(style.Fill.Color[0], "D9EAD3") {
+			t.Errorf("%s fill = %+v, want D9EAD3", cell, style.Fill)
 		}
 	}
 	// 到现场日期写成日期序列值 + 日期格式（openpyxl 读回为 datetime）。
@@ -168,8 +183,8 @@ func TestPurchaseApprovalTemplateRendersSixteenColumns(t *testing.T) {
 	if got, _ := f.GetCellValue(sheet, "L2"); got != "2026/11/15" {
 		t.Errorf("L2 formatted = %q", got)
 	}
-	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:P2"`) {
-		t.Error("auto filter ref should be A1:P2")
+	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:S2"`) {
+		t.Error("auto filter ref should be A1:S2")
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
@@ -14,6 +15,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/codelib"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/exportjob"
@@ -344,7 +346,7 @@ func exportPurchaseApplication(c *web.Ctx) error {
 	return excelexport.ExcelResponse(c, content, filename)
 }
 
-// exportPurchaseApproval 申购审批表导出（嵌入原图）：请求期做必填校验，202 秒回任务。
+// exportPurchaseApproval 申购评审表导出（嵌入原图）：请求期做必填校验，202 秒回任务。
 func exportPurchaseApproval(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.PurchasePlanExportRequest
@@ -367,7 +369,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 	return c.JSON(202, job)
 }
 
-// approvalExportProcessor 申购审批表导出处理器：查库 + 必填校验 + 数量取数 + 渲染（含图片）后写盘。
+// approvalExportProcessor 申购评审表导出处理器：查库 + 必填校验 + 型号比对 + 渲染（含图片）后写盘。
 func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus *string) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
 		materials, err := material.PurchasesForExport(s, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
@@ -377,14 +379,33 @@ func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus
 		if err := material.ValidatePurchaseApprovalExport(materials); err != nil {
 			return nil, err
 		}
+		codes := make([]string, 0, len(materials))
+		for _, it := range materials {
+			if it.MaterialCode != nil && strings.TrimSpace(*it.MaterialCode) != "" {
+				codes = append(codes, *it.MaterialCode)
+			}
+		}
+		materialModels, err := codelib.ModelSpecsByCodes(s, codes)
+		if err != nil {
+			return nil, err
+		}
 		rows := make([]map[string]any, 0, len(materials))
 		for i, it := range materials {
+			materialModel := ""
+			if it.MaterialCode != nil {
+				materialModel = materialModels[strings.TrimSpace(*it.MaterialCode)]
+			}
+			planModelDisplay := it.ModelSpec
+			if materialModel != "" && materialModel == strings.TrimSpace(it.ModelSpec) {
+				planModelDisplay = "一致"
+			}
 			rows = append(rows, map[string]any{
 				"serial": i + 1, "material_code": it.MaterialCode, "name": it.Name, "model_spec": it.ModelSpec,
 				"planned_qty": it.PlannedQty, "unit_name": it.UnitName, "purchase_responsible": it.PurchaseResponsible,
 				"department": "HXNI 检修维护部", "usage": it.Usage,
 				"required_arrival_date": localDatePlus(80), "urgency": it.Urgency, "remark": it.Remark,
 				"subitem_no": it.SubitemNo, "images": imagePaths(it.Images),
+				"material_model": materialModel, "plan_model_display": planModelDisplay,
 			})
 		}
 		var filename string

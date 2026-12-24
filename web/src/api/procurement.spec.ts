@@ -33,7 +33,7 @@ describe('申购导出接口的项目参数', () => {
     return requests
   }
 
-  it('按勾选 id 导出的采购申请表 / 申购审批表显式按全部项目请求，不注入当前项目', async () => {
+  it('按勾选 id 导出的采购申请表 / 申购评审表显式按全部项目请求，不注入当前项目', async () => {
     const requests = captureRequests()
 
     await procurementApi.exportPurchaseApplication([1, 2])

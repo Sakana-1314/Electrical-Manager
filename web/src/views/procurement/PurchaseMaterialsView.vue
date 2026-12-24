@@ -206,7 +206,7 @@ const { running: resultExporting, run: runResultExport } =
     start: (payload) => procurementApi.exportMaterialResults(payload, filters.project_id),
     poll: procurementApi.excelExportJob,
   })
-// 申购审批表同样嵌图、文件可能很大：一律走异步任务，避免请求超时被网关掐断
+// 申购评审表同样嵌图、文件可能很大：一律走异步任务，避免请求超时被网关掐断
 const { running: approvalExporting, run: runApprovalExport } = useExportJob<number[]>({
   start: procurementApi.exportPurchaseApproval,
   poll: procurementApi.excelExportJob,
@@ -329,7 +329,7 @@ const exportOptions = computed<ExportOption[]>(() => {
       disabled: !selectedPlans.value.length,
     })
     options.push({
-      label: `导出申购审批表（已选 ${selectedPlans.value.length} 条）`,
+      label: `导出申购评审表（已选 ${selectedPlans.value.length} 条）`,
       key: 'purchase-approval',
       disabled: !selectedPlans.value.length,
     })
@@ -970,7 +970,7 @@ async function exportPurchaseApproval() {
     .filter(({ missing }) => selectedPlans.value.some(missing))
     .map(({ label }) => label)
   if (missingLabels.length) {
-    message.warning(`导出申购审批表前请补全：${missingLabels.join('、')}`)
+    message.warning(`导出申购评审表前请补全：${missingLabels.join('、')}`)
     return
   }
   try {
@@ -986,10 +986,10 @@ async function exportPurchaseApproval() {
     const date = toShanghaiDate(Date.now()).replace(/-/g, '')
     downloadFromUrl(
       exportDownloadUrl(job.file_uuid),
-      job.download_filename ?? `采购申请（审批）_${date}.xlsx`,
+      job.download_filename ?? `申购评审表_${date}.xlsx`,
     )
     const rows = job.result?.rows
-    message.success(rows != null ? `申购审批表已导出（共${rows}条）` : '申购审批表已导出')
+    message.success(rows != null ? `申购评审表已导出（共${rows}条）` : '申购评审表已导出')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '导出失败')
   }

@@ -749,7 +749,7 @@ func ValidatePurchaseApprovalExport(materials []*Purchase) error {
 		{"planned_qty", "申请数量", func(p *Purchase) bool { return p.PlannedQty.IsZero() }},
 		{"unit_name", "单位", func(p *Purchase) bool { return blankStr(p.UnitName) }},
 		{"usage", "用途", func(p *Purchase) bool { return blankStr(p.Usage) }},
-	}, "PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED", "导出申购审批表前请补全：")
+	}, "PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED", "导出申购评审表前请补全：")
 }
 
 // monthsBefore anchor 往前退 n 个自然月的同一天；目标月没有该日时取该月最后一天。

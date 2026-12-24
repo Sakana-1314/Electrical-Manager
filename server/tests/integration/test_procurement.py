@@ -11,7 +11,7 @@ import pytest
 from httpx import AsyncClient
 from openpyxl import load_workbook
 from PIL import Image
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from tests.conftest import (
     SECOND_PROJECT_ID,
@@ -2172,7 +2172,7 @@ async def run_purchase_approval_export(
     headers: dict[str, str],
     material_ids: list[int],
 ) -> tuple[dict[str, Any], Any]:
-    """提交申购审批表导出并等到成功，返回（任务, 工作表）。
+    """提交申购评审表导出并等到成功，返回（任务, 工作表）。
 
     导出已异步化（嵌入原图后单文件可能很大，同步返回会被网关 / 浏览器超时掐断）：
     接口只做必填校验并 202 秒回任务号，渲染在后台执行，终态后按 file_uuid 下载。
@@ -2206,10 +2206,11 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         subitem_no="GX-99",
     )
     job, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert job["download_filename"] == f"采购申请（审批）_{date.today():%Y%m%d}.xlsx"
+    assert sheet.title == "申购评审表"
+    assert job["download_filename"] == f"申购评审表_{date.today():%Y%m%d}.xlsx"
     assert job["result"]["rows"] == 1
     assert job["result"]["image_count"] == 0
-    assert [sheet.cell(1, column).value for column in range(1, 17)] == [
+    assert [sheet.cell(1, column).value for column in range(1, 20)] == [
         "序号",
         "物料编码",
         "物料名称",
@@ -2226,6 +2227,9 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         "备注",
         "子项号",
         "图片",
+        None,
+        "物料型号",
+        "计划型号",
     ]
     assert sheet["A2"].value == 1
     assert sheet["B2"].value == "DQ-APP-1"
@@ -2243,6 +2247,48 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert sheet["M2"].value == "正常"
     assert sheet["N2"].value == "新计划"
     assert sheet["O2"].value == "GX-99"
+    assert sheet["Q1"].value in (None, "")
+    assert sheet["Q2"].value in (None, "")
+    # 编码库未收录时物料型号留空，计划型号仍显示计划自身型号。
+    assert sheet["R1"].value == "物料型号"
+    assert sheet["R2"].value in (None, "")
+    assert sheet["S1"].value == "计划型号"
+    assert sheet["S2"].value == "CJX2-2510"
+
+
+@pytest.mark.asyncio
+async def test_purchase_approval_export_compares_material_and_plan_models(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    async with project_session() as session:
+        await session.execute(
+            text(
+                "INSERT INTO material_code_library (material_code, name, model_spec, unit_name) "
+                "VALUES (:code, :name, :model, :unit)"
+            ),
+            [
+                {"code": "DQ-APP-SAME", "name": "同型号", "model": "CODE-M1", "unit": "个"},
+                {"code": "DQ-APP-DIFF", "name": "异型号", "model": "CODE-M2", "unit": "个"},
+            ],
+        )
+        await session.commit()
+    same = await create_purchase_plan(
+        client, headers, "型号一致物资", code="DQ-APP-SAME", model_spec="CODE-M1"
+    )
+    diff = await create_purchase_plan(
+        client, headers, "型号不一致物资", code="DQ-APP-DIFF", model_spec="PLAN-M2"
+    )
+    _, sheet = await run_purchase_approval_export(
+        client, headers, [same["id"], diff["id"]]
+    )
+    assert sheet["R2"].value == "CODE-M1"
+    assert sheet["S2"].value == "一致"
+    assert sheet["R3"].value == "CODE-M2"
+    assert sheet["S3"].value == "PLAN-M2"
+    for cell in ("R2", "S2", "R3", "S3"):
+        assert sheet[cell].fill.fill_type == "solid"
+        assert sheet[cell].fill.fgColor.rgb in ("00D9EAD3", "FFD9EAD3", "D9EAD3")
 
 
 @pytest.mark.asyncio
@@ -2282,7 +2328,7 @@ async def test_purchase_approval_export_requires_mandatory_fields(
     assert response.status_code == 409, response.text
     payload = response.json()
     assert payload["code"] == "PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED"
-    assert payload["message"] == "导出申购审批表前请补全：子项号、物资名称、型号"
+    assert payload["message"] == "导出申购评审表前请补全：子项号、物资名称、型号"
     assert payload["details"]["missing_fields"] == {
         "subitem_no": [missing_subitem["id"]],
         "name": [missing_name["id"]],
@@ -2292,7 +2338,7 @@ async def test_purchase_approval_export_requires_mandatory_fields(
 
 @pytest.mark.asyncio
 async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) -> None:
-    """申购审批表最后一列是图片列，嵌入所选计划附带的原图。"""
+    """申购评审表图片列（P 列）嵌入所选计划附带的原图。"""
     headers = await auth_headers(client, "purchase")
 
     source = BytesIO()

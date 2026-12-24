@@ -1,5 +1,5 @@
 // Package exportjob 对应原 services/excel_export_job_service.py：异步 Excel 导出任务（申购记录 /
-// 申购计划 / 申购审批表共用）。
+// 申购计划 / 申购评审表共用）。
 //
 // 接口层只负责登记任务并返回 202，真正的查库 + 渲染放到后台 goroutine 执行。任务生命周期
 // PENDING → RUNNING → SUCCEEDED | FAILED 持久化在 excel_export_job 表，前端轮询状态端点，

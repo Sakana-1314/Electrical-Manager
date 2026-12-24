@@ -10,7 +10,7 @@ import (
 
 // Register 注册申购模块全部路由（顺序与原 api/v1/__init__.py 一致）。
 func Register(r *web.Router) {
-	// 未编码物资 / 采购申请表 / 申购审批表导出是跨全部项目的全局导出，不按申购项目筛选
+	// 未编码物资 / 采购申请表 / 申购评审表导出是跨全部项目的全局导出，不按申购项目筛选
 	// （未编码物资按全局状态查询，后两者按勾选的物料 id 查询）。
 	u := r.Group("/procurement/plans", auth.SystemScope)
 	u.GET("/export-uncoded", exportUncodedMaterials, auth.PurchaseReader)

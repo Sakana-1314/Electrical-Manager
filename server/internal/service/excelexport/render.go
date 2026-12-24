@@ -188,6 +188,9 @@ func purchaseApplicationWorkbook(spec map[string]any, rows []map[string]any) *bo
 	columns := asList(req(spec, "columns"))
 	for _, c := range columns {
 		column := asMap(c)
+		if truthy(get(column, "empty", false)) {
+			continue
+		}
 		b.setStyled(fmt.Sprintf("%s%d", asString(req(column, "column")), headerRow), asString(req(column, "header")), styleOf(styles, "header"))
 	}
 	b.must(b.f.SetRowHeight(b.sheet, headerRow, 34))
@@ -199,6 +202,9 @@ func purchaseApplicationWorkbook(spec map[string]any, rows []map[string]any) *bo
 		rowHeight := 24.0
 		for _, c := range columns {
 			column := asMap(c)
+			if truthy(get(column, "empty", false)) {
+				continue
+			}
 			letter := asString(req(column, "column"))
 			cell := fmt.Sprintf("%s%d", letter, rowNo)
 			style := styleOf(styles, get(column, "style", "data"))
