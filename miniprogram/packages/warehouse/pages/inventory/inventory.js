@@ -89,6 +89,8 @@ Page({
   },
 
   async onLoad(options = {}) {
+    // onLoad 后的首次 onShow 不重复刷新，之后的返回（如出库后返回）再刷新库存。
+    this.skipNextShow = true;
     // 分享链接带来的搜索词 / 筛选；精简数据源下没有筛选，忽略对应参数。
     const shared = readShareParams(options, SHARE_PARAMS);
     this.setData({ fieldDefs: toFieldDefs() });
@@ -142,6 +144,16 @@ Page({
       this.setData({ loading: false });
       this.showError(error);
     }
+  },
+
+  onShow() {
+    if (this.skipNextShow) {
+      this.skipNextShow = false;
+      return;
+    }
+    if (this.data.loading) return;
+    if (this.data.liteMode) void this.loadLastImport();
+    void this.loadInventory(true);
   },
 
   onUnload() {

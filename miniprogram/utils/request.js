@@ -9,6 +9,48 @@ const errorMessageKeys = {
   UNAUTHORIZED: 'loginRequired',
 };
 
+// 这些认证类错误码优先使用本地化文案；其余错误优先展示服务端 message（保留字段级细节）。
+const localizedPriorityCodes = new Set(['INVALID_TOKEN', 'UNAUTHORIZED', 'MINI_PROGRAM_REGISTRATION_DISABLED']);
+
+function formatApiError(payload, fallbackKey) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const code = data.code;
+  const details = data.details;
+  const localizedKey = errorMessageKeys[code];
+  let message = '';
+  if (localizedKey && localizedPriorityCodes.has(code)) {
+    message = t(localizedKey);
+  } else if (typeof data.message === 'string') {
+    message = data.message.trim();
+  }
+  if (!message && localizedKey) message = t(localizedKey);
+  if (!message) message = t(fallbackKey || 'requestFailed');
+
+  const fieldErrors = details && Array.isArray(details.errors) ? details.errors : [];
+  if (fieldErrors.length) {
+    const parts = fieldErrors
+      .slice(0, 3)
+      .map((item) => {
+        const loc = Array.isArray(item.loc) ? item.loc.slice(1).filter(Boolean).join('.') : '';
+        const msg = typeof item.msg === 'string' ? item.msg : '';
+        if (!msg) return '';
+        return loc ? `${loc}: ${msg}` : msg;
+      })
+      .filter(Boolean);
+    if (parts.length) message = `${message}（${parts.join('；')}）`;
+  }
+  return { message, code, details };
+}
+
+function apiError(statusCode, payload, fallbackKey) {
+  const info = formatApiError(payload, fallbackKey);
+  const error = new Error(info.message);
+  error.code = info.code;
+  error.statusCode = statusCode;
+  if (info.details !== undefined) error.details = info.details;
+  return error;
+}
+
 // 模块级单例：并发的 401 只触发一次静默重登。
 let refreshPromise = null;
 
@@ -267,14 +309,7 @@ function requestOnce(options) {
           // 服务端尚未受理：可重放的请求换个时机重发，不必让用户手点重试。
           if (retryIfPossible(response)) return;
 
-          const messageKey = errorMessageKeys[code];
-          const error = new Error(
-            messageKey ? t(messageKey) : response.data?.message || t('requestFailed'),
-          );
-          error.code = code;
-          error.statusCode = response.statusCode;
-          reject(error);
-        },
+          reject(apiError(response.statusCode, response.data, 'requestFailed'));        },
         fail(error) {
           // 断网 / 超时 / 连接被重置：换条连接再试，成功概率比直接报错高得多。
           if (retryIfPossible()) return;
@@ -364,13 +399,7 @@ function uploadImage(filePath, options = {}) {
             return;
           }
 
-          const messageKey = errorMessageKeys[code];
-          const error = new Error(
-            messageKey ? t(messageKey) : (payload && payload.message) || t('uploadFailed'),
-          );
-          error.code = code;
-          error.statusCode = response.statusCode;
-          reject(error);
+          reject(apiError(response.statusCode, payload, 'uploadFailed'));
         },
         fail(error) {
           reject(new Error(error.errMsg || t('networkFailed')));
@@ -439,4 +468,5 @@ module.exports = {
   requestCached,
   clearRequestCache,
   uploadImage,
+  formatApiError,
 };

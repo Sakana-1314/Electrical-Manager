@@ -105,12 +105,14 @@ Page({
       }
       const incoming = (result.items || []).map(decorateRecord);
       const items = reset ? incoming : [...this.data.items, ...incoming];
+      const total = result.total || 0;
       this.setData({
         items,
         page,
-        total: result.total || 0,
-        resultCount: t('recordCount', { count: result.total || 0 }),
-        hasMore: items.length < (result.total || 0),
+        total,
+        resultCount: t('recordCount', { count: total }),
+        // items 是把单据展开成明细行后的行数，total 是单据数，必须按已加载页数判断是否还有下一页。
+        hasMore: page * this.data.pageSize < total,
       });
     } catch (error) {
       if (requestId === this.requestId) {

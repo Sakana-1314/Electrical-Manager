@@ -53,8 +53,9 @@ Page({
       'form.inspectionDate': today,
       'form.dueDate': addDays(today, 7),
     });
-    // 幂等 id：进入页面生成一次，提交重试复用，成功或彻底失败后作废。
-    this.clientRequestId = createClientRequestId();
+    // 幂等 id 随表单内容变化：内容不变（含超时重试）复用同一个键，内容改了换新键。
+    this.clientRequestId = '';
+    this.submitFingerprint = '';
     try {
       const app = getApp();
       const session = await app.globalData.authPromise;
@@ -227,25 +228,30 @@ Page({
     this.setData({ submitting: true });
     let created = false;
     try {
+      const payload = {
+        inspection_area: form.inspectionArea.trim() || null,
+        inspection_date: form.inspectionDate,
+        description,
+        suggestion: form.suggestion.trim() || null,
+        hazard_unit_id: form.hazardUnitId,
+        hazard_type_id: form.hazardTypeId,
+        due_date: form.dueDate,
+        rectify_person: form.rectifyPerson.trim() || null,
+        level: form.level,
+        remark: form.remark.trim() || null,
+        before_image_ids: form.beforeImages.map((image) => image.id),
+      };
+      const fingerprint = JSON.stringify(payload);
+      if (!this.clientRequestId || this.submitFingerprint !== fingerprint) {
+        this.submitFingerprint = fingerprint;
+        this.clientRequestId = createClientRequestId();
+      }
       await request({
         url: '/hazards',
         method: 'POST',
         // 带 client_request_id，服务端按键去重：弱网下可自动重发，不会重复登记。
         retry: true,
-        data: {
-          client_request_id: this.clientRequestId,
-          inspection_area: form.inspectionArea.trim() || null,
-          inspection_date: form.inspectionDate,
-          description,
-          suggestion: form.suggestion.trim() || null,
-          hazard_unit_id: form.hazardUnitId,
-          hazard_type_id: form.hazardTypeId,
-          due_date: form.dueDate,
-          rectify_person: form.rectifyPerson.trim() || null,
-          level: form.level,
-          remark: form.remark.trim() || null,
-          before_image_ids: form.beforeImages.map((image) => image.id),
-        },
+        data: { client_request_id: this.clientRequestId, ...payload },
       });
       // 登记成功：作废旧幂等键，返回列表（列表 onShow 会刷新）。
       // submitting 保持为 true 直到页面离开：返回前的 600ms 里再点一次会拿空幂等键重复登记。
@@ -253,6 +259,7 @@ Page({
       // 新登记可能带来新的整改员工等筛选项：让列表页的筛选项缓存失效
       clearRequestCache('/hazards');
       this.clientRequestId = '';
+      this.submitFingerprint = '';
       Toast({
         context: this,
         selector: '#hazard-create-toast',
