@@ -1,6 +1,7 @@
 package wechatbot
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -47,6 +48,10 @@ func (c *Client) GetQRCodeStatus(ctx context.Context, code, verifyCode string) (
 	if err != nil {
 		return nil, err
 	}
+	if len(bytes.TrimSpace(data)) == 0 {
+		// 长轮询超时 / 上游无变化时可能返回空 200，按 wait 处理。
+		return &QRStatus{Status: QRStatusWait}, nil
+	}
 	var out struct {
 		Status      string       `json:"status"`
 		Credentials *Credentials `json:"credentials"`
@@ -59,7 +64,7 @@ func (c *Client) GetQRCodeStatus(ctx context.Context, code, verifyCode string) (
 	}
 	status := strings.TrimSpace(out.Status)
 	if status == "" {
-		return nil, fmt.Errorf("%w: 状态为空", ErrInvalidResponse)
+		return &QRStatus{Status: QRStatusWait}, nil
 	}
 	return &QRStatus{Status: status, Credentials: out.Credentials, BaseURL: strings.TrimSpace(out.BaseURL)}, nil
 }

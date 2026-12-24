@@ -233,7 +233,7 @@ watch(
   <FormSurface
     :show="show"
     title="微信 Bot"
-    modal-width="min(520px, calc(100vw - 24px))"
+    modal-width="min(420px, calc(100vw - 24px))"
     @update:show="close"
     @close="close"
     @mask-click="close"
@@ -243,18 +243,14 @@ watch(
       <LoadingMask :show="phase === 'loading'" text="加载绑定…" />
 
       <div v-if="phase === 'unbound'" class="bot-dialog-block">
-        <p class="bot-dialog-desc">
-          绑定后可以在微信里直接和智能体对话，对话会出现在本页的对话记录中。
-        </p>
         <n-button type="primary" @click="startBind()">绑定微信 Bot</n-button>
       </div>
 
       <div v-else-if="phase === 'qr'" class="bot-dialog-block bot-qr-block">
         <img v-if="qrImage" class="bot-qr" :src="qrImage" alt="微信绑定二维码" />
-        <p class="bot-dialog-desc">打开手机微信扫一扫，按提示完成绑定。</p>
         <p class="bot-dialog-status" role="status">{{ statusText }}</p>
         <n-space justify="center">
-          <n-button text type="primary" @click="startBind()">刷新二维码</n-button>
+          <n-button text @click="startBind()">刷新</n-button>
           <n-button
             v-if="contentURL"
             text
@@ -269,27 +265,21 @@ watch(
       </div>
 
       <div v-else-if="phase === 'verify'" class="bot-dialog-block">
-        <p class="bot-dialog-desc">手机微信显示了配对数字，请输入以完成绑定：</p>
         <n-input
           v-model:value="verifyCode"
-          placeholder="4-8 位数字"
+          placeholder="配对数字"
           :maxlength="8"
           :disabled="verifying"
           @keydown.enter="submitVerify"
         />
-        <n-space justify="end">
-          <n-button type="primary" :loading="verifying" @click="submitVerify">提交</n-button>
-        </n-space>
+        <n-button type="primary" block :loading="verifying" @click="submitVerify">确认</n-button>
       </div>
 
       <div v-else-if="phase === 'confirmed'" class="bot-dialog-block">
-        <n-alert type="success" :bordered="false">
-          绑定成功。在微信里发送 /help 查看可用命令，直接发文字即可对话。
-        </n-alert>
-        <div v-if="binding" class="bot-bound-info">
-          <span class="bot-bound-label">微信号</span>
-          <span>{{ binding.external_user_id || '—' }}</span>
-        </div>
+        <n-space align="center" :size="8">
+          <n-tag size="small" :bordered="false" type="success">已绑定</n-tag>
+          <span class="bot-bound-provider">{{ binding?.external_user_id || '' }}</span>
+        </n-space>
       </div>
 
       <div v-else-if="phase === 'bound' && binding" class="bot-dialog-block">
@@ -299,9 +289,6 @@ watch(
           </n-tag>
           <span class="bot-bound-provider">{{ binding.provider_label }}</span>
         </div>
-        <p v-if="binding.status === 'EXPIRED'" class="bot-dialog-status">
-          {{ binding.last_error || '微信 Bot 凭证已失效，请重新绑定。' }}
-        </p>
         <dl class="bot-bound-list">
           <div class="bot-bound-row">
             <dt>微信号</dt>
@@ -322,41 +309,29 @@ watch(
             </dd>
           </div>
         </dl>
+        <n-alert v-if="binding.last_error" type="warning" :bordered="false">
+          {{ binding.last_error }}
+        </n-alert>
         <n-alert v-if="!binding.llm_configured" type="warning" :bordered="false">
-          智能体模型接口尚未配置，绑定完成但微信里暂时无法对话。
+          模型接口未配置
         </n-alert>
         <n-space v-if="binding.status !== 'ACTIVE'" justify="end">
           <n-button type="primary" @click="startBind()">重新绑定</n-button>
         </n-space>
-        <div class="bot-command-list">
-          <p class="bot-dialog-subtitle">微信内可用命令</p>
-          <ul>
-            <li v-for="command in binding.commands" :key="command.name">
-              <code>{{ command.usage }}</code>
-              <span>{{ command.description }}</span>
-            </li>
-          </ul>
-        </div>
       </div>
 
       <div v-else-if="phase === 'expired'" class="bot-dialog-block">
-        <n-alert type="warning" :bordered="false">二维码已过期，请重新获取。</n-alert>
-        <n-space justify="end">
-          <n-button type="primary" @click="startBind()">重新获取二维码</n-button>
-        </n-space>
+        <p class="bot-dialog-status">二维码已过期</p>
+        <n-button type="primary" block @click="startBind()">刷新</n-button>
       </div>
 
       <div v-else-if="phase === 'unsupported'" class="bot-dialog-block">
-        <n-alert type="info" :bordered="false">
-          当前后端版本暂未提供微信 Bot 绑定能力，升级后端后即可使用。
-        </n-alert>
+        <p class="bot-dialog-status">当前版本不支持微信 Bot 绑定</p>
       </div>
 
       <div v-else-if="phase === 'error'" class="bot-dialog-block">
         <n-alert type="error" :bordered="false">{{ errorText || '操作失败，请稍后重试' }}</n-alert>
-        <n-space justify="end">
-          <n-button @click="load">重试</n-button>
-        </n-space>
+        <n-button block @click="load">重试</n-button>
       </div>
     </div>
 
@@ -382,8 +357,8 @@ watch(
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  min-height: 120px;
+  gap: 10px;
+  min-height: 96px;
 }
 
 .bot-dialog-block {
@@ -392,20 +367,9 @@ watch(
   gap: 12px;
 }
 
-.bot-dialog-desc {
-  margin: 0;
-  color: var(--color-text-secondary);
-  line-height: 1.6;
-}
-
-.bot-dialog-subtitle {
-  margin: 0;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
 .bot-dialog-status {
   margin: 0;
+  text-align: center;
   color: var(--color-text-secondary);
   font-size: 13px;
 }
@@ -415,8 +379,8 @@ watch(
 }
 
 .bot-qr {
-  width: 220px;
-  height: 220px;
+  width: 200px;
+  height: 200px;
   padding: 8px;
   border-radius: var(--radius-card);
   background: #fff;
@@ -455,35 +419,5 @@ watch(
 .bot-bound-row dd {
   margin: 0;
   word-break: break-all;
-}
-
-.bot-bound-info {
-  display: flex;
-  gap: 12px;
-  font-size: 13px;
-}
-
-.bot-bound-label {
-  color: var(--color-text-secondary);
-}
-
-.bot-command-list ul {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 8px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.bot-command-list li {
-  display: flex;
-  gap: 10px;
-  font-size: 13px;
-  color: var(--color-text-secondary);
-}
-
-.bot-command-list code {
-  color: var(--color-text-primary);
 }
 </style>

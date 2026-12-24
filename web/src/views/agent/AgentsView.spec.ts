@@ -493,7 +493,7 @@ describe('AgentsView', () => {
     clickButton(view, '已绑定')
     await flushPromises()
     expect(document.body.textContent).toContain('微信 ClawBot')
-    expect(document.body.textContent).toContain('/help')
+    expect(document.body.textContent).toContain('微信号')
     expect(document.body.textContent).toContain('解绑')
   })
 

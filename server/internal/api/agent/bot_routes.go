@@ -8,8 +8,9 @@ import (
 )
 
 // registerBotRoutes 注册智能体 Bot 绑定接口（当前仅微信 ClawBot）；全部要求 ai:use。
+// 路径按模块资源命名：/agent/wechat-bot（绑定单例）+ /agent/wechat-bot/qr-sessions（扫码会话）。
 func registerBotRoutes(ai *web.Router) {
-	wechat := ai.Group("/bots/wechat")
+	wechat := ai.Group("/wechat-bot")
 	wechat.GET("", getWeChatBotBinding)
 	wechat.POST("/qr-sessions", createWeChatBotQRSession)
 	wechat.GET("/qr-sessions/{session_id}", pollWeChatBotQRSession)

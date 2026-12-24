@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 	"time"
@@ -139,22 +140,24 @@ func PollBotBindSession(ctx context.Context, userID int64, sessionID string) (*B
 		return nil, nil, apperr.New("WECHAT_BOT_BIND_SESSION_EXPIRED", "绑定二维码已过期，请重新获取").WithStatus(400)
 	}
 	client := wechatbot.New("", session.BaseURL, config.S.AgentWeChatBotClientVersion)
-	statusCtx, cancelStatus := context.WithTimeout(ctx, 20*time.Second)
+	// 与腾讯客户端一致：长轮询单次最多 35 秒；超时按「暂无变化」继续。
+	statusCtx, cancelStatus := context.WithTimeout(ctx, 35*time.Second)
 	status, err := client.GetQRCodeStatus(statusCtx, session.Code, session.VerifyCode)
 	cancelStatus()
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
 			return nil, nil, err
 		}
-		if errors.Is(err, context.DeadlineExceeded) {
-			// 长轮询超时按「暂无变化」处理，前端立即续询。
-			session.Status = wechatbot.QRStatusWait
-			if saveErr := saveBotBindSession(ctx, sessionID, session); saveErr != nil {
-				return nil, nil, saveErr
-			}
-			return session, nil, nil
+		// 长轮询超时、网络抖动、上游临时错误都按「暂无变化」处理：
+		// 扫码状态接口本来就是长轮询，把瞬时失败暴露成 502/503 只会打断绑定流程。
+		if !errors.Is(err, context.DeadlineExceeded) {
+			slog.Warn("agent wechat bot qr status poll failed, retry as wait", "session_id", sessionID, "error", err)
 		}
-		return nil, nil, mapWeChatBotError(err, "get_qrcode_status")
+		session.Status = wechatbot.QRStatusWait
+		if saveErr := saveBotBindSession(ctx, sessionID, session); saveErr != nil {
+			return nil, nil, saveErr
+		}
+		return session, nil, nil
 	}
 	statusText := strings.TrimSpace(status.Status)
 	switch {

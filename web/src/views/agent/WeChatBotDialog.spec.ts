@@ -111,7 +111,7 @@ describe('WeChatBotDialog', () => {
     input!.dispatchEvent(new Event('input'))
     await flushPromises()
     const submit = [...document.body.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('提交'),
+      button.textContent?.includes('确认'),
     ) as HTMLButtonElement | undefined
     expect(submit).toBeTruthy()
     submit!.click()
@@ -130,17 +130,18 @@ describe('WeChatBotDialog', () => {
     await flushPromises()
     expect(document.body.textContent).toContain('二维码已过期')
     const refresh = [...document.body.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('重新获取二维码'),
+      button.textContent?.includes('刷新'),
     )
     expect(refresh).toBeTruthy()
   })
 
-  it('已绑定时展示状态、命令与解绑入口', async () => {
+  it('已绑定时展示状态、微信号与解绑入口', async () => {
     api.get.mockResolvedValue(binding())
     await mountDialog()
     await flushPromises()
     expect(document.body.textContent).toContain('微信 ClawBot')
-    expect(document.body.textContent).toContain('/help')
+    expect(document.body.textContent).toContain('微信号')
+    expect(document.body.textContent).not.toContain('可用命令')
     expect(document.body.textContent).toContain('解绑')
     expect(api.createQrSession).not.toHaveBeenCalled()
   })
