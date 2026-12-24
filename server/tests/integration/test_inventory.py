@@ -472,3 +472,148 @@ async def test_reversal_record_cannot_be_reversed_again(client: AsyncClient) -> 
     )
     assert replay.status_code == 200, replay.text
     assert replay.json()["id"] == reversal_id
+
+
+def update_operation_payload(
+    version: int,
+    material_id: int,
+    quantity: str,
+    occurred_at: str,
+    business_reason: str = "修改入库",
+) -> dict[str, object]:
+    return {
+        "version": version,
+        "operation_type": "INBOUND",
+        "occurred_at": occurred_at,
+        "source_type": "MANUAL",
+        "business_reason": business_reason,
+        "lines": [{"stock_material_id": material_id, "quantity": quantity}],
+    }
+
+
+@pytest.mark.asyncio
+async def test_edit_partially_reversed_operation_recomputes_remaining(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "warehouse")
+    material_id = await create_stock(client, headers, "冲销后编辑测试")
+    occurred = (datetime.now(UTC) - timedelta(days=2)).replace(microsecond=0).isoformat()
+    inbound = await client.post(
+        "/api/v1/warehouse/inventory/inbounds",
+        headers=headers,
+        json=operation_payload("edit-rev-in", material_id, "10", occurred),
+    )
+    assert inbound.status_code == 201, inbound.text
+    original = inbound.json()
+    rev = await client.post(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}/reverse",
+        headers=headers,
+        json=reverse_payload("edit-rev-1", material_id, "3"),
+    )
+    assert rev.status_code == 200, rev.text
+
+    # 10 → 5：剩余可冲 = 5 - 3 = 2
+    smaller = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}",
+        headers=headers,
+        json=update_operation_payload(original["version"], material_id, "5", occurred),
+    )
+    assert smaller.status_code == 200, smaller.text
+    assert smaller.json()["lines"][0]["remaining_qty"] == "2"
+
+    # 5 → 12：剩余可冲 = 12 - 3 = 9
+    larger = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}",
+        headers=headers,
+        json=update_operation_payload(smaller.json()["version"], material_id, "12", occurred),
+    )
+    assert larger.status_code == 200, larger.text
+    assert larger.json()["lines"][0]["remaining_qty"] == "9"
+
+    # 不能改到小于已冲销量 3
+    rejected = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}",
+        headers=headers,
+        json=update_operation_payload(larger.json()["version"], material_id, "2", occurred),
+    )
+    assert rejected.status_code == 409, rejected.text
+    assert rejected.json()["code"] == "QUANTITY_BELOW_REVERSED"
+
+    detail = await client.get(f"/api/v1/warehouse/inventory/operations/{original['id']}", headers=headers)
+    assert detail.json()["lines"][0]["remaining_qty"] == "9"
+    balance = await client.get(f"/api/v1/warehouse/inventory/balances/{material_id}", headers=headers)
+    assert balance.json()["current_qty"] == "9"
+
+
+@pytest.mark.asyncio
+async def test_reversal_operation_cannot_be_edited(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "warehouse")
+    material_id = await create_stock(client, headers, "冲销单编辑防护")
+    occurred = (datetime.now(UTC) - timedelta(days=2)).replace(microsecond=0).isoformat()
+    inbound = await client.post(
+        "/api/v1/warehouse/inventory/inbounds",
+        headers=headers,
+        json=operation_payload("edit-reversal-in", material_id, "10", occurred),
+    )
+    assert inbound.status_code == 201, inbound.text
+    original = inbound.json()
+    rev = await client.post(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}/reverse",
+        headers=headers,
+        json=reverse_payload("edit-reversal-1", material_id, "3"),
+    )
+    assert rev.status_code == 200, rev.text
+    reversal = rev.json()
+
+    edited = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{reversal['id']}",
+        headers=headers,
+        json={
+            "version": reversal["version"],
+            "operation_type": "OUTBOUND",
+            "occurred_at": reversal["occurred_at"],
+            "source_type": "REVERSAL",
+            "business_reason": "尝试编辑冲销单",
+            "lines": [{"stock_material_id": material_id, "quantity": "8"}],
+        },
+    )
+    assert edited.status_code == 409, edited.text
+    assert edited.json()["code"] == "REVERSAL_NOT_ALLOWED"
+
+    detail = await client.get(f"/api/v1/warehouse/inventory/operations/{original['id']}", headers=headers)
+    assert detail.json()["lines"][0]["remaining_qty"] == "7"
+
+
+@pytest.mark.asyncio
+async def test_edit_original_time_cannot_cross_reversal(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "warehouse")
+    material_id = await create_stock(client, headers, "冲销时间顺序防护")
+    occurred = (datetime.now(UTC) - timedelta(days=2)).replace(microsecond=0).isoformat()
+    inbound = await client.post(
+        "/api/v1/warehouse/inventory/inbounds",
+        headers=headers,
+        json=operation_payload("edit-time-in", material_id, "10", occurred),
+    )
+    assert inbound.status_code == 201, inbound.text
+    original = inbound.json()
+    rev = await client.post(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}/reverse",
+        headers=headers,
+        json=reverse_payload("edit-time-rev", material_id, "3"),
+    )
+    assert rev.status_code == 200, rev.text
+
+    future = (datetime.now(UTC) + timedelta(days=1)).replace(microsecond=0).isoformat()
+    rejected = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}",
+        headers=headers,
+        json=update_operation_payload(original["version"], material_id, "10", future),
+    )
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["code"] == "VALIDATION_ERROR"
+
+    earlier = (datetime.now(UTC) - timedelta(days=3)).replace(microsecond=0).isoformat()
+    allowed = await client.patch(
+        f"/api/v1/warehouse/inventory/operations/{original['id']}",
+        headers=headers,
+        json=update_operation_payload(original["version"], material_id, "10", earlier),
+    )
+    assert allowed.status_code == 200, allowed.text

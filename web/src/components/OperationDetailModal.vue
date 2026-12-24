@@ -472,6 +472,7 @@ watch(
             反向冲销
           </n-button>
           <n-button
+            v-if="!operation.is_reversed"
             :type="editing ? 'default' : 'primary'"
             @click="editing ? cancelEdit() : startEdit()"
           >
