@@ -271,7 +271,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 41 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 42 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
