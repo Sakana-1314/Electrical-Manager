@@ -80,6 +80,14 @@ function isAllowedShareValue(value, allowed) {
   return allowed.indexOf(value) !== -1;
 }
 
+/** 把 32 位紧凑 token 还原成带连字符的 UUID 并拼公开分享页地址。 */
+function shareViewUrlFromCompactToken(rawToken) {
+  const compact = String(rawToken || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{32}$/.test(compact)) return '';
+  const uuid = `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
+  return `${String(WEB_ORIGIN).replace(/\/+$/, '')}/share/${uuid}`;
+}
+
 /**
  * 分享查看页小程序码的 scene 是去掉连字符的 32 位 token：还原成标准 UUID 后再拼公开分享页地址。
  * @param {string} rawScene 小程序码 / 页面参数里的 scene
@@ -92,15 +100,33 @@ function shareViewUrlFromScene(rawScene) {
   } catch (_error) {
     // 保留原值，交给下面的格式校验兜底。
   }
-  const compact = scene.toLowerCase();
-  if (!/^[0-9a-f]{32}$/.test(compact)) return '';
-  const uuid = `${compact.slice(0, 8)}-${compact.slice(8, 12)}-${compact.slice(12, 16)}-${compact.slice(16, 20)}-${compact.slice(20)}`;
-  return `${String(WEB_ORIGIN).replace(/\/+$/, '')}/share/${uuid}`;
+  return shareViewUrlFromCompactToken(scene);
+}
+
+/**
+ * 扫普通链接二维码打开小程序时，微信会在页面参数里追加 q（原始链接的 URL 编码）。
+ * 只接受本站 /share/<uuid> 链接，提取 UUID 后还原成公开分享页地址。
+ * @param {string} rawLink 普通链接二维码打开页面时的 q 参数
+ * @returns {string} 形如 https://<web>/share/<uuid>；链接无效时返回空串。
+ */
+function shareViewUrlFromLink(rawLink) {
+  let link = String(rawLink || '').trim();
+  if (!link) return '';
+  try {
+    link = decodeURIComponent(link);
+  } catch (_error) {
+    return '';
+  }
+  const prefix = `${String(WEB_ORIGIN).replace(/\/+$/, '')}/share/`;
+  if (link.slice(0, prefix.length).toLowerCase() !== prefix.toLowerCase()) return '';
+  const token = link.slice(prefix.length).split(/[?#]/)[0].replace(/\/+$/, '');
+  return shareViewUrlFromCompactToken(token.replace(/-/g, ''));
 }
 
 module.exports = {
   buildSharePath,
   shareViewUrlFromScene,
+  shareViewUrlFromLink,
   decodeShareValue,
   isAllowedShareValue,
   readShareParams,

@@ -1577,20 +1577,40 @@ async function run() {
     assert(invalidViewPage.data.failed === true, 'web-open page must reject non-http(s) urls');
   }
 
-  // ===== 分享查看页：scene 还原公开分享地址，不等待登录态 =====
+  // ===== 分享查看页：scene / 普通链接二维码 q 都还原公开分享地址，不等待登录态 =====
   {
     const originalAuthPromise = global.getApp().globalData.authPromise;
     global.getApp().globalData.authPromise = new Promise(() => {});
+    const shareUrl = 'https://electrical.yangrucheng.top/share/0198f3a7-2c00-7000-8000-000000000001';
     const sharePage = loadPage('pages/share/share.js');
     sharePage.onLoad({ scene: '0198f3a72c0070008000000000000001' });
     assert(
-      sharePage.data.url ===
-        'https://electrical.yangrucheng.top/share/0198f3a7-2c00-7000-8000-000000000001' &&
-        sharePage.data.failed === false,
+      sharePage.data.url === shareUrl && sharePage.data.failed === false,
       'share page must open the public share url without waiting for login',
     );
     sharePage.onError();
     assert(sharePage.data.failed === true, 'share page error must switch to failed state');
+
+    // 普通链接二维码：微信把原始链接编码后放进 q 参数（已解码的值也要兼容）。
+    const linkSharePage = loadPage('pages/share/share.js');
+    linkSharePage.onLoad({ q: encodeURIComponent(shareUrl) });
+    assert(
+      linkSharePage.data.url === shareUrl && linkSharePage.data.failed === false,
+      'share page must open the public share url from an ordinary QR link',
+    );
+    const decodedLinkSharePage = loadPage('pages/share/share.js');
+    decodedLinkSharePage.onLoad({ q: shareUrl });
+    assert(
+      decodedLinkSharePage.data.url === shareUrl && decodedLinkSharePage.data.failed === false,
+      'share page must tolerate already-decoded q link',
+    );
+    const invalidLinkSharePage = loadPage('pages/share/share.js');
+    invalidLinkSharePage.onLoad({ q: encodeURIComponent('https://evil.example.com/share/0198f3a7-2c00-7000-8000-000000000001') });
+    assert(invalidLinkSharePage.data.failed === true, 'share page must reject a foreign q link');
+    const invalidLinkPathPage = loadPage('pages/share/share.js');
+    invalidLinkPathPage.onLoad({ q: encodeURIComponent('https://electrical.yangrucheng.top/share/not-a-share-token') });
+    assert(invalidLinkPathPage.data.failed === true, 'share page must reject invalid q share token');
+
     const invalidSharePage = loadPage('pages/share/share.js');
     invalidSharePage.onLoad({ scene: 'not-a-share-token' });
     assert(invalidSharePage.data.failed === true, 'share page must reject invalid scene');

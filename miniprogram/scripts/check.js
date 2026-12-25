@@ -320,6 +320,7 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
     !appConfig.pages.includes('pages/share/share') ||
     !read('pages/share/share.wxml').includes('<web-view') ||
     !read('pages/share/share.js').includes('shareViewUrlFromScene') ||
+    !read('pages/share/share.js').includes('shareViewUrlFromLink') ||
     read('pages/share/share.js').includes('authPromise')
   ) {
     throw new Error('Shared links must open in the standalone anonymous share web-view page.');
