@@ -200,7 +200,7 @@ curl -I https://api.example.com/api/v1/system/version       # API：基础头 + 
 
 | 项 | 值 |
 | --- | --- |
-| 部署配置 | `web/wrangler.jsonc`（Workers Static Assets，`assets.directory = ./dist`，`not_found_handling = single-page-application`；SPA 深链回退到 `index.html`） |
+| 部署配置 | `web/wrangler.jsonc`（Workers Static Assets，`assets.directory = ./dist`，`not_found_handling = single-page-application`；SPA 深链回退到 `index.html`）；`main = ./cloudflare/worker.mjs` 只处理 `/*/tSwWPSAZlo.txt`，把任意目录下的校验文件请求回写到根目录的 `web/public/tSwWPSAZlo.txt`，其余请求仍由静态资源直接返回 |
 | 访问域名 | 自定义域名 `electrical.yangrucheng.top`（`routes` 中 `custom_domain: true`，部署时自动绑定到 Worker `electrical-manager`） |
 | 后端地址 | 部署时由 `web/scripts/deploy-worker.mjs` 写入 `dist/scripts/app-config.js` 的运行时配置 `window.__APP_CONFIG__.apiBaseUrls`，默认 `https://electrical.797966.xyz`；可用 `VITE_API_BASE_URLS`（或兼容旧变量 `VITE_API_BASE_URL`）覆盖。不写运行时配置时回退构建期变量或同源 `/api/v1`（`:web` 镜像走 nginx 反代，与 Workers 复用同一份 `dist`） |
 | 构建与发布 | `cd web && npm run build:worker` 构建并准备 `dist`（含运行时配置与 `dist/_headers`）；`npm run deploy:worker` 构建后通过 `npx --yes wrangler@latest deploy` 发布（需要 Node.js 22+，CI 使用最新 LTS Node 26；另需 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`）；CI 用 `node scripts/deploy-worker.mjs --deploy-only` 复用已构建产物直接部署 |
@@ -213,6 +213,7 @@ curl -I https://api.example.com/api/v1/system/version       # API：基础头 + 
 curl -I https://electrical.yangrucheng.top/dashboard                 # 200 + no-cache + CSP + 基础头
 curl -I https://electrical.yangrucheng.top/yangrucheng-assets/x.js   # immutable 长缓存 + 安全头（无 no-cache）
 curl -I https://electrical.yangrucheng.top/logo.png                  # 14 天缓存 + 安全头
+curl -s https://electrical.yangrucheng.top/share/tSwWPSAZlo.txt       # 任意目录校验文件回写到根目录文件
 ```
 
 ### EdgeOne Pages

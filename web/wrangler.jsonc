@@ -4,10 +4,15 @@
   // CI 发布：.github/workflows/deploy.yml 在 main 变更后自动执行。
   "name": "electrical-manager",
   "compatibility_date": "2026-12-19",
+  // Worker 脚本只负责把任意目录下的校验文件回写到根目录（见 cloudflare/worker.mjs）。
+  "main": "./cloudflare/worker.mjs",
   "assets": {
     // 构建产物目录；SPA 深链（/dashboard 等）在找不到文件时回退到 index.html（200）。
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // 只有 /*/tSwWPSAZlo.txt 先进入 Worker；其余请求仍由静态资源直接返回。
+    "run_worker_first": ["/*/tSwWPSAZlo.txt"]
   },
   "routes": [
     {
