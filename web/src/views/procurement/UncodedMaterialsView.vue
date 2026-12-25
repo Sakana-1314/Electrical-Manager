@@ -2,7 +2,6 @@
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, ref } from 'vue'
 import { type DataTableBaseColumn, type DataTableColumns, useMessage } from 'naive-ui'
-import { useRouter } from 'vue-router'
 import { procurementApi, type PurchaseMaterialRow as PurchaseMaterial } from '@/api/procurement'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportButton from '@/components/ExportButton.vue'
@@ -13,9 +12,9 @@ import { formatDate, formatShanghaiTime, toShanghaiDate } from '@/utils/time'
 import { downloadBlob } from '@/utils/download'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { defaultPurchasePlanStatus } from '@/constants/purchase'
+import { markListStale } from '@/composables/useListRefresh'
 import { usePagedTable } from '@/composables/usePagedTable'
 
-const router = useRouter()
 const message = useMessage()
 const rowClickGuard = createTableRowClickGuard()
 const { items, total, page, pageSize, loading, load, changePage, changePageSize } = usePagedTable<
@@ -123,8 +122,10 @@ async function handleDeleted() {
 }
 
 /** 转入申购记录只在计划已有编码时可用（未编码物资进不来），保持与申购计划列表一致。 */
-function handleMoved(recordLineId: number) {
-  void router.push({ name: 'purchase-records', query: { detail: String(recordLineId) } })
+function handleMoved() {
+  // 只刷新当前列表并标记记录列表失效，不自动跳到申购记录页
+  markListStale('purchase-records')
+  void load()
 }
 
 function rowProps(row: PurchaseMaterial) {

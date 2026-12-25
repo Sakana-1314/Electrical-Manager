@@ -393,14 +393,14 @@
 | 行距 | 与所有 `preset="card"` 弹窗同一套行距：标签到控件 `--dialog-label-gap`、表单项之间 `--dialog-field-gap`，空态不预留校验反馈区（报错出现时撑开）。`data-detail-modal` 只用于识别详情弹窗，不再切换密度 |
 | 布局 | 两列用 `form-grid` |
 | 页脚 | 左侧放页级操作（删除、转入申购记录、恢复为计划、反向冲销、在新页面打开）与只读摘要（最后更新时间、状态标签）；右侧放「取消 / 保存修改」，只保留一个主按钮 |
-| 互转跳转 | 单条「申购计划 → 申购记录」与「申购记录 → 申购计划」都从详情弹窗发起，成功后跳对方列表并带上 `?detail=<新记录 / 新计划的 id>`，由对方列表自动打开详情弹窗（不再跳详情页） |
+| 互转刷新 | 单条 / 批量的「申购计划 → 申购记录」与「申购记录 → 申购计划 / 再次申购」都从当前列表的弹窗发起，成功后**关闭弹窗并刷新当前列表**、另一端列表用 `markListStale` 在切换过去时刷新，不自动跳转到对端列表（不打断当前核对流程，也不自动打开对端详情弹窗） |
 | 字段保存 | 关联物资、选择单位等随整表保存，不为单个字段加独立保存或确认流程 |
 | 破坏性操作 | 不得与主要保存按钮同视觉权重 |
 | 遮罩关闭 | **点击弹窗外部即可关闭**。因此详情弹窗必须写 `:mask-closable="false"` + `:close-on-esc="false"`（组件库的这两个开关会直接改 `show`、绕过确认），再由 `@mask-click` / `@esc` / `@close` 统一调用 `useMaskCloseGuard`：无未保存修改时直接关，有修改时弹「放弃修改 / 继续编辑」二次确认。`@close` 的处理函数必须返回 `false`（否则组件库会抢先关闭，拦不住误触）。只读看详情时脏判定应为 `false`，点遮罩直接关 |
 | 直达链接 | 打开时把 id 写进列表页 URL 的 `?detail=<id>`，刷新 / 收藏 / Ctrl+点击新标签都能直接回到该弹窗；关闭时清掉该参数。列表页需在 `usePagedTable` 的 `urlSync.preservedQueryKeys` 里声明 `'detail'`，否则翻页 / 筛选会把它冲掉 |
-| keepAlive 隔离 | URL → 弹窗的 watcher 必须判 `route.name` 是不是自己这条路由再处理：`keepAlive` 列表页跳走时只是被停用、watcher 仍会跑，否则会拿对方的 id 查自己的数据，并把对方刚写进的 `?detail=` 改写成自己的 id（申购计划 ⇄ 申购记录这两页最容易踩） |
+| keepAlive 隔离 | URL → 弹窗的 watcher 必须同时满足两点：①判 `route.name` 是不是自己这条路由（`keepAlive` 列表页跳走时只是被停用、watcher 仍会跑，否则会拿对方的 id 查自己的数据，并把对方刚写进的 `?detail=` 改写成自己的 id）；②判当前实例是否激活（`onActivated` / `onDeactivated`）：关闭 / 淘汰标签页后旧缓存键的实例仍留在 keep-alive 缓存里，不判断激活会跟着新实例再开一份弹窗（界面一次点出多个弹窗）。停用时收起本地弹窗状态（teleport 到 body 的弹窗不会自动隐藏），重新激活时按 URL 的 `?detail=` 恢复 |
 | 详情路径 | 详情只通过列表页 `?detail=<id>` 弹窗打开，不另设 `/:id` 详情页路由 |
-| 接线守卫 | 以上关闭接线由 `web/src/views/detailModalClose.spec.ts` 扫源码守住（含「详情弹窗清单与 `data-detail-modal` 标记一一对应」「必须禁用组件库自身的遮罩/ESC 关闭」「三条路径都转发 requestClose」「@close 返回 false」「不再引用已移除的详情路由」）；**新增详情弹窗必须同步接线并把文件加进该 spec 的清单**，否则漏接会静默失效。申购计划 ⇄ 申购记录的单条互转（按钮、接口入参、跳转、无写权限只读）由 `web/src/views/procurement/purchaseConvertFromDetailModal.spec.ts` 守住；申购类详情弹窗的字段分组 tab 与「缺必填项时自动切 tab」由 `web/src/views/procurement/detailModalTabs.spec.ts` 守住 |
+| 接线守卫 | 以上关闭接线由 `web/src/views/detailModalClose.spec.ts` 扫源码守住（含「详情弹窗清单与 `data-detail-modal` 标记一一对应」「必须禁用组件库自身的遮罩/ESC 关闭」「三条路径都转发 requestClose」「@close 返回 false」「不再引用已移除的详情路由」）；**新增详情弹窗必须同步接线并把文件加进该 spec 的清单**，否则漏接会静默失效。申购计划 ⇄ 申购记录的单条互转（按钮、接口入参、关闭弹窗 + 刷新列表、无写权限只读）由 `web/src/views/procurement/purchaseConvertFromDetailModal.spec.ts` 守住，keep-alive 旧缓存实例不重复弹窗由 `web/src/views/procurement/detailModalKeepAlive.spec.ts` 守住；申购类详情弹窗的字段分组 tab 与「缺必填项时自动切 tab」由 `web/src/views/procurement/detailModalTabs.spec.ts` 守住 |
 
 > 历史：详情页曾用 `detail-toolbar`（返回入口）与 `detail-grid`（主信息 + 侧栏）两个全局类，
 > 现已随详情页一并删除；不要在新代码里引用这两个类名。

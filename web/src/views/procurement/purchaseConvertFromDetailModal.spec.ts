@@ -4,9 +4,9 @@
  * 详情页已删除，原来只存在于详情页上的两个按钮现在只能从列表页的详情弹窗进入：
  * - 申购计划详情弹窗：「转入申购记录」（已有物料编码、尚未转入、且有写权限时才出现）
  * - 申购记录详情弹窗：「转为申购计划」
- * 弹窗化以后这两条链路很容易静默丢失（按钮还在、接口没调、跳转丢了都会「看着没报错」），
+ * 弹窗化以后这两条链路很容易静默丢失（按钮还在、接口没调、弹窗没关都会「看着没报错」），
  * 所以这里按用户路径整条跑一遍：打开详情弹窗 → 点按钮 → 填弹窗/过确认 → 调接口 →
- * 落到对方详情弹窗（列表页 + `?detail=<id>`）。
+ * 关闭弹窗并刷新当前列表（不自动跳到对方列表）。
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import * as naiveUi from 'naive-ui'
@@ -239,11 +239,13 @@ async function clickButton(label: string) {
  *   不会渲染内容，`displayDirective` 默认为 `if`）。
  */
 function detailModal(): VueWrapper {
-  const surfaces = wrapper!
-    .findAllComponents(FormSurface)
-    .filter((item) => item.props('show') === true)
+  const surfaces = detailSurfaces()
   expect(surfaces.length).toBe(1)
   return surfaces[0]
+}
+
+function detailSurfaces(): VueWrapper[] {
+  return wrapper!.findAllComponents(FormSurface).filter((item) => item.props('show') === true)
 }
 
 function bodyText(): string {
@@ -290,7 +292,7 @@ describe('申购计划详情弹窗 →「转入申购记录」（原详情页能
     }
   }
 
-  it('弹窗里有「转入申购记录」，确认后调 movePlanToRecord 并落到新记录的详情弹窗', async () => {
+  it('弹窗里有「转入申购记录」，确认后调 movePlanToRecord、关闭弹窗并刷新当前列表', async () => {
     api.movePlanToRecord.mockResolvedValue(record({ line_id: 42 }))
     const { router } = await openPlanDetail()
 
@@ -305,6 +307,7 @@ describe('申购计划详情弹窗 →「转入申购记录」（原详情页能
     expect(bodyText()).toContain('记录备注')
 
     await clickButton('确认转入')
+    await flushPromises()
 
     expect(api.movePlanToRecord).toHaveBeenCalledTimes(1)
     const [planId, payload] = api.movePlanToRecord.mock.calls[0]
@@ -312,12 +315,13 @@ describe('申购计划详情弹窗 →「转入申购记录」（原详情页能
     expect(payload.status).toBe('已申购')
     expect(payload.purchase_date).toMatch(/^\d{4}-\d{2}-\d{2}$/)
 
-    // 转入后落到新记录的详情（列表页 + ?detail=），与原详情页的跳转一致
-    expect(router.currentRoute.value.name).toBe('purchase-records')
-    expect(router.currentRoute.value.query.detail).toBe('42')
+    // 转入后留在申购计划页：关闭弹窗并刷新当前列表，不自动跳到申购记录页
+    expect(router.currentRoute.value.name).toBe('purchase-materials')
+    expect(router.currentRoute.value.query.detail).toBeUndefined()
+    expect(detailSurfaces()).toHaveLength(0)
+    expect(api.materials).toHaveBeenCalledTimes(2)
 
-    // 本页是 keepAlive 页，跳走后 watcher 仍会跑：不能拿记录的 line_id 去查申购计划，
-    // 也不能把记录列表刚写进的 ?detail= 改写掉
+    // 本页是 keepAlive 页：不能拿记录的 line_id 去查申购计划
     expect(api.material).toHaveBeenCalledTimes(1)
     expect(api.material).toHaveBeenCalledWith(1)
   })
@@ -356,7 +360,7 @@ describe('申购记录详情弹窗 →「转为申购计划」（原详情页能
     }
   }
 
-  it('弹窗里有「转为申购计划」与右上角更新时间，确认后调接口并落到新计划的详情弹窗', async () => {
+  it('弹窗里有「转为申购计划」与右上角更新时间，确认后调接口、关闭弹窗并刷新当前列表', async () => {
     api.restoreRecordToPlan.mockResolvedValue(plan({ id: 99 }))
     const { router } = await openRecordDetail()
 
@@ -369,17 +373,20 @@ describe('申购记录详情弹窗 →「转为申购计划」（原详情页能
     await clickButton('转为申购计划')
     await nextTick()
     await clickDialogButton('确定')
+    await flushPromises()
 
     expect(api.restoreRecordToPlan).toHaveBeenCalledTimes(1)
     // 版本号走 If-Match，必须带上当前记录的 version
     expect(api.restoreRecordToPlan.mock.calls[0][0]).toBe(7)
     expect(api.restoreRecordToPlan.mock.calls[0][1]).toBe(2)
 
-    expect(router.currentRoute.value.name).toBe('purchase-materials')
-    expect(router.currentRoute.value.query.detail).toBe('99')
+    // 转为计划后留在申购记录页：关闭弹窗并刷新当前列表，不自动跳到申购计划页
+    expect(router.currentRoute.value.name).toBe('purchase-records')
+    expect(router.currentRoute.value.query.detail).toBeUndefined()
+    expect(detailSurfaces()).toHaveLength(0)
+    expect(api.records).toHaveBeenCalledTimes(2)
 
-    // 本页是 keepAlive 页，跳走后 watcher 仍会跑：不能拿计划的 id 去查申购记录，
-    // 也不能把计划列表刚写进的 ?detail= 改写掉（两个 id 空间独立，极易命中另一条记录）
+    // 本页是 keepAlive 页：不能拿计划的 id 去查申购记录（两个 id 空间独立，极易命中另一条记录）
     expect(api.record).toHaveBeenCalledTimes(1)
     expect(api.record).toHaveBeenCalledWith(7)
   })
