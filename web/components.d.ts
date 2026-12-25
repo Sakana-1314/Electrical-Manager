@@ -9,6 +9,7 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountSettingsModal: typeof import('./src/components/AccountSettingsModal.vue')['default']
+    ActionMenuButton: typeof import('./src/components/ActionMenuButton.vue')['default']
     ColumnVisibilityPicker: typeof import('./src/components/ColumnVisibilityPicker.vue')['default']
     DataTable: typeof import('./src/components/data/DataTable.vue')['default']
     DetailDialog: typeof import('./src/components/data/DetailDialog.vue')['default']

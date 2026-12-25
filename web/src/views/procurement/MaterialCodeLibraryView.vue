@@ -3,8 +3,8 @@ import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, ref } from 'vue'
 import type { DataTableColumns } from 'naive-ui'
 import { useDialog, useMessage } from 'naive-ui'
-import { ChevronDownOutline } from '@vicons/ionicons5'
 import type { MaterialCodeImportTable, MaterialCodeLibrary } from '@/api/generated'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import { procurementApi } from '@/api/procurement'
 import { useAuthStore } from '@/stores/auth'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
@@ -263,18 +263,15 @@ function onFileChange(event: Event) {
               价格表导入：{{ priceLastImportAt || '—' }}</span
             >
             <div class="filter-action-buttons">
-              <n-dropdown
+              <ActionMenuButton
                 v-if="auth.can('purchase:write')"
-                trigger="click"
+                label="导入"
+                secondary
                 :options="importOptions"
+                :loading="importing"
                 :disabled="importing"
                 @select="onImportSelect"
-              >
-                <n-button secondary :loading="importing" :disabled="importing">
-                  导入表格全量更新
-                  <n-icon class="import-caret" :component="ChevronDownOutline" />
-                </n-button>
-              </n-dropdown>
+              />
 
               <n-button @click="resetFilters">重置</n-button>
               <n-button type="primary" :loading="loading" @click="query">查询</n-button>
@@ -313,11 +310,5 @@ function onFileChange(event: Event) {
 <style scoped>
 .hidden-file-input {
   display: none;
-}
-
-/* 下拉菜单触发按钮的展开指示：贴在文字右侧。 */
-.import-caret {
-  margin-left: var(--list-filter-label-gap);
-  font-size: var(--list-split-icon-size);
 }
 </style>

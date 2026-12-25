@@ -183,6 +183,9 @@ describe('MaterialCodeLibraryView', () => {
       { key: 'material', label: '物料表' },
       { key: 'price', label: '价格表' },
     ])
+    // 导入收成悬浮展开的「导入」下拉菜单
+    expect(dropdown?.props('trigger')).toBe('hover')
+    expect(wrapper?.text()).toContain('导入')
   })
 
   it('选「价格表」后导入走价格表类型', async () => {

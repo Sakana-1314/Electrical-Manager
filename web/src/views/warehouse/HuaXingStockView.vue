@@ -15,6 +15,7 @@ import type { ExportOption } from '@/types/export'
 import { downloadBlob } from '@/utils/download'
 import { routeQueryString } from '@/utils/routeQuery'
 import { formatShanghaiTime, toShanghaiDate } from '@/utils/time'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
@@ -166,6 +167,10 @@ async function exportBatchQuery() {
 }
 function handleExport(key: string) {
   if (key === 'batch-query') void exportBatchQuery()
+}
+const importOptions = [{ key: 'update', label: '导入表格全量更新' }]
+function handleImportSelect(key: string) {
+  if (key === 'update') openFilePicker()
 }
 const importing = computed(() => importJob.running.value)
 const confirmImport = useImportConfirm(dialog)
@@ -455,15 +460,15 @@ function onFileChange(event: Event) {
                 :loading="exportingBatchQuery"
                 @select="handleExport"
               />
-              <n-button
+              <ActionMenuButton
                 v-if="auth.can('huaxing:write')"
+                label="导入"
                 secondary
+                :options="importOptions"
                 :loading="importing"
                 :disabled="importing"
-                @click="openFilePicker"
-              >
-                导入表格全量更新
-              </n-button>
+                @select="handleImportSelect"
+              />
 
               <n-button @click="resetFilters">重置</n-button>
               <n-button type="primary" :loading="loading" @click="query">查询</n-button>
