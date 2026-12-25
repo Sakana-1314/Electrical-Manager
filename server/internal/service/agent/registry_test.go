@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 )
@@ -112,18 +113,18 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 		t.Fatal("missing required fields should fail validation")
 	}
 	var upd updatePurchaseRecordArgs
-	if err := decodeToolArgs(json.RawMessage(`{"line_id":1,"version":2,"status":"已到货"}`), &upd); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"record":{"material_name":"保险丝"},"version":2,"status":"已到货"}`), &upd); err != nil {
 		t.Fatalf("update record args rejected: %v", err)
 	}
 	if upd.Status == nil || *upd.Status != "已到货" {
 		t.Fatalf("status not decoded: %+v", upd)
 	}
 	var updPlan updatePurchasePlanArgs
-	if err := decodeToolArgs(json.RawMessage(`{"id":1,"version":1,"status":"不存在的状态"}`), &updPlan); err == nil {
+	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝"},"version":1,"status":"不存在的状态"}`), &updPlan); err == nil {
 		t.Fatal("invalid plan status should fail validation")
 	}
 	var priceArgs updatePurchaseRecordArgs
-	if err := decodeToolArgs(json.RawMessage(`{"line_id":1,"version":1,"unit_price":"12.50"}`), &priceArgs); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"record":{"material_name":"保险丝"},"version":1,"unit_price":"12.50"}`), &priceArgs); err != nil {
 		t.Fatalf("decimal unit_price rejected: %v", err)
 	}
 	var searchArgs searchPlansArgs
@@ -131,11 +132,88 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 		t.Fatal("invalid bucket should fail validation")
 	}
 	var clearArgs updatePurchasePlanArgs
-	if err := decodeToolArgs(json.RawMessage(`{"id":1,"version":1,"material_code":""}`), &clearArgs); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝"},"version":1,"material_code":""}`), &clearArgs); err != nil {
 		t.Fatalf("blank material_code should decode for clearing: %v", err)
 	}
 	if clearArgs.MaterialCode == nil || len(clearArgs.changedFields()) != 1 || clearArgs.changedFields()[0] != "material_code" {
 		t.Fatalf("blank material_code should count as a change: %+v", clearArgs)
+	}
+}
+
+func TestSelectorsReplaceDatabaseIDs(t *testing.T) {
+	var upd updatePurchasePlanArgs
+	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝","model_spec":"RT18-32"},"version":1,"remark":"补充备注"}`), &upd); err != nil {
+		t.Fatalf("valid plan selector rejected: %v", err)
+	}
+	if upd.Plan.Name == nil || *upd.Plan.Name != "保险丝" || upd.Plan.ModelSpec == nil || *upd.Plan.ModelSpec != "RT18-32" {
+		t.Fatalf("plan selector decoded wrong: %+v", upd.Plan)
+	}
+	if err := decodeToolArgs(json.RawMessage(`{"plan":{"plan_date":"2026-12-25"},"version":1,"remark":"x"}`), &updatePurchasePlanArgs{}); err == nil {
+		t.Fatal("plan selector without identifying field should fail validation")
+	}
+	transfer := transferPlansArgs{Status: "已申购"}
+	if err := decodeToolArgs(json.RawMessage(`{"plans":[{"name":"保险丝","model_spec":"RT18-32"},{"name":"继电器","model_spec":"MY2N"}],"dry_run":true}`), &transfer); err != nil {
+		t.Fatalf("transfer plans rejected: %v", err)
+	}
+	if len(transfer.Plans) != 2 || transfer.Status != "已申购" {
+		t.Fatalf("transfer defaults/plans wrong: %+v", transfer)
+	}
+	if err := decodeToolArgs(json.RawMessage(`{"plans":[{}]}`), &transferPlansArgs{}); err == nil {
+		t.Fatal("empty plan selector in plans should fail validation")
+	}
+	var getRec getRecordArgs
+	if err := decodeToolArgs(json.RawMessage(`{"record":{"purchase_order_no":"申购 2026/12/25","material_name":"保险丝"}}`), &getRec); err != nil {
+		t.Fatalf("record selector rejected: %v", err)
+	}
+	if getRec.Record == nil || getRec.Record.PurchaseOrderNo == nil || getRec.Record.MaterialName == nil {
+		t.Fatalf("record selector not decoded: %+v", getRec)
+	}
+	if err := decodeToolArgs(json.RawMessage(`{"record":{"model_spec":"RT18-32"}}`), &getRecordArgs{}); err == nil {
+		t.Fatal("record selector without identifying field should fail validation")
+	}
+}
+
+func TestToolViewsAndOutputsExcludeDatabaseIDs(t *testing.T) {
+	code := "M-1"
+	plan := schema.PurchaseMaterialRead{
+		ID: 7, Version: 2, Name: "保险丝", ModelSpec: "RT18-32", MaterialCode: &code,
+		UnitName: "只", PlannedQty: jtype.MustDecimal("2.5"), PlanDate: jtype.NewDate(2026, 12, 25),
+		Status: domain.PlanStatusNormal, Usage: "检修",
+	}
+	caller := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite}
+	compact := compactPlan(plan, caller)
+	if _, ok := compact["id"]; ok {
+		t.Fatal("compact plan must not expose database id")
+	}
+	if _, ok := planDetail(plan, caller)["id"]; ok {
+		t.Fatal("plan detail must not expose database id")
+	}
+	sel := planSelectorFromRead(plan)
+	if _, ok := sel["id"]; ok {
+		t.Fatal("plan selector must not expose database id")
+	}
+	if sel["name"] != "保险丝" || sel["model_spec"] != "RT18-32" || sel["material_code"] != "M-1" {
+		t.Fatalf("plan selector fields wrong: %#v", sel)
+	}
+
+	rec := schema.PurchaseRecordRead{
+		LineID: 9, PurchaseRequestID: 11, Version: 3, MaterialName: "保险丝", ModelSpec: "RT18-32",
+		UnitName: "只", PurchaseQty: jtype.MustDecimal("1"), Status: "已申购",
+	}
+	compactRec := compactRecord(rec, caller)
+	if _, ok := compactRec["line_id"]; ok {
+		t.Fatal("compact record must not expose line_id")
+	}
+	detailRec := recordDetailMap(rec, caller)
+	if _, ok := detailRec["purchase_request_id"]; ok {
+		t.Fatal("record detail must not expose purchase_request_id")
+	}
+	rsel := recordSelectorFromRead(rec)
+	if rsel["material_name"] != "保险丝" || rsel["model_spec"] != "RT18-32" {
+		t.Fatalf("record selector fields wrong: %#v", rsel)
+	}
+	if _, ok := rsel["line_id"]; ok {
+		t.Fatal("record selector must not expose line_id")
 	}
 }
 
@@ -273,7 +351,7 @@ func TestReplayTurnEmitsStoredContent(t *testing.T) {
 
 func TestToolErrorPayloadIncludesNext(t *testing.T) {
 	err := toolErrorWithNext("PLAN_AMBIGUOUS", "匹配到多条", map[string]any{"candidates": []int{1, 2}},
-		nextAction("purchase_get_plan", "使用候选 id", nil))
+		nextAction("purchase_get_plan", "补充业务条件", nil))
 	payload := ToolErrorPayload(err)
 	if payload["code"] != "PLAN_AMBIGUOUS" || payload["details"] == nil || payload["suggested_next"] == nil {
 		t.Fatalf("payload = %#v", payload)

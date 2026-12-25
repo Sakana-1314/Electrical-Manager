@@ -146,7 +146,7 @@ func buildSystemPrompt(profile *model.AgentProfile, caller Caller, projectName s
 	}
 	b.WriteString(fmt.Sprintf("- 当前用户：%s（%s）\n", display, caller.Username))
 	if caller.ProjectID > 0 {
-		b.WriteString(fmt.Sprintf("- 当前申购项目：%s（id=%d）；申购类工具都在该项目下读写。\n", projectName, caller.ProjectID))
+		b.WriteString(fmt.Sprintf("- 当前申购项目：%s；申购类工具都在该项目下读写。\n", projectName))
 	}
 	b.WriteString("- 可用工具：")
 	names := make([]string, 0, len(tools))
