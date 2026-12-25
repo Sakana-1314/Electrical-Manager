@@ -572,6 +572,69 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	return items, total, nil
 }
 
+// PurchaseLocator 是用业务字段精确定位申购计划的条件；非 nil 字段按 AND 精确匹配（去首尾空白）。
+// 智能体 / MCP 工具用它按人类可读的业务条件定位计划，避免让模型传递数据库 id。
+type PurchaseLocator struct {
+	Name                *string
+	ModelSpec           *string
+	MaterialCode        *string
+	PlanDate            *jtype.Date
+	PlannedQty          *jtype.Decimal
+	UnitName            *string
+	Category            *string
+	Urgency             *string
+	DemandDepartment    *string
+	ActualDemandPerson  *string
+	PurchaseResponsible *string
+	Usage               *string
+}
+
+// LocatePurchases 按业务字段精确定位当前项目下的申购计划，返回最多 limit 条匹配与总数。
+func LocatePurchases(s *db.Session, loc PurchaseLocator, limit int64) ([]*Purchase, int64, error) {
+	w := common.Where{}
+	if err := w.Scope(s, ""); err != nil {
+		return nil, 0, err
+	}
+	exact := func(column string, value *string) {
+		if value != nil {
+			w.Add("TRIM("+column+") = ?", strings.TrimSpace(*value))
+		}
+	}
+	exact("name", loc.Name)
+	exact("model_spec", loc.ModelSpec)
+	exact("material_code", loc.MaterialCode)
+	exact("unit_name", loc.UnitName)
+	exact("category", loc.Category)
+	exact("urgency", loc.Urgency)
+	exact("demand_department", loc.DemandDepartment)
+	exact("actual_demand_person", loc.ActualDemandPerson)
+	exact("purchase_responsible", loc.PurchaseResponsible)
+	exact("`usage`", loc.Usage)
+	if loc.PlanDate != nil {
+		w.Add("plan_date = ?", *loc.PlanDate)
+	}
+	if loc.PlannedQty != nil {
+		w.Add("planned_qty = CAST(? AS NUMERIC)", loc.PlannedQty.String())
+	}
+	var total int64
+	if err := s.Get(&total, "SELECT COUNT(*) FROM purchase_material"+w.SQL(), w.Args...); err != nil {
+		return nil, 0, err
+	}
+	if total == 0 || limit <= 0 {
+		return []*Purchase{}, total, nil
+	}
+	var rows []model.PurchaseMaterial
+	args := append(append([]any{}, w.Args...), limit)
+	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material"+w.SQL()+" ORDER BY id DESC LIMIT ?", args...); err != nil {
+		return nil, 0, err
+	}
+	items := wrapPurchases(rows)
+	if err := LoadPurchaseRelations(s, items); err != nil {
+		return nil, 0, err
+	}
+	return items, total, nil
+}
+
 // PurchaseFilterOptions 对应 purchase_filter_options：返回（实际需求人, 采购负责人, 需求部门, 子项号, 紧急程度, 分类）去重排序列表。
 // status 为状态**值**（nil 表示不过滤）。
 func PurchaseFilterOptions(s *db.Session, status *string) (actualDemandPersons, purchaseResponsibles, demandDepartments, subitemNos, urgencies, categories []string, err error) {

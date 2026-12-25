@@ -124,12 +124,10 @@ func purchaseGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (an
 	return map[string]any{
 		"context": map[string]any{
 			"user": map[string]any{
-				"id":           caller.UserID,
 				"username":     caller.Username,
 				"display_name": displayName,
 			},
 			"project": map[string]any{
-				"id":     p.ID,
 				"name":   p.Name,
 				"source": caller.ProjectSource,
 			},
@@ -254,7 +252,7 @@ func purchaseSearchPlans(s *db.Session, caller Caller, raw json.RawMessage) (any
 		case planStageReady:
 			next = append(next, nextAction("purchase_transfer_plans",
 				"预检转入本页第一条可转记录计划（确认后再正式执行）",
-				map[string]any{"plan_ids": []int64{first.ID}, "dry_run": true}))
+				map[string]any{"plans": []map[string]any{planSelectorFromRead(first)}, "dry_run": true}))
 		}
 	}
 	if total == 0 {
@@ -265,8 +263,8 @@ func purchaseSearchPlans(s *db.Session, caller Caller, raw json.RawMessage) (any
 }
 
 type getPlanArgs struct {
-	ID    *int64  `json:"id" v:"gt=0"`
-	Query *string `json:"query" v:"min=1,max=255"`
+	Plan  *planSelector `json:"plan"`
+	Query *string       `json:"query" v:"min=1,max=255"`
 }
 
 func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
@@ -274,48 +272,53 @@ func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, er
 	if err := decodeToolArgs(raw, &args); err != nil {
 		return nil, err
 	}
-	if (args.ID == nil) == (args.Query == nil) {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "id 与 query 必须且只能提供一个"}
+	if (args.Plan == nil) == (args.Query == nil) {
+		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "plan 与 query 必须且只能提供一个"}
 	}
 	var read schema.PurchaseMaterialRead
-	if args.ID != nil {
-		item, err := material.FindPurchase(s, *args.ID)
-		if err != nil {
-			return nil, err
-		}
-		if item == nil {
-			return nil, toolErrorWithNext("PLAN_NOT_FOUND", fmt.Sprintf("申购计划 #%d 不存在", *args.ID),
-				map[string]any{"id": *args.ID},
-				nextAction("purchase_search_plans", "按物资名称或型号重新查找该计划",
-					map[string]any{"bucket": "all"}))
-		}
-		if item.StatusValue() == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
-			return nil, archivedForbiddenTool()
-		}
-		read = material.PurchaseRead(item)
-	} else {
+	if args.Query != nil {
 		query := strings.TrimSpace(*args.Query)
 		statuses := []string{domain.PlanStatusNormal, domain.PlanStatusDeferred}
 		if caller.IsSystemAdmin() {
 			statuses = append(statuses, domain.PlanStatusArchived)
 		}
 		reads, total, err := searchPlanReads(s, material.PurchaseSearch{
-			Keyword: &query, Status: statuses, Page: 1, PageSize: 6,
+			Keyword: &query, Status: statuses, Page: 1, PageSize: ambiguityCandidateLimit,
 		})
 		if err != nil {
 			return nil, err
 		}
-		if total == 0 {
+		switch {
+		case total == 0:
 			return nil, toolErrorWithNext("PLAN_NOT_FOUND", "没有找到匹配的申购计划", map[string]any{"query": query},
 				nextAction("purchase_search_plans", "扩大范围查询", map[string]any{"bucket": "all", "query": query}))
-		}
-		if total > 1 {
+		case total > 1:
 			return nil, toolErrorWithNext("PLAN_AMBIGUOUS",
-				fmt.Sprintf("“%s”匹配到 %d 条申购计划，请从候选中选择 id 后再调用", query, total),
+				fmt.Sprintf("“%s”匹配到 %d 条申购计划，请从候选中选择能区分的业务字段（如 name、model_spec、material_code、plan_date 等）组成 plan 条件后再调用", query, total),
 				map[string]any{"query": query, "total": total, "candidates": compactPlans(reads, caller)},
-				nextAction("purchase_get_plan", "使用候选中的 id 精确查看", nil))
+				nextAction("purchase_get_plan", "用候选中的业务字段组成 plan 条件精确查看", nil))
 		}
 		read = reads[0]
+	} else {
+		sel := args.Plan.view()
+		items, total, err := locatePlanItems(s, args.Plan, ambiguityCandidateLimit)
+		if err != nil {
+			return nil, err
+		}
+		if total == 0 {
+			return nil, planNotFoundError(sel)
+		}
+		if total > 1 {
+			reads := make([]schema.PurchaseMaterialRead, len(items))
+			for i, item := range items {
+				reads[i] = material.PurchaseRead(item)
+			}
+			return nil, planAmbiguousError(sel, total, reads, caller)
+		}
+		read = material.PurchaseRead(items[0])
+		if read.Status == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
+			return nil, archivedForbiddenTool()
+		}
 	}
 
 	stage := planStageOf(read)
@@ -326,9 +329,9 @@ func purchaseGetPlan(s *db.Session, caller Caller, raw json.RawMessage) (any, er
 			map[string]any{"query": read.Name}))
 	case planStageReady:
 		next = append(next, nextAction("purchase_transfer_plans", "该计划可转入申购记录，建议先预检",
-			map[string]any{"plan_ids": []int64{read.ID}, "dry_run": true}))
+			map[string]any{"plans": []map[string]any{planSelectorFromRead(read)}, "dry_run": true}))
 	}
-	summary := fmt.Sprintf("申购计划 #%d「%s」当前处于「%s」", read.ID, read.Name, stage.Label)
+	summary := fmt.Sprintf("申购计划%s当前处于「%s」", planTitle(read), stage.Label)
 	if len(stage.Blockers) > 0 {
 		summary += "；阻塞原因：" + strings.Join(stage.Blockers, "；")
 	}
@@ -494,7 +497,7 @@ func purchaseLookupMaterialCode(s *db.Session, caller Caller, raw json.RawMessag
 	next := []map[string]any{}
 	if exactCount > 0 {
 		next = append(next, nextAction("purchase_update_plan",
-			"确认后将 material_code 写入对应申购计划（需要计划 id 与最新 version）", nil))
+			"确认后用计划业务条件（name + model_spec 等）与最新 version 将 material_code 写入对应申购计划", nil))
 	} else if len(items) == 0 {
 		next = append(next, nextAction("purchase_search_plans", "查看待编码计划，确认准确的物资名称与型号",
 			map[string]any{"bucket": planStageUncoded}))
@@ -562,7 +565,7 @@ func purchaseSearchRecords(s *db.Session, caller Caller, raw json.RawMessage) (a
 	}
 	if len(reads) == 1 {
 		next = append(next, nextAction("purchase_get_record", "查看该记录完整详情与可执行动作",
-			map[string]any{"line_id": reads[0].LineID}))
+			map[string]any{"record": recordSelectorFromRead(reads[0])}))
 	}
 	if len(reads) == 0 {
 		next = append(next, nextAction("purchase_get_workbench", "查看当前项目待办概览", nil))
@@ -572,8 +575,8 @@ func purchaseSearchRecords(s *db.Session, caller Caller, raw json.RawMessage) (a
 }
 
 type getRecordArgs struct {
-	LineID *int64  `json:"line_id" v:"gt=0"`
-	Query  *string `json:"query" v:"min=1,max=255"`
+	Record *recordSelector `json:"record"`
+	Query  *string         `json:"query" v:"min=1,max=255"`
 }
 
 func purchaseGetRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, error) {
@@ -581,43 +584,45 @@ func purchaseGetRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, 
 	if err := decodeToolArgs(raw, &args); err != nil {
 		return nil, err
 	}
-	if (args.LineID == nil) == (args.Query == nil) {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "line_id 与 query 必须且只能提供一个"}
+	if (args.Record == nil) == (args.Query == nil) {
+		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "record 与 query 必须且只能提供一个"}
 	}
 	var line *purchaserequest.Line
-	if args.LineID != nil {
-		found, err := purchaserequest.FindPurchaseRecord(s, *args.LineID, false)
-		if err != nil {
-			return nil, err
-		}
-		if found == nil {
-			return nil, toolErrorWithNext("RECORD_NOT_FOUND", fmt.Sprintf("申购记录 #%d 不存在", *args.LineID),
-				map[string]any{"line_id": *args.LineID},
-				nextAction("purchase_search_records", "按采购单号 / 追溯号 / 物资名称查询申购记录", nil))
-		}
-		line = found
-	} else {
+	if args.Query != nil {
 		query := strings.TrimSpace(*args.Query)
 		lines, total, err := purchaserequest.SearchPurchaseRecords(s, purchaserequest.RecordSearch{
-			Keyword: &query, Page: 1, PageSize: 6,
+			Keyword: &query, Page: 1, PageSize: ambiguityCandidateLimit,
 		})
 		if err != nil {
 			return nil, err
 		}
-		if total == 0 {
+		switch {
+		case total == 0:
 			return nil, toolErrorWithNext("RECORD_NOT_FOUND", "没有找到匹配的申购记录", map[string]any{"query": query},
 				nextAction("purchase_search_records", "调整查询词或查看当前项目记录", map[string]any{"query": query}))
-		}
-		if total > 1 {
+		case total > 1:
 			reads := purchaserequest.PurchaseRecordReads(lines)
 			candidates := make([]map[string]any, len(reads))
 			for i, r := range reads {
 				candidates[i] = compactRecord(r, caller)
 			}
 			return nil, toolErrorWithNext("RECORD_AMBIGUOUS",
-				fmt.Sprintf("“%s”匹配到 %d 条申购记录，请从候选中选择 line_id 后再调用", query, total),
+				fmt.Sprintf("“%s”匹配到 %d 条申购记录，请从候选中选择能区分的业务字段（如 purchase_order_no、trace_no、material_code、purchase_qty 等）组成 record 条件后再调用", query, total),
 				map[string]any{"query": query, "total": total, "candidates": candidates},
-				nextAction("purchase_get_record", "使用候选中的 line_id 精确查看", nil))
+				nextAction("purchase_get_record", "用候选中的业务字段组成 record 条件精确查看", nil))
+		}
+		line = lines[0]
+	} else {
+		sel := args.Record.view()
+		lines, total, err := locateRecordLines(s, args.Record, ambiguityCandidateLimit)
+		if err != nil {
+			return nil, err
+		}
+		if total == 0 {
+			return nil, recordNotFoundError(sel)
+		}
+		if total > 1 {
+			return nil, recordAmbiguousError(sel, total, purchaserequest.PurchaseRecordReads(lines), caller)
 		}
 		line = lines[0]
 	}
@@ -625,9 +630,10 @@ func purchaseGetRecord(s *db.Session, caller Caller, raw json.RawMessage) (any, 
 	read := purchaserequest.PurchaseRecordRead(line)
 	next := []map[string]any{}
 	if canUseTool(caller, "purchase_update_record") {
-		next = append(next, nextAction("purchase_update_record", "如需修改，使用 line_id 与最新 version 调用", nil))
+		next = append(next, nextAction("purchase_update_record", "如需修改，使用 record 业务条件与最新 version 调用",
+			map[string]any{"record": recordSelectorFromRead(read), "version": read.Version}))
 	}
-	summary := fmt.Sprintf("申购记录 #%d「%s」当前状态为「%s」", read.LineID, read.MaterialName, read.Status)
+	summary := fmt.Sprintf("申购记录%s当前状态为「%s」", recordTitle(read), read.Status)
 	return map[string]any{
 		"item":           recordDetailMap(read, caller),
 		"summary":        summary,
@@ -661,8 +667,6 @@ func purchaseSearchTemplates(s *db.Session, caller Caller, raw json.RawMessage) 
 	for i, it := range items {
 		r := plantemplate.TemplateRead(it)
 		item := map[string]any{
-			"id":          r.ID,
-			"version":     r.Version,
 			"name":        r.Name,
 			"model_spec":  r.ModelSpec,
 			"unit_name":   r.UnitName,
