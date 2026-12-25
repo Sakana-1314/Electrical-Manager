@@ -1,5 +1,11 @@
 {
   "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/*/tSwWPSAZlo.txt",
+      "destination": "/tSwWPSAZlo.txt"
+    }
+  ],
   "headers": [
     {
       "source": "/*",

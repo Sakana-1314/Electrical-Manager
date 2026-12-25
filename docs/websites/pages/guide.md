@@ -223,6 +223,7 @@ curl -s https://electrical.yangrucheng.top/share/tSwWPSAZlo.txt       # 任意�
 | 部署配置 | `web/edgeone.json`（EdgeOne 项目根目录为 `web/`） |
 | 构建命令 | `npm run build` 经 `web/scripts/build.mjs` 在 POSIX 构建机上先尽量提升 `nofile`，再执行 `vue-tsc -b && vite build`（即 `build:ci`）。EdgeOne 构建容器的 nofile 软限制较低，直接构建可能报 `EMFILE: too many open files`；若平台仍失败，把构建命令改成 `sh -c 'ulimit -n 65535; npm run build'`。 |
 | 构建产物 | `dist/`（JS/CSS 在 `dist/yangrucheng-assets/`，文件名带内容 hash） |
+| 校验文件回写 | `rewrites` 把 `/*/tSwWPSAZlo.txt` 回写到根目录的 `/tSwWPSAZlo.txt`（与 Cloudflare Workers 一致），任意目录下的校验文件请求都返回 `web/public/tSwWPSAZlo.txt` |
 | 安全响应头 | `/*` 规则下发基础安全头与 SPA CSP（与 nginx 的 `security-headers.conf` / `csp.conf` 一致） |
 | 缓存规则 | `/*` → `Cache-Control: no-cache`（入口 HTML 与深链每次协商）；`/yangrucheng-assets/*` → `public, max-age=31536000, immutable`；`/*.png`、`/*.jpg` → `public, max-age=1209600`（14 天） |
 
@@ -236,6 +237,7 @@ EdgeOne 对多条同时命中的 `headers` 规则的优先级没有写在文档�
 curl -I https://electrical.example.com/dashboard                 # no-cache + CSP + 基础头
 curl -I https://electrical.example.com/yangrucheng-assets/x.js   # immutable 长缓存
 curl -I https://electrical.example.com/logo.png                  # 14 天缓存
+curl -s https://electrical.example.com/share/tSwWPSAZlo.txt       # 任意目录校验文件回写到根目录文件
 ```
 
 若发现全局 `no-cache` 覆盖了 `/yangrucheng-assets/*` 的长缓存（表现为资源也返回 `no-cache`），说明该平台按「先匹配」而非「更具体优先」处理规则：把资源规则移到 `/*` 之前，或在 EdgeOne 控制台改用具名缓存规则。

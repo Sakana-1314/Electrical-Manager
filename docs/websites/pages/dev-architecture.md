@@ -445,7 +445,7 @@ Apifox 智能 Mock，按字段名自己编数据（见 [/api](/api)）。
 | 构建变量与跨域/CDN | 见 [前后端分离部署](/guide#前后端分离部署) |
 | `web/Dockerfile` | 两阶段：`node:22-alpine` 执行 `npm ci` + `npm run build`（`ARG VITE_API_BASE_URL` 与 `ARG VITE_API_BASE_URLS` 经 `ENV` 注入，后者优先），再用 `nginx:1.27-alpine` 托管 `/app/dist`；`EXPOSE 80`，健康检查 `wget -q --spider http://127.0.0.1/` |
 | `web/nginx.conf` | `location /api/` 反代到 `http://backend:8000`（带 `X-Real-IP`/`X-Forwarded-*`，`proxy_read_timeout 60s`）；`location /` 用 `try_files $uri $uri/ /index.html` 支持 history 路由；静态资源（js/css/图片/字体）7 天 `immutable` 缓存；`client_max_body_size 50m` |
-| `web/edgeone.json` | 静态托管的输出目录 `dist` 与 `/yangrucheng-assets/*`、`*.png`、`*.jpg` 的 14 天缓存头 |
+| `web/edgeone.json` | 静态托管的输出目录 `dist`、`/*/tSwWPSAZlo.txt` → `/tSwWPSAZlo.txt` 的校验文件回写，以及 `/yangrucheng-assets/*`、`*.png`、`*.jpg` 的 14 天缓存头 |
 
 
 
