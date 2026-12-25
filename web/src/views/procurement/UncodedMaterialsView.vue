@@ -128,6 +128,11 @@ function handleMoved() {
   void load()
 }
 
+/** 详情弹窗「查历史」里的记录转为计划 / 再次申购：计划列表多了一条，按原条件重查。 */
+function handleListChanged() {
+  void load()
+}
+
 function rowProps(row: PurchaseMaterial) {
   return {
     style: 'cursor: pointer',
@@ -209,6 +214,7 @@ function handleExport(key: string) {
       @saved="handleSaved"
       @deleted="handleDeleted"
       @moved="handleMoved"
+      @list-changed="handleListChanged"
     />
   </div>
 </template>

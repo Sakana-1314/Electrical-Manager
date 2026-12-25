@@ -774,6 +774,11 @@ async function handlePlanMoved() {
   markListStale('purchase-records')
 }
 
+/** 详情弹窗「查历史」里的记录转为计划 / 再次申购：当前筛选下多了一条计划，按原条件重查列表。 */
+async function handlePlanListChanged() {
+  await Promise.all([load(), loadFilterOptions()])
+}
+
 /**
  * 当前标签页实例是否仍处于激活状态。
  * 标签页关闭 / 被淘汰后旧缓存键的实例不会立即卸载，它的路由 watcher 仍会响应全局导航；
@@ -1492,6 +1497,7 @@ onBeforeUnmount(() => {
       @saved="handlePlanSaved"
       @deleted="handlePlanDeleted"
       @moved="handlePlanMoved"
+      @list-changed="handlePlanListChanged"
     />
     <ShareLinkDialog
       v-model:show="showShare"
