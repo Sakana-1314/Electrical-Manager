@@ -272,6 +272,7 @@ function rowProps(row: InventoryBalance) {
         :data="items"
         :loading="loading"
         :row-props="rowProps"
+        :row-number-offset="(page - 1) * pageSize"
         :row-key="(r: InventoryBalance) => r.stock_material_id" />
       <div class="pagination-bar">
         <n-pagination

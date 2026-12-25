@@ -488,6 +488,7 @@ function onFileChange(event: Event) {
         :columns="columns"
         :data="items"
         :loading="loading"
+        :row-number-offset="(page - 1) * pageSize"
         :row-key="(row: HuaXingInventory) => row.id"
       />
       <div class="pagination-bar">

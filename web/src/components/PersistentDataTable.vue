@@ -63,6 +63,7 @@ function withResizableWidths(
     }
     if ('type' in column) return column // 选择列 / 展开列不参与拖动
     const base = column as DataTableBaseColumn<DataTableRowData>
+    if (base.resizable === false) return base // 页面显式固定（如行号勾选融合列）
     const saved =
       base.key !== undefined && base.key !== null ? widths.value[String(base.key)] : undefined
     if (base.width === undefined && base.minWidth === undefined && saved === undefined) return base

@@ -265,6 +265,7 @@ function rowProps(row: StockMaterial) {
         :data="items"
         :loading="loading"
         :row-props="rowProps"
+        :row-number-offset="(page - 1) * pageSize"
         :row-key="(row: StockMaterial) => row.id"
       />
       <div class="pagination-bar">

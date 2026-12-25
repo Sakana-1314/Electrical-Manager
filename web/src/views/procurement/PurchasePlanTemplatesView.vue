@@ -400,10 +400,6 @@ const visibleColumnKeys = ref<TemplateColumnKey[]>(displayColumns.map((item) => 
 const fieldOptions = displayColumns.map((item) => ({ label: item.label, value: item.key }))
 const columns = computed<DataTableColumns<PurchasePlanTemplate>>(() =>
   preventTableColumnCompression([
-    {
-      type: 'selection',
-      disabled: () => !auth.can('purchase:write'),
-    },
     ...displayColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
       .map((item) => item.column),
@@ -738,6 +734,8 @@ onBeforeUnmount(() => {
           :loading="loading"
           :remote="true"
           :row-props="rowProps"
+          :row-selectable="() => auth.can('purchase:write')"
+          :row-number-offset="(page - 1) * pageSize"
           :row-key="(row: PurchasePlanTemplate) => row.id"
         />
         <div class="pagination-bar">
