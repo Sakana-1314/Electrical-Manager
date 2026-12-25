@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DataTable from '@/components/data/DataTable.vue'
-import { h, ref, watch } from 'vue'
+import { h, onActivated, onDeactivated, ref, watch } from 'vue'
 import { NButton, NTag, useDialog, useMessage } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import { inventoryApi } from '@/api/inventory'
@@ -109,14 +109,43 @@ function toggled(value: boolean) {
   if (!value) void closeDetail()
 }
 
+/**
+ * 当前标签页实例是否仍处于激活状态：标签页关闭 / 被淘汰后旧缓存键的实例不会立即卸载，
+ * 其路由 watcher 仍会响应全局导航；不判断激活状态会跟着新实例再开一份弹窗。
+ */
+const pageActive = ref(true)
+let wasDeactivated = false
+onDeactivated(() => {
+  pageActive.value = false
+  wasDeactivated = true
+  // 弹窗 teleport 到 body，停用不会自动隐藏：收起本地状态，重新激活时按 URL 的 ?detail= 恢复
+  if (showModal.value) {
+    showModal.value = false
+    materialId.value = null
+  }
+})
+
+function syncDetailFromRoute() {
+  if (route.name !== 'stock-materials') return
+  const id = Number(routeQueryString(route.query.detail))
+  if (!Number.isInteger(id) || id <= 0) return
+  if (showModal.value && materialId.value === id) return
+  void openDetail(id)
+}
+
+onActivated(() => {
+  pageActive.value = true
+  if (!wasDeactivated) return
+  wasDeactivated = false
+  syncDetailFromRoute()
+})
+
 // URL → 弹窗的唯一入口：用 watch 而不是 onMounted，keepAlive / 同页导航都能生效
 watch(
   () => routeQueryString(route.query.detail),
-  (raw) => {
-    const id = Number(raw)
-    if (!Number.isInteger(id) || id <= 0) return
-    if (showModal.value && materialId.value === id) return
-    void openDetail(id)
+  () => {
+    if (!pageActive.value) return
+    syncDetailFromRoute()
   },
   { immediate: true },
 )

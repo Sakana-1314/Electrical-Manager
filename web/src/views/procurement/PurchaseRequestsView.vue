@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DataTable from '@/components/data/DataTable.vue'
-import { computed, h, onMounted, reactive, ref, watch } from 'vue'
+import { computed, h, onActivated, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { NTag, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
@@ -755,7 +755,7 @@ function closeDetail() {
   return syncDetailQuery(null)
 }
 
-/** 按 id 打开详情弹窗（旧详情页链接、转为计划/再次申购跳转等都用它）。 */
+/** 按 id 打开详情弹窗（旧详情页链接等都用它）。 */
 async function openDetailById(lineId: number) {
   detailId.value = lineId
   const knownProjectId =
@@ -773,18 +773,49 @@ async function openDetailById(lineId: number) {
   }
 }
 
+/**
+ * 当前标签页实例是否仍处于激活状态。
+ * 标签页关闭 / 被淘汰后旧缓存键的实例不会立即卸载，它的路由 watcher 仍会响应全局导航；
+ * 不判断激活状态时，同一路由的旧实例会跟着新实例再开一份弹窗（界面一次点出多个弹窗）。
+ */
+const pageActive = ref(true)
+let wasDeactivated = false
+onDeactivated(() => {
+  pageActive.value = false
+  wasDeactivated = true
+  // 弹窗内容 teleport 到 body，不会随 keep-alive 停用一起隐藏：停用时收起本地状态，
+  // 但不改 URL；重新激活时再按 URL 上的 ?detail= 恢复。
+  if (showEdit.value) {
+    showEdit.value = false
+    editing.value = null
+    detailId.value = null
+  }
+})
+
+function syncDetailFromRoute() {
+  // 本页是 keepAlive 页：跳去申购计划时本页只是被停用，watcher 仍会跑。必须只认自己这条路由，
+  // 否则会拿计划的 id 去查申购记录（两个 id 空间独立、极易命中别人），
+  // 并把计划列表刚写进的 `?detail=` 改写成记录 id。
+  if (route.name !== 'purchase-records') return
+  const id = Number(routeQueryString(route.query.detail))
+  if (!Number.isInteger(id) || id <= 0) return
+  if (showEdit.value && detailId.value === id) return
+  void openDetailById(id)
+}
+
+onActivated(() => {
+  pageActive.value = true
+  if (!wasDeactivated) return
+  wasDeactivated = false
+  syncDetailFromRoute()
+})
+
 // URL → 弹窗的唯一入口：用 watch 而不是 onMounted，keepAlive / 同页导航都能生效
 watch(
   () => routeQueryString(route.query.detail),
-  (raw) => {
-    // 本页是 keepAlive 页：跳去申购计划（「转为申购计划」成功后）时本页只是被停用，watcher 仍会
-    // 跑。必须只认自己这条路由，否则会拿计划的 id 去查申购记录（两个 id 空间独立、极易命中别人），
-    // 并把计划列表刚写进的 `?detail=` 改写成记录 id。
-    if (route.name !== 'purchase-records') return
-    const id = Number(raw)
-    if (!Number.isInteger(id) || id <= 0) return
-    if (showEdit.value && detailId.value === id) return
-    void openDetailById(id)
+  () => {
+    if (!pageActive.value) return
+    syncDetailFromRoute()
   },
   { immediate: true },
 )
@@ -802,16 +833,18 @@ async function onRecordDeleted() {
   await Promise.all([load(), loadFilterOptions()])
 }
 
-async function onRecordRestored(planId: number) {
+async function onRecordRestored() {
+  // 转为申购计划 / 再次申购成功后只关闭弹窗并刷新当前记录列表；计划列表靠失效标记在切换
+  // 过去时自动刷新，不自动跳页打断当前核对流程。
   markListStale('purchase-plans')
   await closeDetail()
-  await router.push({ name: 'purchase-materials', query: { detail: String(planId) } })
+  await Promise.all([load(), loadFilterOptions()])
 }
 
-async function onReapplyCreated(planId: number) {
+async function onReapplyCreated() {
   markListStale('purchase-plans')
   await closeDetail()
-  await router.push({ name: 'purchase-materials', query: { detail: String(planId) } })
+  await Promise.all([load(), loadFilterOptions()])
 }
 
 function openBatchEdit() {

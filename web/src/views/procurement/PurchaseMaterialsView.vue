@@ -1,6 +1,16 @@
 <script setup lang="ts">
 import DataTable from '@/components/data/DataTable.vue'
-import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import {
+  computed,
+  h,
+  onActivated,
+  onBeforeUnmount,
+  onDeactivated,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from 'vue'
 import { useDialog, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
 import { useRoute, useRouter } from 'vue-router'
 import type {
@@ -748,19 +758,55 @@ async function handlePlanDeleted() {
   await Promise.all([load(), loadFilterOptions()])
 }
 
-async function handlePlanMoved(recordLineId: number) {
+async function handlePlanMoved() {
+  // 转入成功后只关闭弹窗并刷新当前计划列表；记录列表靠失效标记在切换过去时自动刷新，
+  // 不自动跳页打断当前核对流程。
   await Promise.all([load(), loadFilterOptions()])
   markListStale('purchase-records')
-  // 原详情页转入后直接落到新记录的详情；记录详情同样是弹窗，因此跳记录列表并由 ?detail= 打开它
-  await router.push({ name: 'purchase-records', query: { detail: String(recordLineId) } })
 }
 
+/**
+ * 当前标签页实例是否仍处于激活状态。
+ * 标签页关闭 / 被淘汰后旧缓存键的实例不会立即卸载，它的路由 watcher 仍会响应全局导航；
+ * 不判断激活状态时，同一路由的旧实例会跟着新实例再开一份弹窗（界面一次点出多个弹窗）。
+ */
+const pageActive = ref(true)
+let wasDeactivated = false
+onDeactivated(() => {
+  pageActive.value = false
+  wasDeactivated = true
+  // 弹窗内容 teleport 到 body，不会随 keep-alive 停用一起隐藏：停用时收起本地状态，
+  // 但不改 URL；重新激活时再按 URL 上的 ?detail= 恢复。
+  if (showDetail.value) {
+    showDetail.value = false
+    detailPlan.value = null
+    detailId.value = null
+  }
+})
+
+function syncDetailFromRoute() {
+  // 本页是 keepAlive 页：跳去申购记录时本页只是被停用，watcher 仍会跑。必须只认自己这条路由，
+  // 否则会拿对方的 id 去查自己的数据，并把对方刚写进的 `?detail=` 改写成自己的 id。
+  if (route.name !== 'purchase-materials') return
+  const id = Number(routeQueryString(route.query.detail))
+  if (!Number.isInteger(id) || id <= 0) return
+  if (showDetail.value && detailId.value === id) return
+  void openDetailById(id)
+}
+
+onActivated(() => {
+  pageActive.value = true
+  if (!wasDeactivated) return
+  wasDeactivated = false
+  syncDetailFromRoute()
+})
+
 // 工作台「新建申购计划」快捷入口：?create=1 打开新建弹窗，随即把该参数从 URL 去掉
-// （刷新 / 后退不会再次弹出）。同样只认本页路由，keepAlive 停用期间不响应。
+// （刷新 / 后退不会再次弹出）。同样只认本页路由且必须是激活实例。
 watch(
   () => routeQueryString(route.query.create),
   async (raw) => {
-    if (route.name !== 'purchase-materials' || raw !== '1') return
+    if (route.name !== 'purchase-materials' || !pageActive.value || raw !== '1') return
     await router.replace({ query: { ...route.query, create: undefined } })
     if (canWrite.value) openCreate()
   },
@@ -770,15 +816,9 @@ watch(
 // URL → 弹窗的唯一入口：用 watch 而不是 onMounted，keepAlive / 同页导航都能生效
 watch(
   () => routeQueryString(route.query.detail),
-  (raw) => {
-    // 本页是 keepAlive 页：跳去申购记录（转入成功后、记录「转为申购计划」跳回来）时本页只是被
-    // 停用，watcher 仍会跑。必须只认自己这条路由，否则会拿对方的 id 去查自己的数据，
-    // 并把对方刚写进的 `?detail=` 改写成自己的 id（两条列表来回打架）。
-    if (route.name !== 'purchase-materials') return
-    const id = Number(raw)
-    if (!Number.isInteger(id) || id <= 0) return
-    if (showDetail.value && detailId.value === id) return
-    void openDetailById(id)
+  () => {
+    if (!pageActive.value) return
+    syncDetailFromRoute()
   },
   { immediate: true },
 )
@@ -951,8 +991,8 @@ async function batchMove() {
     message.success(`已将 ${selectedPlans.value.length} 条计划转为申购记录`)
     checkedRowKeys.value = []
     showBatch.value = false
-    markListStale('purchase-plans', 'purchase-records')
-    await router.push('/procurement/records')
+    markListStale('purchase-records')
+    await Promise.all([load(), loadFilterOptions()])
   } catch (error) {
     message.error(error instanceof Error ? error.message : '批量转入失败')
   } finally {
