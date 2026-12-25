@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { h, ref, watch } from 'vue'
 import { NTag, type DataTableColumns, useMessage } from 'naive-ui'
-import type { PurchaseRecord } from '@/api/generated'
-import { procurementApi } from '@/api/procurement'
+import { procurementApi, type PurchaseRecordRow } from '@/api/procurement'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 import { renderTwoLineText } from '@/utils/tableText'
 import { formatDate } from '@/utils/time'
@@ -17,7 +16,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'update:show': [value: boolean]
-  select: [record: PurchaseRecord]
+  select: [record: PurchaseRecordRow]
   search: [filters: { materialCode: string; name: string; modelSpec: string }]
 }>()
 
@@ -29,13 +28,13 @@ const searchModelSpec = ref('')
 const defaultMaterialCode = ref('')
 const defaultName = ref('')
 const defaultModelSpec = ref('')
-const items = ref<PurchaseRecord[]>([])
+const items = ref<PurchaseRecordRow[]>([])
 const total = ref(0)
 const page = ref(1)
 const pageSize = ref(10)
 const loading = ref(false)
 
-const columns: DataTableColumns<PurchaseRecord> = [
+const columns: DataTableColumns<PurchaseRecordRow> = [
   {
     title: '需求日期',
     key: 'plan_date',
@@ -108,7 +107,7 @@ const columns: DataTableColumns<PurchaseRecord> = [
 ]
 
 /** 整行可点击：交给父组件打开已有的申购记录详情弹窗。 */
-function rowProps(row: PurchaseRecord) {
+function rowProps(row: PurchaseRecordRow) {
   return {
     style: 'cursor: pointer',
     onMousedown: rowClickGuard.onMouseDown,
@@ -267,7 +266,7 @@ function changePage(value: number) {
       :columns="columns"
       :data="items"
       :loading="loading"
-      :row-key="(row: PurchaseRecord) => row.line_id"
+      :row-key="(row: PurchaseRecordRow) => row.line_id"
       :row-props="rowProps"
       :scroll-x="1160"
     />

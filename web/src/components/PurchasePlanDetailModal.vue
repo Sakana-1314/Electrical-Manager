@@ -2,19 +2,15 @@
 import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useDialog, useMessage, type FormInst, type FormRules } from 'naive-ui'
 import { useRouter } from 'vue-router'
-import type {
-  FileObject,
-  MaterialCodeLibrary,
-  PurchaseMaterialWrite,
-  PurchaseRecord,
-} from '@/api/generated'
-import { procurementApi, type PurchaseMaterialRow } from '@/api/procurement'
+import type { FileObject, MaterialCodeLibrary, PurchaseMaterialWrite } from '@/api/generated'
+import { procurementApi, type PurchaseMaterialRow, type PurchaseRecordRow } from '@/api/procurement'
 import { useProjectStore } from '@/stores/project'
 import { submitConfig } from '@/api/idempotency'
 import ImageUploader from '@/components/ImageUploader.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import MaterialCodeSelector from '@/components/MaterialCodeSelector.vue'
 import PurchaseRecordHistoryDialog from '@/components/PurchaseRecordHistoryDialog.vue'
+import PurchaseRecordDetailModal from '@/components/PurchaseRecordDetailModal.vue'
 import QuantityInput from '@/components/QuantityInput.vue'
 import {
   defaultDemandDepartment,
@@ -27,6 +23,7 @@ import {
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useSubmitKey } from '@/composables/useSubmitKey'
 import { useFormDiff } from '@/composables/useFormDiff'
+import { markListStale } from '@/composables/useListRefresh'
 import { useAuthStore } from '@/stores/auth'
 import {
   defaultPurchaseOrderNo,
@@ -53,6 +50,8 @@ const emit = defineEmits<{
   deleted: []
   /** 已转入申购记录，带回新记录的行 id。 */
   moved: [recordLineId: number]
+  /** 「查历史」里的记录转为计划 / 再次申购成功：计划列表多了一条，父级按当前筛选重查。 */
+  listChanged: []
 }>()
 
 const router = useRouter()
@@ -99,6 +98,11 @@ const saving = ref(false)
 const submitKey = useSubmitKey()
 const deleting = ref(false)
 const showHistory = ref(false)
+/** 历史记录点开的详情弹窗：与历史弹窗叠加显示，不跳转到申购记录页。 */
+const showHistoryRecord = ref(false)
+const historyRecord = ref<PurchaseRecordRow | null>(null)
+/** 记录详情保存 / 删除后自增，触发历史列表按原条件重查。 */
+const historyReloadToken = ref(0)
 const images = ref<FileObject[]>([])
 /** 图片附件是否还有在途上传：有则禁用保存，避免 `image_ids` 漏掉还没传完的图。 */
 const imagesUploading = ref(false)
@@ -498,9 +502,37 @@ async function moveToRecord() {
   }
 }
 
-/** 历史申购记录点某条：跳到申购记录列表并复用其详情弹窗（本弹窗没有记录详情）。 */
-function openHistoryRecord(record: PurchaseRecord) {
-  void router.push({ name: 'purchase-records', query: { detail: String(record.line_id) } })
+/**
+ * 历史申购记录点某条：在本页上层叠加申购记录详情弹窗。
+ * 不能跳转到申购记录页——跳页会停用当前计划弹窗，正在填写的计划内容与历史查询条件都会丢。
+ */
+function openHistoryRecord(record: PurchaseRecordRow) {
+  historyRecord.value = record
+  showHistoryRecord.value = true
+}
+
+function handleHistoryRecordShow(value: boolean) {
+  showHistoryRecord.value = value
+  if (!value) historyRecord.value = null
+}
+
+function handleHistoryRecordSaved() {
+  // 状态 / 单号等可能已改：历史列表按当前搜索条件重查，不重新打开计划弹窗
+  historyReloadToken.value += 1
+}
+
+function handleHistoryRecordDeleted() {
+  handleHistoryRecordShow(false)
+  historyReloadToken.value += 1
+  markListStale('purchase-records')
+}
+
+/** 转为申购计划 / 再次申购：历史记录消失、计划列表多一条，收起记录详情并让父级重查。 */
+function handleHistoryRecordPlanCreated() {
+  handleHistoryRecordShow(false)
+  historyReloadToken.value += 1
+  markListStale('purchase-records')
+  emit('listChanged')
 }
 </script>
 
@@ -795,7 +827,17 @@ function openHistoryRecord(record: PurchaseRecord) {
   <PurchaseRecordHistoryDialog
     v-model:show="showHistory"
     :initial-name="form.name"
+    :reload-token="historyReloadToken"
     @select="openHistoryRecord"
+  />
+  <PurchaseRecordDetailModal
+    :show="showHistoryRecord"
+    :record="historyRecord"
+    @update:show="handleHistoryRecordShow"
+    @saved="handleHistoryRecordSaved"
+    @deleted="handleHistoryRecordDeleted"
+    @restored="handleHistoryRecordPlanCreated"
+    @reapply-created="handleHistoryRecordPlanCreated"
   />
 </template>
 
