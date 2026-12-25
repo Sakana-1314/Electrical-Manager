@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { defineComponent, h } from 'vue'
 import { procurementApi } from '@/api/procurement'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
@@ -191,6 +192,28 @@ afterEach(() => {
 })
 
 describe('申购计划导出菜单', () => {
+  it('批量操作收进「批量」下拉菜单，未勾选时菜单项禁用、勾选后可打开批量修改', async () => {
+    await mountList([plan({ id: 1 }), plan({ id: 2, name: '断路器' })])
+
+    const menu = wrapper!
+      .findAllComponents(ActionMenuButton)
+      .find((item) => String(item.props('label')).startsWith('批量'))
+    expect(menu).toBeTruthy()
+    expect(menu!.props('label')).toBe('批量（0）')
+    const options = () =>
+      menu!.props('options') as Array<{ key: string; label: string; disabled?: boolean }>
+    expect(options().map((option) => option.label)).toEqual(['批量修改', '批量转为申购记录'])
+    expect(options().every((option) => option.disabled)).toBe(true)
+
+    await selectBothPlans()
+    expect(menu!.props('label')).toBe('批量（2）')
+    expect(options().every((option) => !option.disabled)).toBe(true)
+
+    menu!.vm.$emit('select', 'edit')
+    await flushPromises()
+    expect(document.body.textContent).toContain('批量修改申购计划')
+  })
+
   it('导出菜单按 查询结果 / 链接分享 / 申购评审表 / WMS 申购表 排序', async () => {
     await mountList([plan()])
 

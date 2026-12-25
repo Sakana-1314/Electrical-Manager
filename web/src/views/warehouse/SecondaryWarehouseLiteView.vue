@@ -8,6 +8,7 @@ import { secondaryWarehouseApi } from '@/api/secondaryWarehouse'
 import { useAuthStore } from '@/stores/auth'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import LoadingMask from '@/components/LoadingMask.vue'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import { useImportConfirm } from '@/composables/useImportConfirm'
 import { useImportJob } from '@/composables/useImportJob'
 import { usePagedTable } from '@/composables/usePagedTable'
@@ -106,6 +107,11 @@ function openFilePicker() {
   fileInput.value?.click()
 }
 
+const importOptions = [{ key: 'update', label: '导入表格全量更新' }]
+function handleImportSelect(key: string) {
+  if (key === 'update') openFilePicker()
+}
+
 function showImportSummary(result: Record<string, unknown> | null) {
   const importedCount = Number(result?.imported_count ?? 0)
   dialog.success({
@@ -181,15 +187,15 @@ function onFileChange(event: Event) {
             >共 {{ total.toLocaleString() }} 条 · 上次导入：{{ lastImportAt || '—' }}</span
           >
           <div class="filter-action-buttons">
-            <n-button
+            <ActionMenuButton
               v-if="auth.can('lite:write')"
+              label="导入"
               secondary
+              :options="importOptions"
               :loading="importing"
               :disabled="importing"
-              @click="openFilePicker"
-            >
-              导入表格全量更新
-            </n-button>
+              @select="handleImportSelect"
+            />
 
             <n-button @click="resetFilters">重置</n-button>
             <n-button type="primary" :loading="loading" @click="query">查询</n-button>

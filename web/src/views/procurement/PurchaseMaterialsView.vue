@@ -25,6 +25,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 import { markListStale } from '@/composables/useListRefresh'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
 import ExportLoadingOverlay from '@/components/ExportLoadingOverlay.vue'
@@ -348,6 +349,14 @@ const exportOptions = computed<ExportOption[]>(() => {
   }
   return options
 })
+const batchOptions = computed(() => [
+  { key: 'edit', label: '批量修改', disabled: !selectedPlans.value.length },
+  { key: 'move', label: '批量转为申购记录', disabled: !selectedPlans.value.length },
+])
+function handleBatchSelect(key: string) {
+  if (key === 'edit') openBatchEdit()
+  if (key === 'move') openBatchMove()
+}
 const showShare = ref(false)
 const exportLoading = computed(
   () => resultExporting.value || approvalExporting.value || batchExporting.value,
@@ -1202,12 +1211,12 @@ onBeforeUnmount(() => {
                   @select="handleExport"
                 />
                 <template v-if="canWrite">
-                  <n-button :disabled="!selectedPlans.length" @click="openBatchEdit">
-                    批量修改（{{ selectedPlans.length }}）
-                  </n-button>
-                  <n-button :disabled="!selectedPlans.length" @click="openBatchMove">
-                    批量转为申购记录（{{ selectedPlans.length }}）
-                  </n-button>
+                  <ActionMenuButton
+                    :label="`批量（${selectedPlans.length}）`"
+                    aria-label="打开批量操作菜单"
+                    :options="batchOptions"
+                    @select="handleBatchSelect"
+                  />
                   <n-button type="primary" @click="openCreate">新建申购计划</n-button>
                 </template>
               </n-space>

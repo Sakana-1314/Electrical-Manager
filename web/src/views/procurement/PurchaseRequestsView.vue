@@ -11,6 +11,7 @@ import type {
 import { procurementApi, type PurchaseRecordRow as PurchaseRecord } from '@/api/procurement'
 import { AppError } from '@/api/client'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
+import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import ExportLoadingOverlay from '@/components/ExportLoadingOverlay.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
@@ -205,6 +206,12 @@ const exportOptions = computed<ExportOption[]>(() => [
   },
 ])
 const showShare = ref(false)
+const batchOptions = computed(() => [
+  { key: 'edit', label: '批量修改', disabled: !selectedRecords.value.length },
+])
+function handleBatchSelect(key: string) {
+  if (key === 'edit') openBatchEdit()
+}
 // 异步导出（含图片渲染耗时较长）：提交 202 秒回 → 轮询 → 下载
 const { running: resultExporting, run: runResultExport } =
   useExportJob<PurchaseRecordResultExportRequest>({
@@ -1128,13 +1135,13 @@ onMounted(() => {
             />
             <div class="filter-action-buttons">
               <n-space align="center">
-                <n-button
+                <ActionMenuButton
                   v-if="canWrite"
-                  :disabled="!selectedRecords.length"
-                  @click="openBatchEdit"
-                >
-                  批量修改（{{ selectedRecords.length }}）
-                </n-button>
+                  :label="`批量（${selectedRecords.length}）`"
+                  aria-label="打开批量操作菜单"
+                  :options="batchOptions"
+                  @select="handleBatchSelect"
+                />
                 <n-tag :bordered="false" round type="info">共 {{ total }} 条记录</n-tag>
                 <ExportButton
                   :options="exportOptions"

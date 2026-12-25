@@ -13,6 +13,9 @@ describe('ExportButton', () => {
 
     const dropdown = wrapper.findComponent(NDropdown)
     expect(dropdown.props('options')).toEqual([{ label: '导出查询结果', key: 'results' }])
+    // 导出菜单悬浮即展开，不需要先点击按钮
+    expect(dropdown.props('trigger')).toBe('hover')
+    expect(wrapper.get('button').text()).toContain('导出')
 
     dropdown.vm.$emit('select', 'results')
     await wrapper.vm.$nextTick()
