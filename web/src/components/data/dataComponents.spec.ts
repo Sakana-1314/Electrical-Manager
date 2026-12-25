@@ -132,10 +132,58 @@ describe('DataTable', () => {
     expect(lastEmitted(wrapper.emitted('update:pageSize'))).toEqual([50])
   })
 
-  it('selectable=false 时不渲染多选列', () => {
+  it('selectable=false 时不渲染多选列，只保留行号', () => {
     const wrapper = mountTable({ selectable: false })
     expect(wrapper.findAll('.n-checkbox')).toHaveLength(0)
     expect(wrapper.find('.n-data-table-th--selection').exists()).toBe(false)
+    expect(wrapper.findAll('.row-index-number').map((node) => node.text())).toEqual(['1', '2'])
+  })
+
+  it('首列融合行号与勾选框：整格可点，序号从 1 连续编号', async () => {
+    const wrapper = mountTable()
+    const cells = wrapper.findAll('.n-data-table-td .row-index-cell')
+    expect(cells).toHaveLength(2)
+    expect(cells[0]!.find('.n-checkbox').exists()).toBe(true)
+    expect(wrapper.findAll('.row-index-number').map((node) => node.text())).toEqual(['1', '2'])
+    expect(wrapper.find('.n-data-table-th .row-index-title').text()).toBe('序号')
+
+    await cells[0]!.trigger('click')
+    await nextTick()
+
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
+    expect(wrapper.find('.n-data-table-td .row-index-cell .n-checkbox').classes()).toContain(
+      'n-checkbox--checked',
+    )
+  })
+
+  it('表头全选仅勾选当前页可勾选行，不可选行只留序号', async () => {
+    const wrapper = mountTable({ rowSelectable: (row: DataTableRowData) => row.id === 1 })
+    const cells = wrapper.findAll('.n-data-table-td .row-index-cell')
+    expect(cells[1]!.find('.n-checkbox').exists()).toBe(false)
+    expect(cells[1]!.find('.row-index-checkbox-placeholder').exists()).toBe(true)
+
+    await wrapper.findAll('.row-index-header')[0]!.trigger('click')
+    await nextTick()
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
+
+    const partial = mountTable({ selectedKeys: [1] })
+    expect(partial.find('.row-index-header .n-checkbox').classes()).toContain(
+      'n-checkbox--indeterminate',
+    )
+  })
+
+  it('行号按分页连续编号，支持页面自绘分页的偏移', () => {
+    const paged = mountTable({ pagination: { page: 3, pageSize: 20, total: 60 } })
+    expect(paged.findAll('.row-index-number').map((node) => node.text())).toEqual(['41', '42'])
+
+    const offset = mountTable({ rowNumberOffset: 100 })
+    expect(offset.findAll('.row-index-number').map((node) => node.text())).toEqual(['101', '102'])
+  })
+
+  it('rowNumber=false 时可只保留勾选框', () => {
+    const wrapper = mountTable({ rowNumber: false })
+    expect(wrapper.findAll('.row-index-number')).toHaveLength(0)
+    expect(wrapper.findAll('.n-checkbox').length).toBeGreaterThan(1)
   })
 })
 

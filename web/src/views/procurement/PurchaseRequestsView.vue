@@ -608,10 +608,6 @@ const columns = computed<DataTableColumns<PurchaseRecord>>(() => {
   const sortBy = filters.sort_by
   const sortOrder = filters.sort_order
   return preventTableColumnCompression([
-    {
-      type: 'selection',
-      disabled: () => !auth.can('purchase:write'),
-    },
     ...availableColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
       .map((item): DataTableBaseColumn<PurchaseRecord> & { mobileLabel: string } => ({
@@ -1168,6 +1164,8 @@ onMounted(() => {
           :loading="loading"
           :remote="true"
           :row-props="rowProps"
+          :row-selectable="() => auth.can('purchase:write')"
+          :row-number-offset="(page - 1) * pageSize"
           :row-key="(row: PurchaseRecord) => row.line_id"
         />
         <div class="pagination-bar">

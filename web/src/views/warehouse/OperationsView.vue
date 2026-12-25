@@ -280,6 +280,7 @@ function rowProps(row: StockOperation) {
         :data="items"
         :loading="loading"
         :row-props="rowProps"
+        :row-number-offset="(page - 1) * pageSize"
         :row-key="(row: StockOperation) => row.id"
       />
       <div class="pagination-bar">

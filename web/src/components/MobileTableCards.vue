@@ -98,8 +98,10 @@ function cardStyle(index: number) {
 </template>
 
 <style scoped>
+/* 扩大勾选点击热区（图标位置不变），手机上不必精准点小方框。 */
 .mobile-card-checkbox {
-  margin-right: 8px;
+  margin: -10px 8px -10px -10px;
+  padding: 10px;
   flex: none;
 }
 

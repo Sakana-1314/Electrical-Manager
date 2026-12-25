@@ -1,12 +1,13 @@
 <script setup lang="ts" generic="T extends DataTableRowData">
-import { computed, watch } from 'vue'
+import { computed, h, watch, type VNodeChild } from 'vue'
 import {
   NButton,
   NCard,
+  NCheckbox,
   NPagination,
+  type DataTableBaseColumn,
   type DataTableColumns,
   type DataTableRowData,
-  type DataTableSelectionColumn,
 } from 'naive-ui'
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
 import ExportButton from '@/components/ExportButton.vue'
@@ -22,8 +23,10 @@ import { useTableMode } from '@/composables/useTableMode'
  * - `#bulk-actions="{ selected }"`：选中行后的批量操作
  * - `#empty`：空态
  *
- * 多选默认开启；`selectable=false` 时（公共只读表）不渲染选择列。页面若已自带
- * `type: 'selection'` 列，本组件不会重复追加，避免迁移期出现两列复选框。
+ * 首列把「序号 + 勾选框」融合成一格（默认开启行号 `rowNumber`）：
+ * - 序号按分页连续编号（`pagination` 自动算偏移，页面自绘分页时传 `rowNumberOffset`）；
+ * - 勾选框与序号同格展示，整格可点（不再只点 16px 的小方框），行不可选 / 不可写时只留序号；
+ * - `selectable=false` 时只显示行号；页面若仍自带 `type: 'selection'` 列，本组件不重复追加。
  */
 export interface TableExportContext<T> {
   key: string
@@ -53,8 +56,12 @@ const props = withDefaults(
       | false
     /** 是否显示多选列（默认 true）。 */
     selectable?: boolean
-    /** 单行是否可勾选（例如无写权限的行禁用）。 */
+    /** 单行是否可勾选（例如无写权限的行不可选）。 */
     rowSelectable?: (row: T) => boolean
+    /** 是否在首列显示行号并与勾选框融合（默认 true）。 */
+    rowNumber?: boolean
+    /** 行号偏移（0 开始）；分页未通过 `pagination` 传给本组件时，传 `(page - 1) * pageSize`。 */
+    rowNumberOffset?: number
     rowProps?: (row: T) => Record<string, unknown>
     /** 导出选项；传函数时可按当前选中/总数动态生成标签。 */
     exportOptions?:
@@ -73,6 +80,8 @@ const props = withDefaults(
     selectable: true,
     pagination: false,
     rowSelectable: undefined,
+    rowNumber: true,
+    rowNumberOffset: 0,
     rowProps: undefined,
     exportOptions: () => [],
     exportLoading: false,
@@ -106,18 +115,178 @@ const hasSelectionColumn = computed(() =>
   props.columns.some((column) => 'type' in column && column.type === 'selection'),
 )
 
-const selectionColumn = computed<DataTableSelectionColumn<T>>(() => ({
-  type: 'selection',
-  width: 44,
-  fixed: 'left',
-  ...(props.rowSelectable ? { disabled: props.rowSelectable } : {}),
-}))
+/** 首列融合列：左侧勾选框、右侧行号（序号），整格可点击。 */
+const ROW_INDEX_COLUMN_KEY = '__row_index__'
+const ROW_INDEX_WIDTH = { both: 68, numberOnly: 48, checkboxOnly: 44 } as const
 
-const resolvedColumns = computed<DataTableColumns<T>>(() =>
-  props.selectable && !hasSelectionColumn.value
-    ? [selectionColumn.value, ...props.columns]
-    : props.columns,
+function isRowSelectable(row: T): boolean {
+  return props.rowSelectable ? props.rowSelectable(row) : true
+}
+
+/** 当前页可勾选的行键；页面未传数据 / 全部不可选时返回空数组。 */
+const selectablePageKeys = computed(() =>
+  props.data.filter((row) => isRowSelectable(row)).map((row) => props.rowKey(row)),
 )
+
+const selectionEnabled = computed(() => props.selectable && !hasSelectionColumn.value)
+const showSelection = computed(() => selectionEnabled.value && selectablePageKeys.value.length > 0)
+/** 移动端卡片勾选：沿用页面自带选择列时的旧行为，并排除整页不可选的情况。 */
+const mobileSelectable = computed(
+  () => props.selectable && (hasSelectionColumn.value || showSelection.value),
+)
+const showRowNumber = computed(() => props.rowNumber)
+const leadingColumnEnabled = computed(
+  () => !hasSelectionColumn.value && (showRowNumber.value || showSelection.value),
+)
+
+const selectedKeySet = computed(() => new Set(selectedKeys.value))
+const allPageSelected = computed(() => {
+  const keys = selectablePageKeys.value
+  return keys.length > 0 && keys.every((key) => selectedKeySet.value.has(key))
+})
+const somePageSelected = computed(() =>
+  selectablePageKeys.value.some((key) => selectedKeySet.value.has(key)),
+)
+
+const rowNumberStart = computed(() => {
+  const raw = props.pagination
+    ? (props.pagination.page - 1) * props.pagination.pageSize
+    : props.rowNumberOffset
+  return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0
+})
+
+function setRowSelection(row: T, checked: boolean): void {
+  if (!showSelection.value || !isRowSelectable(row)) return
+  const key = props.rowKey(row)
+  const next = new Set(selectedKeys.value)
+  if (checked) next.add(key)
+  else next.delete(key)
+  selectedKeys.value = Array.from(next)
+}
+
+function toggleAllPageRows(): void {
+  const keys = selectablePageKeys.value
+  if (!keys.length) return
+  const next = new Set(selectedKeys.value)
+  if (allPageSelected.value) {
+    for (const key of keys) next.delete(key)
+  } else {
+    for (const key of keys) next.add(key)
+  }
+  selectedKeys.value = Array.from(next)
+}
+
+function renderLeadingHeader(showCheckbox: boolean, showNumber: boolean): VNodeChild {
+  const title = showNumber ? h('span', { class: 'row-index-title' }, '序号') : null
+  if (!showCheckbox) {
+    return h('div', { class: ['row-index-cell', 'row-index-header', 'is-number-only'] }, [title])
+  }
+  return h(
+    'div',
+    {
+      class: [
+        'row-index-cell',
+        'row-index-header',
+        'is-selectable',
+        ...(showNumber ? [] : ['is-checkbox-only']),
+      ],
+      'data-row-click-ignore': '',
+      onClick: (event: MouseEvent) => {
+        event.stopPropagation()
+        if (event.target instanceof Element && event.target.closest('.n-checkbox')) return
+        toggleAllPageRows()
+      },
+    },
+    [
+      h(NCheckbox, {
+        size: 'large',
+        checked: allPageSelected.value,
+        indeterminate: somePageSelected.value && !allPageSelected.value,
+        'aria-label': '全选当前页',
+        onUpdateChecked: () => toggleAllPageRows(),
+      }),
+      title,
+    ],
+  )
+}
+
+function renderLeadingCell(
+  row: T,
+  index: number,
+  showCheckbox: boolean,
+  showNumber: boolean,
+): VNodeChild {
+  const number = rowNumberStart.value + index + 1
+  const selectable = showCheckbox && isRowSelectable(row)
+  const key = props.rowKey(row)
+  const selected = selectable && selectedKeySet.value.has(key)
+  const children: VNodeChild[] = []
+  if (showCheckbox) {
+    children.push(
+      selectable
+        ? h(NCheckbox, {
+            size: 'large',
+            checked: selected,
+            'aria-label': `选择第 ${number} 行`,
+            onUpdateChecked: (checked: boolean) => setRowSelection(row, checked),
+          })
+        : h('span', { class: 'row-index-checkbox-placeholder', 'aria-hidden': 'true' }),
+    )
+  }
+  if (showNumber) {
+    children.push(h('span', { class: 'row-index-number' }, String(number)))
+  }
+  return h(
+    'div',
+    {
+      class: [
+        'row-index-cell',
+        {
+          'is-selectable': selectable,
+          'is-selected': selected,
+          'is-number-only': !showCheckbox,
+          'is-checkbox-only': !showNumber,
+        },
+      ],
+      'data-row-click-ignore': '',
+      onClick: (event: MouseEvent) => {
+        event.stopPropagation()
+        if (!selectable) return
+        if (event.target instanceof Element && event.target.closest('.n-checkbox')) return
+        setRowSelection(row, !selectedKeySet.value.has(key))
+      },
+    },
+    children,
+  )
+}
+
+const leadingColumn = computed<DataTableBaseColumn<T> | null>(() => {
+  if (!leadingColumnEnabled.value) return null
+  const showCheckbox = showSelection.value
+  const showNumber = showRowNumber.value
+  const width = showCheckbox
+    ? showNumber
+      ? ROW_INDEX_WIDTH.both
+      : ROW_INDEX_WIDTH.checkboxOnly
+    : ROW_INDEX_WIDTH.numberOnly
+  return {
+    key: ROW_INDEX_COLUMN_KEY,
+    className: 'row-index-col',
+    width,
+    fixed: 'left',
+    align: 'center',
+    // 融合列固定宽度，不参与拖动列宽（PersistentDataTable 会跳过 resizable=false 的列）。
+    resizable: false,
+    title: () => renderLeadingHeader(showCheckbox, showNumber),
+    render: (row, index) => renderLeadingCell(row, index, showCheckbox, showNumber),
+  }
+})
+
+const resolvedColumns = computed<DataTableColumns<T>>(() => {
+  if (hasSelectionColumn.value) return props.columns
+  const leading = leadingColumn.value
+  return leading ? [leading, ...props.columns] : props.columns
+})
 
 const selected = computed(() => {
   const keys = new Set(selectedKeys.value)
@@ -153,11 +322,9 @@ const gridMaxHeight = computed(() => {
   return isGrid.value ? 'calc(100vh - 320px)' : undefined
 })
 
-function onCheckedKeys(keys: Array<string | number>) {
-  selectedKeys.value = keys
-}
-
 function onMobileToggle(key: string | number, checked: boolean) {
+  const row = props.data.find((item) => props.rowKey(item) === key)
+  if (row && !isRowSelectable(row)) return
   const next = new Set(selectedKeys.value)
   if (checked) next.add(key)
   else next.delete(key)
@@ -212,15 +379,13 @@ function onExport(key: string) {
         :row-key="rowKey"
         :row-props="rowProps"
         :density="density"
-        :selectable="selectable"
+        :selectable="mobileSelectable"
         :checked-keys="selectedKeys"
         :on-toggle-check="onMobileToggle"
-        :checked-row-keys="selectable ? selectedKeys : undefined"
         :single-line="!isGrid"
         :max-height="gridMaxHeight"
         remote
         :bordered="false"
-        @update:checked-row-keys="onCheckedKeys"
       >
         <template #empty>
           <slot name="empty">{{ emptyText }}</slot>
@@ -333,5 +498,104 @@ function onExport(key: string) {
 
 .data-table.is-grid :deep(.n-data-table-tr:hover .n-data-table-td) {
   background: var(--color-table-row-hover);
+}
+
+/* 首列「序号 + 勾选」融合列：整格可点，避免只能点到很小的勾选框。 */
+.data-table :deep(.n-data-table-th.row-index-col),
+.data-table :deep(.n-data-table-td.row-index-col) {
+  padding: 0;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.data-table :deep(.row-index-cell) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 4px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 8px;
+  line-height: 1.2;
+  cursor: pointer;
+  user-select: none;
+}
+
+/* 整格点击热区：铺满单元格（sticky 单元格作为定位上下文），不改变视觉。 */
+.data-table :deep(.row-index-cell::after) {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.data-table :deep(.row-index-cell.is-number-only),
+.data-table :deep(.row-index-cell.is-checkbox-only) {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  cursor: default;
+}
+
+.data-table :deep(.row-index-cell.is-checkbox-only) {
+  cursor: pointer;
+}
+
+.data-table :deep(.row-index-title) {
+  overflow: hidden;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table :deep(.row-index-cell.is-number-only .row-index-title) {
+  text-align: center;
+}
+
+.data-table :deep(.row-index-number) {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--color-text-muted, #7a7f8a);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  line-height: 1.2;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.data-table :deep(.row-index-cell.is-number-only .row-index-number) {
+  text-align: center;
+}
+
+.data-table :deep(.row-index-cell.is-selected .row-index-number),
+.data-table :deep(.row-index-cell.is-selectable:hover .row-index-number) {
+  color: var(--color-primary);
+}
+
+.data-table :deep(.row-index-checkbox-placeholder) {
+  width: 18px;
+  height: 18px;
+}
+
+.data-table.is-compact :deep(.n-data-table-th.row-index-col),
+.data-table.is-compact :deep(.n-data-table-td.row-index-col) {
+  padding: 0;
+}
+
+.data-table.is-compact :deep(.row-index-cell) {
+  padding: 0 6px;
+}
+
+.data-table.is-grid :deep(.n-data-table-th.row-index-col),
+.data-table.is-grid :deep(.n-data-table-td.row-index-col) {
+  padding: 0;
+}
+
+.data-table.is-grid :deep(.row-index-cell) {
+  padding: 0 6px;
 }
 </style>

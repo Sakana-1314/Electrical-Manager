@@ -215,7 +215,7 @@
 | 项 | 要求 |
 | --- | --- |
 | 统一组件 | 管理列表优先使用 `web/src/components/data/DataTable.vue`：在 `PersistentDataTable` 之上统一多选、分页、表格内导出、工具栏 / 筛选 / 批量操作 / 空态插槽；`PersistentDataTable` 退为低层实现（列宽持久化与移动端卡片），页面不再直接手写分页、导出按钮与批量条 |
-| 多选 | 管理列表默认显示多选列，`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `.n-checkbox` / 选择列）。公共分享、导出预览等只读表用 `selectable=false`。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
+| 多选 | 管理列表默认显示首列融合的「序号 + 勾选框」：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），勾选框与序号同格展示且**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `.n-checkbox` / `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
 | 表格模式入口 | 左下角用户菜单「表格」二级菜单统一切换：**表格模式**（Excel 网格）、**紧凑列表**、**舒适列表**；全局偏好写入 `localStorage` 的 `table.mode.v1`，所有列表立即生效，不再按页面分别保存密度 / 视图 |
 | 紧凑 / 舒适列表 | 紧凑列表使用 `--table-compact-*` 令牌（4px / 8px 内边距、12px 字号、30px 行高）；舒适列表使用默认间距。移动端卡片同步使用对应密度 |
 | 表格模式 | 密集网格线、粘性表头、`--table-grid-*` 令牌与纵向滚动，牺牲装饰换显示效率；移动端仍保持卡片模式 |

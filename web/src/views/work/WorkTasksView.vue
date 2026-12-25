@@ -79,16 +79,6 @@ const activeFilterCount = computed(
 
 const allColumns: { key: string; label: string; column: DataTableColumns<WorkTask>[number] }[] = [
   {
-    key: 'index',
-    label: '序号',
-    column: {
-      title: '序号',
-      key: 'index',
-      width: 64,
-      render: (_row, index) => (page.value - 1) * pageSize.value + index + 1,
-    },
-  },
-  {
     key: 'name',
     label: '工作任务',
     column: {

@@ -193,6 +193,7 @@ function handleExport(key: string) {
         :data="items"
         :loading="loading"
         :row-props="rowProps"
+        :row-number-offset="(page - 1) * pageSize"
         :row-key="(row: PurchaseMaterial) => row.id"
       />
       <div class="pagination-bar">
