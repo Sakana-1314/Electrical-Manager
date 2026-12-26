@@ -38,19 +38,26 @@
       <view class="section-divider"></view>
       <view class="detail-list {{infoExpanded ? '' : 'is-collapsed'}}">
         <view class="detail-row">
+          <view class="detail-label">{{i18n.projectLabel}}</view>
+          <view class="detail-value"><text user-select="{{true}}">{{record.project_label}}</text></view>
+        </view>
+        <view class="detail-row">
           <view class="detail-label">{{i18n.materialCode}}</view>
           <view class="detail-value"><copy-text value="{{record.material_code_label}}" /></view>
         </view>
+        <view class="detail-row"><view class="detail-label">{{i18n.category}}</view><view class="detail-value"><text user-select="{{true}}">{{record.category_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.purchaseDateLabel}}</view><view class="detail-value"><text user-select="{{true}}">{{record.purchase_date_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.traceNo}}</view><view class="detail-value"><copy-text value="{{record.trace_no_label}}" /></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.actualDemandPerson}}</view><view class="detail-value"><text user-select="{{true}}">{{record.actual_demand_person_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.purchaseResponsible}}</view><view class="detail-value"><text user-select="{{true}}">{{record.purchase_responsible_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{record.subitem_no_label}}" /></view></view>
         <view class="detail-row fold-anchor"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><text user-select="{{true}}">{{record.usage_label}}</text></view></view>
-        <!-- 默认折叠的三项：申购单号 / 需求部门 / 备注。.fold-body 的 height 过渡做出高度渐变。 -->
+        <!-- 默认折叠的四项：申购单号 / 需求部门 / 申购计划备注 / 申购记录备注。 -->
         <view class="fold-body" style="height: {{infoExpanded ? infoFoldHeight : '0px'}}">
           <view class="fold-body-inner" id="info-fold-body">
             <view class="detail-row"><view class="detail-label">{{i18n.purchaseOrderNo}}</view><view class="detail-value"><copy-text value="{{record.purchase_order_no_label}}" /></view></view>
             <view class="detail-row"><view class="detail-label">{{i18n.demandDepartment}}</view><view class="detail-value"><text user-select="{{true}}">{{record.demand_department_label}}</text></view></view>
+            <view class="detail-row"><view class="detail-label">{{i18n.planRemarkLabel}}</view><view class="detail-value"><text user-select="{{true}}">{{record.plan_remark_label}}</text></view></view>
             <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><text user-select="{{true}}">{{record.remark_label}}</text></view></view>
           </view>
         </view>

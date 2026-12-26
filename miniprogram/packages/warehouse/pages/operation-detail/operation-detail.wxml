@@ -1,0 +1,111 @@
+<app-navbar title="{{i18n.operationDetailTitle}}" />
+<view class="page-shell operation-detail-page">
+  <view wx:if="{{loading}}" class="detail-state">
+    <t-loading theme="circular" size="48rpx" text="{{i18n.loadingOperationDetail}}" />
+  </view>
+  <view wx:elif="{{failed}}" class="detail-state failed-state">
+    <t-empty icon="error-circle" description="{{i18n.operationDetailFailed}}" />
+    <t-button theme="primary" variant="outline" size="small" bind:tap="retry">{{i18n.reload}}</t-button>
+  </view>
+
+  <block wx:elif="{{operation}}">
+    <view class="detail-hero">
+      <view class="detail-hero-topline">
+        <view class="detail-hero-date">{{operation.occurred_at_label}}</view>
+        <view class="detail-hero-tags">
+          <t-tag wx:if="{{operation.is_reversal}}" theme="primary" variant="light" size="small">{{i18n.operationReversalOf}}</t-tag>
+          <t-tag wx:if="{{operation.is_reversed}}" theme="default" variant="light" size="small">{{i18n.operationReversed}}</t-tag>
+          <t-tag theme="{{operation.operation_type_theme}}" variant="light" size="small">{{operation.operation_type_label}}</t-tag>
+        </view>
+      </view>
+      <view class="detail-hero-title">{{operation.operation_no}}</view>
+      <view wx:if="{{operation.business_reason_label}}" class="detail-hero-subtitle">{{operation.business_reason_label}}</view>
+      <view class="detail-hero-footer">
+        <view class="detail-hero-block">
+          <view class="detail-hero-label">{{i18n.operationOperator}}</view>
+          <view class="detail-hero-value">{{operation.operator_label}}</view>
+        </view>
+        <view class="detail-hero-block detail-hero-block-end">
+          <view class="detail-hero-label">{{i18n.operationLines}}</view>
+          <view class="detail-hero-value">{{operation.line_count_label}}</view>
+        </view>
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.operationInfo}}</view></view>
+      <view class="section-divider"></view>
+      <view class="detail-list">
+        <view class="detail-row"><view class="detail-label">{{i18n.outboundTime}}</view><view class="detail-value"><text user-select="{{true}}">{{operation.occurred_at_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.operationSource}}</view><view class="detail-value"><text user-select="{{true}}">{{operation.source_type_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.outboundPurpose}}</view><view class="detail-value"><text user-select="{{true}}">{{operation.business_reason_label}}</text></view></view>
+        <view wx:if="{{operation.operation_type === 'OUTBOUND'}}" class="detail-row"><view class="detail-label">{{i18n.receiverUnit}}</view><view class="detail-value"><text user-select="{{true}}">{{operation.receiver_unit_label}}</text></view></view>
+        <view wx:if="{{operation.operation_type === 'OUTBOUND'}}" class="detail-row"><view class="detail-label">{{i18n.receiverName}}</view><view class="detail-value"><text user-select="{{true}}">{{operation.receiver_name_label}}</text></view></view>
+        <view wx:if="{{operation.operation_type === 'OUTBOUND'}}" class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{operation.subitem_no_label}}" /></view></view>
+      </view>
+    </view>
+
+    <view class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.operationLines}}</view></view>
+      <view class="section-divider"></view>
+      <view class="operation-lines">
+        <view wx:for="{{operation.lines}}" wx:key="row_key" class="operation-line">
+          <view class="line-head">
+            <view class="line-name">{{item.material_name}}</view>
+            <view class="line-qty">{{item.quantity_label}}</view>
+          </view>
+          <view wx:if="{{item.model_spec}}" class="line-spec">{{item.model_spec}}</view>
+          <view class="line-meta">
+            <view class="line-meta-item">
+              <view class="line-meta-label">{{i18n.operationRemaining}}</view>
+              <view class="line-meta-value {{item.remaining_reversed ? 'line-meta-reversed' : ''}}">{{item.remaining_label}}</view>
+            </view>
+            <view class="line-meta-item">
+              <view class="line-meta-label">{{i18n.stockChange}}</view>
+              <view class="line-meta-value">{{item.change_label}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <view wx:if="{{operation.can_reverse}}" class="detail-actions">
+      <t-button class="detail-action" theme="danger" variant="outline" size="small" block bind:tap="openReverse">{{i18n.reverseAction}}</t-button>
+    </view>
+  </block>
+
+  <t-popup
+    visible="{{reverseVisible}}"
+    placement="bottom"
+    close-on-overlay-click
+    bind:visible-change="onReverseVisibleChange"
+  >
+    <view class="reverse-sheet">
+      <view class="reverse-sheet-header">
+        <view class="reverse-sheet-title">{{i18n.reverseTitle}}</view>
+        <view class="reverse-sheet-close" hover-class="reverse-close-hover" bind:tap="closeReverse">
+          <t-icon name="close" size="36rpx" />
+        </view>
+      </view>
+      <scroll-view class="reverse-sheet-body" scroll-y enhanced show-scrollbar="{{false}}">
+        <view wx:for="{{reverseLines}}" wx:key="stock_material_id" class="reverse-line">
+          <view class="reverse-line-head">
+            <view class="reverse-line-name">{{item.material_name}}</view>
+            <view class="reverse-line-max">{{i18n.reverseAvailable}} {{item.max_label}}</view>
+          </view>
+          <view wx:if="{{item.model_spec}}" class="reverse-line-spec">{{item.model_spec}}</view>
+          <view class="reverse-qty-row">
+            <input class="reverse-qty-input" type="digit" value="{{item.quantity}}" data-index="{{index}}" bind:input="onReverseInput" />
+            <text class="reverse-qty-unit">{{item.unit_name}}</text>
+          </view>
+        </view>
+      </scroll-view>
+      <view class="reverse-actions">
+        <t-button class="reverse-action" theme="default" variant="outline" size="small" disabled="{{reverseSubmitting}}" bind:tap="closeReverse">{{i18n.cancel}}</t-button>
+        <t-button class="reverse-action" theme="danger" size="small" loading="{{reverseSubmitting}}" disabled="{{reverseSubmitting}}" bind:tap="submitReverse">{{i18n.reverseConfirm}}</t-button>
+      </view>
+    </view>
+  </t-popup>
+
+  <t-toast id="operation-detail-toast" />
+</view>

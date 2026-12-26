@@ -4,6 +4,7 @@ const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { ensureProject, getEnabledProjects } = require('../../../../utils/project');
+const { projectLabel } = require('../../../../utils/purchase');
 const {
   buildFieldQuery,
   buildFilterQuery,
@@ -76,6 +77,7 @@ function decoratePlan(item) {
   return {
     ...item,
     plan_date_label: String(item.plan_date || '').replace(/-/g, '/'),
+    project_label: projectLabel(item.project_id),
     // 数量与单位拆开存：卡片数值用主色大字、单位做小字后缀（与其它列表页同一形态）。
     quantity: item.planned_qty != null ? String(item.planned_qty) : '',
     quantity_unit: item.unit_name || '',

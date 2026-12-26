@@ -20,6 +20,7 @@
         "pages/stock-material-form/stock-material-form",
         "pages/stock-inbound/stock-inbound",
         "pages/records/records",
+        "pages/operation-detail/operation-detail",
         "pages/huaxing-inventory/huaxing-inventory",
         "pages/huaxing-inventory-detail/huaxing-inventory-detail"
       ]
