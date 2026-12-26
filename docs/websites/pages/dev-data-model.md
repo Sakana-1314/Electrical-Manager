@@ -160,7 +160,7 @@ erDiagram
 | `domain_event` | 领域事件 outbox：全局事件表，由 dispatcher 异步投递 |
 | `file_object` | 全局附件池：按 `sha256` 全局去重、引用计数跨模块统计 |
 | `memo` | 个人备忘录按创建人隔离，不随项目切换 |
-| `agent_profile` | 智能体配置（名称、说明、系统提示词、启停）由管理端统一维护，用户只能选择使用，不随项目切换 |
+| `agent_profile` | 智能体配置（名称、说明、系统提示词、使用工具开关 `tools_enabled`、启停）由管理端统一维护，用户只能选择使用，不随项目切换 |
 | `agent_resource` / `agent_prompt_template` | 智能体资源与提示词模板是全局能力目录，按权限键控制可见性，不随项目切换 |
 | `agent_conversation` / `agent_message` | 智能体会话与消息按用户隔离，不随项目切换；会话记录归档时间 `archived_at`，由凌晨 1 点任务自动归档 / 清理；申购类工具调用依次使用智能体连接可选 `project_id` / 默认项目作为工具上下文 |
 | `agent_bot_binding` / `agent_bot_chat` | 智能体 Bot 绑定与微信会话映射：每个用户每个渠道一条绑定（token 只存 Fernet 密文），映射指向该用户自己的智能体会话，不随项目切换 |

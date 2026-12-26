@@ -253,7 +253,9 @@ Page({
       }
       let usableAgents = [];
       let llmConfigured = false;
-      let baseAvailable = false;
+      let toolCount = 0;
+      let legacyAvailable = false;
+      const legacyProfile = !agentList;
       if (agentList) {
         const items = Array.isArray(agentList.items) ? agentList.items : [];
         usableAgents = items
@@ -262,11 +264,10 @@ Page({
             id: Number(item.id) || 0,
             name: item.name || t('agentTitle'),
             description: item.description || '',
+            toolsEnabled: item.tools_enabled !== false,
           }));
         llmConfigured = Boolean(agentList.llm_configured);
-        const toolCount =
-          typeof agentList.tool_count === 'number' ? agentList.tool_count : 0;
-        baseAvailable = llmConfigured && toolCount > 0;
+        toolCount = typeof agentList.tool_count === 'number' ? agentList.tool_count : 0;
       } else {
         // 兼容旧后端：读取单智能体概要并当作唯一可选智能体。
         const profile = await request({ url: '/agent/profile' });
@@ -276,19 +277,23 @@ Page({
             id: 0,
             name: (profile && profile.name) || t('agentTitle'),
             description: (profile && profile.description) || '',
+            toolsEnabled: true,
           },
         ];
-        baseAvailable = Boolean(profile && profile.available);
+        legacyAvailable = Boolean(profile && profile.available);
       }
       this.usableAgents = usableAgents;
-      this.baseAvailable = baseAvailable;
+      this.llmConfigured = llmConfigured;
+      this.toolCount = toolCount;
+      this.legacyAvailable = legacyAvailable;
+      this.legacyProfile = legacyProfile;
       const activeAgent = usableAgents[0] || null;
       this.setData({
         loading: false,
         agents: usableAgents,
         activeAgentId: activeAgent ? activeAgent.id : 0,
         agentName: (activeAgent && activeAgent.name) || t('agentTitle'),
-        agentAvailable: Boolean(activeAgent && baseAvailable),
+        agentAvailable: this.isAgentReady(activeAgent),
         llmConfigured,
       });
       this.refreshCanSend();
@@ -310,6 +315,17 @@ Page({
 
   retryLoad() {
     void this.bootstrap();
+  },
+
+  isAgentReady(agent) {
+    if (!agent) return false;
+    if (this.legacyProfile) {
+      // 兼容旧后端：可用性只看旧 profile 接口给出的 available。
+      return Boolean(this.llmConfigured && this.legacyAvailable);
+    }
+    if (!this.llmConfigured) return false;
+    if (agent.toolsEnabled === false) return true;
+    return (this.toolCount || 0) > 0;
   },
 
   refreshCanSend() {
@@ -385,7 +401,7 @@ Page({
       if (first) {
         patch.activeAgentId = first.id;
         patch.agentName = first.name;
-        patch.agentAvailable = Boolean(this.baseAvailable);
+        patch.agentAvailable = this.isAgentReady(first);
       }
     }
     this.setData(patch);
@@ -402,7 +418,7 @@ Page({
     this.setData({
       activeAgentId: id,
       agentName: target.name,
-      agentAvailable: Boolean(this.baseAvailable),
+      agentAvailable: this.isAgentReady(target),
       activeConversationId: 0,
       messages: [],
       detailLoading: false,
@@ -441,7 +457,7 @@ Page({
         if (target) {
           patch.activeAgentId = target.id;
           patch.agentName = target.name;
-          patch.agentAvailable = Boolean(this.baseAvailable);
+          patch.agentAvailable = this.isAgentReady(target);
         } else if (detail.agent_name) {
           patch.activeAgentId = detailAgentId;
           patch.agentName = detail.agent_name;

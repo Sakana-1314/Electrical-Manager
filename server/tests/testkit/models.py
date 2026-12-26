@@ -102,6 +102,7 @@ class AgentProfile(AuditColumns, Base):
     name: Mapped[str] = mapped_column(String(120))
     description: Mapped[str] = mapped_column(server_default="")
     system_prompt: Mapped[str] = mapped_column(server_default="")
+    tools_enabled: Mapped[bool] = mapped_column(server_default="true")
     enabled: Mapped[bool] = mapped_column(server_default="true")
 
 

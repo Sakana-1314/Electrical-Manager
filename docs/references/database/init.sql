@@ -969,6 +969,7 @@ CREATE TABLE IF NOT EXISTS agent_profile (
   name VARCHAR(120) NOT NULL,
   description TEXT NOT NULL DEFAULT '',
   system_prompt TEXT NOT NULL DEFAULT '',
+  tools_enabled BOOLEAN NOT NULL DEFAULT TRUE,
   enabled BOOLEAN NOT NULL DEFAULT TRUE,
   version INTEGER NOT NULL DEFAULT 1,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
@@ -977,8 +978,8 @@ CREATE TABLE IF NOT EXISTS agent_profile (
   CONSTRAINT uq_agent_profile_name UNIQUE (name)
 );
 
--- 默认智能体配置沿用原内置申购助手的提示词。
-INSERT INTO agent_profile (name, description, system_prompt)
+-- 默认智能体配置：申购助手沿用原内置提示词；聊天小伙伴不启用任何业务工具。
+INSERT INTO agent_profile (name, description, system_prompt, tools_enabled)
 VALUES
   ('申购助手', '查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。',
    '你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。
@@ -992,7 +993,15 @@ VALUES
 6. 修改计划或记录前先用 ref 定位目标并获取最新 version 并在参数中带上；遇到 VERSION_CONFLICT 时先按 suggested_next 重新查看当前内容，再决定是否重试。
 7. 转入申购记录前先确认目标计划的名称、型号与数量，refs 使用查询结果中的 ref；建议先 dry_run=true 预检，确认无阻塞后再 dry_run=false 执行；执行完成后返回采购单号、物资名称与状态。
 8. 物料编码不确定时先用 purchase_lookup_material_code 核对，不要凭记忆填写 material_code。
-9. 工具报错时按错误中的 code、details、suggested_next 调整；用户没有权限或工具被停用时如实说明，不要绕过工具。')
+9. 工具报错时按错误中的 code、details、suggested_next 调整；用户没有权限或工具被停用时如实说明，不要绕过工具。', TRUE),
+  ('聊天小伙伴', '日常闲聊与通用问答，不调用任何业务工具。',
+   '你是华星镍业检修维护部电气自动化车间的聊天小伙伴，负责日常聊天、问候与通用问题解答。
+
+工作规则：
+1. 用中文简洁、友好地回复，保持自然轻松的语气。
+2. 你没有任何业务工具，不要尝试调用工具，也不要假装查询系统数据。
+3. 用户询问库存、申购、隐患、台账、工作任务等业务数据时，如实说明你无法查询，并建议切换到「申购助手」。
+4. 不编造单号、名称、数量或状态等业务信息。', FALSE)
 ON CONFLICT (name) DO NOTHING;
 
 -- 智能体资源（全局表，按权限键控制可见性；名称用于稳定的 MCP 资源 URI，创建后不可修改）。
@@ -1833,6 +1842,7 @@ COMMENT ON COLUMN agent_profile."id" IS '主键';
 COMMENT ON COLUMN agent_profile."name" IS '智能体名称（唯一）';
 COMMENT ON COLUMN agent_profile."description" IS '说明';
 COMMENT ON COLUMN agent_profile."system_prompt" IS '系统提示词（不能为空）';
+COMMENT ON COLUMN agent_profile."tools_enabled" IS '是否启用业务工具（关闭时不向模型提供任何工具）';
 COMMENT ON COLUMN agent_profile."enabled" IS '是否启用';
 COMMENT ON COLUMN agent_profile."version" IS '乐观锁版本号';
 COMMENT ON COLUMN agent_profile."created_at" IS '创建时间';

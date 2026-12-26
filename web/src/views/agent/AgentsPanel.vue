@@ -24,6 +24,7 @@ const form = reactive({
   name: '',
   description: '',
   system_prompt: '',
+  tools_enabled: true,
   enabled: true,
 })
 
@@ -73,6 +74,7 @@ function openCreate(): void {
   form.name = ''
   form.description = ''
   form.system_prompt = ''
+  form.tools_enabled = true
   form.enabled = true
   modalOpen.value = true
 }
@@ -82,6 +84,7 @@ function openEdit(item: AgentRead): void {
   form.name = item.name
   form.description = item.description
   form.system_prompt = item.system_prompt
+  form.tools_enabled = item.tools_enabled !== false
   form.enabled = item.enabled
   modalOpen.value = true
 }
@@ -104,6 +107,9 @@ async function saveAgent(): Promise<void> {
         name: form.name.trim(),
         description: form.description,
         system_prompt: form.system_prompt,
+        ...(form.tools_enabled || editing.value.tools_enabled === false
+          ? { tools_enabled: form.tools_enabled }
+          : {}),
         enabled: form.enabled,
         version: editing.value.version,
       })
@@ -114,6 +120,7 @@ async function saveAgent(): Promise<void> {
         name: form.name.trim(),
         description: form.description,
         system_prompt: form.system_prompt,
+        ...(form.tools_enabled ? {} : { tools_enabled: false }),
         enabled: form.enabled,
       })
       agents.value = [...agents.value, created]
@@ -257,6 +264,9 @@ onMounted(() => {
                 <n-tag size="small" :bordered="false" :type="item.usable ? 'info' : 'warning'">
                   {{ item.usable ? '可用' : '不可用（未配置提示词或已停用）' }}
                 </n-tag>
+                <n-tag v-if="item.tools_enabled === false" size="small" :bordered="false">
+                  无工具
+                </n-tag>
               </div>
 
               <div v-if="isAdmin" class="capability-actions">
@@ -301,6 +311,9 @@ onMounted(() => {
             :autosize="{ minRows: 6, maxRows: 14 }"
             placeholder="系统提示词，定义智能体的角色与工作规则"
           />
+        </n-form-item>
+        <n-form-item label="使用工具">
+          <n-switch v-model:value="form.tools_enabled" />
         </n-form-item>
         <n-form-item label="启用">
           <n-switch v-model:value="form.enabled" />

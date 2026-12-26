@@ -414,3 +414,14 @@ func TestToolErrorPayloadIncludesNext(t *testing.T) {
 		t.Fatalf("payload = %#v", payload)
 	}
 }
+
+func TestBuildSystemPromptWithoutTools(t *testing.T) {
+	profile := &model.AgentProfile{Name: "聊天小伙伴", SystemPrompt: "你是聊天小伙伴", ToolsEnabled: false}
+	prompt := buildSystemPrompt(profile, Caller{Username: "user", DisplayName: "用户"}, "", nil, "2026-01-01 00:00")
+	if !strings.Contains(prompt, "未启用业务工具") {
+		t.Fatalf("no-tool prompt should explain tools are disabled: %s", prompt)
+	}
+	if strings.Contains(prompt, "可用工具：") {
+		t.Fatalf("no-tool prompt must not list tools: %s", prompt)
+	}
+}
