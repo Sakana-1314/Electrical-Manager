@@ -1551,6 +1551,11 @@ async function run() {
       home.data.entryVisible.repairStats === true,
     'repair permissions must show the report / accept / stats entries',
   );
+  // 全部权限下两列网格的可见卡片为偶数（13 张功能卡 + 水印相机），最后一张不拉通。
+  assert(
+    home.data.lastEntryWide === false,
+    'even visible entry count must keep the last card in a half-width column',
+  );
 
   const originalScanCode = global.wx.scanCode;
   const originalHomeNavigate = global.wx.navigateTo;
@@ -1605,6 +1610,11 @@ async function run() {
     readOnlyHome.data.scanDescription === i18n.t('scanDescriptionView'),
     'read-only permission must switch the scan description to viewing details',
   );
+  // 少了二级库管理入口后可见卡片为奇数（12 张 + 水印相机），最后一张必须拉满整行补位。
+  assert(
+    readOnlyHome.data.lastEntryWide === true,
+    'odd visible entry count must stretch the last card to fill the row',
+  );
   global.wx.scanCode = ({ success }) =>
     success({ path: 'pages/outbound/outbound?scene=550e8400e29b41d4a716446655440000' });
   await readOnlyHome.startScan();
@@ -1636,6 +1646,11 @@ async function run() {
     liteHome.data.scanDescription === i18n.t('scanDescriptionGeneric'),
     'users without standard inventory must see the generic scan description',
   );
+  // 只有二级库 Lite 时可见卡片为偶数（1 张 + 水印相机），保持两列布局不拉通。
+  assert(
+    liteHome.data.lastEntryWide === false,
+    'even visible entry count (lite only) must keep two columns',
+  );
   global.wx.scanCode = ({ success }) =>
     success({ path: 'pages/outbound/outbound?scene=550e8400e29b41d4a716446655440000' });
   await liteHome.startScan();
@@ -1661,6 +1676,17 @@ async function run() {
   assert(
     toasts.some((item) => item.message === i18n.t('scanUnrecognized')),
     'unknown codes must toast the unrecognized message',
+  );
+
+  // 权限不完整导致奇数张功能卡（Lite 库存 + 工作管理 + 水印相机 = 3 张）：
+  // 最后一张（水印相机）必须拉满整行补位；agent 是悬浮 FAB，不参与网格计数。
+  globalUser.permissions = ['lite:read', 'work:read'];
+  const oddHome = loadPage('pages/home/home.js');
+  void oddHome.onLoad();
+  await waitFor(() => oddHome.data.featureReady || oddHome.data.loadFailed, 'home session (odd entries)');
+  assert(
+    oddHome.data.lastEntryWide === true,
+    'odd visible card count must stretch the last card to fill the row',
   );
 
   globalUser.permissions = homePermissions;

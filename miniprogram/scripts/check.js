@@ -519,6 +519,14 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
       throw new Error(`pages/home/home.wxml must render the loading / retry panels: ${snippet}`);
     }
   }
+  // 权限不完整时两列网格的可见功能卡可能为奇数：最后一张（水印相机）拉满整行补位。
+  if (
+    !homeScript.includes('lastEntryWide') ||
+    !homeMarkup.includes('action-card-wide') ||
+    !read('pages/home/home.wxss').includes('.action-card-wide')
+  ) {
+    throw new Error('The home grid must stretch the last card to fill an odd row.');
+  }
   const homeConfig = JSON.parse(read('pages/home/home.json'));
   const components = Object.values(homeConfig.usingComponents || {});
   for (const component of [

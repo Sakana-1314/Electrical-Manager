@@ -89,7 +89,7 @@
   color: var(--app-text-secondary);
 }
 
-/* 功能入口网格：两列等宽；入口数量为奇数时最后一张靠左。 */
+/* 功能入口网格：两列等宽；可见入口为奇数时最后一张（action-card-wide）拉满整行补位。 */
 .action-grid {
   display: flex;
   flex-wrap: wrap;
@@ -144,6 +144,11 @@
   border-radius: 24rpx;
   background: var(--app-surface);
   transition: background 120ms ease;
+}
+
+/* 权限不完整导致可见入口为奇数时的整行补位（组合类放在 .action-card 之后保证同优先级覆盖）。 */
+.action-card-wide {
+  width: 100%;
 }
 
 .action-head {

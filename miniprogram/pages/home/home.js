@@ -43,6 +43,8 @@ Page({
       // AI 入口在登录态返回前默认隐藏，只有持有 ai:use 的用户才显示。
       agent: false,
     },
+    // 权限不完整时两列网格的可见功能卡可能为奇数张：最后一张（水印相机）拉满整行补位。
+    lastEntryWide: false,
     // 扫一扫是所有扫码类操作的统一入口（物资码、网页登录码），入口不按权限隐藏：
     // 只操作二级库 Lite 的用户同样要用它确认网页登录。扫到物资码后再按权限分流。
     // 描述文案：有出库写权限提示进入出库确认，只有二级库 Pro 读权限提示查看详情，
@@ -74,29 +76,36 @@ Page({
         wx.reLaunch({ url: '/pages/bind/bind' });
         return;
       }
+      // 入口 = 用户权限位里有对应模块的读权限（管理端与小程序端同一套权限）。
+      const entryVisible = {
+        // 二级库 Pro / Lite 分别在各自权限位下展示：同时持有时两个入口都能进。
+        inventoryPro: entryEnabled('inventoryPro'),
+        inventoryLite: entryEnabled('inventoryLite'),
+        // 二级库管理（物资档案 / 扫码入库）按写权限出现，与出库同一个权限位。
+        stockManage: canManageStock(),
+        huaxing: entryEnabled('huaxing'),
+        purchasePlans: entryEnabled('purchasePlans'),
+        purchaseRecords: entryEnabled('purchaseRecords'),
+        ledger: entryEnabled('ledger'),
+        hazards: entryEnabled('hazards'),
+        workTasks: entryEnabled('workTasks'),
+        // 检修作业：报修按读权限出现；接单 / 统计是全部工单范围（read_all）的能力。
+        repairReport: entryEnabled('repairReport'),
+        repairAccept: entryEnabled('repairAccept'),
+        repairStats: entryEnabled('repairStats'),
+        materialCodes: entryEnabled('materialCodes'),
+        agent: canUseAgent(session.user),
+      };
+      // 两列网格的可见卡片数：entryVisible 里除左下角悬浮的 agent 外都是网格卡片，
+      // 再加上始终展示的水印相机（固定在最后）。为奇数时最后一张拉满整行补位，
+      // 权限不完整（入口被隐藏）时最后一行不留半格空白。
+      const gridCardCount =
+        Object.keys(entryVisible).filter((key) => key !== 'agent' && entryVisible[key]).length + 1;
       this.setData({
         user: session.user,
         featureReady: true,
-        // 入口 = 用户权限位里有对应模块的读权限（管理端与小程序端同一套权限）。
-        entryVisible: {
-          // 二级库 Pro / Lite 分别在各自权限位下展示：同时持有时两个入口都能进。
-          inventoryPro: entryEnabled('inventoryPro'),
-          inventoryLite: entryEnabled('inventoryLite'),
-          // 二级库管理（物资档案 / 扫码入库）按写权限出现，与出库同一个权限位。
-          stockManage: canManageStock(),
-          huaxing: entryEnabled('huaxing'),
-          purchasePlans: entryEnabled('purchasePlans'),
-          purchaseRecords: entryEnabled('purchaseRecords'),
-          ledger: entryEnabled('ledger'),
-          hazards: entryEnabled('hazards'),
-          workTasks: entryEnabled('workTasks'),
-          // 检修作业：报修按读权限出现；接单 / 统计是全部工单范围（read_all）的能力。
-          repairReport: entryEnabled('repairReport'),
-          repairAccept: entryEnabled('repairAccept'),
-          repairStats: entryEnabled('repairStats'),
-          materialCodes: entryEnabled('materialCodes'),
-          agent: canUseAgent(session.user),
-        },
+        entryVisible,
+        lastEntryWide: gridCardCount % 2 === 1,
         scanDescription: canOutbound()
           ? t('scanDescription')
           : hasStandardInventory()
