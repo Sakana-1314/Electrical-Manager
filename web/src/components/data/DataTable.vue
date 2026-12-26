@@ -1,10 +1,10 @@
 <script setup lang="ts" generic="T extends DataTableRowData">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import { computed, h, ref, watch, type VNodeChild } from 'vue'
 import {
   NButton,
   NCard,
   NIcon,
-  NPagination,
   type DataTableBaseColumn,
   type DataTableColumns,
   type DataTableRowData,
@@ -483,7 +483,7 @@ function onExport(key: string) {
     </div>
 
     <div v-if="pagination" class="pagination-bar">
-      <n-pagination
+      <ResponsivePagination
         :page="pagination.page"
         :page-size="pagination.pageSize"
         :item-count="pagination.total"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import DataTable from '@/components/data/DataTable.vue'
 import { h, onActivated, onDeactivated, ref, watch } from 'vue'
 import { NButton, NTag, useMessage } from 'naive-ui'
@@ -284,7 +285,7 @@ function rowProps(row: StockOperation) {
         :row-key="(row: StockOperation) => row.id"
       />
       <div class="pagination-bar">
-        <n-pagination
+        <ResponsivePagination
           v-model:page="page"
           v-model:page-size="pageSize"
           :item-count="total"

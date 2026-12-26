@@ -271,7 +271,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 42 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 44 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -286,6 +286,7 @@ web/src/
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读（不显示「账号」标签），展示自己的 MCP 地址 / JSON 配置 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
 | `ActionMenuButton.vue` | 列表操作行通用下拉菜单按钮（导出 / 导入 / 批量），`NDropdown trigger="hover"` 悬浮即展开；禁用 / 加载中 / 无选项时不可展开 | props：`label: string`、`options: DropdownOption[]`、`loading?`、`disabled?`、`secondary?`、`ariaLabel?`、`title?`；emit：`select: [key: string]` |
+| `BackToTopButton.vue` | 圆形回到顶部按钮：只负责外观与点击事件，位置由外层决定（未选中行时独立悬浮在底部居中，选中行后并入批量悬浮条左侧，与批量条同高组成横向感叹号）；`--floating-dock-height` 控制尺寸 | 无 props；emit：`click` |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（基于 `ActionMenuButton`，悬浮即展开），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
@@ -312,6 +313,7 @@ web/src/
 | `PurchaseRecordDetailModal.vue` | 申购记录详情 / 编辑弹窗（单据、物资、人员、备注、采购与发运、图片；转为计划 / 再次申购 / 新页面打开；申购记录页与申购计划详情弹窗的「查历史」共用） | props：`show: boolean`、`record: PurchaseRecord \| null`；emits：`update:show`、`saved`、`restored: [planId: number]`、`reapplyCreated: [planId: number]` |
 | `PurchaseRecordHistoryDialog.vue` | 申购记录历史弹窗（按物料编码 / 名称 / 型号检索；点击行 emit `select`，由父页面在当前页叠加打开申购记录详情弹窗，不跳转页面） | props：`show: boolean`、`initialName?`、`initialMaterialCode?`、`initialModelSpec?`、`reloadToken?`；emits：`update:show`、`select: [PurchaseRecordRow]`、`search` |
 | `QuantityInput.vue` | 数量输入框：正则限制 1 位小数，用 `isDecimalString` / `compareDecimal` 校验并显示 error/success 状态 | props：`value: string`、`decimalPlaces?`（默认 1）、`max?`、`disabled?`、`placeholder?`；emit：`update:value` |
+| `ResponsivePagination.vue` | 响应式分页器：桌面端沿用 Naive `n-pagination`（页码 + 每页条数）；手机端（≤768px）渲染紧凑触屏分页条（上一页 / 第 x / y 页 / 共 N 条 / 下一页，隐藏密集页码与条数下拉），翻页后自动滚回列表顶部（桌面表体 / 手机列表卡片） | props：`page: number`、`pageSize: number`、`itemCount: number`、`pageSizes?: number[]`、`showSizePicker?`（默认 true）、`simple?`；emits：`update:page`、`update:page-size` |
 | `ReverseOperationDialog.vue` | 出入库流水冲减弹窗（按行填写冲减数量，`reversed` 回传操作 id） | props：`show: boolean`、`operation: StockOperation \| null`；emits：`update:show`、`reversed: [id: number]` |
 | `ShareColumnPicker.vue` | 分享展示列卡片多选器（至少保留 1 列），创建分享与编辑分享共用 | props：`modelValue: string[]`、`options: ShareColumnOption[]`、`minSelected?`；emit：`update:modelValue` |
 | `ShareImageExportDialog.vue` | 分享图片导出弹窗：取公开分享数据与小程序码，用 Canvas 生成表格图片（始终排除图片列）并预览 / 保存 | props：`show: boolean`、`token: string`、`view?: SharePublicView \| null`；emit：`update:show` |
@@ -327,7 +329,7 @@ web/src/
 | `RepairQuestionnaire.vue` | 移动端报修表单（问卷式）：必填问题按序号排列（设备 / 故障 / 车间 / 时间），选填信息折叠、现场照片上传，提交后自动刷新「我的报修记录」；与桌面弹窗共用 `useRepairReportForm` | props：`repair?: Repair \| null`（传入为编辑）；emits：`saved`、`cancel-edit` |
 | `RepairHandleModal.vue` | 检修任务单详情 / 处理弹窗（报修 / 检修 / 验收 / 撤销分段，按 `repair` 权限与当前状态出现接单、完成检修、确认验收、撤销、编辑报修入口；接单 / 完成 / 验收都带乐观锁） | props：`show: boolean`、`repairId?: number \| null`；emits：`update:show`、`saved`、`edit`（带当前单据回给报修页打开编辑弹窗） |
 ### Composable 清单
-`web/src/composables/` 下 12 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 14 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -344,6 +346,8 @@ web/src/
 | `useTableMode.ts` | 全局表格模式（表格模式 / 紧凑列表 / 舒适列表）：模块级 `ref`，所有 `DataTable` 共用；`setMode` 写 `localStorage` 的 `table.mode.v1`，不产生请求 | `mode`、`setMode` | 用户菜单「表格」子菜单、`components/data/DataTable.vue` |
 | `useRepairReportForm.ts` | 报修登记 / 编辑的表单状态与提交逻辑（桌面弹窗与移动端问卷共用）：组织树选项、必填校验、报修默认值（时间当前、单位本人组织）、幂等键、`apply(repair)` / `reset()` / `submit(repair, formRef)` | `form`、`rules`、`saving`、`organizationOptions`、`images`、`imagesUploading`、`submit`、`apply`、`reset` | `RepairFormModal`、`RepairQuestionnaire` |
 | `useAppTabs.ts` | 顶部标签页状态：标签按路由名去重、记录每页最后一次的完整地址（切回连筛选一起还原）；关闭 / 淘汰标签时切换实例代号强制重新挂载；标签列表存 sessionStorage（刷新与发版自愈后保留）；`isTabRoute` 排除登录 / 分享 / 404 与 `meta.noTab` 单据页 | `tabs`、`activeKey`、`useAppTabs()`、`trackRoute`、`activateTab`、`closeAppTab`、`isTabRoute` | `layouts/AppTabs.vue`、`layouts/AppLayout.vue` |
+| `useBackToTop.ts` | 回到顶部圆钮共享状态：`BACK_TO_TOP_THRESHOLD`（360px）、模块级 `showBackToTop` 与回顶动作注册；AppLayout 监听滚动（桌面内容区 / 手机外层滚动 / 表体）并设置可见性，DataTable 批量悬浮条据此在左侧显示同一个圆钮 | `BACK_TO_TOP_THRESHOLD`、`useBackToTop()`（`showBackToTop`、`scrollToTop`）、`setScrollToTopHandler` | `layouts/AppLayout.vue`、`components/data/DataTable.vue` |
+| `useDropdownSafeTriangle.ts` | 左下角用户菜单级联子菜单（外观 / 表格 / 线路）的安全三角区：鼠标从父项斜向移入右侧子菜单时在 document 捕获阶段放行三角区内事件，避免 NDropdown 提前收起子菜单；移出三角区或停留超过 400ms 恢复原生行为 | `USER_MENU_DROPDOWN_CLASS`、`userMenuDropdownMenuProps`、`SAFE_TRIANGLE_MARGIN`、`SAFE_TRIANGLE_TIME_LIMIT_MS`、安全三角区 composable | `layouts/UserMenu.vue` |
 
 
 

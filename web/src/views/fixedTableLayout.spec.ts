@@ -75,17 +75,27 @@ describe('列表页固定表格区', () => {
     expect(dataTable).not.toContain('calc(100vh - 320px)')
   })
 
-  it('移动端记录卡片在固定表格区内滚动并带底部留白', () => {
+  it('手机端取消固定顶部与固定高度：整页自然滚动，分页器回到列表卡片底部', () => {
+    expect(layout).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.app-content > :deep\(\.n-scrollbar\) \{\s*height: auto;\s*overflow: visible;/,
+    )
     expect(styles).toMatch(
-      /\.page:has\(\.data-table\) \.data-table > \.mobile-table-cards \{\s*flex: 1 1 0;\s*min-height: 0;\s*padding-bottom: var\(--floating-scroll-clearance\);\s*overflow-y: auto;/,
+      /@media \(max-width: 768px\) \{[\s\S]*?\.page:has\(\.data-table\) \{\s*height: auto;\s*min-height: 0;\s*--floating-scroll-clearance: 80px;\s*padding-bottom: var\(--floating-scroll-clearance\);/,
+    )
+    expect(styles).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.page:has\(\.data-table\) \.data-table > \.mobile-table-cards \{\s*flex: none;\s*min-height: 0;\s*padding-bottom: 12px;\s*overflow: visible;/,
+    )
+    expect(styles).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.page:has\(\.data-table\) \.pagination-bar \{\s*position: static;/,
     )
   })
 
-  it('回到顶部按钮同时接管页面滚动与表体内部滚动', () => {
+  it('回到顶部按钮同时接管页面滚动、手机外层滚动与表体内部滚动', () => {
     expect(layout).toContain("target.closest('.data-table') !== null")
     expect(layout).toContain('function refreshBackToTopState')
     expect(layout).toContain(
       'const nestedScrollers = contentScrollEl?.querySelectorAll<HTMLElement>(',
     )
+    expect(layout).toContain('outerScrollEl?.scrollTo({ top: 0, behavior })')
   })
 })

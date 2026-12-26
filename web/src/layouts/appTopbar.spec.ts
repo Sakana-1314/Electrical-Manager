@@ -63,17 +63,29 @@ describe('顶部导航条', () => {
     expect(styles).not.toContain('.page-title {')
   })
 
-  it('导航条固定在内容区上方，页面内容只在 app-content 内部滚动', () => {
+  it('桌面端导航条固定在内容区上方，页面内容只在 app-content 内部滚动', () => {
     expect(layout).toContain('class="app-main"')
     expect(layout).toMatch(/\.app-main \{[^}]*display: flex;[^}]*flex-direction: column;/)
     expect(layout).toMatch(/\.app-main > \.app-content \{[^}]*flex: 1 1 0;[^}]*min-height: 0;/)
-    // 滚动事件不冒泡：在内容区根节点捕获，统一接管页面滚动与固定表格区里的表体滚动
-    expect(layout).toContain("el.addEventListener('scroll', onContentScroll, true)")
-    // 导航条在滚动容器（app-content）之外，滚动时不会跟着内容滚走
+    // 滚动事件不冒泡：在 window 捕获阶段统一接管手机外层滚动、桌面内容区与表体滚动
+    expect(layout).toContain("window.addEventListener('scroll', onContentScroll, true)")
+    // 导航条在滚动容器（app-content）之外，桌面端滚动时不会跟着内容滚走
     expect(layout.indexOf('class="app-topbar"')).toBeLessThan(layout.indexOf('class="app-content"'))
   })
 
-  it('搜索 / 筛选操作面板吸附在滚动视口顶部（紧贴导航条下方）', () => {
+  it('手机端不做固定顶部：导航条与筛选面板随整页自然滚动', () => {
+    expect(layout).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.app-main \{\s*height: auto;\s*min-height: 100%;\s*overflow: visible;/,
+    )
+    expect(layout).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.app-main > \.app-content \{\s*flex: none;\s*min-height: auto;\s*height: auto;\s*overflow: visible;/,
+    )
+    expect(styles).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.filter-card \{\s*position: static;/,
+    )
+  })
+
+  it('搜索 / 筛选操作面板在桌面端吸附在滚动视口顶部（紧贴导航条下方）', () => {
     expect(styles).toMatch(/\.filter-card \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 20;/)
   })
 
@@ -84,6 +96,8 @@ describe('顶部导航条', () => {
     expect(layout).toContain('function scrollContentToTop')
     expect(layout).toContain('function refreshBackToTopState')
     expect(layout).toContain('.data-table .n-scrollbar-container, .data-table .mobile-table-cards')
+    expect(layout).toContain('outerScrollEl')
+    expect(layout).toContain("?.querySelector<HTMLElement>(':scope > .n-layout-scroll-container')")
     expect(backToTopButton).toContain('aria-label="回到顶部"')
     expect(backToTopButton).toMatch(
       /width: var\(--floating-dock-height, 42px\);\s*height: var\(--floating-dock-height, 42px\);/,
@@ -96,7 +110,7 @@ describe('顶部导航条', () => {
     expect(styles).toMatch(/body:has\(\.data-table-bulk\) \.back-to-top \{\s*display: none;/)
   })
 
-  it('分页器悬浮固定：列表页底部预留占位，窄屏抬高悬浮操作条避让', () => {
+  it('桌面端分页器悬浮固定，窄屏抬高悬浮操作条避让，手机端回到文档流', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
     )
@@ -107,6 +121,10 @@ describe('顶部导航条', () => {
     // 窄屏分页居中，回顶圆钮 / 批量条与分页器分行避让
     expect(styles).toMatch(
       /@media \(max-width: 1023px\) \{\s*body:has\(\.page \.pagination-bar\) \.back-to-top,\s*\n\s*\.page:has\(\.pagination-bar\) \.data-table-bulk-dock \{\s*bottom: calc\(var\(--floating-dock-bottom\) \+ 58px\);/,
+    )
+    // 手机端分页器回到列表卡片底部文档流，不再悬浮遮挡内容
+    expect(styles).toMatch(
+      /@media \(max-width: 768px\) \{[\s\S]*?\.page:has\(\.data-table\) \.pagination-bar \{\s*position: static;[\s\S]*?justify-content: center;/,
     )
   })
 })

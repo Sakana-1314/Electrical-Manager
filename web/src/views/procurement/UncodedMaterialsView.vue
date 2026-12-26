@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, ref } from 'vue'
 import { type DataTableBaseColumn, type DataTableColumns, useMessage } from 'naive-ui'
@@ -197,7 +198,7 @@ function handleExport(key: string) {
         :row-key="(row: PurchaseMaterial) => row.id"
       />
       <div class="pagination-bar">
-        <n-pagination
+        <ResponsivePagination
           v-model:page="page"
           v-model:page-size="pageSize"
           :item-count="total"
