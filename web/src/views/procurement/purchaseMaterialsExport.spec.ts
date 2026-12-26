@@ -154,14 +154,14 @@ async function mountList(plans: Array<Record<string, unknown>>, path = '/procure
 }
 
 async function clickCheckbox(index: number) {
-  const boxes = wrapper!.findAll('.n-checkbox')
-  await boxes[index]!.trigger('click')
+  const cells = wrapper!.findAll('.n-data-table-td .row-index-cell')
+  await cells[index]!.trigger('click')
   await flushPromises()
 }
 
 async function selectBothPlans() {
+  await clickCheckbox(0)
   await clickCheckbox(1)
-  await clickCheckbox(2)
 }
 
 async function clickDialogButton(label: string) {

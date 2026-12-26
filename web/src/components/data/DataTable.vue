@@ -1,14 +1,15 @@
 <script setup lang="ts" generic="T extends DataTableRowData">
-import { computed, h, watch, type VNodeChild } from 'vue'
+import { computed, h, ref, watch, type VNodeChild } from 'vue'
 import {
   NButton,
   NCard,
-  NCheckbox,
+  NIcon,
   NPagination,
   type DataTableBaseColumn,
   type DataTableColumns,
   type DataTableRowData,
 } from 'naive-ui'
+import { CheckmarkOutline, RemoveOutline } from '@vicons/ionicons5'
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import type { ExportOption } from '@/types/export'
@@ -23,9 +24,10 @@ import { useTableMode } from '@/composables/useTableMode'
  * - `#bulk-actions="{ selected }"`：选中行后的批量操作
  * - `#empty`：空态
  *
- * 首列把「序号 + 勾选框」融合成一格（默认开启行号 `rowNumber`）：
+ * 首列把「序号 + 勾选框」融合成一个方形勾选框（默认开启行号 `rowNumber`）：
  * - 序号按分页连续编号（`pagination` 自动算偏移，页面自绘分页时传 `rowNumberOffset`）；
- * - 勾选框与序号同格展示，整格可点（不再只点 16px 的小方框），行不可选 / 不可写时只留序号；
+ * - 小号序号直接嵌在方形勾选框内部，整格可点（不再只点很小的方框），行不可选 / 不可写时只留序号；
+ * - 按住 Shift 点击首尾两行会连选中间所有可勾选行（区间选择）；
  * - `selectable=false` 时只显示行号；页面若仍自带 `type: 'selection'` 列，本组件不重复追加。
  */
 export interface TableExportContext<T> {
@@ -115,9 +117,9 @@ const hasSelectionColumn = computed(() =>
   props.columns.some((column) => 'type' in column && column.type === 'selection'),
 )
 
-/** 首列融合列：左侧勾选框、右侧行号（序号），整格可点击。 */
+/** 首列融合列：方形勾选框内嵌小号行号（序号），整格可点击；Shift 点击可连选区间。 */
 const ROW_INDEX_COLUMN_KEY = '__row_index__'
-const ROW_INDEX_WIDTH = { both: 68, numberOnly: 48, checkboxOnly: 44 } as const
+const ROW_INDEX_WIDTH = 44
 
 function isRowSelectable(row: T): boolean {
   return props.rowSelectable ? props.rowSelectable(row) : true
@@ -148,6 +150,9 @@ const somePageSelected = computed(() =>
   selectablePageKeys.value.some((key) => selectedKeySet.value.has(key)),
 )
 
+/** Shift 连选锚点：最近一次普通点击的行在当前页数据里的下标。 */
+const lastSelectedIndex = ref<number | null>(null)
+
 const rowNumberStart = computed(() => {
   const raw = props.pagination
     ? (props.pagination.page - 1) * props.pagination.pageSize
@@ -164,6 +169,36 @@ function setRowSelection(row: T, checked: boolean): void {
   selectedKeys.value = Array.from(next)
 }
 
+/** 普通点击：切换单行并记录区间锚点。 */
+function toggleRowSelection(row: T, index: number): void {
+  if (!showSelection.value || !isRowSelectable(row)) return
+  const key = props.rowKey(row)
+  setRowSelection(row, !selectedKeySet.value.has(key))
+  lastSelectedIndex.value = index
+}
+
+/** Shift 点击：以最近一次普通点击为锚点，把首尾之间的可勾选行全部设为同一种状态。 */
+function selectRangeTo(row: T, index: number): void {
+  const anchor = lastSelectedIndex.value
+  if (anchor === null || anchor < 0 || anchor >= props.data.length) {
+    toggleRowSelection(row, index)
+    return
+  }
+  if (!showSelection.value) return
+  const next = new Set(selectedKeys.value)
+  const shouldSelect = !next.has(props.rowKey(row))
+  const from = Math.min(anchor, index)
+  const to = Math.max(anchor, index)
+  for (let cursor = from; cursor <= to; cursor += 1) {
+    const candidate = props.data[cursor]
+    if (!candidate || !isRowSelectable(candidate)) continue
+    const key = props.rowKey(candidate)
+    if (shouldSelect) next.add(key)
+    else next.delete(key)
+  }
+  selectedKeys.value = Array.from(next)
+}
+
 function toggleAllPageRows(): void {
   const keys = selectablePageKeys.value
   if (!keys.length) return
@@ -174,13 +209,54 @@ function toggleAllPageRows(): void {
     for (const key of keys) next.add(key)
   }
   selectedKeys.value = Array.from(next)
+  lastSelectedIndex.value = null
+}
+
+function onLeadingCellClick(event: MouseEvent, row: T, index: number): void {
+  event.stopPropagation()
+  if (!showSelection.value || !isRowSelectable(row)) return
+  if (event.shiftKey) {
+    selectRangeTo(row, index)
+    return
+  }
+  toggleRowSelection(row, index)
+}
+
+function onLeadingCellKeydown(event: KeyboardEvent, row: T, index: number): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  event.stopPropagation()
+  toggleRowSelection(row, index)
+}
+
+function onLeadingHeaderClick(event: MouseEvent): void {
+  event.stopPropagation()
+  toggleAllPageRows()
+}
+
+function onLeadingHeaderKeydown(event: KeyboardEvent): void {
+  if (event.key !== 'Enter' && event.key !== ' ') return
+  event.preventDefault()
+  event.stopPropagation()
+  toggleAllPageRows()
+}
+
+function renderCheckIcon(type: 'all' | 'partial'): VNodeChild {
+  if (type === 'all') {
+    return h(NIcon, { size: 12 }, { default: () => h(CheckmarkOutline) })
+  }
+  return h(NIcon, { size: 12 }, { default: () => h(RemoveOutline) })
 }
 
 function renderLeadingHeader(showCheckbox: boolean, showNumber: boolean): VNodeChild {
-  const title = showNumber ? h('span', { class: 'row-index-title' }, '序号') : null
   if (!showCheckbox) {
-    return h('div', { class: ['row-index-cell', 'row-index-header', 'is-number-only'] }, [title])
+    return h('div', { class: ['row-index-cell', 'row-index-header', 'is-number-only'] }, [
+      showNumber ? h('span', { class: 'row-index-title' }, '序号') : null,
+    ])
   }
+  const all = allPageSelected.value
+  const partial = somePageSelected.value && !all
+  const checkedState = partial ? 'mixed' : all ? 'true' : 'false'
   return h(
     'div',
     {
@@ -188,24 +264,25 @@ function renderLeadingHeader(showCheckbox: boolean, showNumber: boolean): VNodeC
         'row-index-cell',
         'row-index-header',
         'is-selectable',
+        ...(all ? ['is-selected'] : []),
+        ...(partial ? ['is-indeterminate'] : []),
         ...(showNumber ? [] : ['is-checkbox-only']),
       ],
+      role: 'checkbox',
+      'aria-checked': checkedState,
+      'aria-label': '全选当前页',
+      title: '全选当前页',
+      tabindex: 0,
       'data-row-click-ignore': '',
-      onClick: (event: MouseEvent) => {
-        event.stopPropagation()
-        if (event.target instanceof Element && event.target.closest('.n-checkbox')) return
-        toggleAllPageRows()
-      },
+      onClick: onLeadingHeaderClick,
+      onKeydown: onLeadingHeaderKeydown,
     },
     [
-      h(NCheckbox, {
-        size: 'large',
-        checked: allPageSelected.value,
-        indeterminate: somePageSelected.value && !allPageSelected.value,
-        'aria-label': '全选当前页',
-        onUpdateChecked: () => toggleAllPageRows(),
-      }),
-      title,
+      h(
+        'span',
+        { class: 'row-index-check', 'aria-hidden': 'true' },
+        all ? [renderCheckIcon('all')] : partial ? [renderCheckIcon('partial')] : [],
+      ),
     ],
   )
 }
@@ -220,43 +297,53 @@ function renderLeadingCell(
   const selectable = showCheckbox && isRowSelectable(row)
   const key = props.rowKey(row)
   const selected = selectable && selectedKeySet.value.has(key)
-  const children: VNodeChild[] = []
-  if (showCheckbox) {
-    children.push(
-      selectable
-        ? h(NCheckbox, {
-            size: 'large',
-            checked: selected,
-            'aria-label': `选择第 ${number} 行`,
-            onUpdateChecked: (checked: boolean) => setRowSelection(row, checked),
-          })
-        : h('span', { class: 'row-index-checkbox-placeholder', 'aria-hidden': 'true' }),
+  const numberNode = showNumber
+    ? h(
+        'span',
+        { class: ['row-index-number', ...(number > 999 ? ['is-wide'] : [])] },
+        String(number),
+      )
+    : null
+  if (!selectable) {
+    return h(
+      'div',
+      {
+        class: ['row-index-cell', 'is-number-only'],
+        'data-row-click-ignore': '',
+        onClick: (event: MouseEvent) => event.stopPropagation(),
+      },
+      [
+        showNumber
+          ? numberNode
+          : showCheckbox
+            ? h('span', { class: 'row-index-check-placeholder', 'aria-hidden': 'true' })
+            : null,
+      ],
     )
-  }
-  if (showNumber) {
-    children.push(h('span', { class: 'row-index-number' }, String(number)))
   }
   return h(
     'div',
     {
       class: [
         'row-index-cell',
-        {
-          'is-selectable': selectable,
-          'is-selected': selected,
-          'is-number-only': !showCheckbox,
-          'is-checkbox-only': !showNumber,
-        },
+        'is-selectable',
+        { 'is-selected': selected, 'is-checkbox-only': !showNumber },
       ],
+      role: 'checkbox',
+      'aria-checked': selected ? 'true' : 'false',
+      'aria-label': `选择第 ${number} 行`,
+      tabindex: 0,
       'data-row-click-ignore': '',
-      onClick: (event: MouseEvent) => {
-        event.stopPropagation()
-        if (!selectable) return
-        if (event.target instanceof Element && event.target.closest('.n-checkbox')) return
-        setRowSelection(row, !selectedKeySet.value.has(key))
-      },
+      onClick: (event: MouseEvent) => onLeadingCellClick(event, row, index),
+      onKeydown: (event: KeyboardEvent) => onLeadingCellKeydown(event, row, index),
     },
-    children,
+    [
+      h(
+        'span',
+        { class: 'row-index-check', 'aria-hidden': 'true' },
+        numberNode ?? (selected ? [renderCheckIcon('all')] : []),
+      ),
+    ],
   )
 }
 
@@ -264,15 +351,10 @@ const leadingColumn = computed<DataTableBaseColumn<T> | null>(() => {
   if (!leadingColumnEnabled.value) return null
   const showCheckbox = showSelection.value
   const showNumber = showRowNumber.value
-  const width = showCheckbox
-    ? showNumber
-      ? ROW_INDEX_WIDTH.both
-      : ROW_INDEX_WIDTH.checkboxOnly
-    : ROW_INDEX_WIDTH.numberOnly
   return {
     key: ROW_INDEX_COLUMN_KEY,
     className: 'row-index-col',
-    width,
+    width: ROW_INDEX_WIDTH,
     fixed: 'left',
     align: 'center',
     // 融合列固定宽度，不参与拖动列宽（PersistentDataTable 会跳过 resizable=false 的列）。
@@ -300,6 +382,7 @@ const total = computed(() => (props.pagination ? props.pagination.total : props.
 watch(
   () => props.data,
   () => {
+    lastSelectedIndex.value = null
     if (props.clearSelectionOnDataChange && selectedKeys.value.length) selectedKeys.value = []
   },
 )
@@ -332,6 +415,7 @@ function onMobileToggle(key: string | number, checked: boolean) {
 }
 
 function clearSelection() {
+  lastSelectedIndex.value = null
   selectedKeys.value = []
 }
 
@@ -500,7 +584,7 @@ function onExport(key: string) {
   background: var(--color-table-row-hover);
 }
 
-/* 首列「序号 + 勾选」融合列：整格可点，避免只能点到很小的勾选框。 */
+/* 首列「序号 + 勾选」融合列：方形勾选框内嵌缩小序号，整格可点，避免只能点到很小的勾选框。 */
 .data-table :deep(.n-data-table-th.row-index-col),
 .data-table :deep(.n-data-table-td.row-index-col) {
   padding: 0;
@@ -509,16 +593,19 @@ function onExport(key: string) {
 }
 
 .data-table :deep(.row-index-cell) {
-  display: grid;
-  grid-template-columns: 18px minmax(0, 1fr);
+  display: flex;
   align-items: center;
-  column-gap: 4px;
+  justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  padding: 0 8px;
-  line-height: 1.2;
-  cursor: pointer;
+  padding: 0 4px;
+  line-height: 1;
+  cursor: default;
   user-select: none;
+}
+
+.data-table :deep(.row-index-cell.is-selectable) {
+  cursor: pointer;
 }
 
 /* 整格点击热区：铺满单元格（sticky 单元格作为定位上下文），不改变视觉。 */
@@ -528,15 +615,58 @@ function onExport(key: string) {
   inset: 0;
 }
 
-.data-table :deep(.row-index-cell.is-number-only),
-.data-table :deep(.row-index-cell.is-checkbox-only) {
-  grid-template-columns: minmax(0, 1fr);
-  justify-items: center;
-  cursor: default;
+.data-table :deep(.row-index-cell:focus-visible) {
+  outline: none;
 }
 
-.data-table :deep(.row-index-cell.is-checkbox-only) {
-  cursor: pointer;
+.data-table :deep(.row-index-check) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+  line-height: 1;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.data-table :deep(.row-index-check-placeholder) {
+  width: 24px;
+  height: 24px;
+}
+
+.data-table :deep(.row-index-cell.is-selectable:hover .row-index-check) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+}
+
+.data-table :deep(.row-index-cell.is-selectable:focus-visible .row-index-check) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.data-table :deep(.row-index-cell.is-selected .row-index-check),
+.data-table :deep(.row-index-cell.is-indeterminate .row-index-check) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+}
+
+.data-table :deep(.row-index-cell.is-selected:hover .row-index-check) {
+  border-color: var(--color-primary-hover);
+  background: var(--color-primary-hover);
+  color: #fff;
 }
 
 .data-table :deep(.row-index-title) {
@@ -545,57 +675,67 @@ function onExport(key: string) {
   font-size: inherit;
   font-weight: inherit;
   line-height: inherit;
-  text-align: right;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.data-table :deep(.row-index-cell.is-number-only .row-index-title) {
-  text-align: center;
 }
 
 .data-table :deep(.row-index-number) {
   overflow: hidden;
   min-width: 0;
-  color: var(--color-text-muted, #7a7f8a);
-  font-size: 12px;
+  color: inherit;
+  font-size: 10px;
   font-variant-numeric: tabular-nums;
-  font-weight: 400;
-  line-height: 1.2;
-  text-align: right;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.data-table :deep(.row-index-number.is-wide) {
+  font-size: 8px;
+  letter-spacing: -0.04em;
+}
+
 .data-table :deep(.row-index-cell.is-number-only .row-index-number) {
-  text-align: center;
-}
-
-.data-table :deep(.row-index-cell.is-selected .row-index-number),
-.data-table :deep(.row-index-cell.is-selectable:hover .row-index-number) {
-  color: var(--color-primary);
-}
-
-.data-table :deep(.row-index-checkbox-placeholder) {
-  width: 18px;
-  height: 18px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .data-table.is-compact :deep(.n-data-table-th.row-index-col),
-.data-table.is-compact :deep(.n-data-table-td.row-index-col) {
-  padding: 0;
-}
-
-.data-table.is-compact :deep(.row-index-cell) {
-  padding: 0 6px;
-}
-
+.data-table.is-compact :deep(.n-data-table-td.row-index-col),
 .data-table.is-grid :deep(.n-data-table-th.row-index-col),
 .data-table.is-grid :deep(.n-data-table-td.row-index-col) {
   padding: 0;
 }
 
+.data-table.is-compact :deep(.row-index-cell),
 .data-table.is-grid :deep(.row-index-cell) {
-  padding: 0 6px;
+  padding: 0 2px;
+}
+
+.data-table.is-compact :deep(.row-index-check),
+.data-table.is-compact :deep(.row-index-check-placeholder),
+.data-table.is-grid :deep(.row-index-check),
+.data-table.is-grid :deep(.row-index-check-placeholder) {
+  width: 20px;
+  height: 20px;
+}
+
+.data-table.is-compact :deep(.row-index-check),
+.data-table.is-grid :deep(.row-index-check) {
+  font-size: 9px;
+}
+
+.data-table.is-compact :deep(.row-index-check .row-index-number),
+.data-table.is-grid :deep(.row-index-check .row-index-number) {
+  font-size: 9px;
+}
+
+.data-table.is-compact :deep(.row-index-check .row-index-number.is-wide),
+.data-table.is-grid :deep(.row-index-check .row-index-number.is-wide) {
+  font-size: 7px;
 }
 </style>

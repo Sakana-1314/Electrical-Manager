@@ -140,8 +140,9 @@
 ### 顶部导航条与页级操作行
 
 页面名只由布局顶部一条很矮的导航条展示（桌面 40px、移动端 48px）：**导航条本体就是标签栏**，
-当前页名由激活标签呈现，不再单独写一行页面标题，避免同一页面名出现两次。导航条位于内容区之上、
-跟随内容区独立滚动，左侧在移动端额外放抽屉入口（菜单按钮），不放用户信息。桌面端导航条
+当前页名由激活标签呈现，不再单独写一行页面标题，避免同一页面名出现两次。导航条固定在内容区上方
+（`AppLayout` 的 `.app-main` 为纵向 flex 列，只有 `.app-content` 内的滚动容器滚动页面内容），
+不随页面内容滚走；左侧在移动端额外放抽屉入口（菜单按钮），不放用户信息。桌面端导航条
 左侧内边距为 8px（让首个「⋯」入口贴近侧栏、不在左边留大片空白），右侧保持 28px 与内容区对齐。
 **各视图不再渲染 `.page-title` 大标题**，内容区直接从筛选卡片 / 数据卡片开始。
 
@@ -164,6 +165,8 @@
 | 场景 | 要求 |
 | --- | --- |
 | 列表页 | 不使用 `page-subtitle`；页级操作（导入 / 新建 / 批量）收进筛选卡片的 `.filter-actions`，导出由表格工具栏承载，不再占首页一行 |
+| 顶部导航条 | 固定在内容区上方，不随页面内容滚动；只有 `.app-content` 内部滚动容器滚动页面内容。导航条在滚动容器之外渲染，不靠 `sticky` 跟随 |
+| 回到顶部 | 内容区向下滚动超过 `360px` 后，视口右下角出现圆形悬浮按钮（桌面 `42px` / 移动端 `40px`，`position: fixed`，`aria-label="回到顶部"`）；点击平滑滚回内容顶部，`prefers-reduced-motion: reduce` 时即时滚动。位于右下角，不与底部居中的批量操作条重叠 |
 | 详情弹窗 | 标题下可显示一行关键元数据（编号、状态、时间、型号），最多一行 |
 | 标题右侧时间 | 详情弹窗的「最后更新时间」放 `#header-extra` 槽（标题右侧、关闭按钮左侧），用 `.card-header-time`（12px，比正文小一档、比标题 16px 明显轻），**只显示时间、不带「最后更新：」前缀**；不占页脚空间、不与页脚操作按钮抢位。到关闭按钮之间要留出间距：组件库只给关闭按钮 8px 左外边距，12px 的时间会贴上去，`.card-header-time` 再补 `margin-right: 8px`（合计 16px）。窄屏放不下时标题换行即可，不要 `nowrap`（会把标题挤出可视区） |
 | 业务规则 | 放进对应卡片、表单提示或 `n-alert`，不写在页头 |
@@ -197,6 +200,7 @@
 | 项 | 要求 |
 | --- | --- |
 | 卡片 | 页面内容统一 `n-card`；数据表卡片加 `data-card`，不在单页重设圆角/阴影/边框。**筛选区使用紧凑 `filter-card`**：卡片内只有 `.filter-panel`（字段 + 底部操作行），不再有「筛选条件」标题；卡片内容内边距 `--list-filter-card-padding`（12px 16px 14px） |
+| 筛选区吸顶 | `.filter-card` 整卡吸附在内容滚动视口顶部（`position: sticky; top: 0; z-index: 20`，正好贴在固定导航条下方，距导航条保留内容区上内边距）：向下滚动表格时搜索框、查询 / 重置与批量 / 新建等操作始终可用，不再滚出屏幕 |
 | 简单筛选 | `filter-bar`，控件间距 `--list-filter-bar-gap`（10px） |
 | 多条件筛选 | 用栅格形式（`filter-grid`，列最小宽度由 `--list-filter-col-min-width` 统一控制，190px），**不显示「筛选条件」标题** |
 | 筛选操作行 | 卡片底部只保留**一行** `.filter-actions`：左侧计数 / 折叠 / 列选择，右侧把页级操作（导出、导入、新建、批量）与重置 / 查询统一放进 `.filter-action-buttons`；页面名在顶部导航条，页头不再单独占一行。间距走 `--list-filter-actions-*`，按钮最小宽度 `--list-action-button-min-width`（88px） |
@@ -215,7 +219,7 @@
 | 项 | 要求 |
 | --- | --- |
 | 统一组件 | 管理列表优先使用 `web/src/components/data/DataTable.vue`：在 `PersistentDataTable` 之上统一多选、分页、表格内导出、工具栏 / 筛选 / 批量操作 / 空态插槽；`PersistentDataTable` 退为低层实现（列宽持久化与移动端卡片），页面不再直接手写分页、导出按钮与批量条 |
-| 多选 | 管理列表默认显示首列融合的「序号 + 勾选框」：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），勾选框与序号同格展示且**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `.n-checkbox` / `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
+| 多选 | 管理列表默认显示首列融合的方形勾选框：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），**小号序号（10px）直接嵌在方形勾选框内部**（24×24、4px 圆角；勾选态蓝底白字，悬停 / 聚焦高亮边框），不再把勾选框与序号并排成两列；表头是同一尺寸的方形全选勾选框（部分选中显示 indeterminate 横线），**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。**按住 Shift 点击首尾两行**（从最近一次普通点击的行起算）会一次选中中间所有可勾选行，跳过不可选行；再次 Shift 点击已选尾行取消该区间。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
 | 表格模式入口 | 左下角用户菜单「表格」二级菜单统一切换：**表格模式**（Excel 网格）、**紧凑列表**、**舒适列表**；全局偏好写入 `localStorage` 的 `table.mode.v1`，所有列表立即生效，不再按页面分别保存密度 / 视图 |
 | 紧凑 / 舒适列表 | 紧凑列表使用 `--table-compact-*` 令牌（4px / 8px 内边距、12px 字号、30px 行高）；舒适列表使用默认间距。移动端卡片同步使用对应密度 |
 | 表格模式 | 密集网格线、粘性表头、`--table-grid-*` 令牌与纵向滚动，牺牲装饰换显示效率；移动端仍保持卡片模式 |
@@ -286,10 +290,10 @@
 
 | 项 | 要求 |
 | --- | --- |
-| 页面骨架 | 页面纵向间距 `--page-gap`（16px）；页面名由布局顶部 `.app-topbar` 展示（桌面 40px、移动端 48px），视图不再写大标题；仍有页级操作 / 统计标签的页面用一条紧凑 `.page-header`（间距 `--page-header-gap`、内边距 `--page-header-padding`），空页头自动隐藏 |
-| 卡片 | 卡片标题 `--list-card-title-size`（16px）与 `--list-card-title-line-height`（1.4）；说明类卡片内容内边距 `--list-card-content-padding`（`14px 18px 18px`）；含表格的 `data-card` 内容区 `padding: 0`，表格与分页条直接贴边。筛选区用紧凑 `filter-card`（卡片内容内边距 `--list-filter-card-padding` 12px 16px 14px） |
+| 页面骨架 | 页面纵向间距 `--page-gap`（16px）；页面名由布局顶部 `.app-topbar` 展示（桌面 40px、移动端 48px；导航条固定在内容区上方，只有 `.app-content` 内部滚动），视图不再写大标题；仍有页级操作 / 统计标签的页面用一条紧凑 `.page-header`（间距 `--page-header-gap`、内边距 `--page-header-padding`），空页头自动隐藏 |
+| 卡片 | 卡片标题 `--list-card-title-size`（16px）与 `--list-card-title-line-height`（1.4）；说明类卡片内容内边距 `--list-card-content-padding`（`14px 18px 18px`）；含表格的 `data-card` 内容区 `padding: 0`，表格与分页条直接贴边。筛选区用紧凑 `filter-card`（卡片内容内边距 `--list-filter-card-padding` 12px 16px 14px），整卡 sticky 吸顶在滚动视口顶部 |
 | 字号层级 | 列表正文 `--list-body-size`（13px）/ `--list-body-line-height`（1.5）；辅助说明 `--list-caption-size`（12px）/ `--list-caption-line-height`（1.5）；树节点 / 双行单元格强调文字 `--list-emphasis-size`（14px）；双行单元格标题行高 `--list-cell-title-line-height`（1.4）、行间距 `--list-cell-gap`（2px） |
-| 筛选区 | 紧凑 `filter-card` + `.filter-panel` + 底部单行 `.filter-actions` / `.filter-action-buttons`；不再有「筛选条件」标题行，页面名在顶部导航条；计数、折叠、列选择与页级操作、重置 / 查询都在同一操作行。页面不得再定义这些布局样式 |
+| 筛选区 | 紧凑 `filter-card` + `.filter-panel` + 底部单行 `.filter-actions` / `.filter-action-buttons`；不再有「筛选条件」标题行，页面名在顶部导航条；计数、折叠、列选择与页级操作、重置 / 查询都在同一操作行。筛选卡整卡 sticky 吸顶在内容滚动视口顶部，页面不得再定义这些布局样式 |
 | 表格 | 表头与内容行分开取令牌：表头 `--list-table-header-padding-y`（10px）/ `--list-table-header-font-size`（13px）/ `--list-table-header-line-height`（1.5），内容行 `--list-table-cell-padding-y/x`（8px / 12px）/ `--list-table-font-size`（13px）/ `--list-table-line-height`（1.5）；表头略高于内容行。`n-data-table` 与 `n-table` 全局统一，页面不再单独写单元格样式 |
 | 分页 | `margin-top` / 上内边距走 `--list-pagination-margin-top` / `--list-pagination-padding-top`；表格卡片内再补 `--list-pagination-padding-x` / `--list-pagination-padding-bottom`，不贴卡片边缘 |
 | 树 / 空态 | 横向树容器 `--list-tree-padding`，节点间距 / 最小宽度 / 内边距走 `--list-tree-node-*`，空态 `--list-empty-padding`；计数徽标 `--list-badge-*` |
