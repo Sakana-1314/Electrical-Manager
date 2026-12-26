@@ -305,8 +305,11 @@ async function selectConversation(conversation: AgentConversationRead): Promise<
   }
 }
 
-async function startNewChat(): Promise<void> {
+async function startNewChat(agent?: AgentRead): Promise<void> {
   if (streaming.value) return
+  if (agent && agent.usable) {
+    selectedAgentId.value = agent.id
+  }
   activeConversationId.value = null
   activeConversationArchivedAt.value = null
   conversationAgentName.value = ''
@@ -672,22 +675,34 @@ onBeforeUnmount(() => {
               </n-button>
             </div>
             <div class="agent-list">
-              <button
+              <div
                 v-for="agent in usableAgents"
                 :key="agent.id"
-                type="button"
                 class="agent-option"
                 :class="{ 'is-active': agent.id === selectedAgentId }"
-                :disabled="streaming"
-                @click="selectAgent(agent)"
               >
-                <span class="agent-option-main">
+                <button
+                  type="button"
+                  class="agent-option-main"
+                  :disabled="streaming"
+                  @click="selectAgent(agent)"
+                >
                   <span class="agent-option-name">{{ agent.name }}</span>
                   <span v-if="agent.description" class="agent-option-meta">
                     {{ agent.description }}
                   </span>
-                </span>
-              </button>
+                </button>
+                <n-button
+                  size="tiny"
+                  secondary
+                  class="agent-option-new"
+                  :disabled="streaming"
+                  :aria-label="`与${agent.name}新建对话`"
+                  @click="startNewChat(agent)"
+                >
+                  新建对话
+                </n-button>
+              </div>
             </div>
             <p v-if="!loading && usableAgents.length === 0" class="agent-aside-empty">
               暂无可用的智能体
@@ -697,15 +712,6 @@ onBeforeUnmount(() => {
           <div class="agent-aside-section agent-history-section">
             <div class="agent-aside-head">
               <span class="agent-aside-title">对话记录</span>
-              <n-button
-                size="small"
-                type="primary"
-                secondary
-                :disabled="streaming || !selectedAgent?.usable"
-                @click="startNewChat"
-              >
-                新建对话
-              </n-button>
             </div>
 
             <div
@@ -1082,20 +1088,17 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  padding: 8px 10px;
+  padding: 5px 6px 5px 10px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
   color: var(--color-text);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
 }
 
-.agent-option:hover:not(:disabled) {
+.agent-option:hover {
   background: var(--color-surface);
 }
 
@@ -1106,16 +1109,28 @@ onBeforeUnmount(() => {
   color: var(--color-text-strong);
 }
 
-.agent-option:disabled {
+.agent-option-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.agent-option-main:disabled {
   cursor: not-allowed;
   opacity: 0.65;
 }
 
-.agent-option-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.agent-option-new {
+  flex: none;
 }
 
 .agent-option-name {

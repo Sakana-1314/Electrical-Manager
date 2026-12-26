@@ -19,8 +19,9 @@
   flex: none;
   display: inline-flex;
   min-height: 72rpx;
-  align-items: center;
-  padding: 10rpx 24rpx;
+  align-items: stretch;
+  overflow: hidden;
+  padding: 0;
   border: 2rpx solid var(--app-card-border);
   border-radius: 999rpx;
   background: var(--app-surface);
@@ -33,7 +34,35 @@
   border-color: var(--app-brand);
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
+}
+
+.agent-chip-main {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 20rpx;
+  font-weight: inherit;
+}
+
+.agent-chip-active .agent-chip-main {
   font-weight: 600;
+}
+
+.agent-chip-new {
+  display: flex;
+  align-items: center;
+  padding: 10rpx 22rpx 10rpx 18rpx;
+  border-left: 2rpx solid var(--app-card-border);
+  color: var(--app-brand-text);
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.agent-chip-new-hover {
+  opacity: 0.7;
+}
+
+.agent-chip-new-disabled {
+  opacity: 0.35;
 }
 
 .state-panel {
@@ -471,25 +500,6 @@
   color: var(--app-text-strong);
   font-size: 34rpx;
   font-weight: 600;
-}
-
-.history-new {
-  flex: none;
-  display: inline-flex;
-  min-height: 80rpx;
-  align-items: center;
-  padding: 10rpx 4rpx 10rpx 16rpx;
-  color: var(--app-brand-text);
-  font-size: 28rpx;
-  font-weight: 600;
-}
-
-.history-new-hover {
-  opacity: 0.7;
-}
-
-.history-new-disabled {
-  opacity: 0.35;
 }
 
 .history-list {

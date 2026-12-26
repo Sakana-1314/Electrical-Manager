@@ -15,16 +15,22 @@
   </view>
 
   <block wx:else>
-    <scroll-view wx:if="{{agents.length > 1}}" class="agent-switcher" scroll-x enhanced show-scrollbar="{{false}}">
+    <scroll-view wx:if="{{agents.length}}" class="agent-switcher" scroll-x enhanced show-scrollbar="{{false}}">
       <view class="agent-switcher-inner">
         <view
           wx:for="{{agents}}"
           wx:for-item="agent"
           wx:key="id"
           class="agent-chip {{agent.id === activeAgentId ? 'agent-chip-active' : ''}}"
-          data-id="{{agent.id}}"
-          bind:tap="selectAgent"
-        >{{agent.name}}</view>
+        >
+          <view class="agent-chip-main" data-id="{{agent.id}}" bind:tap="selectAgent">{{agent.name}}</view>
+          <view
+            class="agent-chip-new {{streaming ? 'agent-chip-new-disabled' : ''}}"
+            hover-class="{{streaming ? '' : 'agent-chip-new-hover'}}"
+            data-id="{{agent.id}}"
+            catch:tap="newConversation"
+          >{{i18n.agentNewChat}}</view>
+        </view>
       </view>
     </scroll-view>
 
@@ -155,7 +161,6 @@
       <view class="history-sheet-handle"></view>
       <view class="history-sheet-header">
         <view class="history-sheet-title">{{i18n.agentHistory}}</view>
-        <view class="history-new {{streaming ? 'history-new-disabled' : ''}}" hover-class="history-new-hover" bind:tap="newConversation">{{i18n.agentNewChat}}</view>
       </view>
       <scroll-view class="history-list" scroll-y enhanced show-scrollbar="{{false}}">
         <view wx:if="{{conversationsLoading}}" class="history-state">
