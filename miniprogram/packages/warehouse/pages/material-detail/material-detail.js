@@ -5,6 +5,7 @@ const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { canOutbound } = require('../../../../utils/features');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields } = require('../../../../utils/display');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 Page({
@@ -60,6 +61,7 @@ Page({
         })),
       };
       this.setData({ material: cleanStringFields(material) });
+      prepareShareCard(this, `/warehouse/materials/${result.id}/share-image`);
     } catch (error) {
       this.setData({ failed: true });
       this.showError(error);
@@ -90,10 +92,13 @@ Page({
 
   onShareAppMessage() {
     const material = this.data.material;
-    return {
-      title: material ? material.name : t('shareMaterial'),
-      path: `/packages/warehouse/pages/material-detail/material-detail?uuid=${this.materialUuid}`,
-    };
+    return shareCardPayload(
+      {
+        title: material ? material.name : t('shareMaterial'),
+        path: `/packages/warehouse/pages/material-detail/material-detail?uuid=${this.materialUuid}`,
+      },
+      this,
+    );
   },
 
   showError(error) {

@@ -5,6 +5,7 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields } = require('../../../../utils/display');
 const { decorateWorkTask } = require('../../../../utils/work');
 const { imageUrl } = require('../../../../utils/inventory');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 const PAGE_ROUTE = '/packages/work/pages/work-task-detail/work-task-detail';
@@ -68,6 +69,7 @@ Page({
         loading: false,
         failed: false,
       });
+      prepareShareCard(this, `/work/tasks/${id}/share-image`);
     } catch (error) {
       if (!options.silent) this.setData({ loading: false, failed: true });
       this.showError(error);
@@ -99,9 +101,12 @@ Page({
 
   onShareAppMessage() {
     const task = this.data.task;
-    return {
-      title: task ? `${t('shareWorkDetail')} · ${task.name}` : t('shareWorkDetail'),
-      path: `${PAGE_ROUTE}?id=${this.data.taskId}`,
-    };
+    return shareCardPayload(
+      {
+        title: task ? `${t('shareWorkDetail')} · ${task.name}` : t('shareWorkDetail'),
+        path: `${PAGE_ROUTE}?id=${this.data.taskId}`,
+      },
+      this,
+    );
   },
 });

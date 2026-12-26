@@ -88,6 +88,47 @@ async function main() {
   );
   assert(inventorySource.includes('onShow()'));
 
+  // 详情分享图：只带 id 下载最新卡片 PNG（不附加 project_id），写入本地文件后供转发卡片使用。
+  delete require.cache[requestPath];
+  const shareCard = require(path.join(root, 'utils/shareCard.js'));
+  const written = {};
+  global.wx.env = { USER_DATA_PATH: '/tmp' };
+  global.wx.getFileSystemManager = () => ({
+    writeFile: ({ filePath, data, success }) => {
+      written[filePath] = data;
+      success();
+    },
+  });
+  global.wx.request = (options) => {
+    assert(options.responseType === 'arraybuffer', 'share image download must use arraybuffer');
+    assert(options.method === 'GET', 'share image download must use GET');
+    assert(
+      options.url.endsWith('/hazards/9/share-image') && !options.url.includes('project_id'),
+      'share image URL must only carry the entity id',
+    );
+    assert(options.header['Accept-Language'], 'share image download must declare locale');
+    options.success({ statusCode: 200, data: new ArrayBuffer(8) });
+  };
+  const shareCardPage = {};
+  await shareCard.prepareShareCard(shareCardPage, '/hazards/9/share-image');
+  assert(
+    shareCardPage._shareCardPath && shareCardPage._shareCardPath.endsWith('.png'),
+    'share card image must be saved as a local png path',
+  );
+  assert(
+    written[shareCardPage._shareCardPath] instanceof ArrayBuffer,
+    'share card image bytes must be written to the local file',
+  );
+  const readyPayload = shareCard.shareCardPayload({ title: '隐患', path: '/p' }, shareCardPage);
+  assert(readyPayload.imageUrl === shareCardPage._shareCardPath, 'ready share card path must be used as imageUrl');
+  const pendingPayload = shareCard.shareCardPayload({ title: '隐患', path: '/p' }, {});
+  assert(
+    pendingPayload.imageUrl.includes('share-logo.png'),
+    'unready share card must fall back to logo instead of an automatic screenshot',
+  );
+  const resolvedPayload = await pendingPayload.promise;
+  assert(resolvedPayload.imageUrl.includes('share-logo.png'), 'promise payload must resolve with a valid imageUrl');
+
   console.log('Mini Program fix checks passed.');
 }
 

@@ -21,6 +21,7 @@ func Register(r *web.Router) {
 	g.GET("/work/tasks", listTasks, auth.WorkReader)
 	g.GET("/work/tags", listTaskTags, auth.WorkReader)
 	g.GET("/work/tasks/{task_id}", getTask, auth.WorkReader)
+	g.GET("/work/tasks/{task_id}/share-image", taskShareImage, auth.WorkReader)
 	g.POST("/work/tasks", createTask, auth.WorkWriter)
 	g.PATCH("/work/tasks/{task_id}", updateTask, auth.WorkWriter)
 	g.DELETE("/work/tasks/{task_id}", deleteTask, auth.WorkWriter)

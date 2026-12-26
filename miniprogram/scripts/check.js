@@ -1235,6 +1235,8 @@ for (const page of ['material-detail/material-detail', 'outbound/outbound']) {
     { page: 'ledger-detail/ledger-detail', param: 'id' },
     { page: 'hazard-detail/hazard-detail', param: 'id' },
     { page: 'repair-detail/repair-detail', param: 'id' },
+    { page: 'operation-detail/operation-detail', param: 'id' },
+    { page: 'work-task-detail/work-task-detail', param: 'id' },
   ];
   for (const { page, param } of detailSharePages) {
     const script = read(`${pageDir(page)}.js`);
@@ -1246,6 +1248,9 @@ for (const page of ['material-detail/material-detail', 'outbound/outbound']) {
     }
     if (!script.includes('buildRedirectQuery(')) {
       throw new Error(`pages/${page}.js must send unregistered users to bind with a redirect.`);
+    }
+    if (!script.includes('prepareShareCard(') || !script.includes('shareCardPayload(')) {
+      throw new Error(`pages/${page}.js must render its share card image from the id-only share-image endpoint.`);
     }
   }
   // 绑定页兜底：显式 redirect 缺席时读小程序启动参数恢复目的页面（分享冷启动等场景）。

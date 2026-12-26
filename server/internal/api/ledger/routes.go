@@ -25,6 +25,7 @@ func Register(r *web.Router) {
 
 	g.GET("/items", listItems, auth.LedgerReader)
 	g.GET("/items/{item_id}", getItem, auth.LedgerReader)
+	g.GET("/items/{item_id}/share-image", itemShareImage, auth.LedgerReader)
 	g.POST("/items", createItem, auth.LedgerWriter)
 	g.PATCH("/items/{item_id}", updateItem, auth.LedgerWriter)
 	g.DELETE("/items/{item_id}", deleteItem, auth.LedgerWriter)

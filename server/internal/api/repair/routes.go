@@ -23,6 +23,7 @@ func Register(r *web.Router) {
 	g.GET("/repairs", listRepairs, auth.RepairReader)
 	g.GET("/repairs/stats", repairStats, auth.RepairReaderAll)
 	g.GET("/repairs/{repair_id}", getRepair, auth.RepairReader)
+	g.GET("/repairs/{repair_id}/share-image", repairShareImage, auth.RepairReader)
 	g.POST("/repairs", createRepair, auth.RepairCreator)
 	g.PATCH("/repairs/{repair_id}", updateRepair, auth.RepairEditor)
 	g.POST("/repairs/{repair_id}/accept", acceptRepair, auth.RepairWriterAll)

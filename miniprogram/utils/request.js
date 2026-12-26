@@ -323,6 +323,53 @@ function requestOnce(options) {
 }
 
 /**
+ * 下载受保护图片（详情分享卡片 PNG），返回 ArrayBuffer。
+ *
+ * 与 request 共用统一登录令牌与 401 静默重登重试；只发 GET，不附带申购项目查询参数。
+ */
+function downloadBinary(url) {
+  return new Promise((resolve, reject) => {
+    const state = { retried: false };
+    function doRequest() {
+      const token = wx.getStorageSync('miniProgramAccessToken');
+      const header = { 'Accept-Language': getLocale() };
+      if (token) header.Authorization = `Bearer ${token}`;
+      wx.request({
+        url: `${apiBaseUrl}${url}`,
+        method: 'GET',
+        responseType: 'arraybuffer',
+        header,
+        timeout: REQUEST_TIMEOUT_MS,
+        success(response) {
+          if (response.statusCode >= 200 && response.statusCode < 300 && response.data) {
+            resolve(response.data);
+            return;
+          }
+          if (response.statusCode === 401 && !state.retried) {
+            state.retried = true;
+            refreshSessionAndRetry()
+              .then((session) => {
+                if (session && session.requires_profile) {
+                  reject(new Error(t('loginRequired')));
+                  return;
+                }
+                doRequest();
+              })
+              .catch(reject);
+            return;
+          }
+          reject(new Error(t('requestFailed')));
+        },
+        fail(error) {
+          reject(new Error(error.errMsg || t('networkFailed')));
+        },
+      });
+    }
+    doRequest();
+  });
+}
+
+/**
  * 上传图片（multipart），返回图片对象。
  *
  * wx.uploadFile 的响应体是字符串，这里统一解析成对象；错误处理与 request 一致
@@ -467,6 +514,7 @@ module.exports = {
   request,
   requestCached,
   clearRequestCache,
+  downloadBinary,
   uploadImage,
   formatApiError,
 };

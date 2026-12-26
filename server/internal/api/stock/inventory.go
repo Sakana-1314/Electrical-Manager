@@ -24,6 +24,7 @@ func registerInventory(r *web.Router) {
 	g.POST("/outbounds", outbound, auth.WarehouseWriter)
 	g.GET("/operations", operations, auth.WarehouseReader)
 	g.GET("/operations/{operation_id}", operationDetail, auth.WarehouseReader)
+	g.GET("/operations/{operation_id}/share-image", operationShareImage, auth.WarehouseReader)
 	g.PATCH("/operations/{operation_id}", editOperation, auth.WarehouseWriter)
 	g.POST("/operations/{operation_id}/reverse", reverseOperation, auth.WarehouseWriter)
 	g.GET("/outbound-reasons", outboundReasons, auth.WarehouseWriter)

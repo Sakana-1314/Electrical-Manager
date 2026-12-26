@@ -6,6 +6,7 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
 const { ensureProject } = require('../../../../utils/project');
 const { projectLabel } = require('../../../../utils/purchase');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 function parseProjectId(value) {
@@ -82,6 +83,7 @@ Page({
       });
       this.planId = id;
       this.setData({ plan });
+      prepareShareCard(this, `/procurement/plans/${id}/share-image`);
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {
       this.setData({ failed: true });
@@ -98,10 +100,13 @@ Page({
 
   onShareAppMessage() {
     const plan = this.data.plan;
-    return {
-      title: plan ? `${t('sharePurchasePlan')} · ${plan.name}` : t('sharePurchasePlan'),
-      path: this.detailPath(),
-    };
+    return shareCardPayload(
+      {
+        title: plan ? `${t('sharePurchasePlan')} · ${plan.name}` : t('sharePurchasePlan'),
+        path: this.detailPath(),
+      },
+      this,
+    );
   },
 
   retry() {

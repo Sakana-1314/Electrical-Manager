@@ -1394,6 +1394,7 @@ flowchart TD
 - 筛选口径与网页端一致：关键字跨任务名 / 步骤 / 责任人 / 备注 / 标签，`tags` 以英文逗号串传、命中任意一个即可，完成状态以 `progress >= 100` 判定；标签候选与列表刷新共用 `utils/request.js` 的短时缓存。
 - 权限位：读取走 `work:read`；`utils/features.js` 的入口表用 `workTasks: 'work:read'`。写权限 `work:write` 仅在网页端生效，小程序端不再展示任何写入口。
 - 列表页不提供分享（分享入口收口在详情页），但旧分享链接的 `keyword` / `tags` / `status` 仍按白名单解析并回填；未注册用户经 `redirect` 绑定后回到同一份筛选结果。
+- 详情页分享图由后端按 id 实时渲染顶部摘要卡（`GET /api/v1/<模块>/.../{id}/share-image`，PNG、`Cache-Control: no-store`，仅路径 id 参数）：`service/sharecard` 用内嵌 Noto Sans SC 字体按 5:4 生成卡片，小程序 `utils/shareCard.js` 带登录令牌下载并缓存本地文件后作为 `onShareAppMessage.imageUrl`，未就绪时用兜底 Logo + 限时 promise，不使用默认截屏；接口要求与详情相同的读权限（报修单仍按本人 / 全部权限校验）。
 
 ### 检修作业（报修 / 接单 / 统计）
 
