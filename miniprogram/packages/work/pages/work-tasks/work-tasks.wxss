@@ -31,7 +31,7 @@
   height: 10rpx;
   overflow: hidden;
   border-radius: 6rpx;
-  background: var(--app-bg);
+  background: var(--app-control-surface);
 }
 
 .progress-fill {
@@ -46,7 +46,7 @@
 
 .progress-value {
   flex: none;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   font-variant-numeric: tabular-nums;
 }

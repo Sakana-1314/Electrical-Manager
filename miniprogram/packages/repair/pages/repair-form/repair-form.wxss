@@ -60,7 +60,7 @@
   justify-content: flex-end;
   gap: 8rpx;
   min-width: 0;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
 }
 
@@ -116,7 +116,7 @@
   justify-content: center;
   gap: 6rpx;
   border: 2rpx dashed var(--app-border-strong);
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .add-image-text {

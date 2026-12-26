@@ -229,7 +229,7 @@ if (!aliasBlock) {
   throw new Error('app.wxss must define the project token aliases on page, .page.');
 }
 const appTokenNames = tokenNames(aliasBlock).filter((name) => name.startsWith('--app-'));
-if (appTokenNames.length < 40 || appTokenNames.length !== new Set(appTokenNames).size) {
+if (!appTokenNames.length || appTokenNames.length !== new Set(appTokenNames).size) {
   throw new Error('app.wxss must define every --app-* alias exactly once.');
 }
 for (const token of [
@@ -248,21 +248,49 @@ if (appStyles.includes('.theme-dark') || appStyles.includes('@media (prefers-col
   throw new Error('app.wxss must not keep manual theme scopes or media queries; use theme.wxss.');
 }
 
+// 颜色覆盖 100%：app.wxss 定义的每个 --app-* 令牌都必须被实际使用；主题不保留渐变 / 光晕令牌。
+if (/(?:linear|radial)-gradient\(/.test(themeStyles)) {
+  throw new Error('theme.wxss must not keep gradient tokens; use the neutral semantic palette.');
+}
+{
+  const usedAppTokens = new Set();
+  const allStyles = ['app.wxss'].concat(listStyles('pages'), listStyles('components'), listStyles('packages'));
+  for (const file of allStyles) {
+    const styles = read(file);
+    for (const match of styles.matchAll(/var\((--app-[a-z0-9-]+)/g)) usedAppTokens.add(match[1]);
+  }
+  for (const token of appTokenNames) {
+    if (!usedAppTokens.has(token)) {
+      throw new Error(`app.wxss defines an unused theme token: ${token}`);
+    }
+  }
+  for (const file of listStyles('pages').concat(listStyles('components'), listStyles('packages'))) {
+    const styles = read(file);
+    if (/var\(--td-/.test(styles.replace(/var\(--td-font-family\)/g, ''))) {
+      throw new Error(`${file} must use --app-* semantic tokens instead of raw TDesign tokens.`);
+    }
+    if (!file.endsWith('watermark-camera/watermark-camera.wxss') && /(?:linear|radial)-gradient\(/.test(styles)) {
+      throw new Error(`${file} must not use decorative gradients.`);
+    }
+  }
+}
+
 function listStyles(dir) {
-  return fs
-    .readdirSync(path.join(root, dir))
-    .flatMap((entry) => {
-      const relative = `${dir}/${entry}`;
-      if (!fs.statSync(path.join(root, relative)).isDirectory()) return [];
-      return fs
-        .readdirSync(path.join(root, relative))
-        .filter((name) => name.endsWith('.wxss'))
-        .map((name) => `${relative}/${name}`);
-    });
+  const files = [];
+  const walk = (relative) => {
+    for (const entry of fs.readdirSync(path.join(root, relative), { withFileTypes: true })) {
+      if (['miniprogram_npm', 'node_modules', 'wechat-ai'].includes(entry.name)) continue;
+      const child = `${relative}/${entry.name}`;
+      if (entry.isDirectory()) walk(child);
+      else if (entry.name.endsWith('.wxss')) files.push(child);
+    }
+  };
+  walk(dir);
+  return files;
 }
 
 // 页面与组件样式只引用令牌，颜色字面量只允许出现在 theme.wxss 的官方令牌里。
-for (const file of listStyles('pages').concat(listStyles('components'))) {
+for (const file of listStyles('pages').concat(listStyles('components'), listStyles('packages'))) {
   const styles = read(file);
   const literal = styles.match(/#[0-9a-fA-F]{3,8}\b|rgba?\(/);
   if (literal) {

@@ -103,7 +103,7 @@
 
 .inventory-entry-arrow {
   display: flex;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .user-profile-popup {

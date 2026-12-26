@@ -19,60 +19,37 @@ page, .page {
   --app-card-border: var(--td-border-level-1-color);
   --app-border-strong: var(--td-border-level-2-color);
   --app-divider: var(--td-border-level-1-color);
-  --app-page-glow: linear-gradient(transparent, transparent);
-  --app-surface-gradient: var(--td-bg-color-container);
-  --app-surface-gradient-soft: var(--td-bg-color-container);
-  --app-entry-gradient: var(--td-bg-color-container);
   /* 主色：brand 是填充色（白字 >= 4.5:1），brand-text 是浅底文字色 */
   --app-brand: var(--td-brand-color);
-  --app-brand-active: var(--td-brand-color-active);
+  --app-brand-active: var(--td-brand-fill-active);
   --app-brand-disabled: var(--td-brand-color-disabled);
   --app-brand-soft: var(--td-brand-color-light);
   --app-brand-soft-active: var(--td-brand-color-light-active);
   --app-brand-border: var(--td-brand-color-2);
   --app-brand-text: var(--td-text-color-brand);
-  --app-brand-icon: var(--td-brand-color);
-  --app-brand-strong-gradient: var(--td-brand-strong-gradient);
-  --app-hero-glow-a: var(--td-hero-glow-a);
-  --app-hero-glow-b: var(--td-hero-glow-b);
-  --app-hero-sheen: var(--td-hero-sheen);
   --app-on-brand: var(--td-text-color-anti);
-  --app-on-brand-soft: var(--td-font-white-2);
-  --app-on-brand-line: var(--td-font-white-3);
-  --app-on-brand-glow: var(--td-font-white-3);
-  --app-on-brand-ring: var(--td-font-white-4);
-  --app-on-brand-ring-soft: var(--td-font-white-4);
   /* 悬浮主按钮 */
   --app-fab-bg: var(--td-fab-bg);
   --app-fab-fg: var(--td-fab-fg);
   /* 阴影：只用于浮层与悬浮控件，卡片用边框 / 底色区分 */
   --app-shadow-color: var(--td-table-shadow-color);
-  --app-shadow-color-strong: var(--td-table-shadow-color);
-  --app-brand-shadow-color: var(--td-table-shadow-color);
   --app-brand-shadow-color-strong: var(--td-table-shadow-color);
-  --app-brand-shadow-color-soft: var(--td-table-shadow-color);
-  --app-brand-strong-shadow-color: var(--td-table-shadow-color);
-  --app-brand-halo-color: var(--td-brand-color-light);
-  /* 文本 */
+  /* 文本：主文 / 次要文 / 输入占位；二级与三级信息统一用次要文，避免对比度偏低 */
   --app-text-strong: var(--td-text-color-primary);
-  --app-text-title: var(--td-text-color-primary);
-  --app-text: var(--td-text-color-secondary);
-  --app-text-value: var(--td-text-color-primary);
   --app-text-secondary: var(--td-text-color-secondary);
-  --app-text-muted: var(--td-text-color-placeholder);
-  --app-text-subtle: var(--td-text-color-placeholder);
   --app-text-placeholder: var(--td-text-color-placeholder);
   /* 状态语义 */
   --app-status-success: var(--td-success-color);
-  --app-status-success-soft: var(--td-success-color-light);
   --app-status-warning: var(--td-warning-color);
   --app-status-warning-soft: var(--td-warning-color-light);
   --app-status-danger: var(--td-error-color);
-  --app-status-danger-soft: var(--td-error-color-light);
+  /* 遮罩与媒体叠层：图片操作按钮、相机取景与照片水印 */
   --app-scrim: var(--td-mask-active);
   --app-transparent: transparent;
-  /* 取景衬底：相机预览、定格图与照片水印的底色 */
   --app-camera-bg: var(--td-gray-color-14);
+  --app-on-media: var(--td-text-color-anti);
+  --app-on-media-soft: var(--td-font-white-2);
+  --app-media-scrim: var(--td-mask-active);
   /* TDesign 组件补充语义 */
   --td-toast-color: var(--td-text-color-anti);
   --td-popup-bg-color: var(--td-bg-color-container);
@@ -465,7 +442,7 @@ page {
 .list-card .card-arrow {
   flex: none;
   align-self: center;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 /* ===== 列表页公共骨架 ===== */
@@ -528,7 +505,7 @@ page {
 
 .action-chip-arrow {
   flex: none;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .result-count {

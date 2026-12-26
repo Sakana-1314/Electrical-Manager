@@ -18,7 +18,7 @@
 }
 
 .stat-card-active {
-  border-color: var(--app-brand-border);
+  border-color: var(--app-brand);
   background: var(--app-brand-soft);
 }
 
@@ -31,7 +31,7 @@
 }
 
 .stat-label {
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }
 
@@ -40,7 +40,7 @@
 }
 
 .stat-card-primary .stat-value {
-  color: var(--app-brand);
+  color: var(--app-text-strong);
 }
 
 .stat-card-success .stat-value {

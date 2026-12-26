@@ -29,14 +29,14 @@
 .detail-label {
   flex: none;
   width: 170rpx;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
 }
 
 .detail-value {
   flex: 1;
   min-width: 0;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
   word-break: break-all;
 }
@@ -87,7 +87,7 @@
   justify-content: flex-end;
   gap: 8rpx;
   min-width: 0;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
 }
 
@@ -122,7 +122,7 @@
 }
 
 .check-chip-done {
-  border-color: var(--app-brand-border);
+  border-color: var(--app-brand);
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
 }
@@ -168,7 +168,7 @@
   justify-content: center;
   gap: 6rpx;
   border: 2rpx dashed var(--app-border-strong);
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .add-image-text {

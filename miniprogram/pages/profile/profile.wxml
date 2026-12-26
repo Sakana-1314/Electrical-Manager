@@ -9,7 +9,7 @@
   </view>
 
   <block wx:elif="{{user}}">
-    <!-- 身份卡：与首页品牌头图、详情页摘要卡同一套品牌蓝底座，头图内不做点击复制。 -->
+    <!-- 身份卡：与首页品牌头卡、详情页摘要卡同一套中性摘要卡，摘要卡内不做点击复制。 -->
     <view class="detail-hero profile-hero">
       <view class="profile-avatar"><t-icon name="user" size="48rpx" /></view>
       <view class="profile-name">{{user.display_name}}</view>

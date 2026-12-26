@@ -20,6 +20,6 @@
 }
 
 .hazard-type {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }

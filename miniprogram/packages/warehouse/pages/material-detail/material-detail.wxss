@@ -42,7 +42,7 @@
 .remark-label {
   flex: none;
   width: 132rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   font-weight: 500;
   line-height: 1.5;
@@ -85,7 +85,7 @@
 
 .no-image {
   padding: 32rpx 22rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
   text-align: center;
 }

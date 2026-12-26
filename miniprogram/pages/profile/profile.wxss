@@ -111,5 +111,5 @@
 }
 
 .records-entry-arrow {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }

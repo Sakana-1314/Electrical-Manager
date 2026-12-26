@@ -44,42 +44,49 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 10rpx;
-  max-width: 260rpx;
-  min-height: 64rpx;
-  padding: 8rpx 18rpx;
+  gap: 12rpx;
+  box-sizing: border-box;
+  max-width: 320rpx;
+  min-height: 80rpx;
+  padding: 8rpx 16rpx 8rpx 10rpx;
+  border: 2rpx solid var(--app-card-border);
   border-radius: 999rpx;
-  background: var(--app-brand-soft);
+  background: var(--app-surface-soft);
   transition: background 120ms ease;
 }
 
 .operator-badge-active {
-  background: var(--app-brand-soft-active);
+  background: var(--app-control-surface);
 }
 
 .action-card-active {
   background: var(--app-surface-soft);
 }
 
-.operator-dot {
+.operator-avatar {
+  display: flex;
   flex: none;
-  width: 12rpx;
-  height: 12rpx;
+  width: 56rpx;
+  height: 56rpx;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   background: var(--app-brand);
+  color: var(--app-on-brand);
 }
 
 .operator-name {
   overflow: hidden;
-  color: var(--app-brand-text);
-  font-size: 26rpx;
+  color: var(--app-text-strong);
+  font-size: 28rpx;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .operator-chevron {
-  color: var(--app-brand-text);
+  flex: none;
+  color: var(--app-text-secondary);
 }
 
 /* 功能入口网格：两列等宽；入口数量为奇数时最后一张靠左。 */
@@ -191,7 +198,7 @@
 }
 
 .scan-card .action-icon {
-  background: var(--app-on-brand-glow);
+  background: var(--app-brand-active);
   color: var(--app-on-brand);
 }
 
