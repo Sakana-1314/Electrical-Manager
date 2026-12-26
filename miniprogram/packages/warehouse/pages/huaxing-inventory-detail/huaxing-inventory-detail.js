@@ -80,10 +80,14 @@ Page({
   },
 
   applyDetail(result) {
+    const hasQuantity =
+      result.quantity !== undefined && result.quantity !== null && String(result.quantity) !== '';
     this.setData({
       detail: cleanStringFields({
         ...result,
         quantity_label: quantityLabel(result),
+        quantity_value: hasQuantity ? String(result.quantity) : '',
+        quantity_unit: hasQuantity && result.unit_name ? result.unit_name : '',
         first_inbound_date_label: dateLabel(result.first_inbound_date),
       }),
       loading: false,
