@@ -6,7 +6,7 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
-/** 有 huaxing:read 权限才允许读本机快照（没权限时走接口由后端拒绝）。 */
+/** 有 huaxing:read 权限才允许读微信周期性更新缓存（没权限时走接口由后端拒绝）。 */
 function canReadHuaxing(user) {
   if (!user || !Array.isArray(user.permissions)) return true;
   return user.permissions.indexOf('huaxing:read') >= 0;
@@ -62,8 +62,8 @@ Page({
       return;
     }
     this.setData({ loading: true, failed: false });
-    // 详情字段与列表快照相同：优先读本机快照，离线也能打开；没有快照再走接口。
-    const cached = this.useCache === false ? null : findSnapshotItem(id);
+    // 详情字段与列表快照相同：优先读微信周期性更新缓存，离线也能打开；没有快照再走接口。
+    const cached = this.useCache === false ? null : await findSnapshotItem(id);
     if (cached) {
       this.applyDetail(cached);
       return;

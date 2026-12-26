@@ -1,10 +1,15 @@
 /**
- * 华星总库存本地快照（离线可用）。
+ * 华星总库存数据源（微信数据周期性更新）。
  *
- * 华星库存是外部导入的只读数据（约 4000 行），页面按「本地快照 + 本地筛选」工作：
- * - 在线时把全量列表分页拉下来存本机（按块切分，避开单 key 1MB 上限），并记录筛选候选与导入时间；
- * - 列表 / 搜索 / 筛选 / 详情都直接读快照，完全离线也能用；
- * - 打开小程序或进入页面时若快照超过 SYNC_INTERVAL_MS 自动同步一次，下拉刷新强制同步。
+ * 华星库存是外部导入的只读数据（约 4000 行）。不再由小程序分页拉取后模拟本地缓存，
+ * 改为接入微信「数据周期性更新」：
+ * - 后端 `/warehouse/huaxing-inventory/periodic-token` 签发令牌，小程序登录后通过
+ *   `wx.setBackgroundFetchToken` 写入；微信客户端每 12 小时带 token GET 配置的下载地址
+ *   （`/warehouse/huaxing-inventory/periodic-feed`）并缓存整个响应体；
+ * - 小程序通过 `wx.getBackgroundFetchData({ fetchType: 'periodic' })` 读取微信缓存的紧凑数据，
+ *   在内存中解码成全量库存，供本地搜索 / 筛选 / 分页与详情使用；
+ * - 没有微信缓存（首次使用）或缓存超过 12 小时、下拉刷新时，凭令牌直接请求同一个下载地址
+ *   重新获取（不落小程序存储）；离线时继续读微信缓存。
  *
  * 本地筛选规则与后端 Search 保持一致：综合搜索 / 分字段搜索都是「|」拆词后跨列 OR（字段之间 AND），
  * 申购部门 / 申购人精确匹配，首次入库日期闭区间，结果按 id 升序并本地分页。
@@ -12,59 +17,146 @@
 const { request } = require('./request');
 const { t } = require('./i18n');
 
-const META_KEY = 'huaxingInventorySnapshotMeta';
-const CHUNK_KEY_PREFIX = 'huaxingInventorySnapshotChunk';
-/** 单块 200 行：约 70KB，远离微信单 key 1MB 的存储上限。 */
-const CHUNK_SIZE = 200;
-const PAGE_SIZE = 200;
-const MAX_SYNC_PAGES = 500;
-const CACHE_VERSION = 1;
-/** 快照有效期：超过 12 小时视为过期，下次打开小程序 / 进入页面时自动同步。 */
+const FEED_VERSION = 1;
 const SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
+const FEED_MAX_BYTES = 256 * 1024;
+const PERIODIC_TOKEN_URL = '/warehouse/huaxing-inventory/periodic-token';
+const PERIODIC_FEED_URL = '/warehouse/huaxing-inventory/periodic-feed';
 
-// 同一时刻只跑一次同步：启动时后台同步与页面进入触发的同步共用同一个在途 Promise。
+/** 与后端 feed.go 一致的位流字母表（URL 安全 base64 字母表，无填充）。 */
+const FEED_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+/** front-coding 前缀长度的安全单字节标记（与后端 prefixAlphabet 完全一致）。 */
+const PREFIX_ALPHABET = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~";
+const PREFIX_ESCAPE = 91;
+
+function buildLookup(alphabet) {
+  const table = new Array(128).fill(-1);
+  for (let i = 0; i < alphabet.length; i += 1) {
+    table[alphabet.charCodeAt(i)] = i;
+  }
+  return table;
+}
+
+const FEED_ALPHABET_INDEX = buildLookup(FEED_ALPHABET);
+const PREFIX_ALPHABET_INDEX = buildLookup(PREFIX_ALPHABET);
+
+let memorySnapshot = null;
 let syncPromise = null;
+let tokenPromise = null;
+let periodicToken = '';
+let periodicTokenExpiresAt = 0;
+let periodicTokenSet = false;
+let listenerInstalled = false;
+const snapshotListeners = [];
 
-function chunkKey(generation, index) {
-  return `${CHUNK_KEY_PREFIX}:${generation}:${index}`;
+function invalidFeed() {
+  throw new Error('invalid huaxing periodic feed');
 }
 
-function readStorage(key) {
-  try {
-    return wx.getStorageSync(key);
-  } catch (_error) {
-    return '';
+/** 解码一列的 front-coding 字典：索引 0 固定为 null，其余项为「前缀长度标记 + 后缀」。 */
+function decodeFrontCodedDict(entries) {
+  if (!Array.isArray(entries)) invalidFeed();
+  const dict = [null];
+  let prev = '';
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (typeof entry !== 'string' || entry.length === 0) invalidFeed();
+    const first = PREFIX_ALPHABET_INDEX[entry.charCodeAt(0)];
+    if (first === undefined || first < 0) invalidFeed();
+    let prefixLen;
+    let pos = 1;
+    if (first === PREFIX_ESCAPE) {
+      if (entry.length < 3) invalidFeed();
+      const q = PREFIX_ALPHABET_INDEX[entry.charCodeAt(1)];
+      const r = PREFIX_ALPHABET_INDEX[entry.charCodeAt(2)];
+      if (q === undefined || q < 0 || r === undefined || r < 0) invalidFeed();
+      prefixLen = PREFIX_ESCAPE + q * PREFIX_ALPHABET.length + r;
+      pos = 3;
+    } else {
+      prefixLen = first;
+    }
+    if (prefixLen > prev.length) invalidFeed();
+    const value = prev.slice(0, prefixLen) + entry.slice(pos);
+    dict.push(value);
+    prev = value;
   }
+  return dict;
 }
 
-function writeStorage(key, value) {
-  wx.setStorageSync(key, value);
-}
-
-function removeStorage(key) {
-  try {
-    wx.removeStorageSync(key);
-  } catch (_error) {
-    // 清理失败不影响当前快照。
+/**
+ * 解码后端紧凑数据体（v1）：返回 `{ items, lastImportAt }`。
+ * 字段顺序写在 payload.f 中；每列字典索引 0 为 null，按字典长度决定位宽后连续位打包。
+ */
+function decodePeriodicFeed(raw) {
+  let payload = raw;
+  if (typeof raw === 'string') {
+    payload = JSON.parse(raw);
   }
-}
-
-function readMeta() {
-  const meta = readStorage(META_KEY);
-  if (!meta || typeof meta !== 'object' || meta.version !== CACHE_VERSION) return null;
-  if (!meta.generation || !Number.isInteger(meta.chunkCount) || meta.chunkCount < 0) return null;
-  return meta;
-}
-
-/** 当前登录用户 id（用于避免换账号后误读上一个账号在本机的缓存；取不到时不校验）。 */
-function currentUserId() {
-  try {
-    const app = typeof getApp === 'function' ? getApp() : null;
-    const user = app && app.globalData && app.globalData.user;
-    return user && user.id ? String(user.id) : '';
-  } catch (_error) {
-    return '';
+  if (!payload || typeof payload !== 'object' || payload.v !== FEED_VERSION) invalidFeed();
+  const fields = payload.f;
+  const dictData = payload.d;
+  const packed = payload.r;
+  const total = Number(payload.n);
+  if (
+    !Array.isArray(fields) ||
+    !Array.isArray(dictData) ||
+    fields.length !== dictData.length ||
+    typeof packed !== 'string' ||
+    !Number.isInteger(total) ||
+    total < 0
+  ) {
+    invalidFeed();
   }
+  const dicts = dictData.map(decodeFrontCodedDict);
+  const widths = dicts.map((dict) => {
+    let width = 1;
+    while ((1 << width) < dict.length) width += 1;
+    if (width > 24) invalidFeed();
+    return width;
+  });
+
+  let ids = null;
+  if (Array.isArray(payload.i)) {
+    if (payload.i.length !== total) invalidFeed();
+    ids = payload.i;
+  }
+  const baseID = Number(payload.b);
+  if (!Array.isArray(payload.i) && total > 0 && !Number.isSafeInteger(baseID)) invalidFeed();
+
+  let acc = 0;
+  let bitCount = 0;
+  let charPos = 0;
+  const readBits = (width) => {
+    while (bitCount < width) {
+      if (charPos >= packed.length) invalidFeed();
+      const value = FEED_ALPHABET_INDEX[packed.charCodeAt(charPos)];
+      charPos += 1;
+      if (value === undefined || value < 0) invalidFeed();
+      acc = (acc << 6) | value;
+      bitCount += 6;
+    }
+    bitCount -= width;
+    const value = (acc >> bitCount) & ((1 << width) - 1);
+    acc = bitCount === 0 ? 0 : acc & ((1 << bitCount) - 1);
+    return value;
+  };
+
+  const items = new Array(total);
+  for (let rowIndex = 0; rowIndex < total; rowIndex += 1) {
+    const item = {};
+    item.id = ids ? Number(ids[rowIndex]) : baseID + rowIndex;
+    for (let fieldIndex = 0; fieldIndex < fields.length; fieldIndex += 1) {
+      const dict = dicts[fieldIndex];
+      const valueIndex = readBits(widths[fieldIndex]);
+      if (valueIndex < 0 || valueIndex >= dict.length) invalidFeed();
+      item[fields[fieldIndex]] = dict[valueIndex];
+    }
+    items[rowIndex] = item;
+  }
+  return {
+    items,
+    lastImportAt: typeof payload.t === 'string' ? payload.t : '',
+  };
 }
 
 function deriveFilterOptions(items) {
@@ -86,98 +178,77 @@ function deriveFilterOptions(items) {
   };
 }
 
-/** 读取本机快照；没有 / 损坏 / 不属于当前登录用户时返回 null。 */
-function loadSnapshot() {
-  const meta = readMeta();
-  if (!meta) return null;
-  const owner = currentUserId();
-  if (meta.ownerId && owner && String(meta.ownerId) !== owner) return null;
-  const items = [];
-  for (let index = 0; index < meta.chunkCount; index += 1) {
-    const chunk = readStorage(chunkKey(meta.generation, index));
-    if (!Array.isArray(chunk)) return null;
-    for (let i = 0; i < chunk.length; i += 1) items.push(chunk[i]);
-  }
-  if (typeof meta.itemCount === 'number' && items.length !== meta.itemCount) return null;
+function makeSnapshot(decoded, syncedAt) {
+  const items = Array.isArray(decoded && decoded.items) ? decoded.items : [];
+  const timestamp = Number(syncedAt);
   return {
-    ...meta,
     items,
-    filterOptions: meta.filterOptions || deriveFilterOptions(items),
-    syncedAt: Number(meta.syncedAt || 0),
-    lastImportAt: meta.lastImportAt || '',
+    filterOptions: deriveFilterOptions(items),
+    syncedAt: Number.isFinite(timestamp) && timestamp > 0 ? timestamp : Date.now(),
+    lastImportAt: (decoded && decoded.lastImportAt) || '',
   };
 }
 
-/** 清理旧代次的数据块：先删旧 meta 指向的块，再用 storage 清单兜底清掉其它残留块。 */
-function cleanupOldChunks(previousMeta, currentGeneration) {
-  if (previousMeta && previousMeta.generation && previousMeta.generation !== currentGeneration) {
-    for (let index = 0; index < Number(previousMeta.chunkCount || 0); index += 1) {
-      removeStorage(chunkKey(previousMeta.generation, index));
-    }
-  }
-  if (typeof wx.getStorageInfoSync !== 'function') return;
+function snapshotFromFetchResult(result, fallbackTime) {
+  if (!result || typeof result.fetchedData !== 'string' || !result.fetchedData) return null;
+  if (result.fetchedData.length > FEED_MAX_BYTES) return null;
   try {
-    const info = wx.getStorageInfoSync();
-    const currentPrefix = `${CHUNK_KEY_PREFIX}:${currentGeneration}:`;
-    (info.keys || []).forEach((key) => {
-      if (key.indexOf(`${CHUNK_KEY_PREFIX}:`) === 0 && key.indexOf(currentPrefix) !== 0) {
-        removeStorage(key);
-      }
+    const decoded = decodePeriodicFeed(result.fetchedData);
+    const timestamp = Number(result.timeStamp);
+    return makeSnapshot(decoded, Number.isFinite(timestamp) && timestamp > 0 ? timestamp : fallbackTime);
+  } catch (_error) {
+    return null;
+  }
+}
+
+function emitSnapshot(snapshot) {
+  snapshotListeners.slice().forEach((listener) => {
+    try {
+      listener(snapshot);
+    } catch (_error) {
+      // 监听方异常不影响其它页面。
+    }
+  });
+}
+
+function setMemorySnapshot(snapshot, notify) {
+  if (memorySnapshot && snapshot.syncedAt < memorySnapshot.syncedAt) return memorySnapshot;
+  memorySnapshot = snapshot;
+  if (notify) emitSnapshot(snapshot);
+  return snapshot;
+}
+
+function installBackgroundFetchListener() {
+  if (listenerInstalled) return;
+  if (typeof wx === 'undefined' || !wx || typeof wx.onBackgroundFetchData !== 'function') return;
+  listenerInstalled = true;
+  try {
+    wx.onBackgroundFetchData((result) => {
+      if (!result || result.fetchType !== 'periodic') return;
+      const snapshot = snapshotFromFetchResult(result, Date.now());
+      if (snapshot) setMemorySnapshot(snapshot, true);
     });
   } catch (_error) {
-    // 清单接口失败时，上面的旧 meta 清理已覆盖正常路径。
+    listenerInstalled = false;
   }
 }
 
-/**
- * 把快照写入本机：先写数据块，再原子切换 meta，最后清旧块。
- * 写块 / meta 失败时保留旧快照，返回 false（调用方仍可用内存里的新快照）。
- */
-function persistSnapshot(snapshot) {
-  const previousMeta = readMeta();
-  const generation = snapshot.generation;
-  const chunks = [];
-  for (let offset = 0; offset < snapshot.items.length; offset += CHUNK_SIZE) {
-    chunks.push(snapshot.items.slice(offset, offset + CHUNK_SIZE));
-  }
-  try {
-    chunks.forEach((chunk, index) => writeStorage(chunkKey(generation, index), chunk));
-    const meta = {
-      version: CACHE_VERSION,
-      generation,
-      chunkCount: chunks.length,
-      itemCount: snapshot.items.length,
-      syncedAt: snapshot.syncedAt,
-      lastImportAt: snapshot.lastImportAt || '',
-      filterOptions: snapshot.filterOptions || deriveFilterOptions(snapshot.items),
-      ownerId: snapshot.ownerId || '',
-    };
-    writeStorage(META_KEY, meta);
-    cleanupOldChunks(previousMeta, generation);
-    return true;
-  } catch (_error) {
-    chunks.forEach((_chunk, index) => removeStorage(chunkKey(generation, index)));
-    return false;
-  }
-}
-
-function clearSnapshot() {
-  const meta = readMeta();
-  if (meta) {
-    for (let index = 0; index < Number(meta.chunkCount || 0); index += 1) {
-      removeStorage(chunkKey(meta.generation, index));
+function readPeriodicData() {
+  return new Promise((resolve) => {
+    if (typeof wx === 'undefined' || !wx || typeof wx.getBackgroundFetchData !== 'function') {
+      resolve(null);
+      return;
     }
-  }
-  removeStorage(META_KEY);
-  if (typeof wx.getStorageInfoSync === 'function') {
     try {
-      (wx.getStorageInfoSync().keys || []).forEach((key) => {
-        if (key.indexOf(`${CHUNK_KEY_PREFIX}:`) === 0) removeStorage(key);
+      wx.getBackgroundFetchData({
+        fetchType: 'periodic',
+        success: (result) => resolve(result || null),
+        fail: () => resolve(null),
       });
     } catch (_error) {
-      // 忽略
+      resolve(null);
     }
-  }
+  });
 }
 
 function isSnapshotStale(snapshot, now = Date.now()) {
@@ -203,113 +274,150 @@ function networkIsUnavailable() {
   });
 }
 
-function dataChangedError() {
-  const error = new Error('华星库存同步期间数据发生变化');
-  error.code = 'HUAXING_SYNC_DATA_CHANGED';
-  return error;
-}
-
-/** 拉取全量库存（分页循环）；导入替换数据时若条数 / id 对不上，抛可重试错误。 */
-async function fetchAllItemsOnce() {
-  const items = [];
-  const seenIds = new Set();
-  let total = 0;
-  for (let page = 1; page <= MAX_SYNC_PAGES; page += 1) {
-    const result = await request({
-      url: '/warehouse/huaxing-inventory',
-      data: { page, page_size: PAGE_SIZE },
-    });
-    const batch = Array.isArray(result && result.items) ? result.items : [];
-    const currentTotal = Number((result && result.total) || 0);
-    if (page === 1) {
-      total = currentTotal;
-    } else if (currentTotal !== total) {
-      throw dataChangedError();
+function setWechatBackgroundToken(token) {
+  return new Promise((resolve) => {
+    if (typeof wx === 'undefined' || !wx || typeof wx.setBackgroundFetchToken !== 'function') {
+      resolve();
+      return;
     }
-    for (let i = 0; i < batch.length; i += 1) {
-      const item = batch[i];
-      if (item && item.id !== null && item.id !== undefined) {
-        if (seenIds.has(item.id)) throw dataChangedError();
-        seenIds.add(item.id);
-      }
-      items.push(item);
-    }
-    if (items.length >= total || batch.length === 0) {
-      return { items: total > 0 ? items.slice(0, total) : items, total };
-    }
-  }
-  throw dataChangedError();
-}
-
-async function fetchAllItems() {
-  let lastError = null;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      return await fetchAllItemsOnce();
-    } catch (error) {
-      if (error && error.code === 'HUAXING_SYNC_DATA_CHANGED') {
-        lastError = error;
-        continue;
-      }
-      throw error;
+      wx.setBackgroundFetchToken({
+        token,
+        complete: () => resolve(),
+      });
+    } catch (_error) {
+      resolve();
     }
+  });
+}
+
+/**
+ * 获取并设置周期性更新令牌（小程序端 wx.setBackgroundFetchToken）。
+ * 令牌只在进程内存中复用（30 天有效）；每次启动由 app.js 重新换取并写入微信。
+ */
+async function ensureBackgroundFetchToken(options = {}) {
+  const force = options.force === true;
+  if (!force && periodicToken && periodicTokenExpiresAt > Date.now() + 60 * 1000) {
+    if (!periodicTokenSet) {
+      await setWechatBackgroundToken(periodicToken);
+      periodicTokenSet = true;
+    }
+    return periodicToken;
   }
-  throw lastError;
+  if (tokenPromise) return tokenPromise;
+  tokenPromise = (async () => {
+    const result = await request({ url: PERIODIC_TOKEN_URL });
+    const token = result && typeof result.token === 'string' ? result.token : '';
+    if (!token) throw new Error(t('huaxingInventoryLoadFailed'));
+    periodicToken = token;
+    const expiresAt = result.expires_at ? Date.parse(result.expires_at) : NaN;
+    periodicTokenExpiresAt = Number.isFinite(expiresAt) ? expiresAt : 0;
+    await setWechatBackgroundToken(token);
+    periodicTokenSet = true;
+    return token;
+  })().finally(() => {
+    tokenPromise = null;
+  });
+  return tokenPromise;
 }
 
-async function fetchLastImportAt() {
-  try {
-    const result = await request({ url: '/warehouse/huaxing-inventory/last-import' });
-    return result && result.last_import_at ? result.last_import_at : '';
-  } catch (_error) {
-    // 导入时间非关键：保持上一次快照里的值。
-    return null;
-  }
-}
-
-function makeGeneration() {
-  return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-}
-
-async function doSync() {
+/** 在线获取全量数据：凭周期性更新令牌请求下载地址（不写小程序本地存储，仅更新内存）。 */
+async function fetchSnapshotOnline() {
   if (await networkIsUnavailable()) {
     const error = new Error(t('networkFailed'));
     error.code = 'NETWORK_OFFLINE';
     throw error;
   }
-  const previousMeta = readMeta();
-  const [inventory, lastImportAt] = await Promise.all([fetchAllItems(), fetchLastImportAt()]);
-  const items = inventory.items || [];
-  const snapshot = {
-    version: CACHE_VERSION,
-    generation: makeGeneration(),
-    syncedAt: Date.now(),
-    lastImportAt: lastImportAt !== null ? lastImportAt : (previousMeta && previousMeta.lastImportAt) || '',
-    filterOptions: deriveFilterOptions(items),
-    ownerId: currentUserId(),
-    items,
-  };
-  persistSnapshot(snapshot);
+  let token = await ensureBackgroundFetchToken();
+  let payload;
+  try {
+    payload = await request({ url: PERIODIC_FEED_URL, data: { token }, auth: false });
+  } catch (error) {
+    if (error && error.statusCode === 401) {
+      token = await ensureBackgroundFetchToken({ force: true });
+      payload = await request({ url: PERIODIC_FEED_URL, data: { token }, auth: false });
+    } else {
+      throw error;
+    }
+  }
+  const decoded = decodePeriodicFeed(payload);
+  const snapshot = makeSnapshot(decoded, Date.now());
+  setMemorySnapshot(snapshot, false);
   return snapshot;
 }
 
 /**
- * 同步本机快照。
- * - `force=false`：快照未过期直接返回本机快照，不发请求；
- * - `force=true`（下拉刷新 / 手动重试）：忽略有效期强制同步。
+ * 读取当前快照：优先微信周期性更新缓存（wx.getBackgroundFetchData），
+ * 没有或解析失败时回退当前进程内存里的快照；都没有返回 null。
+ */
+async function loadSnapshot() {
+  installBackgroundFetchListener();
+  const result = await readPeriodicData();
+  if (result) {
+    const timestamp = Number(result.timeStamp);
+    if (memorySnapshot && (!Number.isFinite(timestamp) || timestamp <= 0 || memorySnapshot.syncedAt >= timestamp)) {
+      return memorySnapshot;
+    }
+    const snapshot = snapshotFromFetchResult(result, Date.now());
+    if (snapshot) {
+      memorySnapshot = snapshot;
+      return snapshot;
+    }
+  }
+  return memorySnapshot;
+}
+
+/**
+ * 同步全量快照（在线请求下载地址，结果只放内存）。
+ * - `force=false`：内存 / 微信缓存里的快照未过期直接返回，不发请求；
+ * - `force=true`（下拉刷新 / 手工重试）：强制在线刷新。
  * 并发调用共用同一在途请求，避免重复拉取整表。
  */
-function syncInventory(options = {}) {
+async function syncInventory(options = {}) {
   const force = options.force === true;
   if (!force) {
-    const cached = loadSnapshot();
-    if (cached && !isSnapshotStale(cached)) return Promise.resolve(cached);
+    const cached = await loadSnapshot();
+    if (cached && !isSnapshotStale(cached)) return cached;
   }
   if (syncPromise) return syncPromise;
-  syncPromise = doSync().finally(() => {
+  syncPromise = fetchSnapshotOnline().finally(() => {
     syncPromise = null;
   });
   return syncPromise;
+}
+
+/** 登录成功后由 app.js 调用：写入周期性更新令牌并预热微信缓存快照。 */
+function prepareHuaxing(session) {
+  installBackgroundFetchListener();
+  const user = session && session.user;
+  const permissions = (user && Array.isArray(user.permissions) && user.permissions) || [];
+  if (permissions.indexOf('huaxing:read') < 0) {
+    return Promise.resolve(null);
+  }
+  return ensureBackgroundFetchToken()
+    .catch(() => '')
+    .then(() => loadSnapshot())
+    .catch(() => null);
+}
+
+/** 订阅后台更新 / 在线刷新产生的新快照；返回取消订阅函数。 */
+function onSnapshotChange(listener) {
+  if (typeof listener !== 'function') return () => {};
+  snapshotListeners.push(listener);
+  return () => {
+    const index = snapshotListeners.indexOf(listener);
+    if (index >= 0) snapshotListeners.splice(index, 1);
+  };
+}
+
+/** 清理内存中的快照与令牌状态（测试用；不读写任何本地存储）。 */
+function clearSnapshot() {
+  memorySnapshot = null;
+  syncPromise = null;
+  tokenPromise = null;
+  periodicToken = '';
+  periodicTokenExpiresAt = 0;
+  periodicTokenSet = false;
 }
 
 /** 按 | / ｜ 拆词、去空白去重（与后端 SplitOrSearchTerms 一致）。 */
@@ -380,20 +488,27 @@ function querySnapshot(snapshot, query, page = 1, pageSize = 20) {
   };
 }
 
-/** 按 id 从本机快照取单条详情；没有快照或记录不存在时返回 null。 */
-function findSnapshotItem(id) {
-  const snapshot = loadSnapshot();
-  if (!snapshot) return null;
+/** 按 id 从当前快照（微信周期性缓存 / 内存）取单条详情；没有或不存在返回 null。 */
+async function findSnapshotItem(id) {
+  const snapshot = await loadSnapshot();
+  if (!snapshot || !Array.isArray(snapshot.items)) return null;
   const target = Number(id);
   return snapshot.items.find((item) => Number(item.id) === target) || null;
 }
 
 module.exports = {
+  FEED_ALPHABET,
+  PREFIX_ALPHABET,
   SYNC_INTERVAL_MS,
   clearSnapshot,
+  decodePeriodicFeed,
+  ensureBackgroundFetchToken,
+  fetchSnapshotOnline,
   findSnapshotItem,
   isSnapshotStale,
   loadSnapshot,
+  onSnapshotChange,
+  prepareHuaxing,
   querySnapshot,
   syncInventory,
 };

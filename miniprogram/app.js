@@ -69,7 +69,7 @@ App({
       return loginSilently()
         .then((session) => {
           this.globalData.user = session.user;
-          this.syncHuaxingCache(session);
+          this.prepareHuaxingCache(session);
           return session;
         })
         .catch((error) => {
@@ -81,7 +81,7 @@ App({
             wx.reLaunch({ url: '/pages/registration-closed/registration-closed' });
             return { registration_disabled: true, user: null, requires_profile: false };
           }
-          // 连接层失败（没有 HTTP 状态码）且本机有缓存用户：降级为离线会话，保证本地快照可读。
+          // 连接层失败（没有 HTTP 状态码）且本机有缓存用户：降级为离线会话，保证微信周期性缓存可读。
           if (!error.statusCode && cached) {
             this.globalData.user = cached;
             return offlineSession(cached);
@@ -91,16 +91,16 @@ App({
     });
   },
 
-  /** 登录成功后后台更新华星库存全量快照（过期才真正请求，失败静默，不阻塞启动）。 */
-  syncHuaxingCache(session) {
+  /** 登录成功后写入华星库存周期性更新令牌，并读取微信已缓存的数据（失败静默，不阻塞启动）。 */
+  prepareHuaxingCache(session) {
     const user = session && session.user;
     const permissions = (user && Array.isArray(user.permissions) && user.permissions) || [];
     if (permissions.indexOf('huaxing:read') === -1) return;
     try {
-      const { syncInventory } = require('./utils/huaxing');
-      syncInventory({ force: false }).catch(() => {});
+      const { prepareHuaxing } = require('./utils/huaxing');
+      prepareHuaxing(session).catch(() => {});
     } catch (_error) {
-      // 后台同步失败不影响启动。
+      // 后台准备失败不影响启动。
     }
   },
 

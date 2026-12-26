@@ -69,7 +69,34 @@ global.wx = {
   getNetworkType: (options = {}) => {
     if (options.success) options.success({ networkType: global.__networkType || 'wifi' });
   },
+  setBackgroundFetchToken: (options = {}) => {
+    global.__backgroundFetchTokens.push(options.token);
+    if (options.success) options.success({});
+    if (options.complete) options.complete({});
+  },
+  getBackgroundFetchData: (options = {}) => {
+    const payload = global.__periodicFetchData;
+    if (payload) {
+      if (options.success) {
+        options.success({
+          fetchType: 'periodic',
+          fetchedData: payload.fetchedData,
+          timeStamp: payload.timeStamp,
+        });
+      }
+    } else if (options.fail) {
+      options.fail({ errMsg: 'getBackgroundFetchData:fail' });
+    }
+    if (options.complete) options.complete({});
+  },
+  onBackgroundFetchData: (listener) => {
+    if (typeof listener === 'function') global.__backgroundFetchListeners.push(listener);
+  },
 };
+
+global.__backgroundFetchTokens = [];
+global.__backgroundFetchListeners = [];
+global.__periodicFetchData = null;
 
 const i18n = require(path.join(root, 'utils/i18n.js'));
 i18n.initializeI18n();
@@ -1100,76 +1127,59 @@ async function run() {
   );
   global.wx.navigateTo = originalInventoryNavigate;
 
-  // ===== 华星页：全量本地快照 + 本地筛选 + 离线读取 =====
+  // ===== 华星页：微信周期性更新缓存 + 本地筛选 + 离线读取 =====
   const huaxing = require(path.join(root, 'utils/huaxing.js'));
+  // 由服务端 Go 编码器生成的真实 v1 紧凑数据体（3 行，含 null 与非常规字符、非连续 id）。
+  const HUAXING_FEED_RAW = String.raw`{"v":1,"b":1,"n":3,"t":"2026-12-17T02:00:00+00:00","f":["first_inbound_date","warehouse","material_code","name","model_spec","quantity","unit_name","purchaser","purchase_department","subitem_no_name"],"d":[["!2025-12-20","%6-01-05","(2-10"],["!P03电气仓","$5综合仓"],["!E011-001",")3","!L012-002"],["!交流接触器","!内丝三通","!熔断器芯"],["!CJX2-2510","!DN15","!含\"引号\"与反斜杠"],["!10","!25","!5"],["!个"],["!吴冰","!夏军"],["!生产调度中心","!设备管理部"],["!201-冶炼主厂房","!305-硫酸厂"]],"r":"lVtd1ZVvzA","i":[1,2,4]}`;
+  const huaxingFeedPayload = JSON.parse(HUAXING_FEED_RAW);
   huaxing.clearSnapshot();
-  const huaxingItems = [
-    {
-      id: 1,
-      first_inbound_date: '2026-01-05',
-      warehouse: 'P03电气仓',
-      material_code: 'E011-001',
-      name: '交流接触器',
-      model_spec: 'CJX2-2510',
-      quantity: '10',
-      unit_name: '个',
-      purchaser: '吴冰',
-      purchase_department: '设备管理部',
-      subitem_no_name: '305-硫酸厂',
-    },
-    {
-      id: 2,
-      first_inbound_date: '2026-02-10',
-      warehouse: 'P05综合仓',
-      material_code: 'L012-002',
-      name: '内丝三通',
-      model_spec: 'DN15',
-      quantity: '25',
-      unit_name: '个',
-      purchaser: '夏军',
-      purchase_department: '生产调度中心',
-      subitem_no_name: '201-冶炼主厂房',
-    },
-    {
-      id: 3,
-      first_inbound_date: '2025-12-20',
-      warehouse: 'P03电气仓',
-      material_code: 'E011-003',
-      name: '熔断器芯',
-      model_spec: 'RT18-32',
-      quantity: '5',
-      unit_name: '个',
-      purchaser: '吴冰',
-      purchase_department: '设备管理部',
-      subitem_no_name: '305-硫酸厂',
-    },
-  ];
+  global.__backgroundFetchTokens = [];
   global.__responses = {
-    '/warehouse/huaxing-inventory': { items: huaxingItems, total: huaxingItems.length },
-    '/warehouse/huaxing-inventory/last-import': { last_import_at: '2026-12-17T02:00:00Z' },
+    '/warehouse/huaxing-inventory/periodic-token': {
+      token: 'fixture-token',
+      expires_at: '2027-01-25T00:00:00+00:00',
+    },
+    '/warehouse/huaxing-inventory/periodic-feed': huaxingFeedPayload,
   };
   global.__cachedResponse = {};
+  global.__periodicFetchData = { fetchedData: HUAXING_FEED_RAW, timeStamp: Date.now() };
+  requests.length = 0;
+  // 登录后写入微信周期性更新令牌并读取已缓存的库存数据。
+  await huaxing.prepareHuaxing({ user: { permissions: ['huaxing:read'] } });
+  assert(
+    requests.some((item) => item.url === '/warehouse/huaxing-inventory/periodic-token'),
+    'prepareHuaxing must fetch the periodic fetch token',
+  );
+  assert(
+    global.__backgroundFetchTokens.includes('fixture-token'),
+    'prepareHuaxing must call wx.setBackgroundFetchToken with the server token',
+  );
+  assert(global.__backgroundFetchListeners.length >= 1, 'periodic background fetch listener must be registered');
+
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
   assertSections(page, 'huaxing');
-  assert(page.data.items.length === 3 && page.data.total === 3, 'huaxing must render local snapshot');
+  assert(page.data.items.length === 3 && page.data.total === 3, 'huaxing must render the periodic cache snapshot');
   assert(
     page.data.lastImportAtLabel && page.data.cacheSyncedAtLabel,
-    'huaxing must show import time and local sync time',
+    'huaxing must show import time and cache update time',
   );
-  const huaxingSyncRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory');
   assert(
-    huaxingSyncRequest && huaxingSyncRequest.data.page_size === 200,
-    'huaxing sync must pull full pages from the API',
+    !requests.some((item) => item.url === '/warehouse/huaxing-inventory'),
+    'fresh periodic cache must not page through the list API',
+  );
+  assert(
+    page.data.items[2].id === 4 && page.data.items[2].model_spec === '含"引号"与反斜杠',
+    'periodic feed decoder must restore non-contiguous ids and escaped strings',
   );
   const departmentOptions = page.data.filterSections.find((section) => section.key === 'purchaseDepartment');
   assert(
     departmentOptions.options.some((option) => option.value === '设备管理部') &&
       departmentOptions.options.some((option) => option.value === '生产调度中心'),
-    'filter options must be derived from the local snapshot',
+    'filter options must be derived from the periodic cache snapshot',
   );
 
-  // 多选 / 日期筛选在本地快照上完成，不再发网络请求。
+  // 多选 / 日期筛选在内存快照上完成，不再发网络请求。
   requests.length = 0;
   page.onFilterChange({
     detail: {
@@ -1196,7 +1206,7 @@ async function run() {
   page.setData({ keyword: '熔断', fieldValues: {}, filters: {} });
   await page.loadInventory(true);
   assert(
-    page.data.items.length === 1 && page.data.items[0].id === 3,
+    page.data.items.length === 1 && page.data.items[0].id === 4,
     'local keyword search must narrow the snapshot',
   );
   page.setData({ keyword: '' });
@@ -1216,7 +1226,7 @@ async function run() {
     'huaxing inventory row must open its detail page',
   );
 
-  // 详情页离线优先读本地快照，不发网络请求。
+  // 详情页离线优先读微信缓存快照，不发网络请求。
   requests.length = 0;
   const huaxingDetailPage = loadPage(
     'packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail.js',
@@ -1225,19 +1235,56 @@ async function run() {
   await waitFor(() => huaxingDetailPage.data.loading === false, 'huaxing detail from snapshot');
   assert(
     huaxingDetailPage.data.detail && huaxingDetailPage.data.detail.name === '内丝三通',
-    'huaxing detail must read the local snapshot',
+    'huaxing detail must read the periodic cache snapshot',
   );
   assert(requests.length === 0, 'huaxing detail must not request the network when cached');
 
-  // 离线 + 快照过期：继续展示本地数据，后台同步识别到无网络后静默跳过。
-  const staleMeta = storage.get('huaxingInventorySnapshotMeta');
-  storage.set('huaxingInventorySnapshotMeta', { ...staleMeta, syncedAt: 0 });
+  // 离线 + 缓存过期：继续展示微信缓存数据，后台刷新识别到无网络后静默跳过。
+  huaxing.clearSnapshot();
+  global.__periodicFetchData = {
+    fetchedData: HUAXING_FEED_RAW,
+    timeStamp: Date.now() - 13 * 60 * 60 * 1000,
+  };
   global.__networkType = 'none';
   requests.length = 0;
   page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
   await new Promise((resolve) => setTimeout(resolve, 20));
-  assert(page.data.items.length === 3, 'offline mode must keep serving the cached snapshot');
-  assert(requests.length === 0, 'offline mode must skip the network sync');
+  assert(page.data.items.length === 3, 'offline mode must keep serving the periodic cache snapshot');
+  assert(requests.length === 0, 'offline mode must skip the network refresh');
+  global.__networkType = 'wifi';
+
+  // 首次进入没有微信缓存：在线请求下载地址（先换令牌）并渲染，不走旧的分页拉取。
+  huaxing.clearSnapshot();
+  global.__periodicFetchData = null;
+  global.__backgroundFetchTokens = [];
+  global.__responses = {
+    '/warehouse/huaxing-inventory/periodic-token': {
+      token: 'online-token',
+      expires_at: '2027-01-25T00:00:00+00:00',
+    },
+    '/warehouse/huaxing-inventory/periodic-feed': huaxingFeedPayload,
+  };
+  requests.length = 0;
+  page = await mountPage('packages/warehouse/pages/huaxing-inventory/huaxing-inventory.js');
+  assert(page.data.items.length === 3, 'first load without cache must fetch the periodic feed online');
+  const onlineFeedRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory/periodic-feed');
+  assert(
+    onlineFeedRequest && onlineFeedRequest.auth === false && onlineFeedRequest.data.token === 'online-token',
+    'online fallback must request the periodic feed with the issued token',
+  );
+  assert(
+    global.__backgroundFetchTokens.includes('online-token'),
+    'online fallback must also set the WeChat background fetch token',
+  );
+  assert(
+    !requests.some(
+      (item) =>
+        item.url === '/warehouse/huaxing-inventory' ||
+        item.url === '/warehouse/huaxing-inventory/last-import',
+    ),
+    'online fallback must not page through the old list API',
+  );
+
   global.__networkType = 'wifi';
   global.__responses = {};
 
@@ -1337,8 +1384,9 @@ async function run() {
     'retry must reload the option values',
   );
 
-  // 华星：没有本机快照且无网络时进入失败态（不会误读缓存）。
+  // 华星：没有微信缓存且无网络时进入失败态（不会误读缓存）。
   huaxing.clearSnapshot();
+  global.__periodicFetchData = null;
   global.__networkType = 'none';
   global.__responses = {};
   global.__cachedResponse = {};

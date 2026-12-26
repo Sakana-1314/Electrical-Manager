@@ -10,7 +10,7 @@ from httpx import AsyncClient
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import select
 
-from tests.conftest import auth_headers, project_session
+from tests.conftest import api_client, auth_headers, project_session
 from tests.testkit.accounts import grant_permissions
 from tests.testkit.models import User
 
@@ -554,3 +554,138 @@ async def test_filter_by_first_inbound_date_range(client: AsyncClient) -> None:
         "/api/v1/warehouse/huaxing-inventory", headers=headers, params={"date_from": "2023/05/01"}
     )
     assert invalid.status_code == 422, invalid.text
+
+
+FEED_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+PREFIX_ALPHABET = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+
+
+def _decode_periodic_feed(payload: dict[str, object]) -> tuple[str, list[dict[str, object]]]:
+    """按契约格式（v1）解码紧凑数据体：front-coding 字典 + 逐行位流。"""
+    assert payload["v"] == 1, payload["v"]
+    fields = payload["f"]
+    dicts: list[list[str | None]] = []
+    for entries in payload["d"]:
+        values: list[str | None] = [None]
+        prev = ""
+        for entry in entries:
+            assert isinstance(entry, str) and entry
+            first = PREFIX_ALPHABET.index(entry[0])
+            pos = 1
+            if first == 91:
+                q = PREFIX_ALPHABET.index(entry[1])
+                r = PREFIX_ALPHABET.index(entry[2])
+                prefix_len = 91 + q * 92 + r
+                pos = 3
+            else:
+                prefix_len = first
+            assert prefix_len <= len(prev)
+            value = prev[:prefix_len] + entry[pos:]
+            values.append(value)
+            prev = value
+        dicts.append(values)
+
+    widths: list[int] = []
+    for values in dicts:
+        width = 1
+        while (1 << width) < len(values):
+            width += 1
+        widths.append(width)
+
+    bit_text = "".join(f"{FEED_ALPHABET.index(ch):06b}" for ch in str(payload["r"]))
+    pos = 0
+    rows: list[dict[str, object]] = []
+    ids = payload.get("i")
+    for row_index in range(int(payload["n"])):
+        row: dict[str, object] = {}
+        for fi, field in enumerate(fields):
+            width = widths[fi]
+            index = int(bit_text[pos : pos + width], 2)
+            pos += width
+            row[field] = dicts[fi][index]
+        row["id"] = ids[row_index] if ids else int(payload["b"]) + row_index
+        rows.append(row)
+    return str(payload["t"]), rows
+
+
+@pytest.mark.asyncio
+async def test_periodic_feed_and_token(client: AsyncClient) -> None:
+    readonly_headers = await auth_headers(client, "readonly")
+    purchase_headers = await auth_headers(client, "purchase")
+    warehouse = await warehouse_headers(client)
+
+    # 获取令牌：必须登录且有 huaxing:read。
+    unauthenticated_token = await client.get(
+        "/api/v1/warehouse/huaxing-inventory/periodic-token"
+    )
+    assert unauthenticated_token.status_code == 401, unauthenticated_token.text
+    forbidden_token = await client.get(
+        "/api/v1/warehouse/huaxing-inventory/periodic-token", headers=purchase_headers
+    )
+    assert forbidden_token.status_code == 403, forbidden_token.text
+    token_response = await client.get(
+        "/api/v1/warehouse/huaxing-inventory/periodic-token", headers=readonly_headers
+    )
+    assert token_response.status_code == 200, token_response.text
+    token_body = token_response.json()
+    token = token_body["token"]
+    assert isinstance(token, str) and token
+    assert token_body["expires_at"]
+
+    async with api_client() as anon:
+        # 缺少 / 伪造 / 篡改 token 均按 401 拒绝。
+        missing = await anon.get("/api/v1/warehouse/huaxing-inventory/periodic-feed")
+        assert missing.status_code == 401, missing.text
+        invalid = await anon.get(
+            "/api/v1/warehouse/huaxing-inventory/periodic-feed", params={"token": "not-valid"}
+        )
+        assert invalid.status_code == 401, invalid.text
+        assert invalid.json()["code"] == "INVALID_TOKEN"
+        tampered_token = ("A" if token[0] != "A" else "B") + token[1:]
+        tampered = await anon.get(
+            "/api/v1/warehouse/huaxing-inventory/periodic-feed",
+            params={"token": tampered_token},
+        )
+        assert tampered.status_code == 401, tampered.text
+
+        # 空库也能返回合法载荷（n=0、无导入时间）。
+        empty = await anon.get(
+            "/api/v1/warehouse/huaxing-inventory/periodic-feed",
+            params={"token": token, "appid": "wx-test", "timestamp": 1766726400000},
+        )
+        assert empty.status_code == 200, empty.text
+        empty_last_import, empty_rows = _decode_periodic_feed(empty.json())
+        assert empty_rows == []
+        assert empty_last_import == ""
+
+    # 导入几行（包含 null、空串与特殊字符）后校验下载数据与列表接口一致。
+    special_row = _row("S001-001", "特殊件", model_spec='含"引号"与\反斜杠', unit="", purchaser=None, department=None, subitem=None)
+    null_date_row = _row("S002-002", "无日期", first_inbound_date=None)
+    await _import_ok(
+        client,
+        warehouse,
+        build_report([_row("L012-05048", "内丝三通", quantity=54506.04), special_row, null_date_row]),
+    )
+
+    listed = await client.get(
+        "/api/v1/warehouse/huaxing-inventory", headers=warehouse, params={"page_size": 50}
+    )
+    assert listed.status_code == 200, listed.text
+    expected_items = listed.json()["items"]
+    last_import = await client.get(
+        "/api/v1/warehouse/huaxing-inventory/last-import", headers=warehouse
+    )
+    assert last_import.status_code == 200, last_import.text
+
+    async with api_client() as anon:
+        feed = await anon.get(
+            "/api/v1/warehouse/huaxing-inventory/periodic-feed",
+            params={"token": token, "appid": "wx-test", "timestamp": 1766726400000},
+        )
+    assert feed.status_code == 200, feed.text
+    assert feed.headers["content-type"].startswith("application/json")
+    assert feed.headers.get("cache-control") == "no-store"
+    assert len(feed.content) <= 256 * 1024
+    feed_last_import, decoded_rows = _decode_periodic_feed(feed.json())
+    assert feed_last_import == last_import.json()["last_import_at"]
+    assert decoded_rows == expected_items
