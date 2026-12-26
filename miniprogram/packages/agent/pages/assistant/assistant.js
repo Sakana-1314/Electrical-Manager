@@ -386,8 +386,16 @@ Page({
     this.setData({ historyVisible: Boolean(event.detail && event.detail.visible) });
   },
 
-  newConversation() {
+  newConversation(event) {
     if (this.data.streaming) return;
+    const dataset = (event && event.currentTarget && event.currentTarget.dataset) || {};
+    const requestedId = Number(dataset.id || 0);
+    const availableAgents = this.usableAgents || [];
+    const target = requestedId
+      ? availableAgents.find((item) => item.id === requestedId) || null
+      : availableAgents.find((item) => item.id === this.data.activeAgentId) ||
+        availableAgents[0] ||
+        null;
     this.detailRequestToken += 1;
     const patch = {
       historyVisible: false,
@@ -395,14 +403,10 @@ Page({
       messages: [],
       detailLoading: false,
     };
-    const availableAgents = this.usableAgents || [];
-    if (!availableAgents.some((item) => item.id === this.data.activeAgentId)) {
-      const first = availableAgents[0] || null;
-      if (first) {
-        patch.activeAgentId = first.id;
-        patch.agentName = first.name;
-        patch.agentAvailable = this.isAgentReady(first);
-      }
+    if (target) {
+      patch.activeAgentId = target.id;
+      patch.agentName = target.name;
+      patch.agentAvailable = this.isAgentReady(target);
     }
     this.setData(patch);
     this.refreshCanSend();

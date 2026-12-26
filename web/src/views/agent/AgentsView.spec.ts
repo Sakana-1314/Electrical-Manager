@@ -253,7 +253,7 @@ describe('AgentsView', () => {
     const { view } = await mountView()
     const options = view.findAll('.agent-option')
     expect(options).toHaveLength(2)
-    await options[1].trigger('click')
+    await options[1].find('.agent-option-main').trigger('click')
     expect(view.find('.agent-chat-name').text()).toBe('采购分析助手')
     await view.find('textarea').setValue('查一下计划')
     clickButton(view, '发送')
