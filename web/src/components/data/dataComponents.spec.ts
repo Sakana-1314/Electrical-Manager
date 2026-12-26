@@ -60,11 +60,11 @@ describe('DataTable', () => {
 
   it('默认渲染多选列，选中后显示批量操作条并同步选中集合', async () => {
     const wrapper = mountTable()
-    const checkboxes = wrapper.findAll('.n-checkbox')
-    expect(checkboxes.length).toBeGreaterThan(1)
+    const cells = wrapper.findAll('.n-data-table-td .row-index-cell')
+    expect(cells.length).toBeGreaterThan(0)
     expect(wrapper.find('.data-table-bulk').exists()).toBe(false)
 
-    await checkboxes[1].trigger('click')
+    await cells[0]!.trigger('click')
     await nextTick()
 
     expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
@@ -132,44 +132,78 @@ describe('DataTable', () => {
     expect(lastEmitted(wrapper.emitted('update:pageSize'))).toEqual([50])
   })
 
-  it('selectable=false 时不渲染多选列，只保留行号', () => {
+  it('selectable=false 时不渲染勾选框，只保留行号', () => {
     const wrapper = mountTable({ selectable: false })
-    expect(wrapper.findAll('.n-checkbox')).toHaveLength(0)
+    expect(wrapper.findAll('.row-index-check')).toHaveLength(0)
     expect(wrapper.find('.n-data-table-th--selection').exists()).toBe(false)
     expect(wrapper.findAll('.row-index-number').map((node) => node.text())).toEqual(['1', '2'])
+    expect(wrapper.find('.n-data-table-th .row-index-title').text()).toBe('序号')
   })
 
-  it('首列融合行号与勾选框：整格可点，序号从 1 连续编号', async () => {
+  it('首列融合行号与勾选框：方形勾选框内嵌缩小序号，整格可点', async () => {
     const wrapper = mountTable()
     const cells = wrapper.findAll('.n-data-table-td .row-index-cell')
     expect(cells).toHaveLength(2)
-    expect(cells[0]!.find('.n-checkbox').exists()).toBe(true)
+    expect(cells[0]!.find('.row-index-check .row-index-number').text()).toBe('1')
     expect(wrapper.findAll('.row-index-number').map((node) => node.text())).toEqual(['1', '2'])
-    expect(wrapper.find('.n-data-table-th .row-index-title').text()).toBe('序号')
+    // 表头是方形全选勾选框，不再把「序号」文字挤在勾选框右侧
+    expect(wrapper.find('.n-data-table-th .row-index-check').exists()).toBe(true)
+    expect(wrapper.find('.n-data-table-th .row-index-title').exists()).toBe(false)
 
     await cells[0]!.trigger('click')
     await nextTick()
 
     expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
-    expect(wrapper.find('.n-data-table-td .row-index-cell .n-checkbox').classes()).toContain(
-      'n-checkbox--checked',
+    expect(wrapper.findAll('.n-data-table-td .row-index-cell')[0]!.classes()).toContain(
+      'is-selected',
+    )
+    expect(wrapper.findAll('.n-data-table-td .row-index-cell')[0]!.attributes('aria-checked')).toBe(
+      'true',
     )
   })
 
   it('表头全选仅勾选当前页可勾选行，不可选行只留序号', async () => {
     const wrapper = mountTable({ rowSelectable: (row: DataTableRowData) => row.id === 1 })
     const cells = wrapper.findAll('.n-data-table-td .row-index-cell')
-    expect(cells[1]!.find('.n-checkbox').exists()).toBe(false)
-    expect(cells[1]!.find('.row-index-checkbox-placeholder').exists()).toBe(true)
+    expect(cells[1]!.find('.row-index-check').exists()).toBe(false)
+    expect(cells[1]!.find('.row-index-number').text()).toBe('2')
 
     await wrapper.findAll('.row-index-header')[0]!.trigger('click')
     await nextTick()
     expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1]])
+    expect(wrapper.findAll('.row-index-header')[0]!.classes()).toContain('is-selected')
 
     const partial = mountTable({ selectedKeys: [1] })
-    expect(partial.find('.row-index-header .n-checkbox').classes()).toContain(
-      'n-checkbox--indeterminate',
-    )
+    const header = partial.findAll('.row-index-header')[0]!
+    expect(header.classes()).toContain('is-indeterminate')
+    expect(header.attributes('aria-checked')).toBe('mixed')
+  })
+
+  it('按住 Shift 点击首尾行会连选中间所有可勾选行', async () => {
+    const rowsWithFour = [
+      { id: 1, name: '物资 A', quantity: 2 },
+      { id: 2, name: '物资 B', quantity: 3 },
+      { id: 3, name: '物资 C', quantity: 4 },
+      { id: 4, name: '物资 D', quantity: 5 },
+    ]
+    const wrapper = mountTable({
+      data: rowsWithFour,
+      rowSelectable: (row: DataTableRowData) => row.id !== 2,
+    })
+    const cells = () => wrapper.findAll('.n-data-table-td .row-index-cell')
+
+    await cells()[0]!.trigger('click')
+    await nextTick()
+    await cells()[3]!.trigger('click', { shiftKey: true })
+    await nextTick()
+
+    // 第 2 行不可勾选，区间选择跳过它，其余 1、3、4 一次选中
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[1, 3, 4]])
+
+    // Shift 点击已选中的尾行会把同一区间取消勾选
+    await cells()[3]!.trigger('click', { shiftKey: true })
+    await nextTick()
+    expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[]])
   })
 
   it('行号按分页连续编号，支持页面自绘分页的偏移', () => {
@@ -183,7 +217,8 @@ describe('DataTable', () => {
   it('rowNumber=false 时可只保留勾选框', () => {
     const wrapper = mountTable({ rowNumber: false })
     expect(wrapper.findAll('.row-index-number')).toHaveLength(0)
-    expect(wrapper.findAll('.n-checkbox').length).toBeGreaterThan(1)
+    expect(wrapper.findAll('.n-data-table-td .row-index-check')).toHaveLength(2)
+    expect(wrapper.find('.n-data-table-th .row-index-check').exists()).toBe(true)
   })
 })
 

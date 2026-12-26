@@ -853,7 +853,12 @@ a {
  * 筛选区是一张紧凑卡片：`filter-card` 提供容器，内部字段与操作行共用一套令牌。
  * 计数、折叠、列选择与页级操作（导出 / 导入 / 新建）全部收在底部操作行，避免各占一行。
  * 页面只负责结构（`.filter-card` / `.filter-panel` / `.filter-actions` / `.filter-action-buttons`）。 */
+/* 筛选 / 搜索操作面板：整卡吸附在内容区滚动视口顶部（导航条固定在滚动区外，
+ * 所以 top: 0 正好贴在导航条下方），向下滚动表格时始终可搜索 / 查询 / 重置。 */
 .filter-card {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   background: linear-gradient(145deg, var(--color-surface) 0%, var(--color-surface-soft) 100%);
 }
 .page .filter-card > .n-card-content {

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router'
 import { type MenuOption } from 'naive-ui'
-import { MenuOutline } from '@vicons/ionicons5'
+import { ArrowUpOutline, MenuOutline } from '@vicons/ionicons5'
 import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { buildMainMenu } from '@/layouts/mainMenu'
@@ -69,6 +69,30 @@ watch(
  * 用户菜单固定在左下角、不随菜单滚走。
  */
 const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: 'hidden' }
+
+/**
+ * 内容区滚动：导航条固定在内容区上方，只有 n-layout-content 内的页面内容滚动。
+ * 回到顶部按钮在页面向下滚动超过 360px 后出现，点击平滑滚回内容顶部。
+ */
+const BACK_TO_TOP_THRESHOLD = 360
+type ContentScrollTo = (options: { top: number; behavior: 'auto' | 'smooth' }) => void
+const contentRef = ref<{ scrollTo: ContentScrollTo } | null>(null)
+const showBackToTop = ref(false)
+
+function onContentScroll(event: Event): void {
+  const target = event.target
+  if (!(target instanceof HTMLElement)) return
+  const visible = target.scrollTop > BACK_TO_TOP_THRESHOLD
+  if (visible !== showBackToTop.value) showBackToTop.value = visible
+}
+
+function scrollContentToTop(): void {
+  const reduced =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  contentRef.value?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+}
 </script>
 
 <template>
@@ -106,10 +130,11 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
         <UserMenu :collapsed="collapsed" :admin="admin" :on-navigate="closeDrawer" />
       </div>
     </n-layout-sider>
-    <n-layout>
+    <div class="app-main">
       <!-- 顶部导航条：所有视口共用一条很矮的条（桌面 40px / 移动端 48px）。
            导航条本体就是标签栏（AppTabs），当前页由激活标签呈现，不再单独写页面名，
-           避免同一页面名在标题与标签上出现两次；移动端没有侧栏，左侧额外放抽屉入口。 -->
+           避免同一页面名在标题与标签上出现两次；移动端没有侧栏，左侧额外放抽屉入口。
+           导航条固定在内容区上方，不随页面内容滚动。 -->
       <n-layout-header bordered class="app-topbar" :class="{ 'is-mobile': isMobile }">
         <button
           v-if="isMobile"
@@ -122,7 +147,12 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
         </button>
         <AppTabs />
       </n-layout-header>
-      <n-layout-content class="app-content" :native-scrollbar="false">
+      <n-layout-content
+        ref="contentRef"
+        class="app-content"
+        :native-scrollbar="false"
+        @scroll="onContentScroll"
+      >
         <!-- 标签页里的页面全部 keep-alive（上限与标签数一致，均为 8）：
              切标签只做激活 / 停用，不重新挂载、不重新请求数据；
              关闭标签或超限淘汰时把实例代号 +1，下次打开是干净的新实例。
@@ -143,8 +173,19 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
           />
         </router-view>
       </n-layout-content>
-    </n-layout>
+    </div>
   </n-layout>
+
+  <button
+    v-if="showBackToTop"
+    type="button"
+    class="back-to-top"
+    aria-label="回到顶部"
+    title="回到顶部"
+    @click="scrollContentToTop"
+  >
+    <n-icon :size="20"><ArrowUpOutline /></n-icon>
+  </button>
 
   <!-- 移动端抽屉导航：底部同样固定用户菜单（与桌面侧栏同一组件） -->
   <n-drawer
@@ -224,9 +265,23 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
   padding: 8px 10px 12px;
   border-top: 1px solid var(--color-border-subtle);
 }
+/* 右侧内容列：导航条固定在上方，只有 app-content 内部的滚动条滚动页面内容 */
+.app-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
+}
 .app-content {
   padding: 16px 28px 32px;
   background: var(--page-glow), var(--color-bg);
+}
+.app-main > .app-content {
+  flex: 1 1 0;
+  min-height: 0;
 }
 /* 抽屉内导航 */
 .drawer-brand {
@@ -258,7 +313,10 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
    右侧与内容区对齐（28px），左侧收到 8px 让首个「⋯」入口贴近侧栏、不在左边留大片空白，
    内容区在导航条下方独立滚动。 */
 .app-topbar {
+  position: relative;
+  z-index: 30;
   display: flex;
+  flex: none;
   height: 40px;
   align-items: stretch;
   gap: 8px;
@@ -288,6 +346,44 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
   background: var(--color-primary-soft);
   outline: none;
 }
+/* 一键回顶部：固定在视口右下角，页面向下滚动超过阈值后出现 */
+.back-to-top {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 90;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-card-hover);
+  cursor: pointer;
+  transition:
+    background-color 0.16s ease,
+    border-color 0.16s ease,
+    color 0.16s ease;
+}
+.back-to-top:hover,
+.back-to-top:focus-visible {
+  border-color: var(--color-primary-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  outline: none;
+}
+.back-to-top:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .back-to-top {
+    transition: none;
+  }
+}
 /* 移动端（≤768px）内容区适配 */
 @media (max-width: 768px) {
   /* 触摸目标留 40px，导航条只比桌面高 8px */
@@ -301,6 +397,12 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
   }
   .app-content {
     padding: 12px 14px 24px;
+  }
+  .back-to-top {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    width: 40px;
+    height: 40px;
   }
 }
 </style>
