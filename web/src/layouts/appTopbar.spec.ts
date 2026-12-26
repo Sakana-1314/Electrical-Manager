@@ -103,6 +103,15 @@ describe('顶部导航条', () => {
       /width: var\(--floating-dock-height, 42px\);\s*height: var\(--floating-dock-height, 42px\);/,
     )
     expect(backToTopButton).toContain('border-radius: 50%;')
+    // 独立圆钮同样使用磨砂玻璃材质
+    expect(backToTopButton).toContain('border: 1px solid var(--color-glass-border);')
+    expect(backToTopButton).toContain('background: var(--color-glass-surface);')
+    expect(backToTopButton).toContain(
+      'backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);',
+    )
+    expect(backToTopButton).toContain(
+      '-webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);',
+    )
     expect(layout).toMatch(
       /\.back-to-top \{\s*position: fixed;\s*left: 50%;\s*bottom: var\(--floating-dock-bottom/,
     )

@@ -26,12 +26,14 @@ const emit = defineEmits<{ click: [] }>()
   height: var(--floating-dock-height, 42px);
   place-items: center;
   padding: 0;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-border);
   border-radius: 50%;
-  background: var(--color-surface);
+  background: var(--color-glass-surface);
   color: var(--color-text);
   box-shadow: var(--shadow-card-hover);
   cursor: pointer;
+  backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   transition:
     background-color 0.16s ease,
     border-color 0.16s ease,

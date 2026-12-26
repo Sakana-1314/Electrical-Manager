@@ -547,10 +547,12 @@ function onExport(key: string) {
   min-height: var(--floating-dock-height, 42px);
   max-width: 100%;
   padding: 0 16px;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-glass-border);
   border-radius: 999px;
-  background: var(--color-surface);
+  background: var(--color-glass-surface);
   box-shadow: var(--shadow-card-strong);
+  backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
 }
 
 .data-table-bulk-count {

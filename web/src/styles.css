@@ -206,6 +206,12 @@
   --page-glow: radial-gradient(circle at 100% 0%, rgb(63 99 216 / 7%), transparent 32%);
   /* 半透明表面底色（弹窗头部、移动端窄导航条，配合 backdrop-filter） */
   --color-surface-translucent: rgb(255 255 255 / 92%);
+  /* 底部悬浮控件（分页器 / 批量条 / 回顶圆钮）磨砂玻璃：半透明表面 + 描边 + 高斯模糊 */
+  --color-glass-surface: rgb(255 255 255 / 78%);
+  --color-glass-border: rgb(255 255 255 / 68%);
+  --blur-floating: 18px;
+  /* 悬浮矩形控件（分页器）克制的圆角半径；回顶圆钮 / 批量条保留圆与胶囊形状 */
+  --radius-floating: 8px;
   /* 卡片阴影在深色下需要更重才能区分层次 */
   --shadow-card-strong: 0 18px 44px rgb(15 23 42 / 10%);
   --shadow-hero: 0 14px 34px rgb(43 67 133 / 8%);
@@ -302,6 +308,8 @@
   --color-text-subtle: #98a2b3;
   --page-glow: radial-gradient(circle at 100% 0%, rgb(107 140 240 / 8%), transparent 32%);
   --color-surface-translucent: rgb(25 30 38 / 92%);
+  --color-glass-surface: rgb(25 30 38 / 76%);
+  --color-glass-border: rgb(255 255 255 / 12%);
   --shadow-card-strong: 0 18px 44px rgb(0 0 0 / 45%);
   --shadow-hero: 0 14px 34px rgb(0 0 0 / 35%);
   --color-overlay-surface: #1e242d;
@@ -1286,7 +1294,8 @@ body:has(.data-table-bulk) .back-to-top {
 }
 /* 列表页分页器悬浮固定在视口底部右侧，不占表格卡片高度（卡片只负责表格区；
  * 弹窗里的 .pagination-bar 仍走上面的文档流样式，不受影响）。
- * 形状为方角矩形（不用胶囊大圆角），高度与回顶圆钮 / 批量条统一取 --floating-dock-height。 */
+ * 圆角矩形取克制的 --radius-floating（8px），磨砂玻璃质感与回顶圆钮 / 批量条一致；
+ * 高度统一取 --floating-dock-height（42px）。 */
 .page:has(.data-table) .pagination-bar {
   position: fixed;
   right: max(24px, env(safe-area-inset-right));
@@ -1301,10 +1310,12 @@ body:has(.data-table-bulk) .back-to-top {
   margin: 0;
   padding: 0 10px;
   overflow-x: auto;
-  border: 1px solid var(--color-border);
-  border-radius: 0;
-  background: var(--color-surface);
+  border: 1px solid var(--color-glass-border);
+  border-radius: var(--radius-floating, 8px);
+  background: var(--color-glass-surface);
   box-shadow: var(--shadow-card-strong);
+  backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
+  -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   scrollbar-width: none;
 }
 .page:has(.data-table) .pagination-bar::-webkit-scrollbar {
@@ -1476,6 +1487,8 @@ body:has(.data-table-bulk) .back-to-top {
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
     transform: none;
     scrollbar-width: auto;
   }

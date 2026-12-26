@@ -286,7 +286,7 @@ web/src/
 | --- | --- | --- |
 | `AccountSettingsModal.vue` | 用户设置弹窗：个人资料只读（不显示「账号」标签），展示自己的 MCP 地址 / JSON 配置 / 令牌并支持复制，只能修改密码（未设置密码的扫码账号可设置第一个密码） | props：`show: boolean`；emit：`update:show` |
 | `ActionMenuButton.vue` | 列表操作行通用下拉菜单按钮（导出 / 导入 / 批量），`NDropdown trigger="hover"` 悬浮即展开；禁用 / 加载中 / 无选项时不可展开 | props：`label: string`、`options: DropdownOption[]`、`loading?`、`disabled?`、`secondary?`、`ariaLabel?`、`title?`；emit：`select: [key: string]` |
-| `BackToTopButton.vue` | 圆形回到顶部按钮：只负责外观与点击事件，位置由外层决定（未选中行时独立悬浮在底部居中，选中行后并入批量悬浮条左侧，与批量条同高组成横向感叹号）；`--floating-dock-height` 控制尺寸 | 无 props；emit：`click` |
+| `BackToTopButton.vue` | 圆形回到顶部按钮：只负责外观与点击事件，位置由外层决定（未选中行时独立悬浮在底部居中，选中行后并入批量悬浮条左侧，与批量条同高组成横向感叹号）；磨砂玻璃材质，`--floating-dock-height` 控制尺寸 | 无 props；emit：`click` |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
 | `ExportButton.vue` | 导出下拉按钮（基于 `ActionMenuButton`，悬浮即展开），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
