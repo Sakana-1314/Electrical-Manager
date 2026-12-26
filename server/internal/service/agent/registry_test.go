@@ -3,7 +3,9 @@ package agent
 import (
 	"encoding/json"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
@@ -61,6 +63,17 @@ func TestToolRegistryIsConsistent(t *testing.T) {
 	if ToolByName("purchase_search_plans") == nil || ToolByName("missing") != nil {
 		t.Fatal("ToolByName lookup failed")
 	}
+	for _, itemSchema := range []map[string]any{compactPlanSchema(), compactRecordSchema()} {
+		props, _ := itemSchema["properties"].(map[string]any)
+		if _, ok := props["ref"]; !ok {
+			t.Fatal("compact view schema should expose signed ref")
+		}
+		for _, forbidden := range []string{"id", "line_id", "plan_ids", "purchase_request_id"} {
+			if _, ok := props[forbidden]; ok {
+				t.Fatalf("compact view schema must not expose %s", forbidden)
+			}
+		}
+	}
 }
 
 func TestToolPermissionChecks(t *testing.T) {
@@ -113,18 +126,18 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 		t.Fatal("missing required fields should fail validation")
 	}
 	var upd updatePurchaseRecordArgs
-	if err := decodeToolArgs(json.RawMessage(`{"record":{"material_name":"保险丝"},"version":2,"status":"已到货"}`), &upd); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"record-ref","version":2,"status":"已到货"}`), &upd); err != nil {
 		t.Fatalf("update record args rejected: %v", err)
 	}
-	if upd.Status == nil || *upd.Status != "已到货" {
-		t.Fatalf("status not decoded: %+v", upd)
+	if upd.Status == nil || *upd.Status != "已到货" || upd.Ref != "record-ref" {
+		t.Fatalf("status/ref not decoded: %+v", upd)
 	}
 	var updPlan updatePurchasePlanArgs
-	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝"},"version":1,"status":"不存在的状态"}`), &updPlan); err == nil {
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"plan-ref","version":1,"status":"不存在的状态"}`), &updPlan); err == nil {
 		t.Fatal("invalid plan status should fail validation")
 	}
 	var priceArgs updatePurchaseRecordArgs
-	if err := decodeToolArgs(json.RawMessage(`{"record":{"material_name":"保险丝"},"version":1,"unit_price":"12.50"}`), &priceArgs); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"record-ref","version":1,"unit_price":"12.50"}`), &priceArgs); err != nil {
 		t.Fatalf("decimal unit_price rejected: %v", err)
 	}
 	var searchArgs searchPlansArgs
@@ -132,7 +145,7 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 		t.Fatal("invalid bucket should fail validation")
 	}
 	var clearArgs updatePurchasePlanArgs
-	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝"},"version":1,"material_code":""}`), &clearArgs); err != nil {
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"plan-ref","version":1,"material_code":""}`), &clearArgs); err != nil {
 		t.Fatalf("blank material_code should decode for clearing: %v", err)
 	}
 	if clearArgs.MaterialCode == nil || len(clearArgs.changedFields()) != 1 || clearArgs.changedFields()[0] != "material_code" {
@@ -140,36 +153,77 @@ func TestToolArgValidationAndDefaults(t *testing.T) {
 	}
 }
 
-func TestSelectorsReplaceDatabaseIDs(t *testing.T) {
+func tamperRef(token string, index int) string {
+	b := []byte(token)
+	if b[index] == 'A' {
+		b[index] = 'B'
+	} else {
+		b[index] = 'A'
+	}
+	return string(b)
+}
+
+func TestSignedRefsAreTimeLimitedAndTamperProof(t *testing.T) {
+	now := time.Date(2026, 12, 26, 10, 0, 0, 0, time.UTC)
+	token := encodeRefAt(refKindPlan, 42, 7, now)
+	if !strings.Contains(token, ".") {
+		t.Fatalf("ref should be payload.signature, got %q", token)
+	}
+	if id, te := decodeRefAt(token, refKindPlan, 7, now.Add(refTTL-time.Second), "purchase_search_plans", nil); te != nil || id != 42 {
+		t.Fatalf("valid ref decode = %d %#v", id, te)
+	}
+	if _, te := decodeRefAt(token, refKindPlan, 7, now.Add(refTTL), "purchase_search_plans", nil); te == nil || te.Code != "REF_EXPIRED" {
+		t.Fatalf("expired ref error = %#v", te)
+	}
+	for _, bad := range []string{tamperRef(token, 0), tamperRef(token, len(token)-1), "garbage", "a.b.c"} {
+		if _, te := decodeRefAt(bad, refKindPlan, 7, now, "purchase_search_plans", nil); te == nil || te.Code != "REF_INVALID" {
+			t.Fatalf("tampered ref %q error = %#v", bad, te)
+		}
+	}
+	if _, te := decodeRefAt(token, refKindRecord, 7, now, "purchase_search_records", nil); te == nil || te.Code != "REF_INVALID" {
+		t.Fatalf("wrong kind error = %#v", te)
+	}
+	if _, te := decodeRefAt(token, refKindPlan, 8, now, "purchase_search_plans", nil); te == nil || te.Code != "REF_INVALID" {
+		t.Fatalf("wrong project error = %#v", te)
+	}
+	if _, te := decodeRefAt("", refKindPlan, 7, now, "purchase_search_plans", nil); te == nil || te.Code != "REF_INVALID" {
+		t.Fatalf("empty ref error = %#v", te)
+	}
+}
+
+func TestToolArgsUseSignedRefs(t *testing.T) {
 	var upd updatePurchasePlanArgs
-	if err := decodeToolArgs(json.RawMessage(`{"plan":{"name":"保险丝","model_spec":"RT18-32"},"version":1,"remark":"补充备注"}`), &upd); err != nil {
-		t.Fatalf("valid plan selector rejected: %v", err)
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"plan-ref","version":1,"remark":"补充备注"}`), &upd); err != nil {
+		t.Fatalf("valid plan ref rejected: %v", err)
 	}
-	if upd.Plan.Name == nil || *upd.Plan.Name != "保险丝" || upd.Plan.ModelSpec == nil || *upd.Plan.ModelSpec != "RT18-32" {
-		t.Fatalf("plan selector decoded wrong: %+v", upd.Plan)
+	if upd.Ref != "plan-ref" || upd.Version != 1 || len(upd.changedFields()) != 1 {
+		t.Fatalf("plan ref decoded wrong: %+v", upd)
 	}
-	if err := decodeToolArgs(json.RawMessage(`{"plan":{"plan_date":"2026-12-25"},"version":1,"remark":"x"}`), &updatePurchasePlanArgs{}); err == nil {
-		t.Fatal("plan selector without identifying field should fail validation")
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"","version":1,"remark":"x"}`), &updatePurchasePlanArgs{}); err == nil {
+		t.Fatal("empty plan ref should fail validation")
+	}
+	if err := decodeToolArgs(json.RawMessage(`{"version":1,"remark":"x"}`), &updatePurchasePlanArgs{}); err == nil {
+		t.Fatal("missing plan ref should fail validation")
 	}
 	transfer := transferPlansArgs{Status: "已申购"}
-	if err := decodeToolArgs(json.RawMessage(`{"plans":[{"name":"保险丝","model_spec":"RT18-32"},{"name":"继电器","model_spec":"MY2N"}],"dry_run":true}`), &transfer); err != nil {
-		t.Fatalf("transfer plans rejected: %v", err)
+	if err := decodeToolArgs(json.RawMessage(`{"refs":["ref-1","ref-2"],"dry_run":true}`), &transfer); err != nil {
+		t.Fatalf("transfer refs rejected: %v", err)
 	}
-	if len(transfer.Plans) != 2 || transfer.Status != "已申购" {
-		t.Fatalf("transfer defaults/plans wrong: %+v", transfer)
+	if len(transfer.Refs) != 2 || transfer.Status != "已申购" {
+		t.Fatalf("transfer defaults/refs wrong: %+v", transfer)
 	}
-	if err := decodeToolArgs(json.RawMessage(`{"plans":[{}]}`), &transferPlansArgs{}); err == nil {
-		t.Fatal("empty plan selector in plans should fail validation")
+	if err := decodeToolArgs(json.RawMessage(`{"refs":[]}`), &transferPlansArgs{}); err == nil {
+		t.Fatal("empty refs should fail validation")
 	}
 	var getRec getRecordArgs
-	if err := decodeToolArgs(json.RawMessage(`{"record":{"purchase_order_no":"申购 2026/12/25","material_name":"保险丝"}}`), &getRec); err != nil {
-		t.Fatalf("record selector rejected: %v", err)
+	if err := decodeToolArgs(json.RawMessage(`{"ref":"record-ref"}`), &getRec); err != nil {
+		t.Fatalf("record ref rejected: %v", err)
 	}
-	if getRec.Record == nil || getRec.Record.PurchaseOrderNo == nil || getRec.Record.MaterialName == nil {
-		t.Fatalf("record selector not decoded: %+v", getRec)
+	if getRec.Ref == nil || *getRec.Ref != "record-ref" {
+		t.Fatalf("record ref not decoded: %+v", getRec)
 	}
-	if err := decodeToolArgs(json.RawMessage(`{"record":{"model_spec":"RT18-32"}}`), &getRecordArgs{}); err == nil {
-		t.Fatal("record selector without identifying field should fail validation")
+	if err := decodeToolArgs(json.RawMessage(`{"ref":""}`), &getRecordArgs{}); err == nil {
+		t.Fatal("empty record ref should fail validation")
 	}
 }
 
@@ -180,20 +234,20 @@ func TestToolViewsAndOutputsExcludeDatabaseIDs(t *testing.T) {
 		UnitName: "只", PlannedQty: jtype.MustDecimal("2.5"), PlanDate: jtype.NewDate(2026, 12, 25),
 		Status: domain.PlanStatusNormal, Usage: "检修",
 	}
-	caller := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite}
+	caller := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite, ProjectID: 3}
 	compact := compactPlan(plan, caller)
 	if _, ok := compact["id"]; ok {
 		t.Fatal("compact plan must not expose database id")
 	}
+	ref, _ := compact["ref"].(string)
+	if ref == "" {
+		t.Fatal("compact plan should expose signed ref")
+	}
+	if id, te := decodePlanRef(ref, caller); te != nil || id != plan.ID {
+		t.Fatalf("plan ref decode = %d %#v", id, te)
+	}
 	if _, ok := planDetail(plan, caller)["id"]; ok {
 		t.Fatal("plan detail must not expose database id")
-	}
-	sel := planSelectorFromRead(plan)
-	if _, ok := sel["id"]; ok {
-		t.Fatal("plan selector must not expose database id")
-	}
-	if sel["name"] != "保险丝" || sel["model_spec"] != "RT18-32" || sel["material_code"] != "M-1" {
-		t.Fatalf("plan selector fields wrong: %#v", sel)
 	}
 
 	rec := schema.PurchaseRecordRead{
@@ -204,16 +258,19 @@ func TestToolViewsAndOutputsExcludeDatabaseIDs(t *testing.T) {
 	if _, ok := compactRec["line_id"]; ok {
 		t.Fatal("compact record must not expose line_id")
 	}
+	recRef, _ := compactRec["ref"].(string)
+	if recRef == "" {
+		t.Fatal("compact record should expose signed ref")
+	}
+	if id, te := decodeRecordRef(recRef, caller); te != nil || id != rec.LineID {
+		t.Fatalf("record ref decode = %d %#v", id, te)
+	}
 	detailRec := recordDetailMap(rec, caller)
 	if _, ok := detailRec["purchase_request_id"]; ok {
 		t.Fatal("record detail must not expose purchase_request_id")
 	}
-	rsel := recordSelectorFromRead(rec)
-	if rsel["material_name"] != "保险丝" || rsel["model_spec"] != "RT18-32" {
-		t.Fatalf("record selector fields wrong: %#v", rsel)
-	}
-	if _, ok := rsel["line_id"]; ok {
-		t.Fatal("record selector must not expose line_id")
+	if _, ok := detailRec["line_id"]; ok {
+		t.Fatal("record detail must not expose line_id")
 	}
 }
 

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
+import time
 
 from httpx import AsyncClient
 
 from tests.conftest import SECOND_PROJECT_ID, auth_headers
+from tests.testkit import settings
 
 MCP_HEADERS = {
     "Accept": "application/json, text/event-stream",
@@ -31,6 +36,23 @@ def assert_no_internal_ids(value: object, path: str = "$") -> None:
     elif isinstance(value, list):
         for index, item in enumerate(value):
             assert_no_internal_ids(item, f"{path}[{index}]")
+
+
+def _signed_ref(kind: str, entity_id: int, project_id: int, expires_at: int) -> str:
+    """按服务端协议构造 ref，用于验证过期与跨项目校验。"""
+    key = hmac.new(
+        settings.JWT_SECRET.encode(), b"electrical-manager:agent-ref:v1", hashlib.sha256
+    ).digest()
+    raw = json.dumps(
+        {"k": kind, "i": entity_id, "p": project_id, "e": expires_at}, separators=(",", ":")
+    ).encode()
+    payload = base64.urlsafe_b64encode(raw).rstrip(b"=").decode()
+    sig = (
+        base64.urlsafe_b64encode(hmac.new(key, payload.encode(), hashlib.sha256).digest())
+        .rstrip(b"=")
+        .decode()
+    )
+    return f"{payload}.{sig}"
 
 
 def mcp_request(method: str, params: dict[str, object] | None = None) -> dict[str, object]:
@@ -143,6 +165,11 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         props = tool["inputSchema"].get("properties", {})
         for key in ("id", "line_id", "plan_ids"):
             assert key not in props, f"{tool['name']} 不应再接收 {key}"
+    props_by_tool = {item["name"]: item["inputSchema"].get("properties", {}) for item in tools}
+    assert "ref" in props_by_tool["purchase_get_plan"] and "ref" in props_by_tool["purchase_get_record"]
+    assert "ref" in props_by_tool["purchase_update_plan"] and "ref" in props_by_tool["purchase_update_record"]
+    assert "refs" in props_by_tool["purchase_transfer_plans"]
+    assert "plans" not in props_by_tool["purchase_transfer_plans"]
 
     # 工作台：MCP 固定使用默认项目，链接里的 project_id 参数不再生效；不返回内部 id。
     default = await _mcp_call(client, token, "purchase_get_workbench", {})
@@ -162,7 +189,7 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert ignored_body["context"]["project"]["name"] == "华星现有项目"
     assert ignored_body["context"]["project"]["source"] == "default"
 
-    # 新建申购计划（无物料编码）→ 按业务条件查看 → 待编码阶段。
+    # 新建申购计划（无物料编码）→ 带限时签名 ref → 待编码阶段。
     created = await _mcp_call(
         client,
         token,
@@ -179,10 +206,11 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert_no_internal_ids(created["structuredContent"])
     plan = created["structuredContent"]["item"]
     assert "id" not in plan
+    plan_ref = plan["ref"]
+    assert plan_ref and "." in plan_ref
     assert plan["status"] == "正常"
     assert plan["workflow_stage"] == "uncoded"
     assert "purchase_lookup_material_code" in plan["available_actions"]
-    plan_sel = {"name": "MCP 测试保险丝", "model_spec": "RT18-32"}
 
     found_uncoded = await _mcp_call(
         client,
@@ -196,6 +224,7 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert body["total"] == 1
     assert body["items"][0]["name"] == plan["name"]
     assert body["items"][0]["model_spec"] == plan["model_spec"]
+    assert body["items"][0]["ref"]
     assert body["items"][0]["workflow_stage"] == "uncoded"
     assert body["items"][0]["blocking_reasons"]
 
@@ -205,22 +234,25 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert looked_up["isError"] is False, looked_up
     assert looked_up["structuredContent"]["items"] == []
 
-    # 预检转入：未编码计划必须被阻塞且不写库。
+    # 预检转入：未编码计划必须被阻塞且不写库；blocked 回显可继续使用的 ref。
     precheck = await _mcp_call(
-        client, token, "purchase_transfer_plans", {"plans": [plan_sel], "dry_run": True}
+        client, token, "purchase_transfer_plans", {"refs": [plan_ref], "dry_run": True}
     )
     assert precheck["isError"] is False, precheck
     assert_no_internal_ids(precheck["structuredContent"])
     assert precheck["structuredContent"]["can_execute"] is False
-    assert precheck["structuredContent"]["blocked"][0]["codes"] == ["MATERIAL_CODE_REQUIRED"]
-    assert precheck["structuredContent"]["blocked"][0]["plan"]["name"] == "MCP 测试保险丝"
+    blocked_plan = precheck["structuredContent"]["blocked"][0]
+    assert blocked_plan["codes"] == ["MATERIAL_CODE_REQUIRED"]
+    assert blocked_plan["ref"] == plan_ref
+    assert blocked_plan["name"] == "MCP 测试保险丝"
+    assert blocked_plan["version"] == plan["version"]
 
-    # 补编码：版本冲突返回 current_version 与可复用的业务条件。
+    # 补编码：版本冲突返回 current_version 与可复用的 ref。
     updated = await _mcp_call(
         client,
         token,
         "purchase_update_plan",
-        {"plan": plan_sel, "version": plan["version"], "material_code": "MCP-CODE-001"},
+        {"ref": plan_ref, "version": plan["version"], "material_code": "MCP-CODE-001"},
     )
     assert updated["isError"] is False, updated
     assert_no_internal_ids(updated["structuredContent"])
@@ -233,17 +265,43 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         client,
         token,
         "purchase_update_plan",
-        {"plan": plan_sel, "version": plan["version"], "remark": "过期版本"},
+        {"ref": plan_ref, "version": plan["version"], "remark": "过期版本"},
     )
     payload = error_payload(conflict)
     assert_no_internal_ids(payload)
     assert payload["code"] == "VERSION_CONFLICT"
     assert payload["details"]["current_version"] == plan_v2["version"]
-    assert payload["details"]["plan"]["model_spec"] == "RT18-32"
+    assert payload["details"]["ref"] == plan_ref
     assert payload["suggested_next"][0]["tool"] == "purchase_get_plan"
-    assert payload["suggested_next"][0]["arguments"]["plan"]["name"] == "MCP 测试保险丝"
+    assert payload["suggested_next"][0]["arguments"]["ref"] == plan_ref
 
-    # 按名称模糊查详情：唯一时返回计划详情；按业务条件精确查同样命中。
+    # 篡改 ref 任一字符都返回 REF_INVALID 并要求重新查询，防止模型擅自修改引用。
+    mid = len(plan_ref) // 2
+    tampered_ref = (
+        plan_ref[:mid] + ("A" if plan_ref[mid] != "A" else "B") + plan_ref[mid + 1 :]
+    )
+    tampered = await _mcp_call(client, token, "purchase_get_plan", {"ref": tampered_ref})
+    tampered_payload = error_payload(tampered)
+    assert_no_internal_ids(tampered_payload)
+    assert tampered_payload["code"] == "REF_INVALID"
+    assert tampered_payload["suggested_next"][0]["tool"] == "purchase_search_plans"
+
+    # ref 有时效且绑定项目：过期返回 REF_EXPIRED，其它项目的 ref 返回 REF_INVALID。
+    expired_ref = _signed_ref("plan", 1, 1, int(time.time()) - 60)
+    expired = await _mcp_call(client, token, "purchase_get_plan", {"ref": expired_ref})
+    expired_payload = error_payload(expired)
+    assert_no_internal_ids(expired_payload)
+    assert expired_payload["code"] == "REF_EXPIRED"
+    assert expired_payload["suggested_next"][0]["tool"] == "purchase_search_plans"
+    other_project_ref = _signed_ref("plan", 1, SECOND_PROJECT_ID, int(time.time()) + 600)
+    other_project = await _mcp_call(
+        client, token, "purchase_get_plan", {"ref": other_project_ref}
+    )
+    other_project_payload = error_payload(other_project)
+    assert_no_internal_ids(other_project_payload)
+    assert other_project_payload["code"] == "REF_INVALID"
+
+    # 按名称模糊查详情：唯一时返回计划详情；按 ref 精确查同样命中。
     detail = await _mcp_call(
         client, token, "purchase_get_plan", {"query": "MCP 测试保险丝"}
     )
@@ -254,17 +312,18 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert "related_records" not in detail["structuredContent"]
     assert detail["structuredContent"]["suggested_next"][0]["tool"] == "purchase_transfer_plans"
 
-    by_plan = await _mcp_call(client, token, "purchase_get_plan", {"plan": plan_sel})
+    by_plan = await _mcp_call(client, token, "purchase_get_plan", {"ref": plan_ref})
     assert by_plan["isError"] is False, by_plan
     assert by_plan["structuredContent"]["item"]["version"] == plan_v2["version"]
 
     # 再次预检通过 → 正式转入（dry_run=false 才写库）。
     precheck_ok = await _mcp_call(
-        client, token, "purchase_transfer_plans", {"plans": [plan_sel], "dry_run": True}
+        client, token, "purchase_transfer_plans", {"refs": [plan_ref], "dry_run": True}
     )
     assert_no_internal_ids(precheck_ok["structuredContent"])
     assert precheck_ok["structuredContent"]["can_execute"] is True
     assert precheck_ok["structuredContent"]["ready"][0]["name"] == "MCP 测试保险丝"
+    assert precheck_ok["structuredContent"]["ready"][0]["ref"]
     still_ready = await _mcp_call(
         client, token, "purchase_search_plans", {"bucket": "ready_to_transfer", "query": "MCP 测试保险丝"}
     )
@@ -274,7 +333,7 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         client,
         token,
         "purchase_transfer_plans",
-        {"plans": [plan_sel], "dry_run": False},
+        {"refs": [plan_ref], "dry_run": False},
     )
     assert moved["isError"] is False, moved
     moved_body = moved["structuredContent"]
@@ -285,19 +344,15 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert record_item["material_name"] == "MCP 测试保险丝"
     assert record_item["material_code"] == "MCP-CODE-001"
     assert "line_id" not in record_item
-    record_sel = {
-        "material_code": "MCP-CODE-001",
-        "material_name": "MCP 测试保险丝",
-        "model_spec": "RT18-32",
-    }
+    assert record_item["ref"]
+    record_ref = record_item["ref"]
 
-    # 转入后计划立即删除，再按业务条件查看返回不存在。
-    detail_after = await _mcp_call(client, token, "purchase_get_plan", {"plan": plan_sel})
+    # 转入后计划立即删除，再用旧 ref 查看返回不存在（ref 签名仍有效）。
+    detail_after = await _mcp_call(client, token, "purchase_get_plan", {"ref": plan_ref})
     assert detail_after["isError"] is True
     detail_after_payload = error_payload(detail_after)
     assert_no_internal_ids(detail_after_payload)
     assert detail_after_payload["code"] == "PLAN_NOT_FOUND"
-    assert detail_after_payload["details"]["plan"]["name"] == "MCP 测试保险丝"
 
     # 查询记录：按 query 唯一命中 → 详情 → 编辑记录（乐观锁冲突也有可行动信息）。
     records = await _mcp_call(
@@ -312,21 +367,30 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert record["model_spec"] == "RT18-32"
     assert record["status"] == "已申购"
     assert "line_id" not in record
+    assert record["ref"]
     assert record_body["suggested_next"][0]["tool"] == "purchase_get_record"
-    assert record_body["suggested_next"][0]["arguments"]["record"]["material_name"] == "MCP 测试保险丝"
+    assert record_body["suggested_next"][0]["arguments"]["ref"]
 
     record_detail = await _mcp_call(
-        client, token, "purchase_get_record", {"record": record_sel}
+        client, token, "purchase_get_record", {"ref": record_ref}
     )
     assert record_detail["isError"] is False, record_detail
     assert_no_internal_ids(record_detail["structuredContent"])
+    assert record_detail["structuredContent"]["item"]["material_code"] == "MCP-CODE-001"
     assert "purchase_request_id" not in record_detail["structuredContent"]["item"]
+    assert "line_id" not in record_detail["structuredContent"]["item"]
+
+    # ref 绑定实体类型：把记录 ref 用于计划工具返回 REF_INVALID。
+    wrong_kind = await _mcp_call(client, token, "purchase_get_plan", {"ref": record_ref})
+    wrong_kind_payload = error_payload(wrong_kind)
+    assert_no_internal_ids(wrong_kind_payload)
+    assert wrong_kind_payload["code"] == "REF_INVALID"
 
     record_updated = await _mcp_call(
         client,
         token,
         "purchase_update_record",
-        {"record": record_sel, "version": record["version"], "status": "已采购"},
+        {"ref": record_ref, "version": record["version"], "status": "已采购"},
     )
     assert record_updated["isError"] is False, record_updated
     assert_no_internal_ids(record_updated["structuredContent"])
@@ -337,23 +401,25 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         client,
         token,
         "purchase_update_record",
-        {"record": record_sel, "version": record["version"], "status": "已入库"},
+        {"ref": record_ref, "version": record["version"], "status": "已入库"},
     )
     conflict_payload = error_payload(record_conflict)
     assert_no_internal_ids(conflict_payload)
     assert conflict_payload["code"] == "VERSION_CONFLICT"
-    assert conflict_payload["details"]["record"]["material_code"] == "MCP-CODE-001"
+    assert conflict_payload["details"]["ref"] == record_ref
     assert conflict_payload["suggested_next"][0]["tool"] == "purchase_get_record"
+    assert conflict_payload["suggested_next"][0]["arguments"]["ref"] == record_ref
 
     # 已转入计划已删除，再次转入会被预检阻塞为不存在。
     again = await _mcp_call(
-        client, token, "purchase_transfer_plans", {"plans": [plan_sel], "dry_run": True}
+        client, token, "purchase_transfer_plans", {"refs": [plan_ref], "dry_run": True}
     )
     assert_no_internal_ids(again["structuredContent"])
     assert again["structuredContent"]["can_execute"] is False
     assert again["structuredContent"]["blocked"][0]["codes"] == ["PLAN_NOT_FOUND"]
+    assert again["structuredContent"]["blocked"][0]["ref"] == plan_ref
 
-    # 已转入计划立即删除，同名新计划只有一条时按业务条件直接返回详情。
+    # 已转入计划立即删除，同名新计划只有一条时按 ref 直接返回详情。
     second = await _mcp_call(
         client,
         token,
@@ -368,16 +434,17 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         },
     )
     assert second["isError"] is False, second
+    second_ref = second["structuredContent"]["item"]["ref"]
     unique = await _mcp_call(
         client,
         token,
         "purchase_get_plan",
-        {"plan": {"name": "MCP 测试保险丝", "model_spec": "RT18-63"}},
+        {"ref": second_ref},
     )
     assert unique["isError"] is False, unique
     assert unique["structuredContent"]["item"]["model_spec"] == "RT18-63"
 
-    # 当前仍存在两条同名计划时，按名称模糊查询返回候选而不是猜测；精确条件可定位。
+    # 当前仍存在两条同名计划时，按名称模糊查询返回带 ref 的候选而不是猜测；用候选 ref 可定位。
     third = await _mcp_call(
         client,
         token,
@@ -398,32 +465,19 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     ambiguous_payload = error_payload(ambiguous)
     assert_no_internal_ids(ambiguous_payload)
     assert ambiguous_payload["code"] == "PLAN_AMBIGUOUS"
-    assert len(ambiguous_payload["details"]["candidates"]) == 2
+    candidates = ambiguous_payload["details"]["candidates"]
+    assert len(candidates) == 2
+    assert all(candidate["ref"] for candidate in candidates)
     assert ambiguous_payload["suggested_next"][0]["tool"] == "purchase_get_plan"
-
+    target = next(candidate for candidate in candidates if candidate["model_spec"] == "RT18-63B")
     resolved = await _mcp_call(
         client,
         token,
         "purchase_get_plan",
-        {"plan": {"name": "MCP 测试保险丝", "model_spec": "RT18-63B"}},
+        {"ref": target["ref"]},
     )
     assert resolved["isError"] is False, resolved
     assert resolved["structuredContent"]["item"]["model_spec"] == "RT18-63B"
-
-    ambig_update = await _mcp_call(
-        client,
-        token,
-        "purchase_update_plan",
-        {
-            "plan": {"name": "MCP 测试保险丝"},
-            "version": second["structuredContent"]["item"]["version"],
-            "remark": "歧义更新",
-        },
-    )
-    ambig_update_payload = error_payload(ambig_update)
-    assert_no_internal_ids(ambig_update_payload)
-    assert ambig_update_payload["code"] == "PLAN_AMBIGUOUS"
-    assert len(ambig_update_payload["details"]["candidates"]) == 2
 
     # 项目隔离：在二期项目新建的计划不会出现在 MCP 默认项目查询里。
     admin = await auth_headers(client, "admin")

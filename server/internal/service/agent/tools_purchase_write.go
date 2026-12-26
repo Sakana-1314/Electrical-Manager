@@ -78,7 +78,7 @@ func purchaseCreatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	}
 	if stage.Stage == planStageReady {
 		next = append(next, nextAction("purchase_transfer_plans", "如确认可转入申购记录，先预检再执行",
-			map[string]any{"plans": []map[string]any{planSelectorFromRead(read)}, "dry_run": true}))
+			map[string]any{"refs": []string{encodePlanRef(read.ID, caller.ProjectID)}, "dry_run": true}))
 	}
 	return map[string]any{
 		"item":           planDetail(read, caller),
@@ -88,7 +88,7 @@ func purchaseCreatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 }
 
 type updatePurchasePlanArgs struct {
-	Plan                planSelector   `json:"plan" v:"required"`
+	Ref                 string         `json:"ref" v:"required,min=1,max=512"`
 	Version             int64          `json:"version" v:"required,ge=1"`
 	PlanDate            *jtype.Date    `json:"plan_date"`
 	MaterialCode        *string        `json:"material_code" v:"max=64"`
@@ -138,24 +138,21 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if len(changed) == 0 {
 		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段"}
 	}
-	sel := args.Plan.view()
-	items, total, err := locatePlanItems(s, &args.Plan, ambiguityCandidateLimit)
+	id, te := decodePlanRef(args.Ref, caller)
+	if te != nil {
+		return nil, te
+	}
+	item, err := material.FindPurchase(s, id)
 	if err != nil {
 		return nil, err
 	}
-	if total == 0 {
-		return nil, planNotFoundError(sel)
+	if item == nil {
+		return nil, toolErrorWithNext("PLAN_NOT_FOUND", "申购计划不存在（可能已转入申购记录或被删除），请重新查询获取最新的 ref",
+			nil,
+			nextAction("purchase_search_plans", "重新查找申购计划", map[string]any{"bucket": "all"}))
 	}
-	if total > 1 {
-		reads := make([]schema.PurchaseMaterialRead, len(items))
-		for i, it := range items {
-			reads[i] = material.PurchaseRead(it)
-		}
-		return nil, planAmbiguousError(sel, total, reads, caller)
-	}
-	item := items[0]
 	if args.Version != item.Version {
-		return nil, versionConflictError("purchase_update_plan", item.Version, "plan", sel)
+		return nil, versionConflictError("purchase_update_plan", item.Version, "ref", args.Ref)
 	}
 	data := schema.NewPurchaseMaterialUpdate()
 	data.Version = args.Version
@@ -239,7 +236,7 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	next := []map[string]any{}
 	if stage.Stage == planStageReady {
 		next = append(next, nextAction("purchase_transfer_plans", "该计划已具备转入条件，可先预检",
-			map[string]any{"plans": []map[string]any{planSelectorFromRead(read)}, "dry_run": true}))
+			map[string]any{"refs": []string{encodePlanRef(read.ID, caller.ProjectID)}, "dry_run": true}))
 	}
 	return map[string]any{
 		"item":           planDetail(read, caller),
@@ -252,28 +249,24 @@ func purchaseUpdatePlan(s *db.Session, caller Caller, raw json.RawMessage) (any,
 // ---------------- 转入申购记录 ----------------
 
 type transferPlansArgs struct {
-	Plans             []planSelector `json:"plans" v:"required,min=1,max=200"`
-	DryRun            bool           `json:"dry_run"`
-	PurchaseDate      *jtype.Date    `json:"purchase_date"`
-	PurchaseOrderNo   *string        `json:"purchase_order_no" v:"max=128"`
-	TraceNo           *string        `json:"trace_no" v:"max=128"`
-	ContractNo        *string        `json:"contract_no" v:"max=128"`
-	VesselNo          *string        `json:"vessel_no" v:"max=128"`
-	ConsolidationDate *jtype.Date    `json:"consolidation_date"`
-	ConsolidationPort *string        `json:"consolidation_port" v:"max=128"`
-	SailingDate       *jtype.Date    `json:"sailing_date"`
-	ContractSignDate  *jtype.Date    `json:"contract_sign_date"`
-	Salesperson       *string        `json:"salesperson" v:"max=128"`
-	Status            string         `json:"status" v:"min=1,max=128"`
-	RecordRemark      *string        `json:"record_remark" v:"max=1000"`
+	Refs              []string    `json:"refs" v:"required,min=1,max=200,itemmin=1,itemmax=512"`
+	DryRun            bool        `json:"dry_run"`
+	PurchaseDate      *jtype.Date `json:"purchase_date"`
+	PurchaseOrderNo   *string     `json:"purchase_order_no" v:"max=128"`
+	TraceNo           *string     `json:"trace_no" v:"max=128"`
+	ContractNo        *string     `json:"contract_no" v:"max=128"`
+	VesselNo          *string     `json:"vessel_no" v:"max=128"`
+	ConsolidationDate *jtype.Date `json:"consolidation_date"`
+	ConsolidationPort *string     `json:"consolidation_port" v:"max=128"`
+	SailingDate       *jtype.Date `json:"sailing_date"`
+	ContractSignDate  *jtype.Date `json:"contract_sign_date"`
+	Salesperson       *string     `json:"salesperson" v:"max=128"`
+	Status            string      `json:"status" v:"min=1,max=128"`
+	RecordRemark      *string     `json:"record_remark" v:"max=1000"`
 }
 
 func transferArgsMap(args transferPlansArgs) map[string]any {
-	plans := make([]map[string]any, len(args.Plans))
-	for i := range args.Plans {
-		plans[i] = args.Plans[i].view()
-	}
-	out := map[string]any{"plans": plans, "dry_run": false}
+	out := map[string]any{"refs": append([]string{}, args.Refs...), "dry_run": false}
 	if args.PurchaseDate != nil {
 		out["purchase_date"] = args.PurchaseDate.String()
 	}
@@ -314,22 +307,30 @@ func transferArgsMap(args transferPlansArgs) map[string]any {
 }
 
 type blockedPlan struct {
-	plan       map[string]any
-	codes      []string
-	reasons    []string
-	candidates []map[string]any
-	next       []map[string]any
+	ref       string
+	name      string
+	modelSpec string
+	version   int64
+	codes     []string
+	reasons   []string
+	next      []map[string]any
 }
 
 func (b *blockedPlan) view() map[string]any {
 	out := map[string]any{
-		"plan":           b.plan,
+		"ref":            b.ref,
 		"codes":          b.codes,
 		"reasons":        b.reasons,
 		"suggested_next": b.next,
 	}
-	if len(b.candidates) > 0 {
-		out["candidates"] = b.candidates
+	if b.name != "" {
+		out["name"] = b.name
+	}
+	if b.modelSpec != "" {
+		out["model_spec"] = b.modelSpec
+	}
+	if b.version > 0 {
+		out["version"] = b.version
 	}
 	return out
 }
@@ -339,51 +340,41 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 	if err := decodeToolArgs(raw, &args); err != nil {
 		return nil, err
 	}
-	readyItems := make([]*material.Purchase, 0, len(args.Plans))
-	readyReads := make([]schema.PurchaseMaterialRead, 0, len(args.Plans))
+	readyItems := make([]*material.Purchase, 0, len(args.Refs))
+	readyReads := make([]schema.PurchaseMaterialRead, 0, len(args.Refs))
 	blocked := []*blockedPlan{}
 	seen := map[int64]bool{}
-	for i := range args.Plans {
-		sel := &args.Plans[i]
-		selView := sel.view()
-		items, total, err := locatePlanItems(s, sel, ambiguityCandidateLimit)
+	for i, ref := range args.Refs {
+		ref = strings.TrimSpace(ref)
+		id, te := decodePlanRef(ref, caller)
+		if te != nil {
+			te.Message = fmt.Sprintf("%s（refs[%d]）", te.Message, i)
+			te.Details = map[string]any{"ref_index": i}
+			return nil, te
+		}
+		item, err := material.FindPurchase(s, id)
 		if err != nil {
 			return nil, err
 		}
-		if total == 0 {
+		if item == nil {
 			blocked = append(blocked, &blockedPlan{
-				plan: selView, codes: []string{"PLAN_NOT_FOUND"}, reasons: []string{"没有找到符合条件的申购计划"},
+				ref: ref, codes: []string{"PLAN_NOT_FOUND"},
+				reasons: []string{"申购计划不存在（可能已转入申购记录或被删除）"},
 				next: []map[string]any{
 					nextAction("purchase_search_plans", "重新查找要转入的计划", map[string]any{"bucket": "all"}),
 				},
 			})
 			continue
 		}
-		if total > 1 {
-			reads := make([]schema.PurchaseMaterialRead, len(items))
-			for j, item := range items {
-				reads[j] = material.PurchaseRead(item)
-			}
-			blocked = append(blocked, &blockedPlan{
-				plan: selView, codes: []string{"PLAN_AMBIGUOUS"},
-				reasons:    []string{fmt.Sprintf("条件匹配到 %d 条申购计划，无法确定转入哪一条", total)},
-				candidates: compactPlans(reads, caller),
-				next: []map[string]any{
-					nextAction("purchase_get_plan", "从候选中选择能区分的业务字段（如 model_spec、material_code、plan_date、planned_qty）补充 plan 条件后再预检", nil),
-				},
-			})
-			continue
-		}
-		item := items[0]
 		if seen[item.ID] {
-			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "plans 中有条件指向了同一条申购计划，请去重"}
+			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "refs 不能重复指向同一条申购计划，请去重"}
 		}
 		seen[item.ID] = true
 		read := material.PurchaseRead(item)
-		planView := planSelectorFromRead(read)
 		if item.MaterialCode == nil || strings.TrimSpace(*item.MaterialCode) == "" {
 			blocked = append(blocked, &blockedPlan{
-				plan: planView, codes: []string{"MATERIAL_CODE_REQUIRED"}, reasons: []string{"缺少物料编码，不能转入申购记录"},
+				ref: ref, name: item.Name, modelSpec: item.ModelSpec, version: item.Version,
+				codes: []string{"MATERIAL_CODE_REQUIRED"}, reasons: []string{"缺少物料编码，不能转入申购记录"},
 				next: []map[string]any{
 					nextAction("purchase_lookup_material_code", "先查找匹配的物料编码",
 						map[string]any{"query": item.Name}),
@@ -393,7 +384,8 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 		}
 		if read.Status == domain.PlanStatusArchived && !caller.IsSystemAdmin() {
 			blocked = append(blocked, &blockedPlan{
-				plan: planView, codes: []string{"ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN"},
+				ref: ref, name: item.Name, modelSpec: item.ModelSpec, version: item.Version,
+				codes:   []string{"ARCHIVED_PURCHASE_PLAN_WRITE_FORBIDDEN"},
 				reasons: []string{"计划已归档，仅系统管理员可转入申购记录"},
 				next: []map[string]any{
 					nextAction("purchase_search_plans", "改查正常或暂不申购的计划", map[string]any{"bucket": "active"}),
@@ -492,7 +484,7 @@ func purchaseTransferPlans(s *db.Session, caller Caller, raw json.RawMessage) (a
 	}
 	if len(reads) > 0 {
 		next = append(next, nextAction("purchase_get_record", "查看生成的申购记录详情",
-			map[string]any{"record": recordSelectorFromRead(reads[0])}))
+			map[string]any{"ref": encodeRecordRef(reads[0].LineID, caller.ProjectID)}))
 	}
 	return map[string]any{
 		"dry_run":        false,
@@ -524,7 +516,7 @@ func nextFromBlocked(blocked []*blockedPlan) []map[string]any {
 // ---------------- 编辑申购记录 ----------------
 
 type updatePurchaseRecordArgs struct {
-	Record              recordSelector `json:"record" v:"required"`
+	Ref                 string         `json:"ref" v:"required,min=1,max=512"`
 	Version             int64          `json:"version" v:"required,ge=1"`
 	Status              *string        `json:"status" v:"min=1,max=128"`
 	PurchaseDate        *jtype.Date    `json:"purchase_date"`
@@ -576,27 +568,22 @@ func purchaseUpdateRecord(s *db.Session, caller Caller, raw json.RawMessage) (an
 	if len(changed) == 0 {
 		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段"}
 	}
-	sel := args.Record.view()
-	lines, total, err := locateRecordLines(s, &args.Record, ambiguityCandidateLimit)
-	if err != nil {
-		return nil, err
+	id, te := decodeRecordRef(args.Ref, caller)
+	if te != nil {
+		return nil, te
 	}
-	if total == 0 {
-		return nil, recordNotFoundError(sel)
-	}
-	if total > 1 {
-		return nil, recordAmbiguousError(sel, total, purchaserequest.PurchaseRecordReads(lines), caller)
-	}
-	line, err := purchaserequest.FindPurchaseRecord(s, lines[0].ID, true)
+	line, err := purchaserequest.FindPurchaseRecord(s, id, true)
 	if err != nil {
 		return nil, err
 	}
 	if line == nil {
-		return nil, recordNotFoundError(sel)
+		return nil, toolErrorWithNext("RECORD_NOT_FOUND", "申购记录不存在，请重新查询获取最新的 ref",
+			nil,
+			nextAction("purchase_search_records", "重新查找申购记录", nil))
 	}
 	r := purchaserequest.PurchaseRecordRead(line)
 	if args.Version != r.Version {
-		return nil, versionConflictError("purchase_update_record", r.Version, "record", sel)
+		return nil, versionConflictError("purchase_update_record", r.Version, "ref", args.Ref)
 	}
 	data := schema.NewPurchaseRecordUpdate()
 	data.Version = args.Version
