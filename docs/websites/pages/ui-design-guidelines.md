@@ -228,7 +228,7 @@
 | 表头 | 浅灰蓝背景 + 中等字重；上下内边距 `--list-table-header-padding-y`（10px），比内容行 `--list-table-cell-padding-y`（8px）略高 |
 | 表格尺寸 | 表头 / 内容行的字号、行高、内边距、字重全部走 `--list-table-*` 令牌（表头字号 `--list-table-header-font-size`、行高 `--list-table-header-line-height`，内容行 `--list-table-font-size` / `--list-table-line-height`）；`n-data-table` 与 `n-table` 同一套，页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 行悬停 | 淡蓝背景，不改文字颜色 |
-| 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **桌面端悬浮固定在视口底部右侧**（圆角胶囊、`bottom: var(--floating-dock-bottom)`、`z-index: 95`），不占表格卡片高度；平板（769–1023px）有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。**手机端（≤768px）分页器回到列表卡片底部文档流**（`position: static`，顶部细分隔线、透明底），由 `ResponsivePagination` 渲染紧凑触屏分页条：`上一页` / `第 x / y 页 · 共 N 条` / `下一页`，隐藏密集页码与每页条数下拉，按钮最小高度 `38px`；翻页后列表自动滚回数据卡片顶部。弹窗内分页在手机端同样使用该紧凑分页条，桌面端走原文档流 `.pagination-bar` |
+| 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **桌面端悬浮固定在视口底部右侧**：**方角矩形**（`border-radius: 0`，不用胶囊大圆角）、高度与回顶圆钮 / 批量条统一取 `--floating-dock-height`（桌面 `42px`），内部页码按钮与每页条数选择器统一为 `--control-height`（`34px`）；`bottom: var(--floating-dock-bottom)`、`z-index: 95`，不占表格卡片高度。平板（769–1023px）有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。**手机端（≤768px）分页器回到列表卡片底部文档流**（`position: static`、高度 `auto`，顶部细分隔线、透明底），由 `ResponsivePagination` 渲染紧凑触屏分页条：`上一页` / `第 x / y 页 · 共 N 条` / `下一页`，隐藏密集页码与每页条数下拉，按钮高度取 `--floating-dock-height`（`40px`）；翻页后列表自动滚回数据卡片顶部。弹窗内分页在手机端同样使用该紧凑分页条，桌面端走原文档流 `.pagination-bar` |
 | 移动端形态 | ≤768px 时 `PersistentDataTable` 不再渲染宽表，改用 `components/MobileTableCards.vue`：一条记录一张卡，第一列做标题、其余列「标签 + 值」、操作列放卡片底部；与桌面表格共用同一份 `columns` / `data` / `row-key` / `row-props`，页面零改动，桌面端列宽拖动与横向滚动不变（折叠规则见 `utils/mobileCards.ts`）。列头是渲染函数（如排序下拉 `SortableHeader`）时，列定义须补 `mobileLabel` 纯文本标签，避免移动端把函数源码当字段名。**只留记录卡片一层**：手机端（`@media (max-width: 768px)` 下 `.data-card:has(.mobile-table-cards)`）外层 `data-card` 不再作为卡片存在——边框、阴影、圆角、底色全部去掉（透明）、内容区内边距归零，卡片留白交给 `.mobile-table-cards`（横向内边距为 0，卡片与筛选卡片等其它元素左右对齐）；每张记录卡片保留白底与 1px 边框 |
 | 操作列 | 行点击进详情时，仍保留明确文字操作或可感知的鼠标状态 |
 | 列宽 | 统一引用 `web/src/constants/table.ts`，见下表 |
@@ -298,7 +298,7 @@
 | 表格 | 表头与内容行分开取令牌：表头 `--list-table-header-padding-y`（10px）/ `--list-table-header-font-size`（13px）/ `--list-table-header-line-height`（1.5），内容行 `--list-table-cell-padding-y/x`（8px / 12px）/ `--list-table-font-size`（13px）/ `--list-table-line-height`（1.5）；表头略高于内容行。`n-data-table` 与 `n-table` 全局统一，页面不再单独写单元格样式 |
 | 分页 | 弹窗内分页条走 `--list-pagination-margin-top` / `--list-pagination-padding-top` 文档流样式；桌面端列表页分页器悬浮固定（底部右侧），手机端列表页分页器回到卡片底部文档流并使用 `ResponsivePagination` 紧凑触屏分页条（上一页 / 第 x / y 页 / 共 N 条 / 下一页） |
 | 树 / 空态 | 横向树容器 `--list-tree-padding`，节点间距 / 最小宽度 / 内边距走 `--list-tree-node-*`，空态 `--list-empty-padding`；计数徽标 `--list-badge-*` |
-| 控件 | 所有输入框 / 下拉 / 日期 / 数字输入统一 `--control-height`（34px）与 `--control-font-size`（13px），弹窗与登录页也不再分档。宽度用 `--control-width`（栅格内 100%）、`--control-width-short`（150px）、`--control-width-medium`（220px）、`--control-width-unit`（160px）；筛选操作按钮最小宽度 `--list-action-button-min-width`（88px） |
+| 控件 | 所有输入框 / 下拉 / 日期 / 数字输入统一 `--control-height`（34px）与 `--control-font-size`（13px），弹窗与登录页也不再分档；分页项同高（`.n-pagination { --n-item-size: var(--control-height) !important; }`）。宽度用 `--control-width`（栅格内 100%）、`--control-width-short`（150px）、`--control-width-medium`（220px）、`--control-width-unit`（160px）；筛选操作按钮最小宽度 `--list-action-button-min-width`（88px） |
 
 ### 浮动标签
 
