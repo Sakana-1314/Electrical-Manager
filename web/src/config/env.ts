@@ -77,7 +77,7 @@ export function resolveMcpJson(
   return JSON.stringify(
     {
       mcpServers: {
-        'electrical-manager': {
+        电气无忧: {
           type: 'http',
           url: resolveMcpEndpointUrl(resolvedApiBaseUrl, origin),
           headers: { 'X-API-Token': token },
