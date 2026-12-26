@@ -73,7 +73,8 @@
    * 列表页的页面骨架、筛选区、卡片、表格、分页与控件统一从这里取值；
    * 页面局部样式只允许引用 `var(--list-*)` / `var(--control-*)`，不写字面字号、行高、间距。
    * 表格卡片 `data-card` 的内容区不做内边距，表格（及分页条）直接贴着卡片边。 */
-  --page-gap: 16px;
+  /* 页面内容区与一级区块共用同一档外边距（顶 / 左右 / 底 / 卡片间隙全部一致） */
+  --page-gap: 8px;
   /* 页面名只出现在布局顶部的很矮导航条里（AppLayout 的 .app-topbar），视图不再渲染大标题；
    * 少数页面仍有页级操作 / 信息行，统一压成一条紧凑行。 */
   --page-header-gap: 10px;
@@ -448,6 +449,9 @@ a {
 .page:has(.data-table) {
   height: 100%;
   min-height: 0;
+  /* 底部悬浮控件（分页器 / 回顶圆钮 / 批量条）覆盖在表格上方，不为它们永久压缩表格高度；
+   * 表体滚动内容底部留出这段空白，滚到最底部时最后一行仍能完整露在浮层上方。 */
+  --floating-scroll-clearance: 80px;
 }
 .page:has(.data-table) > .filter-card,
 .page:has(.data-table) > .page-header,
@@ -491,18 +495,21 @@ a {
 .page:has(.data-table) .data-table > .mobile-table-cards {
   flex: 1 1 0;
   min-height: 0;
+  padding-bottom: var(--floating-scroll-clearance);
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
+/* 桌面表格：底部留白加在表体滚动内容里（表格卡片仍占满剩余高度，内容从悬浮控件下方正常经过） */
+.page:has(.data-table)
+  .n-data-table-base-table-body
+  > .n-scrollbar-container
+  > .n-scrollbar-content {
+  padding-bottom: var(--floating-scroll-clearance);
+}
 .page:has(.data-table) .data-table-toolbar,
 .page:has(.data-table) .data-table-filters {
   flex: none;
-}
-/* 分页器已悬浮到视口底部，不再占表格卡片高度：给页面底部留出悬浮分页条的位置，
- * 表格卡片底边落在分页条上方（高度由 flex 自动重算，无需按页面改高度）。 */
-.page:has(.data-table):has(.pagination-bar) {
-  padding-bottom: 56px;
 }
 /* 选中行后回顶部圆钮并入 DataTable 的批量悬浮条左侧（横向感叹号），隐藏独立圆钮 */
 body:has(.data-table-bulk) .back-to-top {
@@ -513,6 +520,10 @@ body:has(.data-table-bulk) .back-to-top {
   body:has(.page .pagination-bar) .back-to-top,
   .page:has(.pagination-bar) .data-table-bulk-dock {
     bottom: calc(var(--floating-dock-bottom) + 58px);
+  }
+  /* 有分页器时浮层多占一行，表体底部留白同步加大，滚到底仍能完整看到最后一行 */
+  .page:has(.data-table):has(.pagination-bar) {
+    --floating-scroll-clearance: 128px;
   }
 }
 /* ============ 移动端表格 → 卡片 ============

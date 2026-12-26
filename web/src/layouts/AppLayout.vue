@@ -325,7 +325,7 @@ watch(
   background: var(--color-bg);
 }
 .app-content {
-  padding: 16px 28px 32px;
+  padding: var(--page-gap);
   background: var(--page-glow), var(--color-bg);
 }
 .app-main > .app-content {
@@ -359,7 +359,7 @@ watch(
   border-top: 1px solid var(--color-border-subtle);
 }
 /* 顶部导航条：很矮的一条，本体就是标签栏（AppTabs 撑满整条高度，标签上下不留白）；
-   右侧与内容区对齐（28px），左侧收到 8px 让首个「⋯」入口贴近侧栏、不在左边留大片空白，
+   左右内边距与内容区外边距一致（--page-gap），首个「⋯」入口贴近侧栏、右侧与卡片对齐，
    内容区在导航条下方独立滚动。 */
 .app-topbar {
   position: relative;
@@ -369,7 +369,7 @@ watch(
   height: 40px;
   align-items: stretch;
   gap: 8px;
-  padding: 0 28px 0 8px;
+  padding: 0 var(--page-gap);
   background: var(--color-surface-translucent);
   backdrop-filter: blur(12px);
 }
@@ -410,14 +410,11 @@ watch(
   /* 触摸目标留 40px，导航条只比桌面高 8px */
   .app-topbar.is-mobile {
     height: 48px;
-    padding: 0 12px;
+    padding: 0 var(--page-gap);
   }
   .menu-toggle {
     width: 40px;
     height: 40px;
-  }
-  .app-content {
-    padding: 12px 14px 24px;
   }
 }
 </style>

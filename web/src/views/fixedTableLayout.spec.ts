@@ -30,7 +30,7 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(/min-height: 180px;/)
   })
 
-  it('表格卡片内部 flex 链贯穿到 NDataTable，分页器悬浮不占卡片高度', () => {
+  it('表格卡片内部 flex 链贯穿到 NDataTable，悬浮分页不压缩卡片高度', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.data-card > \.n-card-content \{\s*display: flex;\s*flex: 1 1 0;\s*flex-direction: column;\s*min-height: 0;/,
     )
@@ -43,13 +43,31 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.data-table-toolbar,\s*\n\.page:has\(\.data-table\) \.data-table-filters \{\s*flex: none;/,
     )
-    // 分页条移出卡片底部改为固定悬浮，页面底部预留分页条占位（高度仍自动重算）
-    expect(styles).toMatch(
-      /\.page:has\(\.data-table\):has\(\.pagination-bar\) \{\s*padding-bottom: 56px;/,
-    )
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
     )
+  })
+
+  it('悬浮控件不压表格高度：底部留白加在表体滚动内容里，滚到底最后一行可完整露出', () => {
+    expect(styles).toMatch(/--floating-scroll-clearance: 80px;/)
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\)\s+\.n-data-table-base-table-body\s*>\s*\.n-scrollbar-container\s*>\s*\.n-scrollbar-content \{\s*padding-bottom: var\(--floating-scroll-clearance\);/,
+    )
+    // 不再缩小页面 / 卡片高度来给悬浮控件让位，表体下方滚动时内容照常从浮层底下经过
+    expect(styles).not.toMatch(
+      /\.page:has\(\.data-table\):has\(\.pagination-bar\) \{\s*padding-bottom:/,
+    )
+    // 窄屏有分页器时悬浮控件多占一行，底部留白同步加大
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\):has\(\.pagination-bar\) \{\s*--floating-scroll-clearance: 128px;/,
+    )
+  })
+
+  it('页面内容区与一级区块边距统一缩小为 --page-gap', () => {
+    expect(styles).toMatch(/--page-gap: 8px;/)
+    expect(layout).toMatch(/\.app-content \{\s*padding: var\(--page-gap\);/)
+    expect(layout).toMatch(/\.app-topbar \{[^}]*padding: 0 var\(--page-gap\);/)
+    expect(layout).not.toContain('padding: 16px 28px 32px;')
   })
 
   it('DataTable 用 flex-height 在表体内部滚动，不再写死 calc 高度', () => {
@@ -57,9 +75,9 @@ describe('列表页固定表格区', () => {
     expect(dataTable).not.toContain('calc(100vh - 320px)')
   })
 
-  it('移动端记录卡片在固定表格区内滚动', () => {
+  it('移动端记录卡片在固定表格区内滚动并带底部留白', () => {
     expect(styles).toMatch(
-      /\.page:has\(\.data-table\) \.data-table > \.mobile-table-cards \{\s*flex: 1 1 0;\s*min-height: 0;\s*overflow-y: auto;/,
+      /\.page:has\(\.data-table\) \.data-table > \.mobile-table-cards \{\s*flex: 1 1 0;\s*min-height: 0;\s*padding-bottom: var\(--floating-scroll-clearance\);\s*overflow-y: auto;/,
     )
   })
 
