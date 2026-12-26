@@ -30,7 +30,7 @@ const emit = defineEmits<{ click: [] }>()
   border-radius: 50%;
   background: var(--color-glass-surface);
   color: var(--color-text);
-  box-shadow: var(--shadow-card-hover);
+  box-shadow: var(--shadow-floating);
   cursor: pointer;
   backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);

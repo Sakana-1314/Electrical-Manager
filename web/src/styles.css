@@ -212,6 +212,10 @@
   --blur-floating: 18px;
   /* 悬浮矩形控件（分页器）克制的圆角半径；回顶圆钮 / 批量条保留圆与胶囊形状 */
   --radius-floating: 8px;
+  /* 底部悬浮控件阴影：磨砂玻璃需要更明确的投影区分边界（含顶部玻璃高光） */
+  --shadow-floating:
+    0 6px 18px rgb(15 23 42 / 18%), 0 2px 4px rgb(15 23 42 / 12%),
+    inset 0 1px 0 rgb(255 255 255 / 65%);
   /* 卡片阴影在深色下需要更重才能区分层次 */
   --shadow-card-strong: 0 18px 44px rgb(15 23 42 / 10%);
   --shadow-hero: 0 14px 34px rgb(43 67 133 / 8%);
@@ -310,6 +314,8 @@
   --color-surface-translucent: rgb(25 30 38 / 92%);
   --color-glass-surface: rgb(25 30 38 / 76%);
   --color-glass-border: rgb(255 255 255 / 12%);
+  --shadow-floating:
+    0 8px 22px rgb(0 0 0 / 50%), 0 2px 4px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 8%);
   --shadow-card-strong: 0 18px 44px rgb(0 0 0 / 45%);
   --shadow-hero: 0 14px 34px rgb(0 0 0 / 35%);
   --color-overlay-surface: #1e242d;
@@ -411,9 +417,13 @@ a {
   --n-height: var(--control-height) !important;
   --n-font-size: var(--control-font-size) !important;
 }
-/* 分页按钮与每页条数选择器同高（34px），避免页码 28px / 选择器 34px 高低不齐 */
+/* 分页按钮比表单控件小一档（28px），与每页条数选择器同高；
+ * 悬浮分页条四周统一 6px 内边距（28 + 6×2 + 1px 边框×2 = 42px = --floating-dock-height）。 */
 .n-pagination {
-  --n-item-size: var(--control-height) !important;
+  --n-item-size: 28px !important;
+}
+.n-pagination .n-base-selection {
+  --n-height: 28px !important;
 }
 /* 输入框右侧的复制 / 重新生成等按钮与输入框同高，避免 34px 框配 28px 按钮 */
 .n-input-group .n-button {
@@ -1308,12 +1318,12 @@ body:has(.data-table-bulk) .back-to-top {
   height: var(--floating-dock-height, 42px);
   max-width: calc(100vw - 32px);
   margin: 0;
-  padding: 0 10px;
+  padding: 6px;
   overflow-x: auto;
   border: 1px solid var(--color-glass-border);
   border-radius: var(--radius-floating, 8px);
   background: var(--color-glass-surface);
-  box-shadow: var(--shadow-card-strong);
+  box-shadow: var(--shadow-floating);
   backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   scrollbar-width: none;

@@ -550,7 +550,7 @@ function onExport(key: string) {
   border: 1px solid var(--color-glass-border);
   border-radius: 999px;
   background: var(--color-glass-surface);
-  box-shadow: var(--shadow-card-strong);
+  box-shadow: var(--shadow-floating);
   backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
   -webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);
 }
