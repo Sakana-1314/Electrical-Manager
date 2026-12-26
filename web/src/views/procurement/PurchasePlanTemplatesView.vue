@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import {
@@ -739,7 +740,7 @@ onBeforeUnmount(() => {
           :row-key="(row: PurchasePlanTemplate) => row.id"
         />
         <div class="pagination-bar">
-          <n-pagination
+          <ResponsivePagination
             v-model:page="page"
             v-model:page-size="pageSize"
             :item-count="total"

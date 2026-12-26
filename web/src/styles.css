@@ -1364,6 +1364,59 @@ body:has(.data-table-bulk) .back-to-top {
   .form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+  /* 手机端不做固定顶部 / 固定高度表格：导航条、筛选卡片与列表随外层滚动容器自然滚动，
+     把有限的纵向屏幕留给内容；表体不再嵌套内部滚动，避免“滚中滚”。 */
+  .filter-card {
+    position: static;
+  }
+  .app-content .n-scrollbar-content:has(.page .data-table) {
+    height: auto;
+  }
+  .page:has(.data-table) {
+    height: auto;
+    min-height: 0;
+    --floating-scroll-clearance: 80px;
+    padding-bottom: var(--floating-scroll-clearance);
+  }
+  .page:has(.data-table) > .data-card,
+  .page:has(.data-table) > .purchase-plan-table-area,
+  .page:has(.data-table) > div:has(> .data-card) {
+    flex: none;
+    min-height: 0;
+  }
+  .page:has(.data-table) .data-card {
+    display: block;
+    flex: none;
+    min-height: 0;
+  }
+  .page:has(.data-table) .data-card > .n-card-content {
+    display: block;
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .page:has(.data-table) .data-table {
+    display: block;
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+  .page:has(.data-table) .data-table > .mobile-table-cards {
+    flex: none;
+    min-height: 0;
+    padding-bottom: 12px;
+    overflow: visible;
+    overscroll-behavior: auto;
+    -webkit-overflow-scrolling: auto;
+  }
+  /* 手机端分页器回到文档流，不再需要抬高端悬浮操作条 / 独立回顶圆钮 */
+  body:has(.page .pagination-bar) .back-to-top,
+  .page:has(.pagination-bar) .data-table-bulk-dock {
+    bottom: var(--floating-dock-bottom);
+  }
+  .page:has(.data-table):has(.pagination-bar) {
+    --floating-scroll-clearance: 80px;
+  }
   /* 手机端表格已折成一张张记录卡片：外层 data-card 不再作为一层卡片存在——
      边框、阴影、圆角、底色全部去掉（透明），只保留记录卡片这一层（白底 + 1px 边框）；
      外层也不再提供内边距，卡片留白交给 .mobile-table-cards 自己，避免出现「白面上浮一层白卡」。 */
@@ -1394,19 +1447,33 @@ body:has(.data-table-bulk) .back-to-top {
   .pagination-bar .n-pagination {
     flex-wrap: nowrap;
   }
-  /* 手机端底部悬浮控件统一收一档高度（圆钮 / 批量条 / 分页器仍等高对齐） */
+  /* 手机端底部悬浮控件统一收一档高度（圆钮 / 批量条仍等高对齐） */
   :root {
     --floating-dock-height: 40px;
   }
-  /* 列表页悬浮分页器：窄屏改居中、限宽并保持单行横向滑动；操作条避让间距见上方 1023px 规则 */
+  /* 列表页分页器：回到列表卡片底部自然流（紧凑分页条由 ResponsivePagination 渲染），不再悬浮遮挡内容 */
   .page:has(.data-table) .pagination-bar {
+    position: static;
     right: auto;
-    left: 50%;
-    width: max-content;
-    max-width: calc(100vw - 28px);
-    padding: 6px 10px;
-    justify-content: flex-start;
-    transform: translateX(-50%);
+    left: auto;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+    display: flex;
+    justify-content: center;
+    margin: 0;
+    padding: 12px 4px 2px;
+    overflow: visible;
+    border: 0;
+    border-top: 1px solid var(--color-border-subtle);
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+    scrollbar-width: auto;
+  }
+  .page:has(.data-table) .pagination-bar .n-pagination {
+    flex-wrap: wrap;
   }
   /* 移动端页头只留操作区（页面名在顶部导航条），按钮排成同一行，
      必要时压缩字号与内边距来容纳 */

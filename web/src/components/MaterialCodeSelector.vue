@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import { computed, h, reactive, ref } from 'vue'
 import { NButton, type DataTableColumns, useMessage } from 'naive-ui'
 import type { MaterialCodeLibrary } from '@/api/generated'
@@ -211,7 +212,7 @@ function changePage(value: number) {
       :scroll-x="760"
     />
     <div class="pagination-bar">
-      <n-pagination
+      <ResponsivePagination
         :page="page"
         :page-size="pageSize"
         :item-count="total"

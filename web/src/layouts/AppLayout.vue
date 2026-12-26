@@ -77,22 +77,26 @@ watch(
 const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: 'hidden' }
 
 /**
- * 内容区滚动：导航条固定在内容区上方，只有 n-layout-content 内的页面内容滚动。
- * 回到顶部按钮同时接管页面级滚动与固定表格区里的表体内部滚动（列表页现在只在表体内滚动）：
- * 任一可滚动区域向下滚过 360px 即出现，点击平滑滚回各自顶部。
+ * 滚动与回到顶部：
+ * - 桌面端导航条固定在内容区上方，只有 n-layout-content 内的页面内容滚动；
+ * - 手机端不使用固定顶部布局，导航条与筛选 / 表格随外层滚动容器（.app-shell > .n-layout-scroll-container）自然滚动；
+ * - 回到顶部按钮同时接管桌面内容区滚动、手机外层滚动、桌面表体与移动端卡片内部滚动：
+ *   任一可滚动区域向下滚过 360px 即出现，点击平滑滚回各自顶部。
  * 未选中行时由这里渲染独立圆钮；选中行后圆钮并入 DataTable 底部悬浮条左侧（见 useBackToTop）。
  */
 type ContentScrollTo = (options: { top: number; behavior: 'auto' | 'smooth' }) => void
 const contentRef = ref<{ scrollTo: ContentScrollTo; $el?: unknown } | null>(null)
 const { showBackToTop } = useBackToTop()
 let contentScrollEl: HTMLElement | null = null
+let outerScrollEl: HTMLElement | null = null
 
-/** 只跟踪页面滚动容器、桌面表体与移动端卡片列表，避免把其它局部滚动算进来。 */
+/** 只跟踪手机外层滚动容器、桌面页面滚动容器、桌面表体与卡片列表，避免把其它局部滚动算进来。 */
 function isTrackedScroller(target: HTMLElement): boolean {
+  if (target === outerScrollEl) return true
   if (target.classList.contains('mobile-table-cards')) return true
   if (!target.classList.contains('n-scrollbar-container')) return false
   if (target.closest('.data-table') !== null) return true
-  // 页面级滚动容器：.app-content > .n-scrollbar > .n-scrollbar-container
+  // 桌面页面级滚动容器：.app-content > .n-scrollbar > .n-scrollbar-container
   return target.parentElement?.parentElement === contentScrollEl
 }
 
@@ -114,6 +118,7 @@ function refreshBackToTopState(): void {
     '.data-table .n-scrollbar-container, .data-table .mobile-table-cards',
   )
   showBackToTop.value =
+    (outerScrollEl?.scrollTop ?? 0) > BACK_TO_TOP_THRESHOLD ||
     (pageScroller?.scrollTop ?? 0) > BACK_TO_TOP_THRESHOLD ||
     Array.from(nestedScrollers).some((el) => el.scrollTop > BACK_TO_TOP_THRESHOLD)
 }
@@ -124,6 +129,7 @@ function scrollContentToTop(): void {
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
   const behavior: 'auto' | 'smooth' = reduced ? 'auto' : 'smooth'
+  outerScrollEl?.scrollTo({ top: 0, behavior })
   contentRef.value?.scrollTo({ top: 0, behavior })
   const nestedScrollers = contentScrollEl?.querySelectorAll<HTMLElement>(
     '.data-table .n-scrollbar-container, .data-table .mobile-table-cards',
@@ -138,14 +144,18 @@ onMounted(() => {
   const el = contentRef.value?.$el
   if (!(el instanceof HTMLElement)) return
   contentScrollEl = el
-  // 滚动事件不冒泡，捕获阶段才能统一接到页面滚动容器与表体内部滚动容器
-  el.addEventListener('scroll', onContentScroll, true)
+  outerScrollEl =
+    el.closest('.app-shell')?.querySelector<HTMLElement>(':scope > .n-layout-scroll-container') ??
+    null
+  // 滚动事件不冒泡，window 捕获阶段才能同时接到手机外层滚动容器、桌面内容区与表体滚动容器
+  window.addEventListener('scroll', onContentScroll, true)
   setScrollToTopHandler(scrollContentToTop)
 })
 
 onBeforeUnmount(() => {
-  contentScrollEl?.removeEventListener('scroll', onContentScroll, true)
+  window.removeEventListener('scroll', onContentScroll, true)
   contentScrollEl = null
+  outerScrollEl = null
   setScrollToTopHandler(null)
   showBackToTop.value = false
 })
@@ -407,6 +417,26 @@ watch(
 }
 /* 移动端（≤768px）内容区适配 */
 @media (max-width: 768px) {
+  /* 手机端不做固定顶部 / 固定高度：导航条与内容一起交给外层 .n-layout-scroll-container 自然滚动 */
+  .app-main {
+    height: auto;
+    min-height: 100%;
+    overflow: visible;
+  }
+  .app-main > .app-content {
+    flex: none;
+    min-height: auto;
+    height: auto;
+    overflow: visible;
+  }
+  .app-content > :deep(.n-scrollbar) {
+    height: auto;
+    overflow: visible;
+  }
+  .app-content :deep(.n-scrollbar-container) {
+    height: auto;
+    overflow: visible;
+  }
   /* 触摸目标留 40px，导航条只比桌面高 8px */
   .app-topbar.is-mobile {
     height: 48px;

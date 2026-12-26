@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onMounted, ref } from 'vue'
 import type { DataTableColumns } from 'naive-ui'
@@ -492,7 +493,7 @@ function onFileChange(event: Event) {
         :row-key="(row: HuaXingInventory) => row.id"
       />
       <div class="pagination-bar">
-        <n-pagination
+        <ResponsivePagination
           v-model:page="page"
           v-model:page-size="pageSize"
           :item-count="total"

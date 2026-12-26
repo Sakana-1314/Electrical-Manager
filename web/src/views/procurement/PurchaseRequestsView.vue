@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 import DataTable from '@/components/data/DataTable.vue'
 import { computed, h, onActivated, onDeactivated, onMounted, reactive, ref, watch } from 'vue'
 import { NTag, useMessage, type DataTableBaseColumn, type DataTableColumns } from 'naive-ui'
@@ -1169,7 +1170,7 @@ onMounted(() => {
           :row-key="(row: PurchaseRecord) => row.line_id"
         />
         <div class="pagination-bar">
-          <n-pagination
+          <ResponsivePagination
             v-model:page="page"
             v-model:page-size="pageSize"
             :item-count="total"

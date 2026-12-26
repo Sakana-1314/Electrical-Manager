@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ResponsivePagination from '@/components/ResponsivePagination.vue'
 /**
  * 检修作业 · 报修页（移动端）：问卷式报修表单 + 我的报修记录。
  *
@@ -7,7 +8,7 @@
  * - 本人待接单的记录可从卡片直接进入编辑（回填到上方问卷）。
  */
 import { computed, ref } from 'vue'
-import { NButton, NCard, NEmpty, NPagination, NSpin, NTag } from 'naive-ui'
+import { NButton, NCard, NEmpty, NSpin, NTag } from 'naive-ui'
 import RepairQuestionnaire from '@/components/RepairQuestionnaire.vue'
 import RepairHandleModal from '@/components/RepairHandleModal.vue'
 import { repairApi } from '@/api/repairs'
@@ -129,7 +130,7 @@ function onHandleEdit(row: Repair): void {
         </div>
       </n-spin>
       <div v-if="total > pageSize" class="repair-records-pager">
-        <n-pagination
+        <ResponsivePagination
           simple
           :page="page"
           :page-size="pageSize"
