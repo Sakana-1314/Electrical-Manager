@@ -46,13 +46,15 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
     )
-    // 悬浮分页器为克制圆角的磨砂玻璃圆角矩形，与回顶圆钮 / 批量条等高，内部页码与每页条数选择器同高
+    // 悬浮分页器为克制圆角的磨砂玻璃圆角矩形，与回顶圆钮 / 批量条等高；按钮 28px、四周内边距统一 6px
     const floatingPaginationRule =
       styles.match(/\.page:has\(\.data-table\) \.pagination-bar \{[^}]*\}/)?.[0] ?? ''
     expect(floatingPaginationRule).toContain('height: var(--floating-dock-height, 42px);')
+    expect(floatingPaginationRule).toContain('padding: 6px;')
     expect(floatingPaginationRule).toContain('border-radius: var(--radius-floating, 8px);')
     expect(floatingPaginationRule).toContain('background: var(--color-glass-surface);')
     expect(floatingPaginationRule).toContain('border: 1px solid var(--color-glass-border);')
+    expect(floatingPaginationRule).toContain('box-shadow: var(--shadow-floating);')
     expect(floatingPaginationRule).toContain(
       'backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);',
     )
@@ -60,13 +62,17 @@ describe('列表页固定表格区', () => {
       '-webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);',
     )
     expect(floatingPaginationRule).not.toContain('border-radius: 999px;')
-    expect(styles).toMatch(/\.n-pagination \{\s*--n-item-size: var\(--control-height\) !important;/)
-    // 浅色 / 深色两套磨砂玻璃令牌与克制的悬浮圆角
+    // 分页按钮缩至 28px 并与每页条数选择器同高（28 + 6×2 + 边框 2 = 42px）
+    expect(styles).toMatch(/\.n-pagination \{\s*--n-item-size: 28px !important;/)
+    expect(styles).toMatch(/\.n-pagination \.n-base-selection \{\s*--n-height: 28px !important;/)
+    // 浅色 / 深色两套磨砂玻璃令牌、克制的悬浮圆角与区分边界的悬浮阴影
     expect(styles).toMatch(/--color-glass-surface: rgb\(255 255 255 \/ 78%\);/)
     expect(styles).toMatch(
       /\[data-theme='dark'\][\s\S]*--color-glass-surface: rgb\(25 30 38 \/ 76%\);/,
     )
     expect(styles).toMatch(/--radius-floating: 8px;/)
+    expect(styles).toMatch(/--shadow-floating:[\s\S]*?0 6px 18px rgb\(15 23 42 \/ 18%\)/)
+    expect(styles).toMatch(/\[data-theme='dark'\][\s\S]*--shadow-floating:[\s\S]*?0 8px 22px/)
   })
 
   it('悬浮控件不压表格高度：底部留白加在表体滚动内容里，滚到底最后一行可完整露出', () => {
