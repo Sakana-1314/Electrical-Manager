@@ -11,5 +11,4 @@
   border: 2rpx solid var(--app-card-border);
   border-radius: 28rpx;
   background: var(--app-surface);
-  box-shadow: 0 16rpx 48rpx var(--app-shadow-color);
 }

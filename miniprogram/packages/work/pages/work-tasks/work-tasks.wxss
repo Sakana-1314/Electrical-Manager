@@ -47,6 +47,6 @@
 .progress-value {
   flex: none;
   color: var(--app-text-subtle);
-  font-size: 22rpx;
+  font-size: 24rpx;
   font-variant-numeric: tabular-nums;
 }

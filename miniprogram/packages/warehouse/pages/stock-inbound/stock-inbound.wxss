@@ -26,7 +26,7 @@
 
 .material-spec {
   color: var(--app-text-muted);
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .material-divider {
@@ -49,7 +49,7 @@
 
 .meta-label {
   color: var(--app-text-muted);
-  font-size: 22rpx;
+  font-size: 24rpx;
 }
 
 .quantity-value {
@@ -82,14 +82,14 @@
 .result-label {
   flex: none;
   color: var(--app-text-muted);
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .result-value {
   min-width: 0;
   overflow: hidden;
   color: var(--app-text);
-  font-size: 25rpx;
+  font-size: 26rpx;
   text-align: right;
   text-overflow: ellipsis;
   white-space: nowrap;

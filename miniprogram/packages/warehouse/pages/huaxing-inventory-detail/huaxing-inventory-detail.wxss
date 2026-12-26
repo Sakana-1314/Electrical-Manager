@@ -22,7 +22,6 @@
   border: 2rpx solid var(--app-card-border);
   border-radius: 28rpx;
   background: var(--app-surface);
-  box-shadow: 0 12rpx 32rpx var(--app-shadow-color);
 }
 
 .section-heading {
@@ -61,7 +60,7 @@
   flex: none;
   width: 180rpx;
   color: var(--app-text-subtle);
-  font-size: 23rpx;
+  font-size: 26rpx;
   line-height: 1.5;
 }
 
@@ -69,7 +68,7 @@
   flex: 1;
   min-width: 0;
   color: var(--app-text-value);
-  font-size: 24rpx;
+  font-size: 28rpx;
   line-height: 1.5;
   text-align: right;
   word-break: break-all;

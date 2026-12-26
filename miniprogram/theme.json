@@ -1,18 +1,18 @@
 {
   "light": {
-    "bgColor": "#f3f3f3",
-    "bgColorTop": "#f3f3f3",
-    "bgColorBottom": "#f3f3f3",
+    "bgColor": "#f2f2f7",
+    "bgColorTop": "#f2f2f7",
+    "bgColorBottom": "#f2f2f7",
     "bgTxtStyle": "dark",
-    "navBgColor": "#f3f3f3",
+    "navBgColor": "#f2f2f7",
     "navTxtStyle": "black"
   },
   "dark": {
-    "bgColor": "#181818",
-    "bgColorTop": "#181818",
-    "bgColorBottom": "#181818",
+    "bgColor": "#000000",
+    "bgColorTop": "#000000",
+    "bgColorBottom": "#000000",
     "bgTxtStyle": "light",
-    "navBgColor": "#181818",
+    "navBgColor": "#000000",
     "navTxtStyle": "white"
   }
 }

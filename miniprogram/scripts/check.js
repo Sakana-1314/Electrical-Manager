@@ -161,8 +161,8 @@ const themeKeys = Object.keys(themeConfig.light).sort();
 if (JSON.stringify(themeKeys) !== JSON.stringify(Object.keys(themeConfig.dark).sort())) {
   throw new Error('theme.json light and dark palettes must define the same variables.');
 }
-if (themeConfig.light.bgColor !== '#f3f3f3' || themeConfig.dark.bgColor !== '#181818') {
-  throw new Error('Mini Program native background must match the official TDesign page tokens.');
+if (themeConfig.light.bgColor !== '#f2f2f7' || themeConfig.dark.bgColor !== '#000000') {
+  throw new Error('Mini Program native background must match the semantic page tokens.');
 }
 for (const [key, name] of themeVariables) {
   if (!(name in themeConfig.light) || !(name in themeConfig.dark)) {
@@ -238,7 +238,7 @@ for (const token of [
   '--app-brand: var(--td-brand-color)',
   '--app-text-strong: var(--td-text-color-primary)',
   '--td-picker-transparent-color: var(--app-transparent)',
-  '--td-radius-default: 18rpx',
+  '--td-radius-default: 20rpx',
 ]) {
   if (!appStyles.includes(token)) {
     throw new Error(`app.wxss is missing the theme alias: ${token}`);

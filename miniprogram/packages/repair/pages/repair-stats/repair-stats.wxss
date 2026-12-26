@@ -32,7 +32,7 @@
 
 .stat-label {
   color: var(--app-text-subtle);
-  font-size: 22rpx;
+  font-size: 24rpx;
 }
 
 .stat-card-warning .stat-value {

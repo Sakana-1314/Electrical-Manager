@@ -21,13 +21,13 @@
   justify-content: center;
   border-radius: 50%;
   background: var(--app-brand-soft);
-  color: var(--app-brand);
+  color: var(--app-brand-text);
 }
 
 .web-login-title {
   color: var(--app-text-strong);
   font-size: 36rpx;
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.35;
 }
 

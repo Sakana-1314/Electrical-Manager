@@ -97,14 +97,15 @@
 
 .tag-chip {
   display: flex;
+  min-height: 72rpx;
   align-items: center;
   gap: 6rpx;
-  padding: 8rpx 18rpx;
-  border: 2rpx solid var(--app-brand-border);
+  padding: 8rpx 20rpx;
+  border: 2rpx solid var(--app-card-border);
   border-radius: 999rpx;
-  background: var(--app-brand-soft);
-  color: var(--app-brand-text);
-  font-size: 23rpx;
+  background: var(--app-surface-soft);
+  color: var(--app-text-strong);
+  font-size: 26rpx;
 }
 
 .tag-chip-option {
@@ -190,7 +191,7 @@
 }
 
 .add-image-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
 }
 
 .submit-action {

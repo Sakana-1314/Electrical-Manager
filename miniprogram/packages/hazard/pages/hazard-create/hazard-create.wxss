@@ -111,7 +111,7 @@
 }
 
 .add-image-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
 }
 
 .submit-action {

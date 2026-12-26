@@ -12,7 +12,7 @@
 
 .section-extra {
   color: var(--app-text-muted);
-  font-size: 23rpx;
+  font-size: 24rpx;
 }
 
 /* 图片九宫格：三列等宽，缩略图裁成正方形，角上挂删除按钮。 */

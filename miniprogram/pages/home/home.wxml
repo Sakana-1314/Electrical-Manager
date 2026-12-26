@@ -1,10 +1,8 @@
 <app-navbar title="{{i18n.homeTitle}}" back="{{false}}" title-align="center" />
 <view class="page-shell home-page">
-  <!-- 品牌头图：复用详情页摘要卡的统一品牌蓝底座，只承载品牌与身份入口。
-       与绑定页的品牌面板同一套语言，首屏先立住品牌，再往下铺操作。 -->
+  <!-- 品牌头卡：中性表面承载品牌与身份入口，主操作色留给下方「扫一扫」。
+       与绑定页的品牌面板同一套语言。 -->
   <view class="detail-hero brand-panel">
-    <view class="brand-orbit brand-orbit-large"></view>
-    <view class="brand-orbit brand-orbit-small"></view>
     <view class="brand-top">
       <view class="brand-eyebrow">ELECTRICAL WORKSHOP</view>
       <view wx:if="{{user}}" class="operator-badge" hover-class="operator-badge-active" bind:tap="openProfile">
@@ -20,7 +18,6 @@
   <!-- 功能入口：登录态与权限位返回后一次性渲染。扫一扫排在第一位、一行占满。 -->
   <block wx:if="{{featureReady}}">
     <view class="section-label">
-      <view class="section-label-bar"></view>
       <view class="section-label-text">{{i18n.featureEntries}}</view>
     </view>
 

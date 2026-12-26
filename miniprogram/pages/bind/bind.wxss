@@ -3,7 +3,6 @@
   padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
 }
 
-/* 品牌面板：底座复用 app.wxss 的 .detail-hero，与首页头图、详情页摘要卡同一套。 */
 .detail-hero.brand-panel {
   min-height: 236rpx;
   margin-bottom: 0;
@@ -16,46 +15,23 @@
 }
 
 .brand-eyebrow {
-  opacity: 0.72;
-  font-size: 20rpx;
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
   font-weight: 600;
-  letter-spacing: 4rpx;
+  letter-spacing: 2rpx;
 }
 
 .brand-title {
-  margin-top: 18rpx;
-  font-size: 42rpx;
-  font-weight: 650;
-  letter-spacing: 1rpx;
-  line-height: 1.3;
-}
-
-.brand-orbit {
-  position: absolute;
-  border: 2rpx solid var(--app-on-brand-line);
-  border-radius: 50%;
-}
-
-.brand-orbit-large {
-  opacity: 0.18;
-  right: -112rpx;
-  bottom: -184rpx;
-  width: 380rpx;
-  height: 380rpx;
-  box-shadow:
-    0 0 0 56rpx var(--app-on-brand-ring),
-    0 0 0 112rpx var(--app-on-brand-ring-soft);
-}
-
-.brand-orbit-small {
-  top: -48rpx;
-  right: 82rpx;
-  width: 112rpx;
-  height: 112rpx;
+  margin-top: 16rpx;
+  color: var(--app-text-strong);
+  font-size: 48rpx;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.25;
 }
 
 .profile-header {
-  margin-top: 46rpx;
+  margin-top: 36rpx;
 }
 
 .profile-card {
@@ -63,9 +39,9 @@
 }
 
 .binding-warning {
-  margin: 22rpx 28rpx 0;
+  margin: 20rpx 28rpx 0;
   color: var(--app-status-danger);
-  font-size: 22rpx;
+  font-size: 24rpx;
   line-height: 1.5;
   text-align: center;
 }

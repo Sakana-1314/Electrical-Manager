@@ -10,8 +10,8 @@
 .detail-list { padding: 4rpx 22rpx 10rpx; }
 .detail-row { display: flex; align-items: flex-start; gap: 20rpx; padding: 17rpx 0; border-bottom: 2rpx solid var(--app-divider); }
 .detail-row:last-child { border-bottom: 0; }
-.detail-label { flex: none; width: 160rpx; color: var(--app-text-subtle); font-size: 23rpx; line-height: 1.5; }
-.detail-value { flex: 1; min-width: 0; color: var(--app-text-value); font-size: 24rpx; line-height: 1.5; text-align: right; word-break: break-all; }
+.detail-label { flex: none; width: 160rpx; color: var(--app-text-subtle); font-size: 26rpx; line-height: 1.5; }
+.detail-value { flex: 1; min-width: 0; color: var(--app-text-value); font-size: 28rpx; line-height: 1.5; text-align: right; word-break: break-all; }
 .tag-count, .image-count { color: var(--app-text-secondary); font-size: 24rpx; }
 .tag-list { display: flex; flex-wrap: wrap; gap: 12rpx; padding: 20rpx 22rpx; }
 .ledger-tag { max-width: 100%; }
