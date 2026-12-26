@@ -63,24 +63,6 @@ Page({
   retry() {
     void this.loadDetail(this.detailId);
   },
-
-  copyMaterialCode() {
-    const detail = this.data.detail;
-    if (!detail) return;
-    wx.setClipboardData({
-      data: detail.material_code || '',
-      success: () => {
-        Toast({
-          context: this,
-          selector: '#material-code-detail-toast',
-          message: t('copied'),
-          theme: 'success',
-          direction: 'column',
-        });
-      },
-    });
-  },
-
   onShareAppMessage() {
     const detail = this.data.detail;
     return {

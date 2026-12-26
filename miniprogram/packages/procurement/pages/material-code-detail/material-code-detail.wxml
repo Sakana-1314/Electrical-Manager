@@ -46,10 +46,6 @@
         </view>
       </view>
     </view>
-
-    <view class="detail-actions">
-      <t-button class="detail-action" theme="primary" size="small" block bind:tap="copyMaterialCode">{{i18n.copyMaterialCode}}</t-button>
-    </view>
   </block>
 
   <t-toast id="material-code-detail-toast" />
