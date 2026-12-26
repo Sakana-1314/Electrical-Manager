@@ -1,0 +1,240 @@
+.operation-detail-page {
+  padding: 24rpx;
+  padding-bottom: calc(48rpx + env(safe-area-inset-bottom));
+}
+
+.detail-state {
+  display: flex;
+  min-height: 72vh;
+  align-items: center;
+  justify-content: center;
+}
+
+.failed-state {
+  flex-direction: column;
+  gap: 24rpx;
+}
+
+.detail-list {
+  padding: 4rpx 32rpx 12rpx;
+}
+
+.detail-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 20rpx;
+  padding: 18rpx 0;
+  border-bottom: 2rpx solid var(--app-divider);
+}
+
+.detail-row:last-child {
+  border-bottom: 0;
+}
+
+.detail-label {
+  flex: none;
+  width: 160rpx;
+  color: var(--app-text-secondary);
+  font-size: 26rpx;
+  line-height: 1.5;
+}
+
+.detail-value {
+  flex: 1;
+  min-width: 0;
+  color: var(--app-text-strong);
+  font-size: 28rpx;
+  line-height: 1.5;
+  text-align: right;
+  word-break: break-all;
+}
+
+.operation-lines {
+  display: flex;
+  flex-direction: column;
+}
+
+.operation-line {
+  padding: 24rpx 32rpx;
+  border-bottom: 2rpx solid var(--app-divider);
+}
+
+.operation-line:last-child {
+  border-bottom: 0;
+}
+
+.line-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.line-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--app-text-strong);
+  font-size: 30rpx;
+  font-weight: 600;
+  line-height: 1.35;
+  word-break: break-all;
+}
+
+.line-qty {
+  flex: none;
+  color: var(--app-text-strong);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.line-spec {
+  margin-top: 6rpx;
+  color: var(--app-text-secondary);
+  font-size: 26rpx;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.line-meta {
+  display: flex;
+  gap: 24rpx;
+  margin-top: 16rpx;
+}
+
+.line-meta-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.line-meta-label {
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+}
+
+.line-meta-value {
+  margin-top: 4rpx;
+  color: var(--app-text-strong);
+  font-size: 26rpx;
+  line-height: 1.45;
+  word-break: break-all;
+}
+
+.line-meta-reversed {
+  color: var(--app-text-secondary);
+}
+
+.reverse-sheet {
+  display: flex;
+  box-sizing: border-box;
+  max-height: 76vh;
+  flex-direction: column;
+  padding: 12rpx 32rpx calc(32rpx + env(safe-area-inset-bottom));
+  border-top-left-radius: 32rpx;
+  border-top-right-radius: 32rpx;
+  background: var(--app-surface);
+}
+
+.reverse-sheet-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12rpx 0 16rpx;
+}
+
+.reverse-sheet-title {
+  color: var(--app-text-strong);
+  font-size: 34rpx;
+  font-weight: 600;
+}
+
+.reverse-sheet-close {
+  display: flex;
+  width: 80rpx;
+  height: 80rpx;
+  align-items: center;
+  justify-content: center;
+  color: var(--app-text-secondary);
+}
+
+.reverse-close-hover {
+  opacity: 0.7;
+}
+
+.reverse-sheet-body {
+  max-height: 52vh;
+}
+
+.reverse-line {
+  padding: 20rpx 0;
+  border-bottom: 2rpx solid var(--app-divider);
+}
+
+.reverse-line:last-child {
+  border-bottom: 0;
+}
+
+.reverse-line-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.reverse-line-name {
+  flex: 1;
+  min-width: 0;
+  color: var(--app-text-strong);
+  font-size: 28rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.reverse-line-max {
+  flex: none;
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+}
+
+.reverse-line-spec {
+  margin-top: 4rpx;
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.reverse-qty-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+  margin-top: 14rpx;
+}
+
+.reverse-qty-input {
+  box-sizing: border-box;
+  flex: 1;
+  min-width: 0;
+  height: 88rpx;
+  padding: 0 20rpx;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 20rpx;
+  background: var(--app-form-surface);
+  color: var(--app-text-strong);
+  font-size: 28rpx;
+}
+
+.reverse-qty-unit {
+  flex: none;
+  color: var(--app-text-secondary);
+  font-size: 26rpx;
+}
+
+.reverse-actions {
+  display: flex;
+  gap: 20rpx;
+  padding-top: 40rpx;
+}
+
+.reverse-action {
+  flex: 1;
+}

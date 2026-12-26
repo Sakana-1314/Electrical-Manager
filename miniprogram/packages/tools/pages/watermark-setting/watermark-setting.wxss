@@ -31,7 +31,7 @@
 .word-count {
   margin: 18rpx 32rpx 8rpx;
   color: var(--app-text-muted);
-  font-size: 23rpx;
+  font-size: 24rpx;
 }
 
 .word-row {
@@ -64,7 +64,7 @@
   border-radius: 999rpx;
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
-  font-size: 20rpx;
+  font-size: 24rpx;
   font-weight: 600;
 }
 

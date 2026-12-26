@@ -31,7 +31,7 @@
       data-index="{{index}}"
     >
       <view class="card-topline">
-        <view class="card-date">{{item.plan_date_label}}</view>
+        <view class="card-date">{{item.plan_date_label}}<text wx:if="{{item.project_label}}"> · {{item.project_label}}</text></view>
         <view class="topline-right">
           <t-tag theme="{{item.status_theme}}" variant="light" size="small">{{item.status}}</t-tag>
         </view>

@@ -26,7 +26,7 @@
   flex: none;
   width: 160rpx;
   color: var(--app-text-subtle);
-  font-size: 24rpx;
+  font-size: 26rpx;
 }
 
 .detail-value {
@@ -82,7 +82,7 @@
 }
 
 .add-image-text {
-  font-size: 22rpx;
+  font-size: 24rpx;
 }
 
 .no-image {
@@ -97,7 +97,7 @@
 .field-label {
   margin-bottom: 12rpx;
   color: var(--app-text-secondary);
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .follow-up-action {

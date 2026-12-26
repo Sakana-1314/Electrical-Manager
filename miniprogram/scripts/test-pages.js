@@ -768,6 +768,10 @@ async function run() {
     planDetailPage.onShareAppMessage().path.includes('?id=11&project_id=2'),
     'plan detail share path must keep project_id',
   );
+  assert(
+    planDetailPage.data.plan.project_label === '二期项目',
+    'plan detail must resolve the project name from project_id',
+  );
 
   // ===== 申购记录页 =====
   global.__cachedResponse = {
@@ -836,6 +840,10 @@ async function run() {
   assert(
     recordDetailPage.onShareAppMessage().path.includes('?line_id=21&project_id=2'),
     'record detail share path must keep project_id',
+  );
+  assert(
+    recordDetailPage.data.record.project_label === '二期项目',
+    'record detail must resolve the project name from project_id',
   );
 
   // ===== 隐患页：固定枚举 + 仅逾期 =====
@@ -1270,6 +1278,7 @@ async function run() {
       name: '-',
       model_spec: '\\',
       unit_name: '个',
+      unit_price: '46.55',
     },
   };
   const codeDetailPage = await mountPage('packages/procurement/pages/material-code-detail/material-code-detail.js', { id: '7' });
@@ -1277,6 +1286,142 @@ async function run() {
   assert(codeDetailPage.data.detail.name === '', 'hyphen placeholder must be cleaned');
   assert(codeDetailPage.data.detail.model_spec === '', 'backslash placeholder must be cleaned');
   assert(codeDetailPage.data.detail.unit_name === '个', 'normal detail values must be kept');
+  assert(
+    codeDetailPage.data.detail.unit_price_label === '46.55 元',
+    'material code detail must format the full-cost unit price',
+  );
+
+  // ===== 出入库记录筛选 + 流水详情 / 反向冲销 =====
+  {
+    const operationFixture = {
+      id: 31,
+      operation_no: 'OUT20260618000001',
+      operation_type: 'OUTBOUND',
+      occurred_at: '2026-06-18T01:15:00Z',
+      business_reason: '1#回转窑控制柜检修',
+      receiver_unit: '电气检修一班',
+      receiver_name: '李建军',
+      subitem_no: '201',
+      source_type: 'MANUAL',
+      reversal_of_id: null,
+      is_reversed: false,
+      mini_program_user_name: null,
+      lines: [
+        {
+          id: 1,
+          stock_material_id: 101,
+          material_name: '交流接触器',
+          model_spec: 'CJX2-2510',
+          unit_name: '个',
+          quantity: '5',
+          remaining_qty: '5',
+          before_qty: '10',
+          after_qty: '5',
+        },
+      ],
+    };
+    global.__responses = {
+      '/warehouse/inventory/operations': { items: [operationFixture], total: 1, page: 1, page_size: 15 },
+    };
+    requests.length = 0;
+    let recordsPage = await mountPage('packages/warehouse/pages/records/records.js');
+    assert(
+      recordsPage.data.filterSections.map((section) => section.key).join(',') ===
+        'operationType,mine,dateRange',
+      'records page must expose operation type / scope / date filters',
+    );
+    let operationsRequest = requests.filter((item) => item.url === '/warehouse/inventory/operations').pop();
+    assert(operationsRequest && operationsRequest.data.mine === undefined, 'records default to all operations');
+    requests.length = 0;
+    recordsPage.onFilterChange({
+      detail: {
+        values: {
+          operationType: 'OUTBOUND',
+          mine: 'mine',
+          dateRange: { from: '2026-06-01', to: '2026-06-30' },
+        },
+        fields: { materialName: '接触器', operationNo: 'OUT' },
+      },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    operationsRequest = requests.filter((item) => item.url === '/warehouse/inventory/operations').pop();
+    assert(operationsRequest.data.operation_type === 'OUTBOUND', 'operation type filter must be sent');
+    assert(operationsRequest.data.mine === true, 'scope filter must send mine=true');
+    assert(operationsRequest.data.material_name === '接触器', 'material name field must be sent');
+    assert(operationsRequest.data.operation_no === 'OUT', 'operation no field must be sent');
+    assert(
+      operationsRequest.data.start_at === '2026-06-01T00:00:00+08:00' &&
+        operationsRequest.data.end_at === '2026-06-30T23:59:59+08:00',
+      'date range must be converted to Shanghai-time ISO bounds',
+    );
+    let operationDetailUrl = '';
+    const originalRecordDetailNav = global.wx.navigateTo;
+    global.wx.navigateTo = (options) => {
+      operationDetailUrl = options.url;
+    };
+    recordsPage.openDetail({ currentTarget: { dataset: { id: 31 } } });
+    global.wx.navigateTo = originalRecordDetailNav;
+    assert(
+      operationDetailUrl === '/packages/warehouse/pages/operation-detail/operation-detail?id=31',
+      'records row must open operation detail',
+    );
+
+    global.__responses = { '/warehouse/inventory/operations/31': operationFixture };
+    const operationPage = await mountPage(
+      'packages/warehouse/pages/operation-detail/operation-detail.js',
+      { id: '31' },
+    );
+    assert(operationPage.data.operation.can_reverse === true, 'warehouse writers can reverse remaining operations');
+    assert(
+      operationPage.data.operation.lines[0].remaining_label === '5 个',
+      'operation line must show remaining reversible quantity',
+    );
+    operationPage.openReverse();
+    assert(
+      operationPage.data.reverseVisible === true &&
+        operationPage.data.reverseLines.length === 1 &&
+        operationPage.data.reverseLines[0].quantity === '5',
+      'reverse sheet must default to the remaining quantity',
+    );
+    operationPage.onReverseInput({ currentTarget: { dataset: { index: 0 } }, detail: { value: '9' } });
+    toasts.length = 0;
+    await operationPage.submitReverse();
+    assert(
+      toasts.some((item) => item.message === i18n.t('reverseQtyInvalid')),
+      'reverse quantity above remaining must be rejected',
+    );
+    operationPage.onReverseInput({ currentTarget: { dataset: { index: 0 } }, detail: { value: '2' } });
+    global.__responses['/warehouse/inventory/operations/31/reverse'] = {
+      ...operationFixture,
+      id: 32,
+      operation_type: 'INBOUND',
+      reversal_of_id: 31,
+    };
+    requests.length = 0;
+    const originalRedirect = global.wx.redirectTo;
+    let redirectedUrl = '';
+    global.wx.redirectTo = (options) => {
+      redirectedUrl = options.url;
+    };
+    await operationPage.submitReverse();
+    global.wx.redirectTo = originalRedirect;
+    const reverseRequest = requests.find(
+      (item) => item.url === '/warehouse/inventory/operations/31/reverse',
+    );
+    assert(reverseRequest && reverseRequest.method === 'POST', 'reverse must POST to the operation reverse endpoint');
+    assert(
+      reverseRequest.data.reason.includes('OUT20260618000001') &&
+        reverseRequest.data.lines[0].stock_material_id === 101 &&
+        reverseRequest.data.lines[0].quantity === '2' &&
+        typeof reverseRequest.data.client_request_id === 'string' &&
+        reverseRequest.data.client_request_id.length > 0,
+      'reverse payload must include reason, lines and client request id',
+    );
+    assert(
+      redirectedUrl === '/packages/warehouse/pages/operation-detail/operation-detail?id=32',
+      'successful reverse must redirect to the generated reverse operation',
+    );
+  }
   global.__responses = {};
 
   // ===== 重置后角标归零并重查（页面侧） =====

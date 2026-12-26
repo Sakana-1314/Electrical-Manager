@@ -1,0 +1,14 @@
+{
+  "navigationBarTitleText": "流水详情",
+  "usingComponents": {
+    "app-navbar": "/components/app-navbar/app-navbar",
+    "copy-text": "/components/copy-text/copy-text",
+    "t-button": "tdesign-miniprogram/button/button",
+    "t-empty": "tdesign-miniprogram/empty/empty",
+    "t-icon": "tdesign-miniprogram/icon/icon",
+    "t-loading": "tdesign-miniprogram/loading/loading",
+    "t-popup": "tdesign-miniprogram/popup/popup",
+    "t-tag": "tdesign-miniprogram/tag/tag",
+    "t-toast": "tdesign-miniprogram/toast/toast"
+  }
+}

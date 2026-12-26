@@ -18,7 +18,7 @@
   border-radius: 999rpx;
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
-  font-size: 23rpx;
+  font-size: 24rpx;
 }
 /* 故障描述最多两行，避免长文本把列表卡撑高。 */
 .fault-line {

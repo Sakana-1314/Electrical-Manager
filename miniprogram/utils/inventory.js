@@ -77,11 +77,15 @@ function flattenOperation(op) {
 function operationsToRows(page) {
   const items = [];
   for (const op of (page && page.items) || []) {
-    for (const line of op.lines || [{}]) {
+    (op.lines || [{}]).forEach((line, index) => {
       items.push({
         operation_id: op.id,
+        row_key: `${op.id}-${index}`,
         operation_no: op.operation_no,
         operation_type: op.operation_type,
+        source_type: op.source_type,
+        is_reversed: op.is_reversed === true,
+        reversal_of_id: op.reversal_of_id || null,
         material_name: line.material_name || '',
         model_spec: line.model_spec || '',
         unit_name: line.unit_name || '',
@@ -95,7 +99,7 @@ function operationsToRows(page) {
         subitem_no: op.subitem_no,
         executed_by: op.mini_program_user_name || op.receiver_name || '',
       });
-    }
+    });
   }
   return { ...(page || {}), items };
 }

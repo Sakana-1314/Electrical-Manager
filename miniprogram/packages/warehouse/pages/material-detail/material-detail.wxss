@@ -44,7 +44,7 @@
   width: 132rpx;
   color: var(--app-text-muted);
   font-size: 24rpx;
-  font-weight: 550;
+  font-weight: 500;
   line-height: 1.5;
 }
 

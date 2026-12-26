@@ -2,7 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
-const { cleanStringFields } = require('../../../../utils/display');
+const { cleanStringFields, present } = require('../../../../utils/display');
 const Toast = toastModule.default || toastModule;
 
 Page({
@@ -44,7 +44,13 @@ Page({
     this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/procurement/material-codes/${id}` });
-      this.setData({ detail: cleanStringFields(result) });
+      const price = present(result.unit_price);
+      this.setData({
+        detail: cleanStringFields({
+          ...result,
+          unit_price_label: price ? `${price} 元` : '',
+        }),
+      });
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {
       this.setData({ failed: true });

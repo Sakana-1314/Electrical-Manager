@@ -40,6 +40,10 @@
           <view class="detail-label">{{i18n.unitLabel}}</view>
           <view class="detail-value"><text user-select="{{true}}">{{detail.unit_name}}</text></view>
         </view>
+        <view wx:if="{{detail.unit_price_label}}" class="detail-row">
+          <view class="detail-label">{{i18n.fullCostUnitPriceLabel}}</view>
+          <view class="detail-value"><text user-select="{{true}}">{{detail.unit_price_label}}</text></view>
+        </view>
       </view>
     </view>
 

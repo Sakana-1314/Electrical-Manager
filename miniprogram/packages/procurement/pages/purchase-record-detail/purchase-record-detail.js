@@ -4,7 +4,8 @@ const { imageUrl } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
-const { purchaseStatusTheme } = require('../../../../utils/purchase');
+const { ensureProject } = require('../../../../utils/project');
+const { projectLabel, purchaseStatusTheme } = require('../../../../utils/purchase');
 const Toast = toastModule.default || toastModule;
 
 function parseProjectId(value) {
@@ -48,6 +49,8 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
+      // 项目列表用于把 project_id 显示成项目名称；失败不阻塞详情读取。
+      await ensureProject();
       await this.loadRecord(this.recordId);
     } catch (error) {
       this.setData({ loading: false, failed: true });
@@ -77,12 +80,16 @@ Page({
         plan_date_label: dateLabel(result.plan_date),
         purchase_date_label: dateLabel(result.purchase_date),
         quantity_label: `${result.purchase_qty} ${result.unit_name}`,
+        project_label: projectLabel(result.project_id),
         purchase_order_no_label: present(result.purchase_order_no),
         material_code_label: present(result.material_code),
+        category_label: present(result.category),
         demand_department_label: present(result.demand_department),
         actual_demand_person_label: present(result.actual_demand_person),
+        purchase_responsible_label: present(result.purchase_responsible),
         usage_label: present(result.usage),
         salesperson_label: present(result.salesperson),
+        plan_remark_label: present(result.plan_remark),
         remark_label: present(result.record_remark),
         trace_no_label: present(result.trace_no),
         subitem_no_label: present(result.subitem_no),

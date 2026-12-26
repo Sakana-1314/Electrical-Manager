@@ -32,7 +32,7 @@
   flex: none;
   width: 170rpx;
   color: var(--app-text-subtle);
-  font-size: 24rpx;
+  font-size: 26rpx;
 }
 
 .detail-value {
@@ -113,7 +113,7 @@
 .sheet-label {
   margin-bottom: 12rpx;
   color: var(--app-text-secondary);
-  font-size: 25rpx;
+  font-size: 26rpx;
 }
 
 .sheet-time-row {

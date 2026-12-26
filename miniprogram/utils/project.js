@@ -26,6 +26,8 @@ const PROJECT_SWITCH_NOTICE_KEY = 'projectSwitchedNotice';
 
 /** 最近一次成功拉取的可选项目（仅启用项，后端按「默认项目在前、其余按 id」返回）。 */
 let projectList = [];
+/** 全部项目名称（含停用项目）：详情 / 列表展示所属项目名用，不参与筛选。 */
+let projectNames = new Map();
 /** 项目列表请求（并发只发一次）；失败后置空，下次再试。 */
 let projectsPromise = null;
 
@@ -109,10 +111,16 @@ function loadProjects(force) {
   if (!force && projectsPromise) return projectsPromise;
   projectsPromise = getProjects()
     .then((projects) => {
+      const rows = Array.isArray(projects) ? projects : [];
+      projectNames = new Map();
+      for (const project of rows) {
+        const id = Number(project && project.id);
+        if (Number.isInteger(id) && id > 0) {
+          projectNames.set(id, String((project && project.name) || '').trim());
+        }
+      }
       // 过滤掉停用项并裁剪成展示用的 summary，页面直接取 label 显示（只显示名称）
-      projectList = Array.isArray(projects)
-        ? projects.filter(isEnabledProject).map(projectSummary)
-        : [];
+      projectList = rows.filter(isEnabledProject).map(projectSummary);
       return projectList;
     })
     .catch((error) => {
@@ -126,6 +134,13 @@ function loadProjects(force) {
 /** 可选项目（仅启用项）；尚未成功拉取过时为空数组。 */
 function getEnabledProjects() {
   return projectList;
+}
+
+/** 按 id 取项目名称（含停用项目）；未加载或不存在时返回空串。 */
+function getProjectName(id) {
+  const value = Number(id);
+  if (!Number.isInteger(value) || value <= 0) return '';
+  return projectNames.get(value) || '';
 }
 
 /** 当前项目对象（弹窗展示用）：优先取已加载的列表，其次取本机缓存；都没有时返回 null。 */
@@ -210,6 +225,7 @@ module.exports = {
   getCurrentProject,
   getCurrentProjectId,
   getEnabledProjects,
+  getProjectName,
   getProjects,
   setCurrentProjectId,
   switchProject,

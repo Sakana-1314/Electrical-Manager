@@ -1,5 +1,17 @@
 <app-navbar title="{{i18n.recordsTitle}}" />
 <view class="page-shell list-page">
+  <view class="list-tools">
+    <filter-panel
+      keyword="{{keyword}}"
+      placeholder="{{i18n.searchPlaceholder}}"
+      sections="{{filterSections}}"
+      active="{{filters}}"
+      field-defs="{{fieldDefs}}"
+      field-values="{{fieldValues}}"
+      bind:search="onSearchChange"
+      bind:change="onFilterChange"
+    />
+  </view>
 
   <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
 
@@ -8,14 +20,22 @@
   </view>
 
   <view wx:elif="{{!items.length}}" class="state-panel empty-panel">
-    <t-empty icon="time" description="{{i18n.recordsEmpty}}" />
+    <t-empty icon="time" description="{{keyword || filtered ? i18n.recordsEmptyFiltered : i18n.recordsEmpty}}" />
   </view>
 
   <view wx:else class="records-list">
-    <view wx:for="{{items}}" wx:key="operation_id" class="list-card">
+    <view
+      wx:for="{{items}}"
+      wx:key="row_key"
+      class="list-card"
+      hover-class="list-card-active"
+      data-id="{{item.operation_id}}"
+      bind:tap="openDetail"
+    >
       <view class="card-topline">
         <view class="card-date">{{item.occurred_at_label}}</view>
         <view class="topline-right">
+          <t-tag wx:if="{{item.is_reversed}}" theme="default" variant="light" size="small">{{i18n.operationReversed}}</t-tag>
           <t-tag theme="{{item.operation_type_theme}}" variant="light" size="small">
             {{item.operation_type_label}}
           </t-tag>
@@ -35,6 +55,7 @@
           <view class="meta-label">{{i18n.stockChange}}</view>
           <view class="meta-value">{{item.stock_change_label}}</view>
         </view>
+        <t-icon class="card-arrow" name="chevron-right" size="36rpx" />
       </view>
       <view class="detail-list">
         <view class="detail-row">
