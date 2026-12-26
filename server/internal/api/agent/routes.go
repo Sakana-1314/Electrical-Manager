@@ -190,8 +190,8 @@ func agentRead(row model.AgentProfile, caller agent.Caller) schema.AgentRead {
 	}
 	return schema.AgentRead{
 		ID: row.ID, Name: row.Name, Description: row.Description, SystemPrompt: systemPrompt,
-		Enabled: row.Enabled, Usable: agent.ProfileUsable(&row), Version: row.Version,
-		UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
+		ToolsEnabled: row.ToolsEnabled, Enabled: row.Enabled, Usable: agent.ProfileUsable(&row),
+		Version: row.Version, UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
 	}
 }
 
@@ -225,8 +225,13 @@ func createAgent(c *web.Ctx) error {
 	if data.Enabled != nil {
 		enabled = *data.Enabled
 	}
+	toolsEnabled := true
+	if data.ToolsEnabled != nil {
+		toolsEnabled = *data.ToolsEnabled
+	}
 	row, err := agent.CreateProfile(c.DB, agent.ProfileInput{
-		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt, Enabled: enabled,
+		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt,
+		ToolsEnabled: toolsEnabled, Enabled: enabled,
 	})
 	if err != nil {
 		return err
@@ -244,7 +249,7 @@ func updateAgent(c *web.Ctx) error {
 	}
 	row, err := agent.UpdateProfile(c.DB, id, agent.ProfilePatch{
 		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt,
-		Enabled: data.Enabled, Version: data.Version,
+		ToolsEnabled: data.ToolsEnabled, Enabled: data.Enabled, Version: data.Version,
 	})
 	if err != nil {
 		return err
@@ -293,6 +298,10 @@ func getAgentProfile(c *web.Ctx) error {
 	llmConfigured := agent.LLMConfigured()
 	available := true
 	reason := ""
+	toolCount := len(visible)
+	if profile != nil && !profile.ToolsEnabled {
+		toolCount = 0
+	}
 	switch {
 	case !llmConfigured:
 		available = false
@@ -300,13 +309,13 @@ func getAgentProfile(c *web.Ctx) error {
 	case profile == nil:
 		available = false
 		reason = "暂无可用的智能体（已停用或未配置提示词）"
-	case len(visible) == 0:
+	case profile.ToolsEnabled && len(visible) == 0:
 		available = false
 		reason = "当前账号没有可用的工具（无权限或工具已停用）"
 	}
 	return c.OK(schema.AgentProfileRead{
 		Name: name, Description: description, Available: available,
-		UnavailableReason: reason, ToolCount: len(visible), LLMConfigured: llmConfigured,
+		UnavailableReason: reason, ToolCount: toolCount, LLMConfigured: llmConfigured,
 	})
 }
 

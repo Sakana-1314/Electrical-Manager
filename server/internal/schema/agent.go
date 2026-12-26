@@ -51,6 +51,7 @@ type AgentRead struct {
 	Name         string    `json:"name"`
 	Description  string    `json:"description"`
 	SystemPrompt string    `json:"system_prompt"`
+	ToolsEnabled bool      `json:"tools_enabled"`
 	Enabled      bool      `json:"enabled"`
 	Usable       bool      `json:"usable"`
 	Version      int64     `json:"version"`
@@ -67,6 +68,7 @@ type AgentCreate struct {
 	Name         string `json:"name" v:"required,min=1,max=120"`
 	Description  string `json:"description" v:"max=1000"`
 	SystemPrompt string `json:"system_prompt" v:"required"`
+	ToolsEnabled *bool  `json:"tools_enabled"`
 	Enabled      *bool  `json:"enabled"`
 }
 
@@ -74,6 +76,7 @@ type AgentUpdate struct {
 	Name         *string `json:"name"`
 	Description  *string `json:"description"`
 	SystemPrompt *string `json:"system_prompt"`
+	ToolsEnabled *bool   `json:"tools_enabled"`
 	Enabled      *bool   `json:"enabled"`
 	Version      int64   `json:"version" v:"ge=0"`
 }

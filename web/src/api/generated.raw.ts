@@ -256,13 +256,13 @@ export interface paths {
         };
         /**
          * 智能体列表
-         * @description 需要 `ai:use` 或 `system:admin` 权限位；按创建顺序返回全部智能体配置（包含是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
+         * @description 需要 `ai:use` 或 `system:admin` 权限位；按创建顺序返回全部智能体配置（包含 `tools_enabled`、是否启用与 `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
          */
         get: operations["list_agents_api_v1_agent_agents_get"];
         put?: never;
         /**
          * 新建智能体
-         * @description 系统管理员新建智能体配置；名称唯一且不能为空，提示词不能为空；`enabled` 缺省为 true。
+         * @description 系统管理员新建智能体配置；名称唯一且不能为空，提示词不能为空；`tools_enabled`（是否启用业务工具）与 `enabled` 缺省均为 true。
          */
         post: operations["create_agent_api_v1_agent_agents_post"];
         delete?: never;
@@ -290,7 +290,7 @@ export interface paths {
         head?: never;
         /**
          * 修改智能体
-         * @description 系统管理员修改智能体名称、说明、提示词与启用状态；`version` 为当前版本（乐观锁），名称与提示词不能为空。
+         * @description 系统管理员修改智能体名称、说明、提示词、业务工具开关与启用状态；`version` 为当前版本（乐观锁），名称与提示词不能为空。
          */
         patch: operations["update_agent_api_v1_agent_agents__agent_id__patch"];
         trace?: never;
@@ -3270,6 +3270,7 @@ export interface components {
          *       "name": "采购分析助手",
          *       "description": "协助梳理申购记录与采购进度",
          *       "system_prompt": "你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。",
+         *       "tools_enabled": true,
          *       "enabled": true
          *     }
          */
@@ -3290,6 +3291,11 @@ export interface components {
              */
             system_prompt: string;
             /**
+             * Tools Enabled
+             * @description 是否启用业务工具（false 时不向模型提供任何工具），缺省为 true
+             */
+            tools_enabled?: boolean | null;
+            /**
              * Enabled
              * @description 是否启用，缺省为 true
              */
@@ -3304,6 +3310,7 @@ export interface components {
          *           "name": "申购助手",
          *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
          *           "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+         *           "tools_enabled": true,
          *           "enabled": true,
          *           "usable": true,
          *           "version": 1,
@@ -3335,6 +3342,7 @@ export interface components {
          *       "name": "申购助手",
          *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
          *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+         *       "tools_enabled": true,
          *       "enabled": true,
          *       "usable": true,
          *       "version": 1,
@@ -3353,6 +3361,11 @@ export interface components {
              * @description 系统提示词（仅系统管理员返回内容，其他账号为空串）
              */
             system_prompt: string;
+            /**
+             * Tools Enabled
+             * @description 是否启用业务工具（false 时不向模型提供任何工具）
+             */
+            tools_enabled: boolean;
             /** Enabled */
             enabled: boolean;
             /**
@@ -3372,6 +3385,7 @@ export interface components {
          * AgentUpdate
          * @example {
          *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
+         *       "tools_enabled": true,
          *       "enabled": true,
          *       "version": 2
          *     }
@@ -3383,6 +3397,11 @@ export interface components {
             description?: string | null;
             /** System Prompt */
             system_prompt?: string | null;
+            /**
+             * Tools Enabled
+             * @description 是否启用业务工具（false 时不向模型提供任何工具）
+             */
+            tools_enabled?: boolean | null;
             /** Enabled */
             enabled?: boolean | null;
             /** Version */
@@ -14276,6 +14295,7 @@ export interface operations {
                      *           "name": "申购助手",
                      *           "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
                      *           "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *           "tools_enabled": true,
                      *           "enabled": true,
                      *           "usable": true,
                      *           "version": 1,
@@ -14353,6 +14373,7 @@ export interface operations {
                      *       "name": "申购助手",
                      *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
                      *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *       "tools_enabled": true,
                      *       "enabled": true,
                      *       "usable": true,
                      *       "version": 1,
@@ -14575,6 +14596,7 @@ export interface operations {
                      *       "name": "申购助手",
                      *       "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
                      *       "system_prompt": "你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。",
+                     *       "tools_enabled": true,
                      *       "enabled": true,
                      *       "usable": true,
                      *       "version": 1,

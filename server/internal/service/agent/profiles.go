@@ -22,6 +22,7 @@ type ProfileInput struct {
 	Name         string
 	Description  string
 	SystemPrompt string
+	ToolsEnabled bool
 	Enabled      bool
 }
 
@@ -30,6 +31,7 @@ type ProfilePatch struct {
 	Name         *string
 	Description  *string
 	SystemPrompt *string
+	ToolsEnabled *bool
 	Enabled      *bool
 	Version      int64
 }
@@ -119,10 +121,10 @@ func CreateProfile(s *db.Session, in ProfileInput) (*model.AgentProfile, error) 
 	now := common.UTCNow()
 	row := &model.AgentProfile{
 		Name: in.Name, Description: in.Description, SystemPrompt: in.SystemPrompt,
-		Enabled: in.Enabled, Version: 1, CreatedAt: now, UpdatedAt: now,
+		ToolsEnabled: in.ToolsEnabled, Enabled: in.Enabled, Version: 1, CreatedAt: now, UpdatedAt: now,
 	}
-	id, err := s.Insert("INSERT INTO agent_profile (name, description, system_prompt, enabled, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-		row.Name, row.Description, row.SystemPrompt, row.Enabled, row.Version, row.CreatedAt, row.UpdatedAt)
+	id, err := s.Insert("INSERT INTO agent_profile (name, description, system_prompt, tools_enabled, enabled, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+		row.Name, row.Description, row.SystemPrompt, row.ToolsEnabled, row.Enabled, row.Version, row.CreatedAt, row.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -152,6 +154,9 @@ func UpdateProfile(s *db.Session, id int64, patch ProfilePatch) (*model.AgentPro
 	if patch.SystemPrompt != nil {
 		row.SystemPrompt = *patch.SystemPrompt
 	}
+	if patch.ToolsEnabled != nil {
+		row.ToolsEnabled = *patch.ToolsEnabled
+	}
 	if patch.Enabled != nil {
 		row.Enabled = *patch.Enabled
 	}
@@ -167,8 +172,8 @@ func UpdateProfile(s *db.Session, id int64, patch ProfilePatch) (*model.AgentPro
 	}
 	row.Version++
 	row.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE agent_profile SET name = ?, description = ?, system_prompt = ?, enabled = ?, version = ?, updated_at = ? WHERE id = ?",
-		row.Name, row.Description, row.SystemPrompt, row.Enabled, row.Version, row.UpdatedAt, row.ID)
+	_, err = s.Exec("UPDATE agent_profile SET name = ?, description = ?, system_prompt = ?, tools_enabled = ?, enabled = ?, version = ?, updated_at = ? WHERE id = ?",
+		row.Name, row.Description, row.SystemPrompt, row.ToolsEnabled, row.Enabled, row.Version, row.UpdatedAt, row.ID)
 	if err != nil {
 		return nil, err
 	}

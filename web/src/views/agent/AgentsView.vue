@@ -87,11 +87,12 @@ const chatTitle = computed(() => {
   return '智能体'
 })
 const activeConversationArchived = computed(() => Boolean(activeConversationArchivedAt.value))
+const selectedAgentNeedsTools = computed(() => selectedAgent.value?.tools_enabled !== false)
 const canSend = computed(
   () =>
     Boolean(selectedAgent.value?.usable) &&
     llmConfigured.value &&
-    toolCount.value > 0 &&
+    (!selectedAgentNeedsTools.value || toolCount.value > 0) &&
     !streaming.value &&
     !activeConversationArchived.value,
 )
@@ -468,7 +469,13 @@ function onInputKeydown(event: KeyboardEvent): void {
 
 async function sendMessage(): Promise<void> {
   if (!selectedAgent.value || streaming.value || activeConversationArchived.value) return
-  if (!llmConfigured.value || toolCount.value <= 0 || !selectedAgent.value.usable) return
+  if (
+    !llmConfigured.value ||
+    (selectedAgent.value.tools_enabled !== false && toolCount.value <= 0) ||
+    !selectedAgent.value.usable
+  ) {
+    return
+  }
   const content = input.value.trim()
   if (!content) return
   // 项目切换只在申购模块内进行；这里静默沿用已选申购项目作为申购工具上下文，未选时由后端回退默认项目。

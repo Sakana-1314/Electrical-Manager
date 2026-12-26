@@ -53,13 +53,16 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	if err != nil {
 		return nil, err
 	}
-	visible, _, err := VisibleTools(s, caller)
-	if err != nil {
-		return nil, err
-	}
-	tools := visible
-	if len(tools) == 0 {
-		return nil, apperr.New("PERMISSION_DENIED", "当前账号没有可用的智能体工具（无权限或工具已被停用）").WithStatus(403)
+	var tools []*Tool
+	if profile.ToolsEnabled {
+		visible, _, err := VisibleTools(s, caller)
+		if err != nil {
+			return nil, err
+		}
+		tools = visible
+		if len(tools) == 0 {
+			return nil, apperr.New("PERMISSION_DENIED", "当前账号没有可用的智能体工具（无权限或工具已被停用）").WithStatus(403)
+		}
 	}
 
 	bindProfile := func() error {
@@ -147,6 +150,10 @@ func buildSystemPrompt(profile *model.AgentProfile, caller Caller, projectName s
 	b.WriteString(fmt.Sprintf("- 当前用户：%s（%s）\n", display, caller.Username))
 	if caller.ProjectID > 0 {
 		b.WriteString(fmt.Sprintf("- 当前申购项目：%s；申购类工具都在该项目下读写。\n", projectName))
+	}
+	if len(tools) == 0 {
+		b.WriteString("- 当前智能体未启用业务工具：不要尝试调用工具，直接回答用户；涉及系统业务数据时如实说明无法查询。")
+		return b.String()
 	}
 	b.WriteString("- 可用工具：")
 	names := make([]string, 0, len(tools))

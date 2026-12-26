@@ -762,6 +762,7 @@ type AgentProfile struct {
 	Name         string    `db:"name" json:"name"`
 	Description  string    `db:"description" json:"description"`
 	SystemPrompt string    `db:"system_prompt" json:"system_prompt"`
+	ToolsEnabled bool      `db:"tools_enabled" json:"tools_enabled"`
 	Enabled      bool      `db:"enabled" json:"enabled"`
 	Version      int64     `db:"version" json:"version"`
 	CreatedAt    time.Time `db:"created_at" json:"created_at"`
@@ -769,7 +770,7 @@ type AgentProfile struct {
 }
 
 const TableAgentProfile = "agent_profile"
-const ColsAgentProfile = `"id", "name", "description", "system_prompt", "enabled", "version", "created_at", "updated_at"`
+const ColsAgentProfile = `"id", "name", "description", "system_prompt", "tools_enabled", "enabled", "version", "created_at", "updated_at"`
 
 // AgentResource ↔ 表 `agent_resource`（全局）。
 type AgentResource struct {

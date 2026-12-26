@@ -68,6 +68,7 @@ const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
   name: '申购助手',
   description: '查询申购计划、申购记录、物料编码与周期性计划。',
   system_prompt: '',
+  tools_enabled: true,
   enabled: true,
   usable: true,
   version: 1,

@@ -64,6 +64,7 @@ const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
   name: '申购助手',
   description: '查询申购计划与记录',
   system_prompt: '你是智能助手',
+  tools_enabled: true,
   enabled: true,
   usable: true,
   version: 1,

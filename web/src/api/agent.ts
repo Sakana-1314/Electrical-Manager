@@ -109,6 +109,7 @@ export const agentApi = {
             name: profile.name,
             description: profile.description,
             system_prompt: '',
+            tools_enabled: true,
             enabled: profile.available,
             usable: profile.available,
             version: 0,
