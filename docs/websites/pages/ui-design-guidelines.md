@@ -54,8 +54,8 @@
 | 输入框 / 选择器 / 按钮圆角 | `9px` |
 | 卡片圆角 | `14px` |
 | 卡片阴影 | `--shadow-card`；仅可交互统计卡片悬停用 `--shadow-card-hover` |
-| 页面内容区内边距 | 上 `24px` / 左右 `28px` / 下 `32px` |
-| 页面一级区块间距 | `--page-gap`（`16px`）；统计卡片栅格间距 `--list-card-gap`（`18px`） |
+| 页面内容区内边距 | 四周统一 `--page-gap`（`8px`）；顶、左右、底与卡片之间的间距全部取同一值，不再上大下小或左右偏宽 |
+| 页面一级区块间距 | `--page-gap`（`8px`，与内容区四周外边距一致）；统计卡片栅格间距 `--list-card-gap`（`18px`） |
 | 卡片内边距 | 筛选 / 说明卡片 `--list-card-content-padding`（`14px 18px 18px`）；含表格的 `data-card` 内容区为 `0`，表格直接贴卡片边（见「数据表格」） |
 | 表单栅格列间距 / 卡片栅格间距 | `20px` / `18px` |
 | 字号档位 | 顶部导航条标题 `13px`（移动端 `15px`）；卡片 / 区块标题 `--list-card-title-size`（16px）；列表正文与表格 `--list-body-size` / `--list-table-font-size`（13px）；辅助说明 `--list-caption-size`（12px）。页面与列表页不再写死字号 |
@@ -143,7 +143,7 @@
 当前页名由激活标签呈现，不再单独写一行页面标题，避免同一页面名出现两次。导航条固定在内容区上方
 （`AppLayout` 的 `.app-main` 为纵向 flex 列，只有 `.app-content` 内的滚动容器滚动页面内容），
 不随页面内容滚走；左侧在移动端额外放抽屉入口（菜单按钮），不放用户信息。桌面端导航条
-左侧内边距为 8px（让首个「⋯」入口贴近侧栏、不在左边留大片空白），右侧保持 28px 与内容区对齐。
+左右内边距都取 `--page-gap`（`8px`，与内容区四周外边距一致），首个「⋯」入口贴近侧栏、右侧与卡片对齐。
 **各视图不再渲染 `.page-title` 大标题**，内容区直接从筛选卡片 / 数据卡片开始。
 
 ```html
@@ -166,7 +166,7 @@
 | --- | --- |
 | 列表页 | 不使用 `page-subtitle`；页级操作（导入 / 新建 / 批量）收进筛选卡片的 `.filter-actions`，导出由表格工具栏承载，不再占首页一行 |
 | 顶部导航条 | 固定在内容区上方，不随页面内容滚动；只有 `.app-content` 内部滚动容器滚动页面内容。导航条在滚动容器之外渲染，不靠 `sticky` 跟随 |
-| 回到顶部 | 页面滚动容器或固定表格区内的表体 / 移动端卡片列表向下滚动超过 `360px` 后，视口右下角出现圆形悬浮按钮（桌面 `42px` / 移动端 `40px`，`position: fixed`，`aria-label="回到顶部"`）；点击把当前页面与表体一起平滑滚回顶部，`prefers-reduced-motion: reduce` 时即时滚动。位于右下角，不与底部居中的批量操作条重叠 |
+| 回到顶部 | 页面滚动容器或固定表格区内的表体 / 移动端卡片列表向下滚动超过 `360px` 后出现圆形悬浮按钮（`BackToTopButton`，桌面 `42px` / 移动端 `40px`，`position: fixed`、`aria-label="回到顶部"`）：**未选中行时单独居中悬浮在底部；选中行后并入批量操作悬浮条左侧**，圆钮与批量条都取 `--floating-dock-height` 高度，横向排成感叹号形状（独立圆钮由 `body:has(.data-table-bulk) .back-to-top { display: none }` 隐藏）。点击把页面与表体一起平滑滚回顶部，`prefers-reduced-motion: reduce` 时即时滚动；窄屏（≤1023px）存在分页器时整体抬高到分页条上方避让 |
 | 详情弹窗 | 标题下可显示一行关键元数据（编号、状态、时间、型号），最多一行 |
 | 标题右侧时间 | 详情弹窗的「最后更新时间」放 `#header-extra` 槽（标题右侧、关闭按钮左侧），用 `.card-header-time`（12px，比正文小一档、比标题 16px 明显轻），**只显示时间、不带「最后更新：」前缀**；不占页脚空间、不与页脚操作按钮抢位。到关闭按钮之间要留出间距：组件库只给关闭按钮 8px 左外边距，12px 的时间会贴上去，`.card-header-time` 再补 `margin-right: 8px`（合计 16px）。窄屏放不下时标题换行即可，不要 `nowrap`（会把标题挤出可视区） |
 | 业务规则 | 放进对应卡片、表单提示或 `n-alert`，不写在页头 |
@@ -219,7 +219,7 @@
 | 项 | 要求 |
 | --- | --- |
 | 统一组件 | 管理列表优先使用 `web/src/components/data/DataTable.vue`：在 `PersistentDataTable` 之上统一多选、分页、表格内导出、工具栏 / 筛选 / 批量操作 / 空态插槽；`PersistentDataTable` 退为低层实现（列宽持久化与移动端卡片），页面不再直接手写分页、导出按钮与批量条 |
-| 固定高度与内滚动 | 含 `DataTable` 的列表页**占满内容区可用高度**（`.app-content .n-scrollbar-content` 与 `.page` 高度 `100%`，由滚动视口高度决定，不写死 `calc` 像素）：`filter-card` / `page-header` / 统计区保持自然高度，表格卡片 `flex: 1 1 0` 吃掉剩余高度并贯穿到 `.n-data-table`；DataTable 固定传 `flex-height`，**表头固定在顶部、表体在卡片内部纵向滚动、分页条固定在卡片底部**，页面本身不再随表格滚动。筛选区展开 / 收起、窗口缩放时表格高度自动重算；表格区保留最小高度 `180px`，筛选区过高超出视口时由外层滚动兜底。移动端记录卡片在 `.mobile-table-cards` 内独立滚动 |
+| 固定高度与内滚动 | 含 `DataTable` 的列表页**占满内容区可用高度**（`.app-content .n-scrollbar-content` 与 `.page` 高度 `100%`，由滚动视口高度决定，不写死 `calc` 像素）：`filter-card` / `page-header` / 统计区保持自然高度，表格卡片 `flex: 1 1 0` 吃掉剩余高度并贯穿到 `.n-data-table`；DataTable 固定传 `flex-height`，**表头固定在顶部、表体在卡片内部纵向滚动**，页面本身不再随表格滚动。**分页器改为悬浮固定**（不占卡片高度），表格卡片也不为悬浮控件永久缩小——悬浮控件覆盖在表格上方，内容从浮层下方正常经过；底部留白加在**表体滚动内容**里（`--floating-scroll-clearance`：默认 `80px`，≤1023px 有分页器时 `128px`；移动端卡片列表同理），滚到最底部时最后一行能完整露在悬浮控件上方。筛选区展开 / 收起、窗口缩放时表格高度自动重算；表格区保留最小高度 `180px`，筛选区过高超出视口时由外层滚动兜底。移动端记录卡片在 `.mobile-table-cards` 内独立滚动 |
 | 多选 | 管理列表默认显示首列融合的方形勾选框：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），**小号序号（10px）直接嵌在方形勾选框内部**（24×24、4px 圆角；勾选态蓝底白字，悬停 / 聚焦高亮边框），不再把勾选框与序号并排成两列；表头是同一尺寸的方形全选勾选框（部分选中显示 indeterminate 横线），**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。**按住 Shift 点击首尾两行**（从最近一次普通点击的行起算）会一次选中中间所有可勾选行，跳过不可选行；再次 Shift 点击已选尾行取消该区间。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
 | 表格模式入口 | 左下角用户菜单「表格」二级菜单统一切换：**表格模式**（Excel 网格）、**紧凑列表**、**舒适列表**；全局偏好写入 `localStorage` 的 `table.mode.v1`，所有列表立即生效，不再按页面分别保存密度 / 视图 |
 | 紧凑 / 舒适列表 | 紧凑列表使用 `--table-compact-*` 令牌（4px / 8px 内边距、12px 字号、30px 行高）；舒适列表使用默认间距。移动端卡片同步使用对应密度 |
@@ -228,7 +228,7 @@
 | 表头 | 浅灰蓝背景 + 中等字重；上下内边距 `--list-table-header-padding-y`（10px），比内容行 `--list-table-cell-padding-y`（8px）略高 |
 | 表格尺寸 | 表头 / 内容行的字号、行高、内边距、字重全部走 `--list-table-*` 令牌（表头字号 `--list-table-header-font-size`、行高 `--list-table-header-line-height`，内容行 `--list-table-font-size` / `--list-table-line-height`）；`n-data-table` 与 `n-table` 同一套，页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 行悬停 | 淡蓝背景，不改文字颜色 |
-| 分页 | 卡片底部右侧，带顶部分隔线 |
+| 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **悬浮固定在视口底部右侧**（圆角胶囊、`bottom: var(--floating-dock-bottom)`、`z-index: 95`），不占表格卡片高度；≤768px 改为底部居中、限宽并可横向滑动；≤1023px 有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。弹窗内的 `.pagination-bar` 仍保持文档流样式 |
 | 移动端形态 | ≤768px 时 `PersistentDataTable` 不再渲染宽表，改用 `components/MobileTableCards.vue`：一条记录一张卡，第一列做标题、其余列「标签 + 值」、操作列放卡片底部；与桌面表格共用同一份 `columns` / `data` / `row-key` / `row-props`，页面零改动，桌面端列宽拖动与横向滚动不变（折叠规则见 `utils/mobileCards.ts`）。列头是渲染函数（如排序下拉 `SortableHeader`）时，列定义须补 `mobileLabel` 纯文本标签，避免移动端把函数源码当字段名。**只留记录卡片一层**：手机端（`@media (max-width: 768px)` 下 `.data-card:has(.mobile-table-cards)`）外层 `data-card` 不再作为卡片存在——边框、阴影、圆角、底色全部去掉（透明）、内容区内边距归零，卡片留白交给 `.mobile-table-cards`（横向内边距为 0，卡片与筛选卡片等其它元素左右对齐）；每张记录卡片保留白底与 1px 边框 |
 | 操作列 | 行点击进详情时，仍保留明确文字操作或可感知的鼠标状态 |
 | 列宽 | 统一引用 `web/src/constants/table.ts`，见下表 |
@@ -291,12 +291,12 @@
 
 | 项 | 要求 |
 | --- | --- |
-| 页面骨架 | 页面纵向间距 `--page-gap`（16px）；页面名由布局顶部 `.app-topbar` 展示（桌面 40px、移动端 48px；导航条固定在内容区上方，只有 `.app-content` 内部滚动），视图不再写大标题；仍有页级操作 / 统计标签的页面用一条紧凑 `.page-header`（间距 `--page-header-gap`、内边距 `--page-header-padding`），空页头自动隐藏。含 `DataTable` 的列表页固定占满内容区可用高度（`height: 100%`），只有表格卡片内部滚动 |
+| 页面骨架 | 页面纵向间距 `--page-gap`（8px，与 `.app-content` 四周外边距一致）；页面名由布局顶部 `.app-topbar` 展示（桌面 40px、移动端 48px；导航条固定在内容区上方，只有 `.app-content` 内部滚动），视图不再写大标题；仍有页级操作 / 统计标签的页面用一条紧凑 `.page-header`（间距 `--page-header-gap`、内边距 `--page-header-padding`），空页头自动隐藏。含 `DataTable` 的列表页固定占满内容区可用高度（`height: 100%`），只有表格卡片内部滚动 |
 | 卡片 | 卡片标题 `--list-card-title-size`（16px）与 `--list-card-title-line-height`（1.4）；说明类卡片内容内边距 `--list-card-content-padding`（`14px 18px 18px`）；含表格的 `data-card` 内容区 `padding: 0`，表格与分页条直接贴边。筛选区用紧凑 `filter-card`（卡片内容内边距 `--list-filter-card-padding` 12px 16px 14px），固定在内容区顶部 |
 | 字号层级 | 列表正文 `--list-body-size`（13px）/ `--list-body-line-height`（1.5）；辅助说明 `--list-caption-size`（12px）/ `--list-caption-line-height`（1.5）；树节点 / 双行单元格强调文字 `--list-emphasis-size`（14px）；双行单元格标题行高 `--list-cell-title-line-height`（1.4）、行间距 `--list-cell-gap`（2px） |
 | 筛选区 | 紧凑 `filter-card` + `.filter-panel` + 底部单行 `.filter-actions` / `.filter-action-buttons`；不再有「筛选条件」标题行，页面名在顶部导航条；计数、折叠、列选择与页级操作、重置 / 查询都在同一操作行。筛选卡固定在内容区顶部（sticky 兜底），表格区占满剩余高度；页面不得再定义这些布局样式 |
 | 表格 | 表头与内容行分开取令牌：表头 `--list-table-header-padding-y`（10px）/ `--list-table-header-font-size`（13px）/ `--list-table-header-line-height`（1.5），内容行 `--list-table-cell-padding-y/x`（8px / 12px）/ `--list-table-font-size`（13px）/ `--list-table-line-height`（1.5）；表头略高于内容行。`n-data-table` 与 `n-table` 全局统一，页面不再单独写单元格样式 |
-| 分页 | `margin-top` / 上内边距走 `--list-pagination-margin-top` / `--list-pagination-padding-top`；表格卡片内再补 `--list-pagination-padding-x` / `--list-pagination-padding-bottom`，不贴卡片边缘 |
+| 分页 | 弹窗内分页条走 `--list-pagination-margin-top` / `--list-pagination-padding-top` 文档流样式；列表页分页器改为悬浮固定（底部右侧 / 窄屏居中），不再在表格卡片内补贴边内边距 |
 | 树 / 空态 | 横向树容器 `--list-tree-padding`，节点间距 / 最小宽度 / 内边距走 `--list-tree-node-*`，空态 `--list-empty-padding`；计数徽标 `--list-badge-*` |
 | 控件 | 所有输入框 / 下拉 / 日期 / 数字输入统一 `--control-height`（34px）与 `--control-font-size`（13px），弹窗与登录页也不再分档。宽度用 `--control-width`（栅格内 100%）、`--control-width-short`（150px）、`--control-width-medium`（220px）、`--control-width-unit`（160px）；筛选操作按钮最小宽度 `--list-action-button-min-width`（88px） |
 

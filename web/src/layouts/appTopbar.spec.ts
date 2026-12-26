@@ -16,6 +16,8 @@ const WEB_ROOT = process.cwd()
 const layout = readFileSync(`${WEB_ROOT}/src/layouts/AppLayout.vue`, 'utf8')
 const tabs = readFileSync(`${WEB_ROOT}/src/layouts/AppTabs.vue`, 'utf8')
 const styles = readFileSync(`${WEB_ROOT}/src/styles.css`, 'utf8')
+const backToTop = readFileSync(`${WEB_ROOT}/src/composables/useBackToTop.ts`, 'utf8')
+const backToTopButton = readFileSync(`${WEB_ROOT}/src/components/BackToTopButton.vue`, 'utf8')
 
 function vueFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
@@ -76,14 +78,35 @@ describe('顶部导航条', () => {
   })
 
   it('内容区或固定表格区向下滚动后显示一键回顶部悬浮按钮', () => {
+    expect(layout).toContain('<BackToTopButton')
     expect(layout).toContain('class="back-to-top"')
-    expect(layout).toContain('aria-label="回到顶部"')
-    expect(layout).toContain('const BACK_TO_TOP_THRESHOLD = 360')
+    expect(backToTop).toContain('export const BACK_TO_TOP_THRESHOLD = 360')
     expect(layout).toContain('function scrollContentToTop')
     expect(layout).toContain('function refreshBackToTopState')
     expect(layout).toContain('.data-table .n-scrollbar-container, .data-table .mobile-table-cards')
+    expect(backToTopButton).toContain('aria-label="回到顶部"')
+    expect(backToTopButton).toMatch(
+      /width: var\(--floating-dock-height, 42px\);\s*height: var\(--floating-dock-height, 42px\);/,
+    )
+    expect(backToTopButton).toContain('border-radius: 50%;')
     expect(layout).toMatch(
-      /\.back-to-top \{[^}]*position: fixed;[^}]*right: max\(24px, env\(safe-area-inset-right\)\);[^}]*bottom: max\(24px, env\(safe-area-inset-bottom\)\);[^}]*border-radius: 50%;/,
+      /\.back-to-top \{\s*position: fixed;\s*left: 50%;\s*bottom: var\(--floating-dock-bottom/,
+    )
+    // 选中行后独立圆钮隐藏，由批量悬浮条左侧的圆钮接管
+    expect(styles).toMatch(/body:has\(\.data-table-bulk\) \.back-to-top \{\s*display: none;/)
+  })
+
+  it('分页器悬浮固定：列表页底部预留占位，窄屏抬高悬浮操作条避让', () => {
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
+    )
+    // 弹窗里的分页器仍走文档流基础样式
+    expect(styles).toMatch(
+      /\.pagination-bar \{[^}]*margin-top: var\(--list-pagination-margin-top\);[^}]*padding-top: var\(--list-pagination-padding-top\);/,
+    )
+    // 窄屏分页居中，回顶圆钮 / 批量条与分页器分行避让
+    expect(styles).toMatch(
+      /@media \(max-width: 1023px\) \{\s*body:has\(\.page \.pagination-bar\) \.back-to-top,\s*\n\s*\.page:has\(\.pagination-bar\) \.data-table-bulk-dock \{\s*bottom: calc\(var\(--floating-dock-bottom\) \+ 58px\);/,
     )
   })
 })

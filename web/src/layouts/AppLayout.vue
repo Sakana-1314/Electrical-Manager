@@ -2,16 +2,22 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router'
 import { type MenuOption } from 'naive-ui'
-import { ArrowUpOutline, MenuOutline } from '@vicons/ionicons5'
+import { MenuOutline } from '@vicons/ionicons5'
 import { useMediaQuery } from '@vueuse/core'
 import { useAuthStore } from '@/stores/auth'
 import { buildMainMenu } from '@/layouts/mainMenu'
 import { buildAdminMenu } from '@/layouts/adminMenu'
 import AppTabs from '@/layouts/AppTabs.vue'
 import UserMenu from '@/layouts/UserMenu.vue'
+import BackToTopButton from '@/components/BackToTopButton.vue'
 import { LOGO_MARK_URL } from '@/constants/branding'
 import { isTabRoute, MAX_APP_TABS, useAppTabs } from '@/composables/useAppTabs'
 import { accordionExpandedKeys, groupKeyForRoute } from '@/layouts/menuAccordion'
+import {
+  BACK_TO_TOP_THRESHOLD,
+  setScrollToTopHandler,
+  useBackToTop,
+} from '@/composables/useBackToTop'
 
 const props = withDefaults(defineProps<{ admin?: boolean }>(), { admin: false })
 
@@ -74,11 +80,11 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
  * 内容区滚动：导航条固定在内容区上方，只有 n-layout-content 内的页面内容滚动。
  * 回到顶部按钮同时接管页面级滚动与固定表格区里的表体内部滚动（列表页现在只在表体内滚动）：
  * 任一可滚动区域向下滚过 360px 即出现，点击平滑滚回各自顶部。
+ * 未选中行时由这里渲染独立圆钮；选中行后圆钮并入 DataTable 底部悬浮条左侧（见 useBackToTop）。
  */
-const BACK_TO_TOP_THRESHOLD = 360
 type ContentScrollTo = (options: { top: number; behavior: 'auto' | 'smooth' }) => void
 const contentRef = ref<{ scrollTo: ContentScrollTo; $el?: unknown } | null>(null)
-const showBackToTop = ref(false)
+const { showBackToTop } = useBackToTop()
 let contentScrollEl: HTMLElement | null = null
 
 /** 只跟踪页面滚动容器、桌面表体与移动端卡片列表，避免把其它局部滚动算进来。 */
@@ -134,11 +140,14 @@ onMounted(() => {
   contentScrollEl = el
   // 滚动事件不冒泡，捕获阶段才能统一接到页面滚动容器与表体内部滚动容器
   el.addEventListener('scroll', onContentScroll, true)
+  setScrollToTopHandler(scrollContentToTop)
 })
 
 onBeforeUnmount(() => {
   contentScrollEl?.removeEventListener('scroll', onContentScroll, true)
   contentScrollEl = null
+  setScrollToTopHandler(null)
+  showBackToTop.value = false
 })
 
 watch(
@@ -225,16 +234,7 @@ watch(
     </div>
   </n-layout>
 
-  <button
-    v-if="showBackToTop"
-    type="button"
-    class="back-to-top"
-    aria-label="回到顶部"
-    title="回到顶部"
-    @click="scrollContentToTop"
-  >
-    <n-icon :size="20"><ArrowUpOutline /></n-icon>
-  </button>
+  <BackToTopButton v-if="showBackToTop" class="back-to-top" @click="scrollContentToTop" />
 
   <!-- 移动端抽屉导航：底部同样固定用户菜单（与桌面侧栏同一组件） -->
   <n-drawer
@@ -325,7 +325,7 @@ watch(
   background: var(--color-bg);
 }
 .app-content {
-  padding: 16px 28px 32px;
+  padding: var(--page-gap);
   background: var(--page-glow), var(--color-bg);
 }
 .app-main > .app-content {
@@ -359,7 +359,7 @@ watch(
   border-top: 1px solid var(--color-border-subtle);
 }
 /* 顶部导航条：很矮的一条，本体就是标签栏（AppTabs 撑满整条高度，标签上下不留白）；
-   右侧与内容区对齐（28px），左侧收到 8px 让首个「⋯」入口贴近侧栏、不在左边留大片空白，
+   左右内边距与内容区外边距一致（--page-gap），首个「⋯」入口贴近侧栏、右侧与卡片对齐，
    内容区在导航条下方独立滚动。 */
 .app-topbar {
   position: relative;
@@ -369,7 +369,7 @@ watch(
   height: 40px;
   align-items: stretch;
   gap: 8px;
-  padding: 0 28px 0 8px;
+  padding: 0 var(--page-gap);
   background: var(--color-surface-translucent);
   backdrop-filter: blur(12px);
 }
@@ -395,61 +395,24 @@ watch(
   background: var(--color-primary-soft);
   outline: none;
 }
-/* 一键回顶部：固定在视口右下角，页面向下滚动超过阈值后出现 */
+/* 独立回顶部圆钮：固定在底部居中（外观与点击在 BackToTopButton 组件里）。
+   选中行后圆钮改由 DataTable 批量悬浮条左侧渲染，独立按钮由 styles.css 的
+   body:has(.data-table-bulk) 规则隐藏，避免出现两个回顶按钮。 */
 .back-to-top {
   position: fixed;
-  right: max(24px, env(safe-area-inset-right));
-  bottom: max(24px, env(safe-area-inset-bottom));
-  z-index: 90;
-  display: grid;
-  width: 42px;
-  height: 42px;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 50%;
-  background: var(--color-surface);
-  color: var(--color-text);
-  box-shadow: var(--shadow-card-hover);
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease,
-    color 0.16s ease;
-}
-.back-to-top:hover,
-.back-to-top:focus-visible {
-  border-color: var(--color-primary-border);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  outline: none;
-}
-.back-to-top:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .back-to-top {
-    transition: none;
-  }
+  left: 50%;
+  bottom: var(--floating-dock-bottom, max(20px, env(safe-area-inset-bottom)));
+  z-index: 100;
+  transform: translateX(-50%);
 }
 /* 移动端（≤768px）内容区适配 */
 @media (max-width: 768px) {
   /* 触摸目标留 40px，导航条只比桌面高 8px */
   .app-topbar.is-mobile {
     height: 48px;
-    padding: 0 12px;
+    padding: 0 var(--page-gap);
   }
   .menu-toggle {
-    width: 40px;
-    height: 40px;
-  }
-  .app-content {
-    padding: 12px 14px 24px;
-  }
-  .back-to-top {
-    right: max(14px, env(safe-area-inset-right));
-    bottom: max(16px, env(safe-area-inset-bottom));
     width: 40px;
     height: 40px;
   }
