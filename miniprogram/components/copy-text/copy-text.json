@@ -1,6 +1,3 @@
 {
-  "component": true,
-  "usingComponents": {
-    "t-toast": "tdesign-miniprogram/toast/toast"
-  }
+  "component": true
 }
