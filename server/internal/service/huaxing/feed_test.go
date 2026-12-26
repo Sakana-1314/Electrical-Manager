@@ -4,10 +4,8 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf16"
 
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 )
@@ -20,34 +18,6 @@ func TestPrefixAlphabetSize(t *testing.T) {
 	}
 	if len(feedAlphabet) != 64 {
 		t.Fatalf("feedAlphabet length = %d, want 64", len(feedAlphabet))
-	}
-}
-
-func TestPeriodicToken(t *testing.T) {
-	prev := config.S.JWTSecret
-	config.S.JWTSecret = "test-secret-that-is-long-enough-123456"
-	defer func() { config.S.JWTSecret = prev }()
-
-	now := time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC)
-	token, expires := CreatePeriodicToken(42, now)
-	if !expires.After(now) {
-		t.Fatalf("expires = %v, want after now", expires)
-	}
-	if !ValidatePeriodicToken(token, now) {
-		t.Fatal("fresh token must be valid")
-	}
-	if ValidatePeriodicToken(token+"x", now) {
-		t.Fatal("tampered token must be invalid")
-	}
-	if ValidatePeriodicToken(token, expires.Add(time.Second)) {
-		t.Fatal("expired token must be invalid")
-	}
-	if ValidatePeriodicToken("", now) {
-		t.Fatal("empty token must be invalid")
-	}
-	config.S.JWTSecret = "another-secret-that-is-long-enough-987654"
-	if ValidatePeriodicToken(token, now) {
-		t.Fatal("token signed with another secret must be invalid")
 	}
 }
 

@@ -581,7 +581,7 @@ server/
 | `api/settings` | `/system/settings/advanced` | 高级设置读写均需系统管理位（公开运行模式端点已移除） |
 | `api/stock` | `/warehouse/materials*`、`/warehouse/inventory/*`、`/dashboard/summary` | `auth.WarehouseReader`、`auth.WarehouseWriter`、`deps.RequireFullSecondaryWarehouse`；仓库与仪表盘是全局数据，不要求项目参数 |
 | `api/codelib` | `/procurement/material-codes*` | `auth.PurchaseReader`、`auth.PurchaseWriter`（全局数据） |
-| `api/huaxing` | `/warehouse/huaxing-inventory*` | `auth.HuaxingReader`、`auth.HuaxingWriter`（全局库存）；`GET /periodic-token` 挂 `auth.HuaxingReader`，`GET /periodic-feed` 凭 token 查询参数匿名（微信周期性更新下载地址，返回 ≤256KB 紧凑 JSON 由小程序解码） |
+| `api/huaxing` | `/warehouse/huaxing-inventory*` | `auth.HuaxingReader`、`auth.HuaxingWriter`（全局库存）；`GET /periodic-feed` 免鉴权（微信数据周期性更新下载地址，返回 ≤256KB 紧凑 JSON 由小程序解码） |
 | `api/secondary` | `/warehouse/lite-inventory*` | `auth.LiteReader`、`auth.LiteWriter`（全局库存） |
 | `api/purchase` | `/procurement/plans*`、`/procurement/plan-templates*`、`/procurement/record-sync/*`、`/procurement/records*` | `auth.OptionalProject`（需要归属项目的动作再挂 `auth.RequireProject` 或 service 校验）、`auth.PurchaseReader`、`auth.PurchaseWriter` |
 | `api/share` | `/procurement/shares` | 管理端点 `auth.CurrentUser`；`GET /procurement/shares/{token}` 匿名（全局表） |

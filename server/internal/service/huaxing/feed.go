@@ -2,17 +2,12 @@ package huaxing
 
 import (
 	"bytes"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 	"unicode/utf16"
 
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/config"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
@@ -21,8 +16,8 @@ import (
 
 // 微信小程序「数据周期性更新」的华星库存数据源。
 //
-// 微信客户端每 12 小时用 GET 拉取一次配置的下载地址（携带 appid / token / timestamp），
-// 把整个响应体缓存到本地供小程序通过 wx.getBackgroundFetchData 读取；响应体上限 256KB。
+// 微信客户端每 12 小时用 GET 拉取一次配置的下载地址（携带 appid / timestamp；
+// 接口无需鉴权），把整个响应体缓存到本地供小程序通过 wx.getBackgroundFetchData 读取；响应体上限 256KB。
 // 华星库存约 4000 行，普通 JSON 超过 1.5MB，因此使用紧凑格式：
 //   - 字符串列去重后排序，按 UTF-16 前缀做 front-coding（每项 1~3 字节前缀长度 + 后缀）；
 //   - 索引 0 表示 null，其余索引指向字典；每行 10 列按字典大小决定位宽，连续位打包为 base64url；
@@ -34,9 +29,6 @@ const (
 	// FeedMaxBytes 微信客户端单次缓存的数据上限。
 	FeedMaxBytes = 256 * 1024
 	feedVersion  = 1
-	// periodicTokenTTL 周期性更新令牌有效期：用户 7 天内使用过小程序才会触发拉取，
-	// 小程序每次启动都会换取新令牌，30 天足够覆盖长期只靠后台更新的场景。
-	periodicTokenTTL = 30 * 24 * time.Hour
 )
 
 var feedFields = []string{
@@ -277,54 +269,4 @@ func BuildPeriodicFeed(s *db.Session) ([]byte, error) {
 		return nil, fmt.Errorf("华星库存周期性更新数据超过 256KB 上限（%d 字节）", len(body))
 	}
 	return body, nil
-}
-
-type periodicTokenPayload struct {
-	UserID    int64 `json:"u"`
-	ExpiresAt int64 `json:"e"`
-}
-
-func periodicTokenKey() []byte {
-	mac := hmac.New(sha256.New, []byte(config.S.JWTSecret))
-	mac.Write([]byte("electrical-manager:huaxing-periodic-token:v1"))
-	return mac.Sum(nil)
-}
-
-// CreatePeriodicToken 为持有 huaxing:read 的用户签发周期性更新令牌；
-// 令牌作为 wx.setBackgroundFetchToken 的值，由微信客户端在拉取数据时通过 token 查询参数带回。
-func CreatePeriodicToken(userID int64, now time.Time) (string, time.Time) {
-	expires := now.UTC().Add(periodicTokenTTL)
-	raw, _ := json.Marshal(periodicTokenPayload{UserID: userID, ExpiresAt: expires.Unix()})
-	payload := base64.RawURLEncoding.EncodeToString(raw)
-	mac := hmac.New(sha256.New, periodicTokenKey())
-	mac.Write([]byte(payload))
-	sig := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return payload + "." + sig, expires
-}
-
-// ValidatePeriodicToken 校验周期性更新令牌的签名、用途与有效期。
-func ValidatePeriodicToken(token string, now time.Time) bool {
-	token = strings.TrimSpace(token)
-	payloadPart, sigPart, ok := strings.Cut(token, ".")
-	if !ok || payloadPart == "" || sigPart == "" || strings.Contains(sigPart, ".") {
-		return false
-	}
-	sig, err := base64.RawURLEncoding.DecodeString(sigPart)
-	if err != nil {
-		return false
-	}
-	mac := hmac.New(sha256.New, periodicTokenKey())
-	mac.Write([]byte(payloadPart))
-	if !hmac.Equal(sig, mac.Sum(nil)) {
-		return false
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(payloadPart)
-	if err != nil {
-		return false
-	}
-	var payload periodicTokenPayload
-	if err := json.Unmarshal(raw, &payload); err != nil {
-		return false
-	}
-	return payload.UserID > 0 && payload.ExpiresAt > now.Unix()
 }
