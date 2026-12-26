@@ -3,6 +3,7 @@ import { defineComponent } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import {
   SAFE_TRIANGLE_MARGIN,
+  SAFE_TRIANGLE_TIME_LIMIT_MS,
   USER_MENU_DROPDOWN_CLASS,
   pointInSafeTriangle,
   pointInTriangle,
@@ -99,6 +100,7 @@ describe('useDropdownSafeTriangle 鼠标事件拦截', () => {
     wrapper = null
     fixture?.remove()
     fixture = null
+    vi.useRealTimers()
   })
 
   function buildFixture() {
@@ -191,5 +193,51 @@ describe('useDropdownSafeTriangle 鼠标事件拦截', () => {
     dispatchMouse(parentBody, 'mousemove', 90, 120)
     dispatchMouse(submenuBody, 'mousemove', 94, 140)
     expect(hits).toEqual(['submenu'])
+  })
+
+  it('三角区停留超时后解除拦截并切换到指针下的菜单项', () => {
+    vi.useFakeTimers()
+    const { parentBody, siblingBody } = buildFixture()
+    fixture = document.body.lastElementChild as HTMLElement
+    mountComposable()
+    const hits: string[] = []
+    siblingBody.addEventListener('mousemove', () => hits.push('sibling-move'))
+
+    dispatchMouse(parentBody, 'mousemove', 90, 120)
+    dispatchMouse(siblingBody, 'mouseenter', 94, 140)
+    dispatchMouse(siblingBody, 'mousemove', 94, 140)
+    // 时限内仍被安全区保护
+    vi.advanceTimersByTime(SAFE_TRIANGLE_TIME_LIMIT_MS - 1)
+    expect(hits).toEqual([])
+
+    // 到点后自动补发一次 mousemove，让 Naive 切换到指针下的菜单项
+    vi.advanceTimersByTime(1)
+    expect(hits).toEqual(['sibling-move'])
+
+    // 超时后保护不再生效，继续移动也直接放行
+    dispatchMouse(siblingBody, 'mousemove', 94, 141)
+    expect(hits).toEqual(['sibling-move', 'sibling-move'])
+  })
+
+  it('中途回到父项会重新获得完整停留时间', () => {
+    vi.useFakeTimers()
+    const { parentBody, siblingBody } = buildFixture()
+    fixture = document.body.lastElementChild as HTMLElement
+    mountComposable()
+    const hits: string[] = []
+    siblingBody.addEventListener('mousemove', () => hits.push('sibling-move'))
+
+    dispatchMouse(parentBody, 'mousemove', 90, 120)
+    dispatchMouse(siblingBody, 'mousemove', 94, 140)
+    vi.advanceTimersByTime(SAFE_TRIANGLE_TIME_LIMIT_MS - 100)
+    expect(hits).toEqual([])
+
+    // 回到父项：重置计时，前一次的停留时间不会带入下一轮
+    dispatchMouse(parentBody, 'mousemove', 90, 120)
+    dispatchMouse(siblingBody, 'mousemove', 94, 140)
+    vi.advanceTimersByTime(SAFE_TRIANGLE_TIME_LIMIT_MS - 1)
+    expect(hits).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(hits).toEqual(['sibling-move'])
   })
 })
