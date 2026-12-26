@@ -1,0 +1,1 @@
+import{E as e,aS as r,H as s}from"./index-Dh0H3gQF.js";import{p as i}from"./light-C_4ZSYWY.js";const a={iconSize:"22px"};function c(o){const{fontSize:n,warningColor:t}=o;return Object.assign(Object.assign({},a),{fontSize:n,iconColor:t})}const f=e({name:"Popconfirm",common:s,peers:{Button:r,Popover:i},self:c});export{f as p,c as s};
