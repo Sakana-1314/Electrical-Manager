@@ -116,6 +116,7 @@ func planActions(r schema.PurchaseMaterialRead, caller Caller) []string {
 func compactPlan(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
 	stage := planStageOf(r)
 	out := map[string]any{
+		"ref":               encodePlanRef(r.ID, caller.ProjectID),
 		"version":           r.Version,
 		"name":              r.Name,
 		"model_spec":        r.ModelSpec,
@@ -161,6 +162,7 @@ func recordActions(caller Caller) []string {
 
 func compactRecord(r schema.PurchaseRecordRead, caller Caller) map[string]any {
 	out := map[string]any{
+		"ref":               encodeRecordRef(r.LineID, caller.ProjectID),
 		"version":           r.Version,
 		"material_name":     r.MaterialName,
 		"model_spec":        r.ModelSpec,
@@ -233,6 +235,7 @@ func outputObject(props map[string]any, required ...string) map[string]any {
 
 func compactPlanSchema() map[string]any {
 	return jsonSchemaObject(map[string]any{
+		"ref":               propString(refDesc),
 		"version":           propInt("乐观锁版本号（编辑时使用）"),
 		"name":              propString("物资名称"),
 		"model_spec":        propString("型号规格"),
@@ -251,7 +254,7 @@ func compactPlanSchema() map[string]any {
 		"available_actions":    propStringArray("当前账号可对此计划调用的工具名"),
 		"actual_demand_person": propString("提报员工"),
 		"purchase_responsible": propString("实际需求人"),
-	}, "version", "name", "workflow_stage", "available_actions")
+	}, "ref", "version", "name", "workflow_stage", "available_actions")
 }
 
 func detailPlanSchema() map[string]any {
@@ -260,11 +263,12 @@ func detailPlanSchema() map[string]any {
 	props["subitem_no"] = propString("子项号")
 	props["remark"] = propString("备注")
 	props["image_count"] = propInt("图片数量（不返回图片内容）")
-	return outputObject(props, "version", "name", "workflow_stage", "available_actions")
+	return outputObject(props, "ref", "version", "name", "workflow_stage", "available_actions")
 }
 
 func compactRecordSchema() map[string]any {
 	return jsonSchemaObject(map[string]any{
+		"ref":               propString(refDesc),
 		"version":           propInt("乐观锁版本号（编辑记录时使用）"),
 		"purchase_order_no": propString("采购单号"),
 		"trace_no":          propString("追溯号"),
@@ -303,7 +307,7 @@ func detailRecordSchema() map[string]any {
 	} {
 		props[k] = v
 	}
-	return outputObject(props, "version", "material_name", "status", "available_actions")
+	return outputObject(props, "ref", "version", "material_name", "status", "available_actions")
 }
 
 func compactTemplateSchema() map[string]any {
@@ -370,8 +374,8 @@ func purchaseTools() []*Tool {
 				"uncoded=待编码（正常且无物料编码）；ready_to_transfer=可转记录（正常且已编码）；" +
 				"deferred=暂不申购；archived=已归档（仅管理员）；all=全部可见状态。" +
 				"query 可搜物资名称、型号、编码、提报人、用途等；category 精确匹配类别。" +
-				"返回精简列表（含 workflow_stage、blocking_reasons、available_actions、version）与游标分页；" +
-				"结果不返回内部 id，后续用 name + model_spec（或 material_code）等业务条件定位；" +
+				"返回精简列表（含 ref、workflow_stage、blocking_reasons、available_actions、version）与游标分页；" +
+				"结果不返回内部 id，后续查看详情 / 修改 / 转入时原样传回条目中的 ref；" +
 				"不要用本工具翻页做统计，数量请看 purchase_get_workbench。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -395,16 +399,17 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_get_plan", Title: "查看申购计划详情",
-			Description: "查看一条申购计划详情、当前流程阶段、阻塞原因与可执行动作。工具不接受内部 id：" +
-				"传 plan（业务条件，推荐 name + model_spec；必要时补充 material_code、plan_date、planned_qty 等）精确查找，" +
-				"或传 query（名称 / 型号 / 编码等）模糊查找：匹配唯一时返回详情，匹配多条时返回 PLAN_AMBIGUOUS 和候选，" +
-				"再从候选中补充业务字段到 plan 重试。修改计划前用本工具或查询结果获取最新 version。",
+			Description: "查看一条申购计划详情、当前流程阶段、阻塞原因与可执行动作。工具不接受数据库内部 id：" +
+				"传 ref（查询 / 详情结果中的限时签名引用，原样传回，有效期约 30 分钟）精确查看，" +
+				"或传 query（名称 / 型号 / 编码等）模糊查找：匹配唯一时返回详情，匹配多条时返回 PLAN_AMBIGUOUS 和带 ref 的候选，" +
+				"选定目标后用其 ref 重试。ref 被修改或不属于当前项目返回 REF_INVALID，过期返回 REF_EXPIRED，重新查询即可获取新 ref。" +
+				"修改计划前用本工具或查询结果获取最新 version。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
 			InputSchema: anyOfRequired(map[string]any{
-				"plan":  planSelectorSchema(),
-				"query": p("按名称 / 型号 / 物料编码 / 提报人 / 用途等模糊查找（与 plan 二选一）"),
-			}, "plan", "query"),
+				"ref":   propString("申购计划的限时签名引用（与 query 二选一，原样传回，不要修改）"),
+				"query": p("按名称 / 型号 / 物料编码 / 提报人 / 用途等模糊查找（与 ref 二选一）"),
+			}, "ref", "query"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailPlanSchema(),
 				"summary":        p("结果摘要"),
@@ -470,14 +475,13 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_update_plan", Title: "编辑申购计划",
-			Description: "按 plan 业务条件与最新 version 修改一条申购计划，只传需要修改的字段（乐观锁）。" +
-				"plan 中的字段匹配计划当前的业务值（编辑前），推荐 name + model_spec，必要时补充 material_code、plan_date、planned_qty 等；" +
-				"匹配多条时返回 PLAN_AMBIGUOUS 与候选。要修改的字段放在顶层。" +
+			Description: "按 ref 与最新 version 修改一条申购计划，只传需要修改的字段（乐观锁）。" +
+				"ref 来自最近一次查询 / 详情结果，需原样传回（不要修改）；被篡改、跨类型或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED，重新查询获取新 ref 即可。" +
 				"version 必须来自最近一次查询 / 详情结果；版本冲突时返回 VERSION_CONFLICT 与 current_version，" +
 				"先重新查看最新计划再决定是否重试。仅在用户明确要求修改时调用。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
-				"plan":                 planSelectorSchema(),
+				"ref":                  propString("申购计划的限时签名引用（来自查询 / 详情结果，原样传回，不要修改）"),
 				"version":              propInt("最近查询 / 详情返回的版本号（乐观锁）"),
 				"plan_date":            map[string]any{"type": "string", "format": "date", "description": "需求日期"},
 				"material_code":        p("物料编码，传空串清空"),
@@ -494,7 +498,7 @@ func purchaseTools() []*Tool {
 				"subitem_no":           p("子项号"),
 				"remark":               p("备注"),
 				"status":               propEnum("状态", "正常", "暂不申购", "已归档"),
-			}, "plan", "version"),
+			}, "ref", "version"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailPlanSchema(),
 				"changed_fields": propStringArray("本次实际修改的字段"),
@@ -506,15 +510,15 @@ func purchaseTools() []*Tool {
 		{
 			Name: "purchase_transfer_plans", Title: "转入申购记录",
 			Description: "把 1~200 条状态正常、已编码的申购计划转入申购记录（生成申购单与记录行）。" +
-				"plans 是申购计划的业务条件列表（来自查询结果，推荐 name + model_spec；每项需唯一匹配一条计划）。" +
-				"建议先用 dry_run=true 预检：逐条返回 ready 与 blocked（缺编码、状态不可转入、条件未命中或匹配多条等），不写库；" +
+				"refs 是申购计划的限时签名引用列表（来自查询 / 详情结果，原样传回，不要修改；篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED）。" +
+				"建议先用 dry_run=true 预检：逐条返回 ready 与 blocked（缺编码、状态不可转入、引用对应计划已不存在等），不写库；" +
 				"确认后用 dry_run=false 执行。存在任何阻塞项时整批不执行，错误详情包含 blocked 与修复建议。" +
 				"purchase_date 缺省今天，status 缺省「已申购」。仅在用户明确要求转入时执行。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
-				"plans": map[string]any{"type": "array", "minItems": 1, "maxItems": maxPlanBatch,
-					"description": "要转入的申购计划业务条件列表（推荐 name + model_spec；每项必须唯一匹配一条计划）",
-					"items":       planSelectorSchema()},
+				"refs": map[string]any{"type": "array", "minItems": 1, "maxItems": maxPlanBatch,
+					"description": "要转入的申购计划 ref 列表（来自查询 / 详情结果，原样传回，不要修改）",
+					"items":       propString(refDesc)},
 				"dry_run":            propBool("为 true 时只做预检不写库，缺省 false"),
 				"purchase_date":      map[string]any{"type": "string", "format": "date", "description": "采购日期，缺省今天"},
 				"purchase_order_no":  p("采购单号，缺省自动生成「申购 YYYY/M/D」"),
@@ -528,7 +532,7 @@ func purchaseTools() []*Tool {
 				"salesperson":        p("业务员"),
 				"status":             p("申购状态，缺省「已申购」"),
 				"record_remark":      p("记录备注"),
-			}, "plans"),
+			}, "refs"),
 			OutputSchema: outputObject(map[string]any{
 				"dry_run":        propBool("是否仅预检"),
 				"can_execute":    propBool("当前是否全部可执行"),
@@ -545,7 +549,7 @@ func purchaseTools() []*Tool {
 			Name: "purchase_search_records", Title: "查询申购记录",
 			Description: "按关键字或状态查询申购记录（采购进度）。query 跨采购单号、追溯号、合同号、物资名称、" +
 				"型号、编码、业务员等匹配；status 精确匹配申购状态（如 已申购 / 已采购 / 部分入库 / 已入库）。" +
-				"返回精简记录与游标分页；结果不返回内部 id，后续用采购单号 / 追溯号 + 物资名称等业务条件定位；" +
+				"返回精简记录与游标分页；结果不返回内部 id，后续查看详情 / 修改时原样传回条目的 ref；" +
 				"需要完整字段时再调用 purchase_get_record。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -566,16 +570,16 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_get_record", Title: "查看申购记录详情",
-			Description: "查看一条申购记录详情（含快照、采购与到货信息、可执行动作与最新 version）。工具不接受内部 id：" +
-				"传 record（业务条件，推荐 purchase_order_no + material_name，或 trace_no / material_code 等）精确查找，" +
+			Description: "查看一条申购记录详情（含快照、采购与到货信息、可执行动作与最新 version）。工具不接受数据库内部 id：" +
+				"传 ref（查询 / 详情结果中的限时签名引用，原样传回，有效期约 30 分钟）精确查看，" +
 				"或传 query（采购单号 / 追溯号 / 物资名称等）模糊查找：匹配唯一时返回详情，" +
-				"匹配多条时返回 RECORD_AMBIGUOUS 和候选，再从候选中补充业务字段到 record 重试。",
+				"匹配多条时返回 RECORD_AMBIGUOUS 和带 ref 的候选，选定目标后用其 ref 重试。ref 被修改或类型 / 项目不匹配返回 REF_INVALID，过期返回 REF_EXPIRED。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
 			InputSchema: anyOfRequired(map[string]any{
-				"record": recordSelectorSchema(),
-				"query":  p("采购单号、追溯号、物资名称等模糊查找（与 record 二选一）"),
-			}, "record", "query"),
+				"ref":   propString("申购记录的限时签名引用（与 query 二选一，原样传回，不要修改）"),
+				"query": p("采购单号、追溯号、物资名称等模糊查找（与 ref 二选一）"),
+			}, "ref", "query"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailRecordSchema(),
 				"summary":        p("结果摘要"),
@@ -585,14 +589,13 @@ func purchaseTools() []*Tool {
 		},
 		{
 			Name: "purchase_update_record", Title: "编辑申购记录",
-			Description: "按 record 业务条件与最新 version 修改一条申购记录，只传需要修改的字段（乐观锁）。" +
-				"record 中的字段匹配记录当前的业务值（编辑前），推荐 purchase_order_no + material_name，或 trace_no / material_code 等；" +
-				"匹配多条时返回 RECORD_AMBIGUOUS 与候选。要修改的字段放在顶层。" +
+			Description: "按 ref 与最新 version 修改一条申购记录，只传需要修改的字段（乐观锁）。" +
+				"ref 来自最近一次查询 / 详情结果，需原样传回（不要修改）；被篡改、类型 / 项目不匹配返回 REF_INVALID，过期返回 REF_EXPIRED。" +
 				"version 来自最近一次查询 / 详情；版本冲突时返回 VERSION_CONFLICT 与 current_version。" +
 				"仅在用户明确要求修改记录时调用。",
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:write", RequiresProject: true,
 			InputSchema: jsonSchemaObject(map[string]any{
-				"record":               recordSelectorSchema(),
+				"ref":                  propString("申购记录的限时签名引用（来自查询 / 详情结果，原样传回，不要修改）"),
 				"version":              propInt("最近查询 / 详情返回的版本号（乐观锁）"),
 				"status":               p("申购状态，如 已申购 / 已采购 / 部分入库 / 已入库"),
 				"purchase_date":        map[string]any{"type": "string", "format": "date", "description": "采购日期"},
@@ -610,7 +613,7 @@ func purchaseTools() []*Tool {
 				"purchase_responsible": p("实际需求人"),
 				"subitem_no":           p("子项号"),
 				"record_remark":        p("记录备注"),
-			}, "record", "version"),
+			}, "ref", "version"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailRecordSchema(),
 				"changed_fields": propStringArray("本次实际修改的字段"),

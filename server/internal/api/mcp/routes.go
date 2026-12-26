@@ -26,12 +26,12 @@ import (
 const maxRequestBodyBytes = 16 * 1024 * 1024
 
 const instructions = "先用 purchase_get_workbench 了解当前用户、当前申购项目、待办数量与建议动作。" +
-	"工具不会返回也不接受数据库内部 id，请用业务字段定位数据：计划用 name + model_spec（或 material_code），记录用 purchase_order_no / trace_no + material_name。" +
+	"工具不返回数据库内部 id，每条申购计划 / 记录都带限时签名引用 ref：后续查看详情、修改或转入时把 ref 原样传回（不要修改或编造；有效期约 30 分钟，过期返回 REF_EXPIRED，被改动或跨类型 / 跨项目返回 REF_INVALID，重新查询即可获取新 ref）。" +
 	"查询申购计划用 purchase_search_plans（bucket 表示业务阶段：uncoded 待编码、ready_to_transfer 可转记录、deferred 暂不申购、archived 已归档；query 搜名称/型号/编码等）；" +
-	"查询结果带 version、workflow_stage、blocking_reasons、available_actions 与 suggested_next。" +
-	"按业务条件查看详情用 purchase_get_plan / purchase_get_record（传 plan / record 条件，或 query 模糊查找）；匹配多条时返回 AMBIGUOUS 与候选，请补充型号、物料编码、日期或数量等条件后再查。" +
-	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检。优先直接采用 suggested_next 里给出的参数。" +
-	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造业务条件、version 或结果。" +
+	"查询结果带 ref、version、workflow_stage、blocking_reasons、available_actions 与 suggested_next。" +
+	"用 purchase_get_plan / purchase_get_record 传 ref 查看详情，也支持 query 模糊查找；匹配多条时返回 AMBIGUOUS 与带 ref 的候选。" +
+	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检并传 refs。优先直接采用 suggested_next 里给出的参数。" +
+	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 ref、version 或结果。" +
 	"当前申购项目固定使用默认项目（MCP 链接只携带 token，不传 project 参数）；写操作只在用户明确要求时执行。" +
 	"知识资源可通过 resources/list 与 resources/read 读取；可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
 
