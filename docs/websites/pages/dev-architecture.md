@@ -116,11 +116,11 @@ web/src/
 | `/warehouse/hua-xing-stock` | `hua-xing-stock` | `views/warehouse/HuaXingStockView.vue` | 需登录 | 华星总库存查询 + Excel 导入（`useImportJob`/`useImportConfirm`）+ 勾选行导出单列「批量查询表」；筛选/分页写 URL；不读取申购记录 |
 | `/warehouse/lite` | `warehouse-lite` | `views/warehouse/SecondaryWarehouseLiteView.vue` | `lite:read` | 二级库 Lite：Excel 导入 + 只读查询（独立权限位，与二级库 Pro 并存） |
 | `/warehouse/operations` | `operations` | `views/warehouse/OperationsView.vue` | 需登录 | 流水列表；行点击/流水号/「详情」都打开 `OperationDetailModal`（单据信息、物资明细、修改、反向冲销） |
-| `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/排序/批量更新/批量转记录/导出、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条/批量转入成功后关闭弹窗并刷新当前计划列表（不自动跳转） |
+| `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/排序/批量更新/批量转记录/导出/调整顺序（默认排序下拖动或上下移动当前页行并保存）、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条/批量转入成功后关闭弹窗并刷新当前计划列表（不自动跳转） |
 | `/procurement/purchase-plan-templates` | `purchase-plan-templates` | `views/procurement/PurchasePlanTemplatesView.vue`（`keepAlive`） | 需登录 | 模板列表/编辑/生成申购计划 |
 | `/procurement/uncoded-materials` | `uncoded-materials` | `views/procurement/UncodedMaterialsView.vue` | 需登录 | 未编码物资（`coded: false`）批量编码与导出 |
 | `/procurement/material-code-library` | `material-code-library` | `views/procurement/MaterialCodeLibraryView.vue` | 需登录 | 编码库列表 + Excel 导入 |
-| `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」/「再次申购」成功后关闭弹窗并刷新当前记录列表、标记计划列表失效（不自动跳转） |
+| `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出/调整顺序（默认排序下拖动或上下移动当前页行并保存）；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」/「再次申购」成功后关闭弹窗并刷新当前记录列表、标记计划列表失效（不自动跳转） |
 | `/my-shares` | `my-shares` | `views/settings/ShareLinksView.vue`（`props: { mineOnly: true }`，`keepAlive`） | 需登录 | 我的分享：只列当前用户创建的分享，可改展示列 / 到期时间、删除、复制链接、导出图片 |
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
@@ -243,7 +243,7 @@ web/src/
 | --- | --- | --- |
 | `auth.ts` | `/auth/login`、`/auth/refresh`、`/auth/me`、`/auth/me/api-token`、`/auth/me/password`、`/auth/qr-sessions*`、`/auth/userscript-sessions/{id}/confirm`、`/auth/handoff-codes/{code}/exchange` | 登录、刷新令牌、取当前用户、读取自己的 MCP 令牌、修改自己的密码、创建扫码会话、SSE 监听扫码结果、取小程序码地址 / 手机端授权 URL Scheme、确认油猴脚本授权会话、兑换小程序登录交接码 |
 | `inventory.ts` | `/dashboard/summary`、`/warehouse/materials*`、`/warehouse/inventory/*` | 工作台汇总、物资档案 CRUD + 小程序码、安全库存策略、库存查询、低库存预警、出入库、流水查询/修改/冲减 |
-| `procurement.ts` | `/procurement/material-codes*`、`/procurement/plans*`、`/procurement/records*`、`/procurement/export-jobs/:id` | 申购计划/记录 CRUD 与批量操作、筛选选项、计划转记录、未编码物资、物料编码库导入（`table=material` 物料表 / `table=price` 价格表）与编码检查、各类导出与导出任务轮询 |
+| `procurement.ts` | `/procurement/material-codes*`、`/procurement/plans*`、`/procurement/records*`、`/procurement/export-jobs/:id` | 申购计划/记录 CRUD 与批量操作、调整展示顺序、筛选选项、计划转记录、未编码物资、物料编码库导入（`table=material` 物料表 / `table=price` 价格表）与编码检查、各类导出与导出任务轮询 |
 | `purchasePlanTemplates.ts` | `/procurement/plan-templates*` | 周期性计划模板 CRUD 与「生成申购计划」 |
 | `huaXingInventory.ts` | `/warehouse/huaxing-inventory*` | 华星总库存查询、筛选选项、Excel 导入任务、最近导入与勾选行批量查询表导出 |
 | `secondaryWarehouse.ts` | `/warehouse/lite-inventory*`（`lite:read` / `lite:write`） | 二级库 Lite 列表、Excel 导入任务与最近导入 |
@@ -271,7 +271,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 44 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 45 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -313,6 +313,7 @@ web/src/
 | `PurchaseRecordDetailModal.vue` | 申购记录详情 / 编辑弹窗（单据、物资、人员、备注、采购与发运、图片；转为计划 / 再次申购 / 新页面打开；申购记录页与申购计划详情弹窗的「查历史」共用） | props：`show: boolean`、`record: PurchaseRecord \| null`；emits：`update:show`、`saved`、`restored: [planId: number]`、`reapplyCreated: [planId: number]` |
 | `PurchaseRecordHistoryDialog.vue` | 申购记录历史弹窗（按物料编码 / 名称 / 型号检索；点击行 emit `select`，由父页面在当前页叠加打开申购记录详情弹窗，不跳转页面） | props：`show: boolean`、`initialName?`、`initialMaterialCode?`、`initialModelSpec?`、`reloadToken?`；emits：`update:show`、`select: [PurchaseRecordRow]`、`search` |
 | `QuantityInput.vue` | 数量输入框：正则限制 1 位小数，用 `isDecimalString` / `compareDecimal` 校验并显示 error/success 状态 | props：`value: string`、`decimalPlaces?`（默认 1）、`max?`、`disabled?`、`placeholder?`；emit：`update:value` |
+| `ReorderDialog.vue` | 调整展示顺序弹窗（申购计划 / 申购记录共用）：列出当前页行，支持拖动手柄或上移 / 下移重排，未改动 / 仅一行 / 保存中时禁用保存；emit 新顺序 id 数组 | props：`show: boolean`、`title: string`、`items: ReorderItem[]`、`loading?`、`modalWidth?`；emits：`update:show`、`save: [ids]` |
 | `ResponsivePagination.vue` | 响应式分页器：桌面端沿用 Naive `n-pagination`（页码 + 每页条数）；手机端（≤768px）渲染紧凑触屏分页条（上一页 / 第 x / y 页 / 共 N 条 / 下一页，隐藏密集页码与条数下拉），翻页后自动滚回列表顶部（桌面表体 / 手机列表卡片） | props：`page: number`、`pageSize: number`、`itemCount: number`、`pageSizes?: number[]`、`showSizePicker?`（默认 true）、`simple?`；emits：`update:page`、`update:page-size` |
 | `ReverseOperationDialog.vue` | 出入库流水冲减弹窗（按行填写冲减数量，`reversed` 回传操作 id） | props：`show: boolean`、`operation: StockOperation \| null`；emits：`update:show`、`reversed: [id: number]` |
 | `ShareColumnPicker.vue` | 分享展示列卡片多选器（至少保留 1 列），创建分享与编辑分享共用 | props：`modelValue: string[]`、`options: ShareColumnOption[]`、`minSelected?`；emit：`update:modelValue` |
@@ -392,7 +393,7 @@ web/src/
 | `constants/shareColumns.ts` | 分享页可展示列定义（键名与后端 Literal 严格一致）：`SHARE_PLAN_COLUMNS`、`SHARE_RECORD_COLUMNS`、`shareColumnOptions()`、`SHARE_DEFAULT_HIDDEN_KEYS = ['status']`、`defaultShareColumnKeys()`，供 `ShareView` 渲染、创建分享与「我的分享」编辑勾选共用 |
 | `constants/table.ts` | `tableColumnWidths`（unit/quantity/date/datetime/status/person/code/identifier/name/material/model/text/action）、`preventTableColumnCompression`、`getTableScrollX` |
 | `types/navigation.ts` | `Permission` 字面量联合（`system:admin` + 各模块 `read/write` + 通配 `read`）、`hasPermission(perms, permission)` |
-| `types/export.ts` / `config/env.ts` | `ExportOption = DropdownOption & { label: string; key: string }`；VITE_* 解析（见 API 客户端一节的 baseURL 说明） |
+| `types/export.ts` / `types/reorder.ts` / `config/env.ts` | `ExportOption = DropdownOption & { label: string; key: string }`；`ReorderItem`（调整顺序弹窗行模型）；VITE_* 解析（见 API 客户端一节的 baseURL 说明） |
 | `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
 | `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
@@ -990,6 +991,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 通用实现 | service 先 `SELECT COUNT(*)` 取 `total`，再按 `LIMIT ? OFFSET ?`（`common.Offset(page, pageSize)`）取当页；列表避免 N+1：主表一次查询 + 每个关系一次 `IN` 查询 |
 | 导出上限 | `common.ExportRowLimit = 10_000`：导出发起前以 `page_size=ExportRowLimit + 1` 试探，超限返回 `EXPORT_RESULT_LIMIT_EXCEEDED`（`details` 带 `total`/`limit`） |
 | 排序参数 | `sort_by` + `sort_order`；`sort_order` 为 `oneof=asc\|desc`（默认 `asc`）；申购计划 / 申购记录的 `sort_by` 限定为结果列（`schema.PurchasePlanResultColumns` 15 值、`schema.PurchaseRecordResultColumns` 24 值，不在集合内即 422），周期性计划的 `sort_by` 为任意字符串 |
+| 手动顺序 | 未传 `sort_by` 时，申购计划 / 申购记录先按 `sort_order ASC`（越小越靠前；0 表示未调整过或新插入），再回落到原有默认排序（计划 `id DESC`；记录申购单号、追溯号倒序后 `id DESC`）；`PATCH /procurement/plans/order`、`PATCH /procurement/records/order` 接收当前页新顺序的子集 `ids`，在事务内按 id 升序锁行后按排序值 1..N 整体回写，未选中的行保持原有相对位置；`sort_by` 显式排序不受手动顺序影响 |
 | 排序列白名单 | `material.PurchaseSortColumns`、`plantemplate.SortColumns`、`purchaserequest.PurchaseRecordSortColumns` 把 `sort_by` 映射到 SQL 列（防止任意列注入）；不在白名单时回退默认排序，固定次级排序键 `id DESC` |
 | 关键词 OR 搜索 | 用 `\|` 或 `｜` 分隔，`common.ContainsAny` / `Where.ContainsAny` 生成 `(col LIKE ? ESCAPE '/' OR …)`，通配符按 `/` 转义 |
 

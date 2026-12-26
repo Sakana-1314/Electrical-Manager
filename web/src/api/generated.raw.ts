@@ -1342,6 +1342,26 @@ export interface paths {
         patch: operations["batch_update_materials_api_v1_procurement_plans_batch_patch"];
         trace?: never;
     };
+    "/api/v1/procurement/plans/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 调整申购计划展示顺序
+         * @description ids 为按新展示顺序排列的计划 id 子集（通常是当前页全部行）；服务端在事务内按 id 升序加锁并重排 sort_order，其余计划保持原有相对位置。
+         */
+        patch: operations["reorder_materials_api_v1_procurement_plans_order_patch"];
+        trace?: never;
+    };
     "/api/v1/procurement/plans/{material_id}": {
         parameters: {
             query?: never;
@@ -1615,6 +1635,26 @@ export interface paths {
         head?: never;
         /** 批量编辑申购记录 */
         patch: operations["batch_edit_purchase_records_api_v1_procurement_records_batch_patch"];
+        trace?: never;
+    };
+    "/api/v1/procurement/records/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * 调整申购记录展示顺序
+         * @description ids 为按新展示顺序排列的申购记录行 id 子集（通常是当前页全部行）；服务端在事务内加锁后重排 sort_order，其余记录保持原有相对位置。
+         */
+        patch: operations["reorder_purchase_records_api_v1_procurement_records_order_patch"];
         trace?: never;
     };
     "/api/v1/procurement/records/{line_id}": {
@@ -11803,6 +11843,20 @@ export interface components {
             line_id: number;
             /** Version */
             version: number;
+        };
+        /**
+         * PurchaseReorderRequest
+         * @example {
+         *       "ids": [
+         *         4,
+         *         2,
+         *         1
+         *       ]
+         *     }
+         */
+        PurchaseReorderRequest: {
+            /** Ids */
+            ids: number[];
         };
         /**
          * RefreshTokenRequest
@@ -25974,6 +26028,101 @@ export interface operations {
             };
         };
     };
+    reorder_materials_api_v1_procurement_plans_order_patch: {
+        parameters: {
+            query?: {
+                project_id?: number | null;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     material_detail_api_v1_procurement_plans__material_id__get: {
         parameters: {
             query?: {
@@ -28870,6 +29019,101 @@ export interface operations {
                      *       "message": "数据已被其他用户修改，请刷新后重试",
                      *       "details": {},
                      *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    reorder_purchase_records_api_v1_procurement_records_order_patch: {
+        parameters: {
+            query?: {
+                project_id?: number | null;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchaseReorderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

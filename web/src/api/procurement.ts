@@ -22,6 +22,7 @@ import type {
   PurchasePlanResultExportRequest,
   PurchaseRecordResultExportRequest,
   PurchaseRecordWrite,
+  PurchaseReorderRequest,
 } from './generated'
 
 /** 项目筛选值：数字 = 单个项目；'all' / 空串 = 全部项目（显式传 query 以跳过客户端默认项目注入）。 */
@@ -187,6 +188,15 @@ export const procurementApi = {
         withProjectQuery(config, projectId),
       )
       .then((r) => r.data),
+  /** 调整申购计划展示顺序：ids 为当前页按新展示顺序排列的计划 id */
+  reorderMaterials: (
+    payload: PurchaseReorderRequest,
+    projectId?: ProcurementProjectFilter,
+    config?: AxiosRequestConfig,
+  ) =>
+    apiClient
+      .patch<void>('/procurement/plans/order', payload, withProjectQuery(config, projectId))
+      .then((r) => r.data),
   deleteMaterial: (id: number, version: number, projectId?: number | null) =>
     apiClient.delete(`/procurement/plans/${id}`, {
       headers: { 'If-Match': String(version) },
@@ -272,6 +282,15 @@ export const procurementApi = {
         payload,
         withProjectQuery(config, projectId),
       )
+      .then((r) => r.data),
+  /** 调整申购记录展示顺序：ids 为当前页按新展示顺序排列的申购记录行 id */
+  reorderRecords: (
+    payload: PurchaseReorderRequest,
+    projectId?: ProcurementProjectFilter,
+    config?: AxiosRequestConfig,
+  ) =>
+    apiClient
+      .patch<void>('/procurement/records/order', payload, withProjectQuery(config, projectId))
       .then((r) => r.data),
   recordFilterOptions: (projectId?: ProcurementProjectFilter) =>
     apiClient

@@ -3,6 +3,7 @@ package material
 import (
 	"database/sql"
 	"fmt"
+	"sort"
 	"strings"
 	"time"
 
@@ -319,7 +320,7 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		return nil, err
 	}
 	var rows []model.PurchaseMaterial
-	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?)"+scope+" FOR UPDATE", append([]any{ids}, sargs...)...); err != nil {
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?)"+scope+" ORDER BY id FOR UPDATE", append([]any{ids}, sargs...)...); err != nil {
 		return nil, err
 	}
 	items := wrapPurchases(rows)
@@ -418,6 +419,99 @@ func DeletePurchase(s *db.Session, item *Purchase, version *int64, isAdmin bool)
 		return err
 	}
 	common.BumpPurchaseOptions(s)
+	return nil
+}
+
+// ReorderPurchases 调整申购计划展示顺序：ids 是按新顺序排列的行 id 子集（通常是当前页全部行），
+// 其余计划保持原有相对位置。为避免并发调整互相覆盖，事务内先按 id 升序锁定全部计划行（固定加锁顺序
+// 避免与其它按 id 批量加锁的写操作死锁），按当前展示顺序回填后整体写回 1..N 的 sort_order
+// （值越小越靠前；新计划 sort_order=0 仍在最前）。调用方负责请求级事务提交。
+func ReorderPurchases(s *db.Session, ids []int64) error {
+	if len(ids) <= 1 {
+		return nil
+	}
+	var rows []struct {
+		ID        int64 `db:"id"`
+		ProjectID int64 `db:"project_id"`
+		SortOrder int64 `db:"sort_order"`
+	}
+	if err := s.Select(&rows, "SELECT id, project_id, sort_order FROM purchase_material ORDER BY id FOR UPDATE"); err != nil {
+		return err
+	}
+	projects := make(map[int64]int64, len(rows))
+	oldSort := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		projects[r.ID] = r.ProjectID
+		oldSort[r.ID] = r.SortOrder
+	}
+	pid := s.ProjectIDOrZero()
+	for _, id := range ids {
+		projectID, ok := projects[id]
+		if !ok || (!s.IsSystem() && projectID != pid) {
+			return apperr.NotFound("申购计划")
+		}
+	}
+	sort.Slice(rows, func(i, j int) bool {
+		if rows[i].SortOrder != rows[j].SortOrder {
+			return rows[i].SortOrder < rows[j].SortOrder
+		}
+		return rows[i].ID > rows[j].ID
+	})
+	order := make([]int64, len(rows))
+	wanted := make(map[int64]bool, len(ids))
+	for i, r := range rows {
+		order[i] = r.ID
+	}
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	slots := make([]int, 0, len(ids))
+	for i, id := range order {
+		if wanted[id] {
+			slots = append(slots, i)
+		}
+	}
+	if len(slots) != len(ids) {
+		return apperr.New("VALIDATION_ERROR", "申购计划 id 不能重复").WithStatus(422)
+	}
+	for i, slot := range slots {
+		order[slot] = ids[i]
+	}
+	updates := make([]sortUpdate, 0, len(order))
+	for i, id := range order {
+		rank := int64(i + 1)
+		if oldSort[id] != rank {
+			updates = append(updates, sortUpdate{ID: id, SortOrder: rank})
+		}
+	}
+	return applySortUpdates(s, "purchase_material", updates)
+}
+
+type sortUpdate struct {
+	ID        int64
+	SortOrder int64
+}
+
+// applySortUpdates 分块批量回写 sort_order（200 行一批），避免逐行往返；不刷新 version / updated_at。
+func applySortUpdates(s *db.Session, table string, updates []sortUpdate) error {
+	const chunkSize = 200
+	for start := 0; start < len(updates); start += chunkSize {
+		end := start + chunkSize
+		if end > len(updates) {
+			end = len(updates)
+		}
+		placeholders := make([]string, 0, end-start)
+		args := make([]any, 0, (end-start)*2)
+		for _, u := range updates[start:end] {
+			placeholders = append(placeholders, "(CAST(? AS BIGINT), CAST(? AS BIGINT))")
+			args = append(args, u.ID, u.SortOrder)
+		}
+		q := "UPDATE `" + table + "` AS t SET sort_order = v.sort_order FROM (VALUES " +
+			strings.Join(placeholders, ", ") + ") AS v(id, sort_order) WHERE t.id = v.id"
+		if _, err := s.Exec(q, args...); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -550,7 +644,9 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	if err := s.Get(&total, "SELECT COUNT(*) FROM purchase_material"+w.SQL(), w.Args...); err != nil {
 		return nil, 0, err
 	}
-	order := "id DESC"
+	// 默认按手动维护的展示顺序（sort_order 越小越靠前）；sort_order 都为 0（未调整过或新插入）时
+	// 回落到原有的 id 倒序，保证未调整顺序时的展示与历史一致。
+	order := "sort_order ASC, id DESC"
 	if q.SortBy != nil {
 		if col, ok := PurchaseSortColumns[*q.SortBy]; ok {
 			dir := "ASC"

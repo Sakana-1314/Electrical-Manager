@@ -37,9 +37,9 @@ flowchart LR
 | 初始化 / 小程序出库 | `SourceType.INITIALIZATION` / `SourceType.MINI_PROGRAM` | 初始化库存是首次建账入库（仍是正常入库流水，且只能是入库）；小程序出库落库时 `source_type` 记为 `MANUAL`，以 `mini_program_user_name_snapshot` 非空作为来源判据 |
 | 安全库存 | `stock_replenishment_policy.minimum_qty` | 每物资一条策略，可单独启用；`enabled=false` 时不计入低库存，`CHECK (minimum_qty >= 0)` |
 | 低库存 | `is_low_stock` | 查询时实时计算、不落库：`policy.enabled && current_qty <= minimum_qty`；只做仓库自身预警，不读取申购数据 |
-| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；不再关联二级库物资 |
+| 申购计划 | `purchase_material` | 一条记录代表一次申购计划；不再关联二级库物资；`sort_order` 维护手动展示顺序 |
 | 未编码物资 | `material_code IS NULL` | 无独立状态字段；未编码计划不能转入申购记录，也不能导出 WMS 申购表 |
-| 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上 |
+| 申购记录 | `purchase_request` + `purchase_request_line` | 一条记录行对应一个计划快照 + 采购跟踪字段；转入时把计划字段全部快照到行上；`purchase_request_line.sort_order` 维护手动展示顺序 |
 | 申购单号 / 追溯号 | `purchase_request.purchase_order_no` / `purchase_request_line.trace_no` | 申购单号是公司系统单据号，默认「申购 2026/7/17」（同一天重复默认生成时自动追加 `-2`、`-3` 保证唯一），可编辑，整单同步按它分组；追溯号是外部平台查询键，同一追溯号可命中多行 |
 | 子项号 | `subitem_no` | 自由文本，用于标识设备/系统子项，非唯一键 |
 | 申购状态 | `purchase_request_line.status` | `VARCHAR(128)`，默认「已申购」；取值由数据决定（筛选项由 `purchase_status_options` 从库中 distinct 得出），同步时以平台数据为准、可进可退 |
@@ -542,6 +542,7 @@ erDiagram
 | `purchase_material` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号 |
 | `purchase_material` | `remark` | VARCHAR(1000) | 是 | NULL | 备注 |
 | `purchase_material` | `status` | ENUM('NORMAL','DEFERRED','ARCHIVED') | 否 | `'NORMAL'` | 计划状态，接口序列化为 正常 / 暂不申购 / 已归档 |
+| `purchase_material` | `sort_order` | BIGINT | 否 | `0` | 手动展示顺序（越小越靠前；0 表示未调整过，按默认排序排在最前） |
 | `purchase_material` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_material(id)`；`ix_purchase_material_project_status(project_id, status)` |
 
 </TabsContent>
@@ -618,6 +619,7 @@ erDiagram
 | `purchase_request_line` | `salesperson` | VARCHAR(128) | 是 | NULL | 业务员 |
 | `purchase_request_line` | `contract_sign_date` | DATE | 是 | NULL | 合同签订日期（物资级） |
 | `purchase_request_line` | `unit_price` | DECIMAL(18, 2) | 是 | NULL | 单价（人民币，物资级；平台同步只补空值，也可人工填写） |
+| `purchase_request_line` | `sort_order` | BIGINT | 否 | `0` | 手动展示顺序（越小越靠前；0 表示未调整过，按默认排序排在最前） |
 | `purchase_request_line` | *索引 / 外键* | — | — | — | 索引 `pk_purchase_request_line(id)`、`ix_purchase_request_line_trace_no(trace_no)`、`ix_purchase_request_line_project_status(project_id, status)`；唯一约束 `uq_purchase_request_line_project_source_plan(project_id, source_plan_id)`；检查约束 `ck_purchase_request_line_purchase_positive`；外键 `purchase_request_id → purchase_request.id`（`ON DELETE CASCADE`） |
 | `purchase_request_line_image` | `line_id` | BIGINT UNSIGNED | 否 | 无 | 主键之一，关联申购记录行 |
 | `purchase_request_line_image` | `file_id` | VARCHAR(36) | 否 | 无 | 主键之一，关联文件 |

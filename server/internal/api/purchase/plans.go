@@ -449,6 +449,21 @@ func batchUpdateMaterials(c *web.Ctx) error {
 	return c.OK(material.PurchaseReads(items))
 }
 
+// reorderMaterials 调整申购计划展示顺序：ids 为当前页按新顺序排列的计划 id。
+// 行锁与 sort_order 重排都在 material.ReorderPurchases 内完成，处理器返回后统一提交事务。
+func reorderMaterials(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.PurchaseReorderRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if err := material.ReorderPurchases(c.DB, data.IDs); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
 func materialDetail(c *web.Ctx) error {
 	p := c.Params()
 	id := p.PathInt("material_id")

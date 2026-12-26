@@ -263,6 +263,22 @@ func (b *BatchUpdatePurchaseRecordsRequest) Validate(loc []any) []web.FieldError
 	return nil
 }
 
+// ---------------- 调整展示顺序 ----------------
+
+// PurchaseReorderRequest 调整申购计划 / 申购记录展示顺序的请求：
+// ids 是按新展示顺序排列的行 id 子集（通常是当前页全部行）；服务端把它们依次放回原来的位置槽位，
+// 其余行保持原有相对顺序。
+type PurchaseReorderRequest struct {
+	IDs []int64 `json:"ids" v:"required,min=1,max=200"`
+}
+
+func (r *PurchaseReorderRequest) Validate(loc []any) []web.FieldError {
+	if !uniqueInts(r.IDs) {
+		return []web.FieldError{web.ValueError(fieldLoc(loc, "ids"), "ids must be unique", r.IDs)}
+	}
+	return nil
+}
+
 // ---------------- 申购计划其它请求 ----------------
 
 // PurchasePlanExportRequest 对应 PurchasePlanExportRequest。

@@ -26,6 +26,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 import { markListStale } from '@/composables/useListRefresh'
 import PurchasePlanDetailModal from '@/components/PurchasePlanDetailModal.vue'
+import ReorderDialog from '@/components/ReorderDialog.vue'
 import ActionMenuButton from '@/components/ActionMenuButton.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import ColumnVisibilityPicker from '@/components/ColumnVisibilityPicker.vue'
@@ -59,6 +60,7 @@ import { usePagedTable } from '@/composables/usePagedTable'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderQuantityWithUnit, renderTwoLineText } from '@/utils/tableText'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import type { ReorderItem } from '@/types/reorder'
 
 const router = useRouter()
 const route = useRoute()
@@ -357,6 +359,37 @@ const batchOptions = computed(() => [
 function handleBatchSelect(key: string) {
   if (key === 'edit') openBatchEdit()
   if (key === 'move') openBatchMove()
+}
+const showReorder = ref(false)
+const reorderSaving = ref(false)
+const canReorder = computed(() => items.value.length > 1 && !loading.value)
+const reorderItems = computed<ReorderItem[]>(() =>
+  items.value.map((item) => ({
+    id: item.id,
+    title: item.name || '未命名申购计划',
+    subtitle: [item.model_spec, item.material_code].filter(Boolean).join(' · '),
+  })),
+)
+function openReorder() {
+  if (filters.sort_by) {
+    message.warning('请先将排序恢复为默认后再调整顺序')
+    return
+  }
+  if (items.value.length < 2) return
+  showReorder.value = true
+}
+async function saveReorder(ids: Array<number | string>) {
+  reorderSaving.value = true
+  try {
+    await procurementApi.reorderMaterials({ ids: ids.map((id) => Number(id)) }, filters.project_id)
+    message.success('申购计划顺序已调整')
+    showReorder.value = false
+    await load()
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '调整顺序失败')
+  } finally {
+    reorderSaving.value = false
+  }
 }
 const showShare = ref(false)
 const exportLoading = computed(
@@ -1219,6 +1252,9 @@ onBeforeUnmount(() => {
                     :options="batchOptions"
                     @select="handleBatchSelect"
                   />
+                  <n-button secondary :disabled="!canReorder" @click="openReorder"
+                    >调整顺序</n-button
+                  >
                   <n-button type="primary" @click="openCreate">新建申购计划</n-button>
                 </template>
               </n-space>
@@ -1497,6 +1533,13 @@ onBeforeUnmount(() => {
       @deleted="handlePlanDeleted"
       @moved="handlePlanMoved"
       @list-changed="handlePlanListChanged"
+    />
+    <ReorderDialog
+      v-model:show="showReorder"
+      title="调整申购计划顺序"
+      :items="reorderItems"
+      :loading="reorderSaving"
+      @save="saveReorder"
     />
     <ShareLinkDialog
       v-model:show="showShare"

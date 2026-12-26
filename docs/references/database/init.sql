@@ -478,6 +478,7 @@ CREATE TABLE IF NOT EXISTS purchase_material (
   subitem_no VARCHAR(64) NULL,
   remark VARCHAR(1000) NULL,
   status purchaseplanstatus NOT NULL DEFAULT 'NORMAL',
+  sort_order BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
@@ -603,6 +604,7 @@ CREATE TABLE IF NOT EXISTS purchase_request_line (
   salesperson VARCHAR(128) NULL,
   contract_sign_date DATE NULL,
   unit_price NUMERIC(18, 2) NULL,
+  sort_order BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
@@ -1592,6 +1594,7 @@ COMMENT ON COLUMN purchase_material."usage" IS '用途';
 COMMENT ON COLUMN purchase_material."subitem_no" IS '子项号';
 COMMENT ON COLUMN purchase_material."remark" IS '备注';
 COMMENT ON COLUMN purchase_material."status" IS '计划状态，接口序列化为 正常 / 暂不申购 / 已归档';
+COMMENT ON COLUMN purchase_material."sort_order" IS '手动展示顺序（越小越靠前；0 表示未调整过，按默认顺序排在最前）';
 COMMENT ON COLUMN purchase_material."created_at" IS '创建时间';
 COMMENT ON COLUMN purchase_material."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_material."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
@@ -1662,6 +1665,7 @@ COMMENT ON COLUMN purchase_request_line."vessel_no" IS '船号（物资级；平
 COMMENT ON COLUMN purchase_request_line."salesperson" IS '业务员';
 COMMENT ON COLUMN purchase_request_line."contract_sign_date" IS '合同签订日期（物资级）';
 COMMENT ON COLUMN purchase_request_line."unit_price" IS '单价（人民币，物资级；平台同步只补空值，也可人工填写）';
+COMMENT ON COLUMN purchase_request_line."sort_order" IS '手动展示顺序（越小越靠前；0 表示未调整过，按默认顺序排在最前）';
 COMMENT ON COLUMN purchase_request_line."created_at" IS '创建时间';
 COMMENT ON COLUMN purchase_request_line."updated_at" IS '更新时间';
 COMMENT ON COLUMN purchase_request_line."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
