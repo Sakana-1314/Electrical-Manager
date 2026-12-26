@@ -403,6 +403,10 @@ a {
   --n-height: var(--control-height) !important;
   --n-font-size: var(--control-font-size) !important;
 }
+/* 分页按钮与每页条数选择器同高（34px），避免页码 28px / 选择器 34px 高低不齐 */
+.n-pagination {
+  --n-item-size: var(--control-height) !important;
+}
 /* 输入框右侧的复制 / 重新生成等按钮与输入框同高，避免 34px 框配 28px 按钮 */
 .n-input-group .n-button {
   height: var(--control-height);
@@ -1281,7 +1285,8 @@ body:has(.data-table-bulk) .back-to-top {
   border-top: 1px solid var(--color-border-subtle);
 }
 /* 列表页分页器悬浮固定在视口底部右侧，不占表格卡片高度（卡片只负责表格区；
- * 弹窗里的 .pagination-bar 仍走上面的文档流样式，不受影响）。 */
+ * 弹窗里的 .pagination-bar 仍走上面的文档流样式，不受影响）。
+ * 形状为方角矩形（不用胶囊大圆角），高度与回顶圆钮 / 批量条统一取 --floating-dock-height。 */
 .page:has(.data-table) .pagination-bar {
   position: fixed;
   right: max(24px, env(safe-area-inset-right));
@@ -1291,12 +1296,13 @@ body:has(.data-table-bulk) .back-to-top {
   align-items: center;
   justify-content: flex-end;
   box-sizing: border-box;
+  height: var(--floating-dock-height, 42px);
   max-width: calc(100vw - 32px);
   margin: 0;
-  padding: 8px 14px;
+  padding: 0 10px;
   overflow-x: auto;
   border: 1px solid var(--color-border);
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--color-surface);
   box-shadow: var(--shadow-card-strong);
   scrollbar-width: none;
@@ -1458,6 +1464,7 @@ body:has(.data-table-bulk) .back-to-top {
     left: auto;
     bottom: auto;
     width: auto;
+    height: auto;
     max-width: none;
     display: flex;
     justify-content: center;

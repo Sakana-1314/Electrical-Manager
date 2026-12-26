@@ -121,7 +121,7 @@ function goToPage(nextPage: number): void {
 .mobile-pager__button {
   flex: none;
   min-width: 72px;
-  min-height: 38px;
+  min-height: var(--floating-dock-height, 40px);
   padding: 0 8px;
   font-size: 13px;
 }

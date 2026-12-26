@@ -46,6 +46,13 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
     )
+    // 悬浮分页器为方角矩形、与回顶圆钮 / 批量条等高，内部页码与每页条数选择器同高
+    const floatingPaginationRule =
+      styles.match(/\.page:has\(\.data-table\) \.pagination-bar \{[^}]*\}/)?.[0] ?? ''
+    expect(floatingPaginationRule).toContain('height: var(--floating-dock-height, 42px);')
+    expect(floatingPaginationRule).toContain('border-radius: 0;')
+    expect(floatingPaginationRule).not.toContain('border-radius: 999px;')
+    expect(styles).toMatch(/\.n-pagination \{\s*--n-item-size: var\(--control-height\) !important;/)
   })
 
   it('悬浮控件不压表格高度：底部留白加在表体滚动内容里，滚到底最后一行可完整露出', () => {
