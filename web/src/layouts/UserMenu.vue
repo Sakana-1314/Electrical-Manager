@@ -22,6 +22,10 @@ import {
   isBackendMenuKey,
 } from '@/layouts/backendMenu'
 import { resetAppTabs } from '@/composables/useAppTabs'
+import {
+  useDropdownSafeTriangle,
+  userMenuDropdownMenuProps,
+} from '@/composables/useDropdownSafeTriangle'
 import { useTableMode } from '@/composables/useTableMode'
 
 const props = withDefaults(
@@ -46,6 +50,8 @@ const auth = useAuthStore()
 const project = useProjectStore()
 const theme = useThemeStore()
 const table = useTableMode()
+// 级联子菜单（外观 / 表格 / 线路）的「安全三角区」：斜向移入子菜单时不被其它菜单项截胡
+useDropdownSafeTriangle()
 /** 「用户设置」弹窗：个人资料只读，只能改密码与复制自己的 MCP 令牌。 */
 const showAccountSettings = ref(false)
 
@@ -75,7 +81,8 @@ const permissionLabel = computed(() => {
 })
 
 /* ============ 左下角用户下拉：外观（自动 / 浅色 / 深色）+ 表格 + 线路 ============
- * 入口在侧栏（移动端在抽屉）左下角，下拉向上展开，子菜单向右浮现。
+ * 入口在侧栏（移动端在抽屉）左下角，下拉向上展开，子菜单向右浮现；
+ * 斜向移入子菜单时按安全三角区保持展开（useDropdownSafeTriangle）。
  * 「外观」一级同样是二级菜单：当前档位显示对勾，父项图标反映当前实际明暗；
  * 菜单结构在 appearanceMenu.ts（有单测）。
  * 「线路」只在配置了多条后端地址时出现：当前线路显示对勾，切换后整页刷新；
@@ -141,6 +148,7 @@ function logout() {
   <n-dropdown
     :options="userMenuOptions"
     :z-index="zIndex"
+    :menu-props="userMenuDropdownMenuProps"
     placement="top-start"
     trigger="click"
     @select="onUserMenuSelect"
