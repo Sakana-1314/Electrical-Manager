@@ -1,6 +1,6 @@
 .assistant-page {
   min-height: 100vh;
-  padding: 24rpx 28rpx calc(280rpx + env(safe-area-inset-bottom));
+  padding: 24rpx 28rpx calc(344rpx + env(safe-area-inset-bottom));
   background: var(--app-bg);
 }
 
@@ -343,7 +343,7 @@
   right: 0;
   left: 0;
   z-index: 90;
-  padding: 12rpx 24rpx calc(16rpx + env(safe-area-inset-bottom));
+  padding: 12rpx 24rpx calc(80rpx + env(safe-area-inset-bottom));
   background: var(--app-bg);
 }
 
@@ -425,17 +425,20 @@
   height: 80rpx;
   align-items: center;
   justify-content: center;
+  border: 2rpx solid var(--app-brand-border);
   border-radius: 50%;
-  color: var(--app-text-secondary);
-}
-
-.composer-voice-active {
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
 }
 
+.composer-voice-active {
+  border-color: var(--app-brand);
+  background: var(--app-brand);
+  color: var(--app-on-brand);
+}
+
 .composer-voice-hover {
-  opacity: 0.7;
+  opacity: 0.82;
 }
 
 .composer-voice-disabled {
@@ -474,7 +477,7 @@
 .history-sheet {
   box-sizing: border-box;
   max-height: 76vh;
-  padding: 16rpx 28rpx calc(32rpx + env(safe-area-inset-bottom));
+  padding: 16rpx 28rpx calc(80rpx + env(safe-area-inset-bottom));
   border-radius: 28rpx 28rpx 0 0;
   background: var(--app-surface);
 }
