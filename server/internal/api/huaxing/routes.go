@@ -28,6 +28,7 @@ func Register(r *web.Router) {
 	// 任务轮询需同时放行查看者与导入者。
 	g.GET("/import-jobs/{job_id}", getImportJob, auth.RequireAnyPermission(domain.PermHuaxingRead, domain.PermHuaxingWrite))
 	g.GET("/{id}", detail, auth.HuaxingReader)
+	g.GET("/{id}/share-image", shareImage, auth.HuaxingReader)
 }
 
 // periodicFeed 微信客户端周期性拉取的数据下载地址：无需鉴权，直接返回全量库存紧凑数据。

@@ -5,6 +5,7 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { canWriteHazards } = require('../../../../utils/features');
 const { decorateHazard, decorateImage } = require('../../../../utils/hazard');
 const { cleanStringFields } = require('../../../../utils/display');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 const HAZARD_STATUSES = ['待整改', '整改受阻', '已整改'];
@@ -67,6 +68,7 @@ Page({
         afterImages: hazard.after_images || [],
       },
     });
+    prepareShareCard(this, `/hazards/${this.data.hazardId}/share-image`);
   },
 
   onStatusChange(event) {
@@ -187,9 +189,12 @@ Page({
 
   onShareAppMessage() {
     const hazard = this.data.hazard;
-    return {
-      title: hazard ? `${t('shareHazardDetail')} · ${hazard.description}` : t('shareHazardDetail'),
-      path: `/packages/hazard/pages/hazard-detail/hazard-detail?id=${this.data.hazardId}`,
-    };
+    return shareCardPayload(
+      {
+        title: hazard ? `${t('shareHazardDetail')} · ${hazard.description}` : t('shareHazardDetail'),
+        path: `/packages/hazard/pages/hazard-detail/hazard-detail?id=${this.data.hazardId}`,
+      },
+      this,
+    );
   },
 });

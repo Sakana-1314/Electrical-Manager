@@ -4,6 +4,7 @@ const { imageUrl } = require('../../../../utils/inventory');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 Page({
@@ -61,6 +62,7 @@ Page({
           })),
         }),
       });
+      prepareShareCard(this, `/ledger/items/${id}/share-image`);
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {
       this.setData({ failed: true });
@@ -77,10 +79,13 @@ Page({
 
   onShareAppMessage() {
     const record = this.data.record;
-    return {
-      title: record ? `${t('shareLedgerDetail')} · ${record.name}` : t('shareLedgerDetail'),
-      path: `/packages/ledger/pages/ledger-detail/ledger-detail?id=${this.recordId}`,
-    };
+    return shareCardPayload(
+      {
+        title: record ? `${t('shareLedgerDetail')} · ${record.name}` : t('shareLedgerDetail'),
+        path: `/packages/ledger/pages/ledger-detail/ledger-detail?id=${this.recordId}`,
+      },
+      this,
+    );
   },
 
   retry() {

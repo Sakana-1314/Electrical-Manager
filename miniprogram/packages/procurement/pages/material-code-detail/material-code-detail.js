@@ -3,6 +3,7 @@ const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 Page({
@@ -51,6 +52,7 @@ Page({
           unit_price_label: price ? `${price} 元` : '',
         }),
       });
+      prepareShareCard(this, `/procurement/material-codes/${id}/share-image`);
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {
       this.setData({ failed: true });
@@ -65,10 +67,13 @@ Page({
   },
   onShareAppMessage() {
     const detail = this.data.detail;
-    return {
-      title: detail ? `${t('shareMaterialCodeDetail')} · ${detail.name || detail.material_code}` : t('shareMaterialCodeDetail'),
-      path: `/packages/procurement/pages/material-code-detail/material-code-detail?id=${this.detailId}`,
-    };
+    return shareCardPayload(
+      {
+        title: detail ? `${t('shareMaterialCodeDetail')} · ${detail.name || detail.material_code}` : t('shareMaterialCodeDetail'),
+        path: `/packages/procurement/pages/material-code-detail/material-code-detail?id=${this.detailId}`,
+      },
+      this,
+    );
   },
 
   showError(error) {

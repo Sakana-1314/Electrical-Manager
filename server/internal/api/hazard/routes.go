@@ -29,6 +29,7 @@ func Register(r *web.Router) {
 	g.PATCH("/types/{type_id}", updateType, auth.HazardWriter)
 	g.DELETE("/types/{type_id}", deleteType, auth.HazardWriter)
 	g.GET("/{hazard_id}", getHazard, auth.HazardReader)
+	g.GET("/{hazard_id}/share-image", hazardShareImage, auth.HazardReader)
 	g.POST("", createHazard, auth.HazardWriter)
 	g.PATCH("/{hazard_id}", updateHazard, auth.HazardWriter)
 	g.DELETE("/{hazard_id}", deleteHazard, auth.HazardWriter)

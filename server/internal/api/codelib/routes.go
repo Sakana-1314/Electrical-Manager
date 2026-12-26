@@ -27,6 +27,7 @@ func Register(r *web.Router) {
 	g.POST("/import", importCodes, auth.PurchaseWriter)
 	g.GET("/import-jobs/{job_id}", getImportJob, auth.PurchaseReader)
 	g.GET("/{id}", detail, auth.PurchaseReader)
+	g.GET("/{id}/share-image", shareImage, auth.PurchaseReader)
 }
 
 // detail 物料编码详情（网页端与小程序详情共用；无单价时 unit_price 为 null）。

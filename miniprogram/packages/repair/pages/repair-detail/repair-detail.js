@@ -13,6 +13,7 @@ const {
   splitIsoDateTime,
   toIsoDateTime,
 } = require('../../../../utils/repair');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 const PAGE_ROUTE = '/packages/repair/pages/repair-detail/repair-detail';
@@ -99,6 +100,7 @@ Page({
     try {
       const result = await request({ url: `/repairs/${id}` });
       const repair = cleanStringFields(decorateRepair(result));
+      prepareShareCard(this, `/repairs/${id}/share-image`);
       const user = this.user || {};
       const isOwner = Boolean(repair.reporter_id && repair.reporter_id === user.id);
       const canWrite = this.data.canWrite;
@@ -349,9 +351,12 @@ Page({
 
   onShareAppMessage() {
     const repair = this.data.repair;
-    return {
-      title: repair ? `${t('shareRepairDetail')} · ${repair.equipment_name}` : t('shareRepairDetail'),
-      path: `${PAGE_ROUTE}?id=${this.data.repairId}`,
-    };
+    return shareCardPayload(
+      {
+        title: repair ? `${t('shareRepairDetail')} · ${repair.equipment_name}` : t('shareRepairDetail'),
+        path: `${PAGE_ROUTE}?id=${this.data.repairId}`,
+      },
+      this,
+    );
   },
 });

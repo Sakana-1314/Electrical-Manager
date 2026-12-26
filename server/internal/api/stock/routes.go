@@ -17,6 +17,7 @@ func Register(r *web.Router) {
 	m.GET("/by-uuid/{material_uuid}", materialByUUID, auth.WarehouseReader)
 	m.GET("/mini-program-codes/{material_uuid}", materialMiniProgramCode, auth.WarehouseReader)
 	m.GET("/{material_id}", materialDetail, auth.WarehouseReader)
+	m.GET("/{material_id}/share-image", materialShareImage, auth.WarehouseReader)
 	m.GET("/{material_id}/mini-program-code", materialMiniProgramCodeRedirect, auth.WarehouseReader)
 	m.PATCH("/{material_id}", updateMaterial, auth.WarehouseWriter)
 	m.DELETE("/{material_id}", deleteMaterial, auth.WarehouseWriter)

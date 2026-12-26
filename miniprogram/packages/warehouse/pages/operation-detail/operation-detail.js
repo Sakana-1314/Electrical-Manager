@@ -6,6 +6,7 @@ const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields, present } = require('../../../../utils/display');
 const { hasPermission } = require('../../../../utils/features');
 const { formatDateTime } = require('../../../../utils/time');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 const SOURCE_KEYS = {
@@ -126,6 +127,7 @@ Page({
     try {
       const result = await request({ url: `/warehouse/inventory/operations/${id}` });
       this.setData({ operation: decorateOperation(result, canWrite) });
+      prepareShareCard(this, `/warehouse/inventory/operations/${id}/share-image`);
       wx.pageScrollTo({ scrollTop: 0, duration: 0 });
     } catch (error) {
       this.setData({ failed: true });
@@ -215,10 +217,13 @@ Page({
   },
 
   onShareAppMessage() {
-    return {
-      title: t('operationDetailTitle'),
-      path: this.detailPath(),
-    };
+    return shareCardPayload(
+      {
+        title: t('operationDetailTitle'),
+        path: this.detailPath(),
+      },
+      this,
+    );
   },
 
   showError(error) {

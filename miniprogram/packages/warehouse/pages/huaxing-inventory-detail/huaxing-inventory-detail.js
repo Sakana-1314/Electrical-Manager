@@ -4,6 +4,7 @@ const { findSnapshotItem } = require('../../../../utils/huaxing');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields } = require('../../../../utils/display');
+const { prepareShareCard, shareCardPayload } = require('../../../../utils/shareCard');
 const Toast = toastModule.default || toastModule;
 
 /** 有 huaxing:read 权限才允许读微信周期性更新缓存（没权限时走接口由后端拒绝）。 */
@@ -93,6 +94,7 @@ Page({
       loading: false,
       failed: false,
     });
+    prepareShareCard(this, `/warehouse/huaxing-inventory/${this.detailId}/share-image`);
     wx.pageScrollTo({ scrollTop: 0, duration: 0 });
   },
 
@@ -113,10 +115,13 @@ Page({
 
   onShareAppMessage() {
     const detail = this.data.detail;
-    return {
-      title: detail ? `${t('shareHuaxingInventoryDetail')} · ${detail.name || detail.material_code}` : t('shareHuaxingInventoryDetail'),
-      path: `/packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail?id=${this.detailId}`,
-    };
+    return shareCardPayload(
+      {
+        title: detail ? `${t('shareHuaxingInventoryDetail')} · ${detail.name || detail.material_code}` : t('shareHuaxingInventoryDetail'),
+        path: `/packages/warehouse/pages/huaxing-inventory-detail/huaxing-inventory-detail?id=${this.detailId}`,
+      },
+      this,
+    );
   },
 
   showError(error) {
