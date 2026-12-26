@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router'
 import { type MenuOption } from 'naive-ui'
 import { ArrowUpOutline, MenuOutline } from '@vicons/ionicons5'
@@ -72,18 +72,44 @@ const panelColumnStyle = { display: 'flex', flexDirection: 'column', overflow: '
 
 /**
  * 内容区滚动：导航条固定在内容区上方，只有 n-layout-content 内的页面内容滚动。
- * 回到顶部按钮在页面向下滚动超过 360px 后出现，点击平滑滚回内容顶部。
+ * 回到顶部按钮同时接管页面级滚动与固定表格区里的表体内部滚动（列表页现在只在表体内滚动）：
+ * 任一可滚动区域向下滚过 360px 即出现，点击平滑滚回各自顶部。
  */
 const BACK_TO_TOP_THRESHOLD = 360
 type ContentScrollTo = (options: { top: number; behavior: 'auto' | 'smooth' }) => void
-const contentRef = ref<{ scrollTo: ContentScrollTo } | null>(null)
+const contentRef = ref<{ scrollTo: ContentScrollTo; $el?: unknown } | null>(null)
 const showBackToTop = ref(false)
+let contentScrollEl: HTMLElement | null = null
+
+/** 只跟踪页面滚动容器、桌面表体与移动端卡片列表，避免把其它局部滚动算进来。 */
+function isTrackedScroller(target: HTMLElement): boolean {
+  if (target.classList.contains('mobile-table-cards')) return true
+  if (!target.classList.contains('n-scrollbar-container')) return false
+  if (target.closest('.data-table') !== null) return true
+  // 页面级滚动容器：.app-content > .n-scrollbar > .n-scrollbar-container
+  return target.parentElement?.parentElement === contentScrollEl
+}
 
 function onContentScroll(event: Event): void {
   const target = event.target
-  if (!(target instanceof HTMLElement)) return
+  if (!(target instanceof HTMLElement) || !isTrackedScroller(target)) return
   const visible = target.scrollTop > BACK_TO_TOP_THRESHOLD
   if (visible !== showBackToTop.value) showBackToTop.value = visible
+}
+
+function refreshBackToTopState(): void {
+  const root = contentScrollEl
+  if (!root) {
+    showBackToTop.value = false
+    return
+  }
+  const pageScroller = root.querySelector<HTMLElement>('.n-scrollbar-container')
+  const nestedScrollers = root.querySelectorAll<HTMLElement>(
+    '.data-table .n-scrollbar-container, .data-table .mobile-table-cards',
+  )
+  showBackToTop.value =
+    (pageScroller?.scrollTop ?? 0) > BACK_TO_TOP_THRESHOLD ||
+    Array.from(nestedScrollers).some((el) => el.scrollTop > BACK_TO_TOP_THRESHOLD)
 }
 
 function scrollContentToTop(): void {
@@ -91,8 +117,36 @@ function scrollContentToTop(): void {
     typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  contentRef.value?.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' })
+  const behavior: 'auto' | 'smooth' = reduced ? 'auto' : 'smooth'
+  contentRef.value?.scrollTo({ top: 0, behavior })
+  const nestedScrollers = contentScrollEl?.querySelectorAll<HTMLElement>(
+    '.data-table .n-scrollbar-container, .data-table .mobile-table-cards',
+  )
+  nestedScrollers?.forEach((el) => {
+    if (el.scrollTop > 0) el.scrollTo({ top: 0, behavior })
+  })
+  showBackToTop.value = false
 }
+
+onMounted(() => {
+  const el = contentRef.value?.$el
+  if (!(el instanceof HTMLElement)) return
+  contentScrollEl = el
+  // 滚动事件不冒泡，捕获阶段才能统一接到页面滚动容器与表体内部滚动容器
+  el.addEventListener('scroll', onContentScroll, true)
+})
+
+onBeforeUnmount(() => {
+  contentScrollEl?.removeEventListener('scroll', onContentScroll, true)
+  contentScrollEl = null
+})
+
+watch(
+  () => route.fullPath,
+  () => {
+    void nextTick(refreshBackToTopState)
+  },
+)
 </script>
 
 <template>
@@ -147,12 +201,7 @@ function scrollContentToTop(): void {
         </button>
         <AppTabs />
       </n-layout-header>
-      <n-layout-content
-        ref="contentRef"
-        class="app-content"
-        :native-scrollbar="false"
-        @scroll="onContentScroll"
-      >
+      <n-layout-content ref="contentRef" class="app-content" :native-scrollbar="false">
         <!-- 标签页里的页面全部 keep-alive（上限与标签数一致，均为 8）：
              切标签只做激活 / 停用，不重新挂载、不重新请求数据；
              关闭标签或超限淘汰时把实例代号 +1，下次打开是干净的新实例。
