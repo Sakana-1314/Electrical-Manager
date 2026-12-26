@@ -169,7 +169,6 @@ function openImageExport(row: ShareListRead) {
 async function copyLink(token: string) {
   try {
     await navigator.clipboard.writeText(`${window.location.origin}/share/${token}`)
-    message.success('分享链接已复制')
   } catch {
     message.warning('复制失败，请手动复制')
   }

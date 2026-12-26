@@ -100,7 +100,6 @@ async function confirmShare() {
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(shareUrl.value)
-    message.success('分享链接已复制')
   } catch {
     message.warning('复制失败，请手动复制')
   }

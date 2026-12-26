@@ -1,10 +1,7 @@
-const toastModule = require('tdesign-miniprogram/toast/index');
 const { present } = require('../../utils/display');
-const { t } = require('../../utils/i18n');
-const Toast = toastModule.default || toastModule;
 
 /**
- * 可点击复制的字段值：值非空时按虚线下划线展示，点击整段写入剪贴板并提示「已复制」。
+ * 可点击复制的字段值：值非空时按虚线下划线展示，点击整段写入剪贴板（不弹 Toast）。
  * 空值或明显占位符（单一的 `-`、`\`、`/`、`—` 等）不渲染节点，不提供下划线复制。
  */
 Component({
@@ -36,13 +33,8 @@ Component({
       wx.setClipboardData({
         data: value,
         success: () => {
-          Toast({
-            context: this,
-            selector: '#copy-text-toast',
-            message: t('copied'),
-            theme: 'success',
-            direction: 'column',
-          });
+          // 系统会默认弹出「内容已复制」Toast，按要求不保留任何复制提示。
+          if (typeof wx.hideToast === 'function') wx.hideToast();
         },
       });
     },

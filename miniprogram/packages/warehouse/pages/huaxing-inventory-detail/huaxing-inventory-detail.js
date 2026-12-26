@@ -106,13 +106,7 @@ Page({
     wx.setClipboardData({
       data: `${detail.name || ''} ${detail.material_code || ''}`.trim(),
       success: () => {
-        Toast({
-          context: this,
-          selector: '#huaxing-inventory-detail-toast',
-          message: t('copied'),
-          theme: 'success',
-          direction: 'column',
-        });
+        if (typeof wx.hideToast === 'function') wx.hideToast();
       },
     });
   },

@@ -62,7 +62,6 @@ async function copy(value: string, label: string) {
   if (!value) return
   try {
     await navigator.clipboard.writeText(value)
-    message.success(`${label}已复制`)
   } catch {
     message.error(`复制失败，请手动选择${label}`)
   }

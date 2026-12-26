@@ -300,7 +300,6 @@ async function copyApiToken() {
   if (!editing.value?.api_token) return
   try {
     await navigator.clipboard.writeText(editing.value.api_token)
-    message.success('接口令牌已复制')
   } catch {
     message.error('复制失败，请手动选择令牌')
   }
@@ -309,7 +308,6 @@ async function copyMcpUrl() {
   if (!mcpUrl.value) return
   try {
     await navigator.clipboard.writeText(mcpUrl.value)
-    message.success('MCP 地址已复制')
   } catch {
     message.error('复制失败，请手动选择地址')
   }
@@ -318,7 +316,6 @@ async function copyMcpJson() {
   if (!mcpJson.value) return
   try {
     await navigator.clipboard.writeText(mcpJson.value)
-    message.success('MCP JSON 配置已复制')
   } catch {
     message.error('复制失败，请手动选择 JSON 配置')
   }

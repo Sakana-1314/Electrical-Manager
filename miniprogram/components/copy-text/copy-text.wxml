@@ -1,2 +1,1 @@
 <text wx:if="{{text}}" class="copy-text" user-select="{{true}}" bind:tap="onCopy">{{text}}</text>
-<t-toast id="copy-text-toast" />
