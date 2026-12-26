@@ -34,6 +34,13 @@ describe('DataTable 已选批量条布局', () => {
     )
     expect(bulkRule).toContain('min-height: var(--floating-dock-height')
     expect(bulkRule).toContain('border-radius: 999px;')
+    // 批量悬浮条与其他底部悬浮控件统一使用磨砂玻璃材质
+    expect(bulkRule).toContain('border: 1px solid var(--color-glass-border);')
+    expect(bulkRule).toContain('background: var(--color-glass-surface);')
+    expect(bulkRule).toContain('backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);')
+    expect(bulkRule).toContain(
+      '-webkit-backdrop-filter: blur(var(--blur-floating, 18px)) saturate(140%);',
+    )
   })
 
   it('选中数量使用等宽数字，数字变化不抖动宽度', () => {

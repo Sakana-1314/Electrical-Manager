@@ -40,6 +40,7 @@
 | 局部面板底色 / 悬停 | `--color-panel` / `--color-panel-hover` | `#f6f8fb` / `#eef2f9` | `#1e242d` / `#262e39` |
 | 表单控件底色 | `--color-field-surface` | `rgb(255 255 255 / 88%)` | `rgb(30 36 45 / 88%)` |
 | 半透明表面底 | `--color-surface-translucent` | `rgb(255 255 255 / 92%)` | `rgb(25 30 38 / 92%)` |
+| 悬浮磨砂玻璃底 / 描边 | `--color-glass-surface` / `--color-glass-border` | `rgb(255 255 255 / 78%)` / `rgb(255 255 255 / 68%)` | `rgb(25 30 38 / 76%)` / `rgb(255 255 255 / 12%)` |
 | 页面底色光晕 | `--page-glow` | 主色 7% 径向光晕 | 主色 8% 径向光晕 |
 | 流水详情 Hero 底 | `--color-hero` | 白→浅蓝渐变 | 深灰→深蓝灰渐变 |
 | 加载遮罩底 / 卡片 | `--color-mask-surface` / `--color-overlay-surface` | 半透明浅灰 / `#ffffff` | 半透明深灰 / `#1e242d` |
@@ -53,6 +54,7 @@
 | --- | --- |
 | 输入框 / 选择器 / 按钮圆角 | `9px` |
 | 卡片圆角 | `14px` |
+| 悬浮控件圆角 / 磨砂模糊 | 圆角矩形取克制的 `--radius-floating`（`8px`）；回顶圆钮为圆形、批量条为胶囊。所有底部悬浮控件（分页器 / 批量条 / 回顶圆钮）统一磨砂玻璃：`background: var(--color-glass-surface)` + `border: 1px solid var(--color-glass-border)` + `backdrop-filter: blur(var(--blur-floating)) saturate(140%)`（`--blur-floating: 18px`，附 `-webkit-backdrop-filter`） |
 | 卡片阴影 | `--shadow-card`；仅可交互统计卡片悬停用 `--shadow-card-hover` |
 | 页面内容区内边距 | 四周统一 `--page-gap`（`8px`）；顶、左右、底与卡片之间的间距全部取同一值，不再上大下小或左右偏宽 |
 | 页面一级区块间距 | `--page-gap`（`8px`，与内容区四周外边距一致）；统计卡片栅格间距 `--list-card-gap`（`18px`） |
@@ -166,7 +168,7 @@
 | --- | --- |
 | 列表页 | 不使用 `page-subtitle`；页级操作（导入 / 新建 / 批量）收进筛选卡片的 `.filter-actions`，导出由表格工具栏承载，不再占首页一行 |
 | 顶部导航条 | **桌面端**固定在内容区上方，不随页面内容滚动；只有 `.app-content` 内部滚动容器滚动页面内容，导航条在滚动容器之外渲染。**手机端（≤768px）不做固定顶部**：关闭内容区内部滚动，`.app-main` 高度随内容增长，由外层 `.app-shell > .n-layout-scroll-container` 自然滚动，导航条与筛选卡片一起滚走 |
-| 回到顶部 | 页面滚动容器或固定表格区内的表体 / 卡片列表向下滚动超过 `360px` 后出现圆形悬浮按钮（`BackToTopButton`，桌面 `42px` / 移动端 `40px`，`position: fixed`、`aria-label="回到顶部"`）：**未选中行时单独居中悬浮在底部；选中行后并入批量操作悬浮条左侧**，圆钮与批量条都取 `--floating-dock-height` 高度，横向排成感叹号形状（独立圆钮由 `body:has(.data-table-bulk) .back-to-top { display: none }` 隐藏）。点击把当前滚动容器（桌面内容区 / 手机外层滚动 / 表体）平滑滚回顶部，`prefers-reduced-motion: reduce` 时即时滚动；平板宽度（769–1023px）存在悬浮分页器时整体抬高到分页条上方避让，手机端分页器已在文档流内无需抬高 |
+| 回到顶部 | 页面滚动容器或固定表格区内的表体 / 卡片列表向下滚动超过 `360px` 后出现圆形悬浮按钮（`BackToTopButton`，桌面 `42px` / 移动端 `40px`，`position: fixed`、`aria-label="回到顶部"`，磨砂玻璃圆钮）：**未选中行时单独居中悬浮在底部；选中行后并入批量操作悬浮条左侧**，圆钮与批量条都取 `--floating-dock-height` 高度，横向排成感叹号形状（独立圆钮由 `body:has(.data-table-bulk) .back-to-top { display: none }` 隐藏）。点击把当前滚动容器（桌面内容区 / 手机外层滚动 / 表体）平滑滚回顶部，`prefers-reduced-motion: reduce` 时即时滚动；平板宽度（769–1023px）存在悬浮分页器时整体抬高到分页条上方避让，手机端分页器已在文档流内无需抬高 |
 | 详情弹窗 | 标题下可显示一行关键元数据（编号、状态、时间、型号），最多一行 |
 | 标题右侧时间 | 详情弹窗的「最后更新时间」放 `#header-extra` 槽（标题右侧、关闭按钮左侧），用 `.card-header-time`（12px，比正文小一档、比标题 16px 明显轻），**只显示时间、不带「最后更新：」前缀**；不占页脚空间、不与页脚操作按钮抢位。到关闭按钮之间要留出间距：组件库只给关闭按钮 8px 左外边距，12px 的时间会贴上去，`.card-header-time` 再补 `margin-right: 8px`（合计 16px）。窄屏放不下时标题换行即可，不要 `nowrap`（会把标题挤出可视区） |
 | 业务规则 | 放进对应卡片、表单提示或 `n-alert`，不写在页头 |
@@ -220,7 +222,7 @@
 | --- | --- |
 | 统一组件 | 管理列表优先使用 `web/src/components/data/DataTable.vue`：在 `PersistentDataTable` 之上统一多选、分页、表格内导出、工具栏 / 筛选 / 批量操作 / 空态插槽；`PersistentDataTable` 退为低层实现（列宽持久化与移动端卡片），页面不再直接手写分页、导出按钮与批量条 |
 | 固定高度与内滚动 | **桌面端**含 `DataTable` 的列表页**占满内容区可用高度**（`.app-content .n-scrollbar-content` 与 `.page` 高度 `100%`，由滚动视口高度决定，不写死 `calc` 像素）：`filter-card` / `page-header` / 统计区保持自然高度，表格卡片 `flex: 1 1 0` 吃掉剩余高度并贯穿到 `.n-data-table`；DataTable 固定传 `flex-height`，**表头固定在顶部、表体在卡片内部纵向滚动**，页面本身不再随表格滚动。**分页器改为悬浮固定**（不占卡片高度），表格卡片也不为悬浮控件永久缩小——悬浮控件覆盖在表格上方，内容从浮层下方正常经过；底部留白加在**表体滚动内容**里（`--floating-scroll-clearance`：默认 `80px`，769–1023px 有分页器时 `128px`），滚到最底部时最后一行能完整露在悬浮控件上方。筛选区展开 / 收起、窗口缩放时表格高度自动重算；表格区保留最小高度 `180px`，筛选区过高超出视口时由外层滚动兜底。**手机端（≤768px）按设备特点取消固定高度与固定顶部**：`.page` 高度改回 `auto`、筛选卡片 `position: static`，由外层滚动容器自然滚动整页；`PersistentDataTable` 渲染的 `.mobile-table-cards` 不再内部滚动（`flex: none; overflow: visible`），在列表卡片底部保留 80px 页面留白，悬浮圆钮 / 批量条出现时最后内容仍可完整滚出 |
-| 多选 | 管理列表默认显示首列融合的方形勾选框：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），**小号序号（10px）直接嵌在方形勾选框内部**（24×24、4px 圆角；勾选态蓝底白字，悬停 / 聚焦高亮边框），不再把勾选框与序号并排成两列；表头是同一尺寸的方形全选勾选框（部分选中显示 indeterminate 横线），**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。**按住 Shift 点击首尾两行**（从最近一次普通点击的行起算）会一次选中中间所有可勾选行，跳过不可选行；再次 Shift 点击已选尾行取消该区间。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
+| 多选 | 管理列表默认显示首列融合的方形勾选框：序号按当前页连续编号（`pagination` 自动计算偏移，页面自绘分页时传 `row-number-offset="(page - 1) * pageSize"`），**小号序号（10px）直接嵌在方形勾选框内部**（24×24、4px 圆角；勾选态蓝底白字，悬停 / 聚焦高亮边框），不再把勾选框与序号并排成两列；表头是同一尺寸的方形全选勾选框（部分选中显示 indeterminate 横线），**整格可点**（不再只能点很小的方框），无写权限 / 不可选行只留序号。**按住 Shift 点击首尾两行**（从最近一次普通点击的行起算）会一次选中中间所有可勾选行，跳过不可选行；再次 Shift 点击已选尾行取消该区间。`v-model:selected-keys` 与 `#bulk-actions` 组合；勾选列与行点击详情共存（`createTableRowClickGuard` 已忽略 `data-row-click-ignore`）。公共分享、导出预览等只读表用 `selectable=false`（只显示行号）。选中后的「已选 N 项 / 取消选择」以底部居中**磨砂玻璃悬浮操作条**显示（固定定位、不占文档流），取消选择后直接消失，表格与分页不因勾选而移动 |
 | 表格模式入口 | 左下角用户菜单「表格」二级菜单统一切换：**表格模式**（Excel 网格）、**紧凑列表**、**舒适列表**；全局偏好写入 `localStorage` 的 `table.mode.v1`，所有列表立即生效，不再按页面分别保存密度 / 视图 |
 | 紧凑 / 舒适列表 | 紧凑列表使用 `--table-compact-*` 令牌（4px / 8px 内边距、12px 字号、30px 行高）；舒适列表使用默认间距。移动端卡片同步使用对应密度 |
 | 表格模式 | 密集网格线、表头固定、`--table-grid-*` 令牌与表体滚动，牺牲装饰换显示效率；移动端仍保持卡片模式 |
@@ -228,7 +230,7 @@
 | 表头 | 浅灰蓝背景 + 中等字重；上下内边距 `--list-table-header-padding-y`（10px），比内容行 `--list-table-cell-padding-y`（8px）略高 |
 | 表格尺寸 | 表头 / 内容行的字号、行高、内边距、字重全部走 `--list-table-*` 令牌（表头字号 `--list-table-header-font-size`、行高 `--list-table-header-line-height`，内容行 `--list-table-font-size` / `--list-table-line-height`）；`n-data-table` 与 `n-table` 同一套，页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 行悬停 | 淡蓝背景，不改文字颜色 |
-| 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **桌面端悬浮固定在视口底部右侧**：**方角矩形**（`border-radius: 0`，不用胶囊大圆角）、高度与回顶圆钮 / 批量条统一取 `--floating-dock-height`（桌面 `42px`），内部页码按钮与每页条数选择器统一为 `--control-height`（`34px`）；`bottom: var(--floating-dock-bottom)`、`z-index: 95`，不占表格卡片高度。平板（769–1023px）有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。**手机端（≤768px）分页器回到列表卡片底部文档流**（`position: static`、高度 `auto`，顶部细分隔线、透明底），由 `ResponsivePagination` 渲染紧凑触屏分页条：`上一页` / `第 x / y 页 · 共 N 条` / `下一页`，隐藏密集页码与每页条数下拉，按钮高度取 `--floating-dock-height`（`40px`）；翻页后列表自动滚回数据卡片顶部。弹窗内分页在手机端同样使用该紧凑分页条，桌面端走原文档流 `.pagination-bar` |
+| 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **桌面端悬浮固定在视口底部右侧**：**克制圆角的圆角矩形**（`border-radius: var(--radius-floating)` = `8px`，不用胶囊大圆角）、磨砂玻璃材质（`--color-glass-surface` / `--color-glass-border` + `backdrop-filter: blur(var(--blur-floating)) saturate(140%)`）、高度与回顶圆钮 / 批量条统一取 `--floating-dock-height`（桌面 `42px`），内部页码按钮与每页条数选择器统一为 `--control-height`（`34px`）；`bottom: var(--floating-dock-bottom)`、`z-index: 95`，不占表格卡片高度。平板（769–1023px）有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。**手机端（≤768px）分页器回到列表卡片底部文档流**（`position: static`、高度 `auto`、透明底且无模糊，顶部细分隔线），由 `ResponsivePagination` 渲染紧凑触屏分页条：`上一页` / `第 x / y 页 · 共 N 条` / `下一页`，隐藏密集页码与每页条数下拉，按钮高度取 `--floating-dock-height`（`40px`）；翻页后列表自动滚回数据卡片顶部。弹窗内分页在手机端同样使用该紧凑分页条，桌面端走原文档流 `.pagination-bar` |
 | 移动端形态 | ≤768px 时 `PersistentDataTable` 不再渲染宽表，改用 `components/MobileTableCards.vue`：一条记录一张卡，第一列做标题、其余列「标签 + 值」、操作列放卡片底部；与桌面表格共用同一份 `columns` / `data` / `row-key` / `row-props`，页面零改动，桌面端列宽拖动与横向滚动不变（折叠规则见 `utils/mobileCards.ts`）。列头是渲染函数（如排序下拉 `SortableHeader`）时，列定义须补 `mobileLabel` 纯文本标签，避免移动端把函数源码当字段名。**只留记录卡片一层**：手机端（`@media (max-width: 768px)` 下 `.data-card:has(.mobile-table-cards)`）外层 `data-card` 不再作为卡片存在——边框、阴影、圆角、底色全部去掉（透明）、内容区内边距归零，卡片留白交给 `.mobile-table-cards`（横向内边距为 0，卡片与筛选卡片等其它元素左右对齐）；每张记录卡片保留白底与 1px 边框 |
 | 操作列 | 行点击进详情时，仍保留明确文字操作或可感知的鼠标状态 |
 | 列宽 | 统一引用 `web/src/constants/table.ts`，见下表 |
