@@ -23,7 +23,7 @@
         </view>
         <view class="detail-hero-block detail-hero-block-end">
           <view class="detail-hero-label">{{i18n.plannedQuantity}}</view>
-          <view class="detail-hero-emphasis">{{plan.quantity_label}}</view>
+          <view class="detail-hero-emphasis">{{plan.planned_qty}}<text wx:if="{{plan.unit_name}}" class="detail-hero-unit">{{plan.unit_name}}</text></view>
         </view>
       </view>
     </view>

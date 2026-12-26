@@ -14,12 +14,12 @@
       <view wx:if="{{detail.model_spec}}" class="detail-hero-subtitle">{{detail.model_spec}}</view>
       <view class="detail-hero-footer">
         <view class="detail-hero-block">
-          <view class="detail-hero-label">{{i18n.quantityLabel}}</view>
-          <view class="detail-hero-emphasis">{{detail.quantity_label}}</view>
+          <view class="detail-hero-label">{{i18n.firstInboundDateLabel}}</view>
+          <view class="detail-hero-value">{{detail.first_inbound_date_label}}</view>
         </view>
         <view class="detail-hero-block detail-hero-block-end">
-          <view class="detail-hero-label">{{i18n.unitLabel}}</view>
-          <view class="detail-hero-value">{{detail.unit_name}}</view>
+          <view class="detail-hero-label">{{i18n.quantityLabel}}</view>
+          <view class="detail-hero-emphasis">{{detail.quantity_value}}<text wx:if="{{detail.quantity_unit}}" class="detail-hero-unit">{{detail.quantity_unit}}</text></view>
         </view>
       </view>
     </view>

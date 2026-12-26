@@ -23,7 +23,7 @@
         </view>
         <view class="detail-hero-block detail-hero-block-end">
           <view class="detail-hero-label">{{i18n.purchaseQuantity}}</view>
-          <view class="detail-hero-emphasis">{{record.quantity_label}}</view>
+          <view class="detail-hero-emphasis">{{record.purchase_qty}}<text wx:if="{{record.unit_name}}" class="detail-hero-unit">{{record.unit_name}}</text></view>
         </view>
       </view>
     </view>
