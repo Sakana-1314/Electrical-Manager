@@ -109,7 +109,7 @@ function cachedUser() {
   }
 }
 
-/** 离线会话：没有网络时沿用本机缓存的用户信息，只用于读取本地快照等离线页面。 */
+/** 离线会话：没有网络时沿用本机缓存的用户信息，只用于读取微信周期性缓存等离线页面。 */
 function offlineSession(user) {
   return {
     user,

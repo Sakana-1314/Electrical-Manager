@@ -1,5 +1,11 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
-const { syncInventory, loadSnapshot, isSnapshotStale, querySnapshot } = require('../../../../utils/huaxing');
+const {
+  syncInventory,
+  loadSnapshot,
+  isSnapshotStale,
+  querySnapshot,
+  onSnapshotChange,
+} = require('../../../../utils/huaxing');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
@@ -72,7 +78,7 @@ function toFieldDefs() {
   }));
 }
 
-/** 有 huaxing:read 权限才允许读本机缓存（没权限走接口由后端按旧逻辑返回 403）。 */
+/** 有 huaxing:read 权限才允许读微信周期性更新缓存（没权限时走接口由后端按旧逻辑返回 403）。 */
 function canReadHuaxing(user) {
   if (!user || !Array.isArray(user.permissions)) return true;
   return user.permissions.indexOf('huaxing:read') >= 0;
@@ -129,8 +135,13 @@ Page({
         return;
       }
       this.applyShared(shared);
-      // 先读本机全量快照：有网没网都能立刻出列表；快照过期再后台更新。
-      const snapshot = loadSnapshot();
+      this.unsubscribeSnapshot = onSnapshotChange((snapshot) => {
+        if (!this.snapshot) return;
+        this.applySnapshot(snapshot, this.lastShared || {});
+        void this.loadInventory(true);
+      });
+      // 先读微信周期性更新缓存：有网没网都能立刻出列表；缓存过期再后台在线刷新。
+      const snapshot = await loadSnapshot();
       if (snapshot) {
         this.applySnapshot(snapshot, shared);
         await this.loadInventory(true);
@@ -138,7 +149,7 @@ Page({
           void this.refreshSnapshot(false).catch(() => {});
         }
       } else {
-        // 首次进入没有快照：等一次全量同步完成再渲染列表。
+        // 首次进入还没有微信缓存：在线请求下载地址拿到全量数据再渲染列表。
         await this.refreshSnapshot(true);
       }
     } catch (error) {
@@ -188,7 +199,7 @@ Page({
     });
   },
 
-  /** 同步（force=true 忽略有效期）：拉全量数据并刷新当前筛选结果。 */
+  /** 同步（force=true 忽略有效期）：在线拉取全量数据或读缓存，并刷新当前筛选结果。 */
   refreshSnapshot(force) {
     if (this.syncing) return this.syncing;
     this.syncing = syncInventory({ force: !!force })
@@ -202,7 +213,7 @@ Page({
     return this.syncing;
   },
 
-  /** 面板上的「重新加载」：强制同步一次全量快照（离线时提示错误，保留旧缓存）。 */
+  /** 面板上的「重新加载」：强制在线刷新一次全量数据（离线时提示错误，保留旧缓存）。 */
   onRetryOptions() {
     void this.refreshSnapshot(true).catch((error) => this.showError(error));
   },
@@ -251,6 +262,7 @@ Page({
 
   onUnload() {
     clearTimeout(this.searchTimer);
+    if (this.unsubscribeSnapshot) this.unsubscribeSnapshot();
   },
 
   async onPullDownRefresh() {
@@ -306,7 +318,7 @@ Page({
     void this.loadInventory(true);
   },
 
-  /** 本地快照筛选 + 分页（与后端 Search 同语义，不发网络请求）。 */
+  /** 内存快照筛选 + 分页（与后端 Search 同语义，不发网络请求）。 */
   async loadInventory(reset) {
     if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
     if (!this.snapshot) return;
