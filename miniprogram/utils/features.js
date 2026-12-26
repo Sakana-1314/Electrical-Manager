@@ -56,11 +56,6 @@ function canWriteHazards() {
   return hasPermission('hazard:write');
 }
 
-/** 工作管理写操作（新增 / 编辑 / 删除任务）：用户持有工作管理写权限位。 */
-function canWriteWorkTasks() {
-  return hasPermission('work:write');
-}
-
 /** 检修作业：报修登记（创建自己的报修单）。 */
 function canCreateRepairs() {
   return hasPermission('repair:create');
@@ -117,7 +112,6 @@ module.exports = {
   canOutbound,
   canManageStock,
   canWriteHazards,
-  canWriteWorkTasks,
   canCreateRepairs,
   canWriteRepairs,
   canReadAllRepairs,

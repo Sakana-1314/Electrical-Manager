@@ -62,6 +62,7 @@ function decorateWorkTask(task, imageUrl) {
     done: progress >= 100,
     progress_label: `${progress}%`,
     tags,
+    tags_label: tags.join(' / '),
     tag_count: tags.length,
     images,
     start_label: formatWorkDate(task.start_date),

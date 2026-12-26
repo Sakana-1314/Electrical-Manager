@@ -74,13 +74,6 @@
   </view>
   <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
 
-  <t-fab
-    wx:if="{{canWrite}}"
-    icon="add"
-    text="{{i18n.workCreateAction}}"
-    bind:click="goCreate"
-  />
-
   <t-toast id="work-tasks-toast" />
   <button
     wx:if="{{backTopVisible}}"

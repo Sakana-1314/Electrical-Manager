@@ -1378,7 +1378,7 @@ flowchart TD
 - 图片上传走统一 `POST /api/v1/files/images`，与网页端共用同一套存储与去重规则，附件管理按两张关联表统计引用次数。
 - 隐患类型与责任单位只在小程序里选择，维护仍在网页端。
 
-### 工作管理（任务列表与编辑）
+### 工作管理（任务列表与只读详情）
 
 ```mermaid
 flowchart TD
@@ -1386,19 +1386,13 @@ flowchart TD
     B -- "无" --> B1["不展示入口"]
     B -- "有" --> C["任务列表<br/>开始时间倒序，没有开始时间的排最后"]
     C --> D["筛选面板：标签（多选，命中任意一个）、完成状态（未完成 / 已完成）"]
-    C --> E["点开详情：任务名、步骤、起止时间、责任人、完成度、备注、标签、图片"]
-    E --> F{"work:write"}
-    F -- "有" --> G["编辑页：改字段 / 进度 / 标签 / 图片"]
-    F -- "无" --> H["只读，不显示编辑入口"]
-    G --> I["PATCH 带 version，冲突提示刷新"]
-    G --> J["删除带 If-Match 头"]
+    C --> E["点开详情：任务名、步骤、起止时间、责任人、完成度、标签、备注、图片"]
 ```
 
-- 分包 `packages/work` 三个页面：列表（`work-tasks`）、详情（`work-task-detail`）、新增 / 编辑（`work-task-form`，同一个页面按有无 `id` 区分模式）；列表页底部 FAB 只在 `work:write` 时出现。列表卡片的完成度进度条连同百分比占数据区宽度的 2/3，右侧留白；详情页顶部复用统一的 `.detail-hero` 品牌蓝头图（不另做白卡摘要）。
-- 接口与网页端完全统一：`/api/v1/work/tasks`（列表 / 新增）、`/api/v1/work/tasks/{task_id}`（详情 / 编辑 / 删除）、`/api/v1/work/tags`（标签候选）、`POST /api/v1/files/images`（图片上传），共用 `internal/service/work` 与同一套 SQL / 校验。
-- 筛选口径与网页端一致：关键字跨任务名 / 步骤 / 责任人 / 备注 / 标签，`tags` 以英文逗号串传、命中任意一个即可，完成状态以 `progress >= 100` 判定；标签候选与列表刷新共用 `utils/request.js` 的短时缓存，写操作成功后按前缀失效。
-- 图片上传与网页端、隐患共用同一套存储与去重规则；编辑页把已上传图片按 `image_ids` 随任务整体提交，保存前禁用在途上传，避免漏图。
-- 权限位：读走 `work:read`，写（新增 / 编辑 / 删除 / 上传图片）走 `work:write`；小程序端 `utils/features.js` 的入口表用 `workTasks: 'work:read'`，写按钮与编辑页按 `work:write` 显示，深链进入无写权限时退回详情页。
+- 分包 `packages/work` 两个页面：列表（`work-tasks`）、详情（`work-task-detail`）；小程序端不提供新增 / 编辑 / 删除任务能力（原 `work-task-form` 已移除），任务维护统一在网页端完成。列表卡片的完成度进度条连同百分比占数据区宽度的 2/3，右侧留白；详情页顶部复用统一的 `.detail-hero` 摘要卡，下方为「任务信息」分组卡（标签收成 `标签` 字段，不再单独成卡）与图片附件卡，与其它详情页字段行样式一致。
+- 接口与网页端完全统一：`/api/v1/work/tasks`（列表）、`/api/v1/work/tasks/{task_id}`（详情）、`/api/v1/work/tags`（标签候选），共用 `internal/service/work` 与同一套 SQL / 校验。
+- 筛选口径与网页端一致：关键字跨任务名 / 步骤 / 责任人 / 备注 / 标签，`tags` 以英文逗号串传、命中任意一个即可，完成状态以 `progress >= 100` 判定；标签候选与列表刷新共用 `utils/request.js` 的短时缓存。
+- 权限位：读取走 `work:read`；`utils/features.js` 的入口表用 `workTasks: 'work:read'`。写权限 `work:write` 仅在网页端生效，小程序端不再展示任何写入口。
 - 列表页不提供分享（分享入口收口在详情页），但旧分享链接的 `keyword` / `tags` / `status` 仍按白名单解析并回填；未注册用户经 `redirect` 绑定后回到同一份筛选结果。
 
 ### 检修作业（报修 / 接单 / 统计）
@@ -1469,11 +1463,10 @@ flowchart LR
     U --> R5["ai:use → 首页 AI 入口 / 智能体页面"]
     U --> W1["warehouse:write → 扫到物资码进入出库确认"]
     U --> W2["hazard:write → 登记隐患、更新整改状态"]
-    U --> W3["work:write → 新增 / 编辑 / 删除工作任务"]
     U --> W4["repair:write / repair:write_all → 报修登记、接单、完成、验收、撤销"]
 ```
 
-功能是否展示与可写**只看权限位**：入口按对应模块的 `:read` 权限显示，写操作（出库、隐患登记 / 整改、工作任务维护）按 `:write` 权限显示；首页「扫一扫」是例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。管理端与小程序端共用同一套权限，不再有 `*_mode` 功能开关，也没有公开运行模式端点。二级库 Pro 与二级库 Lite 是两套独立权限，**同时持有时首页两个入口都展示、两套数据都能进**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`utils/features.js` 的 `resolveInventorySource`；没带 `source` 的旧链接按权限兜底优先 Pro），页面标题随数据源切换。出入库记录是 Pro 能力，入口挂在 Pro 库存页顶部操作条；扫码入库不放在库存页，入口在二级库管理页（`pages/stock-materials`，`warehouse:write` 可见）；Pro 列表卡左上角展示该物资的首次入库时间（统一 `/api/v1/warehouse/inventory/balances` 的 `first_inbound_at`，取最早一笔入库流水、排除冲销来源）。权限来自登录会话返回的 `permissions`（后端按位展开），后端数据接口按同一权限位鉴权。AI 入口同样只看 `ai:use`：首页不展示入口，无权限用户通过页面路径直接进入智能体页面时只显示无权限提示、不请求 `/agent/*`（后端接口也按同一权限位返回 403）。
+功能是否展示与可写**只看权限位**：入口按对应模块的 `:read` 权限显示，写操作（出库、隐患登记 / 整改）按 `:write` 权限显示；首页「扫一扫」是例外，它是物资码与网页登录码的统一入口，所有已登录用户都展示。管理端与小程序端共用同一套权限，不再有 `*_mode` 功能开关，也没有公开运行模式端点。二级库 Pro 与二级库 Lite 是两套独立权限，**同时持有时首页两个入口都展示、两套数据都能进**：两个入口打开同一个库存页，用 `source=pro` / `source=lite` 决定数据源（`utils/features.js` 的 `resolveInventorySource`；没带 `source` 的旧链接按权限兜底优先 Pro），页面标题随数据源切换。出入库记录是 Pro 能力，入口挂在 Pro 库存页顶部操作条；扫码入库不放在库存页，入口在二级库管理页（`pages/stock-materials`，`warehouse:write` 可见）；Pro 列表卡左上角展示该物资的首次入库时间（统一 `/api/v1/warehouse/inventory/balances` 的 `first_inbound_at`，取最早一笔入库流水、排除冲销来源）。权限来自登录会话返回的 `permissions`（后端按位展开），后端数据接口按同一权限位鉴权。AI 入口同样只看 `ai:use`：首页不展示入口，无权限用户通过页面路径直接进入智能体页面时只显示无权限提示、不请求 `/agent/*`（后端接口也按同一权限位返回 403）。
 
 ### 构建与上传
 

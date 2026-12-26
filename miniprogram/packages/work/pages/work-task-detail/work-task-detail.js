@@ -3,7 +3,6 @@ const { request } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { cleanStringFields } = require('../../../../utils/display');
-const { canWriteWorkTasks } = require('../../../../utils/features');
 const { decorateWorkTask } = require('../../../../utils/work');
 const { imageUrl } = require('../../../../utils/inventory');
 const Toast = toastModule.default || toastModule;
@@ -16,7 +15,6 @@ Page({
     task: null,
     loading: true,
     failed: false,
-    canWrite: false,
     i18n: getMessages(),
   },
 
@@ -38,7 +36,6 @@ Page({
         this.showError(new Error(t('invalidWorkTask')));
         return;
       }
-      this.setData({ canWrite: canWriteWorkTasks() });
       await this.loadTask(taskId);
     } catch (error) {
       this.setData({ loading: false, failed: true });
@@ -46,7 +43,7 @@ Page({
     }
   },
 
-  /** 从编辑页保存 / 删除返回时刷新（编辑页保存成功会 navigateBack）。 */
+  /** 回到页面时静默刷新，避免展示长时间未更新的任务数据。 */
   onShow() {
     if (!this.loaded) {
       this.loaded = true;
@@ -62,8 +59,12 @@ Page({
     if (!options.silent) this.setData({ loading: true, failed: false });
     try {
       const result = await request({ url: `/work/tasks/${id}` });
+      const task = decorateWorkTask(result, imageUrl);
       this.setData({
-        task: cleanStringFields(decorateWorkTask(result, imageUrl)),
+        task: cleanStringFields({
+          ...task,
+          image_count_label: t('imageCount', { count: task.images.length }),
+        }),
         loading: false,
         failed: false,
       });
@@ -75,13 +76,6 @@ Page({
 
   retry() {
     if (this.data.taskId) void this.loadTask(this.data.taskId);
-  },
-
-  goEdit() {
-    if (!this.data.taskId) return;
-    wx.navigateTo({
-      url: `/packages/work/pages/work-task-form/work-task-form?id=${this.data.taskId}`,
-    });
   },
 
   previewImage(event) {

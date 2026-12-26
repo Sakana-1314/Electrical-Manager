@@ -3,7 +3,6 @@ const { request, requestCached } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
-const { canWriteWorkTasks } = require('../../../../utils/features');
 const { decorateWorkTask } = require('../../../../utils/work');
 const { imageUrl } = require('../../../../utils/inventory');
 const {
@@ -53,7 +52,6 @@ Page({
     loadingMore: false,
     backTopVisible: false,
     resultCount: '',
-    canWrite: false,
     i18n: getMessages(),
   },
 
@@ -81,7 +79,6 @@ Page({
         wx.reLaunch({ url: `/pages/bind/bind?redirect=${redirect}` });
         return;
       }
-      this.setData({ canWrite: canWriteWorkTasks() });
       await this.loadFilterOptions(shared);
       this.applyShared(shared);
       await this.loadTasks(true);
@@ -273,10 +270,6 @@ Page({
       return;
     }
     wx.navigateTo({ url: `/packages/work/pages/work-task-detail/work-task-detail?id=${id}` });
-  },
-
-  goCreate() {
-    wx.navigateTo({ url: '/packages/work/pages/work-task-form/work-task-form' });
   },
 
   showError(error) {
