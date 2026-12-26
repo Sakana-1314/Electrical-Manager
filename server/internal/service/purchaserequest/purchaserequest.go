@@ -594,7 +594,7 @@ func BatchUpdatePurchaseRecords(s *db.Session, data schema.BatchUpdatePurchaseRe
 		return nil, err
 	}
 	var rows []model.PurchaseRequestLine
-	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE id IN (?) AND project_id = ? FOR UPDATE", lineIDs, pid); err != nil {
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseRequestLine+" FROM purchase_request_line WHERE id IN (?) AND project_id = ? ORDER BY id FOR UPDATE", lineIDs, pid); err != nil {
 		return nil, err
 	}
 	lines := wrapLines(rows)
@@ -835,6 +835,115 @@ func DeletePurchaseRecord(s *db.Session, line *Line, version *int64) error {
 	return nil
 }
 
+// ReorderPurchaseRecords 调整申购记录展示顺序：ids 是按新顺序排列的行 id 子集（通常是当前页全部行），
+// 其余记录保持原有相对位置。事务内先按 id 升序锁记录行、再按 id 升序锁申购单头（与整单同步 / 删除等
+// 写操作一致，避免死锁），再按当前默认展示顺序整体写回 1..N 的 sort_order（值越小越靠前；新记录
+// sort_order=0 仍在最前）。调用方负责请求级事务提交。
+func ReorderPurchaseRecords(s *db.Session, ids []int64) error {
+	if len(ids) <= 1 {
+		return nil
+	}
+	var rows []struct {
+		ID        int64 `db:"id"`
+		ProjectID int64 `db:"project_id"`
+		SortOrder int64 `db:"sort_order"`
+	}
+	if err := s.Select(&rows, "SELECT id, project_id, sort_order FROM purchase_request_line ORDER BY id FOR UPDATE"); err != nil {
+		return err
+	}
+	var headers []struct {
+		ID int64 `db:"id"`
+	}
+	if err := s.Select(&headers, "SELECT id FROM purchase_request ORDER BY id FOR UPDATE"); err != nil {
+		return err
+	}
+	projects := make(map[int64]int64, len(rows))
+	oldSort := make(map[int64]int64, len(rows))
+	for _, r := range rows {
+		projects[r.ID] = r.ProjectID
+		oldSort[r.ID] = r.SortOrder
+	}
+	pid := s.ProjectIDOrZero()
+	for _, id := range ids {
+		projectID, ok := projects[id]
+		if !ok || (!s.IsSystem() && projectID != pid) {
+			return apperr.NotFound("申购记录")
+		}
+	}
+	// 当前顺序由数据库计算（与列表默认排序同一表达式，字符串比较沿用数据库排序规则）；
+	// 过滤掉加锁后并发新增、未参与本次重排的记录。
+	var current []struct {
+		ID int64 `db:"id"`
+	}
+	q := "SELECT l.id FROM purchase_request_line l JOIN purchase_request r ON r.id = l.purchase_request_id" +
+		" ORDER BY l.sort_order ASC, (r.purchase_order_no IS NULL OR TRIM(r.purchase_order_no) = ''), r.purchase_order_no DESC," +
+		" (l.trace_no IS NULL OR TRIM(l.trace_no) = ''), l.trace_no DESC, l.id DESC"
+	if err := s.Select(&current, q); err != nil {
+		return err
+	}
+	order := make([]int64, 0, len(rows))
+	for _, row := range current {
+		if _, locked := oldSort[row.ID]; locked {
+			order = append(order, row.ID)
+		}
+	}
+	if len(order) != len(oldSort) {
+		return apperr.New("DATA_CONFLICT", "申购记录列表已变化，请刷新后重试").WithStatus(409)
+	}
+	wanted := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		wanted[id] = true
+	}
+	slots := make([]int, 0, len(ids))
+	for i, id := range order {
+		if wanted[id] {
+			slots = append(slots, i)
+		}
+	}
+	if len(slots) != len(ids) {
+		return apperr.New("VALIDATION_ERROR", "申购记录 id 不能重复").WithStatus(422)
+	}
+	for i, slot := range slots {
+		order[slot] = ids[i]
+	}
+	updates := make([]recordSortUpdate, 0, len(order))
+	for i, id := range order {
+		rank := int64(i + 1)
+		if oldSort[id] != rank {
+			updates = append(updates, recordSortUpdate{ID: id, SortOrder: rank})
+		}
+	}
+	return applyRecordSortUpdates(s, updates)
+}
+
+type recordSortUpdate struct {
+	ID        int64
+	SortOrder int64
+}
+
+// applyRecordSortUpdates 分块批量回写 sort_order（200 行一批），不刷新 version / updated_at。
+func applyRecordSortUpdates(s *db.Session, updates []recordSortUpdate) error {
+	const chunkSize = 200
+	for start := 0; start < len(updates); start += chunkSize {
+		end := start + chunkSize
+		if end > len(updates) {
+			end = len(updates)
+		}
+		placeholders := make([]string, 0, end-start)
+		args := make([]any, 0, (end-start)*2)
+		for _, u := range updates[start:end] {
+			placeholders = append(placeholders, "(CAST(? AS BIGINT), CAST(? AS BIGINT))")
+			args = append(args, u.ID, u.SortOrder)
+		}
+		q := "UPDATE purchase_request_line AS l SET sort_order = v.sort_order FROM (VALUES " +
+			strings.Join(placeholders, ", ") + ") AS v(id, sort_order) WHERE l.id = v.id"
+		if _, err := s.Exec(q, args...); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // ---------------- 查询 ----------------
 
 // PurchaseRecordSortColumns 申购记录列表可排序列白名单（sort_by → 列）。
@@ -992,7 +1101,9 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 		}
 		order = col + " " + dir + ", l.id DESC"
 	} else {
-		order = "(r.purchase_order_no IS NULL OR TRIM(r.purchase_order_no) = ''), r.purchase_order_no DESC, " +
+		// 默认按手动维护的展示顺序（sort_order 越小越靠前）；都为 0（未调整过或新转入）时回落到
+		// 原有的申购单号、追溯号倒序，保证未调整顺序时的展示与历史一致。
+		order = "l.sort_order ASC, (r.purchase_order_no IS NULL OR TRIM(r.purchase_order_no) = ''), r.purchase_order_no DESC, " +
 			"(l.trace_no IS NULL OR TRIM(l.trace_no) = ''), l.trace_no DESC, l.id DESC"
 	}
 	args := append(append([]any{}, w.Args...), q.PageSize, common.Offset(q.Page, q.PageSize))

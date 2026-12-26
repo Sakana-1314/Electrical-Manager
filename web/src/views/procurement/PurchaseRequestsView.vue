@@ -19,6 +19,7 @@ import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import PurchaseRecordDetailModal from '@/components/PurchaseRecordDetailModal.vue'
+import ReorderDialog from '@/components/ReorderDialog.vue'
 import FormSurface from '@/components/FormSurface.vue'
 import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
@@ -36,6 +37,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
 import { formatUnitPrice } from '@/utils/purchase'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import type { ReorderItem } from '@/types/reorder'
 
 const router = useRouter()
 const route = useRoute()
@@ -206,6 +208,37 @@ const exportOptions = computed<ExportOption[]>(() => [
     disabled: !selectedRecords.value.length,
   },
 ])
+const showReorder = ref(false)
+const reorderSaving = ref(false)
+const canReorder = computed(() => items.value.length > 1 && !loading.value)
+const reorderItems = computed<ReorderItem[]>(() =>
+  items.value.map((item) => ({
+    id: item.line_id,
+    title: item.material_name || '未命名申购记录',
+    subtitle: [item.model_spec, item.purchase_order_no, item.trace_no].filter(Boolean).join(' · '),
+  })),
+)
+function openReorder() {
+  if (filters.sort_by) {
+    message.warning('请先将排序恢复为默认后再调整顺序')
+    return
+  }
+  if (items.value.length < 2) return
+  showReorder.value = true
+}
+async function saveReorder(ids: Array<number | string>) {
+  reorderSaving.value = true
+  try {
+    await procurementApi.reorderRecords({ ids: ids.map((id) => Number(id)) }, filters.project_id)
+    message.success('申购记录顺序已调整')
+    showReorder.value = false
+    await load()
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '调整顺序失败')
+  } finally {
+    reorderSaving.value = false
+  }
+}
 const showShare = ref(false)
 const batchOptions = computed(() => [
   { key: 'edit', label: '批量修改', disabled: !selectedRecords.value.length },
@@ -1139,6 +1172,9 @@ onMounted(() => {
                   :options="batchOptions"
                   @select="handleBatchSelect"
                 />
+                <n-button v-if="canWrite" secondary :disabled="!canReorder" @click="openReorder"
+                  >调整顺序</n-button
+                >
                 <n-tag :bordered="false" round type="info">共 {{ total }} 条记录</n-tag>
                 <ExportButton
                   :options="exportOptions"
@@ -1443,6 +1479,13 @@ onMounted(() => {
       @deleted="onRecordDeleted"
       @restored="onRecordRestored"
       @reapply-created="onReapplyCreated"
+    />
+    <ReorderDialog
+      v-model:show="showReorder"
+      title="调整申购记录顺序"
+      :items="reorderItems"
+      :loading="reorderSaving"
+      @save="saveReorder"
     />
     <ShareLinkDialog
       v-model:show="showShare"

@@ -781,6 +781,163 @@ async def test_purchase_record_sort_by_subitem_no(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_purchase_plans_can_reorder_in_default_order(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(client, headers, "Plan-A", code="ORDER-PLAN-1")
+    second = await create_purchase_plan(client, headers, "Plan-B", code="ORDER-PLAN-2")
+    third = await create_purchase_plan(client, headers, "Plan-C", code="ORDER-PLAN-3")
+
+    # 初始默认顺序：id 倒序。只改当前页的一部分行也能在原有槽位内重排，其余行位置不动。
+    response = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": [first["id"], third["id"]]},
+    )
+    assert response.status_code == 204, response.text
+    listing = await client.get("/api/v1/procurement/plans", headers=headers)
+    assert [item["id"] for item in listing.json()["items"]] == [
+        first["id"],
+        second["id"],
+        third["id"],
+    ]
+
+    # 显式按列排序仍以列排序为准，不受手动顺序影响。
+    by_name = await client.get(
+        "/api/v1/procurement/plans",
+        headers=headers,
+        params={"sort_by": "name", "sort_order": "desc"},
+    )
+    assert [item["name"] for item in by_name.json()["items"]] == ["Plan-C", "Plan-B", "Plan-A"]
+
+    # 调整后新建的计划 sort_order=0，仍排在最前（与之前「新计划在前」一致）。
+    newest = await create_purchase_plan(client, headers, "Plan-D", code="ORDER-PLAN-4")
+    listing = await client.get("/api/v1/procurement/plans", headers=headers)
+    assert [item["id"] for item in listing.json()["items"]] == [
+        newest["id"],
+        first["id"],
+        second["id"],
+        third["id"],
+    ]
+
+    # ids 不存在时整体失败且不修改现有序（事务回滚）；重复 id 是参数校验错误。
+    missing = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": [third["id"], 999999]},
+    )
+    assert missing.status_code == 400 and missing.json()["code"] == "NOT_FOUND"
+    duplicate = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": [third["id"], third["id"]]},
+    )
+    assert duplicate.status_code == 422 and duplicate.json()["code"] == "VALIDATION_ERROR"
+    listing = await client.get("/api/v1/procurement/plans", headers=headers)
+    assert [item["id"] for item in listing.json()["items"]] == [
+        newest["id"],
+        first["id"],
+        second["id"],
+        third["id"],
+    ]
+
+    # 项目上下文中不能调整其它项目的计划顺序。
+    second_headers = {**headers, "X-Test-Project-Id": str(SECOND_PROJECT_ID)}
+    other_project = await create_purchase_plan(
+        client, second_headers, "二期顺序计划", code="ORDER-PLAN-OTHER"
+    )
+    forbidden = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": [first["id"], other_project["id"]]},
+    )
+    assert forbidden.status_code == 400 and forbidden.json()["code"] == "NOT_FOUND"
+
+
+@pytest.mark.asyncio
+async def test_purchase_records_can_reorder_in_default_order(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "purchase")
+    first_plan = await create_purchase_plan(client, headers, "记录顺序甲", code="ORDER-REC-1")
+    second_plan = await create_purchase_plan(client, headers, "记录顺序乙", code="ORDER-REC-2")
+    third_plan = await create_purchase_plan(client, headers, "记录顺序丙", code="ORDER-REC-3")
+    await move_to_record(
+        client,
+        headers,
+        int(first_plan["id"]),
+        purchase_order_no="ORDER-B",
+        trace_no="TRACE-A",
+    )
+    await move_to_record(
+        client,
+        headers,
+        int(second_plan["id"]),
+        purchase_order_no="ORDER-A",
+        trace_no="TRACE-C",
+    )
+    await move_to_record(
+        client,
+        headers,
+        int(third_plan["id"]),
+        purchase_order_no="ORDER-A",
+        trace_no="TRACE-A",
+    )
+    initial = await client.get("/api/v1/procurement/records", headers=headers)
+    line_ids = [item["line_id"] for item in initial.json()["items"]]
+    assert len(line_ids) == 3
+
+    reordered = [line_ids[2], line_ids[0], line_ids[1]]
+    response = await client.patch(
+        "/api/v1/procurement/records/order",
+        headers=headers,
+        json={"ids": reordered},
+    )
+    assert response.status_code == 204, response.text
+    listing = await client.get("/api/v1/procurement/records", headers=headers)
+    assert [item["line_id"] for item in listing.json()["items"]] == reordered
+
+    # 显式按列排序仍优先于手动顺序。
+    by_order = await client.get(
+        "/api/v1/procurement/records",
+        headers=headers,
+        params={"sort_by": "purchase_order_no", "sort_order": "desc"},
+    )
+    assert [item["purchase_order_no"] for item in by_order.json()["items"]][0] == "ORDER-B"
+
+    missing = await client.patch(
+        "/api/v1/procurement/records/order",
+        headers=headers,
+        json={"ids": [reordered[0], 999999]},
+    )
+    assert missing.status_code == 400 and missing.json()["code"] == "NOT_FOUND"
+    duplicate = await client.patch(
+        "/api/v1/procurement/records/order",
+        headers=headers,
+        json={"ids": [reordered[0], reordered[0]]},
+    )
+    assert duplicate.status_code == 422 and duplicate.json()["code"] == "VALIDATION_ERROR"
+    listing = await client.get("/api/v1/procurement/records", headers=headers)
+    assert [item["line_id"] for item in listing.json()["items"]] == reordered
+
+    # 项目上下文校验与计划一致：不能跨项目调整其它项目的记录顺序。
+    second_headers = {**headers, "X-Test-Project-Id": str(SECOND_PROJECT_ID)}
+    other_plan = await create_purchase_plan(
+        client, second_headers, "二期记录顺序", code="ORDER-REC-OTHER"
+    )
+    other_record = await move_to_record(
+        client,
+        second_headers,
+        int(other_plan["id"]),
+        purchase_order_no="ORDER-OTHER",
+        trace_no="TRACE-OTHER",
+    )
+    forbidden = await client.patch(
+        "/api/v1/procurement/records/order",
+        headers=headers,
+        json={"ids": [reordered[0], other_record["line_id"]]},
+    )
+    assert forbidden.status_code == 400 and forbidden.json()["code"] == "NOT_FOUND"
+
+
+@pytest.mark.asyncio
 async def test_purchase_list_sort_by_whitelist_rejects_unknown_column(
     client: AsyncClient,
 ) -> None:

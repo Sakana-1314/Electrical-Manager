@@ -220,6 +220,21 @@ func batchEditPurchaseRecords(c *web.Ctx) error {
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
+// reorderPurchaseRecords 调整申购记录展示顺序：ids 为当前页按新顺序排列的记录行 id。
+// 行锁与 sort_order 重排都在 purchaserequest.ReorderPurchaseRecords 内完成，处理器返回后统一提交事务。
+func reorderPurchaseRecords(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.PurchaseReorderRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	if err := purchaserequest.ReorderPurchaseRecords(c.DB, data.IDs); err != nil {
+		return err
+	}
+	return c.NoContent()
+}
+
 func purchaseRecordDetail(c *web.Ctx) error {
 	p := c.Params()
 	id := p.PathInt("line_id")

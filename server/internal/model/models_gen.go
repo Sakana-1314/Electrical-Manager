@@ -334,6 +334,7 @@ type PurchaseMaterial struct {
 	SubitemNo           *string       `db:"subitem_no" json:"subitem_no"`
 	Remark              *string       `db:"remark" json:"remark"`
 	Status              string        `db:"status" json:"status"` // enum: NORMAL, DEFERRED, ARCHIVED
+	SortOrder           int64         `db:"sort_order" json:"sort_order"`
 	ProjectID           int64         `db:"project_id" json:"project_id"`
 	CreatedAt           time.Time     `db:"created_at" json:"created_at"`
 	UpdatedAt           time.Time     `db:"updated_at" json:"updated_at"`
@@ -341,7 +342,7 @@ type PurchaseMaterial struct {
 }
 
 const TablePurchaseMaterial = "purchase_material"
-const ColsPurchaseMaterial = `"id", "plan_date", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "status", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseMaterial = `"id", "plan_date", "material_code", "category", "urgency", "demand_department", "name", "model_spec", "unit_name", "actual_demand_person", "purchase_responsible", "planned_qty", "usage", "subitem_no", "remark", "status", "sort_order", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseMaterialImage ↔ 表 `purchase_material_image`。
 type PurchaseMaterialImage struct {
@@ -431,6 +432,7 @@ type PurchaseRequestLine struct {
 	Salesperson                 *string        `db:"salesperson" json:"salesperson"`
 	ContractSignDate            *jtype.Date    `db:"contract_sign_date" json:"contract_sign_date"`
 	UnitPrice                   *jtype.Decimal `db:"unit_price" json:"unit_price"`
+	SortOrder                   int64          `db:"sort_order" json:"sort_order"`
 	ProjectID                   int64          `db:"project_id" json:"project_id"`
 	CreatedAt                   time.Time      `db:"created_at" json:"created_at"`
 	UpdatedAt                   time.Time      `db:"updated_at" json:"updated_at"`
@@ -438,7 +440,7 @@ type PurchaseRequestLine struct {
 }
 
 const TablePurchaseRequestLine = "purchase_request_line"
-const ColsPurchaseRequestLine = `"id", "purchase_request_id", "source_plan_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "urgency_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "project_id", "created_at", "updated_at", "version"`
+const ColsPurchaseRequestLine = `"id", "purchase_request_id", "source_plan_id", "plan_date_snapshot", "material_code_snapshot", "category_snapshot", "urgency_snapshot", "demand_department_snapshot", "material_name_snapshot", "model_spec_snapshot", "unit_name_snapshot", "actual_demand_person_snapshot", "purchase_responsible_snapshot", "plan_remark_snapshot", "purchase_qty", "status", "usage", "subitem_no", "trace_no", "vessel_no", "salesperson", "contract_sign_date", "unit_price", "sort_order", "project_id", "created_at", "updated_at", "version"`
 
 // PurchaseRequestLineImage ↔ 表 `purchase_request_line_image`。
 type PurchaseRequestLineImage struct {
