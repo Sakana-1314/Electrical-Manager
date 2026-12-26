@@ -40,8 +40,12 @@ export interface RectLike {
   bottom: number
 }
 
-/** 安全三角区外扩的容差（px）：吸收指针抖动与子菜单进场动画的轻微缩放。 */
-export const SAFE_TRIANGLE_TOLERANCE = 4
+/**
+ * 安全三角区向四周外扩的缓冲（px）：吸收指针抖动与子菜单进场动画的轻微缩放。
+ * 16px 比普通指针抖动宽裕，同时从父项中部垂直移到下一项时仍能正常切换（不会被
+ * 缓冲一路吞到下一项中间）；底边直接贴着子菜单近侧边，保证父项到子菜单之间没有缝隙。
+ */
+export const SAFE_TRIANGLE_MARGIN = 16
 
 function cross(a: Point, b: Point, p: Point): number {
   return (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x)
@@ -57,26 +61,47 @@ export function pointInTriangle(point: Point, a: Point, b: Point, c: Point): boo
   return !(hasNegative && hasPositive)
 }
 
+function distanceToSegment(point: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const lengthSquared = dx * dx + dy * dy
+  if (lengthSquared === 0) return Math.hypot(point.x - a.x, point.y - a.y)
+  const t = Math.max(0, Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared))
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy))
+}
+
 /**
- * 计算安全三角形：锚点是鼠标留在父项上的最后位置，底边是子菜单朝向父项的一侧
+ * 点是否在安全三角区内：三角形本身 + 距离三条边不超过 margin 的外扩区域
+ * （等价于把三角形向外扩 margin 像素，尖角处是圆角，仍覆盖指针抖动）。
+ */
+export function pointInSafeTriangle(
+  point: Point,
+  a: Point,
+  b: Point,
+  c: Point,
+  margin: number = SAFE_TRIANGLE_MARGIN,
+): boolean {
+  if (pointInTriangle(point, a, b, c)) return true
+  return (
+    distanceToSegment(point, a, b) <= margin ||
+    distanceToSegment(point, b, c) <= margin ||
+    distanceToSegment(point, c, a) <= margin
+  )
+}
+
+/**
+ * 计算安全三角形：锚点是鼠标留在父项上的最后位置，底边贴住子菜单朝向父项的一侧
  * （子菜单默认在父项右边；窗口右侧放不下时 Naive UI 会翻到左边）。
- * 三角区朝父项与子菜单外侧各扩 SAFE_TRIANGLE_TOLERANCE 像素。
  */
 export function safeTriangleVertices(
   anchor: Point,
   parentRect: RectLike,
   submenuRect: RectLike,
-  tolerance: number = SAFE_TRIANGLE_TOLERANCE,
 ): [Point, Point, Point] {
   const parentCenterX = (parentRect.left + parentRect.right) / 2
   const submenuCenterX = (submenuRect.left + submenuRect.right) / 2
-  const nearX =
-    submenuCenterX >= parentCenterX ? submenuRect.left - tolerance : submenuRect.right + tolerance
-  return [
-    anchor,
-    { x: nearX, y: submenuRect.top - tolerance },
-    { x: nearX, y: submenuRect.bottom + tolerance },
-  ]
+  const nearX = submenuCenterX >= parentCenterX ? submenuRect.left : submenuRect.right
+  return [anchor, { x: nearX, y: submenuRect.top }, { x: nearX, y: submenuRect.bottom }]
 }
 
 interface OpenSubmenuContext {
@@ -190,7 +215,7 @@ export function useDropdownSafeTriangle(rootSelector = `.${USER_MENU_DROPDOWN_CL
     }
     const submenuRect = rectOf(submenuBox)
     const [a, b, c] = safeTriangleVertices(anchor, parentRect, submenuRect)
-    if (!pointInTriangle(point, a, b, c)) return
+    if (!pointInSafeTriangle(point, a, b, c)) return
     // 捕获阶段拦住其它菜单项 / 分隔线上方的悬停事件，Naive 的悬停项继续停在父项。
     event.stopPropagation()
   }
