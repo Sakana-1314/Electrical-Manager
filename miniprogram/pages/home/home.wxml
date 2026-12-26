@@ -151,8 +151,9 @@
         <view class="action-description">{{i18n.repairStatsDescription}}</view>
       </view>
 
-      <!-- 现场工具：水印相机不按权限隐藏，固定在功能列表末尾。 -->
-      <view class="action-card" hover-class="action-card-active" bind:tap="openWatermark">
+      <!-- 现场工具：水印相机不按权限隐藏，固定在功能列表末尾；可见卡片为奇数张时
+           拉满整行补位（lastEntryWide），避免最后一行剩半格空白。 -->
+      <view class="action-card {{lastEntryWide ? 'action-card-wide' : ''}}" hover-class="action-card-active" bind:tap="openWatermark">
         <view class="action-head">
           <view class="action-icon"><t-icon name="camera" size="38rpx" /></view>
           <view class="action-title">{{i18n.watermarkTitle}}</view>
