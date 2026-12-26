@@ -139,6 +139,10 @@
   --list-pagination-padding-top: 14px;
   --list-pagination-padding-x: 12px;
   --list-pagination-padding-bottom: 12px;
+  /* 底部悬浮控件（回顶部圆钮 / 批量操作条 / 列表分页器）共用基线与高度：
+   * 圆钮与批量条等高，横向拼接成感叹号形状；窄屏由下方的悬浮条避让规则整体抬高。 */
+  --floating-dock-bottom: max(20px, env(safe-area-inset-bottom));
+  --floating-dock-height: 42px;
   /* 自定义树 / 双行单元格 */
   --list-tree-node-gap: 8px;
   --list-tree-node-min-width: 120px;
@@ -492,9 +496,24 @@ a {
   -webkit-overflow-scrolling: touch;
 }
 .page:has(.data-table) .data-table-toolbar,
-.page:has(.data-table) .data-table-filters,
-.page:has(.data-table) .pagination-bar {
+.page:has(.data-table) .data-table-filters {
   flex: none;
+}
+/* 分页器已悬浮到视口底部，不再占表格卡片高度：给页面底部留出悬浮分页条的位置，
+ * 表格卡片底边落在分页条上方（高度由 flex 自动重算，无需按页面改高度）。 */
+.page:has(.data-table):has(.pagination-bar) {
+  padding-bottom: 56px;
+}
+/* 选中行后回顶部圆钮并入 DataTable 的批量悬浮条左侧（横向感叹号），隐藏独立圆钮 */
+body:has(.data-table-bulk) .back-to-top {
+  display: none;
+}
+/* 窄屏（含手机）分页器较宽或居中全宽时，悬浮操作条 / 独立回顶圆钮抬高到分页条上方一行 */
+@media (max-width: 1023px) {
+  body:has(.page .pagination-bar) .back-to-top,
+  .page:has(.pagination-bar) .data-table-bulk-dock {
+    bottom: calc(var(--floating-dock-bottom) + 58px);
+  }
 }
 /* ============ 移动端表格 → 卡片 ============
  * ≤768px 时 PersistentDataTable 不再渲染宽表，而是把同一份列定义 / 行数据折成一张张卡片
@@ -574,11 +593,6 @@ a {
   text-align: center;
 }
 
-.data-card:has(.n-data-table) .pagination-bar {
-  padding-right: var(--list-pagination-padding-x);
-  padding-bottom: var(--list-pagination-padding-bottom);
-  padding-left: var(--list-pagination-padding-x);
-}
 /* ============ 弹窗统一排版 ============
  * 所有 `preset="card"` 弹窗共用同一套外框、字号、行高与间距，数值全部来自 :root 的
  * `--dialog-*` 令牌；页面与组件不要再写字面字号 / 行高 / 间距。
@@ -1255,6 +1269,33 @@ a {
   padding-top: var(--list-pagination-padding-top);
   border-top: 1px solid var(--color-border-subtle);
 }
+/* 列表页分页器悬浮固定在视口底部右侧，不占表格卡片高度（卡片只负责表格区；
+ * 弹窗里的 .pagination-bar 仍走上面的文档流样式，不受影响）。 */
+.page:has(.data-table) .pagination-bar {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: var(--floating-dock-bottom);
+  z-index: 95;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 8px 14px;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-card-strong);
+  scrollbar-width: none;
+}
+.page:has(.data-table) .pagination-bar::-webkit-scrollbar {
+  display: none;
+}
+.page:has(.data-table) .pagination-bar .n-pagination {
+  flex-wrap: nowrap;
+}
 .full-width {
   width: 100%;
 }
@@ -1341,6 +1382,20 @@ a {
   }
   .pagination-bar .n-pagination {
     flex-wrap: nowrap;
+  }
+  /* 手机端底部悬浮控件统一收一档高度（圆钮 / 批量条 / 分页器仍等高对齐） */
+  :root {
+    --floating-dock-height: 40px;
+  }
+  /* 列表页悬浮分页器：窄屏改居中、限宽并保持单行横向滑动；操作条避让间距见上方 1023px 规则 */
+  .page:has(.data-table) .pagination-bar {
+    right: auto;
+    left: 50%;
+    width: max-content;
+    max-width: calc(100vw - 28px);
+    padding: 6px 10px;
+    justify-content: flex-start;
+    transform: translateX(-50%);
   }
   /* 移动端页头只留操作区（页面名在顶部导航条），按钮排成同一行，
      必要时压缩字号与内边距来容纳 */

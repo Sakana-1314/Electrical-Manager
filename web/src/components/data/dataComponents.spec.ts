@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import DataTable from './DataTable.vue'
 import { useTableMode } from '@/composables/useTableMode'
+import { setScrollToTopHandler, useBackToTop } from '@/composables/useBackToTop'
 import FilterPanel from './FilterPanel.vue'
 import FormDialog from './FormDialog.vue'
 
@@ -53,6 +54,8 @@ describe('DataTable', () => {
     mockMatchMedia(false)
     localStorage.clear()
     useTableMode().setMode('comfortable')
+    useBackToTop().showBackToTop.value = false
+    setScrollToTopHandler(null)
   })
   afterEach(() => {
     document.body.innerHTML = ''
@@ -76,6 +79,30 @@ describe('DataTable', () => {
     await nextTick()
     expect(wrapper.find('.data-table-bulk').exists()).toBe(false)
     expect(lastEmitted(wrapper.emitted('update:selectedKeys'))).toEqual([[]])
+  })
+
+  it('选中行且可回顶时，回顶部圆钮出现在批量悬浮条左侧', async () => {
+    const { showBackToTop } = useBackToTop()
+    const scrollHandler = vi.fn()
+    setScrollToTopHandler(scrollHandler)
+    const wrapper = mountTable({ selectedKeys: [1] })
+
+    expect(wrapper.find('.data-table-bulk-dock').exists()).toBe(true)
+    expect(wrapper.find('.data-table-bulk-dock .back-to-top-button').exists()).toBe(false)
+
+    showBackToTop.value = true
+    await nextTick()
+    const dock = wrapper.find('.data-table-bulk-dock')
+    const rest = dock.element.children[0] as HTMLElement
+    const bulk = dock.element.children[1] as HTMLElement
+    expect(rest.classList.contains('back-to-top-button')).toBe(true)
+    expect(bulk.classList.contains('data-table-bulk')).toBe(true)
+    expect(bulk.textContent).toContain('已选 1 项')
+    expect(bulk.textContent).toContain('取消选择')
+
+    await wrapper.find('.data-table-bulk-dock .back-to-top-button').trigger('click')
+    expect(scrollHandler).toHaveBeenCalledTimes(1)
+    showBackToTop.value = false
   })
 
   it('导出带当前选中行；没有选中时为空', async () => {

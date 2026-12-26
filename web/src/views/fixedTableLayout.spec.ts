@@ -30,7 +30,7 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(/min-height: 180px;/)
   })
 
-  it('表格卡片内部 flex 链贯穿到 NDataTable，分页条固定在卡片底部', () => {
+  it('表格卡片内部 flex 链贯穿到 NDataTable，分页器悬浮不占卡片高度', () => {
     expect(styles).toMatch(
       /\.page:has\(\.data-table\) \.data-card > \.n-card-content \{\s*display: flex;\s*flex: 1 1 0;\s*flex-direction: column;\s*min-height: 0;/,
     )
@@ -41,7 +41,14 @@ describe('列表页固定表格区', () => {
       /\.page:has\(\.data-table\) \.data-table > \.n-data-table \{\s*flex: 1 1 0;\s*min-height: 0;/,
     )
     expect(styles).toMatch(
-      /\.page:has\(\.data-table\) \.data-table-toolbar,\s*\n\.page:has\(\.data-table\) \.data-table-filters,\s*\n\.page:has\(\.data-table\) \.pagination-bar \{\s*flex: none;/,
+      /\.page:has\(\.data-table\) \.data-table-toolbar,\s*\n\.page:has\(\.data-table\) \.data-table-filters \{\s*flex: none;/,
+    )
+    // 分页条移出卡片底部改为固定悬浮，页面底部预留分页条占位（高度仍自动重算）
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\):has\(\.pagination-bar\) \{\s*padding-bottom: 56px;/,
+    )
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\) \.pagination-bar \{\s*position: fixed;\s*right: max\(24px, env\(safe-area-inset-right\)\);\s*bottom: var\(--floating-dock-bottom\);/,
     )
   })
 

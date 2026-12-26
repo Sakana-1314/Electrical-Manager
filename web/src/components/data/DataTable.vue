@@ -12,8 +12,10 @@ import {
 import { CheckmarkOutline, RemoveOutline } from '@vicons/ionicons5'
 import PersistentDataTable from '@/components/PersistentDataTable.vue'
 import ExportButton from '@/components/ExportButton.vue'
+import BackToTopButton from '@/components/BackToTopButton.vue'
 import type { ExportOption } from '@/types/export'
 import { useTableMode } from '@/composables/useTableMode'
+import { useBackToTop } from '@/composables/useBackToTop'
 
 /**
  * 统一数据表格：列宽持久化、移动端卡片、分页、行点击、多选、全局表格模式（网格 / 紧凑 / 舒适）、
@@ -106,6 +108,7 @@ const selectedKeys = defineModel<Array<string | number>>('selectedKeys', {
 })
 
 const { mode: tableMode } = useTableMode()
+const { showBackToTop, scrollToTop } = useBackToTop()
 /** 表格模式为全局偏好：grid 对应 Excel 网格，其余两个都是列表（密度不同）。 */
 const isGrid = computed(() => tableMode.value === 'grid')
 const density = computed<'comfortable' | 'compact'>(() =>
@@ -445,10 +448,14 @@ function onExport(key: string) {
       <slot name="filters" />
     </div>
 
-    <div v-if="selectable && selected.length" class="data-table-bulk">
-      <span class="data-table-bulk-count" aria-live="polite">已选 {{ selected.length }} 项</span>
-      <slot name="bulk-actions" :selected="selected" />
-      <n-button text size="small" @click="clearSelection">取消选择</n-button>
+    <div v-if="selectable && selected.length" class="data-table-bulk-dock">
+      <!-- 回顶部圆钮在左、批量条在右，组成横向感叹号；未选中时由 AppLayout 单独渲染圆钮 -->
+      <BackToTopButton v-if="showBackToTop" class="data-table-bulk-top" @click="scrollToTop" />
+      <div class="data-table-bulk">
+        <span class="data-table-bulk-count" aria-live="polite">已选 {{ selected.length }} 项</span>
+        <slot name="bulk-actions" :selected="selected" />
+        <n-button text size="small" @click="clearSelection">取消选择</n-button>
+      </div>
     </div>
 
     <div class="data-table" :class="{ 'is-compact': density === 'compact', 'is-grid': isGrid }">
@@ -514,24 +521,36 @@ function onExport(key: string) {
   margin-bottom: 8px;
 }
 
-/* 选中后的批量操作条固定在视口底部，不占文档流，避免表格与分页被推来推去。 */
-.data-table-bulk {
+/* 底部悬浮操作区：固定在视口底部居中，不占文档流，避免表格与分页被推来推去。
+ * 选中后容器里是「回顶部圆钮 + 批量条」，圆钮与批量条等高（--floating-dock-height），
+ * 视觉上组成横向感叹号；未选中时圆钮由 AppLayout 单独居中显示。 */
+.data-table-bulk-dock {
   position: fixed;
-  bottom: max(20px, env(safe-area-inset-bottom));
+  bottom: var(--floating-dock-bottom, max(20px, env(safe-area-inset-bottom)));
   left: 50%;
   z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--list-inline-gap, 8px);
+  max-width: calc(100vw - 32px);
+  transform: translateX(-50%);
+}
+
+.data-table-bulk {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--list-inline-gap, 8px);
-  max-width: calc(100vw - 32px);
-  padding: 8px 14px;
+  box-sizing: border-box;
+  min-height: var(--floating-dock-height, 42px);
+  max-width: 100%;
+  padding: 0 16px;
   border: 1px solid var(--color-border);
   border-radius: 999px;
   background: var(--color-surface);
   box-shadow: var(--shadow-card-strong);
-  transform: translateX(-50%);
 }
 
 .data-table-bulk-count {

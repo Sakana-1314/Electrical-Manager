@@ -83,9 +83,10 @@ describe('表格卡片贴边的接线', () => {
     expect(globalPart).toMatch(/\.mobile-card \{[^}]*background: var\(--color-surface\);/)
   })
 
-  it('分页条补回左右 / 下内边距，不贴卡片边缘', () => {
-    expect(globalPart).toMatch(
-      /\.data-card:has\(\.n-data-table\) \.pagination-bar \{[^}]*padding-right: var\(--list-pagination-padding-x\);[^}]*padding-bottom: var\(--list-pagination-padding-bottom\);[^}]*padding-left: var\(--list-pagination-padding-x\);/,
+  it('分页器悬浮在视口底部，不再回到卡片里补贴边内边距', () => {
+    expect(styles).not.toContain('.data-card:has(.n-data-table) .pagination-bar')
+    expect(styles).toMatch(
+      /\.page:has\(\.data-table\) \.pagination-bar \{[^}]*position: fixed;[^}]*right: max\(24px, env\(safe-area-inset-right\)\);[^}]*bottom: var\(--floating-dock-bottom\);/,
     )
   })
 
