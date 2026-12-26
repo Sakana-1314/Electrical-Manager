@@ -6,9 +6,9 @@
     <view class="brand-top">
       <view class="brand-eyebrow">ELECTRICAL WORKSHOP</view>
       <view wx:if="{{user}}" class="operator-badge" hover-class="operator-badge-active" bind:tap="openProfile">
-        <view class="operator-dot"></view>
+        <view class="operator-avatar"><t-icon name="user" size="28rpx" /></view>
         <view class="operator-name">{{user.display_name}}</view>
-        <t-icon class="operator-chevron" name="chevron-right" size="24rpx" />
+        <t-icon class="operator-chevron" name="chevron-right" size="26rpx" />
       </view>
     </view>
     <view class="brand-title">{{i18n.brandTitle}}</view>

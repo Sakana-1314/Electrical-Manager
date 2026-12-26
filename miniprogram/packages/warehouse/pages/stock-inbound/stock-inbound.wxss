@@ -19,13 +19,13 @@
 }
 
 .material-name {
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 32rpx;
   font-weight: 600;
 }
 
 .material-spec {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
 }
 
@@ -48,19 +48,19 @@
 }
 
 .meta-label {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }
 
 .quantity-value {
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 40rpx;
   font-weight: 600;
 }
 
 .quantity-unit {
   margin-left: 6rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   font-weight: 400;
 }
@@ -81,14 +81,14 @@
 
 .result-label {
   flex: none;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
 }
 
 .result-value {
   min-width: 0;
   overflow: hidden;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
   text-align: right;
   text-overflow: ellipsis;

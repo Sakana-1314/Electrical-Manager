@@ -180,7 +180,7 @@
 
 .filter-multi-arrow {
   flex: none;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .filter-multi-panel {
@@ -213,7 +213,7 @@
 
 .filter-multi-check {
   flex: none;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .filter-multi-check-selected {
@@ -288,7 +288,7 @@
   height: 56rpx;
   align-items: center;
   justify-content: center;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   transform: translateY(-50%);
 }
 
@@ -324,7 +324,7 @@
 
 .filter-range-sep {
   flex: none;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
 }
 
@@ -336,10 +336,10 @@
   gap: 10rpx;
   margin-bottom: 8rpx;
   padding: 20rpx;
-  border: 2rpx solid var(--app-brand-border);
+  border: 2rpx solid var(--app-status-warning-soft);
   border-radius: 20rpx;
-  background: var(--app-brand-soft);
-  color: var(--app-brand-text);
+  background: var(--app-status-warning-soft);
+  color: var(--app-status-warning);
   font-size: 26rpx;
 }
 

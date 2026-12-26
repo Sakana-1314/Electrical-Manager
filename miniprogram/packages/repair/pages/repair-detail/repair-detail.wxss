@@ -31,14 +31,14 @@
 .detail-label {
   flex: none;
   width: 170rpx;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
 }
 
 .detail-value {
   flex: 1;
   min-width: 0;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
   word-break: break-all;
 }
@@ -76,12 +76,12 @@
   display: flex;
   align-items: center;
   gap: 6rpx;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }
 
 .check-item-done {
-  color: var(--app-brand-text);
+  color: var(--app-status-success);
 }
 
 .action-stack {
@@ -130,7 +130,7 @@
   padding: 18rpx 22rpx;
   border: 2rpx solid var(--app-card-border);
   border-radius: 16rpx;
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 26rpx;
   text-align: center;
 }

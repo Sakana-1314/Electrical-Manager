@@ -59,7 +59,7 @@
 .detail-label {
   flex: none;
   width: 180rpx;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
   line-height: 1.5;
 }
@@ -67,7 +67,7 @@
 .detail-value {
   flex: 1;
   min-width: 0;
-  color: var(--app-text-value);
+  color: var(--app-text-strong);
   font-size: 28rpx;
   line-height: 1.5;
   text-align: right;

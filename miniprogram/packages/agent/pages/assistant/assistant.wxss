@@ -30,7 +30,7 @@
 }
 
 .agent-chip-active {
-  border-color: var(--app-brand-border);
+  border-color: var(--app-brand);
   background: var(--app-brand-soft);
   color: var(--app-brand-text);
   font-weight: 600;
@@ -176,7 +176,7 @@
 }
 
 .think-text {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   line-height: 1.65;
   white-space: pre-wrap;
@@ -232,13 +232,13 @@
 }
 
 .tool-title {
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 24rpx;
   line-height: 1.5;
 }
 
 .tool-status {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   line-height: 1.5;
 }
@@ -268,7 +268,7 @@
 }
 
 .thinking-text {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
   line-height: 1.6;
 }
@@ -283,13 +283,13 @@
   align-items: center;
   gap: 10rpx;
   margin-top: 16rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   line-height: 1.5;
 }
 
 .message-status-label {
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .message-status-INTERRUPTED .message-status-label {
@@ -325,7 +325,7 @@
   gap: 16rpx;
   margin-bottom: 12rpx;
   padding: 0 12rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   line-height: 1.5;
 }
@@ -358,7 +358,7 @@
 }
 
 .composer-card-recording {
-  border-color: var(--app-brand-border);
+  border-color: var(--app-brand);
   box-shadow: 0 0 0 4rpx var(--app-brand-soft);
 }
 
@@ -397,7 +397,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .composer-voice-active {
@@ -502,7 +502,7 @@
   align-items: center;
   justify-content: center;
   padding: 48rpx 20rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 26rpx;
   text-align: center;
 }
@@ -540,7 +540,7 @@
 
 .history-item-time {
   margin-top: 4rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }
 

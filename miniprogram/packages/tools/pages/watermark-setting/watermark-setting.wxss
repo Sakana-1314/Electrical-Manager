@@ -19,7 +19,7 @@
 }
 
 .switch-label {
-  color: var(--app-text);
+  color: var(--app-text-strong);
   font-size: 28rpx;
 }
 
@@ -30,7 +30,7 @@
 /* 常用词条：整行可长按删除，右侧两个图标按钮（置顶 / 删除）。 */
 .word-count {
   margin: 18rpx 32rpx 8rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
 }
 
@@ -72,7 +72,7 @@
   min-width: 0;
   overflow: hidden;
   color: var(--app-text-strong);
-  font-size: 27rpx;
+  font-size: 28rpx;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -91,12 +91,12 @@
   align-items: center;
   justify-content: center;
   border-radius: 16rpx;
-  color: var(--app-text-muted);
+  color: var(--app-text-secondary);
 }
 
 .word-icon-btn-active {
   background: var(--app-brand-soft);
-  color: var(--app-brand-icon);
+  color: var(--app-brand-text);
 }
 
 .word-icon-btn-hover {
@@ -105,7 +105,7 @@
 
 .word-empty {
   padding: 32rpx;
-  color: var(--app-text-subtle);
+  color: var(--app-text-secondary);
   font-size: 24rpx;
   line-height: 1.6;
 }

@@ -67,12 +67,9 @@
         --td-font-gray-3: #67676c;
         --td-font-gray-4: #a1a1a6;
         --td-brand-color: var(--td-brand-color-7);
-        --td-brand-strong-gradient: var(--td-brand-color-7);
-        --td-hero-glow-a: transparent;
-        --td-hero-glow-b: transparent;
-        --td-hero-sheen: transparent;
         --td-fab-bg: var(--td-brand-color-7);
         --td-fab-fg: #ffffff;
+        --td-brand-fill-active: #0062ce;
         --td-warning-color: var(--td-warning-color-5);
         --td-error-color: var(--td-error-color-6);
         --td-success-color: var(--td-success-color-5);
@@ -226,12 +223,9 @@
         --td-font-gray-3: #98989d;
         --td-font-gray-4: #636366;
         --td-brand-color: var(--td-brand-color-7);
-        --td-brand-strong-gradient: var(--td-brand-color-7);
-        --td-hero-glow-a: transparent;
-        --td-hero-glow-b: transparent;
-        --td-hero-sheen: transparent;
         --td-fab-bg: var(--td-brand-color-7);
         --td-fab-fg: #ffffff;
+        --td-brand-fill-active: #0868c7;
         --td-warning-color: var(--td-warning-color-5);
         --td-error-color: var(--td-error-color-6);
         --td-success-color: var(--td-success-color-5);
