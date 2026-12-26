@@ -1041,30 +1041,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 周期性更新数据下载
-         * @description 微信小程序数据周期性更新的数据下载地址：微信客户端每 12 小时自动 GET 拉取一次（附带 appid / token / timestamp），整个响应体缓存本地供 wx.getBackgroundFetchData 读取，响应体须不超过 256KB。无需登录态，凭 token 查询参数校验；响应体为版本 1 紧凑 JSON（front-coding 字典 + 位流），由小程序 utils/huaxing.js 解码。
+         * 周期性更新数据下载（免鉴权）
+         * @description 微信小程序数据周期性更新的数据下载地址：微信客户端每 12 小时自动 GET 拉取一次（附带 appid / timestamp 等查询参数会被忽略），整个响应体缓存本地供 wx.getBackgroundFetchData 读取，响应体须不超过 256KB。无需登录态与 token 校验；响应体为版本 1 紧凑 JSON（front-coding 字典 + 位流），由小程序 utils/huaxing.js 解码。
          */
         get: operations["periodic_feed_api_v1_warehouse_huaxing_inventory_periodic_feed_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/warehouse/huaxing-inventory/periodic-token": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 周期性更新令牌
-         * @description 签发微信小程序数据周期性更新令牌（30 天有效）：小程序登录后调用并写入 wx.setBackgroundFetchToken，供微信客户端在周期性拉取时通过 token 查询参数携带。
-         */
-        get: operations["periodic_token_api_v1_warehouse_huaxing_inventory_periodic_token_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5316,22 +5296,6 @@ export interface components {
              * @description id 不连续时的完整 id 列表（连续时省略，按 b + 行号推算）
              */
             i?: number[];
-        };
-        /**
-         * HuaXingPeriodicToken
-         * @example {
-         *       "token": "eyJ1IjoxLCJlIjoxNzk4MjMyMDAwfQ.3f8d2c4a6b1e9f0a7c5d8e2b4f6a1c3d",
-         *       "expires_at": "2027-01-25T08:00:00+00:00"
-         *     }
-         */
-        HuaXingPeriodicToken: {
-            /** Token */
-            token: string;
-            /**
-             * Expires At
-             * Format: date-time
-             */
-            expires_at: string;
         };
         /**
          * ImageDigestCheckRequest
@@ -23044,14 +23008,7 @@ export interface operations {
     };
     periodic_feed_api_v1_warehouse_huaxing_inventory_periodic_feed_get: {
         parameters: {
-            query: {
-                /** @description 小程序通过 wx.setBackgroundFetchToken 设置的令牌（由 /periodic-token 签发） */
-                token: string;
-                /** @description 微信客户端附带的小程序 appid */
-                appid?: string;
-                /** @description 微信客户端发起请求的时间戳（毫秒） */
-                timestamp?: number;
-            };
+            query?: never;
             header?: never;
             path?: never;
             cookie?: never;
@@ -23132,134 +23089,6 @@ export interface operations {
                      *       "message": "二级库物资不存在",
                      *       "details": {},
                      *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 权限不足 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
-                     *       "details": {},
-                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 版本、状态或业务数据冲突 */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VERSION_CONFLICT",
-                     *       "message": "数据已被其他用户修改，请刷新后重试",
-                     *       "details": {},
-                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 请求参数校验失败 */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "VALIDATION_ERROR",
-                     *       "message": "请求字段或筛选参数不合法",
-                     *       "details": {},
-                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-        };
-    };
-    periodic_token_api_v1_warehouse_huaxing_inventory_periodic_token_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "token": "eyJ1IjoxLCJlIjoxNzk4MjMyMDAwfQ.3f8d2c4a6b1e9f0a7c5d8e2b4f6a1c3d",
-                     *       "expires_at": "2027-01-25T08:00:00+00:00"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["HuaXingPeriodicToken"];
-                };
-            };
-            /** @description 业务校验失败 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "NOT_FOUND",
-                     *       "message": "二级库物资不存在",
-                     *       "details": {},
-                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
-                     *     }
-                     */
-                    "application/json": components["schemas"]["ApiError"];
-                };
-            };
-            /** @description 未认证或凭证无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    /**
-                     * @example {
-                     *       "code": "UNAUTHORIZED",
-                     *       "message": "请先登录",
-                     *       "details": {},
-                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
                      *     }
                      */
                     "application/json": components["schemas"]["ApiError"];

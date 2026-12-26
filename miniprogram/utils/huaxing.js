@@ -3,12 +3,11 @@
  *
  * 华星库存是外部导入的只读数据（约 4000 行）。不再由小程序分页拉取后模拟本地缓存，
  * 改为接入微信「数据周期性更新」：
- * - 后端 `/warehouse/huaxing-inventory/periodic-token` 签发令牌，小程序登录后通过
- *   `wx.setBackgroundFetchToken` 写入；微信客户端每 12 小时带 token GET 配置的下载地址
- *   （`/warehouse/huaxing-inventory/periodic-feed`）并缓存整个响应体；
+ * - 后端 `/warehouse/huaxing-inventory/periodic-feed` 是免鉴权的下载地址，微信客户端每 12 小时
+ *   GET 一次并缓存整个响应体（约 4000 行的紧凑 JSON，≤256KB）；
  * - 小程序通过 `wx.getBackgroundFetchData({ fetchType: 'periodic' })` 读取微信缓存的紧凑数据，
  *   在内存中解码成全量库存，供本地搜索 / 筛选 / 分页与详情使用；
- * - 没有微信缓存（首次使用）或缓存超过 12 小时、下拉刷新时，凭令牌直接请求同一个下载地址
+ * - 没有微信缓存（首次使用）或缓存超过 12 小时、下拉刷新时，直接在线请求同一个下载地址
  *   重新获取（不落小程序存储）；离线时继续读微信缓存。
  *
  * 本地筛选规则与后端 Search 保持一致：综合搜索 / 分字段搜索都是「|」拆词后跨列 OR（字段之间 AND），
@@ -20,7 +19,6 @@ const { t } = require('./i18n');
 const FEED_VERSION = 1;
 const SYNC_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const FEED_MAX_BYTES = 256 * 1024;
-const PERIODIC_TOKEN_URL = '/warehouse/huaxing-inventory/periodic-token';
 const PERIODIC_FEED_URL = '/warehouse/huaxing-inventory/periodic-feed';
 
 /** 与后端 feed.go 一致的位流字母表（URL 安全 base64 字母表，无填充）。 */
@@ -42,10 +40,6 @@ const PREFIX_ALPHABET_INDEX = buildLookup(PREFIX_ALPHABET);
 
 let memorySnapshot = null;
 let syncPromise = null;
-let tokenPromise = null;
-let periodicToken = '';
-let periodicTokenExpiresAt = 0;
-let periodicTokenSet = false;
 let listenerInstalled = false;
 const snapshotListeners = [];
 
@@ -274,72 +268,14 @@ function networkIsUnavailable() {
   });
 }
 
-function setWechatBackgroundToken(token) {
-  return new Promise((resolve) => {
-    if (typeof wx === 'undefined' || !wx || typeof wx.setBackgroundFetchToken !== 'function') {
-      resolve();
-      return;
-    }
-    try {
-      wx.setBackgroundFetchToken({
-        token,
-        complete: () => resolve(),
-      });
-    } catch (_error) {
-      resolve();
-    }
-  });
-}
-
-/**
- * 获取并设置周期性更新令牌（小程序端 wx.setBackgroundFetchToken）。
- * 令牌只在进程内存中复用（30 天有效）；每次启动由 app.js 重新换取并写入微信。
- */
-async function ensureBackgroundFetchToken(options = {}) {
-  const force = options.force === true;
-  if (!force && periodicToken && periodicTokenExpiresAt > Date.now() + 60 * 1000) {
-    if (!periodicTokenSet) {
-      await setWechatBackgroundToken(periodicToken);
-      periodicTokenSet = true;
-    }
-    return periodicToken;
-  }
-  if (tokenPromise) return tokenPromise;
-  tokenPromise = (async () => {
-    const result = await request({ url: PERIODIC_TOKEN_URL });
-    const token = result && typeof result.token === 'string' ? result.token : '';
-    if (!token) throw new Error(t('huaxingInventoryLoadFailed'));
-    periodicToken = token;
-    const expiresAt = result.expires_at ? Date.parse(result.expires_at) : NaN;
-    periodicTokenExpiresAt = Number.isFinite(expiresAt) ? expiresAt : 0;
-    await setWechatBackgroundToken(token);
-    periodicTokenSet = true;
-    return token;
-  })().finally(() => {
-    tokenPromise = null;
-  });
-  return tokenPromise;
-}
-
-/** 在线获取全量数据：凭周期性更新令牌请求下载地址（不写小程序本地存储，仅更新内存）。 */
+/** 在线获取全量数据：直接请求免鉴权下载地址（不写小程序本地存储，仅更新内存）。 */
 async function fetchSnapshotOnline() {
   if (await networkIsUnavailable()) {
     const error = new Error(t('networkFailed'));
     error.code = 'NETWORK_OFFLINE';
     throw error;
   }
-  let token = await ensureBackgroundFetchToken();
-  let payload;
-  try {
-    payload = await request({ url: PERIODIC_FEED_URL, data: { token }, auth: false });
-  } catch (error) {
-    if (error && error.statusCode === 401) {
-      token = await ensureBackgroundFetchToken({ force: true });
-      payload = await request({ url: PERIODIC_FEED_URL, data: { token }, auth: false });
-    } else {
-      throw error;
-    }
-  }
+  const payload = await request({ url: PERIODIC_FEED_URL, auth: false });
   const decoded = decodePeriodicFeed(payload);
   const snapshot = makeSnapshot(decoded, Date.now());
   setMemorySnapshot(snapshot, false);
@@ -386,7 +322,7 @@ async function syncInventory(options = {}) {
   return syncPromise;
 }
 
-/** 登录成功后由 app.js 调用：写入周期性更新令牌并预热微信缓存快照。 */
+/** 登录成功后由 app.js 调用：预热微信缓存快照并监听后续后台更新。 */
 function prepareHuaxing(session) {
   installBackgroundFetchListener();
   const user = session && session.user;
@@ -394,10 +330,7 @@ function prepareHuaxing(session) {
   if (permissions.indexOf('huaxing:read') < 0) {
     return Promise.resolve(null);
   }
-  return ensureBackgroundFetchToken()
-    .catch(() => '')
-    .then(() => loadSnapshot())
-    .catch(() => null);
+  return loadSnapshot().catch(() => null);
 }
 
 /** 订阅后台更新 / 在线刷新产生的新快照；返回取消订阅函数。 */
@@ -410,14 +343,10 @@ function onSnapshotChange(listener) {
   };
 }
 
-/** 清理内存中的快照与令牌状态（测试用；不读写任何本地存储）。 */
+/** 清理内存中的快照（测试用；不读写任何本地存储）。 */
 function clearSnapshot() {
   memorySnapshot = null;
   syncPromise = null;
-  tokenPromise = null;
-  periodicToken = '';
-  periodicTokenExpiresAt = 0;
-  periodicTokenSet = false;
 }
 
 /** 按 | / ｜ 拆词、去空白去重（与后端 SplitOrSearchTerms 一致）。 */
@@ -502,7 +431,6 @@ module.exports = {
   SYNC_INTERVAL_MS,
   clearSnapshot,
   decodePeriodicFeed,
-  ensureBackgroundFetchToken,
   fetchSnapshotOnline,
   findSnapshotItem,
   isSnapshotStale,

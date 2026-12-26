@@ -3,12 +3,10 @@ package huaxing
 
 import (
 	"net/http"
-	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/huaxing"
@@ -23,8 +21,7 @@ func Register(r *web.Router) {
 	g.GET("/filter-options", filterOptions, auth.HuaxingReader)
 	// 导入由 huaxing:write 发起；导入任务状态对导入者与查看者都可见。
 	g.GET("/last-import", lastImport, auth.RequireAnyPermission(domain.PermHuaxingRead, domain.PermHuaxingWrite))
-	// 微信小程序数据周期性更新：token 需登录且有 huaxing:read；数据下载地址凭 token 匿名读取。
-	g.GET("/periodic-token", periodicToken, auth.HuaxingReader)
+	// 微信小程序数据周期性更新下载地址：无需鉴权，微信客户端每 12 小时自动 GET 拉取。
 	g.GET("/periodic-feed", periodicFeed)
 	g.POST("/import", importInventory, auth.HuaxingWriter)
 	g.POST("/export-batch-query", exportBatchQuery, auth.HuaxingReader)
@@ -33,22 +30,8 @@ func Register(r *web.Router) {
 	g.GET("/{id}", detail, auth.HuaxingReader)
 }
 
-// periodicToken 签发微信小程序周期性更新令牌（小程序登录后调用 wx.setBackgroundFetchToken 保存）。
-func periodicToken(c *web.Ctx) error {
-	token, expiresAt := huaxing.CreatePeriodicToken(c.UserID, time.Now())
-	return c.OK(schema.HuaXingPeriodicToken{Token: token, ExpiresAt: jtype.NewUTC(expiresAt)})
-}
-
-// periodicFeed 微信客户端周期性拉取的数据下载地址：无登录态，凭 token 查询参数校验合法性。
+// periodicFeed 微信客户端周期性拉取的数据下载地址：无需鉴权，直接返回全量库存紧凑数据。
 func periodicFeed(c *web.Ctx) error {
-	p := c.Params()
-	token := p.QueryStr("token", "max=1024")
-	if err := p.Err(); err != nil {
-		return err
-	}
-	if token == nil || !huaxing.ValidatePeriodicToken(*token, time.Now()) {
-		return apperr.New("INVALID_TOKEN", "周期性更新令牌无效或已过期").WithStatus(401)
-	}
 	body, err := huaxing.BuildPeriodicFeed(c.DB)
 	if err != nil {
 		return err

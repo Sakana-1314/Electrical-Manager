@@ -609,49 +609,14 @@ def _decode_periodic_feed(payload: dict[str, object]) -> tuple[str, list[dict[st
 
 
 @pytest.mark.asyncio
-async def test_periodic_feed_and_token(client: AsyncClient) -> None:
-    readonly_headers = await auth_headers(client, "readonly")
-    purchase_headers = await auth_headers(client, "purchase")
+async def test_periodic_feed_public(client: AsyncClient) -> None:
     warehouse = await warehouse_headers(client)
 
-    # 获取令牌：必须登录且有 huaxing:read。
-    unauthenticated_token = await client.get(
-        "/api/v1/warehouse/huaxing-inventory/periodic-token"
-    )
-    assert unauthenticated_token.status_code == 401, unauthenticated_token.text
-    forbidden_token = await client.get(
-        "/api/v1/warehouse/huaxing-inventory/periodic-token", headers=purchase_headers
-    )
-    assert forbidden_token.status_code == 403, forbidden_token.text
-    token_response = await client.get(
-        "/api/v1/warehouse/huaxing-inventory/periodic-token", headers=readonly_headers
-    )
-    assert token_response.status_code == 200, token_response.text
-    token_body = token_response.json()
-    token = token_body["token"]
-    assert isinstance(token, str) and token
-    assert token_body["expires_at"]
-
     async with api_client() as anon:
-        # 缺少 / 伪造 / 篡改 token 均按 401 拒绝。
-        missing = await anon.get("/api/v1/warehouse/huaxing-inventory/periodic-feed")
-        assert missing.status_code == 401, missing.text
-        invalid = await anon.get(
-            "/api/v1/warehouse/huaxing-inventory/periodic-feed", params={"token": "not-valid"}
-        )
-        assert invalid.status_code == 401, invalid.text
-        assert invalid.json()["code"] == "INVALID_TOKEN"
-        tampered_token = ("A" if token[0] != "A" else "B") + token[1:]
-        tampered = await anon.get(
-            "/api/v1/warehouse/huaxing-inventory/periodic-feed",
-            params={"token": tampered_token},
-        )
-        assert tampered.status_code == 401, tampered.text
-
-        # 空库也能返回合法载荷（n=0、无导入时间）。
+        # 下载地址无需鉴权：不带 Authorization 也不带 token 也能读取；空库返回合法空载荷。
         empty = await anon.get(
             "/api/v1/warehouse/huaxing-inventory/periodic-feed",
-            params={"token": token, "appid": "wx-test", "timestamp": 1766726400000},
+            params={"appid": "wx-test", "timestamp": 1766726400000},
         )
         assert empty.status_code == 200, empty.text
         empty_last_import, empty_rows = _decode_periodic_feed(empty.json())
@@ -659,7 +624,7 @@ async def test_periodic_feed_and_token(client: AsyncClient) -> None:
         assert empty_last_import == ""
 
     # 导入几行（包含 null、空串与特殊字符）后校验下载数据与列表接口一致。
-    special_row = _row("S001-001", "特殊件", model_spec='含"引号"与\反斜杠', unit="", purchaser=None, department=None, subitem=None)
+    special_row = _row("S001-001", "特殊件", model_spec='含"引号"与\\反斜杠', unit="", purchaser=None, department=None, subitem=None)
     null_date_row = _row("S002-002", "无日期", first_inbound_date=None)
     await _import_ok(
         client,
@@ -680,7 +645,7 @@ async def test_periodic_feed_and_token(client: AsyncClient) -> None:
     async with api_client() as anon:
         feed = await anon.get(
             "/api/v1/warehouse/huaxing-inventory/periodic-feed",
-            params={"token": token, "appid": "wx-test", "timestamp": 1766726400000},
+            params={"appid": "wx-test", "timestamp": 1766726400000},
         )
     assert feed.status_code == 200, feed.text
     assert feed.headers["content-type"].startswith("application/json")

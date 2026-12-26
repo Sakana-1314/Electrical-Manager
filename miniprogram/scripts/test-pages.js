@@ -69,11 +69,6 @@ global.wx = {
   getNetworkType: (options = {}) => {
     if (options.success) options.success({ networkType: global.__networkType || 'wifi' });
   },
-  setBackgroundFetchToken: (options = {}) => {
-    global.__backgroundFetchTokens.push(options.token);
-    if (options.success) options.success({});
-    if (options.complete) options.complete({});
-  },
   getBackgroundFetchData: (options = {}) => {
     const payload = global.__periodicFetchData;
     if (payload) {
@@ -94,7 +89,6 @@ global.wx = {
   },
 };
 
-global.__backgroundFetchTokens = [];
 global.__backgroundFetchListeners = [];
 global.__periodicFetchData = null;
 
@@ -1141,27 +1135,15 @@ async function run() {
   const HUAXING_FEED_RAW = String.raw`{"v":1,"b":1,"n":3,"t":"2026-12-17T02:00:00+00:00","f":["first_inbound_date","warehouse","material_code","name","model_spec","quantity","unit_name","purchaser","purchase_department","subitem_no_name"],"d":[["!2025-12-20","%6-01-05","(2-10"],["!P03电气仓","$5综合仓"],["!E011-001",")3","!L012-002"],["!交流接触器","!内丝三通","!熔断器芯"],["!CJX2-2510","!DN15","!含\"引号\"与反斜杠"],["!10","!25","!5"],["!个"],["!吴冰","!夏军"],["!生产调度中心","!设备管理部"],["!201-冶炼主厂房","!305-硫酸厂"]],"r":"lVtd1ZVvzA","i":[1,2,4]}`;
   const huaxingFeedPayload = JSON.parse(HUAXING_FEED_RAW);
   huaxing.clearSnapshot();
-  global.__backgroundFetchTokens = [];
   global.__responses = {
-    '/warehouse/huaxing-inventory/periodic-token': {
-      token: 'fixture-token',
-      expires_at: '2027-01-25T00:00:00+00:00',
-    },
     '/warehouse/huaxing-inventory/periodic-feed': huaxingFeedPayload,
   };
   global.__cachedResponse = {};
   global.__periodicFetchData = { fetchedData: HUAXING_FEED_RAW, timeStamp: Date.now() };
   requests.length = 0;
-  // 登录后写入微信周期性更新令牌并读取已缓存的库存数据。
+  // 登录后预热微信周期性更新缓存并注册后台更新监听（无需令牌 / 网络请求）。
   await huaxing.prepareHuaxing({ user: { permissions: ['huaxing:read'] } });
-  assert(
-    requests.some((item) => item.url === '/warehouse/huaxing-inventory/periodic-token'),
-    'prepareHuaxing must fetch the periodic fetch token',
-  );
-  assert(
-    global.__backgroundFetchTokens.includes('fixture-token'),
-    'prepareHuaxing must call wx.setBackgroundFetchToken with the server token',
-  );
+  assert(requests.length === 0, 'prepareHuaxing must only read the WeChat cache without network requests');
   assert(global.__backgroundFetchListeners.length >= 1, 'periodic background fetch listener must be registered');
 
   requests.length = 0;
@@ -1261,15 +1243,10 @@ async function run() {
   assert(requests.length === 0, 'offline mode must skip the network refresh');
   global.__networkType = 'wifi';
 
-  // 首次进入没有微信缓存：在线请求下载地址（先换令牌）并渲染，不走旧的分页拉取。
+  // 首次进入没有微信缓存：直接在线请求免鉴权下载地址并渲染，不走旧的分页拉取。
   huaxing.clearSnapshot();
   global.__periodicFetchData = null;
-  global.__backgroundFetchTokens = [];
   global.__responses = {
-    '/warehouse/huaxing-inventory/periodic-token': {
-      token: 'online-token',
-      expires_at: '2027-01-25T00:00:00+00:00',
-    },
     '/warehouse/huaxing-inventory/periodic-feed': huaxingFeedPayload,
   };
   requests.length = 0;
@@ -1277,12 +1254,12 @@ async function run() {
   assert(page.data.items.length === 3, 'first load without cache must fetch the periodic feed online');
   const onlineFeedRequest = requests.find((item) => item.url === '/warehouse/huaxing-inventory/periodic-feed');
   assert(
-    onlineFeedRequest && onlineFeedRequest.auth === false && onlineFeedRequest.data.token === 'online-token',
-    'online fallback must request the periodic feed with the issued token',
+    onlineFeedRequest && onlineFeedRequest.auth === false && !onlineFeedRequest.data,
+    'online fallback must request the public periodic feed without auth or token',
   );
   assert(
-    global.__backgroundFetchTokens.includes('online-token'),
-    'online fallback must also set the WeChat background fetch token',
+    requests.length === 1,
+    'online fallback must only request the public periodic feed',
   );
   assert(
     !requests.some(

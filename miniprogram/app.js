@@ -91,7 +91,7 @@ App({
     });
   },
 
-  /** 登录成功后写入华星库存周期性更新令牌，并读取微信已缓存的数据（失败静默，不阻塞启动）。 */
+  /** 登录成功后预热华星库存微信周期性更新缓存（失败静默，不阻塞启动）。 */
   prepareHuaxingCache(session) {
     const user = session && session.user;
     const permissions = (user && Array.isArray(user.permissions) && user.permissions) || [];

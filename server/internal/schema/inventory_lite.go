@@ -26,12 +26,6 @@ type HuaXingFilterOptions struct {
 	Purchasers          []string `json:"purchasers"`
 }
 
-// HuaXingPeriodicToken 是微信小程序数据周期性更新令牌（wx.setBackgroundFetchToken）。
-type HuaXingPeriodicToken struct {
-	Token     string        `json:"token"`
-	ExpiresAt jtype.UTCTime `json:"expires_at"`
-}
-
 // HuaXingInventoryExportRequest 是导出华星库存批量查询表的请求：勾选行的库存 id。
 type HuaXingInventoryExportRequest struct {
 	IDs []int64 `json:"ids" v:"required,min=1,max=200"`

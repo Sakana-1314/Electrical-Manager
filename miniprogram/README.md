@@ -153,10 +153,10 @@ AppID 和 AppSecret 按相同顺序使用英文逗号分隔，可继续追加任
 
 华星库存是只读的外部导入数据（约 4000 行），小程序端不再分页拉取后模拟本地缓存，改为接入微信「数据周期性更新」：
 
-- 后端提供 `GET /warehouse/huaxing-inventory/periodic-token`（登录且持 `huaxing:read`）签发 30 天令牌，小程序登录后通过 `wx.setBackgroundFetchToken` 写入；微信客户端每 12 小时带 `token` 自动 GET `GET /warehouse/huaxing-inventory/periodic-feed`，把整个响应体（≤256KB 的版本 1 紧凑 JSON：front-coding 字典 + 位流）缓存本地。需在小程序 MP 后台「开发管理 → 开发设置 → 数据周期性更新」配置该下载地址。
+- 后端提供免鉴权的 `GET /warehouse/huaxing-inventory/periodic-feed`；微信客户端每 12 小时自动 GET 该下载地址，把整个响应体（≤256KB 的版本 1 紧凑 JSON：front-coding 字典 + 位流）缓存本地。需在小程序 MP 后台「开发管理 → 开发设置 → 数据周期性更新」配置该下载地址。
 - 小程序通过 `wx.getBackgroundFetchData({ fetchType: 'periodic' })` 读取微信缓存，由 `utils/huaxing.js` 在内存中解码成全量快照（包含导入时间、部门 / 申购人候选）；不写小程序本地存储。`wx.onBackgroundFetchData` 触发时更新内存快照并通知已打开的列表页刷新。
 - 列表搜索、分字段搜索、多选与首次入库日期区间都在内存快照上按后端 `Search` 同语义过滤并本地分页；详情页也优先读快照，断网也能查询。
-- 首次使用没有微信缓存，或缓存超过 12 小时、下拉刷新 / 筛选面板「重新加载」时，凭令牌在线请求同一个下载地址即时刷新内存快照；`wx.getNetworkType` 为 `none` 时跳过在线刷新，继续使用微信缓存。
+- 首次使用没有微信缓存，或缓存超过 12 小时、下拉刷新 / 筛选面板「重新加载」时，直接在线请求同一个免鉴权下载地址即时刷新内存快照；`wx.getNetworkType` 为 `none` 时跳过在线刷新，继续使用微信缓存。
 - 离线启动：`app.js` 在无网络（或连接层失败且没有 HTTP 状态码）且本机有缓存用户时，用缓存用户建立离线会话，首页按缓存权限展示入口，华星页据此读取微信缓存；其余需要联网的页面照常提示网络错误。
 
 ## 分享带搜索 / 筛选
