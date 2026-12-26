@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defineComponent } from 'vue'
 import { mount, type VueWrapper } from '@vue/test-utils'
 import {
-  SAFE_TRIANGLE_TOLERANCE,
+  SAFE_TRIANGLE_MARGIN,
   USER_MENU_DROPDOWN_CLASS,
+  pointInSafeTriangle,
   pointInTriangle,
   safeTriangleVertices,
   useDropdownSafeTriangle,
@@ -44,30 +45,38 @@ describe('useDropdownSafeTriangle 几何计算', () => {
     expect(pointInTriangle({ x: -1, y: 2 }, a, b, c)).toBe(false)
   })
 
-  it('子菜单在右侧：底边取子菜单左边线，并向外扩容差', () => {
+  it('子菜单在右侧：底边贴住子菜单左边线（不留缝隙）', () => {
     const [a, b, c] = safeTriangleVertices(anchor, parent, submenuRight)
     expect(a).toEqual(anchor)
-    expect(b.x).toBe(100 - SAFE_TRIANGLE_TOLERANCE)
-    expect(c.x).toBe(100 - SAFE_TRIANGLE_TOLERANCE)
-    expect(b.y).toBe(100 - SAFE_TRIANGLE_TOLERANCE)
-    expect(c.y).toBe(180 + SAFE_TRIANGLE_TOLERANCE)
+    expect(b).toEqual({ x: 100, y: 100 })
+    expect(c).toEqual({ x: 100, y: 180 })
   })
 
-  it('子菜单翻到左侧：底边取子菜单右边线', () => {
+  it('子菜单翻到左侧：底边贴住子菜单右边线', () => {
     const [a, b, c] = safeTriangleVertices(anchor, parent, submenuLeft)
     expect(a).toEqual(anchor)
-    expect(b.x).toBe(10 + SAFE_TRIANGLE_TOLERANCE)
-    expect(c.x).toBe(10 + SAFE_TRIANGLE_TOLERANCE)
+    expect(b.x).toBe(10)
+    expect(c.x).toBe(10)
   })
 
-  it('从父项斜向移入子菜单的路径在三角区内，远离路径的项在外部', () => {
+  it('三角区内的斜线路径、紧贴子菜单边缘的点都在安全区', () => {
     const [a, b, c] = safeTriangleVertices(anchor, parent, submenuRight)
     // 指向子菜单下半部的斜线路径
-    expect(pointInTriangle({ x: 94, y: 140 }, a, b, c)).toBe(true)
-    // 正下方（不指向子菜单）的其它菜单项
+    expect(pointInSafeTriangle({ x: 94, y: 140 }, a, b, c)).toBe(true)
+    // 贴着子菜单左边缘（旧实现容差方向反了会漏掉这条缝）
+    expect(pointInSafeTriangle({ x: 99, y: 140 }, a, b, c)).toBe(true)
+    // 子菜单靠近底边一侧（在 16px 缓冲内；更深处由子菜单放行分支处理）
+    expect(pointInSafeTriangle({ x: 110, y: 140 }, a, b, c)).toBe(true)
+  })
+
+  it('安全区比三角形外扩 SAFE_TRIANGLE_MARGIN 像素', () => {
+    const [a, b, c] = safeTriangleVertices(anchor, parent, submenuRight)
+    // (80,140) 在三角形外，但距边约 13px，落在 16px 缓冲内
     expect(pointInTriangle({ x: 80, y: 140 }, a, b, c)).toBe(false)
-    // 子菜单外侧
-    expect(pointInTriangle({ x: 120, y: 140 }, a, b, c)).toBe(false)
+    expect(pointInSafeTriangle({ x: 80, y: 140 }, a, b, c)).toBe(true)
+    expect(SAFE_TRIANGLE_MARGIN).toBeGreaterThanOrEqual(12)
+    // 更远的其它菜单项（距边超过 16px）不在安全区，可正常切换
+    expect(pointInSafeTriangle({ x: 70, y: 140 }, a, b, c)).toBe(false)
   })
 })
 
@@ -167,8 +176,8 @@ describe('useDropdownSafeTriangle 鼠标事件拦截', () => {
     dispatchMouse(siblingBody, 'mousemove', 94, 140)
     expect(hits).toEqual(['parent'])
 
-    // 继续往正下方（三角区外）移动：放行，让 Naive 正常切换悬停项
-    dispatchMouse(siblingBody, 'mousemove', 80, 140)
+    // 继续往左下方（安全区外）移动：放行，让 Naive 正常切换悬停项
+    dispatchMouse(siblingBody, 'mousemove', 55, 140)
     expect(hits).toEqual(['parent', 'sibling-move'])
   })
 
