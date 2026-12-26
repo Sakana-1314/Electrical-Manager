@@ -114,7 +114,7 @@ describe('构建环境配置', () => {
     expect(JSON.parse(resolveMcpJson('/api/v1', 'token-value', 'https://app.example.com'))).toEqual(
       {
         mcpServers: {
-          'electrical-manager': {
+          电气无忧: {
             type: 'http',
             url: 'https://app.example.com/api/v1/mcp/',
             headers: { 'X-API-Token': 'token-value' },
