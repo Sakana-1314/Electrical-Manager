@@ -65,7 +65,8 @@ describe('顶部导航条', () => {
     expect(layout).toContain('class="app-main"')
     expect(layout).toMatch(/\.app-main \{[^}]*display: flex;[^}]*flex-direction: column;/)
     expect(layout).toMatch(/\.app-main > \.app-content \{[^}]*flex: 1 1 0;[^}]*min-height: 0;/)
-    expect(layout).toMatch(/<n-layout-content[\s\S]*?@scroll="onContentScroll"/)
+    // 滚动事件不冒泡：在内容区根节点捕获，统一接管页面滚动与固定表格区里的表体滚动
+    expect(layout).toContain("el.addEventListener('scroll', onContentScroll, true)")
     // 导航条在滚动容器（app-content）之外，滚动时不会跟着内容滚走
     expect(layout.indexOf('class="app-topbar"')).toBeLessThan(layout.indexOf('class="app-content"'))
   })
@@ -74,11 +75,13 @@ describe('顶部导航条', () => {
     expect(styles).toMatch(/\.filter-card \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 20;/)
   })
 
-  it('内容区向下滚动后显示一键回顶部悬浮按钮', () => {
+  it('内容区或固定表格区向下滚动后显示一键回顶部悬浮按钮', () => {
     expect(layout).toContain('class="back-to-top"')
     expect(layout).toContain('aria-label="回到顶部"')
     expect(layout).toContain('const BACK_TO_TOP_THRESHOLD = 360')
     expect(layout).toContain('function scrollContentToTop')
+    expect(layout).toContain('function refreshBackToTopState')
+    expect(layout).toContain('.data-table .n-scrollbar-container, .data-table .mobile-table-cards')
     expect(layout).toMatch(
       /\.back-to-top \{[^}]*position: fixed;[^}]*right: max\(24px, env\(safe-area-inset-right\)\);[^}]*bottom: max\(24px, env\(safe-area-inset-bottom\)\);[^}]*border-radius: 50%;/,
     )

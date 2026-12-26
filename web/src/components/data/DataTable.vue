@@ -70,7 +70,7 @@ const props = withDefaults(
       ExportOption[] | ((context: Omit<TableExportContext<T>, 'key'>) => ExportOption[])
     exportLoading?: boolean
     emptyText?: string
-    /** Excel 网格模式的最大高度（默认 calc(100vh - 320px)），用于粘性表头/纵向滚动。 */
+    /** 表格内容区最大高度（可选）；默认由列表页固定可用高度撑满并在表体内部滚动。 */
     maxHeight?: string | number
     /** 数据（翻页/刷新/筛选）变化时清空选中；跨页选择可设为 false。 */
     clearSelectionOnDataChange?: boolean
@@ -400,10 +400,7 @@ const resolvedExportOptions = computed<ExportOption[]>(() => {
   return props.exportOptions
 })
 
-const gridMaxHeight = computed(() => {
-  if (props.maxHeight !== undefined) return props.maxHeight
-  return isGrid.value ? 'calc(100vh - 320px)' : undefined
-})
+const resolvedMaxHeight = computed(() => props.maxHeight)
 
 function onMobileToggle(key: string | number, checked: boolean) {
   const row = props.data.find((item) => props.rowKey(item) === key)
@@ -467,7 +464,8 @@ function onExport(key: string) {
         :checked-keys="selectedKeys"
         :on-toggle-check="onMobileToggle"
         :single-line="!isGrid"
-        :max-height="gridMaxHeight"
+        flex-height
+        :max-height="resolvedMaxHeight"
         remote
         :bordered="false"
       >

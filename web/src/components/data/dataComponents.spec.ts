@@ -132,6 +132,11 @@ describe('DataTable', () => {
     expect(lastEmitted(wrapper.emitted('update:pageSize'))).toEqual([50])
   })
 
+  it('表格以 flex-height 撑满固定表格区，在表体内部滚动', () => {
+    const wrapper = mountTable()
+    expect(wrapper.find('.n-data-table').classes()).toContain('n-data-table--flex-height')
+  })
+
   it('selectable=false 时不渲染勾选框，只保留行号', () => {
     const wrapper = mountTable({ selectable: false })
     expect(wrapper.findAll('.row-index-check')).toHaveLength(0)

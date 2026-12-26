@@ -433,6 +433,69 @@ a {
 .data-card:has(.n-data-table) > .n-card-content {
   padding: 0;
 }
+/* ============ 列表页固定表格区 ============
+ * 含 DataTable 的列表页占满内容区可用高度（高度由视口推导，筛选区展开 / 收起、窗口缩放时
+ * 自动伸缩，不写死像素）：筛选卡片与页头保持自然高度，表格卡片吃掉剩余高度并在卡片内部
+ * 滚动（表头固定、分页条贴在卡片底部），页面本身不再随表格一起滚动。
+ * 筛选区内容过高（矮视口展开筛选）时表格区保留最小高度，超出部分仍由外层滚动兜底。 */
+.app-content .n-scrollbar-content:has(.page .data-table) {
+  height: 100%;
+}
+.page:has(.data-table) {
+  height: 100%;
+  min-height: 0;
+}
+.page:has(.data-table) > .filter-card,
+.page:has(.data-table) > .page-header,
+.page:has(.data-table) > .repair-metrics {
+  flex: none;
+}
+.page:has(.data-table) .data-card {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+}
+/* 表格区最小高度只加在最外层容器上；内层 data-card（embedded DataTable）继续 0 收缩 */
+.page:has(.data-table) > .data-card,
+.page:has(.data-table) > .purchase-plan-table-area,
+.page:has(.data-table) > div:has(> .data-card) {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 180px;
+}
+.page:has(.data-table) .data-card > .n-card-content {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.page:has(.data-table) .data-table {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.page:has(.data-table) .data-table > .n-data-table {
+  flex: 1 1 0;
+  min-height: 0;
+}
+/* 移动端卡片在表格区内独立纵向滚动；桌面端由 NDataTable 的 flex-height 负责表体滚动 */
+.page:has(.data-table) .data-table > .mobile-table-cards {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.page:has(.data-table) .data-table-toolbar,
+.page:has(.data-table) .data-table-filters,
+.page:has(.data-table) .pagination-bar {
+  flex: none;
+}
 /* ============ 移动端表格 → 卡片 ============
  * ≤768px 时 PersistentDataTable 不再渲染宽表，而是把同一份列定义 / 行数据折成一张张卡片
  * （第一列做标题、其余列「标签 + 值」、操作列放卡片底部），桌面端表格与列宽拖动不受影响。
