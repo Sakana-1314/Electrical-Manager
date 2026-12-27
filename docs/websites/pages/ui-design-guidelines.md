@@ -23,6 +23,9 @@
 - **语义色成对出现**：`--color-*` 是文字与图标用的语义色（在页面底、卡片底上都 ≥ 4.5:1），
   `--color-*-fill` / `--color-primary-solid` 是承载白色文字的实底色。深色档里同一个蓝无法同时满足
   「白字 4.5:1」与「自身作为 13px 文字 4.5:1」，所以必须分开取值，不要在实底上用强调色。
+- **表单控件只有一个填充**：输入框 / 下拉 / 日期 / 数字输入统一取 `theme.ts` 的 `common.inputColor`
+  （与 `--color-field-surface` 同值）。不要在页面或全局样式里只给 `.n-input` 或 `.n-base-selection`
+  上底色——那会让同一个筛选区出现两种控件底色（`theme.spec.ts` 会拦下这种写法）。
 
 | 用途 | 变量 | 浅色档 | 深色档 |
 | --- | --- | --- | --- |
@@ -49,7 +52,7 @@
 | 表头背景 / 文字 | `--color-table-header` / `--color-table-header-text` | `#f4f4f7` / `#3c3c43` | `#242426` / `#d1d1d6` |
 | 行悬停 | `--color-table-row-hover` | `#f5f5f8` | `#2a2a2d` |
 | 局部面板底色 / 悬停 | `--color-panel` / `--color-panel-hover` | `#f2f2f7` / `#e8e8ed` | `#1c1c1e` / `#2c2c2e` |
-| 表单控件底色 | `--color-field-surface` | `rgb(255 255 255 / 92%)` | `rgb(28 28 30 / 92%)` |
+| 表单控件底色（输入 / 下拉 / 日期 / 数字输入共用） | `--color-field-surface` | `rgb(255 255 255 / 92%)` | `rgb(255 255 255 / 8%)` |
 | 半透明表面底 | `--color-surface-translucent` | `rgb(255 255 255 / 86%)` | `rgb(28 28 30 / 86%)` |
 | 悬浮磨砂玻璃底 / 描边 | `--color-glass-surface` / `--color-glass-border` | `rgb(250 250 252 / 78%)` / `rgb(0 0 0 / 8%)` | `rgb(28 28 30 / 78%)` / `rgb(255 255 255 / 12%)` |
 | 悬浮控件阴影 | `--shadow-floating` | `0 8px 22px` + `0 1px 2px` + 顶部内高光 | 同结构，透明度更高 |

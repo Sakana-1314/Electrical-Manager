@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { themeOverrides, type ResolvedThemeMode } from './theme'
 
@@ -117,5 +118,65 @@ describe('主题角色分离', () => {
       expect(themeOverrides('light').common![key], `light.${key}`).toBeTruthy()
       expect(themeOverrides('dark').common![key], `dark.${key}`).toBeTruthy()
     }
+  })
+})
+
+/**
+ * 控件底色只能有一个来源。
+ *
+ * Naive 的输入框、下拉、日期、数字输入都从 `common.inputColor` 取填充；只要页面 / 全局样式
+ * 单独给其中一种控件上底色（历史写法：`.filter-field .n-input { background-color: … }`），
+ * 同一个筛选区里就会出现两种底色。这里把「主题值 == 令牌值」与「样式里不再分叉」都守住。
+ */
+const stylesSource = readFileSync(`${process.cwd()}/src/styles.css`, 'utf8')
+// 用「行首 + 花括号」定位真正的深色令牌块：文件前面的注释里也提到了 [data-theme='dark']
+const darkBlockStart = stylesSource.indexOf("\n[data-theme='dark'] {")
+const lightBlock = stylesSource.slice(0, darkBlockStart)
+const darkBlock = stylesSource.slice(darkBlockStart)
+
+function cssToken(source: string, name: string): string {
+  const found = source.match(new RegExp(`${name}\\s*:\\s*([^;]+);`))
+  if (!found) throw new Error(`styles.css 缺少 ${name}`)
+  return found[1].trim()
+}
+
+function parseRgba(value: string): number[] {
+  const match = value.match(
+    /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/,
+  )
+  if (!match) throw new Error(`无法解析颜色：${value}`)
+  const rawAlpha = match[4]
+  const alpha =
+    rawAlpha === undefined
+      ? 1
+      : rawAlpha.endsWith('%')
+        ? Number.parseFloat(rawAlpha) / 100
+        : Number.parseFloat(rawAlpha)
+  const channels = [match[1], match[2], match[3]].map((channel) => Number.parseFloat(channel))
+  return [...channels, alpha].map((channel) => Math.round(channel * 1000) / 1000)
+}
+
+describe('控件底色单一来源', () => {
+  it.each(modes)('%s：inputColor 与 --color-field-surface 同值', (mode) => {
+    const token = cssToken(mode === 'light' ? lightBlock : darkBlock, '--color-field-surface')
+    const inputColor = themeOverrides(mode).common!.inputColor as string
+    expect(parseRgba(inputColor)).toEqual(parseRgba(token))
+  })
+
+  it('全局样式不再单独给输入框 / 下拉框上底色', () => {
+    const offenders: string[] = []
+    for (const rule of stylesSource.matchAll(/([^{}]+)\{([^}]*)\}/g)) {
+      const body = rule[2]
+      if (!/(?:^|[;\s])background(?:-color)?\s*:/.test(body)) continue
+      for (const selector of rule[1].split(',')) {
+        // 只看选择器主体（最后一个复合选择器）：浮动标签规则在 :has(.n-input) 上命中的是标签，
+        // 不是控件本身，不能算作「给控件上底色」。
+        const subject = selector.trim().split(/\s+/).pop() ?? ''
+        if (/^\.n-(?:input|base-selection)(?![-_])/.test(subject)) {
+          offenders.push(selector.trim().replace(/\s+/g, ' '))
+        }
+      }
+    }
+    expect(offenders).toEqual([])
   })
 })

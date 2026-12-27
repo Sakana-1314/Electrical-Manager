@@ -206,7 +206,10 @@
   /* 折叠面板、内嵌面板等局部中性底色 */
   --color-panel: #f2f2f7;
   --color-panel-hover: #e8e8ed;
-  /* 表单控件在卡片上的底色（半透明覆盖，明暗都不突兀） */
+  /* 表单控件（输入 / 下拉 / 日期 / 数字输入）的统一底色。
+   * Naive 组件由 theme.ts 的 common.inputColor 落到每个控件的 --n-color 上，这里同值保留，
+   * 供说明与自定义控件引用。页面 / 组件不要再用选择器单独给某一种控件上底色——
+   * 只改 .n-input 会让下拉框（.n-base-selection）保持另一个填充，两者看起来就不是一套控件。 */
   --color-field-surface: rgb(255 255 255 / 92%);
   /* 主色系浅边框（用户菜单按钮、Hero 卡片） */
   --color-primary-border: #b9d6fb;
@@ -341,7 +344,8 @@
   --color-table-row-hover: #2a2a2d;
   --color-panel: #1c1c1e;
   --color-panel-hover: #2c2c2e;
-  --color-field-surface: rgb(28 28 30 / 92%);
+  /* 深色档用「白色低透明度叠加」，控件比卡片略亮一档才看得出可输入区域（同 common.inputColor） */
+  --color-field-surface: rgb(255 255 255 / 8%);
   --color-primary-border: #1e4d7f;
   --color-primary-strong-text: #64b0ff;
   --color-hero: linear-gradient(135deg, #1c1c1e 0%, #2c2c2e 100%);
@@ -1301,9 +1305,6 @@ body:has(.data-table-bulk) .back-to-top {
 .filter-field .n-date-picker,
 .filter-field .n-input-number {
   width: var(--control-width);
-}
-.filter-field .n-input {
-  background-color: var(--color-field-surface);
 }
 /* 日期区间等宽控件跨两列展示，避免两个日期输入挤在一格里；窄屏回到单列。 */
 .filter-field-wide {
