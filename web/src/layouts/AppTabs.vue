@@ -211,7 +211,7 @@ function onMenuSelect(key: string) {
   opacity: 0.65;
 }
 .app-tab-close:hover {
-  background: rgb(127 139 158 / 18%);
+  background: var(--color-status-icon-hover-bg);
   opacity: 1;
 }
 </style>

@@ -68,7 +68,7 @@ Electrical-Manager/
 ## 前端目录结构
 ```text
 web/src/
-├── App.vue                 根组件：n-config-provider（中文 locale + 按外观解析的 theme/theme-overrides）包 4 个 provider + router-view
+├── App.vue                 根组件：n-config-provider（中文 locale + 按外观解析的 theme/theme-overrides）包 4 个 provider + router-view + ContextMenuHost（应用内右键菜单）
 ├── main.ts                 启动引导：createApp + 应用外观 + 加载 settings store → mount
 ├── theme.ts / styles.css   Naive UI 全局主题覆盖（明/暗两套调色板）；全局样式与 CSS 变量（--color-*、--radius-*），深色档见 [data-theme='dark']
 ├── env.d.ts                ImportMetaEnv 声明 + __BUILD_TIME__
@@ -288,6 +288,8 @@ web/src/
 | `ActionMenuButton.vue` | 列表操作行通用下拉菜单按钮（导出 / 导入 / 批量），`NDropdown trigger="hover"` 悬浮即展开；禁用 / 加载中 / 无选项时不可展开 | props：`label: string`、`options: DropdownOption[]`、`loading?`、`disabled?`、`secondary?`、`ariaLabel?`、`title?`；emit：`select: [key: string]` |
 | `BackToTopButton.vue` | 圆形回到顶部按钮：只负责外观与点击事件，位置由外层决定（未选中行时独立悬浮在底部居中，选中行后并入批量悬浮条左侧，与批量条同高组成横向感叹号）；磨砂玻璃材质，`--floating-dock-height` 控制尺寸 | 无 props；emit：`click` |
 | `ColumnVisibilityPicker.vue` | 表格列显隐勾选，可选按 `storageKey` 从 `localStorage` 恢复/持久化（最后一列不允许取消） | props：`value: string[]`、`options: ColumnOption[]`、`storageKey?: string`；emit：`update:value` |
+| `ContextMenu.vue` | 应用内右键菜单面板（Apple 上下文菜单外观）：材质层半透明底 + 高斯模糊、10px 圆角、28px 行高、主色实底选中项；以指针为锚点并自动翻转，`role="menu"` + `aria-activedescendant`，↑↓ / Home / End / Enter / Esc 键盘操作，`prefers-reduced-transparency` 与 `prefers-contrast` 有降级 | props：`visible`、`x`、`y`、`entries: ContextMenuEntry[]` |
+| `ContextMenuHost.vue` | 右键菜单挂载点：`App.vue` 内渲染一次，`onMounted` 安装全局 `contextmenu` 接管（`installContextMenu`），卸载时移除监听；命令构造与状态在 `composables/useContextMenu.ts` | 无 props / emits |
 | `ExportButton.vue` | 导出下拉按钮（基于 `ActionMenuButton`，悬浮即展开），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
 | `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`） | props：`expanded: boolean`；emit：`update:expanded` |
@@ -394,8 +396,8 @@ web/src/
 | `constants/table.ts` | `tableColumnWidths`（unit/quantity/date/datetime/status/person/code/identifier/name/material/model/text/action）、`preventTableColumnCompression`、`getTableScrollX` |
 | `types/navigation.ts` | `Permission` 字面量联合（`system:admin` + 各模块 `read/write` + 通配 `read`）、`hasPermission(perms, permission)` |
 | `types/export.ts` / `types/reorder.ts` / `config/env.ts` | `ExportOption = DropdownOption & { label: string; key: string }`；`ReorderItem`（调整顺序弹窗行模型）；VITE_* 解析（见 API 客户端一节的 baseURL 说明） |
-| `theme.ts` | Naive UI `themeOverrides`（主题色 `#3f63d8`、圆角与阴影等），由 `App.vue` 传给 `n-config-provider` |
-| `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary/-success/-warning/-danger`、文本/边框/表面色、`--radius-control`、局部加载遮罩底色等 |
+| `theme.ts` | Naive UI `themeOverrides`：明暗两套调色板按 Apple HIG 语义色组织（主色实底 `#0062ce` / 深色档强调色 `#409cff`、成功 / 警告 / 危险语义色、Dropdown / Popover 菜单材质、圆角与阴影），由 `App.vue` 传给 `n-config-provider` |
+| `styles.css` | 全局样式与 CSS 变量：字体栈、`--color-primary`（强调色）/`--color-primary-solid`（承载白字的实底）、`--color-success/-warning/-danger` 与其 `*-fill` 实底、文本/边框/表面色、菜单材质（`--color-menu-*` / `--shadow-menu` / `--blur-menu`）、`--radius-control`、局部加载遮罩底色等 |
 #### `web/src/layouts/`
 页面文件与职责见「路由表」的职责列。`layouts/AppLayout.vue` 是唯一布局：顶部标签栏（`layouts/AppTabs.vue`，就是导航条本身，页面名显示在标签上，页面内不再渲染大标题；标签按路由名去重、等宽 8 个中文字宽、最多 8 个，切标签走 keep-alive 不重新请求数据，关闭 / 淘汰后下次打开是全新实例，标签列表存 sessionStorage；入库 / 出库这类单据页不进标签，末尾补一枚不可关闭的当前页签）；左侧 `n-layout-sider` 分三段——品牌行、菜单区（`menuOptions` 由 `layouts/mainMenu.ts` 的 `buildMainMenu()` 拼装，按 `auth.can()` 权限位过滤：工作台、备忘录、智能体（Ionicons `SparklesOutline` 星芒图标单入口，按 `ai:use` 显示）、二级库分组、二级库 Lite、华星总库存、申购管理、隐患管理、台账管理、工作管理、检修作业；无读权限的主 tab 整个分组不渲染）、**左下角用户菜单** `layouts/UserMenu.vue`；菜单区独立滚动，用户菜单固定在底部。系统管理不在业务侧栏：`/admin` 复用同一个 `layouts/AppLayout.vue`（`props: { admin: true }`，菜单由 `layouts/adminMenu.ts` 提供：用户管理 / 组织架构 / 三方账号 / 项目管理 / 智能体能力 / 自定义推送 / 高级设置 / 附件管理 / 分享链接 / 关于），仅 `system:admin` 可进入；顶部标签栏、品牌行、用户菜单与业务端完全一致。`UserMenu.vue` 从下往上弹出：「外观」二级菜单（悬浮父项向右展开自动/浅色/深色三档）、「表格」二级菜单、「线路：<当前线路名>」二级菜单（由 `layouts/backendMenu.ts` 的 `buildBackendMenuSubmenu()` 生成、`backendIndexFromMenuKey()` 解析选中项；只有配置了多条后端地址才显示，当前线路前显示对勾，切换后整页刷新），随后是系统切换入口（由 `layouts/consoleSwitchMenu.ts` 生成：业务端有 `system:admin` 时为「管理控制台」，管理端为「返回业务系统」，同一位置只显示一项），分隔线之后是「我的分享」（进入 `/my-shares`，通过 `mine=true` 只列自己的分享）与「用户设置」（打开 `components/AccountSettingsModal.vue`，个人资料只读，可复制自己的 MCP 地址 / 令牌并修改密码）与「退出登录」（调 `auth.logout()` + 跳 `login`）；界面不放独立的明暗切换图标。`useMediaQuery('(max-width: 768px)')` 时侧栏切换为抽屉（桌面 sider 与移动抽屉共用同一份 `menuOptions` 与同一个 `UserMenu`，可见性一处生效）；移动端没有侧栏，导航条左侧额外显示菜单按钮作为抽屉入口（不放用户信息），账号入口在抽屉左下角。
 

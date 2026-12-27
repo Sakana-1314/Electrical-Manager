@@ -66,13 +66,13 @@ describe('列表页固定表格区', () => {
     expect(styles).toMatch(/\.n-pagination \{\s*--n-item-size: 28px !important;/)
     expect(styles).toMatch(/\.n-pagination \.n-base-selection \{\s*--n-height: 28px !important;/)
     // 浅色 / 深色两套磨砂玻璃令牌、克制的悬浮圆角与区分边界的悬浮阴影
-    expect(styles).toMatch(/--color-glass-surface: rgb\(255 255 255 \/ 78%\);/)
+    expect(styles).toMatch(/--color-glass-surface: rgb\(250 250 252 \/ 78%\);/)
     expect(styles).toMatch(
-      /\[data-theme='dark'\][\s\S]*--color-glass-surface: rgb\(25 30 38 \/ 76%\);/,
+      /\[data-theme='dark'\][\s\S]*--color-glass-surface: rgb\(28 28 30 \/ 78%\);/,
     )
     expect(styles).toMatch(/--radius-floating: 8px;/)
-    expect(styles).toMatch(/--shadow-floating:[\s\S]*?0 6px 18px rgb\(15 23 42 \/ 18%\)/)
-    expect(styles).toMatch(/\[data-theme='dark'\][\s\S]*--shadow-floating:[\s\S]*?0 8px 22px/)
+    expect(styles).toMatch(/--shadow-floating:[\s\S]*?0 8px 22px rgb\(0 0 0 \/ 14%\)/)
+    expect(styles).toMatch(/\[data-theme='dark'\][\s\S]*--shadow-floating:[\s\S]*?0 10px 26px/)
   })
 
   it('悬浮控件不压表格高度：底部留白加在表体滚动内容里，滚到底最后一行可完整露出', () => {

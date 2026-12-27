@@ -12,6 +12,8 @@ declare module 'vue' {
     ActionMenuButton: typeof import('./src/components/ActionMenuButton.vue')['default']
     BackToTopButton: typeof import('./src/components/BackToTopButton.vue')['default']
     ColumnVisibilityPicker: typeof import('./src/components/ColumnVisibilityPicker.vue')['default']
+    ContextMenu: typeof import('./src/components/ContextMenu.vue')['default']
+    ContextMenuHost: typeof import('./src/components/ContextMenuHost.vue')['default']
     DataTable: typeof import('./src/components/data/DataTable.vue')['default']
     DetailDialog: typeof import('./src/components/data/DetailDialog.vue')['default']
     ExportButton: typeof import('./src/components/ExportButton.vue')['default']

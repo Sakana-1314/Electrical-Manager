@@ -103,7 +103,7 @@ onMounted(load)
 .settings-card {
   border: 1px solid var(--color-border-subtle);
   border-radius: 14px;
-  box-shadow: 0 10px 28px rgb(30 64 175 / 5%);
+  box-shadow: var(--shadow-card);
 }
 
 .switch-control {

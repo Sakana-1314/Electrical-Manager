@@ -383,7 +383,8 @@ watch(
   height: 200px;
   padding: 8px;
   border-radius: var(--radius-card);
-  background: #fff;
+  /* 二维码需要固定白底才能被扫描：明暗两档共用 --color-scan-surface */
+  background: var(--color-scan-surface);
 }
 
 .bot-bound-head {

@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/auth'
 import { loadNaiveDarkTheme, naiveDarkTheme } from '@/utils/naiveDarkTheme'
 import RouteProgress from '@/components/RouteProgress.vue'
 import NetworkRetryAlert from '@/components/NetworkRetryAlert.vue'
+import ContextMenuHost from '@/components/ContextMenuHost.vue'
 
 const theme = useThemeStore()
 const auth = useAuthStore()
@@ -41,6 +42,8 @@ const overrides = computed(() => themeOverrides(theme.isDark ? 'dark' : 'light')
         <n-notification-provider>
           <n-message-provider>
             <router-view />
+            <!-- 应用内右键菜单：全局一份，挂在 provider 内以便 NIcon 取到主题 -->
+            <ContextMenuHost />
           </n-message-provider>
         </n-notification-provider>
       </n-dialog-provider>

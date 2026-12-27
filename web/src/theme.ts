@@ -6,17 +6,34 @@ import type { GlobalThemeOverrides } from 'naive-ui'
  * 维护约定：
  * - 两套覆盖是同一个结构的两个调色板（`createThemeOverrides(palette)`），改动一处即明暗同步生效，
  *   不允许只在浅色里加属性——否则切到深色时该处会掉回 Naive UI 内置值。
- * - 调色板里的品牌语义色（主色 / 成功）与 styles.css 的 `--color-*` 保持一致，
- *   深色档位是浅色档位的提亮版本（深底上保证对比度），不代表新的语义。
+ * - 调色板按 Apple HIG 的语义色体系组织（label / separator / systemBackground / 系统强调色），
+ *   与 styles.css 的 `--color-*` 一一对应；同一语义色在深色档是提亮或压暗后的版本，不是新语义。
+ * - 主色拆成 `primarySolid`（承载白色文字的实底）与 `primaryText`（浅底上的文字 / 图标）：
+ *   深色档里同一个蓝无法同时满足两者的 4.5:1，混用会掉到 3.5:1 左右。
  * - 界面外观档位（自动 / 浅色 / 深色）由 `stores/theme.ts` 决定，这里只按传入档位返回覆盖值。
  */
 export interface ThemePalette {
-  primaryColor: string
-  primaryColorHover: string
-  primaryColorPressed: string
+  /** 实底主色：按钮、勾选块、选中项等承载白色文字的表面（白字 ≥ 4.5:1）。 */
+  primarySolid: string
+  primarySolidHover: string
+  primarySolidPressed: string
+  /** 主色文字 / 图标：浅色底上作为链接、激活态、焦点描边的强调色（≥ 4.5:1）。 */
+  primaryText: string
+  primaryTextHover: string
+  /** 主色弱底与描边（选中行、激活菜单项、次级强调块）。 */
+  primarySoft: string
+  primarySoftHover: string
+  primaryBorder: string
+  /** 语义色：文字 / 图标用；`*Fill` 是承载白色文字的实底色。 */
   successColor: string
   successColorHover: string
   successColorPressed: string
+  warningColor: string
+  warningColorHover: string
+  warningColorPressed: string
+  errorColor: string
+  errorColorHover: string
+  errorColorPressed: string
   textColorBase: string
   textColor1: string
   textColor2: string
@@ -37,64 +54,111 @@ export interface ThemePalette {
   menuItemColorActive: string
   menuItemColorActiveHover: string
   menuTextColorActive: string
+  /** 菜单（下拉 / 右键）材质：半透明底、描边、悬停底、选中实底与分隔线。 */
+  menuSurface: string
+  menuBorder: string
+  menuHover: string
+  menuSelected: string
+  menuSelectedHover: string
+  menuSelectedText: string
+  menuSeparator: string
+  menuShadow: string
 }
 
 const light: ThemePalette = {
-  primaryColor: '#3f63d8',
-  primaryColorHover: '#5376e4',
-  primaryColorPressed: '#3151bd',
-  successColor: '#229b6b',
-  successColorHover: '#32ad7c',
-  successColorPressed: '#198057',
-  textColorBase: '#172033',
-  textColor1: '#172033',
-  textColor2: '#4b5565',
-  textColor3: '#7d8798',
-  placeholderColor: '#a1a9b7',
-  dividerColor: '#edf0f5',
-  borderColor: '#e2e7ef',
-  bodyColor: '#f4f6fa',
+  primarySolid: '#0062ce',
+  primarySolidHover: '#0055b4',
+  primarySolidPressed: '#004a9e',
+  primaryText: '#0062ce',
+  primaryTextHover: '#0071ec',
+  primarySoft: '#e8f1fe',
+  primarySoftHover: '#dbeafe',
+  primaryBorder: '#b9d6fb',
+  successColor: '#1d7c34',
+  successColorHover: '#196a2c',
+  successColorPressed: '#155724',
+  warningColor: '#b25000',
+  warningColorHover: '#984400',
+  warningColorPressed: '#7d3800',
+  errorColor: '#d70015',
+  errorColorHover: '#b80012',
+  errorColorPressed: '#99000f',
+  textColorBase: '#1c1c1e',
+  textColor1: '#1c1c1e',
+  textColor2: '#3c3c43',
+  textColor3: '#6e6e73',
+  placeholderColor: '#6e6e73',
+  dividerColor: '#e5e5ea',
+  borderColor: '#d1d1d6',
+  bodyColor: '#f2f2f7',
   cardColor: '#ffffff',
-  cardBorderColor: '#e7ebf2',
-  tableHeaderColor: '#f7f9fc',
-  tableHeaderTextColor: '#3d4758',
-  hoverColor: '#f3f6ff',
-  tableColorHover: '#f4f7ff',
-  boxShadow1: '0 8px 24px rgba(15, 23, 42, 0.05)',
-  boxShadow2: '0 14px 36px rgba(15, 23, 42, 0.08)',
-  menuItemColorHover: '#f4f6fb',
-  menuItemColorActive: '#edf2ff',
-  menuItemColorActiveHover: '#e7edff',
-  menuTextColorActive: '#3658c7',
+  cardBorderColor: '#e5e5ea',
+  tableHeaderColor: '#f4f4f7',
+  tableHeaderTextColor: '#3c3c43',
+  hoverColor: '#f2f2f7',
+  tableColorHover: '#f5f5f8',
+  boxShadow1: '0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px rgba(0, 0, 0, 0.06)',
+  boxShadow2: '0 2px 4px rgba(0, 0, 0, 0.06), 0 12px 30px rgba(0, 0, 0, 0.10)',
+  menuItemColorHover: '#f0f0f3',
+  menuItemColorActive: '#e8f1fe',
+  menuItemColorActiveHover: '#dbeafe',
+  menuTextColorActive: '#0062ce',
+  menuSurface: 'rgba(255, 255, 255, 0.84)',
+  menuBorder: 'rgba(0, 0, 0, 0.10)',
+  menuHover: 'rgba(0, 0, 0, 0.06)',
+  menuSelected: '#0062ce',
+  menuSelectedHover: '#0055b4',
+  menuSelectedText: '#ffffff',
+  menuSeparator: 'rgba(60, 60, 67, 0.15)',
+  menuShadow: '0 1px 2px rgba(0, 0, 0, 0.10), 0 12px 28px rgba(0, 0, 0, 0.16)',
 }
 
 const dark: ThemePalette = {
-  primaryColor: '#6b8cf0',
-  primaryColorHover: '#86a2f5',
-  primaryColorPressed: '#5578dd',
-  successColor: '#3fbf8a',
-  successColorHover: '#57d29e',
-  successColorPressed: '#2fa273',
-  textColorBase: '#e6eaf2',
-  textColor1: '#e6eaf2',
-  textColor2: '#aeb8c9',
-  textColor3: '#8791a3',
-  placeholderColor: '#737e91',
-  dividerColor: '#2a313b',
-  borderColor: '#333b47',
-  bodyColor: '#13171d',
-  cardColor: '#191e26',
-  cardBorderColor: '#2a313b',
-  tableHeaderColor: '#1e242d',
-  tableHeaderTextColor: '#c9d1de',
-  hoverColor: '#1f2630',
-  tableColorHover: '#212936',
-  boxShadow1: '0 8px 24px rgba(0, 0, 0, 0.32)',
-  boxShadow2: '0 14px 36px rgba(0, 0, 0, 0.42)',
-  menuItemColorHover: '#232a35',
-  menuItemColorActive: '#232f4a',
-  menuItemColorActiveHover: '#2a3757',
-  menuTextColorActive: '#9fb5ff',
+  primarySolid: '#0b6fd8',
+  primarySolidHover: '#0a63c0',
+  primarySolidPressed: '#0957a8',
+  primaryText: '#409cff',
+  primaryTextHover: '#64b0ff',
+  primarySoft: '#0f2a44',
+  primarySoftHover: '#143354',
+  primaryBorder: '#1e4d7f',
+  successColor: '#30d158',
+  successColorHover: '#4adc6d',
+  successColorPressed: '#25b84a',
+  warningColor: '#ff9f0a',
+  warningColorHover: '#ffb340',
+  warningColorPressed: '#e08b00',
+  errorColor: '#ff6961',
+  errorColorHover: '#ff817a',
+  errorColorPressed: '#e5524a',
+  textColorBase: '#ffffff',
+  textColor1: '#ffffff',
+  textColor2: '#c7c7cc',
+  textColor3: '#a1a1a8',
+  placeholderColor: '#8e8e93',
+  dividerColor: '#2c2c2e',
+  borderColor: '#3a3a3c',
+  bodyColor: '#000000',
+  cardColor: '#1c1c1e',
+  cardBorderColor: '#2c2c2e',
+  tableHeaderColor: '#242426',
+  tableHeaderTextColor: '#d1d1d6',
+  hoverColor: '#2a2a2d',
+  tableColorHover: '#2a2a2d',
+  boxShadow1: '0 1px 2px rgba(0, 0, 0, 0.45), 0 8px 24px rgba(0, 0, 0, 0.45)',
+  boxShadow2: '0 2px 4px rgba(0, 0, 0, 0.50), 0 12px 30px rgba(0, 0, 0, 0.55)',
+  menuItemColorHover: '#2a2a2d',
+  menuItemColorActive: '#0f2a44',
+  menuItemColorActiveHover: '#143354',
+  menuTextColorActive: '#409cff',
+  menuSurface: 'rgba(44, 44, 46, 0.82)',
+  menuBorder: 'rgba(255, 255, 255, 0.12)',
+  menuHover: 'rgba(255, 255, 255, 0.09)',
+  menuSelected: '#0b6fd8',
+  menuSelectedHover: '#0a63c0',
+  menuSelectedText: '#ffffff',
+  menuSeparator: 'rgba(84, 84, 88, 0.55)',
+  menuShadow: '0 1px 2px rgba(0, 0, 0, 0.55), 0 14px 34px rgba(0, 0, 0, 0.65)',
 }
 
 /** 解析后的外观档位（与 stores/theme.ts 的解析结果一致：auto 已展开为系统实际外观）。 */
@@ -103,18 +167,28 @@ export type ResolvedThemeMode = 'light' | 'dark'
 function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
   return {
     common: {
-      primaryColor: palette.primaryColor,
-      primaryColorHover: palette.primaryColorHover,
-      primaryColorPressed: palette.primaryColorPressed,
-      primaryColorSuppl: palette.primaryColor,
-      infoColor: palette.primaryColor,
-      infoColorHover: palette.primaryColorHover,
-      infoColorPressed: palette.primaryColorPressed,
-      infoColorSuppl: palette.primaryColor,
+      primaryColor: palette.primarySolid,
+      primaryColorHover: palette.primarySolidHover,
+      primaryColorPressed: palette.primarySolidPressed,
+      primaryColorSuppl: palette.primarySolid,
+      // 信息态在本项目里只出现在 tag / alert（没有实底 info 按钮），所以取强调色：
+      // 浅色底上的 11–13px 文字需要 ≥ 4.5:1，实底色做不到。
+      infoColor: palette.primaryText,
+      infoColorHover: palette.primaryTextHover,
+      infoColorPressed: palette.primaryText,
+      infoColorSuppl: palette.primaryText,
       successColor: palette.successColor,
       successColorHover: palette.successColorHover,
       successColorPressed: palette.successColorPressed,
       successColorSuppl: palette.successColor,
+      warningColor: palette.warningColor,
+      warningColorHover: palette.warningColorHover,
+      warningColorPressed: palette.warningColorPressed,
+      warningColorSuppl: palette.warningColor,
+      errorColor: palette.errorColor,
+      errorColorHover: palette.errorColorHover,
+      errorColorPressed: palette.errorColorPressed,
+      errorColorSuppl: palette.errorColor,
       textColorBase: palette.textColorBase,
       textColor1: palette.textColor1,
       textColor2: palette.textColor2,
@@ -124,6 +198,7 @@ function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
       borderColor: palette.borderColor,
       bodyColor: palette.bodyColor,
       cardColor: palette.cardColor,
+      popoverColor: palette.menuSurface,
       tableHeaderColor: palette.tableHeaderColor,
       hoverColor: palette.hoverColor,
       tableColorHover: palette.tableColorHover,
@@ -148,6 +223,24 @@ function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
       borderRadiusMedium: '9px',
       borderRadiusSmall: '8px',
       fontWeight: '500',
+      // 实底主色按钮承载白色文字：浅色 / 深色两档都保证 ≥ 4.5:1
+      textColorPrimary: '#ffffff',
+      textColorHoverPrimary: '#ffffff',
+      textColorPressedPrimary: '#ffffff',
+      textColorFocusPrimary: '#ffffff',
+      // 文字 / 幽灵按钮没有实底，颜色要回到「强调色」而不是实底色：
+      // 深色档的实底蓝（#0b6fd8）直接当 13px 文字只有 3.5:1。info 与主色同义，一并跟随。
+      textColorTextPrimary: palette.primaryText,
+      textColorTextHoverPrimary: palette.primaryTextHover,
+      textColorTextPressedPrimary: palette.primaryText,
+      textColorTextFocusPrimary: palette.primaryTextHover,
+      textColorGhostPrimary: palette.primaryText,
+      textColorGhostHoverPrimary: palette.primaryTextHover,
+      textColorTextInfo: palette.primaryText,
+      textColorTextHoverInfo: palette.primaryTextHover,
+      textColorTextPressedInfo: palette.primaryText,
+      textColorTextFocusInfo: palette.primaryTextHover,
+      textColorGhostInfo: palette.primaryText,
     },
     Form: {
       // 表单标签跟控件同档（Naive 把标签字号写死在 Form 主题里，不跟随 fontSizeMedium）
@@ -158,6 +251,17 @@ function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
       // 分页属于控件：Naive 给分页的档位映射与按钮不同，默认量出来仍是 14px，这里显式压到同档
       itemFontSizeMedium: '13px',
       jumperFontSizeMedium: '13px',
+      // 当前页是「浅底上的文字 + 描边」，同样要用强调色而不是实底色
+      itemTextColorActive: palette.primaryText,
+      itemTextColorActiveHover: palette.primaryTextHover,
+      itemBorderActive: `1px solid ${palette.primaryText}`,
+    },
+    Tabs: {
+      // 标签页激活态是文字 + 指示条，不是实底
+      tabTextColorActiveLine: palette.primaryText,
+      tabTextColorActiveBar: palette.primaryText,
+      tabTextColorActiveCard: palette.primaryText,
+      barColor: palette.primaryText,
     },
     Input: {
       borderRadius: '9px',
@@ -204,15 +308,52 @@ function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
       itemColorActiveHover: palette.menuItemColorActiveHover,
       itemColorActiveCollapsed: palette.menuItemColorActive,
       itemTextColorActive: palette.menuTextColorActive,
-      itemTextColorActiveHover: palette.primaryColorHover,
+      itemTextColorActiveHover: palette.primaryTextHover,
       itemTextColorChildActive: palette.menuTextColorActive,
-      itemTextColorChildActiveHover: palette.primaryColorHover,
+      itemTextColorChildActiveHover: palette.primaryTextHover,
       arrowColorActive: palette.menuTextColorActive,
       arrowColorChildActive: palette.menuTextColorActive,
     },
     Layout: {
       color: palette.bodyColor,
       siderColor: palette.cardColor,
+    },
+    // 下拉菜单与右键菜单共用同一套 Apple 菜单外观：12px 圆角、30px 行高、
+    // 悬停项为主色实底 + 白字、当前生效项用主色弱底 + 主色文字（不靠颜色抢注意力）。
+    Dropdown: {
+      borderRadius: '12px',
+      padding: '5px',
+      fontSizeMedium: '13px',
+      optionHeightMedium: '30px',
+      optionIconSizeMedium: '15px',
+      color: palette.menuSurface,
+      dividerColor: palette.menuSeparator,
+      optionTextColor: palette.textColor1,
+      optionTextColorHover: palette.menuSelectedText,
+      optionTextColorActive: palette.primaryText,
+      optionTextColorChildActive: palette.textColor1,
+      optionColorHover: palette.menuSelected,
+      optionColorActive: palette.primarySoft,
+      prefixColor: palette.textColor2,
+      suffixColor: palette.textColor2,
+      groupHeaderTextColor: palette.textColor3,
+      peers: {
+        Popover: {
+          color: palette.menuSurface,
+          borderRadius: '12px',
+          boxShadow: palette.menuShadow,
+        },
+      },
+    },
+    Popover: {
+      // 普通浮层（tooltip / 表单说明）保持不透明底：它们常常出现在表格与卡片上，
+      // 半透明 + 无模糊会让小字发灰。菜单类浮层（下拉 / 选择器 / 日期）由 styles.css
+      // 统一换成菜单材质并补上 backdrop-filter。
+      color: palette.cardColor,
+      borderRadius: '12px',
+      boxShadow: palette.menuShadow,
+      textColor: palette.textColor1,
+      dividerColor: palette.menuSeparator,
     },
   }
 }

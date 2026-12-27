@@ -556,7 +556,7 @@ function onExport(key: string) {
 }
 
 .data-table-bulk-count {
-  color: var(--color-text-muted, #666);
+  color: var(--color-text-muted, #6e6e73);
   font-size: var(--list-caption-size, 12px);
   font-variant-numeric: tabular-nums;
 }
@@ -677,14 +677,15 @@ function onExport(key: string) {
 
 .data-table :deep(.row-index-cell.is-selected .row-index-check),
 .data-table :deep(.row-index-cell.is-indeterminate .row-index-check) {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  /* 勾选块承载白色标记：用实底主色（--color-primary 是浅底上的强调色，深色档更亮） */
+  border-color: var(--color-primary-solid);
+  background: var(--color-primary-solid);
   color: #fff;
 }
 
 .data-table :deep(.row-index-cell.is-selected:hover .row-index-check) {
-  border-color: var(--color-primary-hover);
-  background: var(--color-primary-hover);
+  border-color: var(--color-primary-solid-hover);
+  background: var(--color-primary-solid-hover);
   color: #fff;
 }
 

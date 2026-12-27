@@ -111,8 +111,8 @@ function toggleColumn(key: string) {
 }
 
 .column-card.selected .column-card-check {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
+  border-color: var(--color-primary-solid);
+  background: var(--color-primary-solid);
 }
 
 .column-card-check-icon {

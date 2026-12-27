@@ -16,39 +16,53 @@
 （全局样式与 CSS 变量）。**下表的色值是浅色档**；深色档在 `styles.css` 的 `[data-theme='dark']` 里逐项覆盖，
 两套同名同义，页面只引用变量、不写死颜色。
 
+调色板按 **Apple HIG 的语义色体系**组织（label / separator / systemBackground / 系统强调色），
+不按“第几档蓝”命名。两条硬约束：
+
+- **一个颜色只表达一个含义**：主色只表示交互，成功 / 警告 / 危险只表示状态，均不用于装饰。
+- **语义色成对出现**：`--color-*` 是文字与图标用的语义色（在页面底、卡片底上都 ≥ 4.5:1），
+  `--color-*-fill` / `--color-primary-solid` 是承载白色文字的实底色。深色档里同一个蓝无法同时满足
+  「白字 4.5:1」与「自身作为 13px 文字 4.5:1」，所以必须分开取值，不要在实底上用强调色。
+
 | 用途 | 变量 | 浅色档 | 深色档 |
 | --- | --- | --- | --- |
-| 主色 | `--color-primary` | `#3f63d8` | `#6b8cf0` |
-| 主色悬停 | `--color-primary-hover` | `#5376e4` | `#86a2f5` |
-| 主色浅背景 | `--color-primary-soft` | `#edf2ff` | `#232f4a` |
-| 主色浅边框 | `--color-primary-border` | `#dce5ff` | `#33456f` |
-| 浅底上的主色文字 | `--color-primary-strong-text` | `#3658c7` | `#9fb5ff` |
-| 成功 | `--color-success` | `#229b6b` | `#3fbf8a` |
-| 警告 | `--color-warning` | `#d99020` | `#e0a83f` |
-| 危险 | `--color-danger` | `#d94b64` | `#f27289` |
-| 强文本 | `--color-text-strong` | `#172033` | `#e6eaf2` |
-| 正文 | `--color-text` | `#4b5565` | `#aeb8c9` |
-| 弱文本 | `--color-text-muted` | `#7d8798` | `#8791a3` |
-| 页面背景 | `--color-bg` | `#f4f6fa` | `#13171d` |
-| 卡片背景 | `--color-surface` | `#ffffff` | `#191e26` |
-| 弱化背景 | `--color-surface-soft` | `#f8faff` | `#1c222b` |
-| 中性底色 | `--color-surface-muted` | `#ebedef` | `#20262f` |
-| 边框 | `--color-border` | `#e2e7ef` | `#333b47` |
-| 弱边框 | `--color-border-subtle` | `#edf0f5` | `#2a313b` |
-| 表头背景 / 文字 | `--color-table-header` / `--color-table-header-text` | `#f7f9fc` / `#3d4758` | `#1e242d` / `#c9d1de` |
-| 行悬停 | `--color-table-row-hover` | `#f4f7ff` | `#212936` |
-| 局部面板底色 / 悬停 | `--color-panel` / `--color-panel-hover` | `#f6f8fb` / `#eef2f9` | `#1e242d` / `#262e39` |
-| 表单控件底色 | `--color-field-surface` | `rgb(255 255 255 / 88%)` | `rgb(30 36 45 / 88%)` |
-| 半透明表面底 | `--color-surface-translucent` | `rgb(255 255 255 / 92%)` | `rgb(25 30 38 / 92%)` |
-| 悬浮磨砂玻璃底 / 描边 | `--color-glass-surface` / `--color-glass-border` | `rgb(255 255 255 / 78%)` / `rgb(255 255 255 / 68%)` | `rgb(25 30 38 / 76%)` / `rgb(255 255 255 / 12%)` |
-| 悬浮控件阴影 | `--shadow-floating` | `0 6px 18px` + `0 2px 4px` + 顶部内高光 | `0 8px 22px` + `0 2px 4px` + 顶部内高光 |
-| 页面底色光晕 | `--page-glow` | 主色 7% 径向光晕 | 主色 8% 径向光晕 |
-| 流水详情 Hero 底 | `--color-hero` | 白→浅蓝渐变 | 深灰→深蓝灰渐变 |
-| 加载遮罩底 / 卡片 | `--color-mask-surface` / `--color-overlay-surface` | 半透明浅灰 / `#ffffff` | 半透明深灰 / `#1e242d` |
-| 登录页品牌面板底色 / 强调色 | `--login-brand-bg` / `--login-brand-accent` | `#0a1020` / `#7dd3fc` | 同左（固定深色科技风，不随外观档位切换） |
-| 登录页品牌面板边框 / 浅表面 | `--login-brand-border` / `--login-brand-surface` | `rgb(255 255 255 / 10%)` / `rgb(255 255 255 / 4%)` | 同左 |
-| 登录页品牌面板次级文字 / 弱文字 | `--login-brand-muted` / `--login-brand-faint` | `rgb(255 255 255 / 56%)` / `rgb(255 255 255 / 34%)` | 同左 |
-| 登录页品牌面板网格 / 极光光晕 | `--login-brand-grid` / `--login-brand-aurora-a` / `--login-brand-aurora-b` | 亮蓝 6% / 天蓝 22% / 品牌蓝 20% | 同左 |
+| 主色（强调色：文字 / 图标 / 图形填充） | `--color-primary` | `#0062ce` | `#409cff` |
+| 主色悬停 / 按下 | `--color-primary-hover` / `--color-primary-pressed` | `#0071ec` / `#0055b4` | `#64b0ff` / `#3d8ce0` |
+| 主色实底（承载白字） / 悬停 | `--color-primary-solid` / `--color-primary-solid-hover` | `#0062ce` / `#0055b4` | `#0b6fd8` / `#0a63c0` |
+| 主色浅背景 / 悬停 | `--color-primary-soft` / `--color-primary-soft-hover` | `#e8f1fe` / `#dbeafe` | `#0f2a44` / `#143354` |
+| 主色浅边框 | `--color-primary-border` | `#b9d6fb` | `#1e4d7f` |
+| 浅底上的主色文字 | `--color-primary-strong-text` | `#0062ce` | `#64b0ff` |
+| 焦点环 | `--color-focus-ring` | `rgb(0 113 236 / 35%)` | `rgb(64 156 255 / 45%)` |
+| 成功 / 成功实底 | `--color-success` / `--color-success-fill` | `#1d7c34` | `#30d158` / `#1f7a35` |
+| 警告 / 警告实底 | `--color-warning` / `--color-warning-fill` | `#b25000` | `#ff9f0a` / `#a35a00` |
+| 危险 / 危险实底 | `--color-danger` / `--color-danger-fill` | `#d70015` | `#ff6961` / `#c9342f` |
+| 强文本 | `--color-text-strong` | `#1c1c1e` | `#ffffff` |
+| 正文 | `--color-text` | `#3c3c43` | `#c7c7cc` |
+| 弱文本 | `--color-text-muted` | `#6e6e73` | `#a1a1a8` |
+| 次级弱文本 / 占位文字 | `--color-text-subtle` / `--color-placeholder` | `#757579` / `#6e6e73` | `#8e8e93` |
+| 页面背景 | `--color-bg` | `#f2f2f7` | `#000000` |
+| 卡片背景 | `--color-surface` | `#ffffff` | `#1c1c1e` |
+| 弱化背景 | `--color-surface-soft` | `#fafafc` | `#242426` |
+| 中性底色 | `--color-surface-muted` | `#e5e5ea` | `#2c2c2e` |
+| 边框 | `--color-border` | `#d1d1d6` | `#3a3a3c` |
+| 弱边框 | `--color-border-subtle` | `#e5e5ea` | `#2c2c2e` |
+| 表头背景 / 文字 | `--color-table-header` / `--color-table-header-text` | `#f4f4f7` / `#3c3c43` | `#242426` / `#d1d1d6` |
+| 行悬停 | `--color-table-row-hover` | `#f5f5f8` | `#2a2a2d` |
+| 局部面板底色 / 悬停 | `--color-panel` / `--color-panel-hover` | `#f2f2f7` / `#e8e8ed` | `#1c1c1e` / `#2c2c2e` |
+| 表单控件底色 | `--color-field-surface` | `rgb(255 255 255 / 92%)` | `rgb(28 28 30 / 92%)` |
+| 半透明表面底 | `--color-surface-translucent` | `rgb(255 255 255 / 86%)` | `rgb(28 28 30 / 86%)` |
+| 悬浮磨砂玻璃底 / 描边 | `--color-glass-surface` / `--color-glass-border` | `rgb(250 250 252 / 78%)` / `rgb(0 0 0 / 8%)` | `rgb(28 28 30 / 78%)` / `rgb(255 255 255 / 12%)` |
+| 悬浮控件阴影 | `--shadow-floating` | `0 8px 22px` + `0 1px 2px` + 顶部内高光 | 同结构，透明度更高 |
+| 页面底色顶光 | `--page-glow` | 中性黑 3% 顶光 | 白色 4% 顶光 |
+| 流水详情 Hero 底 | `--color-hero` | 白 → `#f7f7fa` | `#1c1c1e` → `#2c2c2e` |
+| 加载遮罩底 / 卡片 | `--color-mask-surface` / `--color-overlay-surface` | `rgb(242 242 247 / 58%)` / `#ffffff` | `rgb(0 0 0 / 58%)` / `#2c2c2e` |
+| 菜单材质底 / 描边 | `--color-menu-surface` / `--color-menu-border` | `rgb(255 255 255 / 84%)` / `rgb(0 0 0 / 10%)` | `rgb(44 44 46 / 82%)` / `rgb(255 255 255 / 12%)` |
+| 菜单悬停底 / 选中实底 / 选中文字 | `--color-menu-hover` / `--color-menu-selected` / `--color-menu-selected-text` | `rgb(0 0 0 / 6%)` / `#0062ce` / `#ffffff` | `rgb(255 255 255 / 9%)` / `#0b6fd8` / `#ffffff` |
+| 菜单分隔线 / 投影 / 模糊 | `--color-menu-separator` / `--shadow-menu` / `--blur-menu` | `rgb(60 60 67 / 15%)` / 双层柔和投影 / `30px` | `rgb(84 84 88 / 55%)` / 更深投影 / `30px` |
+| 登录页品牌面板底色 / 强调色 | `--login-brand-bg` / `--login-brand-accent` | `#000000` / `#409cff` | `#0b0b0d` / `#409cff`（比页面底高一档，保住左右分栏） |
+| 登录页品牌面板边框 / 浅表面 | `--login-brand-border` / `--login-brand-surface` | `rgb(255 255 255 / 12%)` / `rgb(255 255 255 / 6%)` | 同左 |
+| 登录页品牌面板次级文字 / 弱文字 | `--login-brand-muted` / `--login-brand-faint` | `rgb(235 235 245 / 62%)` / `rgb(235 235 245 / 38%)` | 同左 |
+| 登录页品牌面板网格 / 极光光晕 | `--login-brand-grid` / `--login-brand-aurora-a` / `--login-brand-aurora-b` | 白 6% / 蓝 18% / 靛 16% | 白 6% / 蓝 24% / 靛 20% |
 | 登录页品牌面板等宽字体 | `--login-brand-mono` | `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace` | 同左 |
 
 | 项 | 值 |
@@ -65,8 +79,10 @@
 | 控件尺寸 | 所有输入框 / 下拉 / 日期 / 数字输入统一 `--control-height`（34px）与 `--control-font-size`（13px）——列表页、筛选区、弹窗、登录页不再按 `size` 分档；文本域高度随内容。宽度用 `--control-width`（栅格内 100%）、`--control-width-short`（150px）、`--control-width-medium`（220px）、`--control-width-unit`（160px）；筛选操作按钮最小宽度 `--list-action-button-min-width`（88px）。多选下拉的已选值标签统一 `--control-tag-height`（20px）/ `--control-tag-font-size`（11px）/ `--control-tag-padding-x`（6px）/ `--control-tag-gap`（4px），不再用 Naive 默认的 24px / 14px 把 34px 控件撑满 |
 | 控件字号 | 输入框 / 下拉 / 日期 / 数字输入的**文字与占位文字**、按钮、分页、表单标签统一走 `theme.ts` 的 `fontSizeMedium`（`13px`）；表格正文字号统一 `--list-table-font-size`（13px，由 `styles.css` 的 `.page .n-data-table-th/td` 覆盖），页面里的描述列表保持 `14px`（标签按小一档渲染，无需覆盖）——数据展示不跟着控件一起缩小。**弹窗内是统一口径**：描述列表、表格、提示都引用 `--dialog-body-size`（13px），不与表单标签分叉（见「弹窗统一排版」）。次要说明文字（`.muted`，如开关说明、表格里的型号副行）为 `--list-body-size`（13px）；详情弹窗标题右侧的更新时间用更小一档的 `.card-header-time`（`12px`） |
 
-绿色仅用于完成、启用、正常等成功语义，不得表示普通主操作；侧栏、抽屉等需要与白卡片和浅蓝底拉开层次的区域用
-`--color-surface-muted`，不用蓝色系底色。
+绿色仅用于完成、启用、正常等成功语义，不得表示普通主操作；页面底、卡片底、表头底与弱化底色都用**中性灰**，
+不用蓝色系底色（蓝色只表示交互）。侧栏、抽屉等需要与白卡片和浅灰页面底拉开层次的区域用
+`--color-surface-muted`。所有文字色在浅色 / 深色两档的页面底、卡片底、表头底上都已按 4.5:1 核算
+（13px 正文所属档位），新加颜色必须同样核算后再进表。
 
 ## 界面外观（明 / 暗）
 
@@ -475,6 +491,23 @@
 | 表格入口 | 表格模式只保留用户下拉里的一处入口，表格工具栏不再放密度 / 视图按钮；父项图标反映当前模式，子项当前档显示对勾 |
 | 级联安全区 | 「外观 / 表格 / 线路」二级菜单按安全三角区保持展开：鼠标从父项斜向移入子菜单时，途中穿过父菜单里的其它项不会导致误切换或收起；三角区只做短暂过渡（停留上限约 400ms），停在其它项上超时、移出三角区或点击其它项后恢复正常切换（`composables/useDropdownSafeTriangle.ts`） |
 
+### 右键菜单
+
+应用内右键统一弹出自定义菜单（Apple 上下文菜单语义），不各自实现、也不保留浏览器默认菜单。
+
+| 项 | 要求 |
+| --- | --- |
+| 接管范围 | 只接管 `#app` 内的右键：空白、文本、卡片、表格单元格与移动端记录卡都弹自定义菜单；**输入框 / 文本域 / 可编辑区 / 链接 / 图片保留浏览器原生菜单**（粘贴、在新标签页打开、保存图片属于浏览器能力，抢过来反而丢功能） |
+| 组成 | 全局一份：`components/ContextMenuHost.vue`（在 `App.vue` 内挂载并安装监听）、`components/ContextMenu.vue`（面板）、`composables/useContextMenu.ts`（状态、命令构造、全局接管） |
+| 命令 | **只列当前上下文确实可用的命令，不可用直接不出现（不置灰）**：表格单元格给「复制单元格 / 复制整行」，移动端记录卡给「复制本条记录」，有选中文字时给「复制」，页面级固定给「复制页面链接」，滚动超过阈值才出现「回到顶部」。命令必须同时能在页面主界面找到，右键不是唯一入口 |
+| 分组与标签 | 最多三组，用分隔线分组；每项一个短动词标签 + 系统风格图标；菜单不显示标题，不重复显示快捷键 |
+| 外观 | 材质层：`--color-menu-surface` 半透明底 + `backdrop-filter: blur(--blur-menu) saturate(180%)` + `1px --color-menu-border` + `--shadow-menu`；10px 圆角、5px 内边距、28px 行高、13px 字号、15px 图标 |
+| 选中态 | 悬停与键盘选中统一为主色实底 + 白字（`--color-menu-selected`）；破坏性命令文字用 `--color-danger`，选中时 `--color-danger-fill` 实底，且始终排在最后 |
+| 定位 | 以指针为锚点；贴近视口右 / 下边时自动翻转到指针左 / 上侧，四周至少留 8px；页面滚动、窗口缩放、窗口失焦都关闭菜单 |
+| 键盘与语义 | `role="menu"` + `role="menuitem"` + `aria-activedescendant`；↑ ↓ / Home / End 移动、Enter / Space 执行、Esc 关闭并把焦点还给触发前元素、Tab 直接关闭（菜单不是焦点陷阱） |
+| 可访问性 | `prefers-reduced-transparency: reduce` 时退化为 `--color-surface` 不透明底；`prefers-contrast: more` 时描边加深；`prefers-reduced-motion: reduce` 时不做缩放淡入 |
+| 扩展 | 页面要加命令用 `registerContextMenuProvider`（返回项排在内置命令之前，同 key 覆盖内置项），不要在页面里另造一个右键菜单；新增命令仍然遵守上面的「只列可用项 / 最多三组 / 主界面有同样入口」 |
+
 ### 二级库信息分工
 
 | 项 | 要求 |
@@ -550,6 +583,7 @@
 | 表格列宽令牌 | `web/src/constants/table.ts` |
 | 单页样式 | `<style scoped>` 只保留该页独有的布局或交互样式 |
 | 颜色 | 优先用 CSS 变量或主题令牌，避免新增硬编码色值 |
+| 右键菜单 | 命令走 `composables/useContextMenu.ts`，扩展用 `registerContextMenuProvider`，不另造一套右键菜单 |
 | 组件复用 | 新增重复 UI 前先查 `web/src/components` 是否已有可复用组件 |
 | 图标 | `NIcon` + `@vicons/ionicons5`（如 `web/src/layouts/AppLayout.vue` 侧栏），不手写内联 SVG 或字符占位（唯一例外：筛选折叠箭头，`web/src/components/FilterExpandButton.vue` 的内联 SVG，Naive UI 无对应图标）；尺寸与居中交给组件库（`collapsed-icon-size` / `icon-size`），不用 margin/padding 手工微调 |
 | 菜单图标 | **只给一级菜单项配图标**：侧栏折叠时只渲染一级图标，二级项图标永远不会出现，加了只是多余噪音；二级项靠缩进区分层级 |
@@ -567,6 +601,7 @@
 - [ ] 「已启用 N 项」放在筛选操作行左侧，使用 `.filter-count` 小字，出现 / 消失不改变行高
 - [ ] 移动端页头/详情工具栏按钮排一排放不下时能横向滑动到每个按钮（不缩小、不换行）
 - [ ] 状态色符合语义，未用于普通装饰
+- [ ] 新增 / 改动颜色时先明确角色（强调色还是实底色），并跑 `npm run test` 的 `theme.spec.ts` 对比度守卫（实底白字、正文与弱文本、菜单选中项、表头都 ≥ 4.5:1）
 - [ ] 图片附件复用 `ImageUploader`
 - [ ] 移动端弹窗四周留白、内部单层滑动、底部按钮排成一行；矮视口（手机横屏）与窄屏都要能看见底部按钮（由 `styles.css` 断点规则统一提供，页面未加局部样式）
 - [ ] 图标来自 `NIcon` + `@vicons/ionicons5`，折叠态菜单图标居中；二级菜单项没有多余图标
