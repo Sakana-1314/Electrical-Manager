@@ -243,7 +243,6 @@ function changePage(value: number) {
 
 .filter-field :deep(.n-input) {
   width: 100%;
-  background-color: var(--color-field-surface);
 }
 
 .selector-search-actions {

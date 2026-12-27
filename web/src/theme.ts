@@ -24,6 +24,12 @@ export interface ThemePalette {
   primarySoft: string
   primarySoftHover: string
   primaryBorder: string
+  /**
+   * 表单控件（输入 / 下拉 / 日期 / 数字输入）的统一填充：落到 common.inputColor，
+   * 与 styles.css 的 `--color-field-surface` 同值（theme.spec.ts 校验两者一致）。
+   */
+  fieldSurface: string
+  fieldSurfaceDisabled: string
   /** 语义色：文字 / 图标用；`*Fill` 是承载白色文字的实底色。 */
   successColor: string
   successColorHover: string
@@ -74,6 +80,8 @@ const light: ThemePalette = {
   primarySoft: '#e8f1fe',
   primarySoftHover: '#dbeafe',
   primaryBorder: '#b9d6fb',
+  fieldSurface: 'rgba(255, 255, 255, 0.92)',
+  fieldSurfaceDisabled: 'rgba(242, 242, 247, 0.92)',
   successColor: '#1d7c34',
   successColorHover: '#196a2c',
   successColorPressed: '#155724',
@@ -122,6 +130,8 @@ const dark: ThemePalette = {
   primarySoft: '#0f2a44',
   primarySoftHover: '#143354',
   primaryBorder: '#1e4d7f',
+  fieldSurface: 'rgba(255, 255, 255, 0.08)',
+  fieldSurfaceDisabled: 'rgba(255, 255, 255, 0.04)',
   successColor: '#30d158',
   successColorHover: '#4adc6d',
   successColorPressed: '#25b84a',
@@ -199,6 +209,10 @@ function createThemeOverrides(palette: ThemePalette): GlobalThemeOverrides {
       bodyColor: palette.bodyColor,
       cardColor: palette.cardColor,
       popoverColor: palette.menuSurface,
+      // 输入框、下拉、日期、数字输入共用这一个填充：控件之间只要有一种沿用 Naive 内置值，
+      // 同一个筛选区里就会出现两种底色（浅色档内置值是透明、深色档是白色 10%）。
+      inputColor: palette.fieldSurface,
+      inputColorDisabled: palette.fieldSurfaceDisabled,
       tableHeaderColor: palette.tableHeaderColor,
       hoverColor: palette.hoverColor,
       tableColorHover: palette.tableColorHover,
