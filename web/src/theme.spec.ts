@@ -42,6 +42,16 @@ function contrast(foreground: string, background: string): number {
   return (high + 0.05) / (low + 0.05)
 }
 
+/** 把半透明前景叠到实底上，还原实际看到的颜色，再参与对比度计算。 */
+function flatten(foreground: string, background: string): string {
+  const front = parseColor(foreground)
+  const back = parseColor(background)
+  const channels = [0, 1, 2].map((index) =>
+    Math.round(front[index] * front[3] + back[index] * (1 - front[3])),
+  )
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`
+}
+
 const modes: ResolvedThemeMode[] = ['light', 'dark']
 
 describe.each(modes)('%s 调色板对比度', (mode) => {
@@ -78,13 +88,18 @@ describe.each(modes)('%s 调色板对比度', (mode) => {
     }
   })
 
-  it('菜单选中项与当前生效项的文字 ≥ 4.5:1', () => {
+  it('菜单悬停 / 选中项的文字 ≥ 4.5:1', () => {
     const dropdown = overrides.Dropdown!
+    // 悬停是半透明浅灰垫底：先合成到卡片底，再算文字对比度
+    const hoverBackground = flatten(dropdown.optionColorHover as string, card)
     expect(
-      contrast(dropdown.optionTextColorHover as string, dropdown.optionColorHover as string),
+      contrast(dropdown.optionTextColorHover as string, hoverBackground),
     ).toBeGreaterThanOrEqual(4.5)
+    // 选中是「玻璃面板 + 蓝色叠加」两层半透明：先合成面板，再合成选中底色
+    const panelBackground = flatten(dropdown.color as string, card)
+    const selectedBackground = flatten(dropdown.optionColorActive as string, panelBackground)
     expect(
-      contrast(dropdown.optionTextColorActive as string, dropdown.optionColorActive as string),
+      contrast(dropdown.optionTextColorActive as string, selectedBackground),
     ).toBeGreaterThanOrEqual(4.5)
   })
 
@@ -140,7 +155,32 @@ function cssToken(source: string, name: string): string {
   return found[1].trim()
 }
 
-function parseRgba(value: string): number[] {
+/** 取令牌的实际颜色，`var(--x)` 形式再解析一层。 */
+function cssColor(source: string, name: string): string {
+  const value = cssToken(source, name)
+  const reference = value.match(/^var\(\s*(--[\w-]+)\s*\)$/)
+  return reference ? cssToken(source, reference[1]) : value
+}
+
+/** 解析 hex / rgb() / rgba()，返回 `[r, g, b, a]`（通道 0–255，透明度 0–1）。 */
+function parseColor(value: string): number[] {
+  const round = (channel: number) => Math.round(channel * 1000) / 1000
+  const hex = value.trim().match(/^#([0-9a-fA-F]{3,8})$/)
+  if (hex) {
+    const raw = hex[1]
+    const full =
+      raw.length === 3
+        ? raw
+            .split('')
+            .map((char) => char + char)
+            .join('')
+        : raw.slice(0, 6)
+    const alpha = raw.length === 8 ? Number.parseInt(raw.slice(6, 8), 16) / 255 : 1
+    return [
+      ...[0, 2, 4].map((index) => Number.parseInt(full.slice(index, index + 2), 16)),
+      alpha,
+    ].map(round)
+  }
   const match = value.match(
     /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+%?))?\s*\)/,
   )
@@ -153,14 +193,14 @@ function parseRgba(value: string): number[] {
         ? Number.parseFloat(rawAlpha) / 100
         : Number.parseFloat(rawAlpha)
   const channels = [match[1], match[2], match[3]].map((channel) => Number.parseFloat(channel))
-  return [...channels, alpha].map((channel) => Math.round(channel * 1000) / 1000)
+  return [...channels, alpha].map(round)
 }
 
 describe('控件底色单一来源', () => {
   it.each(modes)('%s：inputColor 与 --color-field-surface 同值', (mode) => {
     const token = cssToken(mode === 'light' ? lightBlock : darkBlock, '--color-field-surface')
     const inputColor = themeOverrides(mode).common!.inputColor as string
-    expect(parseRgba(inputColor)).toEqual(parseRgba(token))
+    expect(parseColor(inputColor)).toEqual(parseColor(token))
   })
 
   it('全局样式不再单独给输入框 / 下拉框上底色', () => {
@@ -178,5 +218,46 @@ describe('控件底色单一来源', () => {
       }
     }
     expect(offenders).toEqual([])
+  })
+})
+
+/**
+ * 菜单（下拉 / 选择器 / 日期 / 右键 / 左下角用户菜单）是同一套设计：
+ * 同一种半透明磨砂玻璃材质、同一种悬停浅灰、同一种选中浅蓝。
+ * Naive 的 Dropdown / 选择器 / 日期面板各画各的底色，这里把「主题值 == 令牌值」与
+ * 「材质选择器覆盖全」都守住，避免只有下拉是磨砂、选择器与日期是半透明塑料。
+ */
+describe('菜单材质与状态色统一', () => {
+  it.each(modes)('%s：下拉菜单与右键菜单共用同一套菜单令牌', (mode) => {
+    const dropdown = themeOverrides(mode).Dropdown!
+    const block = mode === 'light' ? lightBlock : darkBlock
+    expect(parseColor(dropdown.optionColorHover as string)).toEqual(
+      parseColor(cssColor(block, '--color-menu-hover')),
+    )
+    expect(parseColor(dropdown.optionColorActive as string)).toEqual(
+      parseColor(cssColor(block, '--color-menu-selected')),
+    )
+    expect(parseColor(dropdown.optionTextColorActive as string)).toEqual(
+      parseColor(cssColor(block, '--color-menu-selected-text')),
+    )
+  })
+
+  it('所有菜单面板统一使用同一套磨砂玻璃材质', () => {
+    const glassBlock = stylesSource.slice(
+      stylesSource.indexOf('.n-dropdown-menu,'),
+      stylesSource.indexOf('@media (prefers-reduced-transparency'),
+    )
+    for (const selector of [
+      '.n-dropdown-menu',
+      '.n-base-select-menu',
+      '.n-tree-select-menu',
+      '.n-date-panel',
+      '.n-time-picker-panel',
+    ]) {
+      expect(glassBlock, selector).toContain(selector)
+    }
+    expect(glassBlock).toContain('background-color: var(--color-menu-surface)')
+    expect(glassBlock).toContain('backdrop-filter: blur(var(--blur-menu))')
+    expect(glassBlock).toContain('border-radius: 12px')
   })
 })

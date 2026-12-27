@@ -143,6 +143,7 @@ watch(
     await nextTick()
     panelRef.value?.focus({ preventScroll: true })
   },
+  { immediate: true },
 )
 </script>
 
@@ -175,6 +176,7 @@ watch(
             class="context-menu__item"
             :class="{
               'is-active': entry.key === activeKey,
+              'is-selected': entry.checked,
               'is-destructive': entry.destructive,
             }"
             role="menuitem"
@@ -208,7 +210,7 @@ watch(
   padding: 5px;
   overflow-y: auto;
   border: 1px solid var(--color-menu-border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--color-menu-surface);
   box-shadow: var(--shadow-menu);
   color: var(--color-text-strong);
@@ -225,12 +227,12 @@ watch(
   display: flex;
   width: 100%;
   min-width: 168px;
-  height: 28px;
+  height: 30px;
   align-items: center;
   gap: 8px;
   padding: 0 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 7px;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -238,10 +240,19 @@ watch(
   cursor: default;
 }
 
-/* 选中项：主色实底 + 白字，与 macOS 菜单的高亮一致 */
+/* 悬停 / 键盘移动：浅灰垫底，文字保持原色（不抢内容） */
 .context-menu__item.is-active {
+  background: var(--color-menu-hover);
+}
+
+/* 选中 / 当前生效项：浅蓝垫底 + 主色文字，与下拉菜单的 optionColorActive 同一套令牌 */
+.context-menu__item.is-selected {
   background: var(--color-menu-selected);
   color: var(--color-menu-selected-text);
+}
+
+.context-menu__item.is-selected.is-active {
+  background: var(--color-menu-selected-hover);
 }
 
 .context-menu__item.is-destructive {
@@ -249,8 +260,8 @@ watch(
 }
 
 .context-menu__item.is-destructive.is-active {
-  background: var(--color-danger-fill);
-  color: #fff;
+  background: var(--color-menu-hover);
+  color: var(--color-danger);
 }
 
 .context-menu__icon {
