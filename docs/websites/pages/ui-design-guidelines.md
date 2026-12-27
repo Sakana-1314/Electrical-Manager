@@ -60,7 +60,8 @@
 | 流水详情 Hero 底 | `--color-hero` | 白 → `#f7f7fa` | `#1c1c1e` → `#2c2c2e` |
 | 加载遮罩底 / 卡片 | `--color-mask-surface` / `--color-overlay-surface` | `rgb(242 242 247 / 58%)` / `#ffffff` | `rgb(0 0 0 / 58%)` / `#2c2c2e` |
 | 菜单材质底 / 描边 | `--color-menu-surface` / `--color-menu-border` | `rgb(255 255 255 / 84%)` / `rgb(0 0 0 / 10%)` | `rgb(44 44 46 / 82%)` / `rgb(255 255 255 / 12%)` |
-| 菜单悬停底 / 选中实底 / 选中文字 | `--color-menu-hover` / `--color-menu-selected` / `--color-menu-selected-text` | `rgb(0 0 0 / 6%)` / `#0062ce` / `#ffffff` | `rgb(255 255 255 / 9%)` / `#0b6fd8` / `#ffffff` |
+| 菜单悬停底 / 选中底 / 选中文字 | `--color-menu-hover` / `--color-menu-selected` / `--color-menu-selected-text` | `rgb(0 0 0 / 6%)` / `rgb(0 113 236 / 10%)` / `#0062ce` | `rgb(255 255 255 / 9%)` / `rgb(64 156 255 / 24%)` / `#ffffff` |
+| 菜单选中悬停底 | `--color-menu-selected-hover` | `rgb(0 113 236 / 16%)` | `rgb(64 156 255 / 32%)` |
 | 菜单分隔线 / 投影 / 模糊 | `--color-menu-separator` / `--shadow-menu` / `--blur-menu` | `rgb(60 60 67 / 15%)` / 双层柔和投影 / `30px` | `rgb(84 84 88 / 55%)` / 更深投影 / `30px` |
 | 登录页品牌面板底色 / 强调色 | `--login-brand-bg` / `--login-brand-accent` | `#000000` / `#409cff` | `#0b0b0d` / `#409cff`（比页面底高一档，保住左右分栏） |
 | 登录页品牌面板边框 / 浅表面 | `--login-brand-border` / `--login-brand-surface` | `rgb(255 255 255 / 12%)` / `rgb(255 255 255 / 6%)` | 同左 |
@@ -482,6 +483,23 @@
 
 新增一级编辑表单时直接包 `<FormSurface>`，不要再手写 `<n-modal preset="card">`；小型确认框、单字段二次操作与选择器保持 `NModal` / `useDialog`。
 
+### 菜单统一规范（下拉 / 选择器 / 右键 / 用户菜单）
+
+所有浮出来的菜单是同一套设计：左下角用户菜单、表格行的操作 / 导出 / 批量下拉、排序下拉、标签页「⋯」、
+筛选里的下拉与日期面板、应用内右键菜单，全部遵守下表。
+
+| 项 | 要求 |
+| --- | --- |
+| 材质 | 半透明磨砂玻璃：`background: --color-menu-surface` + `backdrop-filter: blur(--blur-menu) saturate(180%)`（`30px`）+ `1px --color-menu-border` + `--shadow-menu`。不允许出现「只有半透明底、没有模糊」的面板 |
+| 覆盖范围 | `.n-dropdown-menu`（下拉与子菜单）、`.n-base-select-menu`（选择器）、`.n-tree-select-menu`（树选择）、`.n-date-panel` / `.n-time-picker-panel`（日期 / 时间）；右键菜单由 `ContextMenu.vue` 取同一组令牌。材质只在 `styles.css` 的「菜单材质」一段定义，页面与组件不重复写 |
+| 形状 | 面板 12px 圆角、5px 内边距；行高 30px、行内高亮 7px 圆角（与面板同心）、13px 字号、15px 图标 |
+| 悬停 | 浅灰垫底 `--color-menu-hover`（浅色档黑 6% / 深色档白 9%），文字保持原色、不反白 |
+| 选中 | 浅蓝底 `--color-menu-selected` + `--color-menu-selected-text`：浅色档是淡蓝底 + 主色文字，深色档是蓝色叠加 + 白字（深色面板上「浅蓝」用蓝调叠加表达，白字才够 4.5:1）；选中项再悬停用 `--color-menu-selected-hover` |
+| 分隔线 | `1px --color-menu-separator`，与行内高亮同缩进 |
+| 破坏性项 | 文字 `--color-danger`，悬停同样浅灰垫底；始终排在菜单最后 |
+| 降级 | `prefers-reduced-transparency: reduce` 退化为 `--color-surface` 不透明底并去掉模糊；`prefers-contrast: more` 描边加深 |
+| 守卫 | `theme.spec.ts` 校验下拉的悬停 / 选中 / 选中文字与 `--color-menu-*` 同值、材质选择器覆盖全部菜单面板、悬停与选中的文字对比度 ≥ 4.5:1 |
+
 ### 左下角用户菜单
 
 | 项 | 要求 |
@@ -504,8 +522,8 @@
 | 组成 | 全局一份：`components/ContextMenuHost.vue`（在 `App.vue` 内挂载并安装监听）、`components/ContextMenu.vue`（面板）、`composables/useContextMenu.ts`（状态、命令构造、全局接管） |
 | 命令 | **只列当前上下文确实可用的命令，不可用直接不出现（不置灰）**：表格单元格给「复制单元格 / 复制整行」，移动端记录卡给「复制本条记录」，有选中文字时给「复制」，页面级固定给「复制页面链接」，滚动超过阈值才出现「回到顶部」。命令必须同时能在页面主界面找到，右键不是唯一入口 |
 | 分组与标签 | 最多三组，用分隔线分组；每项一个短动词标签 + 系统风格图标；菜单不显示标题，不重复显示快捷键 |
-| 外观 | 材质层：`--color-menu-surface` 半透明底 + `backdrop-filter: blur(--blur-menu) saturate(180%)` + `1px --color-menu-border` + `--shadow-menu`；10px 圆角、5px 内边距、28px 行高、13px 字号、15px 图标 |
-| 选中态 | 悬停与键盘选中统一为主色实底 + 白字（`--color-menu-selected`）；破坏性命令文字用 `--color-danger`，选中时 `--color-danger-fill` 实底，且始终排在最后 |
+| 外观 | 同「菜单统一规范」：磨砂玻璃材质 + 12px 圆角 + 5px 内边距 + 30px 行高 + 13px 字号 + 15px 图标，全部取 `--color-menu-*` 令牌 |
+| 选中态 | 悬停 / 键盘移动用浅灰垫底（`--color-menu-hover`）、文字保持原色；当前生效项（`checked`）用浅蓝底 + 主色文字（`--color-menu-selected` / `--color-menu-selected-text`）；破坏性命令文字用 `--color-danger`，悬停同样浅灰垫底，且始终排在最后 |
 | 定位 | 以指针为锚点；贴近视口右 / 下边时自动翻转到指针左 / 上侧，四周至少留 8px；页面滚动、窗口缩放、窗口失焦都关闭菜单 |
 | 键盘与语义 | `role="menu"` + `role="menuitem"` + `aria-activedescendant`；↑ ↓ / Home / End 移动、Enter / Space 执行、Esc 关闭并把焦点还给触发前元素、Tab 直接关闭（菜单不是焦点陷阱） |
 | 可访问性 | `prefers-reduced-transparency: reduce` 时退化为 `--color-surface` 不透明底；`prefers-contrast: more` 时描边加深；`prefers-reduced-motion: reduce` 时不做缩放淡入 |

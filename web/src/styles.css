@@ -250,10 +250,12 @@
    * 选中项为实底蓝 + 白字（见 menus.md / context-menus.md）。 */
   --color-menu-surface: rgb(255 255 255 / 84%);
   --color-menu-border: rgb(0 0 0 / 10%);
+  /* 悬停：浅灰垫底，文字保持原色 */
   --color-menu-hover: rgb(0 0 0 / 6%);
-  --color-menu-selected: var(--color-primary-solid);
-  --color-menu-selected-hover: var(--color-primary-solid-hover);
-  --color-menu-selected-text: #ffffff;
+  /* 选中 / 当前生效项：蓝色半透明叠加（浅色档呈现为浅蓝底 + 主色文字） */
+  --color-menu-selected: rgb(0 113 236 / 10%);
+  --color-menu-selected-hover: rgb(0 113 236 / 16%);
+  --color-menu-selected-text: var(--color-primary);
   --color-menu-separator: rgb(60 60 67 / 15%);
   --shadow-menu: 0 1px 2px rgb(0 0 0 / 10%), 0 12px 28px rgb(0 0 0 / 16%);
   --blur-menu: 30px;
@@ -368,8 +370,9 @@
   --color-menu-surface: rgb(44 44 46 / 82%);
   --color-menu-border: rgb(255 255 255 / 12%);
   --color-menu-hover: rgb(255 255 255 / 9%);
-  --color-menu-selected: var(--color-primary-solid);
-  --color-menu-selected-hover: var(--color-primary-solid-hover);
+  /* 深色档的「浅蓝」是相对面板更亮的蓝调叠加，文字反白才够 4.5:1 */
+  --color-menu-selected: rgb(64 156 255 / 24%);
+  --color-menu-selected-hover: rgb(64 156 255 / 32%);
   --color-menu-selected-text: #ffffff;
   --color-menu-separator: rgb(84 84 88 / 55%);
   --shadow-menu: 0 1px 2px rgb(0 0 0 / 55%), 0 14px 34px rgb(0 0 0 / 65%);
@@ -396,21 +399,43 @@ a {
   text-decoration: none;
 }
 
-/* ============ 菜单材质（下拉菜单 / 右键菜单共用）============
- * Apple 的菜单是浮在内容层之上的材质层：半透明底 + 高斯模糊 + 极细描边 + 柔和投影，
- * 而不是一块纯色方块。底色 / 圆角 / 投影由 theme.ts 的 Dropdown / Popover 覆盖值提供，
- * 这里补组件库本身不提供的两部分：backdrop-filter 与描边。
- * 可访问性：降低透明度时退化为不透明底，增强对比度时描边加深一档。 */
+/* ============ 菜单材质（下拉 / 选择器 / 日期 / 右键 / 用户菜单共用）============
+ * 所有菜单都是同一层「磨砂玻璃」：半透明底 + 高斯模糊 + 细描边 + 柔和投影 + 12px 圆角，
+ * 而不是一块纯色方块。选中项浅蓝垫底、悬停浅灰垫底（见 --color-menu-*）。
+ *
+ * 组件库的浮层各画各的底色：下拉有 backdrop-filter，选择器 / 日期 / 树选择只有半透明底，
+ * 看起来就是「一块发灰的塑料」。所以这里把菜单类面板统一收进来，一处定义材质。
+ * 可访问性：降低透明度时退化为不透明底；增强对比度时描边加深一档。 */
 .n-dropdown-menu,
-.n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+.n-base-select-menu,
+.n-tree-select-menu,
+.n-date-panel,
+.n-time-picker-panel,
+.n-cascader-menu,
+.n-popselect-menu,
+.n-mention-menu {
   border: 1px solid var(--color-menu-border);
+  border-radius: 12px;
   background-color: var(--color-menu-surface);
+  /* 日期面板自己用 --n-box-shadow 写了投影（组件库样式后注入，同权重会覆盖这里），
+     这里统一成菜单投影，四类面板的浮起感才一致。 */
+  box-shadow: var(--shadow-menu) !important;
   -webkit-backdrop-filter: blur(var(--blur-menu)) saturate(180%);
   backdrop-filter: blur(var(--blur-menu)) saturate(180%);
 }
+/* 行内高亮块与面板圆角同心：12px 面板 − 5px 内边距 = 7px（下拉与右键菜单一致） */
+.n-dropdown-option-body::before {
+  border-radius: 7px;
+}
 @media (prefers-reduced-transparency: reduce) {
   .n-dropdown-menu,
-  .n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+  .n-base-select-menu,
+  .n-tree-select-menu,
+  .n-date-panel,
+  .n-time-picker-panel,
+  .n-cascader-menu,
+  .n-popselect-menu,
+  .n-mention-menu {
     background-color: var(--color-surface) !important;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
@@ -418,7 +443,13 @@ a {
 }
 @media (prefers-contrast: more) {
   .n-dropdown-menu,
-  .n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+  .n-base-select-menu,
+  .n-tree-select-menu,
+  .n-date-panel,
+  .n-time-picker-panel,
+  .n-cascader-menu,
+  .n-popselect-menu,
+  .n-mention-menu {
     border-color: var(--color-border);
   }
 }
