@@ -29,8 +29,10 @@ describe('DataTable 首列融合勾选框', () => {
   })
 
   it('选中态用主色填充方形勾选框，内部数字反白', () => {
+    // 勾选块承载白色序号：用实底主色 --color-primary-solid（--color-primary 是深色档提亮后的
+    // 强调色，在实底上白字达不到 4.5:1），语义仍是「选中态主色填充」。
     expect(source).toMatch(
-      /\.row-index-cell\.is-selected \.row-index-check\)[\s\S]*?border-color: var\(--color-primary\);[^}]*background: var\(--color-primary\);[^}]*color: #fff;/,
+      /\.row-index-cell\.is-selected \.row-index-check\)[\s\S]*?border-color: var\(--color-primary-solid\);[^}]*background: var\(--color-primary-solid\);[^}]*color: #fff;/,
     )
   })
 })

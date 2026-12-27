@@ -171,7 +171,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--login-brand-border);
   border-radius: 14px;
   background: var(--login-brand-surface);
-  box-shadow: 0 24px 60px rgb(2 6 23 / 35%);
+  box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
   backdrop-filter: blur(10px);
   animation: terminal-rise 0.8s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
@@ -192,15 +192,16 @@ onBeforeUnmount(() => {
 }
 
 .brand-terminal__bar i:first-child {
-  background: #f87171;
+  /* 窗口控制圆点沿用 Apple 系统的红 / 黄 / 绿 */
+  background: #ff5f57;
 }
 
 .brand-terminal__bar i:nth-child(2) {
-  background: #fbbf24;
+  background: #febc2e;
 }
 
 .brand-terminal__bar i:nth-child(3) {
-  background: #34d399;
+  background: #28c840;
 }
 
 .brand-terminal__bar span {
@@ -230,7 +231,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   gap: 8px;
   margin: 0;
-  color: rgba(255 255 255 / 72%);
+  color: var(--login-brand-muted);
   font-family: var(--login-brand-mono);
   font-size: 12px;
   line-height: 1.6;
@@ -252,7 +253,7 @@ onBeforeUnmount(() => {
 
 .terminal__text {
   min-width: 0;
-  color: rgba(255 255 255 / 78%);
+  color: rgb(235 235 245 / 82%);
   white-space: pre-wrap;
 }
 
@@ -261,7 +262,7 @@ onBeforeUnmount(() => {
 }
 
 .terminal__thinking {
-  color: rgba(255 255 255 / 38%);
+  color: var(--login-brand-faint);
 }
 
 .terminal__spinner {
@@ -269,8 +270,8 @@ onBeforeUnmount(() => {
   width: 10px;
   height: 10px;
   margin-top: 4px;
-  border: 1.5px solid rgb(251 191 36 / 35%);
-  border-top-color: #fbbf24;
+  border: 1.5px solid rgb(255 204 0 / 35%);
+  border-top-color: #ffcc00;
   border-radius: 50%;
   animation: terminal-spin 1.2s linear infinite;
 }
@@ -281,7 +282,7 @@ onBeforeUnmount(() => {
   height: 12px;
   margin-top: 3px;
   border-radius: 1px;
-  background: rgb(255 255 255 / 55%);
+  background: var(--login-brand-muted);
   animation: terminal-blink 1s step-end infinite;
 }
 

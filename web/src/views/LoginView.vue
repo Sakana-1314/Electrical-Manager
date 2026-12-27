@@ -668,7 +668,7 @@ onBeforeUnmount(() => {
   height: 44px;
   border-radius: 12px;
   object-fit: contain;
-  box-shadow: 0 10px 30px rgb(56 189 248 / 20%);
+  box-shadow: 0 10px 30px rgb(10 132 255 / 25%);
 }
 .brand__name {
   display: flex;
@@ -735,9 +735,9 @@ onBeforeUnmount(() => {
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1px solid rgb(125 211 252 / 22%);
+  border: 1px solid var(--login-brand-border);
   border-radius: 10px;
-  background: rgb(125 211 252 / 8%);
+  background: var(--login-brand-surface);
   color: var(--login-brand-accent);
 }
 .brand__points strong {
@@ -754,7 +754,7 @@ onBeforeUnmount(() => {
 }
 .brand__foot {
   margin: 22px 0 0;
-  color: rgb(255 255 255 / 26%);
+  color: var(--login-brand-faint);
   font-size: 12px;
   letter-spacing: 0.04em;
 }

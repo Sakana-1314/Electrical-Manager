@@ -6,7 +6,7 @@ import { readThemeMode, writeThemeMode, type ThemeMode } from '@/utils/themeMode
 /** 浏览器地址栏 / 状态栏的配色（跟随解析后的外观，避免深色页面顶着一块白）。 */
 const META_THEME_COLOR: Record<'light' | 'dark', string> = {
   light: '#ffffff',
-  dark: '#161a21',
+  dark: '#000000',
 }
 
 /**

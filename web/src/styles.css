@@ -3,29 +3,47 @@
   color: var(--color-text-strong);
   background: var(--color-bg);
   font-synthesis: none;
-  --color-primary: #3f63d8;
-  --color-primary-hover: #5376e4;
-  --color-primary-soft: #edf2ff;
-  --color-primary-soft-hover: #e6edff;
-  --color-success: #229b6b;
-  --color-warning: #d99020;
-  --color-danger: #d94b64;
-  --color-text-strong: #172033;
-  --color-text: #4b5565;
-  --color-text-muted: #7d8798;
-  --color-bg: #f4f6fa;
+  /* ============ 色彩令牌（Apple HIG 语义色体系）============
+   * 颜色只在这里与 [data-theme='dark'] 两处维护，页面一律引用变量。
+   * 语义分层沿用 Apple 的 label / separator / systemBackground 体系：
+   * - 主色拆成两个角色：`--color-primary` 是强调色（文字、图标、焦点描边、图形填充），
+   *   `--color-primary-solid` 是承载白色文字的实底（按钮 / 勾选块）。深色档里同一个蓝
+   *   无法同时满足「白字 4.5:1」与「自身作为 13px 文字 4.5:1」，因此必须分开取值。
+   * - 成功 / 警告 / 危险同样是「语义色（文字 / 图标）」+「实底色（白字）」成对出现。
+   * - 文本三档（strong / text / muted）与弱化文案在页面底、卡片底、表头底上都 ≥ 4.5:1。 */
+  --color-primary: #0062ce;
+  --color-primary-hover: #0071ec;
+  --color-primary-pressed: #0055b4;
+  --color-primary-solid: #0062ce;
+  --color-primary-solid-hover: #0055b4;
+  --color-primary-soft: #e8f1fe;
+  --color-primary-soft-hover: #dbeafe;
+  --color-focus-ring: rgb(0 113 236 / 35%);
+  --color-success: #1d7c34;
+  --color-success-fill: #1d7c34;
+  --color-warning: #b25000;
+  --color-warning-fill: #b25000;
+  --color-danger: #d70015;
+  --color-danger-fill: #d70015;
+  --color-text-strong: #1c1c1e;
+  --color-text: #3c3c43;
+  --color-text-muted: #6e6e73;
+  /* 账号 / 条件选择器里的次级文案（比 muted 再轻一档，仍保持 4.5:1） */
+  --color-text-subtle: #757579;
+  --color-placeholder: #6e6e73;
+  --color-bg: #f2f2f7;
   --color-surface: #ffffff;
-  --color-surface-soft: #f8faff;
-  /* 中性底色：侧边列表、抽屉等需要与白色卡片和页面浅蓝底都拉开层次的区域 */
-  --color-surface-muted: #ebedef;
-  --color-border: #e2e7ef;
-  --color-border-subtle: #edf0f5;
+  --color-surface-soft: #fafafc;
+  /* 中性底色：侧边列表、抽屉等需要与白色卡片和浅灰页面底都拉开层次的区域 */
+  --color-surface-muted: #e5e5ea;
+  --color-border: #d1d1d6;
+  --color-border-subtle: #e5e5ea;
   /* 局部加载遮罩底色（配合 LoadingMask 的 backdrop-filter 使用） */
-  --color-mask-surface: rgb(244 246 250 / 58%);
+  --color-mask-surface: rgb(242 242 247 / 58%);
   --radius-control: 9px;
   --radius-card: 12px;
-  --shadow-card: 0 8px 24px rgb(15 23 42 / 5%);
-  --shadow-card-hover: 0 12px 30px rgb(15 23 42 / 8%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 8px 24px rgb(0 0 0 / 6%);
+  --shadow-card-hover: 0 2px 4px rgb(0 0 0 / 5%), 0 12px 30px rgb(0 0 0 / 10%);
   /* ============ 弹窗设计令牌 ============
    * 所有 `preset="card"` 弹窗（表单 / 详情 / 批量 / 设置）共用同一套排版：
    * 标题 16 / 正文与标签 13 / 辅助说明 12 是固定字号层级，行高、字段间距、
@@ -182,65 +200,75 @@
   --filter-grid-gap: var(--list-filter-grid-gap);
   --filter-field-label-gap: var(--list-filter-label-gap);
   /* 表格：与 Naive UI DataTable 的表头 / 行悬停保持一致（明暗各一套） */
-  --color-table-header: #f7f9fc;
-  --color-table-header-text: #3d4758;
-  --color-table-row-hover: #f4f7ff;
+  --color-table-header: #f4f4f7;
+  --color-table-header-text: #3c3c43;
+  --color-table-row-hover: #f5f5f8;
   /* 折叠面板、内嵌面板等局部中性底色 */
-  --color-panel: #f6f8fb;
-  --color-panel-hover: #eef2f9;
+  --color-panel: #f2f2f7;
+  --color-panel-hover: #e8e8ed;
   /* 表单控件在卡片上的底色（半透明覆盖，明暗都不突兀） */
-  --color-field-surface: rgb(255 255 255 / 88%);
+  --color-field-surface: rgb(255 255 255 / 92%);
   /* 主色系浅边框（用户菜单按钮、Hero 卡片） */
-  --color-primary-border: #dce5ff;
+  --color-primary-border: #b9d6fb;
   /* 主色浅底文字（Hero 卡片标题、小程序码 key 等），深色下需要用更亮的蓝 */
-  --color-primary-strong-text: #3658c7;
+  --color-primary-strong-text: #0062ce;
   /* 主色渐变的 Hero 卡片底色 */
-  --color-hero: linear-gradient(135deg, #ffffff 0%, #f5f8ff 100%);
+  --color-hero: linear-gradient(135deg, #ffffff 0%, #f7f7fa 100%);
   /* 表格全屏切换等弱图标按钮（图标与悬停底色） */
-  --color-status-icon: #aeb7c4;
-  --color-status-icon-hover: #8e99a8;
-  --color-status-icon-hover-bg: rgb(148 163 184 / 10%);
-  /* 账号/条件选择器里的次级文案 */
-  --color-text-subtle: #8a919f;
-  /* 页面背景上的主色光晕（工作台、登录页），浅色几乎不可见、深色下做氛围底色 */
-  --page-glow: radial-gradient(circle at 100% 0%, rgb(63 99 216 / 7%), transparent 32%);
+  --color-status-icon: #a1a1a8;
+  --color-status-icon-hover: #6e6e73;
+  --color-status-icon-hover-bg: rgb(120 120 128 / 12%);
+  /* 页面背景上的极淡顶光（工作台、登录页）：中性灰而非彩色光晕，只做层次不抢内容 */
+  --page-glow: radial-gradient(120% 85% at 100% 0%, rgb(0 0 0 / 3%), transparent 58%);
   /* 半透明表面底色（弹窗头部、移动端窄导航条，配合 backdrop-filter） */
-  --color-surface-translucent: rgb(255 255 255 / 92%);
+  --color-surface-translucent: rgb(255 255 255 / 86%);
   /* 底部悬浮控件（分页器 / 批量条 / 回顶圆钮）磨砂玻璃：半透明表面 + 描边 + 高斯模糊 */
-  --color-glass-surface: rgb(255 255 255 / 78%);
-  --color-glass-border: rgb(255 255 255 / 68%);
+  --color-glass-surface: rgb(250 250 252 / 78%);
+  --color-glass-border: rgb(0 0 0 / 8%);
   --blur-floating: 18px;
   /* 悬浮矩形控件（分页器）克制的圆角半径；回顶圆钮 / 批量条保留圆与胶囊形状 */
   --radius-floating: 8px;
   /* 底部悬浮控件阴影：磨砂玻璃需要更明确的投影区分边界（含顶部玻璃高光） */
   --shadow-floating:
-    0 6px 18px rgb(15 23 42 / 18%), 0 2px 4px rgb(15 23 42 / 12%),
-    inset 0 1px 0 rgb(255 255 255 / 65%);
+    0 1px 2px rgb(0 0 0 / 8%), 0 8px 22px rgb(0 0 0 / 14%),
+    inset 0 1px 0 rgb(255 255 255 / 70%);
   /* 卡片阴影在深色下需要更重才能区分层次 */
-  --shadow-card-strong: 0 18px 44px rgb(15 23 42 / 10%);
-  --shadow-hero: 0 14px 34px rgb(43 67 133 / 8%);
+  --shadow-card-strong: 0 2px 6px rgb(0 0 0 / 6%), 0 18px 44px rgb(0 0 0 / 12%);
+  --shadow-hero: 0 2px 6px rgb(0 0 0 / 4%), 0 14px 34px rgb(0 0 0 / 9%);
   /* 局部加载遮罩的卡片底色 */
   --color-overlay-surface: #ffffff;
-  --overlay-scrim: rgb(23 32 51 / 45%);
+  --overlay-scrim: rgb(0 0 0 / 32%);
   /* 虚线交互区域（图片上传） */
-  --color-dashed-border: #b8c4df;
+  --color-dashed-border: #c7c7cc;
   /* 深色下二维码需要白底才能被扫描，浅色与卡片同色 */
   --color-scan-surface: #ffffff;
+  /* ============ 菜单（右键菜单 / 下拉菜单）============
+   * Apple 菜单是「浮在内容上的材质层」：半透明底 + 细描边 + 柔和投影，
+   * 选中项为实底蓝 + 白字（见 menus.md / context-menus.md）。 */
+  --color-menu-surface: rgb(255 255 255 / 84%);
+  --color-menu-border: rgb(0 0 0 / 10%);
+  --color-menu-hover: rgb(0 0 0 / 6%);
+  --color-menu-selected: var(--color-primary-solid);
+  --color-menu-selected-hover: var(--color-primary-solid-hover);
+  --color-menu-selected-text: #ffffff;
+  --color-menu-separator: rgb(60 60 67 / 15%);
+  --shadow-menu: 0 1px 2px rgb(0 0 0 / 10%), 0 12px 28px rgb(0 0 0 / 16%);
+  --blur-menu: 30px;
   /* 品牌装饰渐变（登录页左侧栏、分享页品牌点） */
-  --gradient-brand: linear-gradient(145deg, #2947a6, #5579e7);
-  --gradient-brand-dot: linear-gradient(135deg, #2f6fed, #5aa9ff);
+  --gradient-brand: linear-gradient(160deg, #1c1c1e, #0a84ff);
+  --gradient-brand-dot: linear-gradient(135deg, #0062ce, #40a0ff);
   /* 登录页左侧品牌面板：固定深色科技风（明暗两套共用同一组深色底） */
-  --login-brand-bg: #0a1020;
+  --login-brand-bg: #000000;
   --login-brand-text: #ffffff;
-  --login-brand-accent: #7dd3fc;
-  --login-brand-accent-2: #93c5fd;
-  --login-brand-grid: rgb(125 211 252 / 6%);
-  --login-brand-aurora-a: rgb(56 189 248 / 22%);
-  --login-brand-aurora-b: rgb(37 99 235 / 20%);
-  --login-brand-border: rgb(255 255 255 / 10%);
-  --login-brand-surface: rgb(255 255 255 / 4%);
-  --login-brand-muted: rgb(255 255 255 / 56%);
-  --login-brand-faint: rgb(255 255 255 / 34%);
+  --login-brand-accent: #409cff;
+  --login-brand-accent-2: #64b0ff;
+  --login-brand-grid: rgb(255 255 255 / 6%);
+  --login-brand-aurora-a: rgb(10 132 255 / 18%);
+  --login-brand-aurora-b: rgb(94 92 230 / 16%);
+  --login-brand-border: rgb(255 255 255 / 12%);
+  --login-brand-surface: rgb(255 255 255 / 6%);
+  --login-brand-muted: rgb(235 235 245 / 62%);
+  --login-brand-faint: rgb(235 235 245 / 38%);
   --login-brand-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -276,54 +304,77 @@
  * 尺寸、圆角、间距等结构性令牌与浅色共用一套。
  * Naive UI 组件自身的深色由 n-config-provider 的 darkTheme + theme.ts 覆盖值负责。 */
 [data-theme='dark'] {
-  color: #e6eaf2;
-  background: #13171d;
-  --color-primary: #6b8cf0;
-  --color-primary-hover: #86a2f5;
-  --color-primary-soft: #232f4a;
-  --color-primary-soft-hover: #2a3757;
-  --color-success: #3fbf8a;
-  --color-warning: #e0a83f;
-  --color-danger: #f27289;
-  --color-text-strong: #e6eaf2;
-  --color-text: #aeb8c9;
-  --color-text-muted: #8791a3;
-  --color-bg: #13171d;
-  --color-surface: #191e26;
-  --color-surface-soft: #1c222b;
-  --color-surface-muted: #20262f;
-  --color-border: #333b47;
-  --color-border-subtle: #2a313b;
-  --color-mask-surface: rgb(24 28 35 / 62%);
-  --shadow-card: 0 8px 24px rgb(0 0 0 / 32%);
-  --shadow-card-hover: 0 12px 30px rgb(0 0 0 / 42%);
-  --color-table-header: #1e242d;
-  --color-table-header-text: #c9d1de;
-  --color-table-row-hover: #212936;
-  --color-panel: #1e242d;
-  --color-panel-hover: #262e39;
-  --color-field-surface: rgb(30 36 45 / 88%);
-  --color-primary-border: #33456f;
-  --color-primary-strong-text: #9fb5ff;
-  --color-hero: linear-gradient(135deg, #1c222b 0%, #1a2130 100%);
-  --color-status-icon: #6b7687;
-  --color-status-icon-hover: #98a3b4;
-  --color-status-icon-hover-bg: rgb(148 163 184 / 14%);
-  --color-text-subtle: #98a2b3;
-  --page-glow: radial-gradient(circle at 100% 0%, rgb(107 140 240 / 8%), transparent 32%);
-  --color-surface-translucent: rgb(25 30 38 / 92%);
-  --color-glass-surface: rgb(25 30 38 / 76%);
+  color: #ffffff;
+  background: #000000;
+  /* 深色档沿用 Apple「base / elevated」两层底：页面底 #000，卡片与浮层升到 #1c1c1e，
+   * 再上一层控件 / 面板 #2c2c2e；强调色提亮到能在 #1c1c1e 上作为 13px 文字阅读。 */
+  --color-primary: #409cff;
+  --color-primary-hover: #64b0ff;
+  --color-primary-pressed: #3d8ce0;
+  --color-primary-solid: #0b6fd8;
+  --color-primary-solid-hover: #0a63c0;
+  --color-primary-soft: #0f2a44;
+  --color-primary-soft-hover: #143354;
+  --color-focus-ring: rgb(64 156 255 / 45%);
+  --color-success: #30d158;
+  --color-success-fill: #1f7a35;
+  --color-warning: #ff9f0a;
+  --color-warning-fill: #a35a00;
+  --color-danger: #ff6961;
+  --color-danger-fill: #c9342f;
+  --color-text-strong: #ffffff;
+  --color-text: #c7c7cc;
+  --color-text-muted: #a1a1a8;
+  --color-text-subtle: #8e8e93;
+  --color-placeholder: #8e8e93;
+  --color-bg: #000000;
+  --color-surface: #1c1c1e;
+  --color-surface-soft: #242426;
+  --color-surface-muted: #2c2c2e;
+  --color-border: #3a3a3c;
+  --color-border-subtle: #2c2c2e;
+  --color-mask-surface: rgb(0 0 0 / 58%);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 45%), 0 8px 24px rgb(0 0 0 / 45%);
+  --shadow-card-hover: 0 2px 4px rgb(0 0 0 / 50%), 0 12px 30px rgb(0 0 0 / 55%);
+  --color-table-header: #242426;
+  --color-table-header-text: #d1d1d6;
+  --color-table-row-hover: #2a2a2d;
+  --color-panel: #1c1c1e;
+  --color-panel-hover: #2c2c2e;
+  --color-field-surface: rgb(28 28 30 / 92%);
+  --color-primary-border: #1e4d7f;
+  --color-primary-strong-text: #64b0ff;
+  --color-hero: linear-gradient(135deg, #1c1c1e 0%, #2c2c2e 100%);
+  --color-status-icon: #8e8e93;
+  --color-status-icon-hover: #d1d1d6;
+  --color-status-icon-hover-bg: rgb(120 120 128 / 22%);
+  --page-glow: radial-gradient(120% 85% at 100% 0%, rgb(255 255 255 / 4%), transparent 58%);
+  --color-surface-translucent: rgb(28 28 30 / 86%);
+  --color-glass-surface: rgb(28 28 30 / 78%);
   --color-glass-border: rgb(255 255 255 / 12%);
   --shadow-floating:
-    0 8px 22px rgb(0 0 0 / 50%), 0 2px 4px rgb(0 0 0 / 35%), inset 0 1px 0 rgb(255 255 255 / 8%);
-  --shadow-card-strong: 0 18px 44px rgb(0 0 0 / 45%);
-  --shadow-hero: 0 14px 34px rgb(0 0 0 / 35%);
-  --color-overlay-surface: #1e242d;
-  --overlay-scrim: rgb(6 9 13 / 62%);
-  --color-dashed-border: #46536b;
+    0 1px 2px rgb(0 0 0 / 55%), 0 10px 26px rgb(0 0 0 / 60%),
+    inset 0 1px 0 rgb(255 255 255 / 8%);
+  --shadow-card-strong: 0 2px 6px rgb(0 0 0 / 55%), 0 18px 44px rgb(0 0 0 / 60%);
+  --shadow-hero: 0 2px 6px rgb(0 0 0 / 45%), 0 14px 34px rgb(0 0 0 / 50%);
+  --color-overlay-surface: #2c2c2e;
+  --overlay-scrim: rgb(0 0 0 / 62%);
+  --color-dashed-border: #48484a;
   --color-scan-surface: #ffffff;
-  --gradient-brand: linear-gradient(145deg, #1f3a86, #2f55c4);
-  --gradient-brand-dot: linear-gradient(135deg, #4a86ff, #7ab8ff);
+  --color-menu-surface: rgb(44 44 46 / 82%);
+  --color-menu-border: rgb(255 255 255 / 12%);
+  --color-menu-hover: rgb(255 255 255 / 9%);
+  --color-menu-selected: var(--color-primary-solid);
+  --color-menu-selected-hover: var(--color-primary-solid-hover);
+  --color-menu-selected-text: #ffffff;
+  --color-menu-separator: rgb(84 84 88 / 55%);
+  --shadow-menu: 0 1px 2px rgb(0 0 0 / 55%), 0 14px 34px rgb(0 0 0 / 65%);
+  /* 登录页品牌面板：深色档页面底是纯黑，品牌面板抬高一档才看得出左右分栏 */
+  --login-brand-bg: #0b0b0d;
+  --login-brand-aurora-a: rgb(10 132 255 / 24%);
+  --login-brand-aurora-b: rgb(94 92 230 / 20%);
+  --gradient-brand: linear-gradient(160deg, #0a0a0c, #0a84ff);
+  --gradient-brand-dot: linear-gradient(135deg, #409cff, #7ab8ff);
 }
 * {
   box-sizing: border-box;
@@ -339,6 +390,33 @@ body {
 a {
   color: inherit;
   text-decoration: none;
+}
+
+/* ============ 菜单材质（下拉菜单 / 右键菜单共用）============
+ * Apple 的菜单是浮在内容层之上的材质层：半透明底 + 高斯模糊 + 极细描边 + 柔和投影，
+ * 而不是一块纯色方块。底色 / 圆角 / 投影由 theme.ts 的 Dropdown / Popover 覆盖值提供，
+ * 这里补组件库本身不提供的两部分：backdrop-filter 与描边。
+ * 可访问性：降低透明度时退化为不透明底，增强对比度时描边加深一档。 */
+.n-dropdown-menu,
+.n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+  border: 1px solid var(--color-menu-border);
+  background-color: var(--color-menu-surface);
+  -webkit-backdrop-filter: blur(var(--blur-menu)) saturate(180%);
+  backdrop-filter: blur(var(--blur-menu)) saturate(180%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .n-dropdown-menu,
+  .n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+    background-color: var(--color-surface) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@media (prefers-contrast: more) {
+  .n-dropdown-menu,
+  .n-popover:has(.n-dropdown-menu, .n-base-select-menu, .n-date-panel, .n-time-picker-panel) {
+    border-color: var(--color-border);
+  }
 }
 .page {
   display: flex;

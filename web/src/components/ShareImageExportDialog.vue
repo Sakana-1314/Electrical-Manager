@@ -208,7 +208,8 @@ onBeforeUnmount(() => {
   height: auto;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  background: #fff;
+  /* 分享图本身是白底成品图，预览底与成品保持一致 */
+  background: var(--color-scan-surface);
 }
 
 .share-image-page-actions {

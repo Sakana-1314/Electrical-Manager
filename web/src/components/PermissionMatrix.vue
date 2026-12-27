@@ -320,13 +320,13 @@ function toggleAll(): void {
 }
 .matrix-pill--on {
   border-style: solid;
-  border-color: var(--color-primary);
+  border-color: var(--color-primary-solid);
   color: #fff;
-  background: var(--color-primary);
+  background: var(--color-primary-solid);
 }
 .matrix-pill--on:hover {
   color: #fff;
-  background: var(--color-primary-hover);
+  background: var(--color-primary-solid-hover);
 }
 .matrix-pill-mark {
   width: 12px;

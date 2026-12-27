@@ -520,8 +520,8 @@ onMounted(() => void load())
   height: 26px;
   place-items: center;
   border-radius: 50%;
-  color: var(--color-surface);
-  background: var(--color-primary);
+  color: #fff;
+  background: var(--color-primary-solid);
 }
 /* 指标分组：每个业务模块一张卡片，卡片内 2×2 指标格 */
 .metric-groups {

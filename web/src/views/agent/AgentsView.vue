@@ -1301,7 +1301,8 @@ onBeforeUnmount(() => {
 }
 
 .agent-conversation-action:hover:not(:disabled) {
-  background: var(--color-danger);
+  /* 悬停底承载白色文字：用危险色实底（--color-danger 是深色档提亮后的文字色） */
+  background: var(--color-danger-fill);
   color: #fff;
 }
 

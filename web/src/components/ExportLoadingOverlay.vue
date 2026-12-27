@@ -19,7 +19,7 @@ defineProps<{ show: boolean }>()
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(23, 32, 51, 0.45);
+  background: var(--overlay-scrim);
 }
 
 .export-loading-card {

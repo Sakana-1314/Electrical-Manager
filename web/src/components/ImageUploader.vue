@@ -489,7 +489,7 @@ async function remove(file: FileObject) {
   background: var(--color-surface-soft);
 }
 .image-uploader:focus-visible {
-  outline: 2px solid rgb(63 99 216 / 30%);
+  outline: 2px solid var(--color-focus-ring);
   outline-offset: 2px;
 }
 .image-item {

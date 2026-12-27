@@ -194,7 +194,7 @@ function drawCellLines(
   align: 'left' | 'right',
 ) {
   ctx.font = CELL_FONT
-  ctx.fillStyle = '#1f2937'
+  ctx.fillStyle = '#1c1c1e'
   const lineHeight = CELL_LINE_HEIGHT
   const totalHeight = lines.length * lineHeight
   let textY = y + Math.max(CELL_PAD_Y, (rowHeight - totalHeight) / 2 + CELL_LINE_HEIGHT * 0.78)
@@ -303,7 +303,7 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
     ctx.fillRect(0, 0, logicalWidth, logicalHeight)
 
     let cursorY = PADDING
-    ctx.fillStyle = '#111827'
+    ctx.fillStyle = '#1c1c1e'
     ctx.font = TITLE_FONT
     ctx.textBaseline = 'alphabetic'
     let lastTitleLine = ''
@@ -318,14 +318,14 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
       ctx.font = TITLE_FONT
       const lastTitleWidth = ctx.measureText(lastTitleLine).width
       ctx.font = TITLE_SUFFIX_FONT
-      ctx.fillStyle = '#6b7280'
+      ctx.fillStyle = '#6e6e73'
       ctx.fillText(suffix, PADDING + lastTitleWidth + 5, lastTitleBaseline)
       ctx.font = TITLE_FONT
     }
     if (metaWrapped.length > 0) {
       cursorY += 10
       ctx.font = META_FONT
-      ctx.fillStyle = '#6b7280'
+      ctx.fillStyle = '#6e6e73'
       for (const line of metaWrapped) {
         ctx.fillText(line, PADDING, cursorY + 15)
         cursorY += 20
@@ -335,14 +335,14 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
 
     const tableStartX = PADDING
     const tableStartY = headerBlockHeight
-    ctx.fillStyle = '#f3f4f6'
+    ctx.fillStyle = '#f2f2f7'
     ctx.fillRect(tableStartX, tableStartY, contentWidth, TABLE_HEADER_HEIGHT)
-    ctx.strokeStyle = '#d1d5db'
+    ctx.strokeStyle = '#d1d1d6'
     ctx.lineWidth = 1
     ctx.strokeRect(tableStartX + 0.5, tableStartY + 0.5, contentWidth - 1, TABLE_HEADER_HEIGHT - 1)
     let headerX = tableStartX
     ctx.font = HEADER_FONT
-    ctx.fillStyle = '#111827'
+    ctx.fillStyle = '#1c1c1e'
     columns.forEach((column, index) => {
       const w = widths[index]
       if (index > 0) {
@@ -361,17 +361,17 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
     let rowY = tableStartY + TABLE_HEADER_HEIGHT
     if (pageRows.length === 0) {
       ctx.font = CELL_FONT
-      ctx.fillStyle = '#6b7280'
+      ctx.fillStyle = '#6e6e73'
       ctx.fillText('暂无数据', tableStartX + CELL_PAD_X, rowY + 24)
       ctx.strokeRect(tableStartX + 0.5, rowY + 0.5, contentWidth - 1, MIN_ROW_HEIGHT - 1)
       rowY += MIN_ROW_HEIGHT
     } else {
       pageRows.forEach((row, rowIndex) => {
         if (rowIndex % 2 === 1) {
-          ctx.fillStyle = '#fafafa'
+          ctx.fillStyle = '#fafafc'
           ctx.fillRect(tableStartX, rowY, contentWidth, row.height)
         }
-        ctx.strokeStyle = '#d1d5db'
+        ctx.strokeStyle = '#d1d1d6'
         ctx.strokeRect(tableStartX + 0.5, rowY + 0.5, contentWidth - 1, row.height - 1)
         let cellX = tableStartX
         columns.forEach((column, colIndex) => {
@@ -392,7 +392,7 @@ export async function renderShareImages(options: RenderShareImageOptions): Promi
     if (pages.length > 1) {
       const label = `${pageIndex + 1} / ${pages.length}`
       ctx.font = META_FONT
-      ctx.fillStyle = '#6b7280'
+      ctx.fillStyle = '#6e6e73'
       const labelWidth = ctx.measureText(label).width
       ctx.fillText(label, logicalWidth - PADDING - labelWidth, rowY + 24)
     }
