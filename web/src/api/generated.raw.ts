@@ -1295,10 +1295,9 @@ export interface paths {
         put?: never;
         /**
          * 导出申购评审表
-         * @description 申购评审表导出（嵌入原图，单文件可能很大）：请求期做必填校验，202 秒回任务。
+         * @description 申购评审表导出：请求期做必填校验，202 秒回任务。
          *
-         *     渲染耗时不可控（图片按原始字节嵌入，200 条计划可能上百 MB），必须异步执行，
-         *     否则会被网关 / 浏览器超时掐断；请求期只做「必填字段」这类能秒回的校验，
+         *     渲染在后台异步执行；请求期只做「必填字段」这类能秒回的校验，
          *     让用户立刻拿到「导出申购评审表前请补全」的提示。
          */
         post: operations["export_purchase_approval_api_v1_procurement_plans_export_purchase_approval_post"];

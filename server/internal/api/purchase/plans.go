@@ -370,7 +370,7 @@ func purchaseModelFields(it *material.Purchase, materialModels map[string]string
 	return materialModel, planModelDisplay
 }
 
-// exportPurchaseApproval 申购评审表导出（嵌入原图）：请求期做必填校验，202 秒回任务。
+// exportPurchaseApproval 申购评审表导出：请求期做必填校验，202 秒回任务。
 func exportPurchaseApproval(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.PurchasePlanExportRequest
@@ -393,7 +393,7 @@ func exportPurchaseApproval(c *web.Ctx) error {
 	return c.JSON(202, job)
 }
 
-// approvalExportProcessor 申购评审表导出处理器：查库 + 必填校验 + 渲染（含图片）后写盘。
+// approvalExportProcessor 申购评审表导出处理器：查库 + 必填校验 + 渲染后写盘。
 func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus *string) exportjob.Processor {
 	return func(ctx context.Context, s *db.Session, target string) (map[string]any, error) {
 		materials, err := material.PurchasesForExport(s, material.PurchaseExportFilter{MaterialIDs: data.MaterialIDs, Status: exportStatus})
@@ -453,7 +453,7 @@ func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus
 				"stock_qty": stockQty, "in_transit_qty": inTransitQty,
 				"unit_price": unitPrice, "total_rmb": totalRMB, "total_usd": totalUSD,
 				"required_arrival_date": localDatePlus(80), "urgency": it.Urgency, "remark": it.Remark,
-				"subitem_no": it.SubitemNo, "images": imagePaths(it.Images),
+				"subitem_no": it.SubitemNo,
 			})
 		}
 		var filename string

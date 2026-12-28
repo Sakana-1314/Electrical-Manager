@@ -25,8 +25,7 @@
       "O": 13.33,
       "P": 13.33,
       "Q": 13.33,
-      "R": 7.33,
-      "S": 14.0
+      "R": 7.33
     }
   },
   "styles": {
@@ -150,11 +149,6 @@
       "column": "R",
       "header": "子项号",
       "field": "subitem_no"
-    },
-    {
-      "column": "S",
-      "header": "图片",
-      "field": "images"
     }
   ]
 }

@@ -240,7 +240,7 @@ export const procurementApi = {
         { params: { project_id: 'all' }, responseType: 'blob' },
       )
       .then((r) => r.data),
-  /** 申购评审表导出（嵌入原图，文件可能很大）：202 秒回任务，前端轮询后下载。 */
+  /** 申购评审表导出：202 秒回任务，前端轮询后下载。 */
   exportPurchaseApproval: (materialIds: number[]) =>
     apiClient
       .post<ExcelExportJob>(
