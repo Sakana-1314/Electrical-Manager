@@ -57,6 +57,7 @@ import { downloadBlob, downloadFromUrl, exportDownloadUrl } from '@/utils/downlo
 import { routeQueryString } from '@/utils/routeQuery'
 import { useExportJob } from '@/composables/useExportJob'
 import { usePagedTable } from '@/composables/usePagedTable'
+import { useReorderContextMenu } from '@/composables/useReorderContextMenu'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderQuantityWithUnit, renderTwoLineText } from '@/utils/tableText'
 import PinyinSelect from '@/components/PinyinSelect.vue'
@@ -391,6 +392,11 @@ async function saveReorder(ids: Array<number | string>) {
     reorderSaving.value = false
   }
 }
+useReorderContextMenu({
+  canShow: () => canWrite.value && canReorder.value,
+  open: openReorder,
+  tableArea: tableAreaRef,
+})
 const showShare = ref(false)
 const exportLoading = computed(
   () => resultExporting.value || approvalExporting.value || batchExporting.value,
