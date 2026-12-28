@@ -53,6 +53,7 @@ import {
   purchasePlanStatusOptions,
 } from '@/constants/purchase'
 import { formatDate, toShanghaiDate } from '@/utils/time'
+import { isDecimalString } from '@/utils/decimal'
 import { downloadBlob, downloadFromUrl, exportDownloadUrl } from '@/utils/download'
 import { routeQueryString } from '@/utils/routeQuery'
 import { useExportJob } from '@/composables/useExportJob'
@@ -61,6 +62,7 @@ import { useReorderContextMenu } from '@/composables/useReorderContextMenu'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderQuantityWithUnit, renderTwoLineText } from '@/utils/tableText'
 import PinyinSelect from '@/components/PinyinSelect.vue'
+import QuantityInput from '@/components/QuantityInput.vue'
 import type { ReorderItem } from '@/types/reorder'
 
 const router = useRouter()
@@ -296,6 +298,10 @@ const batchForm = reactive({
 const batchEditForm = reactive({
   update_plan_date: false,
   plan_date: null as number | null,
+  update_material_code: false,
+  material_code: '',
+  update_planned_qty: false,
+  planned_qty: '',
   update_category: false,
   category: '',
   update_urgency: false,
@@ -916,6 +922,10 @@ function openBatchEdit() {
   Object.assign(batchEditForm, {
     update_plan_date: false,
     plan_date: null,
+    update_material_code: false,
+    material_code: '',
+    update_planned_qty: false,
+    planned_qty: '',
     update_category: false,
     category: '',
     update_urgency: false,
@@ -945,6 +955,17 @@ async function batchUpdate() {
       return
     }
     payload.plan_date = toShanghaiDate(batchEditForm.plan_date)
+  }
+  if (batchEditForm.update_material_code) {
+    // 批量修改物料编码只允许清空。
+    payload.material_code = null
+  }
+  if (batchEditForm.update_planned_qty) {
+    if (!isDecimalString(batchEditForm.planned_qty, 1)) {
+      message.error('请输入大于 0 且最多 1 位小数的计划数量')
+      return
+    }
+    payload.planned_qty = batchEditForm.planned_qty
   }
   if (batchEditForm.update_category) {
     payload.category = batchEditForm.category.trim() || null
@@ -1355,6 +1376,30 @@ onBeforeUnmount(() => {
               type="date"
               class="full-width"
               :disabled="!batchEditForm.update_plan_date"
+            />
+          </n-form-item>
+          <n-form-item>
+            <template #label>
+              <n-checkbox v-model:checked="batchEditForm.update_planned_qty"
+                >修改计划数量</n-checkbox
+              >
+            </template>
+            <QuantityInput
+              v-model:value="batchEditForm.planned_qty"
+              :decimal-places="1"
+              :disabled="!batchEditForm.update_planned_qty"
+            />
+          </n-form-item>
+          <n-form-item>
+            <template #label>
+              <n-checkbox v-model:checked="batchEditForm.update_material_code"
+                >修改物料编码</n-checkbox
+              >
+            </template>
+            <n-input
+              v-model:value="batchEditForm.material_code"
+              disabled
+              placeholder="仅支持清空物料编码"
             />
           </n-form-item>
           <n-form-item>

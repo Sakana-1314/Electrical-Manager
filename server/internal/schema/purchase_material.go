@@ -1,6 +1,8 @@
 package schema
 
 import (
+	"strings"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/jtype"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
@@ -108,18 +110,21 @@ type PurchasePlanVersion struct {
 	Version int64 `json:"version" v:"required"`
 }
 
-// BatchUpdatePurchasePlansRequest：除 materials 外的字段都需要区分「省略 / null」（model_fields_set）。
+// BatchUpdatePurchasePlansRequest：除 materials 外的字段都需要区分「省略 / null」（model_fields_set）；
+// material_code 只允许清空（null 或空串），planned_qty 修改时必须大于 0 且最多 1 位小数。
 type BatchUpdatePurchasePlansRequest struct {
-	Materials           []PurchasePlanVersion `json:"materials" v:"required,min=1,max=200"`
-	PlanDate            web.Opt[jtype.Date]   `json:"plan_date"`
-	Category            web.Opt[string]       `json:"category" v:"min=1,max=64"`
-	Urgency             web.Opt[string]       `json:"urgency" v:"min=1,max=32"`
-	DemandDepartment    web.Opt[string]       `json:"demand_department" v:"min=1,max=128"`
-	ActualDemandPerson  web.Opt[string]       `json:"actual_demand_person" v:"min=1,max=128"`
-	PurchaseResponsible web.Opt[string]       `json:"purchase_responsible" v:"min=1,max=128"`
-	SubitemNo           web.Opt[string]       `json:"subitem_no" v:"min=1,max=64"`
-	Usage               web.Opt[string]       `json:"usage" v:"min=1,max=500"`
-	Status              web.Opt[string]       `json:"status" v:"oneof=正常|暂不申购|已归档"`
+	Materials           []PurchasePlanVersion  `json:"materials" v:"required,min=1,max=200"`
+	PlanDate            web.Opt[jtype.Date]    `json:"plan_date"`
+	MaterialCode        web.Opt[string]        `json:"material_code" v:"max=64"`
+	Category            web.Opt[string]        `json:"category" v:"min=1,max=64"`
+	Urgency             web.Opt[string]        `json:"urgency" v:"min=1,max=32"`
+	DemandDepartment    web.Opt[string]        `json:"demand_department" v:"min=1,max=128"`
+	ActualDemandPerson  web.Opt[string]        `json:"actual_demand_person" v:"min=1,max=128"`
+	PurchaseResponsible web.Opt[string]        `json:"purchase_responsible" v:"min=1,max=128"`
+	PlannedQty          web.Opt[jtype.Decimal] `json:"planned_qty" v:"gt=0,digits=18,places=1"`
+	SubitemNo           web.Opt[string]        `json:"subitem_no" v:"min=1,max=64"`
+	Usage               web.Opt[string]        `json:"usage" v:"min=1,max=500"`
+	Status              web.Opt[string]        `json:"status" v:"oneof=正常|暂不申购|已归档"`
 }
 
 func (b *BatchUpdatePurchasePlansRequest) Validate(loc []any) []web.FieldError {
@@ -138,11 +143,13 @@ func (b *BatchUpdatePurchasePlansRequest) Validate(loc []any) []web.FieldError {
 	}
 	fields := []field{
 		{"plan_date", b.PlanDate.Set, b.PlanDate.Null, false},
+		{"material_code", b.MaterialCode.Set, b.MaterialCode.Null, true},
 		{"category", b.Category.Set, b.Category.Null, true},
 		{"urgency", b.Urgency.Set, b.Urgency.Null, false},
 		{"demand_department", b.DemandDepartment.Set, b.DemandDepartment.Null, false},
 		{"actual_demand_person", b.ActualDemandPerson.Set, b.ActualDemandPerson.Null, false},
 		{"purchase_responsible", b.PurchaseResponsible.Set, b.PurchaseResponsible.Null, false},
+		{"planned_qty", b.PlannedQty.Set, b.PlannedQty.Null, false},
 		{"subitem_no", b.SubitemNo.Set, b.SubitemNo.Null, true},
 		{"usage", b.Usage.Set, b.Usage.Null, false},
 		{"status", b.Status.Set, b.Status.Null, false},
@@ -160,6 +167,9 @@ func (b *BatchUpdatePurchasePlansRequest) Validate(loc []any) []web.FieldError {
 		if f.set && f.null && !f.nullable {
 			return []web.FieldError{web.ValueError(loc, f.name+" cannot be null", b)}
 		}
+	}
+	if b.MaterialCode.Set && !b.MaterialCode.Null && strings.TrimSpace(b.MaterialCode.V) != "" {
+		return []web.FieldError{web.ValueError(stockLoc(loc, "material_code"), "material_code can only be cleared", b.MaterialCode.V)}
 	}
 	return nil
 }

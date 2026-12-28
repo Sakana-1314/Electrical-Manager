@@ -139,6 +139,40 @@ func TestPurchaseMaterialRejectsUnknownStatus(t *testing.T) {
 	}
 }
 
+func TestBatchUpdatePurchasePlansQuantityAndMaterialCode(t *testing.T) {
+	base := func() map[string]any {
+		return map[string]any{"materials": []any{map[string]any{"id": 1, "version": 1}}}
+	}
+	var req BatchUpdatePurchasePlansRequest
+	if errs := decode(t, with(with(base(), "planned_qty", "12.5"), "material_code", nil), &req); errs != nil {
+		t.Fatalf("valid batch update: %+v", errs)
+	}
+	if !req.PlannedQty.Present() || req.PlannedQty.V.String() != "12.5" || !req.MaterialCode.Set || !req.MaterialCode.Null {
+		t.Fatalf("decoded = %+v", req)
+	}
+
+	// 空字符串同样视为清空物料编码
+	req = BatchUpdatePurchasePlansRequest{}
+	if errs := decode(t, with(base(), "material_code", ""), &req); errs != nil {
+		t.Fatalf("empty material_code should be accepted: %+v", errs)
+	}
+	if !req.MaterialCode.Set || req.MaterialCode.Null || req.MaterialCode.V != "" {
+		t.Fatalf("material_code = %+v", req.MaterialCode)
+	}
+
+	req = BatchUpdatePurchasePlansRequest{}
+	requireError(t, decode(t, with(base(), "material_code", "E011-00237"), &req), "material_code can only be cleared")
+
+	req = BatchUpdatePurchasePlansRequest{}
+	requireError(t, decode(t, with(base(), "planned_qty", 0), &req), "greater than 0")
+
+	req = BatchUpdatePurchasePlansRequest{}
+	requireError(t, decode(t, with(base(), "planned_qty", "1.25"), &req), "no more than 1 decimal place")
+
+	req = BatchUpdatePurchasePlansRequest{}
+	requireError(t, decode(t, with(base(), "planned_qty", nil), &req), "planned_qty cannot be null")
+}
+
 func TestWorkTaskProgressRangeAndIntegerOverflow(t *testing.T) {
 	create := NewWorkTaskCreate()
 	requireError(t, decode(t, map[string]any{"name": "巡检", "progress": 101}, &create), "less than or equal to 100")

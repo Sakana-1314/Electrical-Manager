@@ -4588,6 +4588,8 @@ export interface components {
          *         }
          *       ],
          *       "plan_date": "2026-09-14",
+         *       "material_code": null,
+         *       "planned_qty": "12",
          *       "urgency": "紧急",
          *       "purchase_responsible": "吴德海",
          *       "status": "正常"
@@ -4598,6 +4600,11 @@ export interface components {
             materials: components["schemas"]["PurchasePlanVersion"][];
             /** Plan Date */
             plan_date?: string | null;
+            /**
+             * Material Code
+             * @description 仅支持清空（传 null 或空字符串）；非空值会返回 422 校验失败。
+             */
+            material_code?: string | null;
             /** Category */
             category?: string | null;
             /** Urgency */
@@ -4608,6 +4615,11 @@ export interface components {
             actual_demand_person?: string | null;
             /** Purchase Responsible */
             purchase_responsible?: string | null;
+            /**
+             * Planned Qty
+             * @description 修改计划数量；必须大于 0，最多 1 位小数。
+             */
+            planned_qty?: number | string;
             /** Subitem No */
             subitem_no?: string | null;
             /** Usage */
