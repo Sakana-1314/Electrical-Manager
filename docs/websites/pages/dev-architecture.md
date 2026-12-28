@@ -292,7 +292,7 @@ web/src/
 | `ContextMenuHost.vue` | 右键菜单挂载点：`App.vue` 内渲染一次，`onMounted` 安装全局 `contextmenu` 接管（`installContextMenu`），卸载时移除监听；命令构造与状态在 `composables/useContextMenu.ts` | 无 props / emits |
 | `ExportButton.vue` | 导出下拉按钮（基于 `ActionMenuButton`，悬浮即展开），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
-| `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`） | props：`expanded: boolean`；emit：`update:expanded` |
+| `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`）：按筛选网格实际排版测量是否需要折叠，排得下一排时隐藏且不标记项，会换行时给第一排之后的项加 `filter-field--folded`，监听容器尺寸 / 子项变化重算 | props：`expanded: boolean`；emit：`update:expanded` |
 | `FormSurface.vue` | 一级编辑表单的统一表面：居中弹窗；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；`detail` 时带 `data-detail-modal` | props：`show`、`title`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
 | `ImageThumbnails.vue` | 图片缩略图（最多显示 3 张 + 剩余数量），用 `imagePreviewUrl`/`imageUrl` | props：`images: FileObject[]` |
 | `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览），并处理 ESC 只关一层预览的捕获逻辑 | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
@@ -332,7 +332,7 @@ web/src/
 | `RepairQuestionnaire.vue` | 移动端报修表单（问卷式）：必填问题按序号排列（设备 / 故障 / 车间 / 时间），选填信息折叠、现场照片上传，提交后自动刷新「我的报修记录」；与桌面弹窗共用 `useRepairReportForm` | props：`repair?: Repair \| null`（传入为编辑）；emits：`saved`、`cancel-edit` |
 | `RepairHandleModal.vue` | 检修任务单详情 / 处理弹窗（报修 / 检修 / 验收 / 撤销分段，按 `repair` 权限与当前状态出现接单、完成检修、确认验收、撤销、编辑报修入口；接单 / 完成 / 验收都带乐观锁） | props：`show: boolean`、`repairId?: number \| null`；emits：`update:show`、`saved`、`edit`（带当前单据回给报修页打开编辑弹窗） |
 ### Composable 清单
-`web/src/composables/` 下 15 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
+`web/src/composables/` 下 16 个 `.ts`（不含 `.spec.ts`），全部为函数式组合式 API：
 
 | Composable | 职责 | 关键返回项 | 典型使用位置 |
 | --- | --- | --- | --- |
@@ -369,6 +369,7 @@ web/src/
 | `tableMode.ts` | 表格模式偏好（`localStorage` key `table.mode.v1`，档位 `grid` / `compact` / `comfortable`，默认 `comfortable`）：`TABLE_MODE_OPTIONS`、`TABLE_MODE_LABELS`、`readTableMode`、`writeTableMode`、`isTableMode` |
 | `themeMode.ts` | 界面外观偏好（`localStorage` key `theme.mode`，档位 `auto` / `light` / `dark`，默认 `auto`）：`THEME_MODE_OPTIONS`、`normalizeThemeMode`、`readThemeMode`、`writeThemeMode`；非法值回落 `auto` 且不写回脏值，存储不可用时静默降级。`index.html` 的首屏预置脚本用同一套 key 与档位规则 |
 | `purchase.ts` | 申购默认值辅助：`defaultPurchaseOrderNo`、`getLastPurchaseResponsible`、`rememberPurchaseResponsible`（本地记住上次填写人） |
+| `filterCollapse.ts` | 筛选折叠纯逻辑：`resolveFilterColumns(grid)` 按网格实际列数（回退按容器宽度与 `--list-filter-col-min-width` / `--list-filter-grid-gap` 估算），`computeFilterCollapse(children, columns, compact, wideEnabled)` 按普通 / `filter-field-wide` 占位模拟第一排项数并决定可见数量与是否需要折叠（排得下一排不折叠；手机端至少保留 2 项）；`FILTER_FOLDED_CLASS` 标记折叠隐藏项 |
 | `pinyinFilter.ts` | 下拉框拼音筛选：把选项文本转成「原文 + 全拼 + 首字母」索引并缓存（上限 5000 条）；`pinyinSelectFilter`、`pinyinTreeSelectFilter` 供 `PinyinSelect` / `PinyinTreeSelect` 使用，原文包含匹配保持不变 |
 | `routeQuery.ts` | 路由 query 读写辅助：`routeQueryString`、`routeQueryPositiveInteger`、`compactRouteQuery`（压缩空值） |
 | `appTabs.ts` | 顶部标签页纯逻辑（无 Vue 依赖）：`upsertTab`（按路由名去重、超限 FIFO 淘汰）、`closeTab`、`activeKeyAfterClose`（优先右邻居）、`evictedKeys`；`MAX_APP_TABS` 上限 8 |
