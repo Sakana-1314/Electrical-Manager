@@ -139,7 +139,6 @@ async function mountList(plans: Array<Record<string, unknown>>, path = '/procure
         ImageUploader: true,
         MaterialCodeSelector: true,
         MaterialSelector: true,
-        QuantityInput: true,
         ImageThumbnails: true,
         FilterExpandButton: true,
         ColumnVisibilityPicker: true,
@@ -252,6 +251,56 @@ describe('申购计划导出菜单', () => {
 
     expect(api.copyMaterials).toHaveBeenCalledWith([1], 1)
     expect(api.materials).toHaveBeenCalledTimes(1)
+  })
+
+  it('批量修改支持修改计划数量与清空物料编码', async () => {
+    api.batchUpdateMaterials.mockResolvedValue([])
+    await mountList([plan({ id: 1 }), plan({ id: 2, name: '断路器' })])
+    await selectBothPlans()
+
+    const menu = wrapper!
+      .findAllComponents(ActionMenuButton)
+      .find((item) => String(item.props('label')).startsWith('批量'))
+    menu!.vm.$emit('select', 'edit')
+    await flushPromises()
+
+    const clickModalCheckbox = async (label: string) => {
+      const checkbox = Array.from(document.body.querySelectorAll<HTMLElement>('.n-checkbox')).find(
+        (item) => item.textContent?.includes(label),
+      )
+      expect(checkbox, `未找到复选框「${label}」`).toBeTruthy()
+      checkbox!.click()
+      await flushPromises()
+    }
+    await clickModalCheckbox('修改计划数量')
+    await clickModalCheckbox('修改物料编码')
+
+    const quantityInput = document.body.querySelector<HTMLInputElement>(
+      'input[placeholder="请输入数量"]',
+    )
+    expect(quantityInput).toBeTruthy()
+    quantityInput!.value = '15.5'
+    quantityInput!.dispatchEvent(new Event('input'))
+    await flushPromises()
+
+    const saveButton = wrapper!
+      .findAllComponents(NButton)
+      .find((item) => item.text().startsWith('保存修改'))
+    expect(saveButton).toBeTruthy()
+    await saveButton!.trigger('click')
+    await flushPromises()
+
+    expect(api.batchUpdateMaterials).toHaveBeenCalledWith(
+      {
+        materials: [
+          { id: 1, version: 3 },
+          { id: 2, version: 3 },
+        ],
+        material_code: null,
+        planned_qty: '15.5',
+      },
+      1,
+    )
   })
 
   it('导出菜单按 查询结果 / 链接分享 / 申购评审表 / WMS 申购表 排序', async () => {

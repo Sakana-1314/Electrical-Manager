@@ -320,6 +320,14 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 
 // BatchUpdatePurchases 对应 batch_update_purchase_materials：锁定全部计划后按请求顺序逐条校验版本并更新。
 func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansRequest, isAdmin bool) ([]*Purchase, error) {
+	if data.PlannedQty.Present() {
+		if err := common.ValidateQuantityPrecision(data.PlannedQty.V); err != nil {
+			return nil, err
+		}
+	}
+	if data.MaterialCode.Set && !data.MaterialCode.Null && strings.TrimSpace(data.MaterialCode.V) != "" {
+		return nil, apperr.New("VALIDATION_ERROR", "物料编码只能修改为空").WithStatus(422)
+	}
 	ids := make([]int64, len(data.Materials))
 	for i, ref := range data.Materials {
 		ids[i] = ref.ID
@@ -360,6 +368,10 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		if data.PlanDate.Present() {
 			item.PlanDate = data.PlanDate.V
 		}
+		if data.MaterialCode.Set {
+			// 批量修改物料编码只允许清空。
+			item.MaterialCode = nil
+		}
 		if data.Category.Set {
 			item.Category = data.Category.Ptr()
 		}
@@ -374,6 +386,9 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		}
 		if data.PurchaseResponsible.Present() {
 			item.PurchaseResponsible = data.PurchaseResponsible.V
+		}
+		if data.PlannedQty.Present() {
+			item.PlannedQty = data.PlannedQty.V
 		}
 		if data.SubitemNo.Set {
 			item.SubitemNo = data.SubitemNo.Ptr()

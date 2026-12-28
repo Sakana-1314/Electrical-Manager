@@ -282,11 +282,14 @@ export type PurchaseRecordResultColumn =
 export interface PurchaseMaterialBatchUpdate {
   materials: Array<{ id: number; version: number }>
   plan_date?: string
+  /** 仅支持清空（传 null 或空字符串） */
+  material_code?: string | null
   category?: string | null
   urgency?: string
   demand_department?: string
   actual_demand_person?: string
   purchase_responsible?: string
+  planned_qty?: string
   subitem_no?: string | null
   usage?: string
   status?: PurchasePlanStatus

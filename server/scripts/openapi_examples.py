@@ -1474,6 +1474,8 @@ def _build_schema_examples() -> dict[str, Any]:
         "BatchUpdatePurchasePlansRequest": {
             "materials": [{"id": plan["id"], "version": plan["version"]}],
             "plan_date": "2026-09-14",
+            "material_code": None,
+            "planned_qty": "12",
             "urgency": "紧急",
             "purchase_responsible": "吴德海",
             "status": "正常",

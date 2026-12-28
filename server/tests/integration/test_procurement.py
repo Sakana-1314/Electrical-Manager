@@ -1894,6 +1894,87 @@ async def test_batch_update_purchase_plans(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_batch_update_purchase_plans_quantity_and_clear_material_code(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(
+        client, headers, "批量数量编码一", code="DQ-BATCH-CODE-1", planned_qty="5"
+    )
+    second = await create_purchase_plan(
+        client, headers, "批量数量编码二", code="DQ-BATCH-CODE-2", planned_qty="8"
+    )
+    response = await client.patch(
+        "/api/v1/procurement/plans/batch",
+        headers=headers,
+        json={
+            "materials": [
+                {"id": first["id"], "version": first["version"]},
+                {"id": second["id"], "version": second["version"]},
+            ],
+            "material_code": None,
+            "planned_qty": "12.5",
+        },
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert [item["id"] for item in payload] == [first["id"], second["id"]]
+    assert [item["planned_qty"] for item in payload] == ["12.5", "12.5"]
+    assert [item["material_code"] for item in payload] == [None, None]
+    assert [item["version"] for item in payload] == [2, 2]
+
+    # 空字符串同样允许，表示清空物料编码
+    third = await create_purchase_plan(
+        client, headers, "批量清空编码", code="DQ-BATCH-CODE-3", planned_qty="3"
+    )
+    cleared = await client.patch(
+        "/api/v1/procurement/plans/batch",
+        headers=headers,
+        json={
+            "materials": [{"id": third["id"], "version": third["version"]}],
+            "material_code": "",
+        },
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()[0]["material_code"] is None
+
+    # 非空物料编码不允许批量修改，且整批不更新
+    fourth = await create_purchase_plan(
+        client, headers, "批量编码拒绝", code="DQ-BATCH-CODE-4", planned_qty="4"
+    )
+    rejected = await client.patch(
+        "/api/v1/procurement/plans/batch",
+        headers=headers,
+        json={
+            "materials": [{"id": fourth["id"], "version": fourth["version"]}],
+            "material_code": "DQ-BATCH-NEW",
+            "planned_qty": "9",
+        },
+    )
+    assert rejected.status_code == 422, rejected.text
+    assert rejected.json()["code"] == "VALIDATION_ERROR"
+    detail = await client.get(
+        f"/api/v1/procurement/plans/{fourth['id']}", headers=headers
+    )
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["material_code"] == "DQ-BATCH-CODE-4"
+    assert detail.json()["planned_qty"] == "4"
+    assert detail.json()["version"] == fourth["version"]
+
+    # 数量必须大于 0 且最多 1 位小数
+    for bad_qty in ("0", "1.25"):
+        bad = await client.patch(
+            "/api/v1/procurement/plans/batch",
+            headers=headers,
+            json={
+                "materials": [{"id": fourth["id"], "version": fourth["version"]}],
+                "planned_qty": bad_qty,
+            },
+        )
+        assert bad.status_code == 422, bad.text
+
+
+@pytest.mark.asyncio
 async def test_batch_update_purchase_records_is_atomic(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     first = await create_purchase_plan(client, headers, "批量修改记录一", code="DQ-REC-BATCH-1")
