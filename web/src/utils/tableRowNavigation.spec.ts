@@ -44,6 +44,20 @@ describe('表格行点击保护', () => {
     expect(guard.shouldIgnore(mouseEvent(button, row))).toBe(true)
   })
 
+  it('点击带 data-row-click-ignore 的区域时忽略整行跳转', () => {
+    const row = document.createElement('div')
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('data-row-click-ignore', '')
+    const image = document.createElement('img')
+    wrapper.append(image)
+    row.append(wrapper)
+    const guard = createTableRowClickGuard()
+
+    guard.onMouseDown(mouseEvent(image, row))
+
+    expect(guard.shouldIgnore(mouseEvent(image, row))).toBe(true)
+  })
+
   it('拖动鼠标时忽略整行跳转', () => {
     const row = document.createElement('div')
     const cell = document.createElement('span')
