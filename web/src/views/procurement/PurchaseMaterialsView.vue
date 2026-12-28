@@ -222,7 +222,7 @@ const { running: resultExporting, run: runResultExport } =
     start: (payload) => procurementApi.exportMaterialResults(payload, filters.project_id),
     poll: procurementApi.excelExportJob,
   })
-// 申购评审表同样嵌图、文件可能很大：一律走异步任务，避免请求超时被网关掐断
+// 申购评审表导出走异步任务：提交后轮询任务状态再下载
 const { running: approvalExporting, run: runApprovalExport } = useExportJob<number[]>({
   start: procurementApi.exportPurchaseApproval,
   poll: procurementApi.excelExportJob,

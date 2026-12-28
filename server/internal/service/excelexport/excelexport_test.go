@@ -153,7 +153,7 @@ func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 		t.Fatalf("sheet = %q, want 申购评审表", sheet)
 	}
 	headers := []string{"序号", "物料编码", "物料名称", "型号", "申请数量", "单位", "实际需求人", "使用部门", "用途",
-		"库存量", "在途量", "全成本单价\n人民币", "总价\n人民币", "总价\n美元", "到现场日期", "紧急程度", "备注", "子项号", "图片"}
+		"库存量", "在途量", "全成本单价\n人民币", "总价\n人民币", "总价\n美元", "到现场日期", "紧急程度", "备注", "子项号"}
 	for i, h := range headers {
 		cell, _ := excelize.CoordinatesToCellName(i+1, 1)
 		if got := readCell(t, f, sheet, cell); got != h {
@@ -184,45 +184,41 @@ func TestPurchaseApprovalTemplateRendersReviewColumns(t *testing.T) {
 	if got, _ := f.GetCellValue(sheet, "O2"); got != "2026/11/15" {
 		t.Errorf("O2 formatted = %q", got)
 	}
-	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:S2"`) {
-		t.Error("auto filter ref should be A1:S2")
+	if !strings.Contains(sheetXML(t, content), `<autoFilter ref="A1:R2"`) {
+		t.Error("auto filter ref should be A1:R2")
 	}
 }
 
-func TestPurchaseApprovalTemplateEmbedsRowImages(t *testing.T) {
+func TestPurchaseApprovalTemplateIgnoresRowImages(t *testing.T) {
 	withTemplateDir(t, sourceTemplateDir(t))
 	dir := t.TempDir()
 	img := filepath.Join(dir, "approval.png")
 	writePNG(t, img, 40, 24)
-	missing := filepath.Join(dir, "missing.png")
 	content, _, err := RenderExcel("purchase-approval.json", []map[string]any{
 		{"serial": 1, "name": "带图物资", "model_spec": "M1", "planned_qty": 1, "unit_name": "个",
 			"purchase_responsible": "张三", "usage": "检修备用", "subitem_no": "GX-002", "images": ImagePaths{img}},
-		{"serial": 2, "name": "缺图物资", "model_spec": "M2", "planned_qty": 1, "unit_name": "个",
-			"purchase_responsible": "李四", "usage": "检修备用", "subitem_no": "GX-003", "images": ImagePaths{missing}},
+		{"serial": 2, "name": "无图物资", "model_spec": "M2", "planned_qty": 1, "unit_name": "个",
+			"purchase_responsible": "李四", "usage": "检修备用", "subitem_no": "GX-003"},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	f, sheet := openBook(t, content)
-	if n := countPictures(t, f, sheet, "S2", "S3"); n != 1 {
-		t.Fatalf("pictures = %d, want 1", n)
+	if got := readCell(t, f, sheet, "R1"); got != "子项号" {
+		t.Errorf("R1 = %q", got)
 	}
-	if got := readCell(t, f, sheet, "S1"); got != "图片" {
-		t.Errorf("S1 = %q", got)
+	if got := readCell(t, f, sheet, "S1"); got != "" {
+		t.Errorf("S1 = %q, want empty (no image column)", got)
 	}
-	if h, _ := f.GetRowHeight(sheet, 2); h != 74 {
-		t.Errorf("row 2 height = %v", h)
+	if h, _ := f.GetRowHeight(sheet, 2); h != 24 {
+		t.Errorf("row 2 height = %v, want 24", h)
 	}
 	if h, _ := f.GetRowHeight(sheet, 3); h != 24 {
-		t.Errorf("row 3 height = %v", h)
+		t.Errorf("row 3 height = %v, want 24", h)
 	}
-	if w, _ := f.GetColWidth(sheet, "S"); w < 16 {
-		t.Errorf("column S width = %v", w)
-	}
-	// 40×24 原图不放大：oneCellAnchor 显示尺寸 40×24 像素。
-	if x := drawingXML(t, content); !strings.Contains(x, `<xdr:ext cx="381000" cy="228600"`) || !strings.Contains(x, "oneCellAnchor") {
-		t.Errorf("unexpected drawing: %s", x)
+	xml := sheetXML(t, content)
+	if strings.Contains(xml, "<drawing") {
+		t.Error("approval sheet should not embed drawings")
 	}
 }
 

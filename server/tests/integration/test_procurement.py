@@ -2374,7 +2374,7 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert job["download_filename"] == f"申购评审表_{date.today():%Y%m%d}.xlsx"
     assert job["result"]["rows"] == 1
     assert job["result"]["image_count"] == 0
-    assert [sheet.cell(1, column).value for column in range(1, 20)] == [
+    assert [sheet.cell(1, column).value for column in range(1, 19)] == [
         "序号",
         "物料编码",
         "物料名称",
@@ -2393,9 +2393,8 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         "紧急程度",
         "备注",
         "子项号",
-        "图片",
     ]
-    assert sheet.max_column == 19
+    assert sheet.max_column == 18
     assert sheet["A2"].value == 1
     assert sheet["B2"].value == "DQ-APP-1"
     assert sheet["C2"].value == "审批表测试物资"
@@ -2415,9 +2414,8 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert sheet["P2"].value == "正常"
     assert sheet["Q2"].value == "新计划"
     assert sheet["R2"].value == "GX-99"
-    assert sheet["S1"].value == "图片"
-    assert sheet["S2"].value in (None, "")
-    assert sheet["T1"].value is None
+    assert sheet["S1"].value is None
+    assert sheet["S2"].value is None
 
 
 @pytest.mark.asyncio
@@ -2576,8 +2574,8 @@ async def test_purchase_approval_export_requires_mandatory_fields(
 
 
 @pytest.mark.asyncio
-async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) -> None:
-    """申购评审表图片列（S 列）嵌入所选计划附带的原图。"""
+async def test_purchase_approval_export_omits_plan_images(client: AsyncClient) -> None:
+    """申购评审表不含图片列，所选计划附带的原图不嵌入、image_count 为 0。"""
     headers = await auth_headers(client, "purchase")
 
     source = BytesIO()
@@ -2595,23 +2593,10 @@ async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) 
     )
 
     job, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert job["result"]["image_count"] == 1
+    assert job["result"]["image_count"] == 0
+    assert sheet.max_column == 18
     assert sheet["R1"].value == "子项号"
-    assert sheet["S1"].value == "图片"
-    assert len(sheet._images) == 1
-
-
-@pytest.mark.asyncio
-async def test_purchase_approval_export_without_images_keeps_empty_column(
-    client: AsyncClient,
-) -> None:
-    """没有附图时图片列留空，不影响其余导出列。"""
-    headers = await auth_headers(client, "purchase")
-    plan = await create_purchase_plan(client, headers, "审批表无图物资", code="DQ-APP-NOIMG")
-
-    _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert sheet["S1"].value == "图片"
-    assert sheet["S2"].value in (None, "")
+    assert sheet["S1"].value is None
     assert len(sheet._images) == 0
 
 
