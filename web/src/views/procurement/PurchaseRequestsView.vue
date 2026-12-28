@@ -31,6 +31,7 @@ import { routeQueryString } from '@/utils/routeQuery'
 import { useExportJob } from '@/composables/useExportJob'
 import { markListStale } from '@/composables/useListRefresh'
 import { usePagedTable } from '@/composables/usePagedTable'
+import { useReorderContextMenu } from '@/composables/useReorderContextMenu'
 import { useShiftWheelHorizontalScroll } from '@/composables/useShiftWheelHorizontalScroll'
 import { renderMaterialCode, renderTwoLineText } from '@/utils/tableText'
 import { useAuthStore } from '@/stores/auth'
@@ -239,6 +240,11 @@ async function saveReorder(ids: Array<number | string>) {
     reorderSaving.value = false
   }
 }
+useReorderContextMenu({
+  canShow: () => canWrite.value && canReorder.value,
+  open: openReorder,
+  tableArea: tableAreaRef,
+})
 const showShare = ref(false)
 const batchOptions = computed(() => [
   { key: 'edit', label: '批量修改', disabled: !selectedRecords.value.length },
