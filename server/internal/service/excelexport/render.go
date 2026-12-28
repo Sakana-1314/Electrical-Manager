@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -223,6 +224,18 @@ func purchaseApplicationWorkbook(spec map[string]any, rows []map[string]any) *bo
 				if b.embedRowImages(rowNo, colIdx, paths) > 0 {
 					rowHeight = math.Max(rowHeight, imageRowHeight)
 				}
+				continue
+			}
+			if formula := get(column, "formula", nil); truthy(formula) {
+				// 模板声明 formula（如 "E{row}*L{row}"）时写入公式；field 的值作为缓存结果先写入，
+				// 让不重算的查看器也能看到数值，Excel 打开后按公式实时计算。
+				if field := get(column, "field", nil); truthy(field) {
+					b.setStyled(cell, deref(raw), style)
+				} else {
+					b.styleCell(cell, b.templateStyle(style, ""))
+				}
+				expr := strings.ReplaceAll(asString(formula), "{row}", strconv.Itoa(rowNo))
+				b.must(b.f.SetCellFormula(b.sheet, cell, strings.TrimPrefix(expr, "=")))
 				continue
 			}
 			b.setStyled(cell, cellValue(row, column), style)

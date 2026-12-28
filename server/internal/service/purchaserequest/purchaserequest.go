@@ -1148,6 +1148,35 @@ func RecordedMaterialCodes(s *db.Session, codes []string) (map[string]bool, erro
 	return out, nil
 }
 
+// InTransitQuantitiesByMaterialCodes 按物料编码汇总申购记录数量（不看状态；按当前会话的项目上下文，
+// 系统上下文即全部项目）。只按物料编码快照精准匹配，库中无该编码时不返回。
+func InTransitQuantitiesByMaterialCodes(s *db.Session, codes []string) (map[string]jtype.Decimal, error) {
+	out := map[string]jtype.Decimal{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	w := common.Where{}
+	w.Add("material_code_snapshot IN ("+common.Placeholders(len(codes))+")", common.AnyArgs(codes)...)
+	if err := w.Scope(s, ""); err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		MaterialCode string        `db:"material_code_snapshot"`
+		Quantity     jtype.Decimal `db:"quantity"`
+	}
+	if err := s.Select(&rows,
+		"SELECT material_code_snapshot, COALESCE(SUM(purchase_qty), 0) AS quantity FROM purchase_request_line"+w.SQL()+" GROUP BY material_code_snapshot",
+		w.Args...); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		if r.MaterialCode != "" {
+			out[r.MaterialCode] = r.Quantity
+		}
+	}
+	return out, nil
+}
+
 // distinctLineValues SELECT DISTINCT col FROM purchase_request_line WHERE cond AND scope ORDER BY col（去掉 NULL）。
 func distinctLineValues(s *db.Session, col, cond string, condArgs ...any) ([]string, error) {
 	w := common.Where{}

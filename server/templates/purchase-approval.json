@@ -17,13 +17,16 @@
       "G": 13.33,
       "H": 24.16,
       "I": 16.84,
-      "J": 12.0,
-      "K": 12.0,
-      "L": 13.33,
-      "M": 13.33,
-      "N": 13.33,
-      "O": 7.33,
-      "P": 14.0
+      "J": 10.33,
+      "K": 10.33,
+      "L": 15.5,
+      "M": 12.0,
+      "N": 12.0,
+      "O": 13.33,
+      "P": 13.33,
+      "Q": 13.33,
+      "R": 7.33,
+      "S": 14.0
     }
   },
   "styles": {
@@ -102,35 +105,54 @@
     },
     {
       "column": "J",
-      "header": "单价"
+      "header": "库存量",
+      "field": "stock_qty"
     },
     {
       "column": "K",
-      "header": "总价"
+      "header": "在途量",
+      "field": "in_transit_qty"
     },
     {
       "column": "L",
+      "header": "全成本单价\n人民币",
+      "field": "unit_price"
+    },
+    {
+      "column": "M",
+      "header": "总价\n人民币",
+      "field": "total_rmb",
+      "formula": "E{row}*L{row}"
+    },
+    {
+      "column": "N",
+      "header": "总价\n美元",
+      "field": "total_usd",
+      "formula": "M{row}/7"
+    },
+    {
+      "column": "O",
       "header": "到现场日期",
       "field": "required_arrival_date",
       "style": "date"
     },
     {
-      "column": "M",
+      "column": "P",
       "header": "紧急程度",
       "field": "urgency"
     },
     {
-      "column": "N",
+      "column": "Q",
       "header": "备注",
       "field": "remark"
     },
     {
-      "column": "O",
+      "column": "R",
       "header": "子项号",
       "field": "subitem_no"
     },
     {
-      "column": "P",
+      "column": "S",
       "header": "图片",
       "field": "images"
     }
