@@ -10152,6 +10152,118 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/procurement/plans/copy:
+    post:
+      tags:
+      - 申购计划
+      summary: 批量复制申购计划
+      description: 对选中的每条申购计划复制出一条新计划：名称追加「_副本」后缀，其余字段、所属项目、状态与图片保持不变；任一 id 不存在时整批失败。
+      operationId: copy_materials_api_v1_procurement_plans_copy_post
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      parameters:
+      - name: project_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Project Id
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PurchasePlanCopyRequest'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PurchaseMaterialRead'
+                title: Response Copy Materials Api V1 Procurement Plans Copy Post
+              example:
+              - id: 17
+                plan_date: '2026-08-05'
+                material_code: E011-00237
+                category: 备品备件
+                urgency: 正常
+                demand_department: 检修维护部电气自动化车间
+                name: 交流接触器_副本
+                model_spec: CJX2-2510 AC220V
+                unit_name: 个
+                actual_demand_person: 李建军
+                purchase_responsible: 吴德海
+                planned_qty: '20'
+                usage: 1#回转窑控制柜检修备件补充
+                subitem_no: '201'
+                remark: null
+                status: 正常
+                images: []
+                created_at: '2026-09-14T08:30:00+08:00'
+                updated_at: '2026-09-14T08:30:00+08:00'
+                version: 1
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '409':
+          description: 版本、状态或业务数据冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VERSION_CONFLICT
+                message: 数据已被其他用户修改，请刷新后重试
+                details: {}
+                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/procurement/plans/order:
     patch:
       tags:
@@ -32801,6 +32913,24 @@ components:
         image_ids: []
         status: 正常
         version: 3
+    PurchasePlanCopyRequest:
+      properties:
+        material_ids:
+          items:
+            type: integer
+          type: array
+          maxItems: 200
+          minItems: 1
+          title: Material Ids
+      additionalProperties: false
+      type: object
+      required:
+      - material_ids
+      title: PurchasePlanCopyRequest
+      examples:
+      - material_ids:
+        - 1
+        - 8
     PurchasePlanExportRequest:
       properties:
         material_ids:

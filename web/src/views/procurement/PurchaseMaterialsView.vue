@@ -237,6 +237,7 @@ const showBatch = ref(false)
 const showBatchEdit = ref(false)
 const batchMoving = ref(false)
 const batchUpdating = ref(false)
+const batchCopying = ref(false)
 const batchExporting = ref(false)
 const checkedRowKeys = ref<Array<string | number>>([])
 const tableAreaRef = ref<HTMLElement | null>(null)
@@ -355,10 +356,12 @@ const exportOptions = computed<ExportOption[]>(() => {
 })
 const batchOptions = computed(() => [
   { key: 'edit', label: '批量修改', disabled: !selectedPlans.value.length },
+  { key: 'copy', label: '批量复制', disabled: !selectedPlans.value.length },
   { key: 'move', label: '批量转为申购记录', disabled: !selectedPlans.value.length },
 ])
 function handleBatchSelect(key: string) {
   if (key === 'edit') openBatchEdit()
+  if (key === 'copy') void batchCopy()
   if (key === 'move') openBatchMove()
 }
 const showReorder = ref(false)
@@ -1004,6 +1007,24 @@ async function batchUpdate() {
     batchUpdating.value = false
   }
 }
+async function batchCopy() {
+  const ids = selectedPlans.value.map((item) => item.id)
+  if (!ids.length) {
+    message.warning('请先选择至少一条申购计划')
+    return
+  }
+  batchCopying.value = true
+  try {
+    await procurementApi.copyMaterials(ids, filters.project_id)
+    message.success(`已复制 ${ids.length} 条申购计划`)
+    checkedRowKeys.value = []
+    await Promise.all([query(), loadFilterOptions()])
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '复制失败')
+  } finally {
+    batchCopying.value = false
+  }
+}
 async function batchMove() {
   if (!batchForm.purchase_date) {
     message.error('请选择申购日期')
@@ -1256,6 +1277,7 @@ onBeforeUnmount(() => {
                     :label="`批量（${selectedPlans.length}）`"
                     aria-label="打开批量操作菜单"
                     :options="batchOptions"
+                    :loading="batchCopying"
                     @select="handleBatchSelect"
                   />
                   <n-button secondary :disabled="!canReorder" @click="openReorder"

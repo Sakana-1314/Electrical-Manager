@@ -23,6 +23,7 @@ func Register(r *web.Router) {
 	m.POST("", createMaterial, auth.PurchaseWriter, auth.OptionalProject)
 	m.POST("/export-results", exportMaterialResults, auth.PurchaseReader, auth.OptionalProject)
 	m.POST("/batch-move-to-record", batchMoveToRecord, auth.PurchaseWriter, auth.OptionalProject)
+	m.POST("/copy", copyMaterials, auth.PurchaseWriter, auth.OptionalProject)
 	m.PATCH("/batch", batchUpdateMaterials, auth.PurchaseWriter, auth.OptionalProject)
 	m.PATCH("/order", reorderMaterials, auth.PurchaseWriter, auth.OptionalProject)
 	m.GET("/{material_id}", materialDetail, auth.PurchaseReader, auth.OptionalProject)

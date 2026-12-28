@@ -28,6 +28,7 @@ vi.mock('@/api/procurement', () => ({
     updateMaterial: vi.fn(),
     deleteMaterial: vi.fn(),
     batchUpdateMaterials: vi.fn(),
+    copyMaterials: vi.fn(),
     movePlanToRecord: vi.fn(),
     batchMovePlansToRecord: vi.fn(),
     exportPurchaseApplication: vi.fn(),
@@ -202,7 +203,11 @@ describe('申购计划导出菜单', () => {
     expect(menu!.props('label')).toBe('批量（0）')
     const options = () =>
       menu!.props('options') as Array<{ key: string; label: string; disabled?: boolean }>
-    expect(options().map((option) => option.label)).toEqual(['批量修改', '批量转为申购记录'])
+    expect(options().map((option) => option.label)).toEqual([
+      '批量修改',
+      '批量复制',
+      '批量转为申购记录',
+    ])
     expect(options().every((option) => option.disabled)).toBe(true)
 
     await selectBothPlans()
@@ -212,6 +217,41 @@ describe('申购计划导出菜单', () => {
     menu!.vm.$emit('select', 'edit')
     await flushPromises()
     expect(document.body.textContent).toContain('批量修改申购计划')
+  })
+
+  it('批量复制调用复制接口并刷新当前列表', async () => {
+    api.copyMaterials.mockResolvedValue([])
+    await mountList([plan({ id: 1 }), plan({ id: 2, name: '断路器' })])
+    await selectBothPlans()
+
+    const menu = wrapper!
+      .findAllComponents(ActionMenuButton)
+      .find((item) => String(item.props('label')).startsWith('批量'))
+    expect(menu).toBeTruthy()
+    api.materials.mockClear()
+    menu!.vm.$emit('select', 'copy')
+    await flushPromises()
+    await flushPromises()
+
+    expect(api.copyMaterials).toHaveBeenCalledWith([1, 2], 'all')
+    expect(api.materials).toHaveBeenCalledTimes(1)
+  })
+
+  it('详情弹窗支持复制当前申购计划并刷新列表', async () => {
+    api.copyMaterials.mockResolvedValue([plan({ id: 2, name: '交流接触器_副本' })] as never)
+    await mountList([plan({ id: 1, project_id: 1 })], '/procurement/materials?detail=1')
+
+    const copyButton = wrapper!
+      .findAllComponents(NButton)
+      .find((item) => item.text().trim() === '复制')
+    expect(copyButton).toBeTruthy()
+    api.materials.mockClear()
+    await copyButton!.trigger('click')
+    await flushPromises()
+    await flushPromises()
+
+    expect(api.copyMaterials).toHaveBeenCalledWith([1], 1)
+    expect(api.materials).toHaveBeenCalledTimes(1)
   })
 
   it('导出菜单按 查询结果 / 链接分享 / 申购评审表 / WMS 申购表 排序', async () => {

@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
@@ -210,6 +211,20 @@ func TestUpdatePurchaseCanChangeProject(t *testing.T) {
 		}
 	}
 	newScope.Close()
+}
+
+func TestCopiedPurchaseName(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"交流接触器", "交流接触器_副本"},
+		{"", "_副本"},
+		{strings.Repeat("长", 126), strings.Repeat("长", 125) + "_副本"},
+		{strings.Repeat("长", 128), strings.Repeat("长", 125) + "_副本"},
+	}
+	for _, c := range cases {
+		if got := copiedPurchaseName(c.in); got != c.want {
+			t.Errorf("copiedPurchaseName(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
 }
 
 func TestMonthsBeforeClampsDay(t *testing.T) {

@@ -15,6 +15,7 @@ import type {
   PurchaseMaterial,
   PurchaseMaterialBatchUpdate,
   PurchaseMaterialWrite,
+  PurchasePlanCopyRequest,
   PurchasePlanStatus,
   PurchaseRecord,
   PurchaseRecordBatchUpdate,
@@ -185,6 +186,19 @@ export const procurementApi = {
       .patch<PurchaseMaterialRow[]>(
         '/procurement/plans/batch',
         payload,
+        withProjectQuery(config, projectId),
+      )
+      .then((r) => r.data),
+  /** 批量复制申购计划：新计划名称追加「_副本」，其余字段、项目与图片保持不变 */
+  copyMaterials: (
+    materialIds: number[],
+    projectId?: ProcurementProjectFilter | null,
+    config?: AxiosRequestConfig,
+  ) =>
+    apiClient
+      .post<PurchaseMaterialRow[]>(
+        '/procurement/plans/copy',
+        { material_ids: materialIds } satisfies PurchasePlanCopyRequest,
         withProjectQuery(config, projectId),
       )
       .then((r) => r.data),

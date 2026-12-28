@@ -98,6 +98,7 @@ export type PurchaseRecordResultExportRequest =
 export type PurchaseMaterial = components['schemas']['PurchaseMaterialRead']
 export type PurchaseRecord = components['schemas']['PurchaseRecordRead']
 export type PurchaseReorderRequest = components['schemas']['PurchaseReorderRequest']
+export type PurchasePlanCopyRequest = components['schemas']['PurchasePlanCopyRequest']
 export type PurchasePlanTemplate = components['schemas']['PurchasePlanTemplateRead']
 export type PurchasePlanTemplateWrite = components['schemas']['PurchasePlanTemplateCreate']
 export type PurchasePlanTemplateUpdate = components['schemas']['PurchasePlanTemplateUpdate']
