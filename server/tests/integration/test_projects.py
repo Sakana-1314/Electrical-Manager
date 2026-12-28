@@ -372,3 +372,76 @@ async def test_mini_program_follows_project_query(
     )
     assert rejected.status_code == 400, rejected.text
     assert rejected.json()["code"] == "PROJECT_DISABLED"
+
+
+async def test_purchase_plan_can_change_project(client: AsyncClient) -> None:
+    """申购计划编辑可修改所属项目：改后归入目标项目、原项目不可见。"""
+    admin = await auth_headers(client, "admin")
+    created = await client.post(
+        "/api/v1/procurement/plans",
+        headers=_headers(admin, DEFAULT_PROJECT_ID),
+        json=_plan_payload("待迁移项目计划"),
+    )
+    assert created.status_code == 201, created.text
+    plan = created.json()
+    assert plan["project_id"] == DEFAULT_PROJECT_ID
+
+    def update_body(project_id: int) -> dict[str, object]:
+        return {
+            "plan_date": plan["plan_date"],
+            "material_code": plan["material_code"],
+            "category": plan["category"],
+            "urgency": plan["urgency"],
+            "demand_department": plan["demand_department"],
+            "name": plan["name"],
+            "model_spec": plan["model_spec"],
+            "unit_name": plan["unit_name"],
+            "actual_demand_person": plan["actual_demand_person"],
+            "purchase_responsible": plan["purchase_responsible"],
+            "planned_qty": plan["planned_qty"],
+            "usage": plan["usage"],
+            "subitem_no": plan["subitem_no"],
+            "remark": plan["remark"],
+            "project_id": project_id,
+            "version": plan["version"],
+        }
+
+    moved = await client.patch(
+        f"/api/v1/procurement/plans/{plan['id']}",
+        headers=_headers(admin, DEFAULT_PROJECT_ID),
+        json=update_body(SECOND_PROJECT_ID),
+    )
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["project_id"] == SECOND_PROJECT_ID
+
+    old_list = await client.get(
+        "/api/v1/procurement/plans", headers=_headers(admin, DEFAULT_PROJECT_ID)
+    )
+    assert old_list.status_code == 200, old_list.text
+    assert plan["id"] not in {item["id"] for item in old_list.json()["items"]}
+    new_list = await client.get(
+        "/api/v1/procurement/plans", headers=_headers(admin, SECOND_PROJECT_ID)
+    )
+    assert new_list.status_code == 200, new_list.text
+    assert [item["id"] for item in new_list.json()["items"]] == [plan["id"]]
+    old_detail = await client.get(
+        f"/api/v1/procurement/plans/{plan['id']}",
+        headers=_headers(admin, DEFAULT_PROJECT_ID),
+    )
+    assert old_detail.status_code == 400, old_detail.text
+    assert old_detail.json()["code"] == "NOT_FOUND"
+
+    # 目标项目不存在时拒绝修改，计划仍留在当前项目。
+    missing = await client.patch(
+        f"/api/v1/procurement/plans/{plan['id']}",
+        headers=_headers(admin, SECOND_PROJECT_ID),
+        json={**update_body(999), "version": moved.json()["version"]},
+    )
+    assert missing.status_code == 400, missing.text
+    assert missing.json()["code"] == "PROJECT_NOT_FOUND"
+    still = await client.get(
+        f"/api/v1/procurement/plans/{plan['id']}",
+        headers=_headers(admin, SECOND_PROJECT_ID),
+    )
+    assert still.status_code == 200, still.text
+    assert still.json()["project_id"] == SECOND_PROJECT_ID

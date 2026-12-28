@@ -10984,6 +10984,8 @@ export interface components {
             image_ids?: string[] | null;
             /** @default 正常 */
             status: components["schemas"]["PurchasePlanStatus"];
+            /** Project Id */
+            project_id?: number | null;
             /** Version */
             version: number;
         };

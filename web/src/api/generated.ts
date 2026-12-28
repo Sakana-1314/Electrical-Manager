@@ -330,6 +330,8 @@ export interface PurchaseMaterialWrite {
   remark?: string
   image_ids: string[]
   status?: PurchasePlanStatus
+  /** 仅编辑时传：修改计划所属项目（新建时用查询参数 project_id） */
+  project_id?: number
   version?: number
 }
 
