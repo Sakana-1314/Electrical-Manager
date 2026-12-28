@@ -74,6 +74,7 @@ type PurchaseMaterialUpdate struct {
 	Remark              *string         `json:"remark" v:"max=1000"`
 	ImageIDs            *[]string       `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 	Status              web.Opt[string] `json:"status" v:"oneof=正常|暂不申购|已归档"`
+	ProjectID           *int64          `json:"project_id" v:"ge=1"`
 	Version             int64           `json:"version" v:"required"`
 }
 

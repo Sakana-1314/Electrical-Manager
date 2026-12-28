@@ -32759,6 +32759,11 @@ components:
         status:
           $ref: '#/components/schemas/PurchasePlanStatus'
           default: 正常
+        project_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Project Id
         version:
           type: integer
           title: Version

@@ -65,18 +65,21 @@ const editableStatusOptions = computed(() =>
     ? purchasePlanStatusOptions
     : purchasePlanStatusOptions.filter((option) => option.value !== '已归档'),
 )
-const projectOptions = computed(() =>
-  projectStore.enabledProjects.map((item) => ({
+const projectOptions = computed(() => {
+  const options = projectStore.enabledProjects.map((item) => ({
     label: item.name?.trim() || '未命名项目',
     value: item.id,
-  })),
-)
-/** 详情里展示计划所属项目（不可修改）：名称取自全部项目列表，缺失时退回项目 id。 */
-const editingProjectName = computed(() => {
-  const id = editing.value?.project_id
-  if (!id) return '\\'
-  const name = projectStore.projects.find((item) => item.id === id)?.name?.trim()
-  return name || `项目 ${id}`
+  }))
+  // 编辑属于已停用项目的计划时，把当前项目补进选项以便正常显示与回填。
+  const currentId = selectedProjectId.value
+  if (currentId !== null && !options.some((option) => option.value === currentId)) {
+    const current = projectStore.projects.find((item) => item.id === currentId)
+    options.unshift({
+      label: current?.name?.trim() || `项目 ${currentId}`,
+      value: currentId,
+    })
+  }
+  return options
 })
 const categoryOptions = computed(() => {
   const values = new Set([
@@ -92,7 +95,7 @@ const showModel = computed({
 })
 
 const editing = ref<PurchaseMaterialRow | null>(null)
-const createProjectId = ref<number | null>(null)
+const selectedProjectId = ref<number | null>(null)
 const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
 const submitKey = useSubmitKey()
@@ -191,7 +194,7 @@ const {
     ...form,
     plan_date: createPlanDate.value,
     image_ids: images.value.map((image) => image.id),
-    project_id: createProjectId.value,
+    project_id: selectedProjectId.value,
   }),
   { ignore: ['version'] },
 )
@@ -201,7 +204,7 @@ function isEditDirty(): boolean {
 
 function syncEditForm(row: PurchaseMaterialRow) {
   editing.value = row
-  createProjectId.value = null
+  selectedProjectId.value = row.project_id ?? null
   Object.assign(form, {
     status: row.status,
     material_code: row.material_code || '',
@@ -240,7 +243,7 @@ function resolveDefaultCreateProjectId(): number | null {
 
 function resetCreateForm() {
   editing.value = null
-  createProjectId.value = resolveDefaultCreateProjectId()
+  selectedProjectId.value = resolveDefaultCreateProjectId()
   Object.assign(form, {
     status: defaultPurchasePlanStatus,
     material_code: '',
@@ -321,8 +324,8 @@ function firstIncompleteDetailTab(): { tab: PlanDetailTab; message: string } | n
 }
 
 async function save() {
-  const projectId = createProjectId.value
-  if (!editing.value && projectId === null) {
+  const projectId = selectedProjectId.value
+  if (projectId === null) {
     detailTab.value = 'info'
     message.error('请选择项目')
     return
@@ -354,16 +357,20 @@ async function save() {
       subitem_no: form.subitem_no?.trim() || undefined,
     }
     const created = !editing.value
-    const config = submitConfig(submitKey.current(payload))
     if (editing.value) {
+      // 只在项目确实变化时携带 project_id；不变时不传，兼容仅接受旧字段的部署。
+      const updatePayload =
+        projectId !== editing.value.project_id ? { ...payload, project_id: projectId } : payload
+      const config = submitConfig(submitKey.current(updatePayload))
       await procurementApi.updateMaterial(
         editing.value.id,
-        payload,
+        updatePayload,
         editing.value.project_id,
         config,
       )
       message.success('申购计划已保存')
     } else {
+      const config = submitConfig(submitKey.current(payload))
       await procurementApi.createMaterial(payload, projectId, config)
       rememberPurchaseResponsible(form.purchase_responsible || '')
       message.success('申购计划已创建')
@@ -659,14 +666,12 @@ function handleHistoryRecordPlanCreated() {
           :class="{ 'equal-height-tabs__pane--inactive': detailTab !== 'info' }"
         >
           <div class="form-grid">
-            <n-form-item label="项目" :required="!editing">
+            <n-form-item label="项目" required>
               <n-select
-                v-if="!editing"
-                v-model:value="createProjectId"
+                v-model:value="selectedProjectId"
                 :options="projectOptions"
                 placeholder="选择项目"
               />
-              <n-input v-else :value="editingProjectName" readonly />
             </n-form-item>
             <n-form-item label="需求日期" required>
               <n-date-picker v-model:value="createPlanDate" type="date" class="full-width" />

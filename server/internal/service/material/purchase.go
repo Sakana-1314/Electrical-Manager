@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/events"
@@ -220,14 +221,14 @@ func lockPurchase(s *db.Session, materialID int64) (*Purchase, error) {
 	return item, nil
 }
 
-func savePurchase(s *db.Session, item *Purchase) error {
+func savePurchase(s *db.Session, item *Purchase, prevProjectID int64) error {
 	prev := item.Version
 	item.Version = prev + 1
 	item.UpdatedAt = common.UTCNow()
-	res, err := s.Exec("UPDATE purchase_material SET plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
+	res, err := s.Exec("UPDATE purchase_material SET plan_date = ?, material_code = ?, category = ?, urgency = ?, demand_department = ?, name = ?, model_spec = ?, unit_name = ?, actual_demand_person = ?, purchase_responsible = ?, planned_qty = ?, `usage` = ?, subitem_no = ?, remark = ?, status = ?, project_id = ?, version = ?, updated_at = ? WHERE id = ? AND project_id = ? AND version = ?",
 		item.PlanDate, item.MaterialCode, item.Category, item.Urgency, item.DemandDepartment, item.Name,
 		item.ModelSpec, item.UnitName, item.ActualDemandPerson, item.PurchaseResponsible, item.PlannedQty, item.Usage,
-		item.SubitemNo, item.Remark, item.Status, item.Version, item.UpdatedAt, item.ID, item.ProjectID, prev)
+		item.SubitemNo, item.Remark, item.Status, item.ProjectID, item.Version, item.UpdatedAt, item.ID, prevProjectID, prev)
 	if err != nil {
 		return err
 	}
@@ -258,6 +259,14 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 	}
 	if err := ensurePlanWritable(item.StatusValue(), targetStatus, isAdmin); err != nil {
 		return nil, err
+	}
+	oldProjectID := item.ProjectID
+	if data.ProjectID != nil && *data.ProjectID != oldProjectID {
+		target, err := auth.RequireProjectByID(s, *data.ProjectID)
+		if err != nil {
+			return nil, err
+		}
+		item.ProjectID = target.ID
 	}
 	responsible := firstNonEmpty(data.PurchaseResponsible, item.PurchaseResponsible)
 	if err := common.ValidateQuantityPrecision(data.PlannedQty); err != nil {
@@ -290,7 +299,7 @@ func UpdatePurchase(s *db.Session, item *Purchase, data schema.PurchaseMaterialU
 		item.Status = domain.PurchasePlanStatus.ToDB(status)
 	}
 	item.PurchaseResponsible = responsible
-	if err := savePurchase(s, item); err != nil {
+	if err := savePurchase(s, item, oldProjectID); err != nil {
 		return nil, err
 	}
 	if data.ImageIDs != nil {
@@ -375,7 +384,7 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 		if data.Status.Present() {
 			item.Status = domain.PurchasePlanStatus.ToDB(data.Status.V)
 		}
-		if err := savePurchase(s, item); err != nil {
+		if err := savePurchase(s, item, item.ProjectID); err != nil {
 			return nil, err
 		}
 		updated = append(updated, item)

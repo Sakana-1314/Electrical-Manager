@@ -6,7 +6,7 @@
  */
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import * as naiveUi from 'naive-ui'
-import { NDialogProvider, NMessageProvider } from 'naive-ui'
+import { NButton, NDialogProvider, NMessageProvider, NSelect } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -282,9 +282,40 @@ describe('申购计划导出菜单', () => {
     infoTab!.click()
     await flushPromises()
 
-    const values = Array.from(document.body.querySelectorAll<HTMLInputElement>('input')).map(
-      (input) => input.value,
+    const projectItem = Array.from(
+      document.body.querySelectorAll<HTMLElement>('[data-detail-modal] .n-form-item'),
+    ).find((item) => item.querySelector('.n-form-item-label__text')?.textContent?.trim() === '项目')
+    expect(projectItem?.textContent).toContain('一期项目')
+  })
+
+  it('详情弹窗可修改计划所属项目并随保存提交 project_id', async () => {
+    api.updateMaterial.mockResolvedValue(plan({ project_id: 2 }) as never)
+    await mountList([plan({ id: 1, project_id: 1 })], '/procurement/materials?detail=1')
+
+    const infoTab = Array.from(document.body.querySelectorAll<HTMLElement>('.n-tabs-tab')).find(
+      (item) => item.textContent?.trim() === '更多信息',
     )
-    expect(values).toContain('一期项目')
+    infoTab!.click()
+    await flushPromises()
+
+    const projectSelect = wrapper!
+      .findAllComponents(NSelect)
+      .find((item) => item.props('placeholder') === '选择项目')
+    expect(projectSelect).toBeTruthy()
+    projectSelect!.vm.$emit('update:value', 2)
+    await flushPromises()
+
+    const saveButton = wrapper!
+      .findAllComponents(NButton)
+      .find((item) => item.text().trim().startsWith('保存'))
+    expect(saveButton).toBeTruthy()
+    await saveButton!.trigger('click')
+    await flushPromises()
+
+    expect(api.updateMaterial).toHaveBeenCalledTimes(1)
+    const [id, payload, projectId] = api.updateMaterial.mock.calls[0]!
+    expect(id).toBe(1)
+    expect(payload).toMatchObject({ project_id: 2, version: 3 })
+    expect(projectId).toBe(1)
   })
 })
