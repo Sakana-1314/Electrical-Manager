@@ -9,7 +9,7 @@ const extra = computed(() => Math.max(0, props.images.length - 3))
 </script>
 
 <template>
-  <div class="image-thumbnails">
+  <div class="image-thumbnails" data-row-click-ignore>
     <n-image
       v-for="file in visible"
       :key="file.id"
