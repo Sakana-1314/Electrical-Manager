@@ -2257,6 +2257,7 @@ def _build_schema_examples() -> dict[str, Any]:
             "affected_lines": 2,
         },
         "PurchaseRecordSyncResultRead": {"affected_headers": 1, "affected_lines": 2},
+        "PurchasePlanCopyRequest": {"material_ids": [plan["id"], _PLAN_ROWS[7]["id"]]},
         "PurchasePlanExportRequest": {"material_ids": [plan["id"], _PLAN_ROWS[7]["id"]]},
         "PurchasePlanResultExportRequest": {
             "columns": ["material_code", "name", "planned_qty"],

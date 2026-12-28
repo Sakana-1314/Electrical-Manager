@@ -1341,6 +1341,26 @@ export interface paths {
         patch: operations["batch_update_materials_api_v1_procurement_plans_batch_patch"];
         trace?: never;
     };
+    "/api/v1/procurement/plans/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 批量复制申购计划
+         * @description 对选中的每条申购计划复制出一条新计划：名称追加「_副本」后缀，其余字段、所属项目、状态与图片保持不变；任一 id 不存在时整批失败。
+         */
+        post: operations["copy_materials_api_v1_procurement_plans_copy_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/procurement/plans/order": {
         parameters: {
             query?: never;
@@ -10988,6 +11008,19 @@ export interface components {
             project_id?: number | null;
             /** Version */
             version: number;
+        };
+        /**
+         * PurchasePlanCopyRequest
+         * @example {
+         *       "material_ids": [
+         *         1,
+         *         8
+         *       ]
+         *     }
+         */
+        PurchasePlanCopyRequest: {
+            /** Material Ids */
+            material_ids: number[];
         };
         /**
          * PurchasePlanExportRequest
@@ -25936,6 +25969,146 @@ export interface operations {
                      *         "created_at": "2026-08-05T08:30:00+08:00",
                      *         "updated_at": "2026-08-05T08:30:00+08:00",
                      *         "version": 3
+                     *       }
+                     *     ]
+                     */
+                    "application/json": components["schemas"]["PurchaseMaterialRead"][];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 版本、状态或业务数据冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VERSION_CONFLICT",
+                     *       "message": "数据已被其他用户修改，请刷新后重试",
+                     *       "details": {},
+                     *       "request_id": "fde9fdd5-0168-4a03-afd0-eb8ae0526629"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
+    copy_materials_api_v1_procurement_plans_copy_post: {
+        parameters: {
+            query?: {
+                project_id?: number | null;
+            };
+            header: {
+                /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurchasePlanCopyRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example [
+                     *       {
+                     *         "id": 17,
+                     *         "plan_date": "2026-08-05",
+                     *         "material_code": "E011-00237",
+                     *         "category": "备品备件",
+                     *         "urgency": "正常",
+                     *         "demand_department": "检修维护部电气自动化车间",
+                     *         "name": "交流接触器_副本",
+                     *         "model_spec": "CJX2-2510 AC220V",
+                     *         "unit_name": "个",
+                     *         "actual_demand_person": "李建军",
+                     *         "purchase_responsible": "吴德海",
+                     *         "planned_qty": "20",
+                     *         "usage": "1#回转窑控制柜检修备件补充",
+                     *         "subitem_no": "201",
+                     *         "remark": null,
+                     *         "status": "正常",
+                     *         "images": [],
+                     *         "created_at": "2026-09-14T08:30:00+08:00",
+                     *         "updated_at": "2026-09-14T08:30:00+08:00",
+                     *         "version": 1
                      *       }
                      *     ]
                      */

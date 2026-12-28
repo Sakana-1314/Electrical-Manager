@@ -58,6 +58,20 @@ describe('申购导出接口的项目参数', () => {
     expect(requests[1].data).toBe(JSON.stringify({ ids: [7, 5] }))
   })
 
+  it('复制申购计划提交 material_ids 并透传项目筛选', async () => {
+    const requests = captureRequests()
+
+    await procurementApi.copyMaterials([1, 2], 2)
+    await procurementApi.copyMaterials([3], 'all')
+
+    expect(requests[0].method).toBe('post')
+    expect(requests[0].url).toBe('/procurement/plans/copy')
+    expect(requests[0].data).toBe(JSON.stringify({ material_ids: [1, 2] }))
+    expect(requests[0].params).toMatchObject({ project_id: 2 })
+    expect(requests[1].url).toBe('/procurement/plans/copy')
+    expect(requests[1].params).toMatchObject({ project_id: 'all' })
+  })
+
   it('查询结果导出透传列表当前的项目筛选（含全部项目）', async () => {
     const requests = captureRequests()
     const planPayload = {

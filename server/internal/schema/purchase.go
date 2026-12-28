@@ -281,6 +281,18 @@ func (r *PurchaseReorderRequest) Validate(loc []any) []web.FieldError {
 
 // ---------------- 申购计划其它请求 ----------------
 
+// PurchasePlanCopyRequest 批量复制申购计划：按 material_ids 逐条复制，名称追加「_副本」，其余字段不变。
+type PurchasePlanCopyRequest struct {
+	MaterialIDs []int64 `json:"material_ids" v:"required,min=1,max=200"`
+}
+
+func (r *PurchasePlanCopyRequest) Validate(loc []any) []web.FieldError {
+	if !uniqueInts(r.MaterialIDs) {
+		return []web.FieldError{web.ValueError(fieldLoc(loc, "material_ids"), "material_ids must be unique", r.MaterialIDs)}
+	}
+	return nil
+}
+
 // PurchasePlanExportRequest 对应 PurchasePlanExportRequest。
 type PurchasePlanExportRequest struct {
 	MaterialIDs []int64 `json:"material_ids" v:"required,min=1,max=200"`

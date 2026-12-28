@@ -2947,6 +2947,109 @@ async def test_purchase_record_rejects_stale_header_version(client: AsyncClient)
 
 
 @pytest.mark.asyncio
+async def test_copy_purchase_plans_appends_suffix_and_keeps_other_fields(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    admin_headers = await auth_headers(client, "admin")
+    file_id = await upload_png(client, headers, "copy-plan.png", "orange")
+    source = await create_purchase_plan(
+        client,
+        headers,
+        "带图复制计划",
+        code="DQ-COPY-001",
+        category="工具",
+        planned_qty="8.5",
+        model_spec="COPY-1",
+        actual_demand_person="复制提报人",
+        purchase_responsible="复制需求人",
+        subitem_no="03-03",
+        plan_date="2026-07-11",
+        image_ids=[file_id],
+        usage="复制测试用途",
+        urgency="紧急",
+    )
+    second = await create_purchase_plan(client, headers, "第二条复制计划", code="DQ-COPY-002")
+    deferred = await client.patch(
+        "/api/v1/procurement/plans/batch",
+        headers=headers,
+        json={
+            "materials": [{"id": second["id"], "version": second["version"]}],
+            "status": "暂不申购",
+        },
+    )
+    assert deferred.status_code == 200, deferred.text
+    second = deferred.json()[0]
+
+    copied = await client.post(
+        "/api/v1/procurement/plans/copy",
+        headers=headers,
+        json={"material_ids": [source["id"], second["id"]]},
+    )
+    assert copied.status_code == 200, copied.text
+    items = copied.json()
+    assert [item["name"] for item in items] == ["带图复制计划_副本", "第二条复制计划_副本"]
+    compare_fields = (
+        "plan_date",
+        "material_code",
+        "category",
+        "urgency",
+        "demand_department",
+        "model_spec",
+        "unit_name",
+        "actual_demand_person",
+        "purchase_responsible",
+        "planned_qty",
+        "usage",
+        "subitem_no",
+        "remark",
+        "status",
+        "project_id",
+    )
+    for original, clone in zip((source, second), items):
+        assert clone["id"] != original["id"]
+        assert clone["version"] == 1
+        for field in compare_fields:
+            assert clone[field] == original[field], field
+        assert [image["id"] for image in clone["images"]] == [
+            image["id"] for image in original["images"]
+        ]
+    assert [image["id"] for image in items[0]["images"]] == [file_id]
+    assert await attachment_reference_count(client, admin_headers, file_id) == 2
+
+    # 任一条不存在时整批失败，不产生部分副本
+    before = await client.get("/api/v1/procurement/plans", headers=headers, params={"page_size": 200})
+    assert before.status_code == 200, before.text
+    failed = await client.post(
+        "/api/v1/procurement/plans/copy",
+        headers=headers,
+        json={"material_ids": [source["id"], 999999]},
+    )
+    assert failed.status_code == 400, failed.text
+    assert failed.json()["code"] == "NOT_FOUND"
+    after = await client.get("/api/v1/procurement/plans", headers=headers, params={"page_size": 200})
+    assert {item["id"] for item in after.json()["items"]} == {
+        item["id"] for item in before.json()["items"]
+    }
+
+    duplicate = await client.post(
+        "/api/v1/procurement/plans/copy",
+        headers=headers,
+        json={"material_ids": [source["id"], source["id"]]},
+    )
+    assert duplicate.status_code == 422, duplicate.text
+    assert duplicate.json()["code"] == "VALIDATION_ERROR"
+
+    readonly_headers = await auth_headers(client, "readonly")
+    forbidden = await client.post(
+        "/api/v1/procurement/plans/copy",
+        headers=readonly_headers,
+        json={"material_ids": [source["id"]]},
+    )
+    assert forbidden.status_code == 403, forbidden.text
+
+
+@pytest.mark.asyncio
 async def test_default_purchase_order_numbers_are_unique_on_same_day(client: AsyncClient) -> None:
     headers = await auth_headers(client, "purchase")
     first = await create_purchase_plan(client, headers, "默认单号一", code="DQ-UNIQ-1")

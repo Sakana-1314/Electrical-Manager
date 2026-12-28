@@ -482,6 +482,20 @@ func batchMoveToRecord(c *web.Ctx) error {
 	return c.OK(purchaserequest.PurchaseRecordReads(lines))
 }
 
+func copyMaterials(c *web.Ctx) error {
+	p := c.Params()
+	var data schema.PurchasePlanCopyRequest
+	p.Body(&data)
+	if err := p.Err(); err != nil {
+		return err
+	}
+	items, err := material.CopyPurchases(c.DB, data.MaterialIDs, isSystemAdmin(c))
+	if err != nil {
+		return err
+	}
+	return c.OK(material.PurchaseReads(items))
+}
+
 func batchUpdateMaterials(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.BatchUpdatePurchasePlansRequest

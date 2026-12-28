@@ -100,6 +100,7 @@ const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
 const submitKey = useSubmitKey()
 const deleting = ref(false)
+const copying = ref(false)
 const showHistory = ref(false)
 /** 历史记录点开的详情弹窗：与历史弹窗叠加显示，不跳转到申购记录页。 */
 const showHistoryRecord = ref(false)
@@ -395,6 +396,22 @@ function openInNewPage() {
     query: { detail: String(target.id) },
   }).href
   window.open(href, '_blank')
+}
+
+async function copyPlan() {
+  const target = editing.value
+  if (!target) return
+  copying.value = true
+  try {
+    await procurementApi.copyMaterials([target.id], target.project_id)
+    message.success('申购计划已复制')
+    closeDetail()
+    emit('saved', true)
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '复制失败')
+  } finally {
+    copying.value = false
+  }
 }
 
 async function deletePlan() {
@@ -721,6 +738,8 @@ function handleHistoryRecordPlanCreated() {
           ><n-space justify="start" align="center"
             ><n-button v-if="canWrite" type="error" ghost :loading="deleting" @click="confirmDelete"
               >删除</n-button
+            ><n-button v-if="canWrite" type="primary" secondary :loading="copying" @click="copyPlan"
+              >复制</n-button
             ><n-button
               v-if="canWrite && editing.material_code"
               type="primary"

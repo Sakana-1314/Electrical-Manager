@@ -393,6 +393,107 @@ func BatchUpdatePurchases(s *db.Session, data schema.BatchUpdatePurchasePlansReq
 	return updated, nil
 }
 
+const (
+	purchaseCopyNameSuffix = "_副本"
+	purchaseNameMaxRunes   = 128
+)
+
+// copiedPurchaseName 复制出的计划名称：原名称追加「_副本」；原名过长时截断以适配列长度上限。
+func copiedPurchaseName(name string) string {
+	suffix := []rune(purchaseCopyNameSuffix)
+	runes := []rune(name)
+	maxBase := purchaseNameMaxRunes - len(suffix)
+	if len(runes) > maxBase {
+		runes = runes[:maxBase]
+	}
+	return string(runes) + purchaseCopyNameSuffix
+}
+
+// CopyPurchases 批量复制申购计划：每条源计划复制为一条新计划，名称追加「_副本」，
+// 其余字段（含所属项目、状态、sort_order、图片关联）保持不变；图片按 file_id 复用，不复制文件本体。
+// 任一 id 不存在或无权复制时整批失败回滚。
+func CopyPurchases(s *db.Session, materialIDs []int64, isAdmin bool) ([]*Purchase, error) {
+	if len(materialIDs) == 0 {
+		return nil, apperr.New("VALIDATION_ERROR", "请选择至少一条申购计划").WithStatus(422)
+	}
+	scope, sargs, err := scopeAnd(s, "")
+	if err != nil {
+		return nil, err
+	}
+	var rows []model.PurchaseMaterial
+	if err := s.SelectIn(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material WHERE id IN (?)"+scope+" ORDER BY id FOR UPDATE", append([]any{materialIDs}, sargs...)...); err != nil {
+		return nil, err
+	}
+	items := wrapPurchases(rows)
+	byID := make(map[int64]*Purchase, len(items))
+	for _, it := range items {
+		byID[it.ID] = it
+	}
+	if len(byID) != len(materialIDs) {
+		return nil, apperr.NotFound("申购计划")
+	}
+	for _, id := range materialIDs {
+		if byID[id] == nil {
+			return nil, apperr.NotFound("申购计划")
+		}
+	}
+	if err := LoadPurchaseRelations(s, items); err != nil {
+		return nil, err
+	}
+	now := common.UTCNow()
+	out := make([]*Purchase, 0, len(materialIDs))
+	for _, id := range materialIDs {
+		src := byID[id]
+		if err := ensurePlanWritable("", src.StatusValue(), isAdmin); err != nil {
+			return nil, err
+		}
+		copied, err := copyPurchase(s, src, now)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, copied)
+	}
+	common.BumpPurchaseOptions(s)
+	return out, nil
+}
+
+func copyPurchase(s *db.Session, src *Purchase, now time.Time) (*Purchase, error) {
+	m := src.PurchaseMaterial
+	m.ID = 0
+	m.Name = copiedPurchaseName(src.Name)
+	m.CreatedAt = now
+	m.UpdatedAt = now
+	m.Version = 1
+	id, err := s.Insert("INSERT INTO purchase_material (plan_date, material_code, category, urgency, demand_department, name, model_spec, unit_name, actual_demand_person, purchase_responsible, planned_qty, `usage`, subitem_no, remark, status, sort_order, project_id, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		m.PlanDate, m.MaterialCode, m.Category, m.Urgency, m.DemandDepartment, m.Name, m.ModelSpec, m.UnitName,
+		m.ActualDemandPerson, m.PurchaseResponsible, m.PlannedQty, m.Usage, m.SubitemNo, m.Remark,
+		m.Status, m.SortOrder, m.ProjectID, m.CreatedAt, m.UpdatedAt, m.Version)
+	if err != nil {
+		return nil, err
+	}
+	m.ID = id
+	images := make([]Image, len(src.Images))
+	copy(images, src.Images)
+	if len(images) > 0 {
+		values := make([]string, len(images))
+		args := make([]any, 0, len(images)*3)
+		for i, img := range images {
+			values[i] = "(?, ?, ?)"
+			args = append(args, id, img.FileID, img.SortOrder)
+		}
+		if _, err := s.Exec("INSERT INTO purchase_material_image (material_id, file_id, sort_order) VALUES "+strings.Join(values, ", "), args...); err != nil {
+			return nil, err
+		}
+	}
+	if err := events.Publish(s, domain.EventPurchasePlanCreated, map[string]any{
+		"id": id, "name": m.Name, "model_spec": m.ModelSpec,
+		"planned_qty": m.PlannedQty.String(), "status": domain.PurchasePlanStatus.FromDB(m.Status),
+	}); err != nil {
+		return nil, err
+	}
+	return &Purchase{PurchaseMaterial: m, Images: images}, nil
+}
+
 // DeletePurchase 对应 delete_purchase_material：锁定计划行校验版本后直接删除。
 func DeletePurchase(s *db.Session, item *Purchase, version *int64, isAdmin bool) error {
 	locked, err := lockPurchase(s, item.ID)
