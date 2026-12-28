@@ -230,7 +230,7 @@
 | 筛选计数 | 「已启用 N 项」放在 `.filter-actions` 左侧；用 `.filter-count`（12px / 18px 行高、`--list-filter-count-*`）而非 `n-tag`，与业务操作 / 重置 / 查询同一行，出现或消失都不改变行高 |
 | 筛选控件 | 筛选格里的输入 / 下拉 / 日期 / 数字输入统一 `width: var(--control-width)`（栅格内 100%）、`--n-height: var(--control-height)`（34px）、`--n-font-size: var(--control-font-size)`（13px）；字段标签使用浮动标签（见「浮动标签」），不再占用独立标签行。标签字号 `--list-filter-label-size`（13px） |
 | 筛选区说明 | **不放小字描述**：筛选口径、选项含义、数据条数都不在筛选区解释（重复说明只会挤占首屏）；需要提示“未选择”的含义时写进控件 `placeholder`，口径本身写进文档 |
-| 筛选折叠 | 收起时按 DOM 顺序保留前 N 个筛选项：**桌面端 6 个**（约一排）、**手机端 2 个**（≤768px，列宽只够一个）；其余由 `.filter-actions` 左侧的 `FilterExpandButton`（文案“更多筛选 / 收起筛选”）展开。页面只给 `.filter-grid` 绑 `is-collapsed`（即 `!filterExpanded`），可见数量与“没有可展开项时不显示按钮”都由 `styles.css` 按断点统一决定——页面不写折叠逻辑、不加断点规则。**约束**：`.filter-grid` 的直接子元素只能是筛选项（`label.filter-field`），折叠按子元素序号计数；日期区间等宽控件用 `filter-field-wide`（跨两列） |
+| 筛选折叠 | **只在筛选项放不下一排（会换行）时才折叠**：折叠态保留第一排能放下的筛选项（手机端 ≤768px 至少保留 2 个常用条件），其余由 `.filter-actions` 左侧的 `FilterExpandButton`（文案“更多筛选 / 收起筛选”）展开；放得下一排时不隐藏任何筛选项、也不显示按钮。可见数量由 `FilterExpandButton` 按网格实际列数测量（`utils/filterCollapse.ts`，监听容器尺寸与子项变化），页面只给 `.filter-grid` 绑 `is-collapsed`（即 `!filterExpanded`）——页面不写折叠逻辑、不加断点规则。**约束**：`.filter-grid` 的直接子元素只能是筛选项（`label.filter-field`）；日期区间等宽控件用 `filter-field-wide`（跨两列） |
 | 文本搜索 | 多关键词用半角 `|` 表示“或”（兼容全角 `｜`）；同一输入框内按 OR，不同控件之间按 AND；不在占位文字里重复该规则 |
 | 下拉筛选 | 只列具体的筛选项，**不放“全部”选项**——清空选择即代表不限；控件加 `clearable` 并写 `placeholder` 说明该条件，让“未选择”可读、可撤销 |
 | 按钮 | 主按钮为“查询”，重置为次按钮并与查询相邻；查询/重置不受筛选折叠影响，始终可见 |
