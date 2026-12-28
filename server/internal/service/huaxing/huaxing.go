@@ -159,6 +159,27 @@ func ProcessImportFile(ctx context.Context, s *db.Session, filePath string) (map
 	}, nil
 }
 
+// QuantitiesByMaterialCodes 按物料编码汇总华星总库存数量（只按编码精准匹配；库中无该编码时不返回）。
+func QuantitiesByMaterialCodes(s *db.Session, codes []string) (map[string]jtype.Decimal, error) {
+	out := map[string]jtype.Decimal{}
+	if len(codes) == 0 {
+		return out, nil
+	}
+	var rows []struct {
+		MaterialCode string        `db:"material_code"`
+		Quantity     jtype.Decimal `db:"quantity"`
+	}
+	if err := s.SelectIn(&rows,
+		"SELECT material_code, COALESCE(SUM(quantity), 0) AS quantity FROM huaxing_inventory WHERE material_code IN (?) GROUP BY material_code",
+		codes); err != nil {
+		return nil, err
+	}
+	for _, r := range rows {
+		out[r.MaterialCode] = r.Quantity
+	}
+	return out, nil
+}
+
 // ListFilterOptions 华星库存筛选下拉选项：申购部门 / 申购人去空后的 distinct 值。
 func ListFilterOptions(s *db.Session) ([]string, []string, error) {
 	departments := []string{}

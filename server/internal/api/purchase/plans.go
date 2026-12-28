@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/shopspring/decimal"
+
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/auth"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/cache"
@@ -20,7 +22,9 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/excelexport"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/exportjob"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/file"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/huaxing"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/price"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/purchaserequest"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
@@ -399,12 +403,55 @@ func approvalExportProcessor(data schema.PurchasePlanExportRequest, exportStatus
 		if err := material.ValidatePurchaseApprovalExport(materials); err != nil {
 			return nil, err
 		}
+		codes := make([]string, 0, len(materials))
+		seen := map[string]bool{}
+		for _, it := range materials {
+			if it.MaterialCode != nil && *it.MaterialCode != "" && !seen[*it.MaterialCode] {
+				seen[*it.MaterialCode] = true
+				codes = append(codes, *it.MaterialCode)
+			}
+		}
+		stockQuantities, err := huaxing.QuantitiesByMaterialCodes(s, codes)
+		if err != nil {
+			return nil, err
+		}
+		inTransitQuantities, err := purchaserequest.InTransitQuantitiesByMaterialCodes(s, codes)
+		if err != nil {
+			return nil, err
+		}
+		unitPrices, err := price.LoadUnitPrices(s, codes)
+		if err != nil {
+			return nil, err
+		}
+		zero := jtype.D(decimal.Zero)
+		rate := decimal.NewFromInt(7)
 		rows := make([]map[string]any, 0, len(materials))
 		for i, it := range materials {
+			var stockQty, inTransitQty, unitPrice, totalRMB, totalUSD any
+			if it.MaterialCode != nil && *it.MaterialCode != "" {
+				code := *it.MaterialCode
+				stockQty = zero
+				if v, ok := stockQuantities[code]; ok {
+					stockQty = v
+				}
+				inTransitQty = zero
+				if v, ok := inTransitQuantities[code]; ok {
+					inTransitQty = v
+				}
+				totalRMB, totalUSD = zero, zero
+				if p, ok := unitPrices[code]; ok {
+					unitPrice = p
+					total := jtype.D(it.PlannedQty.Mul(p.Decimal))
+					totalRMB = total
+					totalUSD = jtype.D(total.Div(rate))
+				}
+			}
 			rows = append(rows, map[string]any{
 				"serial": i + 1, "material_code": it.MaterialCode, "name": it.Name, "model_spec": it.ModelSpec,
 				"planned_qty": it.PlannedQty, "unit_name": it.UnitName, "purchase_responsible": it.PurchaseResponsible,
 				"department": "HXNI 检修维护部", "usage": it.Usage,
+				"stock_qty": stockQty, "in_transit_qty": inTransitQty,
+				"unit_price": unitPrice, "total_rmb": totalRMB, "total_usd": totalUSD,
 				"required_arrival_date": localDatePlus(80), "urgency": it.Urgency, "remark": it.Remark,
 				"subitem_no": it.SubitemNo, "images": imagePaths(it.Images),
 			})

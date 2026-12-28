@@ -2374,7 +2374,7 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert job["download_filename"] == f"申购评审表_{date.today():%Y%m%d}.xlsx"
     assert job["result"]["rows"] == 1
     assert job["result"]["image_count"] == 0
-    assert [sheet.cell(1, column).value for column in range(1, 17)] == [
+    assert [sheet.cell(1, column).value for column in range(1, 20)] == [
         "序号",
         "物料编码",
         "物料名称",
@@ -2384,15 +2384,18 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
         "实际需求人",
         "使用部门",
         "用途",
-        "单价",
-        "总价",
+        "库存量",
+        "在途量",
+        "全成本单价\n人民币",
+        "总价\n人民币",
+        "总价\n美元",
         "到现场日期",
         "紧急程度",
         "备注",
         "子项号",
         "图片",
     ]
-    assert sheet.max_column == 16
+    assert sheet.max_column == 19
     assert sheet["A2"].value == 1
     assert sheet["B2"].value == "DQ-APP-1"
     assert sheet["C2"].value == "审批表测试物资"
@@ -2402,17 +2405,90 @@ async def test_export_purchase_approval(client: AsyncClient) -> None:
     assert sheet["G2"].value == "王工"
     assert sheet["H2"].value == "HXNI 检修维护部"
     assert sheet["I2"].value == "控制柜检修"
-    # 单价 / 总价暂时留空
-    assert sheet["J2"].value in (None, "")
-    assert sheet["K2"].value in (None, "")
-    assert sheet["L2"].value.date() == date.today() + timedelta(days=80)
-    assert sheet["M2"].value == "正常"
-    assert sheet["N2"].value == "新计划"
-    assert sheet["O2"].value == "GX-99"
-    assert sheet["Q1"].value in (None, "")
-    assert sheet["Q2"].value in (None, "")
-    assert sheet["R1"].value is None
-    assert sheet["S1"].value is None
+    # 华星总库存与申购记录都没有该编码：库存量 / 在途量记 0；没有价格时单价留空，总价仍预填公式。
+    assert sheet["J2"].value == 0
+    assert sheet["K2"].value == 0
+    assert sheet["L2"].value in (None, "")
+    assert sheet["M2"].value == "=E2*L2"
+    assert sheet["N2"].value == "=M2/7"
+    assert sheet["O2"].value.date() == date.today() + timedelta(days=80)
+    assert sheet["P2"].value == "正常"
+    assert sheet["Q2"].value == "新计划"
+    assert sheet["R2"].value == "GX-99"
+    assert sheet["S1"].value == "图片"
+    assert sheet["S2"].value in (None, "")
+    assert sheet["T1"].value is None
+
+
+@pytest.mark.asyncio
+async def test_purchase_approval_export_fills_stock_transit_price_and_formulas(
+    client: AsyncClient,
+) -> None:
+    """评审表库存量取华星总库存、在途量取同编码申购记录（不看状态）、单价取价格库并预填公式。"""
+    headers = await auth_headers(client, "purchase")
+    plan = await create_purchase_plan(
+        client,
+        headers,
+        "评审表数量物资",
+        code="DQ-APP-QTY",
+        planned_qty="4",
+        subitem_no="GX-QTY",
+    )
+    async with project_session() as session:
+        session.add_all(
+            [
+                HuaXingInventory(
+                    material_code="DQ-APP-QTY", name="交流接触器", quantity=Decimal("10.5"), unit_name="个"
+                ),
+                HuaXingInventory(
+                    material_code="DQ-APP-QTY", name="交流接触器", quantity=Decimal("4.5"), unit_name="个"
+                ),
+                HuaXingInventory(
+                    material_code="DQ-APP-OTHER", name="其他物资", quantity=Decimal("99"), unit_name="个"
+                ),
+            ]
+        )
+        request = PurchaseRequest(purchase_order_no="申购 2026/7/1", purchase_date=date(2026, 7, 1))
+        session.add(request)
+        await session.flush()
+
+        def line(code: str, qty: str, status: str) -> PurchaseRequestLine:
+            return PurchaseRequestLine(
+                purchase_request_id=request.id,
+                plan_date_snapshot=date(2026, 7, 1),
+                material_code_snapshot=code,
+                demand_department_snapshot="HXNI 检修维护部",
+                material_name_snapshot="交流接触器",
+                model_spec_snapshot="M1",
+                unit_name_snapshot="个",
+                actual_demand_person_snapshot="张三",
+                purchase_responsible_snapshot="李工",
+                purchase_qty=Decimal(qty),
+                status=status,
+                usage="检修",
+            )
+
+        session.add_all(
+            [
+                line("DQ-APP-QTY", "3", "已申购"),
+                line("DQ-APP-QTY", "2", "已入库"),
+                line("DQ-APP-OTHER", "100", "已申购"),
+            ]
+        )
+        await session.execute(
+            text("INSERT INTO material_price (material_code, unit_price) VALUES (:code, :price)"),
+            {"code": "DQ-APP-QTY", "price": Decimal("88.5")},
+        )
+        await session.commit()
+
+    _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
+    assert str(sheet["E2"].value) == "4"
+    # 10.5 + 4.5；同编码申购记录 3 + 2（已入库也计入，不看状态）
+    assert float(sheet["J2"].value) == 15
+    assert float(sheet["K2"].value) == 5
+    assert float(sheet["L2"].value) == 88.5
+    assert sheet["M2"].value == "=E2*L2"
+    assert sheet["N2"].value == "=M2/7"
 
 
 @pytest.mark.asyncio
@@ -2501,7 +2577,7 @@ async def test_purchase_approval_export_requires_mandatory_fields(
 
 @pytest.mark.asyncio
 async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) -> None:
-    """申购评审表图片列（P 列）嵌入所选计划附带的原图。"""
+    """申购评审表图片列（S 列）嵌入所选计划附带的原图。"""
     headers = await auth_headers(client, "purchase")
 
     source = BytesIO()
@@ -2520,8 +2596,8 @@ async def test_purchase_approval_export_embeds_plan_images(client: AsyncClient) 
 
     job, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
     assert job["result"]["image_count"] == 1
-    assert sheet["O1"].value == "子项号"
-    assert sheet["P1"].value == "图片"
+    assert sheet["R1"].value == "子项号"
+    assert sheet["S1"].value == "图片"
     assert len(sheet._images) == 1
 
 
@@ -2534,8 +2610,8 @@ async def test_purchase_approval_export_without_images_keeps_empty_column(
     plan = await create_purchase_plan(client, headers, "审批表无图物资", code="DQ-APP-NOIMG")
 
     _, sheet = await run_purchase_approval_export(client, headers, [plan["id"]])
-    assert sheet["P1"].value == "图片"
-    assert sheet["P2"].value in (None, "")
+    assert sheet["S1"].value == "图片"
+    assert sheet["S2"].value in (None, "")
     assert len(sheet._images) == 0
 
 
