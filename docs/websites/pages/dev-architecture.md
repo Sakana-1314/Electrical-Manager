@@ -293,9 +293,9 @@ web/src/
 | `ExportButton.vue` | 导出下拉按钮（基于 `ActionMenuButton`，悬浮即展开），无选项或无数据时禁用 | props：`options: ExportOption[]`、`loading?`、`disabled?`（默认 false）；emit：`select: [key: string]` |
 | `ExportLoadingOverlay.vue` | 全屏「正在生成 Excel，请稍候…」遮罩 | props：`show: boolean` |
 | `FilterExpandButton.vue` | 筛选区展开/收起按钮（`aria-expanded`）：按筛选网格实际排版测量是否需要折叠，排得下一排时隐藏且不标记项，会换行时给第一排之后的项加 `filter-field--folded`，监听容器尺寸 / 子项变化重算 | props：`expanded: boolean`；emit：`update:expanded` |
-| `FormSurface.vue` | 一级编辑表单的统一表面：居中弹窗；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；`detail` 时带 `data-detail-modal` | props：`show`、`title`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
+| `FormSurface.vue` | 一级编辑表单的统一表面：居中弹窗；header / footer 固定、内容区单层滚动；遮罩 / ESC / × 只发事件，由调用方接 `useMaskCloseGuard`；ESC 先让给图片预览 / 下拉面板等已消费事件的上层（一次只关最上层）；`detail` 时带 `data-detail-modal` | props：`show`、`title`、`modalWidth?`、`detail?`、`draggable?`；emits：`update:show`、`close`、`mask-click`、`esc`；slots：`default`、`header-extra`、`footer` |
 | `ImageThumbnails.vue` | 图片缩略图（最多显示 3 张 + 剩余数量），用 `imagePreviewUrl`/`imageUrl` | props：`images: FileObject[]` |
-| `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览），并处理 ESC 只关一层预览的捕获逻辑 | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
+| `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览） | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
 | `LoadingMask.vue` | 元素内局部加载遮罩（模糊宿主 + 居中 loading） | props：`show: boolean`、`text?: string` |
 | `LoginTerminal.vue` | 登录页左侧品牌区的装饰性 AI 终端卡片：内置场景洗牌轮播、逐字打字与 Thinking 动效（`prefers-reduced-motion` 时直接展示整段），不发送真实请求 | props：`scenes: TerminalScene[]`（`{ ask, answer }`） |
 | `MaterialCodeSelector.vue` | 物料编码库弹窗选择器，支持按编码/名称/型号检索分页 | props：`modelValue: string`、`defaultName?`、`defaultModelSpec?`、`disabled?`；emits：`update:modelValue`、`select: [MaterialCodeLibrary]` |
@@ -360,6 +360,7 @@ web/src/
 | --- | --- |
 | `decimal.ts` | Decimal 字符串处理：**前端数量/库存全部用字符串而不是 number**，避免浮点误差与后端 `Decimal` 精度丢失。导出 `isDecimalString(value, decimalPlaces = 1, allowZero = false)`（正则 `^\d+(?:\.\d)?$` + 小数位/整数位上限 + 是否允许 0）、`decimalPlacesOf`、`normalizeDecimal`、`compareDecimal`、`subtractDecimal`，内部用 `BigInt` 对齐小数位比较与相减 |
 | `download.ts` | Blob/URL 下载、`exportDownloadUrl(fileUuid)`、解析 `Content-Disposition` 文件名、`downloadBlobWithDisposition` |
+| `escape.ts` | ESC 分层守卫：`main.ts` 启动时调用 `installEscapeLayerGuard()` 在捕获阶段记录当前 ESC 事件；图片预览（`n-image` 打开的 `.n-image-preview-container`）在上层时调用 `markEventEffectPerformed` 标记事件，避免弹窗一起关闭；`isImagePreviewOpen()`、`isEscapeHandledByInnerLayer()` 供 `FormSurface` 判断是否放行 `@esc` |
 | `image.ts` | 图片类型/大小校验（允许 `image/jpeg`/`png`/`webp`，上限 10MB）、`configureImageBaseUrl`、`imageUrl`、`imagePreviewUrl`；免重复上传相关：`dedupMinBytes`（1MB 门槛）、`shouldCheckDuplicate(file)`、`matchesDedupSlice(file, slice)`（对本地同位置字节做二次校验） |
 | `sha256.ts` | 纯 JS SHA-256（局域网 HTTP 下没有 `crypto.subtle`）：`createSha256()` 增量哈希、`sha256Hex(bytes)`、`readBlobBytes(blob)`（优先 `Blob.arrayBuffer`，回退 `FileReader`）、`hashBlob(blob, { chunkSize, onProgress, shouldAbort })` 分块哈希并在块间让出主线程 |
 | `memoDrafts.ts` | 备忘录未保存草稿的 IndexedDB 暂存：按 `${userId}:${memoId}` 隔离，不可用时静默降级为无操作，另有 `hasPendingDraft` |

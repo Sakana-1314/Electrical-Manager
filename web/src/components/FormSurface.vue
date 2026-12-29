@@ -9,6 +9,7 @@
  */
 import { computed } from 'vue'
 import { NButton, NModal } from 'naive-ui'
+import { isEscapeHandledByInnerLayer } from '@/utils/escape'
 
 const props = withDefaults(
   defineProps<{
@@ -38,6 +39,15 @@ const emit = defineEmits<{
 }>()
 
 const detailAttrs = computed(() => (props.detail ? { 'data-detail-modal': '' } : {}))
+
+/**
+ * n-modal 的 FocusTrap 在 ESC 时无条件回调 `onEsc`（`close-on-esc` 只控制它自己的关闭），
+ * 叠在上层的图片预览 / 下拉面板已经消费这次 ESC 时，编辑弹窗不能跟着一起关。
+ */
+function handleEsc() {
+  if (isEscapeHandledByInnerLayer()) return
+  emit('esc')
+}
 </script>
 
 <template>
@@ -52,7 +62,7 @@ const detailAttrs = computed(() => (props.detail ? { 'data-detail-modal': '' } :
     v-bind="detailAttrs"
     @update:show="emit('update:show', $event)"
     @mask-click="emit('mask-click')"
-    @esc="emit('esc')"
+    @esc="handleEsc"
     @close="emit('close')"
   >
     <template #header>

@@ -476,7 +476,7 @@
 | 弹窗宽度 | 沿用各表单原宽度（`min(宽度, calc(100vw - 24px))`），窄屏自动收缩 |
 | 固定区 | header 与 footer 固定，只有内容区一层滚动；页脚按钮始终可见 |
 | 窄屏 | 宽度不超过视口减左右留白，页脚按钮保持单行 |
-| 关闭 | 遮罩 / ESC / × 分别 emit 给调用方；详情表单必须接 `useMaskCloseGuard`，有未保存修改先确认 |
+| 关闭 | 遮罩 / ESC / × 分别 emit 给调用方；详情表单必须接 `useMaskCloseGuard`，有未保存修改先确认。ESC 一次只关最上层：图片预览 / 下拉面板等上层已处理本次 ESC 时，`FormSurface` 不再 emit `esc` |
 | 修改计数 | 编辑态主按钮显示「保存修改（n 项）」，`n` 来自 `useFormDiff` 的 `changedCount`（按叶子字段值比较，数组按值）；新增态只显示「保存」。不因为 `n=0` 禁用保存（加载下来就缺必填项时仍要能点保存看到校验提示） |
 | 二级弹窗 | 从弹窗里再打开的确认、选择器、历史记录、转入 / 再次申购等仍是**居中弹窗**，不套 FormSurface |
 | 详情标记 | 四类详情（物资 / 流水 / 申购计划 / 申购记录）传 `detail`，由 FormSurface 输出 `data-detail-modal`，`detailModalClose.spec.ts` 守住关闭接线与清单 |
