@@ -11056,9 +11056,7 @@ export interface components {
          *         "planned_qty"
          *       ],
          *       "status": "正常",
-         *       "category": "备品备件",
-         *       "sort_by": "plan_date",
-         *       "sort_order": "desc"
+         *       "category": "备品备件"
          *     }
          */
         PurchasePlanResultExportRequest: {
@@ -11086,14 +11084,6 @@ export interface components {
             status?: components["schemas"]["PurchasePlanStatus"] | components["schemas"]["PurchasePlanStatus"][] | null;
             /** Category */
             category?: string | null;
-            /** Sort By */
-            sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
-            /**
-             * Sort Order
-             * @default asc
-             * @enum {string}
-             */
-            sort_order: "asc" | "desc";
         };
         /**
          * PurchasePlanStatus
@@ -11511,9 +11501,7 @@ export interface components {
          *         "purchase_qty",
          *         "status"
          *       ],
-         *       "status": "已采购",
-         *       "sort_by": "purchase_date",
-         *       "sort_order": "desc"
+         *       "status": "已采购"
          *     }
          */
         PurchaseRecordResultExportRequest: {
@@ -11551,14 +11539,6 @@ export interface components {
              * @default false
              */
             empty_subitem_no: boolean;
-            /** Sort By */
-            sort_by?: ("purchase_qty" | "plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "demand_department" | "material_name" | "model_spec" | "material_code" | "actual_demand_person" | "usage" | "purchase_responsible" | "salesperson" | "status" | "purchase_date" | "images" | "subitem_no") | null;
-            /**
-             * Sort Order
-             * @default asc
-             * @enum {string}
-             */
-            sort_order: "asc" | "desc";
         };
         /**
          * PurchaseRecordSyncOrderApply
@@ -24503,8 +24483,6 @@ export interface operations {
                 category?: string | null;
                 status?: components["schemas"]["PurchasePlanStatus"][] | null;
                 coded?: boolean | null;
-                sort_by?: ("plan_date" | "material_code" | "category" | "urgency" | "demand_department" | "name" | "model_spec" | "planned_qty" | "unit_name" | "actual_demand_person" | "purchase_responsible" | "subitem_no" | "usage" | "images") | null;
-                sort_order?: "asc" | "desc";
                 project_id?: number | null;
                 urgency?: string | null;
                 demand_department?: string | null;
@@ -28501,8 +28479,6 @@ export interface operations {
                 salesperson?: string | null;
                 subitem_no?: string | null;
                 empty_subitem_no?: boolean;
-                sort_by?: ("purchase_qty" | "plan_date" | "purchase_order_no" | "trace_no" | "contract_no" | "vessel_no" | "consolidation_date" | "consolidation_port" | "sailing_date" | "contract_sign_date" | "unit_price" | "category" | "demand_department" | "material_name" | "model_spec" | "material_code" | "actual_demand_person" | "usage" | "purchase_responsible" | "salesperson" | "status" | "purchase_date" | "images" | "subitem_no") | null;
-                sort_order?: "asc" | "desc";
                 project_id?: number | null;
                 material_code?: string | null;
             };

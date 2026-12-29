@@ -69,8 +69,6 @@ func listPurchaseRecords(c *web.Ctx) error {
 	salesperson := p.QueryStr("salesperson", "max=128")
 	subitemNo := p.QueryStr("subitem_no", "max=64")
 	emptySubitemNo := p.QueryBool("empty_subitem_no", false)
-	sortBy := p.QueryStr("sort_by", "oneof="+schema.PurchaseRecordResultColumns)
-	sortOrder := p.QueryStrDefault("sort_order", "asc", "oneof=asc|desc")
 	if err := p.Err(); err != nil {
 		return err
 	}
@@ -79,7 +77,6 @@ func listPurchaseRecords(c *web.Ctx) error {
 		PurchaseOrderNo: purchaseOrderNo, TraceNo: traceNo, Category: category, MaterialCode: materialCode, Name: name, ModelSpec: modelSpec,
 		Usage: usage, ActualDemandPerson: actualDemandPerson, PurchaseResponsible: purchaseResponsible,
 		Salesperson: salesperson, SubitemNo: subitemNo, EmptySubitemNo: emptySubitemNo, Page: page, PageSize: size,
-		SortBy: sortBy, SortOrder: sortOrder,
 	})
 	if err != nil {
 		return err
@@ -146,7 +143,7 @@ func recordExportProcessor(data schema.PurchaseRecordResultExportRequest, projec
 			TraceNo: data.TraceNo, Category: data.Category, Name: data.Name, ModelSpec: data.ModelSpec, Usage: data.Usage,
 			ActualDemandPerson: data.ActualDemandPerson, PurchaseResponsible: data.PurchaseResponsible,
 			Salesperson: data.Salesperson, SubitemNo: data.SubitemNo, EmptySubitemNo: data.EmptySubitemNo,
-			Page: 1, PageSize: common.ExportRowLimit + 1, SortBy: data.SortBy, SortOrder: data.SortOrder,
+			Page: 1, PageSize: common.ExportRowLimit + 1,
 		})
 		if err != nil {
 			return nil, err

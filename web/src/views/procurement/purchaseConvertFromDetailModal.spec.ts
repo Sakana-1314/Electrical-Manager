@@ -211,7 +211,6 @@ async function mountList(view: unknown, path: string, permissions: string[]): Pr
         ExportLoadingOverlay: true,
         ShareLinkDialog: true,
         PurchaseRecordHistoryDialog: true,
-        SortableHeader: true,
       },
     },
   })

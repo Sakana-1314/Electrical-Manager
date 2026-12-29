@@ -11,12 +11,6 @@ import (
 // 申购计划转记录 / 申购记录 / 周期性计划（模板）/ 申购记录同步 / 结果导出的请求与响应模型。
 // 申购计划本身的读写模型见 purchase_material.go。
 
-// PurchasePlanResultColumns 对应 PurchasePlanResultColumn（申购计划结果导出 / 排序列）。
-const PurchasePlanResultColumns = "plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"
-
-// PurchaseRecordResultColumns 对应 PurchaseRecordResultColumn（申购记录结果导出 / 排序列）。
-const PurchaseRecordResultColumns = "purchase_qty|plan_date|purchase_order_no|trace_no|contract_no|vessel_no|consolidation_date|consolidation_port|sailing_date|contract_sign_date|unit_price|category|demand_department|material_name|model_spec|material_code|actual_demand_person|usage|purchase_responsible|salesperson|status|purchase_date|images|subitem_no"
-
 func fieldLoc(loc []any, name string) []any {
 	out := make([]any, 0, len(loc)+1)
 	out = append(out, loc...)
@@ -317,8 +311,6 @@ type PurchasePlanResultExportRequest struct {
 	EmptySubitemNo          bool            `json:"empty_subitem_no"`
 	Status                  json.RawMessage `json:"status"`
 	Category                *string         `json:"category" v:"max=64"`
-	SortBy                  *string         `json:"sort_by" v:"oneof=plan_date|material_code|category|urgency|demand_department|name|model_spec|planned_qty|unit_name|actual_demand_person|purchase_responsible|subitem_no|usage|images"`
-	SortOrder               string          `json:"sort_order" v:"oneof=asc|desc"`
 
 	statuses []string
 	single   bool
@@ -326,7 +318,7 @@ type PurchasePlanResultExportRequest struct {
 
 // NewPurchasePlanResultExportRequest 预填默认值。
 func NewPurchasePlanResultExportRequest() PurchasePlanResultExportRequest {
-	return PurchasePlanResultExportRequest{SortOrder: "asc"}
+	return PurchasePlanResultExportRequest{}
 }
 
 func (r *PurchasePlanResultExportRequest) Validate(loc []any) []web.FieldError {
@@ -398,13 +390,11 @@ type PurchaseRecordResultExportRequest struct {
 	EmptyStatus         bool     `json:"empty_status"`
 	SubitemNo           *string  `json:"subitem_no" v:"max=64"`
 	EmptySubitemNo      bool     `json:"empty_subitem_no"`
-	SortBy              *string  `json:"sort_by" v:"oneof=purchase_qty|plan_date|purchase_order_no|trace_no|contract_no|vessel_no|consolidation_date|consolidation_port|sailing_date|contract_sign_date|unit_price|category|demand_department|material_name|model_spec|material_code|actual_demand_person|usage|purchase_responsible|salesperson|status|purchase_date|images|subitem_no"`
-	SortOrder           string   `json:"sort_order" v:"oneof=asc|desc"`
 }
 
 // NewPurchaseRecordResultExportRequest 预填默认值。
 func NewPurchaseRecordResultExportRequest() PurchaseRecordResultExportRequest {
-	return PurchaseRecordResultExportRequest{SortOrder: "asc"}
+	return PurchaseRecordResultExportRequest{}
 }
 
 func (r *PurchaseRecordResultExportRequest) Validate(loc []any) []web.FieldError {

@@ -21,7 +21,6 @@ import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import PurchaseRecordDetailModal from '@/components/PurchaseRecordDetailModal.vue'
 import ReorderDialog from '@/components/ReorderDialog.vue'
 import FormSurface from '@/components/FormSurface.vue'
-import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
@@ -75,34 +74,7 @@ type RecordFilters = {
   salesperson: string | null
   status: string | null
   subitem_no: string | null
-  sort_by: RecordColumnKey | null
-  sort_order: 'asc' | 'desc' | null
 }
-// fromQuery 在 usePagedTable setup 期同步执行，早于 availableColumns 定义，
-// 需在 hook 调用前声明运行时值用于校验 URL 恢复的 sort_by 合法性。
-const RECORD_SORTABLE_KEYS: readonly RecordColumnKey[] = [
-  'plan_date',
-  'purchase_date',
-  'purchase_order_no',
-  'trace_no',
-  'contract_no',
-  'vessel_no',
-  'consolidation_date',
-  'consolidation_port',
-  'sailing_date',
-  'contract_sign_date',
-  'category',
-  'demand_department',
-  'material_name',
-  'model_spec',
-  'purchase_qty',
-  'usage',
-  'actual_demand_person',
-  'purchase_responsible',
-  'salesperson',
-  'status',
-  'subitem_no',
-]
 const {
   items,
   total,
@@ -133,8 +105,6 @@ const {
       empty_status: f.status === EMPTY_STATUS_FILTER || undefined,
       subitem_no: f.subitem_no && f.subitem_no !== EMPTY_SUBITEM_FILTER ? f.subitem_no : undefined,
       empty_subitem_no: f.subitem_no === EMPTY_SUBITEM_FILTER || undefined,
-      sort_by: f.sort_by || undefined,
-      sort_order: f.sort_order || undefined,
     }),
   initialFilters: () => ({
     project_id: 'all',
@@ -148,35 +118,25 @@ const {
     salesperson: null,
     status: null,
     subitem_no: null,
-    sort_by: null,
-    sort_order: null,
   }),
   onLoaded: () => {
     checkedRowKeys.value = []
   },
   urlSync: {
     routeName: 'purchase-records',
-    fromQuery: (route) => {
-      const sortBy = routeQueryString(route.query.sort_by)
-      const sortOrder = routeQueryString(route.query.sort_order)
-      return {
-        project_id: parseProjectFilter(route.query.project_id),
-        name: routeQueryString(route.query.name),
-        model_spec: routeQueryString(route.query.model_spec),
-        usage: routeQueryString(route.query.usage),
-        trace_no: routeQueryString(route.query.trace_no),
-        purchase_order_no: routeQueryString(route.query.purchase_order_no),
-        actual_demand_person: routeQueryString(route.query.actual_demand_person) || null,
-        purchase_responsible: routeQueryString(route.query.purchase_responsible) || null,
-        salesperson: routeQueryString(route.query.salesperson) || null,
-        status: routeQueryString(route.query.status) || null,
-        subitem_no: routeQueryString(route.query.subitem_no) || null,
-        sort_by: RECORD_SORTABLE_KEYS.includes(sortBy as RecordColumnKey)
-          ? (sortBy as RecordColumnKey)
-          : null,
-        sort_order: sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : null,
-      }
-    },
+    fromQuery: (route) => ({
+      project_id: parseProjectFilter(route.query.project_id),
+      name: routeQueryString(route.query.name),
+      model_spec: routeQueryString(route.query.model_spec),
+      usage: routeQueryString(route.query.usage),
+      trace_no: routeQueryString(route.query.trace_no),
+      purchase_order_no: routeQueryString(route.query.purchase_order_no),
+      actual_demand_person: routeQueryString(route.query.actual_demand_person) || null,
+      purchase_responsible: routeQueryString(route.query.purchase_responsible) || null,
+      salesperson: routeQueryString(route.query.salesperson) || null,
+      status: routeQueryString(route.query.status) || null,
+      subitem_no: routeQueryString(route.query.subitem_no) || null,
+    }),
     toQuery: (f) => ({
       project_id: f.project_id === 'all' ? undefined : f.project_id,
       name: f.name,
@@ -189,8 +149,6 @@ const {
       salesperson: f.salesperson || undefined,
       status: f.status || undefined,
       subitem_no: f.subitem_no || undefined,
-      sort_by: f.sort_by || undefined,
-      sort_order: f.sort_order || undefined,
     }),
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选/keepAlive 重新激活时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
@@ -220,10 +178,6 @@ const reorderItems = computed<ReorderItem[]>(() =>
   })),
 )
 function openReorder() {
-  if (filters.sort_by) {
-    message.warning('请先将排序恢复为默认后再调整顺序')
-    return
-  }
   if (items.value.length < 2) return
   showReorder.value = true
 }
@@ -644,38 +598,13 @@ const visibleColumnKeys = ref<RecordColumnKey[]>(
   availableColumns.filter((item) => !defaultHiddenColumnKeys.has(item.key)).map((item) => item.key),
 )
 const fieldOptions = availableColumns.map((item) => ({ label: item.label, value: item.key }))
-const columns = computed<DataTableColumns<PurchaseRecord>>(() => {
-  const sortBy = filters.sort_by
-  const sortOrder = filters.sort_order
-  return preventTableColumnCompression([
-    ...availableColumns
+const columns = computed<DataTableColumns<PurchaseRecord>>(() =>
+  preventTableColumnCompression(
+    availableColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
-      .map((item): DataTableBaseColumn<PurchaseRecord> & { mobileLabel: string } => ({
-        ...item.column,
-        // 移动端卡片用纯文本标签（列头已改成渲染函数，不能直接取 title）
-        mobileLabel: item.label,
-        // 列头改为下拉菜单（默认/升序/降序），不再用 Naive UI 的内置点击循环
-        title: () =>
-          h(SortableHeader, {
-            label: item.label,
-            sortByKey: item.key,
-            sortBy,
-            sortOrder,
-            onSelect: (order) => handleSortSelect(item.key, order),
-          }),
-      })),
-  ])
-})
-function handleSortSelect(key: RecordColumnKey, order: SortOptionKey) {
-  if (order === 'default') {
-    filters.sort_by = null
-    filters.sort_order = null
-  } else {
-    filters.sort_by = key
-    filters.sort_order = order
-  }
-  void query()
-}
+      .map((item) => item.column),
+  ),
+)
 useShiftWheelHorizontalScroll(tableAreaRef)
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as RecordColumnKey[]
@@ -748,8 +677,6 @@ async function exportResults() {
           ? filters.subitem_no
           : undefined,
       empty_subitem_no: filters.subitem_no === EMPTY_SUBITEM_FILTER,
-      sort_by: filters.sort_by || undefined,
-      sort_order: filters.sort_order || 'asc',
     })
     if (!job.file_uuid) {
       throw new AppError({

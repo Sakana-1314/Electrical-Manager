@@ -121,8 +121,6 @@ func listMaterials(c *web.Ctx) error {
 	planDateTo := p.QueryDate("plan_date_to")
 	status := p.QueryStrList("status", "oneof=正常|暂不申购|已归档")
 	coded := p.QueryBoolPtr("coded")
-	sortBy := p.QueryStr("sort_by", "oneof="+schema.PurchasePlanResultColumns)
-	sortOrder := p.QueryStrDefault("sort_order", "asc", "oneof=asc|desc")
 	if err := p.Err(); err != nil {
 		return err
 	}
@@ -142,7 +140,6 @@ func listMaterials(c *web.Ctx) error {
 		Category: category, Urgency: urgency, DemandDepartment: demandDepartment,
 		PlanDateFrom: planDateFrom, PlanDateTo: planDateTo,
 		Status: status, Coded: coded, Page: page, PageSize: size,
-		SortBy: sortBy, SortOrder: sortOrder,
 	})
 	if err != nil {
 		return err
@@ -239,7 +236,7 @@ func materialExportProcessor(data schema.PurchasePlanResultExportRequest, export
 			Name: data.Name, ModelSpec: data.ModelSpec, ActualDemandPerson: data.ActualDemandPerson,
 			EmptyActualDemandPerson: data.EmptyActualDemandPerson, SubitemNo: data.SubitemNo,
 			EmptySubitemNo: data.EmptySubitemNo, Category: data.Category, Status: exportStatus,
-			Page: 1, PageSize: common.ExportRowLimit + 1, SortBy: data.SortBy, SortOrder: data.SortOrder,
+			Page: 1, PageSize: common.ExportRowLimit + 1,
 		})
 		if err != nil {
 			return nil, err

@@ -252,7 +252,7 @@
 | 表格尺寸 | 表头 / 内容行的字号、行高、内边距、字重全部走 `--list-table-*` 令牌（表头字号 `--list-table-header-font-size`、行高 `--list-table-header-line-height`，内容行 `--list-table-font-size` / `--list-table-line-height`）；`n-data-table` 与 `n-table` 同一套，页面不再单独写 `:deep(.n-data-table-th/td)` |
 | 行悬停 | 淡蓝背景，不改文字颜色 |
 | 分页 | 列表页分页器 `.page:has(.data-table) .pagination-bar` **桌面端悬浮固定在视口底部右侧**：**克制圆角的圆角矩形**（`border-radius: var(--radius-floating)` = `8px`，不用胶囊大圆角）、磨砂玻璃材质（`--color-glass-surface` / `--color-glass-border` + `backdrop-filter: blur(var(--blur-floating)) saturate(140%)` + `box-shadow: var(--shadow-floating)`）、高度与回顶圆钮 / 批量条统一取 `--floating-dock-height`（桌面 `42px`）；**四周内边距统一 `6px`**，内部页码按钮与每页条数选择器统一缩至 `28px`（28 + 6×2 + 边框 2 = 42px）；`bottom: var(--floating-dock-bottom)`、`z-index: 95`，不占表格卡片高度。平板（769–1023px）有分页器的页面把回顶圆钮 / 批量悬浮条抬高 `58px` 避让。**手机端（≤768px）分页器回到列表卡片底部文档流**（`position: static`、高度 `auto`、透明底且无模糊，顶部细分隔线），由 `ResponsivePagination` 渲染紧凑触屏分页条：`上一页` / `第 x / y 页 · 共 N 条` / `下一页`，隐藏密集页码与每页条数下拉，按钮高度取 `--floating-dock-height`（`40px`）；翻页后列表自动滚回数据卡片顶部。弹窗内分页在手机端同样使用该紧凑分页条，桌面端走原文档流 `.pagination-bar` |
-| 移动端形态 | ≤768px 时 `PersistentDataTable` 不再渲染宽表，改用 `components/MobileTableCards.vue`：一条记录一张卡，第一列做标题、其余列「标签 + 值」、操作列放卡片底部；与桌面表格共用同一份 `columns` / `data` / `row-key` / `row-props`，页面零改动，桌面端列宽拖动与横向滚动不变（折叠规则见 `utils/mobileCards.ts`）。列头是渲染函数（如排序下拉 `SortableHeader`）时，列定义须补 `mobileLabel` 纯文本标签，避免移动端把函数源码当字段名。**只留记录卡片一层**：手机端（`@media (max-width: 768px)` 下 `.data-card:has(.mobile-table-cards)`）外层 `data-card` 不再作为卡片存在——边框、阴影、圆角、底色全部去掉（透明）、内容区内边距归零，卡片留白交给 `.mobile-table-cards`（横向内边距为 0，卡片与筛选卡片等其它元素左右对齐）；每张记录卡片保留白底与 1px 边框 |
+| 移动端形态 | ≤768px 时 `PersistentDataTable` 不再渲染宽表，改用 `components/MobileTableCards.vue`：一条记录一张卡，第一列做标题、其余列「标签 + 值」、操作列放卡片底部；与桌面表格共用同一份 `columns` / `data` / `row-key` / `row-props`，页面零改动，桌面端列宽拖动与横向滚动不变（折叠规则见 `utils/mobileCards.ts`）。列头是渲染函数时，列定义须补 `mobileLabel` 纯文本标签，避免移动端把函数源码当字段名。**只留记录卡片一层**：手机端（`@media (max-width: 768px)` 下 `.data-card:has(.mobile-table-cards)`）外层 `data-card` 不再作为卡片存在——边框、阴影、圆角、底色全部去掉（透明）、内容区内边距归零，卡片留白交给 `.mobile-table-cards`（横向内边距为 0，卡片与筛选卡片等其它元素左右对齐）；每张记录卡片保留白底与 1px 边框 |
 | 操作列 | 行点击进详情时，仍保留明确文字操作或可感知的鼠标状态 |
 | 列宽 | 统一引用 `web/src/constants/table.ts`，见下表 |
 | 字段选择 | 列多且用户只关心其中几列时，筛选操作行**左侧**放 `ColumnVisibilityPicker`（文案“已显示 N 个字段”；不要放进右侧 `.filter-action-buttons`，没有筛选卡片的页面放页头左侧 `.page-actions-start`，业务操作仍靠右）：列定义抽成 `availableColumns`（`key` + `label` + `column`），可见列用 `ref` 驱动 `computed` 过滤，`scroll-x` 用过滤后的列重算；默认全选、至少保留 1 列，勾选结果按 `storage-key="<模块>.<页面>.visible-columns.v<N>"` 存 localStorage，字段变动时递增 `v` 版本 |
@@ -485,7 +485,7 @@
 
 ### 菜单统一规范（下拉 / 选择器 / 右键 / 用户菜单）
 
-所有浮出来的菜单是同一套设计：左下角用户菜单、表格行的操作 / 导出 / 批量下拉、排序下拉、标签页「⋯」、
+所有浮出来的菜单是同一套设计：左下角用户菜单、表格行的操作 / 导出 / 批量下拉、标签页「⋯」、
 筛选里的下拉与日期面板、应用内右键菜单，全部遵守下表。
 
 | 项 | 要求 |

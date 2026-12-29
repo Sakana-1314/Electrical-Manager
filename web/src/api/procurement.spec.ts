@@ -76,13 +76,11 @@ describe('申购导出接口的项目参数', () => {
     const requests = captureRequests()
     const planPayload = {
       columns: ['name' as const],
-      sort_order: 'asc' as const,
       empty_actual_demand_person: false,
       empty_subitem_no: false,
     }
     const recordPayload = {
       columns: ['material_name' as const],
-      sort_order: 'asc' as const,
       empty_status: false,
       empty_subitem_no: false,
     }

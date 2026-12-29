@@ -946,33 +946,6 @@ func applyRecordSortUpdates(s *db.Session, updates []recordSortUpdate) error {
 
 // ---------------- 查询 ----------------
 
-// PurchaseRecordSortColumns 申购记录列表可排序列白名单（sort_by → 列）。
-var PurchaseRecordSortColumns = map[string]string{
-	"plan_date":            "l.plan_date_snapshot",
-	"category":             "l.category_snapshot",
-	"demand_department":    "l.demand_department_snapshot",
-	"material_name":        "l.material_name_snapshot",
-	"model_spec":           "l.model_spec_snapshot",
-	"material_code":        "l.material_code_snapshot",
-	"actual_demand_person": "l.actual_demand_person_snapshot",
-	"purchase_responsible": "l.purchase_responsible_snapshot",
-	"purchase_date":        "r.purchase_date",
-	"purchase_order_no":    "r.purchase_order_no",
-	"contract_no":          "r.contract_no",
-	"vessel_no":            "l.vessel_no",
-	"consolidation_date":   "r.consolidation_date",
-	"consolidation_port":   "r.consolidation_port",
-	"sailing_date":         "r.sailing_date",
-	"trace_no":             "l.trace_no",
-	"contract_sign_date":   "l.contract_sign_date",
-	"unit_price":           "l.unit_price",
-	"purchase_qty":         "l.purchase_qty",
-	"usage":                "l.`usage`",
-	"subitem_no":           "l.subitem_no",
-	"salesperson":          "l.salesperson",
-	"status":               "l.status",
-}
-
 func castText(col string) string { return "CAST(" + col + " AS VARCHAR)" }
 
 // PurchaseRecordSearchColumns search_field → 列表达式。
@@ -1047,8 +1020,6 @@ type RecordSearch struct {
 	EmptySubitemNo      bool
 	Page                int64
 	PageSize            int64
-	SortBy              *string
-	SortOrder           string // "asc"（默认）/ "desc"
 }
 
 func nonEmpty(p *string) bool { return p != nil && *p != "" }
@@ -1093,19 +1064,10 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 	if err := s.Get(&total, "SELECT COUNT(*)"+recordFrom+w.SQL(), w.Args...); err != nil {
 		return nil, 0, err
 	}
-	var order string
-	if col, ok := PurchaseRecordSortColumns[derefStr(q.SortBy)]; ok && nonEmpty(q.SortBy) {
-		dir := "ASC"
-		if q.SortOrder != "" && q.SortOrder != "asc" {
-			dir = "DESC"
-		}
-		order = col + " " + dir + ", l.id DESC"
-	} else {
-		// 默认按手动维护的展示顺序（sort_order 越小越靠前）；都为 0（未调整过或新转入）时回落到
-		// 原有的申购单号、追溯号倒序，保证未调整顺序时的展示与历史一致。
-		order = "l.sort_order ASC, (r.purchase_order_no IS NULL OR TRIM(r.purchase_order_no) = ''), r.purchase_order_no DESC, " +
-			"(l.trace_no IS NULL OR TRIM(l.trace_no) = ''), l.trace_no DESC, l.id DESC"
-	}
+	// 按手动维护的展示顺序输出（sort_order 越小越靠前）；都为 0（未调整过或新转入）时回落到
+	// 原有的申购单号、追溯号倒序，保证未调整顺序时的展示与历史一致。
+	const order = "l.sort_order ASC, (r.purchase_order_no IS NULL OR TRIM(r.purchase_order_no) = ''), r.purchase_order_no DESC, " +
+		"(l.trace_no IS NULL OR TRIM(l.trace_no) = ''), l.trace_no DESC, l.id DESC"
 	args := append(append([]any{}, w.Args...), q.PageSize, common.Offset(q.Page, q.PageSize))
 	var rows []model.PurchaseRequestLine
 	if err := s.Select(&rows, "SELECT "+model.Prefixed("l", model.ColsPurchaseRequestLine)+recordFrom+w.SQL()+" ORDER BY "+order+" LIMIT ? OFFSET ?", args...); err != nil {
@@ -1116,13 +1078,6 @@ func SearchPurchaseRecords(s *db.Session, q RecordSearch) ([]*Line, int64, error
 		return nil, 0, err
 	}
 	return lines, total, nil
-}
-
-func derefStr(p *string) string {
-	if p == nil {
-		return ""
-	}
-	return *p
 }
 
 // RecordedMaterialCodes 返回申购记录中已出现过的物料编码集合（按当前会话的项目上下文过滤）。

@@ -10,8 +10,7 @@ import type { VNodeChild } from 'vue'
  * 横向滚动都不受影响——两套渲染共用同一份 columns / data，不存在第二套数据源。
  *
  * 只处理可展示的列：选择列（`type: 'selection'`）、展开列（`type: 'expand'`）与没有标题的列跳过。
- * 列头是渲染函数（如申购计划 / 申购记录的排序下拉 `SortableHeader`）时，用列上的
- * `mobileLabel` 纯文本做卡片标签，不能把函数转成字符串显示源码。
+ * 列头是渲染函数时，用列上的 `mobileLabel` 纯文本做卡片标签，不能把函数转成字符串显示源码。
  */
 export interface MobileCardField {
   /** 列标题（作为字段标签）。 */

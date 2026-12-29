@@ -187,7 +187,6 @@ async function mountList(view: unknown, path: string): Promise<Router> {
         ExportLoadingOverlay: true,
         ShareLinkDialog: true,
         PurchaseRecordHistoryDialog: true,
-        SortableHeader: true,
       },
     },
   })

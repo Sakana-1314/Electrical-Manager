@@ -8836,39 +8836,6 @@ paths:
           - type: boolean
           - type: 'null'
           title: Coded
-      - name: sort_by
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - enum:
-            - plan_date
-            - material_code
-            - category
-            - urgency
-            - demand_department
-            - name
-            - model_spec
-            - planned_qty
-            - unit_name
-            - actual_demand_person
-            - purchase_responsible
-            - subitem_no
-            - usage
-            - images
-            type: string
-          - type: 'null'
-          title: Sort By
-      - name: sort_order
-        in: query
-        required: false
-        schema:
-          enum:
-          - asc
-          - desc
-          type: string
-          default: asc
-          title: Sort Order
       - name: project_id
         in: query
         required: false
@@ -12390,49 +12357,6 @@ paths:
           type: boolean
           default: false
           title: Empty Subitem No
-      - name: sort_by
-        in: query
-        required: false
-        schema:
-          anyOf:
-          - enum:
-            - purchase_qty
-            - plan_date
-            - purchase_order_no
-            - trace_no
-            - contract_no
-            - vessel_no
-            - consolidation_date
-            - consolidation_port
-            - sailing_date
-            - contract_sign_date
-            - unit_price
-            - category
-            - demand_department
-            - material_name
-            - model_spec
-            - material_code
-            - actual_demand_person
-            - usage
-            - purchase_responsible
-            - salesperson
-            - status
-            - purchase_date
-            - images
-            - subitem_no
-            type: string
-          - type: 'null'
-          title: Sort By
-      - name: sort_order
-        in: query
-        required: false
-        schema:
-          enum:
-          - asc
-          - desc
-          type: string
-          default: asc
-          title: Sort Order
       - name: project_id
         in: query
         required: false
@@ -33035,33 +32959,6 @@ components:
             maxLength: 64
           - type: 'null'
           title: Category
-        sort_by:
-          anyOf:
-          - type: string
-            enum:
-            - plan_date
-            - material_code
-            - category
-            - urgency
-            - demand_department
-            - name
-            - model_spec
-            - planned_qty
-            - unit_name
-            - actual_demand_person
-            - purchase_responsible
-            - subitem_no
-            - usage
-            - images
-          - type: 'null'
-          title: Sort By
-        sort_order:
-          type: string
-          enum:
-          - asc
-          - desc
-          title: Sort Order
-          default: asc
       additionalProperties: false
       type: object
       required:
@@ -33074,8 +32971,6 @@ components:
         - planned_qty
         status: 正常
         category: 备品备件
-        sort_by: plan_date
-        sort_order: desc
     PurchasePlanStatus:
       type: string
       enum:
@@ -33858,43 +33753,6 @@ components:
           type: boolean
           title: Empty Subitem No
           default: false
-        sort_by:
-          anyOf:
-          - type: string
-            enum:
-            - purchase_qty
-            - plan_date
-            - purchase_order_no
-            - trace_no
-            - contract_no
-            - vessel_no
-            - consolidation_date
-            - consolidation_port
-            - sailing_date
-            - contract_sign_date
-            - unit_price
-            - category
-            - demand_department
-            - material_name
-            - model_spec
-            - material_code
-            - actual_demand_person
-            - usage
-            - purchase_responsible
-            - salesperson
-            - status
-            - purchase_date
-            - images
-            - subitem_no
-          - type: 'null'
-          title: Sort By
-        sort_order:
-          type: string
-          enum:
-          - asc
-          - desc
-          title: Sort Order
-          default: asc
       additionalProperties: false
       type: object
       required:
@@ -33907,8 +33765,6 @@ components:
         - purchase_qty
         - status
         status: 已采购
-        sort_by: purchase_date
-        sort_order: desc
     PurchaseRecordSyncOrderApply:
       properties:
         items:
