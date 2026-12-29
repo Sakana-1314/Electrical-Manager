@@ -14,9 +14,11 @@
  * 组件只管交互，取数仍由页面负责：
  * - `sections` 由页面按自己的维度组装，见 buildSection；
  * - 面板里改的值都进草稿，点「确定」才发 `change`；「重置」清空并立即发 `change`。
- * - 搜索框的输入 / 回车发 `search`，页面自己做防抖后取数。
+ * - 搜索框只在回车提交 / 清空 / 点历史记录时发 `search`，输入过程不发请求；
+ *   提交的非空关键词按 `historyKey` 写入本地搜索历史，聚焦时展示可点选、可清除。
  */
 const { getMessages } = require('../../utils/i18n');
+const searchHistory = require('../../utils/searchHistory');
 
 /** 分区类型：单选胶囊 / 多选下拉 / 数值区间 / 日期区间。 */
 const KIND_SINGLE = 'single';
@@ -27,8 +29,22 @@ const KIND_DATE_RANGE = 'dateRange';
 Component({
   properties: {
     /** 搜索框当前值（综合搜索，页面持有，便于分享参数回填）。 */
-    keyword: { type: String, value: '' },
+    keyword: {
+      type: String,
+      value: '',
+      observer(value) {
+        this.setData({ searchValue: value || '' });
+      },
+    },
     placeholder: { type: String, value: '' },
+    /** 搜索历史的页面分区 key（缺省退回当前页面路由）。 */
+    historyKey: {
+      type: String,
+      value: '',
+      observer() {
+        this.loadHistory();
+      },
+    },
     /**
      * 分字段搜索的字段清单：[{ key, label, placeholder }]。
      *
@@ -86,6 +102,11 @@ Component({
 
   data: {
     visible: false,
+    /** 搜索框输入中的文本：输入过程只更新它，回车才发 search。 */
+    searchValue: '',
+    /** 当前页面的本地搜索历史。 */
+    historyItems: [],
+    historyVisible: false,
     /** 面板内的草稿值，点「确定」才回传给页面。 */
     draft: {},
     /** 当前展开的多选下拉分区 key（同一时间只展开一个）。 */
@@ -106,6 +127,16 @@ Component({
     // t-picker / date-time-picker 从底部面板内打开，需抬高面板与遮罩层级。
     pickerPopupProps: { zIndex: 11700, overlayProps: { zIndex: 11600 } },
     i18n: getMessages(),
+  },
+
+  lifetimes: {
+    attached() {
+      this.setData({ searchValue: this.data.keyword || '' });
+      this.loadHistory();
+    },
+    detached() {
+      this.clearHistoryBlurTimer();
+    },
   },
 
   methods: {
@@ -182,12 +213,86 @@ Component({
       this.setData({ sectionsView, fieldRows, activeCount });
     },
 
+    /** 搜索历史分区 key：页面显式传入，缺省退回当前页面路由。 */
+    historyStorageKey() {
+      const explicit = String(this.data.historyKey || '').trim();
+      if (explicit) return explicit;
+      try {
+        if (typeof getCurrentPages === 'function') {
+          const pages = getCurrentPages();
+          const current = pages && pages[pages.length - 1];
+          if (current && current.route) return String(current.route);
+        }
+      } catch (_error) {
+        // 取不到页面路由时退回通用分区
+      }
+      return 'default';
+    },
+
+    loadHistory() {
+      this.setData({ historyItems: searchHistory.load(this.historyStorageKey()) });
+    },
+
+    clearHistoryBlurTimer() {
+      if (this._historyBlurTimer) {
+        clearTimeout(this._historyBlurTimer);
+        this._historyBlurTimer = null;
+      }
+    },
+
+    /** 输入过程只更新输入框文本，不发请求；按回车才真正搜索。 */
     onSearchInput(event) {
-      this.triggerEvent('search', { value: event.detail.value || '' });
+      this.setData({ searchValue: (event.detail && event.detail.value) || '' });
     },
 
     onSearchSubmit(event) {
-      this.triggerEvent('search', { value: (event.detail && event.detail.value) || '' });
+      this.clearHistoryBlurTimer();
+      const raw = event.detail ? event.detail.value : undefined;
+      const value = String(raw !== undefined ? raw : this.data.searchValue || '');
+      this.setData({ searchValue: value, historyVisible: false });
+      if (value.trim()) {
+        this.setData({ historyItems: searchHistory.add(this.historyStorageKey(), value) });
+      }
+      this.triggerEvent('search', { value });
+    },
+
+    /** 点清除按钮：按空关键词立即重查，并收起历史浮层。 */
+    onSearchClear() {
+      this.clearHistoryBlurTimer();
+      this.setData({ searchValue: '', historyVisible: false });
+      this.triggerEvent('search', { value: '' });
+    },
+
+    onSearchFocus() {
+      this.clearHistoryBlurTimer();
+      const historyItems = searchHistory.load(this.historyStorageKey());
+      this.setData({ historyItems, historyVisible: historyItems.length > 0 });
+    },
+
+    onSearchBlur() {
+      this.clearHistoryBlurTimer();
+      // 延迟收起，避免点到历史记录时 blur 先把浮层藏掉导致 tap 落空。
+      this._historyBlurTimer = setTimeout(() => {
+        this._historyBlurTimer = null;
+        this.setData({ historyVisible: false });
+      }, 150);
+    },
+
+    onHistoryTap(event) {
+      this.clearHistoryBlurTimer();
+      const value = String(
+        (event.currentTarget && event.currentTarget.dataset && event.currentTarget.dataset.value) || '',
+      );
+      if (!value) return;
+      const historyItems = searchHistory.add(this.historyStorageKey(), value);
+      this.setData({ searchValue: value, historyVisible: false, historyItems });
+      this.triggerEvent('search', { value });
+    },
+
+    clearHistory() {
+      this.clearHistoryBlurTimer();
+      searchHistory.clear(this.historyStorageKey());
+      this.setData({ historyItems: [], historyVisible: false });
     },
 
     // ---------------- 分字段组合搜索 ----------------

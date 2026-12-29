@@ -294,6 +294,9 @@ function loadFilterPanel() {
   Object.keys(componentConfig.methods).forEach((name) => {
     component[name] = componentConfig.methods[name].bind(component);
   });
+  if (componentConfig.lifetimes && componentConfig.lifetimes.attached) {
+    componentConfig.lifetimes.attached.call(component);
+  }
   return component;
 }
 
@@ -635,6 +638,75 @@ async function run() {
     'applied value must still be marked inside the panel',
   );
   panel.closeSheet();
+
+  // ===== 搜索框：回车才发 search，输入过程只更新文本；搜索历史按页面持久化 =====
+  storage.delete('searchHistory:test-panel');
+  const searchPanel = loadFilterPanel();
+  searchPanel.setProperty('historyKey', 'test-panel');
+  searchPanel.events.length = 0;
+  searchPanel.onSearchInput({ detail: { value: '接触器' } });
+  assert(searchPanel.data.searchValue === '接触器', 'typing must update search text');
+  assert(searchPanel.events.length === 0, 'typing must not emit search');
+  searchPanel.onSearchSubmit({ detail: { value: '接触器' } });
+  let searchEvent = searchPanel.events.pop();
+  assert(
+    searchEvent.name === 'search' && searchEvent.detail.value === '接触器',
+    'enter must emit search with the typed value',
+  );
+  assert(
+    storage.get('searchHistory:test-panel')[0] === '接触器',
+    'submitted keyword must be stored in search history',
+  );
+  assert(searchPanel.data.historyItems[0] === '接触器', 'history list must refresh after submit');
+  searchPanel.onSearchSubmit({ detail: { value: '断路器' } });
+  searchPanel.onSearchSubmit({ detail: { value: '接触器' } });
+  assert.deepStrictEqual(
+    searchPanel.data.historyItems,
+    ['接触器', '断路器'],
+    'search history dedupes and keeps newest first',
+  );
+  searchPanel.onSearchSubmit({ detail: { value: '   ' } });
+  assert.deepStrictEqual(
+    searchPanel.data.historyItems,
+    ['接触器', '断路器'],
+    'blank keyword must not enter search history',
+  );
+  searchPanel.onSearchFocus();
+  assert(
+    searchPanel.data.historyVisible === true && searchPanel.data.historyItems.length === 2,
+    'focusing search shows saved history',
+  );
+  searchPanel.events.length = 0;
+  searchPanel.onHistoryTap({ currentTarget: { dataset: { value: '断路器' } } });
+  searchEvent = searchPanel.events.pop();
+  assert(
+    searchEvent.name === 'search' && searchEvent.detail.value === '断路器',
+    'tapping a history entry searches immediately',
+  );
+  assert(
+    searchPanel.data.searchValue === '断路器' && searchPanel.data.historyVisible === false,
+    'history tap fills the box and closes the panel',
+  );
+  assert.deepStrictEqual(searchPanel.data.historyItems, ['断路器', '接触器'], 'history reorders on reuse');
+  searchPanel.onSearchFocus();
+  searchPanel.events.length = 0;
+  searchPanel.onSearchClear();
+  searchEvent = searchPanel.events.pop();
+  assert(
+    searchEvent.name === 'search' && searchEvent.detail.value === '',
+    'clearing must emit an empty search',
+  );
+  assert(searchPanel.data.searchValue === '' && searchPanel.data.historyVisible === false);
+  searchPanel.onSearchFocus();
+  searchPanel.clearHistory();
+  assert(searchPanel.data.historyItems.length === 0 && searchPanel.data.historyVisible === false);
+  assert(!storage.has('searchHistory:test-panel'), 'clearHistory must remove stored history');
+  searchPanel.setProperty('keyword', '分享词');
+  assert(searchPanel.data.searchValue === '分享词', 'keyword prop must sync into the search box');
+  // 页面分区互不串：另一个 key 读不到这个页面的历史
+  const otherPanel = loadFilterPanel();
+  otherPanel.setProperty('historyKey', 'other-panel');
+  assert(otherPanel.data.historyItems.length === 0, 'search history must be isolated per page key');
 
   // ===== 申购计划页 =====
   global.__responses = {

@@ -4,6 +4,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="material-codes"
       placeholder="{{i18n.materialCodeSearchPlaceholder}}"
       field-defs="{{fieldDefs}}"
       field-values="{{fieldValues}}"

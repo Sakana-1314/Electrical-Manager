@@ -1,14 +1,12 @@
 <app-navbar title="{{i18n.stockMaterialsTitle}}" />
 <view class="page-shell list-page stock-materials-page">
   <view class="list-tools">
-    <view class="search-row">
-      <t-search
-        value="{{keyword}}"
-        placeholder="{{i18n.stockMaterialSearchPlaceholder}}"
-        maxlength="255"
-        bind:change="onSearchChange"
-      />
-    </view>
+    <filter-panel
+      keyword="{{keyword}}"
+      history-key="stock-materials"
+      placeholder="{{i18n.stockMaterialSearchPlaceholder}}"
+      bind:search="onSearchChange"
+    />
     <view wx:if="{{canWrite}}" class="action-bar">
       <view class="action-chip" hover-class="action-chip-active" bind:tap="openCreate">
         <view class="action-chip-icon"><t-icon name="add" size="32rpx" /></view>

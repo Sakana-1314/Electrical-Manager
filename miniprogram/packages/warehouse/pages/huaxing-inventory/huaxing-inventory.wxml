@@ -5,6 +5,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="huaxing-inventory"
       placeholder="{{i18n.huaxingInventorySearchPlaceholder}}"
       sections="{{filterSections}}"
       active="{{filters}}"

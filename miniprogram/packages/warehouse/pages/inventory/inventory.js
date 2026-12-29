@@ -156,10 +156,6 @@ Page({
     void this.loadInventory(true);
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     if (this.data.liteMode) void this.loadLastImport();
     await this.loadInventory(true);
@@ -188,10 +184,7 @@ Page({
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => {
-      void this.loadInventory(true);
-    }, 350);
+    void this.loadInventory(true);
   },
 
   /** 筛选面板确认：整体替换筛选值与分字段条件后重新取第一页。 */

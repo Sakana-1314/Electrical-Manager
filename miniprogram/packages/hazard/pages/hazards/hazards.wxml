@@ -4,6 +4,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="hazards"
       placeholder="{{i18n.hazardSearchPlaceholder}}"
       sections="{{filterSections}}"
       active="{{filters}}"

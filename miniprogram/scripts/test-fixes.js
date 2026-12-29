@@ -20,6 +20,19 @@ async function main() {
   i18n.initializeI18n();
   const { formatApiError } = require(path.join(root, 'utils/request.js'));
 
+  // 搜索历史按页面分区存本地：去重、最新在前、最多 10 条、可清除。
+  const searchHistory = require(path.join(root, 'utils/searchHistory.js'));
+  assert.deepStrictEqual(searchHistory.load('unit-a'), []);
+  searchHistory.add('unit-a', ' 接触器 ');
+  searchHistory.add('unit-a', '断路器');
+  searchHistory.add('unit-a', '接触器');
+  assert.deepStrictEqual(searchHistory.load('unit-a'), ['接触器', '断路器']);
+  assert.deepStrictEqual(searchHistory.load('unit-b'), [], 'search history must not leak across keys');
+  for (let i = 0; i < 12; i += 1) searchHistory.add('unit-a', `关键词${i}`);
+  assert.strictEqual(searchHistory.load('unit-a').length, searchHistory.MAX_ITEMS);
+  searchHistory.clear('unit-a');
+  assert.deepStrictEqual(searchHistory.load('unit-a'), []);
+
   // 403 FORBIDDEN 保留服务端具体原因
   const forbidden = formatApiError(
     { code: 'FORBIDDEN', message: '没有操作该报修单的权限' },
