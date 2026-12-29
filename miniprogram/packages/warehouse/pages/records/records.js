@@ -145,10 +145,6 @@ Page({
     }
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadRecords(true);
     wx.stopPullDownRefresh();
@@ -175,8 +171,7 @@ Page({
 
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadRecords(true), 350);
+    void this.loadRecords(true);
   },
 
   onFilterChange(event) {

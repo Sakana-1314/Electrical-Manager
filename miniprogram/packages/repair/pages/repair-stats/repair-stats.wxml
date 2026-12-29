@@ -23,6 +23,7 @@
     <view class="list-tools">
       <filter-panel
         keyword="{{keyword}}"
+        history-key="repair-stats"
         placeholder="{{i18n.repairSearchPlaceholder}}"
         sections="{{filterSections}}"
         active="{{filters}}"

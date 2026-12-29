@@ -4,10 +4,10 @@
   "backgroundTextStyle": "dark",
   "usingComponents": {
     "app-navbar": "/components/app-navbar/app-navbar",
+    "filter-panel": "/components/filter-panel/filter-panel",
     "t-empty": "tdesign-miniprogram/empty/empty",
     "t-icon": "tdesign-miniprogram/icon/icon",
     "t-loading": "tdesign-miniprogram/loading/loading",
-    "t-search": "tdesign-miniprogram/search/search",
     "t-tag": "tdesign-miniprogram/tag/tag",
     "t-toast": "tdesign-miniprogram/toast/toast"
   }

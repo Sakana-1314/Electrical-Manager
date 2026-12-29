@@ -1,8 +1,82 @@
 /* 筛选栏：搜索占满剩余宽度，右侧是一个固定宽度的筛选按钮（带已选数量角标）。 */
+.filter-bar-wrap {
+  position: relative;
+}
+
 .filter-bar {
   display: flex;
   align-items: center;
   gap: 16rpx;
+}
+
+/* 搜索历史浮层：贴在搜索框下方，不挤占列表布局。 */
+.search-history {
+  position: absolute;
+  top: calc(100% + 8rpx);
+  right: 0;
+  left: 0;
+  z-index: 20;
+  overflow: hidden;
+  border: 2rpx solid var(--app-card-border);
+  border-radius: 24rpx;
+  background: var(--app-surface);
+  box-shadow: 0 12rpx 32rpx var(--app-shadow-color);
+}
+
+.search-history-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20rpx 24rpx 8rpx;
+}
+
+.search-history-title {
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.search-history-clear {
+  padding: 8rpx 0 8rpx 24rpx;
+  color: var(--app-brand-text);
+  font-size: 26rpx;
+  line-height: 1.4;
+}
+
+.search-history-list {
+  max-height: 360rpx;
+  padding: 4rpx 8rpx 12rpx;
+  box-sizing: border-box;
+}
+
+.search-history-item {
+  display: flex;
+  min-height: 76rpx;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 16rpx;
+  border-radius: 16rpx;
+  color: var(--app-text-strong);
+  font-size: 28rpx;
+  line-height: 1.4;
+}
+
+.search-history-item-hover {
+  background: var(--app-surface-soft);
+}
+
+.search-history-icon {
+  flex: none;
+  color: var(--app-text-secondary);
+}
+
+.search-history-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .filter-search {

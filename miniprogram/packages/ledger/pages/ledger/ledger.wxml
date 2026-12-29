@@ -3,6 +3,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="ledger"
       placeholder="{{i18n.ledgerSearchPlaceholder}}"
       sections="{{filterSections}}"
       active="{{filters}}"

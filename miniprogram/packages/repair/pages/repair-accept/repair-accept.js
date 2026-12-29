@@ -110,10 +110,6 @@ Page({
     void this.loadRepairs(true);
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadRepairs(true);
     wx.stopPullDownRefresh();
@@ -140,8 +136,7 @@ Page({
 
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadRepairs(true), 350);
+    void this.loadRepairs(true);
   },
 
   onFilterChange(event) {

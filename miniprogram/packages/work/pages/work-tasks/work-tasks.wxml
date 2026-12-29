@@ -3,6 +3,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="work-tasks"
       placeholder="{{i18n.workSearchPlaceholder}}"
       sections="{{filterSections}}"
       active="{{filters}}"

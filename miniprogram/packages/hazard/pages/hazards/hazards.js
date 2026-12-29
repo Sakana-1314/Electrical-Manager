@@ -168,10 +168,6 @@ Page({
     void this.loadHazards(true);
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadHazards(true);
     wx.stopPullDownRefresh();
@@ -199,8 +195,7 @@ Page({
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadHazards(true), 350);
+    void this.loadHazards(true);
   },
 
   /** 筛选面板确认：整体替换筛选值与分字段值后重新取第一页。 */

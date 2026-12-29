@@ -49,10 +49,6 @@ Page({
     this.loadedOnce = true;
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadMaterials(true);
     wx.stopPullDownRefresh();
@@ -77,8 +73,7 @@ Page({
 
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadMaterials(true), 350);
+    void this.loadMaterials(true);
   },
 
   async loadMaterials(reset) {

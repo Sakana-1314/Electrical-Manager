@@ -76,10 +76,6 @@ Page({
     }
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadCodes(true);
     wx.stopPullDownRefresh();
@@ -105,8 +101,7 @@ Page({
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
     this.setData({ keyword: (event.detail && event.detail.value) || '' });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadCodes(true), 350);
+    void this.loadCodes(true);
   },
 
   /**

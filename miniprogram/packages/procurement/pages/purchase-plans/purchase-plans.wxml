@@ -3,6 +3,7 @@
   <view class="list-tools">
     <filter-panel
       keyword="{{keyword}}"
+      history-key="purchase-plans"
       placeholder="{{i18n.purchasePlanSearchPlaceholder}}"
       sections="{{filterSections}}"
       active="{{filters}}"

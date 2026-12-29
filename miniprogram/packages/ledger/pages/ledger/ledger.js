@@ -77,10 +77,6 @@ Page({
     void this.loadLedger(true);
   },
 
-  onUnload() {
-    clearTimeout(this.searchTimer);
-  },
-
   async onPullDownRefresh() {
     await this.loadLedger(true);
     wx.stopPullDownRefresh();
@@ -104,9 +100,8 @@ Page({
   },
 
   onSearchChange(event) {
-    this.setData({ keyword: event.detail.value });
-    clearTimeout(this.searchTimer);
-    this.searchTimer = setTimeout(() => void this.loadLedger(true), 350);
+    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    void this.loadLedger(true);
   },
 
   /** 筛选面板确认：标签单选，条件没变时不重复请求。 */

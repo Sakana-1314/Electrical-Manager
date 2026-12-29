@@ -1,28 +1,56 @@
-<!-- 收起态：一行「搜索 + 筛选按钮」。搜索框只做综合搜索（跨字段 OR）；
+<!-- 收起态：一行「搜索 + 筛选按钮」。搜索框只做综合搜索（跨字段 OR），回车才发请求；
      多字段组合搜索在面板里，每个字段一个输入框，填几个就组合几个。 -->
-<view class="filter-bar">
-  <view class="filter-search">
-    <t-search
-      value="{{keyword}}"
-      placeholder="{{placeholder}}"
-      shape="round"
-      confirm-type="search"
-      bind:change="onSearchInput"
-      bind:submit="onSearchSubmit"
-    />
+<view class="filter-bar-wrap">
+  <view class="filter-bar">
+    <view class="filter-search">
+      <t-search
+        value="{{searchValue}}"
+        placeholder="{{placeholder}}"
+        shape="round"
+        confirm-type="search"
+        bind:change="onSearchInput"
+        bind:submit="onSearchSubmit"
+        bind:clear="onSearchClear"
+        bind:focus="onSearchFocus"
+        bind:blur="onSearchBlur"
+      />
+    </view>
+    <!-- 没有筛选维度也没有分字段搜索时（如精简模式）只留搜索框，按钮不占位置。 -->
+    <view
+      wx:if="{{sectionsView.length || fieldDefsView.length}}"
+      class="filter-trigger {{activeCount ? 'filter-trigger-active' : ''}}"
+      hover-class="filter-trigger-hover"
+      aria-role="button"
+      aria-label="{{i18n.filterTitle}}"
+      aria-expanded="{{visible}}"
+      bind:tap="openSheet"
+    >
+      <t-icon name="filter" size="32rpx" />
+      <text wx:if="{{activeCount}}" class="filter-trigger-count">{{activeCount}}</text>
+    </view>
   </view>
-  <!-- 没有筛选维度也没有分字段搜索时（如精简模式）只留搜索框，按钮不占位置。 -->
-  <view
-    wx:if="{{sectionsView.length || fieldDefsView.length}}"
-    class="filter-trigger {{activeCount ? 'filter-trigger-active' : ''}}"
-    hover-class="filter-trigger-hover"
-    aria-role="button"
-    aria-label="{{i18n.filterTitle}}"
-    aria-expanded="{{visible}}"
-    bind:tap="openSheet"
-  >
-    <t-icon name="filter" size="32rpx" />
-    <text wx:if="{{activeCount}}" class="filter-trigger-count">{{activeCount}}</text>
+
+  <!-- 搜索历史：输入框聚焦时展开，点历史词直接搜索，可一键清除 -->
+  <view wx:if="{{historyVisible && historyItems.length}}" class="search-history">
+    <view class="search-history-head">
+      <text class="search-history-title">{{i18n.searchHistoryTitle}}</text>
+      <view class="search-history-clear" hover-class="filter-chip-hover" catch:tap="clearHistory">
+        {{i18n.searchHistoryClear}}
+      </view>
+    </view>
+    <scroll-view class="search-history-list" scroll-y enhanced show-scrollbar="{{false}}">
+      <view
+        wx:for="{{historyItems}}"
+        wx:key="*this"
+        class="search-history-item"
+        hover-class="search-history-item-hover"
+        data-value="{{item}}"
+        catch:tap="onHistoryTap"
+      >
+        <t-icon class="search-history-icon" name="history" size="28rpx" />
+        <text class="search-history-text">{{item}}</text>
+      </view>
+    </scroll-view>
   </view>
 </view>
 
