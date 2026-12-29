@@ -1842,7 +1842,7 @@ async function run() {
     const savedResponses = global.__responses;
     const originalNavigateTo = global.wx.navigateTo;
     storage.set('miniProgramAccessToken', 'access-token');
-    storage.set('miniProgramWebBaseUrl', 'https://web.example.com');
+    storage.set('miniProgramWebBaseUrl', 'https://web.example.com/');
     storage.set('currentProjectId', 2);
     global.__responses = {
       '/projects': [
@@ -1851,6 +1851,17 @@ async function run() {
       ],
       '/auth/handoff-codes': { code: 'handoff-code-1' },
     };
+    await page.loadProfile();
+    assert(
+      page.data.webBaseUrl === 'https://web.example.com',
+      'profile must resolve the web version base url without trailing slash',
+    );
+    global.__clipboard = '';
+    page.copyWebVersionLink();
+    assert(
+      global.__clipboard === 'https://web.example.com',
+      'copyWebVersionLink must copy the web version base url',
+    );
     const navigated = [];
     global.wx.navigateTo = (options) => {
       navigated.push(options.url);

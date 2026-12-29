@@ -115,16 +115,26 @@
   min-width: 0;
 }
 
-/* 进入网页版入口：整行可点，中性白卡。 */
+/* 进入网页版 / 复制网页版链接：中性白卡，左右两个可点区域。 */
 .records-entry {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  align-items: stretch;
   margin-top: 20rpx;
-  padding: 26rpx 28rpx;
+  overflow: hidden;
   border: 2rpx solid var(--app-card-border);
   border-radius: 24rpx;
   background: var(--app-surface);
+  transition: background 120ms ease;
+}
+
+.records-entry-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 26rpx 24rpx 26rpx 28rpx;
   transition: background 120ms ease;
 }
 
@@ -134,20 +144,57 @@
 
 .records-entry-main {
   display: flex;
+  min-width: 0;
   align-items: center;
   gap: 12rpx;
 }
 
 .records-entry-text {
+  overflow: hidden;
   color: var(--app-text-strong);
   font-size: 28rpx;
   font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .records-entry-icon {
+  flex: none;
   color: var(--app-brand-text);
 }
 
 .records-entry-arrow {
+  flex: none;
   color: var(--app-text-secondary);
+}
+
+.records-entry-divider {
+  flex: none;
+  width: 2rpx;
+  margin: 20rpx 0;
+  background: var(--app-divider);
+}
+
+.records-entry-copy {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8rpx;
+  padding: 0 24rpx;
+  color: var(--app-brand-text);
+  font-size: 26rpx;
+  font-weight: 500;
+  transition: background 120ms ease;
+}
+
+.records-entry-copy-disabled {
+  opacity: 0.45;
+}
+
+.records-entry-copy-icon {
+  flex: none;
+}
+
+.records-entry-copy-text {
+  white-space: nowrap;
 }

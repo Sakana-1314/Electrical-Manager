@@ -16,6 +16,15 @@ function formatDateTime(value) {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** 网页版站点地址（登录响应 web_base_url 优先，本机缓存兜底），去掉末尾斜杠。 */
+function resolveWebBaseUrl(session) {
+  return String(
+    (session && session.web_base_url) || wx.getStorageSync('miniProgramWebBaseUrl') || '',
+  )
+    .trim()
+    .replace(/\/+$/, '');
+}
+
 Page({
   data: {
     loading: true,
@@ -26,6 +35,8 @@ Page({
     mcpFailed: false,
     mcpUrl: '',
     mcpJson: '',
+    /** 网页版站点地址（复制网页版链接用）。 */
+    webBaseUrl: '',
     // 「进入网页版」按钮的请求中态
     openingWeb: false,
     miniProgramUpdatedAt: buildUploadTime || t('unknown'),
@@ -70,6 +81,7 @@ Page({
           registered_at: formatDateTime(user.created_at),
         }),
         permissionCountLabel,
+        webBaseUrl: resolveWebBaseUrl(session),
         loading: false,
       });
       void this.loadMcpToken();
@@ -118,6 +130,10 @@ Page({
     this.copyText(this.data.mcpJson);
   },
 
+  copyWebVersionLink() {
+    this.copyText(this.data.webBaseUrl);
+  },
+
   /**
    * 进入网页版：先创建一次性登录交接码，再在当前小程序内打开 `/web-open?code=…`
    * 由网页兑换完整会话。
@@ -137,9 +153,7 @@ Page({
       const accessToken = String(
         (session && session.access_token) || wx.getStorageSync('miniProgramAccessToken') || '',
       );
-      const webBaseUrl = String(
-        (session && session.web_base_url) || wx.getStorageSync('miniProgramWebBaseUrl') || '',
-      ).replace(/\/+$/, '');
+      const webBaseUrl = resolveWebBaseUrl(session);
       if (!accessToken || !webBaseUrl) throw new Error(t('webOpenFailed'));
       const [handoff] = await Promise.all([
         request({ url: '/auth/handoff-codes', method: 'POST' }),
