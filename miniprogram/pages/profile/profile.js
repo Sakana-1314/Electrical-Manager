@@ -2,6 +2,7 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../utils/request');
 const { getMessages, t } = require('../../utils/i18n');
 const { cleanStringFields } = require('../../utils/display');
+const { resolveMcpJson, resolveMcpUrl } = require('../../utils/mcp');
 const { ensureProject, getCurrentProjectId } = require('../../utils/project');
 const { uploadTime: buildUploadTime } = require('../../config/build-info');
 const Toast = toastModule.default || toastModule;
@@ -20,6 +21,11 @@ Page({
     loading: true,
     failed: false,
     user: null,
+    // MCP 地址 / JSON 配置（令牌读取接口每次回显已保存的接口令牌）
+    mcpLoading: false,
+    mcpFailed: false,
+    mcpUrl: '',
+    mcpJson: '',
     // 「进入网页版」按钮的请求中态
     openingWeb: false,
     miniProgramUpdatedAt: buildUploadTime || t('unknown'),
@@ -66,6 +72,7 @@ Page({
         permissionCountLabel,
         loading: false,
       });
+      void this.loadMcpToken();
     } catch (_error) {
       this.setData({ loading: false, failed: true });
     }
@@ -73,6 +80,42 @@ Page({
 
   retry() {
     void this.loadProfile();
+  },
+
+  /** 读取当前用户的接口令牌（首次自动生成，不轮换），生成 MCP 地址与 JSON 配置。 */
+  async loadMcpToken() {
+    this.setData({ mcpLoading: true, mcpFailed: false });
+    try {
+      const info = await request({ url: '/auth/me/api-token' });
+      const token = String((info && info.api_token) || '');
+      if (!token) throw new Error(t('mcpConfigLoadFailed'));
+      this.setData({
+        mcpUrl: resolveMcpUrl(token),
+        mcpJson: resolveMcpJson(token),
+        mcpLoading: false,
+      });
+    } catch (_error) {
+      this.setData({ mcpLoading: false, mcpFailed: true, mcpUrl: '', mcpJson: '' });
+    }
+  },
+
+  /** 静默写入剪贴板（按既有复制约定不弹提示）。 */
+  copyText(value) {
+    if (!value) return;
+    wx.setClipboardData({
+      data: value,
+      success: () => {
+        if (typeof wx.hideToast === 'function') wx.hideToast();
+      },
+    });
+  },
+
+  copyMcpUrl() {
+    this.copyText(this.data.mcpUrl);
+  },
+
+  copyMcpJson() {
+    this.copyText(this.data.mcpJson);
   },
 
   /**

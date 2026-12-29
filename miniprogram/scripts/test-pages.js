@@ -47,6 +47,11 @@ global.wx = {
   navigateTo: () => {},
   scanCode: () => {},
   showModal: () => {},
+  setClipboardData: (options = {}) => {
+    global.__clipboard = options.data;
+    if (options.success) options.success();
+  },
+  hideToast: () => {},
   pageScrollTo: () => {},
   stopPullDownRefresh: () => {},
   createSelectorQuery: () => {
@@ -1712,6 +1717,50 @@ async function run() {
       page.onProjectPickerConfirm === undefined,
     'profile must not provide project switching',
   );
+
+  // MCP 配置：个人信息页读取接口令牌并生成与网页端一致的 MCP 地址 / JSON，可静默复制。
+  {
+    const savedResponses = global.__responses;
+    global.__responses = {
+      '/auth/me/api-token': {
+        id: 1,
+        username: 'zhangsan',
+        display_name: '张三',
+        api_token: '11111111-1111-4111-8111-111111111111',
+      },
+    };
+    await page.loadMcpToken();
+    const { apiBaseUrl } = require(path.join(root, 'config/api.js'));
+    const endpoint = `${apiBaseUrl}/mcp/`;
+    assert(
+      page.data.mcpUrl === `${endpoint}?token=11111111-1111-4111-8111-111111111111`,
+      'profile must build the MCP URL from the API base and echoed token',
+    );
+    const mcpJson = JSON.parse(page.data.mcpJson);
+    assert(
+      mcpJson.mcpServers &&
+        mcpJson.mcpServers['电气无忧'] &&
+        mcpJson.mcpServers['电气无忧'].url === endpoint &&
+        mcpJson.mcpServers['电气无忧'].headers['X-API-Token'] ===
+          '11111111-1111-4111-8111-111111111111',
+      'profile MCP JSON must match the web client config shape',
+    );
+    assert(!page.data.mcpJson.includes('project_id'), 'MCP config must not carry project_id');
+    global.__clipboard = '';
+    page.copyMcpUrl();
+    assert(global.__clipboard === page.data.mcpUrl, 'copyMcpUrl must write the MCP URL to clipboard');
+    page.copyMcpJson();
+    assert(global.__clipboard === page.data.mcpJson, 'copyMcpJson must write the MCP JSON to clipboard');
+
+    // 令牌为空或请求失败时给出可点击重试态，不生成半截地址。
+    global.__responses = { '/auth/me/api-token': { api_token: null } };
+    await page.loadMcpToken();
+    assert(
+      page.data.mcpFailed === true && page.data.mcpUrl === '',
+      'missing token must switch the MCP block to retry state',
+    );
+    global.__responses = savedResponses;
+  }
 
   // 进入网页版：在当前小程序 web-view 页打开，并带上已解析的 project_id 与一次性交接码。
   {
