@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useDialog, useMessage } from 'naive-ui'
-import { markEventEffectPerformed } from 'naive-ui/es/_utils/event/index'
 import { fileApi } from '@/api/files'
 import type { FileObject } from '@/api/generated'
 import {
@@ -139,17 +138,7 @@ watch(hasPending, (value) => {
   if (!value) stopElapsedTicker()
 })
 
-// n-image 内置预览与 n-modal 的 ESC 监听都挂在 document bubble 阶段；预览关闭自身时不会标记事件，
-// 导致按一次 ESC 预览和弹窗同时关闭。这里用 capture 阶段监听，在预览打开时把 ESC 标记为已被内层消费，
-// 让 n-modal 的 eventEffectNotPerformed 短路，实现一次只关一层。
-function handleEscapeCapture(event: KeyboardEvent) {
-  if (event.code === 'Escape' && document.querySelector('.n-image-preview-container')) {
-    markEventEffectPerformed(event)
-  }
-}
-onMounted(() => document.addEventListener('keydown', handleEscapeCapture, true))
 onBeforeUnmount(() => {
-  document.removeEventListener('keydown', handleEscapeCapture, true)
   // 卸载时中止在途请求、停掉摘要校验并释放本地预览地址，避免内存泄漏
   stopElapsedTicker()
   for (const item of pending) {

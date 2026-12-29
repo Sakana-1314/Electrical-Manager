@@ -74,7 +74,9 @@ describe('详情弹窗的关闭接线', () => {
     expect(formSurface!.source).toContain(':close-on-esc="false"')
     // 遮罩 / ESC / × 三条路径交给调用方决定是否关闭。
     expect(formSurface!.source).toContain(`@mask-click="emit('mask-click')"`)
-    expect(formSurface!.source).toContain(`@esc="emit('esc')"`)
+    // ESC 由 handleEsc 接：先判断有没有被图片预览 / 下拉面板等上层消费，再决定是否 emit
+    expect(formSurface!.source).toContain(`@esc="handleEsc"`)
+    expect(formSurface!.source).toContain(`isEscapeHandledByInnerLayer()`)
     expect(formSurface!.source).toContain(`@update:show="emit('update:show', $event)"`)
   })
 

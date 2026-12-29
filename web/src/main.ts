@@ -5,10 +5,12 @@ import router from './router'
 import { ensureBackendSelected } from './api/backend'
 import { useThemeStore } from './stores/theme'
 import { loadNaiveDarkTheme } from './utils/naiveDarkTheme'
+import { installEscapeLayerGuard } from './utils/escape'
 import { installStaleChunkRecovery, resumePendingRoute } from './utils/staleChunk'
 import './styles.css'
 
 async function bootstrap() {
+  installEscapeLayerGuard()
   const app = createApp(App)
   const pinia = createPinia()
   app.use(pinia).use(router)
