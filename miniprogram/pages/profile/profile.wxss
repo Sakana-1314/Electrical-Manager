@@ -77,6 +77,44 @@
   word-break: break-all;
 }
 
+/* MCP 配置卡：地址独占一行可长按选中，下面两个复制按钮并排。 */
+.mcp-body {
+  padding: 24rpx 32rpx 28rpx;
+}
+
+.mcp-url-label {
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+  line-height: 1.4;
+}
+
+.mcp-url-text {
+  margin-top: 8rpx;
+  color: var(--app-text-strong);
+  font-size: 26rpx;
+  line-height: 1.5;
+  word-break: break-all;
+}
+
+.mcp-url-placeholder {
+  color: var(--app-text-secondary);
+}
+
+.mcp-url-failed {
+  color: var(--app-status-danger);
+}
+
+.mcp-actions {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.mcp-action {
+  flex: 1;
+  min-width: 0;
+}
+
 /* 进入网页版入口：整行可点，中性白卡。 */
 .records-entry {
   display: flex;

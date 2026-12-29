@@ -44,6 +44,22 @@ async function main() {
   const unauthorized = formatApiError({ code: 'UNAUTHORIZED' }, 'requestFailed');
   assert.strictEqual(unauthorized.message, i18n.t('loginRequired'));
 
+  // MCP 地址 / JSON 生成：与网页端同格式（地址只带 token，JSON 走请求头）。
+  const mcp = require(path.join(root, 'utils/mcp.js'));
+  assert.strictEqual(
+    mcp.resolveMcpUrl('a+b/c', 'https://api.example.com/api/v1'),
+    'https://api.example.com/api/v1/mcp/?token=a%2Bb%2Fc',
+  );
+  assert.deepStrictEqual(JSON.parse(mcp.resolveMcpJson('token-value', 'https://api.example.com/api/v1')), {
+    mcpServers: {
+      电气无忧: {
+        type: 'http',
+        url: 'https://api.example.com/api/v1/mcp/',
+        headers: { 'X-API-Token': 'token-value' },
+      },
+    },
+  });
+
   // 默认项目兜底：is_default 不能因 projectSummary 裁剪而丢失（默认项不在列表首位时仍能选对）
   const requestPath = require.resolve(path.join(root, 'utils/request.js'));
   delete require.cache[requestPath];

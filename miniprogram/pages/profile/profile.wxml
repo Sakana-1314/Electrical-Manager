@@ -39,6 +39,46 @@
       </view>
     </view>
 
+    <!-- MCP 配置：与网页端「用户设置」一致，复制带令牌的 MCP 地址与客户端 JSON。 -->
+    <view class="section-card">
+      <view class="section-heading"><view class="section-title">{{i18n.mcpConfig}}</view></view>
+      <view class="section-divider"></view>
+      <view class="mcp-body">
+        <view class="mcp-url-label">{{i18n.mcpAddress}}</view>
+        <view wx:if="{{mcpLoading}}" class="mcp-url-text mcp-url-placeholder">
+          {{i18n.loadingGeneric}}
+        </view>
+        <view wx:elif="{{mcpFailed}}" class="mcp-url-text mcp-url-failed" bind:tap="loadMcpToken">
+          {{i18n.mcpConfigLoadFailed}}
+        </view>
+        <view wx:else class="mcp-url-text"><text user-select="{{true}}">{{mcpUrl}}</text></view>
+        <view class="mcp-actions">
+          <t-button
+            class="mcp-action"
+            theme="primary"
+            variant="outline"
+            size="small"
+            block
+            disabled="{{!mcpUrl}}"
+            bind:tap="copyMcpUrl"
+          >
+            {{i18n.copyMcpAddress}}
+          </t-button>
+          <t-button
+            class="mcp-action"
+            theme="primary"
+            variant="outline"
+            size="small"
+            block
+            disabled="{{!mcpJson}}"
+            bind:tap="copyMcpJson"
+          >
+            {{i18n.copyMcpJson}}
+          </t-button>
+        </view>
+      </view>
+    </view>
+
     <!-- 进入网页版：把当前登录令牌交给小程序内 web-view 打开网页版（所有登录用户可用）。 -->
     <view
       class="records-entry"
