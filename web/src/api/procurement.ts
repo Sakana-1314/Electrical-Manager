@@ -67,8 +67,6 @@ export interface PurchaseMaterialListQuery extends PagedQueryParams {
   empty_subitem_no?: boolean
   category?: string
   status?: PurchasePlanStatus[]
-  sort_by?: string
-  sort_order?: 'asc' | 'desc'
 }
 
 /** 申购记录列表查询（records 与导出共享筛选字段） */
@@ -90,8 +88,6 @@ export interface PurchaseRecordListQuery extends PagedQueryParams {
   /** 单字段搜索的字段名（后端白名单，如 material_code）；需与 search_value 成对使用 */
   search_field?: string
   search_value?: string
-  sort_by?: string
-  sort_order?: 'asc' | 'desc'
 }
 
 /** 未编码物资查询（uncodedMaterials 内部追加 coded:false） */

@@ -85,16 +85,6 @@ describe('移动端表格卡片', () => {
     expect(JSON.stringify(cards[0]!.fields.map((field) => field.label))).not.toContain('=>')
   })
 
-  it('申购计划 / 申购记录的排序列头都提供移动端纯文本标签', () => {
-    for (const relative of [
-      'src/views/procurement/PurchaseMaterialsView.vue',
-      'src/views/procurement/PurchaseRequestsView.vue',
-    ]) {
-      const source = readFileSync(`${process.cwd()}/${relative}`, 'utf8')
-      expect(source, relative).toContain('mobileLabel: item.label')
-    }
-  })
-
   it('卡片排版只在移动端断点内定义，桌面端表格规则不被改动', () => {
     const cards = readFileSync(`${process.cwd()}/src/components/MobileTableCards.vue`, 'utf8')
     expect(cards).toContain('mobile-table-cards')

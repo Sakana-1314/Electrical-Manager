@@ -197,7 +197,6 @@ async function mountKeptAlive(view: unknown, path: string): Promise<KeptAliveHan
         ExportLoadingOverlay: true,
         ShareLinkDialog: true,
         PurchaseRecordHistoryDialog: true,
-        SortableHeader: true,
       },
     },
   })

@@ -643,7 +643,7 @@ async def test_purchase_records_default_to_purchase_and_trace_number_order(
 
 
 @pytest.mark.asyncio
-async def test_purchase_plan_list_supports_arbitrary_column_sorting(
+async def test_purchase_plan_list_keeps_display_order_and_ignores_sort_params(
     client: AsyncClient,
 ) -> None:
     headers = await auth_headers(client, "purchase")
@@ -657,45 +657,28 @@ async def test_purchase_plan_list_supports_arbitrary_column_sorting(
         client, headers, "Bravo", code="SORT-B-03", actual_demand_person="丙"
     )
 
-    asc_response = await client.get(
-        "/api/v1/procurement/plans",
-        headers=headers,
-        params={"sort_by": "name", "sort_order": "asc"},
-    )
-    assert asc_response.status_code == 200, asc_response.text
-    assert [item["name"] for item in asc_response.json()["items"]] == [
-        "Alpha",
-        "Bravo",
-        "Zebra",
-    ]
-
-    desc_response = await client.get(
-        "/api/v1/procurement/plans",
-        headers=headers,
-        params={"sort_by": "name", "sort_order": "desc"},
-    )
-    assert desc_response.status_code == 200, desc_response.text
-    assert [item["name"] for item in desc_response.json()["items"]] == [
-        "Zebra",
-        "Bravo",
-        "Alpha",
-    ]
-
-    default_response = await client.get(
-        "/api/v1/procurement/plans",
-        headers=headers,
-    )
-    assert default_response.status_code == 200, default_response.text
-    # 未传 sort_by 时保持默认 id 倒序
-    assert [item["id"] for item in default_response.json()["items"]] == [
-        bravo["id"],
-        alpha["id"],
-        zebra["id"],
-    ]
+    # 已移除按列排序：默认按 id 倒序，旧的 sort_by / sort_order 参数不再改变展示顺序。
+    for params in (
+        {},
+        {"sort_by": "name", "sort_order": "asc"},
+        {"sort_by": "name", "sort_order": "desc"},
+        {"sort_by": "not_a_column"},
+    ):
+        response = await client.get(
+            "/api/v1/procurement/plans",
+            headers=headers,
+            params=params,
+        )
+        assert response.status_code == 200, response.text
+        assert [item["id"] for item in response.json()["items"]] == [
+            bravo["id"],
+            alpha["id"],
+            zebra["id"],
+        ]
 
 
 @pytest.mark.asyncio
-async def test_purchase_record_list_supports_arbitrary_column_sorting(
+async def test_purchase_record_list_keeps_display_order_and_ignores_sort_params(
     client: AsyncClient,
 ) -> None:
     headers = await auth_headers(client, "purchase")
@@ -727,57 +710,23 @@ async def test_purchase_record_list_supports_arbitrary_column_sorting(
         salesperson="李业务",
     )
 
-    desc_response = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "purchase_order_no", "sort_order": "desc"},
-    )
-    assert desc_response.status_code == 200, desc_response.text
-    assert [item["purchase_order_no"] for item in desc_response.json()["items"]] == [
-        "SG-SORT-003",
-        "SG-SORT-002",
-        "SG-SORT-001",
-    ]
-
-    name_asc = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "purchase_order_no", "sort_order": "asc"},
-    )
-    assert name_asc.status_code == 200, name_asc.text
-    assert [item["purchase_order_no"] for item in name_asc.json()["items"]] == [
-        "SG-SORT-001",
-        "SG-SORT-002",
-        "SG-SORT-003",
-    ]
-
-
-@pytest.mark.asyncio
-async def test_purchase_record_sort_by_subitem_no(client: AsyncClient) -> None:
-    headers = await auth_headers(client, "purchase")
-    first = await create_purchase_plan(
-        client, headers, "子项乙", code="DQ-SORT-SUB-2", subitem_no="02-02"
-    )
-    second = await create_purchase_plan(
-        client, headers, "子项甲", code="DQ-SORT-SUB-1", subitem_no="01-01"
-    )
-    await move_to_record(client, headers, int(first["id"]))
-    await move_to_record(client, headers, int(second["id"]))
-
-    asc = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "subitem_no", "sort_order": "asc"},
-    )
-    assert asc.status_code == 200, asc.text
-    assert [item["subitem_no"] for item in asc.json()["items"]] == ["01-01", "02-02"]
-
-    desc = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "subitem_no", "sort_order": "desc"},
-    )
-    assert [item["subitem_no"] for item in desc.json()["items"]] == ["02-02", "01-01"]
+    for params in (
+        {},
+        {"sort_by": "purchase_order_no", "sort_order": "desc"},
+        {"sort_by": "purchase_order_no", "sort_order": "asc"},
+        {"sort_by": "not_a_column"},
+    ):
+        response = await client.get(
+            "/api/v1/procurement/records",
+            headers=headers,
+            params=params,
+        )
+        assert response.status_code == 200, response.text
+        assert [item["purchase_order_no"] for item in response.json()["items"]] == [
+            "SG-SORT-003",
+            "SG-SORT-002",
+            "SG-SORT-001",
+        ]
 
 
 @pytest.mark.asyncio
@@ -800,14 +749,6 @@ async def test_purchase_plans_can_reorder_in_default_order(client: AsyncClient) 
         second["id"],
         third["id"],
     ]
-
-    # 显式按列排序仍以列排序为准，不受手动顺序影响。
-    by_name = await client.get(
-        "/api/v1/procurement/plans",
-        headers=headers,
-        params={"sort_by": "name", "sort_order": "desc"},
-    )
-    assert [item["name"] for item in by_name.json()["items"]] == ["Plan-C", "Plan-B", "Plan-A"]
 
     # 调整后新建的计划 sort_order=0，仍排在最前（与之前「新计划在前」一致）。
     newest = await create_purchase_plan(client, headers, "Plan-D", code="ORDER-PLAN-4")
@@ -894,14 +835,6 @@ async def test_purchase_records_can_reorder_in_default_order(client: AsyncClient
     listing = await client.get("/api/v1/procurement/records", headers=headers)
     assert [item["line_id"] for item in listing.json()["items"]] == reordered
 
-    # 显式按列排序仍优先于手动顺序。
-    by_order = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "purchase_order_no", "sort_order": "desc"},
-    )
-    assert [item["purchase_order_no"] for item in by_order.json()["items"]][0] == "ORDER-B"
-
     missing = await client.patch(
         "/api/v1/procurement/records/order",
         headers=headers,
@@ -935,26 +868,6 @@ async def test_purchase_records_can_reorder_in_default_order(client: AsyncClient
         json={"ids": [reordered[0], other_record["line_id"]]},
     )
     assert forbidden.status_code == 400 and forbidden.json()["code"] == "NOT_FOUND"
-
-
-@pytest.mark.asyncio
-async def test_purchase_list_sort_by_whitelist_rejects_unknown_column(
-    client: AsyncClient,
-) -> None:
-    headers = await auth_headers(client, "purchase")
-    plan_response = await client.get(
-        "/api/v1/procurement/plans",
-        headers=headers,
-        params={"sort_by": "not_a_column"},
-    )
-    assert plan_response.status_code == 422, plan_response.text
-
-    record_response = await client.get(
-        "/api/v1/procurement/records",
-        headers=headers,
-        params={"sort_by": "not_a_column"},
-    )
-    assert record_response.status_code == 422, record_response.text
 
 
 @pytest.mark.asyncio
@@ -2360,8 +2273,9 @@ async def test_purchase_application_export_marks_repeat_material_as_demand_incre
     )
     assert response.status_code == 200, response.text
     sheet = load_workbook(BytesIO(response.content)).active
-    assert sheet["J2"].value == "物料需求增加"
-    assert sheet["J3"].value == "首次申购"
+    # 导出按系统展示顺序（同 sort_order 时 id 倒序）：后创建的首次申购计划在前。
+    assert sheet["J2"].value == "首次申购"
+    assert sheet["J3"].value == "物料需求增加"
 
 
 @pytest.mark.asyncio
@@ -2600,10 +2514,11 @@ async def test_purchase_application_export_compares_material_and_plan_models(
     )
     assert response.status_code == 200, response.text
     sheet = load_workbook(BytesIO(response.content)).active
-    assert sheet["N2"].value == "CODE-M1"
-    assert sheet["O2"].value == "一致"
-    assert sheet["N3"].value == "CODE-M2"
-    assert sheet["O3"].value == "PLAN-M2"
+    # 按系统展示顺序（id 倒序）：后创建的异型号物资在前。
+    assert sheet["N2"].value == "CODE-M2"
+    assert sheet["O2"].value == "PLAN-M2"
+    assert sheet["N3"].value == "CODE-M1"
+    assert sheet["O3"].value == "一致"
     for cell in ("N2", "O2", "N3", "O3"):
         assert sheet[cell].fill.fill_type == "solid"
         assert sheet[cell].fill.fgColor.rgb in ("00D9EAD3", "FFD9EAD3", "D9EAD3")
@@ -2840,6 +2755,138 @@ async def test_purchase_result_exports_respect_project_filter(client: AsyncClien
     record_sheet = load_workbook(BytesIO(record_file.content)).active
     assert record_sheet.max_row == 2
     assert record_sheet["B2"].value == "DQ-PROJ-2"
+
+
+@pytest.mark.asyncio
+async def test_purchase_plan_exports_follow_system_display_order(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(client, headers, "顺序导出甲", code="ORDER-EXP-1")
+    second = await create_purchase_plan(client, headers, "顺序导出乙", code="ORDER-EXP-2")
+    third = await create_purchase_plan(client, headers, "顺序导出丙", code="ORDER-EXP-3")
+    desired = [second["id"], third["id"], first["id"]]
+    reorder = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": desired},
+    )
+    assert reorder.status_code == 204, reorder.text
+    listing = await client.get(
+        "/api/v1/procurement/plans",
+        headers=headers,
+        params={"name": "顺序导出"},
+    )
+    assert listing.status_code == 200, listing.text
+    assert [item["id"] for item in listing.json()["items"]] == desired
+
+    # 查询结果导出与系统列表展示顺序一致。
+    plan_export = await client.post(
+        "/api/v1/procurement/plans/export-results",
+        headers=headers,
+        json={"columns": ["name"], "name": "顺序导出"},
+    )
+    assert plan_export.status_code == 202, plan_export.text
+    plan_job = await await_export_job(client, headers, plan_export.json()["id"])
+    assert plan_job["status"] == "SUCCEEDED", plan_job
+    plan_file = await client.get(
+        f"/api/v1/procurement/export-jobs/files/{plan_job['file_uuid']}"
+    )
+    assert plan_file.status_code == 200, plan_file.text
+    plan_sheet = load_workbook(BytesIO(plan_file.content)).active
+    assert [plan_sheet[f"A{row}"].value for row in (2, 3, 4)] == [
+        "顺序导出乙",
+        "顺序导出丙",
+        "顺序导出甲",
+    ]
+
+    # 勾选导出（WMS 申购表 / 申购评审表）同样按系统展示顺序，而不是传入的 id 顺序。
+    selection = [first["id"], third["id"], second["id"]]
+    wms = await client.post(
+        "/api/v1/procurement/plans/export-purchase-application",
+        headers=headers,
+        json={"material_ids": selection},
+    )
+    assert wms.status_code == 200, wms.text
+    wms_sheet = load_workbook(BytesIO(wms.content)).active
+    assert [wms_sheet[f"B{row}"].value for row in (2, 3, 4)] == [
+        "顺序导出乙",
+        "顺序导出丙",
+        "顺序导出甲",
+    ]
+
+    _, approval_sheet = await run_purchase_approval_export(client, headers, selection)
+    assert [approval_sheet[f"C{row}"].value for row in (2, 3, 4)] == [
+        "顺序导出乙",
+        "顺序导出丙",
+        "顺序导出甲",
+    ]
+
+
+@pytest.mark.asyncio
+async def test_purchase_uncoded_export_follows_system_display_order(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    first = await create_purchase_plan(client, headers, "未编码顺序甲")
+    second = await create_purchase_plan(client, headers, "未编码顺序乙")
+    reorder = await client.patch(
+        "/api/v1/procurement/plans/order",
+        headers=headers,
+        json={"ids": [first["id"], second["id"]]},
+    )
+    assert reorder.status_code == 204, reorder.text
+
+    export = await client.get("/api/v1/procurement/plans/export-uncoded", headers=headers)
+    assert export.status_code == 200, export.text
+    sheet = load_workbook(BytesIO(export.content)).active
+    assert [sheet[f"D{row}"].value for row in (7, 8)] == ["未编码顺序甲", "未编码顺序乙"]
+
+
+@pytest.mark.asyncio
+async def test_purchase_record_export_follows_system_display_order(
+    client: AsyncClient,
+) -> None:
+    headers = await auth_headers(client, "purchase")
+    for index, suffix in enumerate(("甲", "乙", "丙"), start=1):
+        plan = await create_purchase_plan(
+            client, headers, f"记录导出顺序{suffix}", code=f"ORDER-EXP-R{index}"
+        )
+        await move_to_record(
+            client,
+            headers,
+            int(plan["id"]),
+            purchase_order_no=f"ORDER-EXP-R{index}",
+            trace_no=f"TRACE-EXP-R{index}",
+        )
+    initial = await client.get("/api/v1/procurement/records", headers=headers)
+    assert initial.status_code == 200, initial.text
+    items = initial.json()["items"]
+    names_by_line = {item["line_id"]: item["material_name"] for item in items}
+    reordered = [items[2]["line_id"], items[0]["line_id"], items[1]["line_id"]]
+    response = await client.patch(
+        "/api/v1/procurement/records/order",
+        headers=headers,
+        json={"ids": reordered},
+    )
+    assert response.status_code == 204, response.text
+    listing = await client.get("/api/v1/procurement/records", headers=headers)
+    assert [item["line_id"] for item in listing.json()["items"]] == reordered
+
+    export = await client.post(
+        "/api/v1/procurement/records/export-results",
+        headers=headers,
+        json={"columns": ["material_name"]},
+    )
+    assert export.status_code == 202, export.text
+    job = await await_export_job(client, headers, export.json()["id"])
+    assert job["status"] == "SUCCEEDED", job
+    file = await client.get(f"/api/v1/procurement/export-jobs/files/{job['file_uuid']}")
+    assert file.status_code == 200, file.text
+    sheet = load_workbook(BytesIO(file.content)).active
+    assert [sheet[f"A{row}"].value for row in (2, 3, 4)] == [
+        names_by_line[line_id] for line_id in reordered
+    ]
 
 
 @pytest.mark.asyncio

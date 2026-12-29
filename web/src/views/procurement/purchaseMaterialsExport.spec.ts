@@ -145,7 +145,6 @@ async function mountList(plans: Array<Record<string, unknown>>, path = '/procure
         ExportLoadingOverlay: true,
         ShareLinkDialog: true,
         PurchaseRecordHistoryDialog: true,
-        SortableHeader: true,
       },
     },
   })

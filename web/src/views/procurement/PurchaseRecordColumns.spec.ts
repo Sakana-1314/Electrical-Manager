@@ -11,7 +11,10 @@ describe('申购记录列表列定义', () => {
     expect(source).toContain("key: 'material_name',\n    label: '名称'")
     expect(source).toContain("key: 'model_spec',\n    label: '型号规格'")
     expect(source).not.toContain("class: 'table-material-summary'")
-    expect(source).toContain("'model_spec',\n  'purchase_qty'")
+    const modelSpecIndex = source.indexOf("key: 'model_spec'")
+    const purchaseQtyIndex = source.indexOf("key: 'purchase_qty'")
+    expect(modelSpecIndex).toBeGreaterThan(-1)
+    expect(modelSpecIndex).toBeLessThan(purchaseQtyIndex)
   })
 
   it('列显隐存储升级，避免旧用户看不到新增的型号规格列', () => {

@@ -116,11 +116,11 @@ web/src/
 | `/warehouse/hua-xing-stock` | `hua-xing-stock` | `views/warehouse/HuaXingStockView.vue` | 需登录 | 华星总库存查询 + Excel 导入（`useImportJob`/`useImportConfirm`）+ 勾选行导出单列「批量查询表」；筛选/分页写 URL；不读取申购记录 |
 | `/warehouse/lite` | `warehouse-lite` | `views/warehouse/SecondaryWarehouseLiteView.vue` | `lite:read` | 二级库 Lite：Excel 导入 + 只读查询（独立权限位，与二级库 Pro 并存） |
 | `/warehouse/operations` | `operations` | `views/warehouse/OperationsView.vue` | 需登录 | 流水列表；行点击/流水号/「详情」都打开 `OperationDetailModal`（单据信息、物资明细、修改、反向冲销） |
-| `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/排序/批量更新/批量转记录/导出/调整顺序（默认排序下拖动或上下移动当前页行并保存）、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条/批量转入成功后关闭弹窗并刷新当前计划列表（不自动跳转） |
+| `/procurement/materials` | `purchase-materials` | `views/procurement/PurchaseMaterialsView.vue`（`keepAlive`） | 需登录 | 计划列表：筛选/批量更新/批量转记录/导出/调整顺序（拖动或上下移动当前页行并保存）、列显隐与 URL 同步；行点击打开计划详情弹窗（编辑、单条转入申购记录、删除、在新页面打开），单条/批量转入成功后关闭弹窗并刷新当前计划列表（不自动跳转） |
 | `/procurement/purchase-plan-templates` | `purchase-plan-templates` | `views/procurement/PurchasePlanTemplatesView.vue`（`keepAlive`） | 需登录 | 模板列表/编辑/生成申购计划 |
 | `/procurement/uncoded-materials` | `uncoded-materials` | `views/procurement/UncodedMaterialsView.vue` | 需登录 | 未编码物资（`coded: false`）批量编码与导出 |
 | `/procurement/material-code-library` | `material-code-library` | `views/procurement/MaterialCodeLibraryView.vue` | 需登录 | 编码库列表 + Excel 导入 |
-| `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出/调整顺序（默认排序下拖动或上下移动当前页行并保存）；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」/「再次申购」成功后关闭弹窗并刷新当前记录列表、标记计划列表失效（不自动跳转） |
+| `/procurement/records` | `purchase-records` | `views/procurement/PurchaseRequestsView.vue`（`keepAlive`） | 需登录 | 记录列表：批量更新/分享/导出/调整顺序（拖动或上下移动当前页行并保存）；行点击打开记录详情弹窗（编辑、恢复为计划、再次申购、在新页面打开）；「转为申购计划」/「再次申购」成功后关闭弹窗并刷新当前记录列表、标记计划列表失效（不自动跳转） |
 | `/my-shares` | `my-shares` | `views/settings/ShareLinksView.vue`（`props: { mineOnly: true }`，`keepAlive`） | 需登录 | 我的分享：只列当前用户创建的分享，可改展示列 / 到期时间、删除、复制链接、导出图片 |
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
@@ -271,7 +271,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 47 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 46 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -321,7 +321,6 @@ web/src/
 | `ShareColumnPicker.vue` | 分享展示列卡片多选器（至少保留 1 列），创建分享与编辑分享共用 | props：`modelValue: string[]`、`options: ShareColumnOption[]`、`minSelected?`；emit：`update:modelValue` |
 | `ShareImageExportDialog.vue` | 分享图片导出弹窗：取公开分享数据与小程序码，用 Canvas 生成表格图片（始终排除图片列）并预览 / 保存 | props：`show: boolean`、`token: string`、`view?: SharePublicView \| null`；emit：`update:show` |
 | `ShareLinkDialog.vue` | 分享链接生成弹窗（确认信息、失效时间与展示列 → 再次确认 → 生成、复制链接与导出图片） | props：`show: boolean`、`shareType: ShareType`、`itemIds?: number[]`、`title: string`；emit：`update:show` |
-| `SortableHeader.vue` | 表头排序下拉（默认/升序/降序），高亮当前排序状态 | props：`label: string`、`sortByKey: string`、`sortBy: string \| null`、`sortOrder: 'asc' \| 'desc' \| null`；emit：`select` |
 | `HazardFormModal.vue` | 隐患登记 / 编辑弹窗（新增与编辑共用，删除入口在页脚左下角，责任人由责任单位只读联动） | props：`show: boolean`、`hazardId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
 | `HazardLevelTag.vue` | 隐患等级标签（一般隐患 / 重大隐患），色值取自 `hazardLevelTypes` | props：`level: HazardLevel` |
 | `HazardStatusTag.vue` | 整改状态标签（待整改 / 整改受阻 / 已整改），色值取自 `hazardStatusTypes` | props：`status: HazardStatus` |
@@ -993,9 +992,9 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | 参数 | `p.Page()` 读取 `page`（`ge=1`，默认 1）与 `page_size`（`ge=1,le=200`，默认 20）；个别接口用 `p.PageWithDefault(n)` 改默认页大小 |
 | 通用实现 | service 先 `SELECT COUNT(*)` 取 `total`，再按 `LIMIT ? OFFSET ?`（`common.Offset(page, pageSize)`）取当页；列表避免 N+1：主表一次查询 + 每个关系一次 `IN` 查询 |
 | 导出上限 | `common.ExportRowLimit = 10_000`：导出发起前以 `page_size=ExportRowLimit + 1` 试探，超限返回 `EXPORT_RESULT_LIMIT_EXCEEDED`（`details` 带 `total`/`limit`） |
-| 排序参数 | `sort_by` + `sort_order`；`sort_order` 为 `oneof=asc\|desc`（默认 `asc`）；申购计划 / 申购记录的 `sort_by` 限定为结果列（`schema.PurchasePlanResultColumns` 15 值、`schema.PurchaseRecordResultColumns` 24 值，不在集合内即 422），周期性计划的 `sort_by` 为任意字符串 |
-| 手动顺序 | 未传 `sort_by` 时，申购计划 / 申购记录先按 `sort_order ASC`（越小越靠前；0 表示未调整过或新插入），再回落到原有默认排序（计划 `id DESC`；记录申购单号、追溯号倒序后 `id DESC`）；`PATCH /procurement/plans/order`、`PATCH /procurement/records/order` 接收当前页新顺序的子集 `ids`，在事务内按 id 升序锁行后按排序值 1..N 整体回写，未选中的行保持原有相对位置；`sort_by` 显式排序不受手动顺序影响 |
-| 排序列白名单 | `material.PurchaseSortColumns`、`plantemplate.SortColumns`、`purchaserequest.PurchaseRecordSortColumns` 把 `sort_by` 映射到 SQL 列（防止任意列注入）；不在白名单时回退默认排序，固定次级排序键 `id DESC` |
+| 排序参数 | 申购计划 / 申购记录不提供按列排序，接口已移除 `sort_by` / `sort_order` 参数；周期性计划列表仍支持 `sort_by` + `sort_order`（`sort_order` 为 `oneof=asc\|desc`，默认 `asc`） |
+| 手动顺序 | 申购计划 / 申购记录列表与导出统一按 `sort_order ASC`（越小越靠前；0 表示未调整过或新插入），再回落到原有默认排序（计划 `id DESC`；记录申购单号、追溯号倒序后 `id DESC`）；`PATCH /procurement/plans/order`、`PATCH /procurement/records/order` 接收当前页新顺序的子集 `ids`，在事务内按 id 升序锁行后按排序值 1..N 整体回写，未选中的行保持原有相对位置；查询结果导出、WMS 申购表、申购评审表与未编码清单均与系统展示顺序一致 |
+| 排序列白名单 | `plantemplate.SortColumns` 把周期性计划的 `sort_by` 映射到 SQL 列（防止任意列注入）；不在白名单时回退默认排序，固定次级排序键 `id DESC` |
 | 关键词 OR 搜索 | 用 `\|` 或 `｜` 分隔，`common.ContainsAny` / `Where.ContainsAny` 生成 `(col LIKE ? ESCAPE '/' OR …)`，通配符按 `/` 转义 |
 
 </TabsContent>

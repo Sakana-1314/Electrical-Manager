@@ -642,23 +642,6 @@ func applySortUpdates(s *db.Session, table string, updates []sortUpdate) error {
 
 // ---------------- 查询 ----------------
 
-// PurchaseSortColumns 申购计划列表可排序列白名单（sort_by → 列）。
-var PurchaseSortColumns = map[string]string{
-	"plan_date":            "plan_date",
-	"material_code":        "material_code",
-	"category":             "category",
-	"urgency":              "urgency",
-	"demand_department":    "demand_department",
-	"name":                 "name",
-	"model_spec":           "model_spec",
-	"unit_name":            "unit_name",
-	"planned_qty":          "planned_qty",
-	"actual_demand_person": "actual_demand_person",
-	"purchase_responsible": "purchase_responsible",
-	"subitem_no":           "subitem_no",
-	"usage":                "`usage`",
-}
-
 // PurchaseSearchColumns search_field → 列表达式。
 var PurchaseSearchColumns = map[string]string{
 	"plan_date":     castText("plan_date"),
@@ -695,8 +678,6 @@ type PurchaseSearch struct {
 	Coded                   *bool
 	Page                    int64
 	PageSize                int64
-	SortBy                  *string
-	SortOrder               string // "asc"（默认）/ "desc"
 }
 
 func pyStrip(v string) string { return strings.TrimFunc(v, common.PyIsSpace) }
@@ -769,18 +750,9 @@ func SearchPurchases(s *db.Session, q PurchaseSearch) ([]*Purchase, int64, error
 	if err := s.Get(&total, "SELECT COUNT(*) FROM purchase_material"+w.SQL(), w.Args...); err != nil {
 		return nil, 0, err
 	}
-	// 默认按手动维护的展示顺序（sort_order 越小越靠前）；sort_order 都为 0（未调整过或新插入）时
+	// 按手动维护的展示顺序输出（sort_order 越小越靠前）；sort_order 都为 0（未调整过或新插入）时
 	// 回落到原有的 id 倒序，保证未调整顺序时的展示与历史一致。
-	order := "sort_order ASC, id DESC"
-	if q.SortBy != nil {
-		if col, ok := PurchaseSortColumns[*q.SortBy]; ok {
-			dir := "ASC"
-			if q.SortOrder != "" && q.SortOrder != "asc" {
-				dir = "DESC"
-			}
-			order = col + " " + dir + ", id DESC"
-		}
-	}
+	const order = "sort_order ASC, id DESC"
 	var rows []model.PurchaseMaterial
 	args := append(append([]any{}, w.Args...), q.PageSize, common.Offset(q.Page, q.PageSize))
 	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material"+w.SQL()+" ORDER BY "+order+" LIMIT ? OFFSET ?", args...); err != nil {
@@ -849,7 +821,8 @@ type PurchaseExportFilter struct {
 	Status      *string
 }
 
-// PurchasesForExport 对应 purchase_materials_for_export：按 id 升序；指定 id 有缺失时报 NOT_FOUND。
+// PurchasesForExport 对应 purchase_materials_for_export：按系统展示顺序（sort_order 升序、id 倒序）；
+// 指定 id 有缺失时报 NOT_FOUND。
 func PurchasesForExport(s *db.Session, f PurchaseExportFilter) ([]*Purchase, error) {
 	if f.MaterialIDs != nil && len(f.MaterialIDs) == 0 {
 		return []*Purchase{}, nil
@@ -876,7 +849,7 @@ func PurchasesForExport(s *db.Session, f PurchaseExportFilter) ([]*Purchase, err
 		w.Add("status = ?", domain.PurchasePlanStatus.ToDB(*f.Status))
 	}
 	var rows []model.PurchaseMaterial
-	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material"+w.SQL()+" ORDER BY id", w.Args...); err != nil {
+	if err := s.Select(&rows, "SELECT "+model.ColsPurchaseMaterial+" FROM purchase_material"+w.SQL()+" ORDER BY sort_order ASC, id DESC", w.Args...); err != nil {
 		return nil, err
 	}
 	if f.MaterialIDs != nil {

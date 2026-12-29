@@ -2265,14 +2265,10 @@ def _build_schema_examples() -> dict[str, Any]:
             "columns": ["material_code", "name", "planned_qty"],
             "status": "正常",
             "category": "备品备件",
-            "sort_by": "plan_date",
-            "sort_order": "desc",
         },
         "PurchaseRecordResultExportRequest": {
             "columns": ["purchase_order_no", "material_name", "purchase_qty", "status"],
             "status": "已采购",
-            "sort_by": "purchase_date",
-            "sort_order": "desc",
         },
         "Body_upload_api_v1_files_images_post": {"file": "交流接触器-CJX2-2510-正面.jpg"},
         "Body_import_huaxing_inventory_api_v1_huaxing_inventory_import_post": {

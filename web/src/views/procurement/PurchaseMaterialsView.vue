@@ -35,7 +35,6 @@ import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import ExportButton from '@/components/ExportButton.vue'
 import FilterExpandButton from '@/components/FilterExpandButton.vue'
 import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
-import SortableHeader, { type SortOptionKey } from '@/components/SortableHeader.vue'
 import type { ExportOption } from '@/types/export'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import {
@@ -96,7 +95,6 @@ function parseProjectFilter(value: Parameters<typeof routeQueryString>[0]): numb
   const id = Number(raw)
   return Number.isInteger(id) && id > 0 ? id : 'all'
 }
-type PlanSortKey = Exclude<PlanColumnKey, 'project'>
 type PurchaseFilters = {
   project_id: number | 'all'
   name: string
@@ -105,26 +103,7 @@ type PurchaseFilters = {
   subitem_no: string | null
   category: string | null
   status: PurchasePlanStatus[]
-  sort_by: PlanSortKey | null
-  sort_order: 'asc' | 'desc' | null
 }
-// fromQuery 在 usePagedTable setup 期同步执行，早于 availableColumns 定义，
-// 需在 hook 调用前声明运行时值用于校验 URL 恢复的 sort_by 合法性。
-const PLAN_SORTABLE_KEYS: readonly PlanSortKey[] = [
-  'plan_date',
-  'material_code',
-  'category',
-  'urgency',
-  'demand_department',
-  'name',
-  'model_spec',
-  'unit_name',
-  'planned_qty',
-  'actual_demand_person',
-  'purchase_responsible',
-  'subitem_no',
-  'usage',
-]
 const {
   items,
   total,
@@ -155,8 +134,6 @@ const {
       empty_subitem_no: f.subitem_no === EMPTY_SUBITEM_FILTER || undefined,
       category: f.category || undefined,
       status: f.status.length ? f.status : undefined,
-      sort_by: f.sort_by || undefined,
-      sort_order: f.sort_order || undefined,
     }),
   initialFilters: () => ({
     project_id: 'all',
@@ -166,8 +143,6 @@ const {
     subitem_no: null,
     category: null,
     status: [defaultPurchasePlanStatus],
-    sort_by: null,
-    sort_order: null,
   }),
   onLoaded: () => {
     checkedRowKeys.value = []
@@ -180,8 +155,6 @@ const {
         .filter((value): value is PurchasePlanStatus =>
           purchasePlanStatusOptions.some((option) => option.value === value),
         )
-      const sortBy = routeQueryString(route.query.sort_by)
-      const sortOrder = routeQueryString(route.query.sort_order)
       return {
         project_id: parseProjectFilter(route.query.project_id),
         name: routeQueryString(route.query.name),
@@ -194,10 +167,6 @@ const {
             .length > 0
             ? routeStatuses.filter((status) => canViewArchivedPlans.value || status !== '已归档')
             : [defaultPurchasePlanStatus],
-        sort_by: PLAN_SORTABLE_KEYS.includes(sortBy as PlanSortKey)
-          ? (sortBy as PlanSortKey)
-          : null,
-        sort_order: sortOrder === 'asc' || sortOrder === 'desc' ? sortOrder : null,
       }
     },
     toQuery: (f) => ({
@@ -211,8 +180,6 @@ const {
         f.status.length === 1 && f.status[0] === defaultPurchasePlanStatus
           ? undefined
           : f.status.join(','),
-      sort_by: f.sort_by || undefined,
-      sort_order: f.sort_order || undefined,
     }),
     // 详情弹窗的 id 不属于筛选状态，翻页/筛选/keepAlive 重新激活时都必须留在 URL 里
     preservedQueryKeys: ['detail'],
@@ -381,10 +348,6 @@ const reorderItems = computed<ReorderItem[]>(() =>
   })),
 )
 function openReorder() {
-  if (filters.sort_by) {
-    message.warning('请先将排序恢复为默认后再调整顺序')
-    return
-  }
   if (items.value.length < 2) return
   showReorder.value = true
 }
@@ -439,8 +402,6 @@ const availableColumns: Array<{
   label: string
   /** 只用于导出、不在列表与列显隐里出现的列（如并入「数量」的计量单位）。 */
   hidden?: boolean
-  /** 是否允许表头排序（默认 true）；项目列不参与后端排序白名单。 */
-  sortable?: boolean
   /** 是否随查询结果一起导出（默认 true）；项目列只做列表展示。 */
   exportable?: boolean
   column: DataTableBaseColumn<PurchaseMaterial>
@@ -458,7 +419,6 @@ const availableColumns: Array<{
   {
     key: 'project',
     label: '项目',
-    sortable: false,
     exportable: false,
     column: {
       title: '项目',
@@ -531,7 +491,7 @@ const availableColumns: Array<{
     key: 'planned_qty',
     label: '数量',
     // 列表把「计划数量 + 计量单位」合成一列展示（如「12 个」）：单看数量没有参照。
-    // 列键仍是 planned_qty（后端排序白名单、分享链接已存列键都以它为准）；
+    // 列键仍是 planned_qty（分享链接已存列键以它为准）；
     // 导出仍按「计划数量」「计量单位」两列走，见 mergeExportColumns。
     column: {
       title: '数量',
@@ -607,43 +567,13 @@ const availableColumns: Array<{
 const displayColumns = availableColumns.filter((item) => !item.hidden)
 const visibleColumnKeys = ref<PlanColumnKey[]>(displayColumns.map((item) => item.key))
 const fieldOptions = displayColumns.map((item) => ({ label: item.label, value: item.key }))
-const columns = computed<DataTableColumns<PurchaseMaterial>>(() => {
-  const sortBy = filters.sort_by
-  const sortOrder = filters.sort_order
-  return preventTableColumnCompression([
-    ...displayColumns
+const columns = computed<DataTableColumns<PurchaseMaterial>>(() =>
+  preventTableColumnCompression(
+    displayColumns
       .filter((item) => visibleColumnKeys.value.includes(item.key))
-      .map((item): DataTableBaseColumn<PurchaseMaterial> & { mobileLabel: string } => ({
-        ...item.column,
-        // 移动端卡片用纯文本标签（列头已改成渲染函数，不能直接取 title）
-        mobileLabel: item.label,
-        // 列头改为下拉菜单（默认/升序/降序），不再用 Naive UI 的内置点击循环；
-        // 非排序列（项目）保持纯文本列头。
-        title:
-          item.sortable === false
-            ? item.label
-            : () =>
-                h(SortableHeader, {
-                  label: item.label,
-                  sortByKey: item.key,
-                  sortBy,
-                  sortOrder,
-                  onSelect: (order) => handleSortSelect(item.key, order),
-                }),
-      })),
-  ])
-})
-function handleSortSelect(key: PlanColumnKey, order: SortOptionKey) {
-  if (key === 'project') return
-  if (order === 'default') {
-    filters.sort_by = null
-    filters.sort_order = null
-  } else {
-    filters.sort_by = key
-    filters.sort_order = order
-  }
-  void query()
-}
+      .map((item) => item.column),
+  ),
+)
 useShiftWheelHorizontalScroll(tableAreaRef)
 function setVisibleColumnKeys(value: string[]) {
   visibleColumnKeys.value = value as PlanColumnKey[]
@@ -725,8 +655,6 @@ async function exportResults() {
       empty_subitem_no: filters.subitem_no === EMPTY_SUBITEM_FILTER,
       category: filters.category || undefined,
       status: filters.status.length ? filters.status : undefined,
-      sort_by: filters.sort_by || undefined,
-      sort_order: filters.sort_order || 'asc',
     })
     if (!job.file_uuid) {
       throw new AppError({
