@@ -20,4 +20,15 @@ describe('管理端侧栏菜单', () => {
     ])
     expect(keys(buildAdminMenu())).not.toContain('dashboard')
   })
+
+  it('智能体能力展开为四个独立页面链接', () => {
+    const group = buildAdminMenu().find((option) => option.key === 'agent-capabilities')
+    const children = (group?.children ?? []) as MenuOption[]
+    expect(children.map((option) => String(option.key))).toEqual([
+      'agent-tools',
+      'agent-resources',
+      'agent-prompts',
+      'agent-agents',
+    ])
+  })
 })

@@ -1,47 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
-import AgentsPanel from './AgentsPanel.vue'
-import PromptTemplatesPanel from './PromptTemplatesPanel.vue'
-import ResourceCapabilitiesPanel from './ResourceCapabilitiesPanel.vue'
-import ToolCapabilitiesPanel from './ToolCapabilitiesPanel.vue'
-
-type CapabilityTab = 'tools' | 'resources' | 'prompts' | 'agents'
-
-const tabs: Array<{ id: CapabilityTab; title: string }> = [
-  { id: 'tools', title: '工具' },
-  { id: 'resources', title: '资源' },
-  { id: 'prompts', title: '提示词模板' },
-  { id: 'agents', title: '智能体' },
-]
-
-const route = useRoute()
-const router = useRouter()
-
-function normalizeTab(value: unknown): CapabilityTab {
-  return value === 'resources' || value === 'prompts' || value === 'agents' ? value : 'tools'
-}
-
-const activeTab = computed<CapabilityTab>({
-  get: () => normalizeTab(route.query.tab),
-  set: (value) => {
-    void router.replace({
-      query: { ...route.query, tab: value === 'tools' ? undefined : value },
-    })
-  },
-})
+// 管理端智能体能力各独立页面共用的页面宽度与列表样式。
 </script>
 
 <template>
   <div class="page agent-capabilities-page">
-    <n-tabs v-model:value="activeTab" type="line" animated class="capability-tabs">
-      <n-tab-pane v-for="tab in tabs" :key="tab.id" :name="tab.id" :tab="tab.title">
-        <ToolCapabilitiesPanel v-if="tab.id === 'tools'" />
-        <ResourceCapabilitiesPanel v-else-if="tab.id === 'resources'" />
-        <PromptTemplatesPanel v-else-if="tab.id === 'prompts'" />
-        <AgentsPanel v-else />
-      </n-tab-pane>
-    </n-tabs>
+    <slot />
   </div>
 </template>
 
@@ -49,10 +12,6 @@ const activeTab = computed<CapabilityTab>({
 .agent-capabilities-page {
   max-width: 1120px;
   width: 100%;
-}
-
-.agent-capabilities-page .capability-tabs .n-tabs-nav {
-  margin-bottom: 8px;
 }
 
 .agent-capabilities-page .capability-panel {

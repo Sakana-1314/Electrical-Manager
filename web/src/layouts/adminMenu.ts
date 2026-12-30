@@ -26,13 +26,13 @@ function link(
   context: AdminMenuContext,
   label: string,
   name: string,
-  icon: VueComponent,
+  icon?: VueComponent,
 ): MenuOption {
   return {
     label: () =>
       h(RouterLink, { to: { name }, onClick: context.onNavigate }, { default: () => label }),
     key: name,
-    icon: renderIcon(icon),
+    ...(icon ? { icon: renderIcon(icon) } : {}),
   }
 }
 
@@ -42,7 +42,17 @@ export function buildAdminMenu(context: AdminMenuContext = {}): MenuOption[] {
     link(context, '组织架构', 'organizations', GitNetworkOutline),
     link(context, '三方账号', 'third-party-accounts', PersonAddOutline),
     link(context, '项目管理', 'projects', FolderOpenOutline),
-    link(context, '智能体能力', 'agent-capabilities', SparklesOutline),
+    {
+      label: '智能体能力',
+      key: 'agent-capabilities',
+      icon: renderIcon(SparklesOutline),
+      children: [
+        link(context, '工具', 'agent-tools'),
+        link(context, '资源', 'agent-resources'),
+        link(context, '提示词模板', 'agent-prompts'),
+        link(context, '智能体', 'agent-agents'),
+      ],
+    },
     link(context, '自定义推送', 'push-channels', NotificationsOutline),
     link(context, '高级设置', 'advanced-settings', SettingsOutline),
     link(context, '附件管理', 'attachments', AttachOutline),
