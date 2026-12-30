@@ -103,6 +103,7 @@
 | `DUPLICATE_LEDGER_TAG` | 409 | 同一层级下已有同名标签 | `service/ledger` |
 | `LEDGER_TAG_HAS_CHILDREN` | 409 | 标签下还有子标签，不能删除 | `service/ledger` |
 | `LEDGER_TAG_IN_USE` | 409 | 标签（或其子标签）已被台账记录引用，不能删除 | `service/ledger` |
+| `LEDGER_ITEM_HAS_CHILDREN` | 409 | 台账下还有下级台账，不能删除 | `service/ledger` |
 
 ## 请求与业务校验
 
@@ -120,6 +121,7 @@
 | `PURCHASE_APPLICATION_EXPORT_FIELDS_REQUIRED` | 409 | 导出 WMS 申购表前需补全字段（message 列出缺失项） | `service/material` |
 | `PURCHASE_APPROVAL_EXPORT_FIELDS_REQUIRED` | 409 | 导出申购评审表前需补全字段 | `service/material` |
 | `LEDGER_TAG_MAX_LEVEL` | 400 | 标签最多 3 层：不能在已到第 3 层的节点下新增子标签，也不能把标签移到会超过 3 层的位置或它自己的子孙下 | `service/ledger` |
+| `LEDGER_PARENT_CYCLE` | 400 | 台账层级不能指向自身或自己的下级台账（不能形成环） | `service/ledger` |
 | `INVALID_TAG_ID` | 400 | 标签不存在（details 带 `tag_ids`） | `service/ledger` |
 | `WORK_DATE_RANGE` | 400 | 完成时间早于开始时间（两者都填时校验） | `service/work` |
 | `HAZARD_UNIT_PERSON_REQUIRED` | 400 | 责任单位未配置责任人（单位与责任人一一对应） | `service/hazard` |

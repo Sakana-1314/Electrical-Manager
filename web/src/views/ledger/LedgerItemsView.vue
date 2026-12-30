@@ -3,6 +3,7 @@ import { computed, h, onMounted, ref } from 'vue'
 import {
   NButton,
   NInput,
+  NSelect,
   NTag,
   NTooltip,
   type DataTableColumns,
@@ -21,6 +22,7 @@ import { useAuthStore } from '@/stores/auth'
 import {
   initialLedgerFilters,
   ledgerFiltersFromQuery,
+  ledgerNodeScopeOptions,
   ledgerQuery,
   tagColumnDisplay,
   tagSelectOptions,
@@ -72,8 +74,18 @@ const tagOptions = computed<TreeSelectOption[]>(
 
 /** 已启用的筛选条件数量（筛选卡片标题右侧的徽标）。 */
 const activeFilterCount = computed(
-  () => [filters.keyword.trim() || null, filters.tag_ids.length || null].filter(Boolean).length,
+  () =>
+    [
+      filters.keyword.trim() || null,
+      filters.tag_ids.length || null,
+      filters.node_scope !== 'leaf' ? filters.node_scope : null,
+    ].filter(Boolean).length,
 )
+
+function parentLabel(row: LedgerItem): string {
+  if (!row.parent) return '—'
+  return [row.parent.name, row.parent.model_spec].filter(Boolean).join(' ')
+}
 
 const allColumns: { key: string; label: string; column: DataTableColumns<LedgerItem>[number] }[] = [
   {
@@ -108,6 +120,17 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
             h('div', { class: 'table-material-summary__meta' }, row.model_spec),
           ],
         ),
+    },
+  },
+  {
+    key: 'parent',
+    label: '父台账',
+    column: {
+      title: '父台账',
+      key: 'parent',
+      width: tableColumnWidths.name,
+      ellipsis: { tooltip: true },
+      render: (row) => parentLabel(row),
     },
   },
   {
@@ -220,7 +243,7 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
 ]
 
 // 列显隐的本地键带版本号：新增 / 合并列导致列集合变化时版本 +1，让旧选择失效，新列默认可见
-// （与申购各页一致；本次新增制作人、审核人列，所以 v3 → v4）。
+// （与申购各页一致；本次新增父台账列，所以 v4 → v5）。
 const visibleColumnKeys = ref<string[]>(allColumns.map((item) => item.key))
 const fieldOptions = allColumns.map((item) => ({ label: item.label, value: item.key }))
 const columns = computed(() =>
@@ -270,10 +293,14 @@ onMounted(loadTags)
         <span>名称 / 型号 / 人员</span>
         <n-input
           v-model:value="filters.keyword"
-          placeholder="名称、型号、子项号、备注、制作人、审核人，可用 | 分隔多个关键词"
+          placeholder="名称、型号、子项号、备注、制作人、审核人、父台账，可用 | 分隔多个关键词"
           clearable
           @keyup.enter="query"
         />
+      </label>
+      <label class="filter-field">
+        <span>台账层级</span>
+        <n-select v-model:value="filters.node_scope" :options="ledgerNodeScopeOptions" />
       </label>
       <label class="filter-field">
         <span>标签</span>
@@ -291,7 +318,7 @@ onMounted(loadTags)
         <ColumnVisibilityPicker
           :value="visibleColumnKeys"
           :options="fieldOptions"
-          storage-key="ledger.items.visible-columns.v4"
+          storage-key="ledger.items.visible-columns.v5"
           @update:value="visibleColumnKeys = $event"
         />
       </template>

@@ -405,14 +405,49 @@ func tagReads(s *db.Session, tags []*model.LedgerTag, byID tagMap, cc, ic map[in
 	return out, nil
 }
 
+type ledgerParentRow struct {
+	ID        int64  `db:"id"`
+	Name      string `db:"name"`
+	ModelSpec string `db:"model_spec"`
+}
+
+type ledgerChildCountRow struct {
+	ParentID   int64 `db:"parent_id"`
+	ChildCount int64 `db:"child_count"`
+}
+
 func itemReads(s *db.Session, items []model.Ledger, byID tagMap) ([]schema.LedgerItemRead, error) {
 	ids := make([]int64, len(items))
+	parentIDs := []int64{}
 	for i := range items {
 		ids[i] = items[i].ID
+		if items[i].ParentID != nil {
+			parentIDs = append(parentIDs, *items[i].ParentID)
+		}
 	}
 	images, err := loadImages(s, tableItemImage, "ledger_id", ids)
 	if err != nil {
 		return nil, err
+	}
+	parents := map[int64]schema.LedgerItemParentRead{}
+	if len(parentIDs) > 0 {
+		var rows []ledgerParentRow
+		if err := s.SelectIn(&rows, "SELECT id, name, model_spec FROM ledger WHERE id IN (?)", parentIDs); err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			parents[row.ID] = schema.LedgerItemParentRead{ID: row.ID, Name: row.Name, ModelSpec: row.ModelSpec}
+		}
+	}
+	childCounts := map[int64]int64{}
+	if len(ids) > 0 {
+		var rows []ledgerChildCountRow
+		if err := s.SelectIn(&rows, "SELECT parent_id, COUNT(*) AS child_count FROM ledger WHERE parent_id IN (?) GROUP BY parent_id", ids); err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			childCounts[row.ParentID] = row.ChildCount
+		}
 	}
 	out := make([]schema.LedgerItemRead, len(items))
 	for i := range items {
@@ -428,11 +463,46 @@ func itemReads(s *db.Session, items []model.Ledger, byID tagMap) ([]schema.Ledge
 			refs = append(refs, schema.LedgerTagRefRead{ID: t.ID, Name: t.Name, Path: TagPath(byID, t)})
 			tagIDs = append(tagIDs, t.ID)
 		}
+		var parent *schema.LedgerItemParentRead
+		if it.ParentID != nil {
+			if p, ok := parents[*it.ParentID]; ok {
+				pp := p
+				parent = &pp
+			}
+		}
 		out[i] = schema.LedgerItemRead{
-			ID: it.ID, Name: it.Name, ModelSpec: it.ModelSpec, SubitemNo: it.SubitemNo, Quantity: it.Quantity,
+			ID: it.ID, ParentID: it.ParentID, Parent: parent, ChildCount: childCounts[it.ID],
+			Children: []schema.LedgerItemChildRead{},
+			Name:     it.Name, ModelSpec: it.ModelSpec, SubitemNo: it.SubitemNo, Quantity: it.Quantity,
 			UnitName: it.UnitName, Usage: it.Usage, Remark: it.Remark, Maker: it.Maker, Reviewer: it.Reviewer,
 			TagIDs: tagIDs, Tags: refs,
 			Images: nonNil(images[it.ID]), CreatedAt: common.UTC(it.CreatedAt), UpdatedAt: common.UTC(it.UpdatedAt), Version: it.Version,
+		}
+	}
+	return out, nil
+}
+
+type ledgerChildRow struct {
+	ID         int64  `db:"id"`
+	Name       string `db:"name"`
+	ModelSpec  string `db:"model_spec"`
+	Quantity   int64  `db:"quantity"`
+	UnitName   string `db:"unit_name"`
+	ChildCount int64  `db:"child_count"`
+}
+
+func loadItemChildren(s *db.Session, parentID int64) ([]schema.LedgerItemChildRead, error) {
+	var rows []ledgerChildRow
+	if err := s.Select(&rows, "SELECT l.id, l.name, l.model_spec, l.quantity, l.unit_name, "+
+		"(SELECT COUNT(*) FROM ledger g WHERE g.parent_id = l.id) AS child_count "+
+		"FROM ledger l WHERE l.parent_id = ? ORDER BY l.id", parentID); err != nil {
+		return nil, err
+	}
+	out := make([]schema.LedgerItemChildRead, len(rows))
+	for i, row := range rows {
+		out[i] = schema.LedgerItemChildRead{
+			ID: row.ID, Name: row.Name, ModelSpec: row.ModelSpec,
+			Quantity: row.Quantity, UnitName: row.UnitName, ChildCount: row.ChildCount,
 		}
 	}
 	return out, nil
@@ -699,8 +769,44 @@ func DeleteTag(s *db.Session, tagID int64, expectedVersion *int64) error {
 
 // ===== 台账记录 =====
 
+func nodeScopeValue(nodeScope *string) string {
+	if nodeScope == nil {
+		return "leaf"
+	}
+	switch strings.TrimSpace(*nodeScope) {
+	case "leaf", "parent", "all":
+		return strings.TrimSpace(*nodeScope)
+	default:
+		return "leaf"
+	}
+}
+
+// ledgerKeywordCondition 在自身字段和直接父台账的名称/型号上做 OR 关键词匹配。
+func ledgerKeywordCondition(keyword *string) (string, []any) {
+	terms := common.SplitOrSearchTerms(trim(keyword))
+	if len(terms) == 0 {
+		return "", nil
+	}
+	groups := make([]string, 0, len(terms))
+	args := []any{}
+	for _, term := range terms {
+		pattern := "%" + common.LikeEscape(term) + "%"
+		parts := make([]string, 0, len(keywordColumns)+1)
+		for _, col := range keywordColumns {
+			parts = append(parts, "ledger."+col+" LIKE ? ESCAPE '/'")
+			args = append(args, pattern)
+		}
+		parts = append(parts, "EXISTS (SELECT 1 FROM ledger p WHERE p.id = ledger.parent_id AND "+
+			"(p.name LIKE ? ESCAPE '/' OR p.model_spec LIKE ? ESCAPE '/'))")
+		args = append(args, pattern, pattern)
+		groups = append(groups, "("+strings.Join(parts, " OR ")+")")
+	}
+	return "(" + strings.Join(groups, " OR ") + ")", args
+}
+
 // ListItems 台账列表：tagIDs 是英文逗号分隔的标签 id 串，命中任一（含其子孙）即返回；按创建时间倒序分页。
-func ListItems(s *db.Session, keyword, tagIDs *string, page, pageSize int64) ([]schema.LedgerItemRead, int64, error) {
+// nodeScope 缺省 leaf（只查没有下级的叶子台账），parent 只查有下级的父台账，all 查询全部节点。
+func ListItems(s *db.Session, keyword, tagIDs, nodeScope *string, page, pageSize int64) ([]schema.LedgerItemRead, int64, error) {
 	tags, err := listTags(s, nil)
 	if err != nil {
 		return nil, 0, err
@@ -729,7 +835,15 @@ func ListItems(s *db.Session, keyword, tagIDs *string, page, pageSize int64) ([]
 	if err != nil {
 		return nil, 0, err
 	}
-	w.ContainsAny(keywordColumns, trim(keyword))
+	if cond, args := ledgerKeywordCondition(keyword); cond != "" {
+		w.Add(cond, args...)
+	}
+	switch nodeScopeValue(nodeScope) {
+	case "leaf":
+		w.Add("NOT EXISTS (SELECT 1 FROM ledger c WHERE c.parent_id = ledger.id)")
+	case "parent":
+		w.Add("EXISTS (SELECT 1 FROM ledger c WHERE c.parent_id = ledger.id)")
+	}
 	if len(matched) > 0 {
 		var parts []string
 		var args []any
@@ -787,7 +901,14 @@ func itemRead(s *db.Session, it *model.Ledger) (schema.LedgerItemRead, error) {
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
-	return rows[0], nil
+	read := rows[0]
+	children, err := loadItemChildren(s, it.ID)
+	if err != nil {
+		return schema.LedgerItemRead{}, err
+	}
+	read.Children = children
+	read.ChildCount = int64(len(children))
+	return read, nil
 }
 
 // GetItemRead 台账详情读模型，不存在报 NOT_FOUND「台账记录不存在」。
@@ -818,6 +939,47 @@ func validatedTagIDs(byID tagMap, tagIDs []int64) ([]int64, error) {
 	return sortedKeys(set), nil
 }
 
+func ledgerParentCycleError() error {
+	return apperr.New("LEDGER_PARENT_CYCLE", "不能把台账设为自身或自己的下级台账")
+}
+
+// validateLedgerParent 校验上级台账存在且不会形成环。itemID=0 表示新建记录。
+func validateLedgerParent(s *db.Session, itemID, parentID int64) error {
+	if parentID <= 0 {
+		return apperr.NotFound("上级台账")
+	}
+	if itemID > 0 && parentID == itemID {
+		return ledgerParentCycleError()
+	}
+	visited := map[int64]bool{}
+	cur := parentID
+	for cur > 0 {
+		if visited[cur] {
+			return ledgerParentCycleError()
+		}
+		visited[cur] = true
+		if itemID > 0 && cur == itemID {
+			return ledgerParentCycleError()
+		}
+		var row struct {
+			ID       int64  `db:"id"`
+			ParentID *int64 `db:"parent_id"`
+		}
+		ok, err := s.Find(&row, "SELECT id, parent_id FROM ledger WHERE id = ?", cur)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return apperr.NotFound("上级台账")
+		}
+		if row.ParentID == nil {
+			return nil
+		}
+		cur = *row.ParentID
+	}
+	return nil
+}
+
 func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemRead, error) {
 	byID, err := tagMapAll(s)
 	if err != nil {
@@ -827,19 +989,25 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
+	if data.ParentID != nil {
+		if err := validateLedgerParent(s, 0, *data.ParentID); err != nil {
+			return schema.LedgerItemRead{}, err
+		}
+	}
 	fs, err := files(s, data.ImageIDs)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
 	now := common.UTCNow()
 	it := model.Ledger{
-		Name: data.Name, ModelSpec: data.ModelSpec, SubitemNo: trim(data.SubitemNo), Quantity: data.Quantity,
+		ParentID: data.ParentID,
+		Name:     data.Name, ModelSpec: data.ModelSpec, SubitemNo: trim(data.SubitemNo), Quantity: data.Quantity,
 		UnitName: data.UnitName, Usage: data.Usage, Remark: trim(data.Remark),
 		Maker: trim(data.Maker), Reviewer: trim(data.Reviewer), TagIds: FormatTagIDs(tagIDs),
 		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO ledger (name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, maker, reviewer, tag_ids, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.CreatedAt, it.UpdatedAt, it.Version)
+	id, err := s.Insert("INSERT INTO ledger (parent_id, name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, maker, reviewer, tag_ids, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		it.ParentID, it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.CreatedAt, it.UpdatedAt, it.Version)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
@@ -870,6 +1038,17 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 	}
 	if err := apperr.ValidateVersion(&data.Version, it.Version); err != nil {
 		return schema.LedgerItemRead{}, err
+	}
+	if data.ParentID.Set {
+		if data.ParentID.Null {
+			it.ParentID = nil
+		} else {
+			parentID := data.ParentID.V
+			if err := validateLedgerParent(s, it.ID, parentID); err != nil {
+				return schema.LedgerItemRead{}, err
+			}
+			it.ParentID = &parentID
+		}
 	}
 	if data.Name != nil {
 		it.Name = *data.Name
@@ -926,8 +1105,8 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 		return schema.LedgerItemRead{}, err
 	}
 	w.Add("id = ?", it.ID).Add("version = ?", prevVersion)
-	res, err := s.Exec("UPDATE ledger SET name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, maker = ?, reviewer = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...)
+	res, err := s.Exec("UPDATE ledger SET parent_id = ?, name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, maker = ?, reviewer = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{it.ParentID, it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
@@ -953,6 +1132,13 @@ func DeleteItem(s *db.Session, itemID int64, expectedVersion *int64) error {
 	}
 	if err := apperr.ValidateVersion(expectedVersion, it.Version); err != nil {
 		return err
+	}
+	var childCount int64
+	if err := s.Get(&childCount, "SELECT COUNT(*) FROM ledger WHERE parent_id = ?", it.ID); err != nil {
+		return err
+	}
+	if childCount > 0 {
+		return apperr.New("LEDGER_ITEM_HAS_CHILDREN", "该台账下还有下级台账，请先移除或删除下级台账").WithStatus(409)
 	}
 	w, err := scoped(s, "")
 	if err != nil {

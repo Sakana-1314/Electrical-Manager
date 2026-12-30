@@ -60,11 +60,19 @@ describe('标签 id 串解析与规范化', () => {
     expect(formatTagIds([12, 3, 12, 0, -5])).toBe('3,12')
     expect(formatTagIds([])).toBe('')
   })
-  it('URL 恢复与筛选参数序列化互逆', () => {
+  it('URL 恢复与筛选参数序列化互逆，默认只查叶子节点', () => {
     const filters = ledgerFiltersFromQuery({ keyword: ' 电机 ', tag_ids: '7,3' })
-    expect(filters).toEqual({ keyword: ' 电机 ', tag_ids: [3, 7] })
-    expect(ledgerQuery(filters)).toEqual({ keyword: '电机', tag_ids: '3,7' })
-    expect(ledgerQuery(initialLedgerFilters())).toEqual({ keyword: undefined, tag_ids: undefined })
+    expect(filters).toEqual({ keyword: ' 电机 ', tag_ids: [3, 7], node_scope: 'leaf' })
+    expect(ledgerQuery(filters)).toEqual({ keyword: '电机', tag_ids: '3,7', node_scope: undefined })
+    expect(ledgerQuery(initialLedgerFilters())).toEqual({
+      keyword: undefined,
+      tag_ids: undefined,
+      node_scope: undefined,
+    })
+    const all = ledgerFiltersFromQuery({ node_scope: 'all' })
+    expect(all.node_scope).toBe('all')
+    expect(ledgerQuery(all)).toMatchObject({ node_scope: 'all' })
+    expect(ledgerFiltersFromQuery({ node_scope: 'bad' }).node_scope).toBe('leaf')
   })
 })
 

@@ -13,3 +13,9 @@
   flex: 1;
   min-width: 0;
 }
+
+.ledger-parent-label {
+  margin-top: 8rpx;
+  color: var(--app-text-secondary);
+  font-size: 24rpx;
+}

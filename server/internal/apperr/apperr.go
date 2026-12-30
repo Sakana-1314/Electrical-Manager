@@ -19,6 +19,8 @@ var defaultStatusByCode = map[string]int{
 	"LEDGER_TAG_HAS_CHILDREN":      409,
 	"LEDGER_TAG_IN_USE":            409,
 	"LEDGER_TAG_MAX_LEVEL":         400,
+	"LEDGER_PARENT_CYCLE":          400,
+	"LEDGER_ITEM_HAS_CHILDREN":     409,
 	"INVALID_TAG_ID":               400,
 	"WORK_DATE_RANGE":              400,
 	"INVALID_TOKEN":                401,

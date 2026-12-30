@@ -6405,7 +6405,7 @@ paths:
             maxLength: 255
           - type: 'null'
           title: Keyword
-        description: 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人模糊匹配
+        description: 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人以及直接父台账的名称、型号模糊匹配
       - name: name
         in: query
         required: false
@@ -17966,6 +17966,19 @@ paths:
           description: 英文逗号分隔的标签 id，命中任一（含其子孙）即返回
           title: Tag Ids
         description: 英文逗号分隔的标签 id，命中任一（含其子孙）即返回
+      - name: node_scope
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - leaf
+          - parent
+          - all
+          default: leaf
+          title: Node Scope
+          description: 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点
+        description: 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点
       responses:
         '200':
           description: Successful Response
@@ -26889,6 +26902,13 @@ components:
       - last_import_at: '2026-09-12T18:20:00+08:00'
     LedgerItemCreate:
       properties:
+        parent_id:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Parent Id
+          description: 上级台账 id；留空表示顶层台账
         name:
           type: string
           maxLength: 128
@@ -26978,11 +26998,91 @@ components:
         - 6
         image_ids:
         - 5b8acb50-4317-7306-8ef8-e2b59f03da58
+    LedgerItemParentRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        model_spec:
+          type: string
+          title: Model Spec
+      type: object
+      required:
+      - id
+      - name
+      - model_spec
+      title: LedgerItemParentRead
+      description: 台账的上级台账摘要。
+      examples:
+      - id: 1
+        name: 交流接触器
+        model_spec: CJX2-2510 AC220V
+    LedgerItemChildRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        name:
+          type: string
+          title: Name
+        model_spec:
+          type: string
+          title: Model Spec
+        quantity:
+          type: integer
+          title: Quantity
+        unit_name:
+          type: string
+          title: Unit Name
+        child_count:
+          type: integer
+          title: Child Count
+      type: object
+      required:
+      - id
+      - name
+      - model_spec
+      - quantity
+      - unit_name
+      - child_count
+      title: LedgerItemChildRead
+      description: 台账的直接下级台账摘要。
+      examples:
+      - id: 1
+        name: 交流接触器
+        model_spec: CJX2-2510 AC220V
+        quantity: '4'
+        unit_name: 个
+        child_count: 2
     LedgerItemRead:
       properties:
         id:
           type: integer
           title: Id
+        parent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Id
+          description: 上级台账 id；为空表示顶层台账
+        parent:
+          anyOf:
+          - $ref: '#/components/schemas/LedgerItemParentRead'
+          - type: 'null'
+          title: Parent
+        child_count:
+          type: integer
+          title: Child Count
+          description: 直接下级台账数量；0 表示叶子台账
+        children:
+          items:
+            $ref: '#/components/schemas/LedgerItemChildRead'
+          type: array
+          title: Children
+          description: 直接下级台账列表；列表接口只返回空数组，详情接口返回完整列表
         name:
           type: string
           title: Name
@@ -27059,7 +27159,8 @@ components:
       - updated_at
       - version
       title: LedgerItemRead
-      description: 台账记录：标签以 id 列表返回，并附名称与完整路径，列表页无需再解析。
+      description: 台账记录：支持父子层级（parent_id / parent / child_count / children），标签以 id
+        列表返回并附名称与完整路径，列表页无需再解析。
       examples:
       - id: 1
         name: 1# 回转窑主电机
@@ -27089,6 +27190,13 @@ components:
         version: 1
     LedgerItemUpdate:
       properties:
+        parent_id:
+          anyOf:
+          - type: integer
+            minimum: 1
+          - type: 'null'
+          title: Parent Id
+          description: 上级台账 id；不传表示不变，传 null 表示移为顶层台账
         name:
           anyOf:
           - type: string
@@ -27174,7 +27282,8 @@ components:
       required:
       - version
       title: LedgerItemUpdate
-      description: 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；tag_ids / image_ids 传数组时整表替换该集合。
+      description: 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；parent_id 不传表示不变、传 null 表示移为顶层台账；tag_ids
+        / image_ids 传数组时整表替换该集合。
       examples:
       - name: 窑尾排风机电机
         model_spec: YKK-400-8 220kW

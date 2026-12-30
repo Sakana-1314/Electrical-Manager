@@ -117,10 +117,11 @@ func listItems(c *web.Ctx) error {
 	page, size := p.Page()
 	keyword := p.QueryStr("keyword", "max=255")
 	tagIDs := p.QueryStr("tag_ids", "max=500")
+	nodeScope := p.QueryStrDefault("node_scope", "leaf", "oneof=leaf|parent|all")
 	if err := p.Err(); err != nil {
 		return err
 	}
-	items, total, err := svc.ListItems(c.DB, keyword, tagIDs, page, size)
+	items, total, err := svc.ListItems(c.DB, keyword, tagIDs, &nodeScope, page, size)
 	if err != nil {
 		return err
 	}

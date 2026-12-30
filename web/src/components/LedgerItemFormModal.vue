@@ -15,6 +15,7 @@ import {
   NGridItem,
   NInput,
   NInputNumber,
+  NSelect,
   useDialog,
   useMessage,
   type FormInst,
@@ -55,10 +56,17 @@ const submitKey = useSubmitKey()
 const deleting = ref(false)
 const tags = ref<LedgerTag[]>([])
 const images = ref<FileObject[]>([])
+const parentOptions = ref<{ label: string; value: number }[]>([])
+const parentLoading = ref(false)
+const children = ref<
+  { id: number; name: string; model_spec: string; quantity: number; unit_name: string }[]
+>([])
+let parentSearchSeq = 0
 /** 图片附件是否还有在途上传：有则禁用保存，避免 `image_ids` 漏掉还没传完的图。 */
 const imagesUploading = ref(false)
 
 const form = reactive({
+  parentId: null as number | null,
   name: '',
   modelSpec: '',
   subitemNo: '',
@@ -83,6 +91,7 @@ const {
   isDirty: formDirty,
   markClean: markFormClean,
 } = useFormDiff(() => ({
+  parent_id: form.parentId,
   name: form.name,
   model_spec: form.modelSpec,
   subitem_no: form.subitemNo,
@@ -108,6 +117,7 @@ const tagOptions = computed<TreeSelectOption[]>(
 
 function resetForm(): void {
   Object.assign(form, {
+    parentId: null,
     name: '',
     modelSpec: '',
     subitemNo: '',
@@ -120,13 +130,21 @@ function resetForm(): void {
     remark: '',
   })
   images.value = []
+  children.value = []
+  parentOptions.value = []
   submitKey.reset()
   markFormClean()
   formRef.value?.restoreValidation()
 }
 
+function parentOptionLabel(name: string, modelSpec: string, parentName = ''): string {
+  const base = [name, modelSpec].filter(Boolean).join(' ')
+  return parentName ? `${parentName} / ${base}` : base
+}
+
 function applyDetail(item: LedgerItem): void {
   Object.assign(form, {
+    parentId: item.parent_id ?? null,
     name: item.name,
     modelSpec: item.model_spec,
     subitemNo: item.subitem_no ?? '',
@@ -139,6 +157,53 @@ function applyDetail(item: LedgerItem): void {
     remark: item.remark ?? '',
   })
   images.value = [...item.images]
+  children.value = (item.children ?? []).map((child) => ({
+    id: child.id,
+    name: child.name,
+    model_spec: child.model_spec,
+    quantity: child.quantity,
+    unit_name: child.unit_name,
+  }))
+  parentOptions.value = item.parent
+    ? [
+        {
+          value: item.parent.id,
+          label: parentOptionLabel(item.parent.name, item.parent.model_spec),
+        },
+      ]
+    : []
+}
+
+/** 搜索可选父台账：全层级查询，排除当前记录自身。 */
+async function searchParents(query: string): Promise<void> {
+  const seq = ++parentSearchSeq
+  parentLoading.value = true
+  try {
+    const result = await ledgerApi.items({
+      keyword: query.trim() || undefined,
+      node_scope: 'all',
+      page_size: 20,
+    })
+    if (seq !== parentSearchSeq) return
+    const rows = result.items.filter((row) => row.id !== props.itemId)
+    const options = rows.map((row) => ({
+      value: row.id,
+      label: parentOptionLabel(row.name, row.model_spec, row.parent?.name ?? ''),
+    }))
+    const selected = parentOptions.value.find((option) => option.value === form.parentId)
+    if (selected && !options.some((option) => option.value === selected.value)) {
+      options.unshift(selected)
+    }
+    parentOptions.value = options
+  } catch {
+    // 父台账候选加载失败不阻塞表单；用户仍可留空或重试搜索。
+  } finally {
+    if (seq === parentSearchSeq) parentLoading.value = false
+  }
+}
+
+function handleParentShow(show: boolean): void {
+  if (show) void searchParents('')
 }
 
 async function prepare(): Promise<void> {
@@ -170,6 +235,7 @@ function close(): void {
 
 function payload(): LedgerItemWrite {
   return {
+    parent_id: form.parentId,
     name: form.name.trim(),
     model_spec: form.modelSpec.trim(),
     // 可空文本留空时传 null：后端按三态语义清空，不会误改其他字段
@@ -315,6 +381,21 @@ function confirmDelete(): void {
             </div>
           </n-form-item>
         </n-grid-item>
+        <n-grid-item :span="2">
+          <n-form-item label="父台账">
+            <n-select
+              v-model:value="form.parentId"
+              :options="parentOptions"
+              :loading="parentLoading"
+              filterable
+              remote
+              clearable
+              placeholder="不选即为顶层台账；输入名称或型号搜索"
+              @search="searchParents"
+              @update:show="handleParentShow"
+            />
+          </n-form-item>
+        </n-grid-item>
         <n-grid-item>
           <n-form-item label="标签">
             <pinyin-tree-select
@@ -354,6 +435,14 @@ function confirmDelete(): void {
         </n-grid-item>
       </n-grid>
     </n-form>
+    <div v-if="isEdit && children.length" class="ledger-children">
+      <div class="ledger-children__title">下级台账（{{ children.length }}）</div>
+      <div class="ledger-children__list">
+        <span v-for="child in children" :key="child.id" class="ledger-children__item">
+          {{ child.name }}（{{ child.model_spec }}）
+        </span>
+      </div>
+    </div>
     <template #footer>
       <div class="modal-footer">
         <div class="modal-footer-left">
@@ -377,6 +466,30 @@ function confirmDelete(): void {
 </template>
 
 <style scoped>
+.ledger-children {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--n-border-color, #efeff5);
+}
+
+.ledger-children__title {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.ledger-children__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ledger-children__item {
+  padding: 2px 8px;
+  border-radius: 4px;
+  background: var(--n-merged-th-color, #f5f5f5);
+  font-size: 12px;
+}
+
 /* 数量与单位同一行：列表里两者也是合并展示的（「12 台」） */
 .quantity-row {
   display: flex;

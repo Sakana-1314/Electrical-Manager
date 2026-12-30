@@ -16,15 +16,29 @@ export const ledgerTagScopeOptions: { label: string; value: LedgerTagScope }[] =
   { label: '树标签', value: 'tree' },
 ]
 
+/** 台账节点层级筛选：默认只查叶子节点（没有下级的台账）。 */
+export type LedgerNodeScope = 'leaf' | 'parent' | 'all'
+
+export const ledgerNodeScopeOptions: { label: string; value: LedgerNodeScope }[] = [
+  { label: '仅叶子节点', value: 'leaf' },
+  { label: '仅父节点', value: 'parent' },
+  { label: '全部节点', value: 'all' },
+]
+
+function parseNodeScope(value: unknown): LedgerNodeScope {
+  return value === 'parent' || value === 'all' ? value : 'leaf'
+}
+
 /** 台账总览的筛选条件（文本框用空串、标签多选用数组，与仓库其它列表页一致）。 */
 export interface LedgerItemFilters {
   keyword: string
   tag_ids: number[]
+  node_scope: LedgerNodeScope
 }
 
 /** 筛选条件初始值（重置即回到这里）。 */
 export function initialLedgerFilters(): LedgerItemFilters {
-  return { keyword: '', tag_ids: [] }
+  return { keyword: '', tag_ids: [], node_scope: 'leaf' }
 }
 
 /** 逗号分隔的标签 id 串 → 去重升序的正整数数组（非数字项直接丢弃）。 */
@@ -54,6 +68,7 @@ export function ledgerQuery(
   return {
     keyword: filters.keyword.trim() || undefined,
     tag_ids: filters.tag_ids.length ? formatTagIds(filters.tag_ids) : undefined,
+    node_scope: filters.node_scope === 'leaf' ? undefined : filters.node_scope,
   }
 }
 
@@ -62,6 +77,7 @@ export function ledgerFiltersFromQuery(query: Record<string, unknown>): LedgerIt
   return {
     keyword: String(query.keyword ?? ''),
     tag_ids: parseTagIds(String(query.tag_ids ?? '')),
+    node_scope: parseNodeScope(query.node_scope),
   }
 }
 

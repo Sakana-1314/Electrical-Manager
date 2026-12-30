@@ -72,7 +72,8 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     # 与网页端共用同一份台账读模型（列表行含用途 / 备注 / 标签 / 图片等完整字段）
     row = body["items"][0]
     assert set(row) == {
-        "id", "name", "model_spec", "subitem_no", "quantity", "unit_name",
+        "id", "parent_id", "parent", "child_count", "children",
+        "name", "model_spec", "subitem_no", "quantity", "unit_name",
         "usage", "remark", "maker", "reviewer", "tag_ids", "tags", "images",
         "created_at", "updated_at", "version",
     }

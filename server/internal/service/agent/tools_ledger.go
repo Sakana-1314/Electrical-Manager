@@ -243,6 +243,29 @@ func ledgerItemActions(r schema.LedgerItemRead, caller Caller) []string {
 	return actions
 }
 
+func ledgerParentView(parent *schema.LedgerItemParentRead) map[string]any {
+	return map[string]any{
+		"ref":        encodeLedgerItemRef(parent.ID),
+		"name":       parent.Name,
+		"model_spec": parent.ModelSpec,
+	}
+}
+
+func ledgerChildViews(children []schema.LedgerItemChildRead) []map[string]any {
+	out := make([]map[string]any, len(children))
+	for i, child := range children {
+		out[i] = map[string]any{
+			"ref":         encodeLedgerItemRef(child.ID),
+			"name":        child.Name,
+			"model_spec":  child.ModelSpec,
+			"quantity":    child.Quantity,
+			"unit_name":   child.UnitName,
+			"child_count": child.ChildCount,
+		}
+	}
+	return out
+}
+
 func compactLedgerItem(r schema.LedgerItemRead, caller Caller) map[string]any {
 	out := map[string]any{
 		"ref":               encodeLedgerItemRef(r.ID),
@@ -253,7 +276,11 @@ func compactLedgerItem(r schema.LedgerItemRead, caller Caller) map[string]any {
 		"unit_name":         r.UnitName,
 		"tags":              ledgerTagPaths(r),
 		"image_count":       len(r.Images),
+		"child_count":       r.ChildCount,
 		"available_actions": ledgerItemActions(r, caller),
+	}
+	if r.Parent != nil {
+		out["parent"] = ledgerParentView(r.Parent)
 	}
 	putString(out, "usage", r.Usage)
 	putStringPtr(out, "subitem_no", r.SubitemNo)
@@ -282,6 +309,7 @@ func ledgerItemDetail(r schema.LedgerItemRead, caller Caller) map[string]any {
 	out := compactLedgerItem(r, caller)
 	putStringPtr(out, "remark", r.Remark)
 	out["images"] = ledgerImageViews(r)
+	out["children"] = ledgerChildViews(r.Children)
 	out["created_at"] = r.CreatedAt.String()
 	out["updated_at"] = r.UpdatedAt.String()
 	return out
@@ -324,10 +352,11 @@ type ledgerSearchTagsArgs struct {
 }
 
 type ledgerSearchItemsArgs struct {
-	Query    *string  `json:"query" v:"max=255"`
-	TagPaths []string `json:"tag_paths" v:"max=20"`
-	Limit    int64    `json:"limit" v:"ge=1,max=50"`
-	Cursor   string   `json:"cursor" v:"max=128"`
+	Query     *string  `json:"query" v:"max=255"`
+	TagPaths  []string `json:"tag_paths" v:"max=20"`
+	NodeScope *string  `json:"node_scope" v:"oneof=leaf|parent|all"`
+	Limit     int64    `json:"limit" v:"ge=1,max=50"`
+	Cursor    string   `json:"cursor" v:"max=128"`
 }
 
 type ledgerGetItemArgs struct {
@@ -345,6 +374,7 @@ type ledgerCreateItemArgs struct {
 	Remark    *string  `json:"remark" v:"max=1000"`
 	Maker     *string  `json:"maker" v:"max=64"`
 	Reviewer  *string  `json:"reviewer" v:"max=64"`
+	ParentRef *string  `json:"parent_ref" v:"max=512"`
 	TagPaths  []string `json:"tag_paths" v:"max=20"`
 }
 
@@ -364,7 +394,8 @@ type ledgerUpdateItemArgs struct {
 	Ref         string              `json:"ref" v:"required,min=1,max=512"`
 	Version     int64               `json:"version" v:"required,ge=1"`
 	Fields      *ledgerUpdateFields `json:"fields"`
-	ClearFields []string            `json:"clear_fields" v:"max=8"`
+	ParentRef   *string             `json:"parent_ref" v:"max=512"`
+	ClearFields []string            `json:"clear_fields" v:"max=9"`
 	AddTags     []string            `json:"add_tags" v:"max=20"`
 	RemoveTags  []string            `json:"remove_tags" v:"max=20"`
 }
@@ -420,10 +451,31 @@ func ledgerImageSchema() map[string]any {
 	}, "image_ref", "original_name", "mime_type")
 }
 
+func ledgerParentSchema() map[string]any {
+	return jsonSchemaObject(map[string]any{
+		"ref":        propString("上级台账的限时签名引用。"),
+		"name":       propString("上级台账名称。"),
+		"model_spec": propString("上级台账型号。"),
+	}, "ref", "name", "model_spec")
+}
+
+func ledgerChildSchema() map[string]any {
+	return jsonSchemaObject(map[string]any{
+		"ref":         propString("下级台账的限时签名引用。"),
+		"name":        propString("下级台账名称。"),
+		"model_spec":  propString("下级台账型号。"),
+		"quantity":    propInt("数量。"),
+		"unit_name":   propString("单位。"),
+		"child_count": propInt("该下级台账自己的直接下级数量。"),
+	}, "ref", "name", "model_spec", "quantity", "unit_name", "child_count")
+}
+
 func compactLedgerItemSchema() map[string]any {
 	return jsonSchemaObject(map[string]any{
 		"ref":               propString(refDesc),
 		"version":           propInt(versionDesc),
+		"parent":            ledgerParentSchema(),
+		"child_count":       propInt("直接下级台账数量；0 表示叶子台账。"),
 		"name":              propString("名称"),
 		"model_spec":        propString("型号"),
 		"subitem_no":        propString("子项号"),
@@ -443,8 +495,9 @@ func detailLedgerItemSchema() map[string]any {
 	props := compactLedgerItemSchema()["properties"].(map[string]any)
 	props["remark"] = propString("备注")
 	props["images"] = propArray("图片元数据（不返回文件 id，使用 image_ref）", ledgerImageSchema())
+	props["children"] = propArray("直接下级台账列表（仅详情返回）", ledgerChildSchema())
 	props["created_at"] = propString("创建时间")
-	return outputObject(props, "ref", "version", "name", "model_spec", "quantity", "unit_name", "tags", "image_count", "images", "available_actions")
+	return outputObject(props, "ref", "version", "name", "model_spec", "quantity", "unit_name", "tags", "image_count", "images", "children", "available_actions")
 }
 
 func ledgerUpdateFieldsSchema() map[string]any {
@@ -468,10 +521,10 @@ func ledgerTools() []*Tool {
 		{
 			Name: "ledger_get_workbench", Title: "台账工作台概览",
 			Description: toolDescription(
-				"汇总全局台账概况：当前用户与可写权限、台账与标签总数、顶层标签、最近新增台账与推荐动作。",
-				"当用户询问“台账里有什么”“最近新增了什么”或想了解标签分类时首先调用；按条件查找具体台账用 ledger_search_items，查标签路径用 ledger_search_tags。",
-				"台账为全局数据，不受申购项目上下文影响；recent_items 最多 5 条，top_tags 仅作顶层概览，完整标签树请用 ledger_search_tags。",
-				"context、summary、counts、top_tags、recent_items 与 suggested_next；不返回数据库内部 id。",
+				"汇总全局台账概况：当前用户与可写权限、台账总数/叶子数/父节点数、顶层标签、最近新增台账与推荐动作。",
+				"当用户询问“台账里有什么”“最近新增了什么”或想了解层级与标签分类时首先调用；按条件查找具体台账用 ledger_search_items，查标签路径用 ledger_search_tags。",
+				"台账为全局数据，不受申购项目上下文影响；recent_items 包含全部层级节点且最多 5 条，top_tags 仅作顶层概览；完整标签树请用 ledger_search_tags。",
+				"context、summary、counts（items/leaf_items/parent_items）、top_tags、recent_items 与 suggested_next；不返回数据库内部 id。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
@@ -514,35 +567,37 @@ func ledgerTools() []*Tool {
 		{
 			Name: "ledger_search_items", Title: "查询台账记录",
 			Description: toolDescription(
-				"按关键字和标签路径查询台账记录，返回精简列表与游标分页。",
-				"需要筛选台账或获取详情、修改所需的 ref 时使用；查看单条详情用 ledger_get_item，统计概览用 ledger_get_workbench。",
-				"query 模糊匹配名称、型号、子项号、用途、备注、制作人、审核人，可用 | 分隔多个词（任一命中）；tag_paths 多个标签命中任一且自动包含子标签；limit 缺省 10、上限 50；不返回内部 id。",
-				"summary、items（含 ref、version、制作人、审核人、完整标签路径与图片数量）、total、limit、has_more、next_cursor 与 suggested_next。",
+				"按关键字、标签路径和节点层级查询台账记录，返回精简列表与游标分页。",
+				"默认只查叶子台账（没有下级的记录），适合日常按元器件查找；需要查看配电柜等父台账时传 node_scope=parent 或 all；查看单条详情用 ledger_get_item，统计概览用 ledger_get_workbench。",
+				"node_scope 缺省 leaf：leaf=仅叶子节点，parent=仅父节点，all=全部节点；query 模糊匹配自身名称、型号、子项号、用途、备注、制作人、审核人以及直接父台账的名称/型号，可用 | 分隔多个词（任一命中）；tag_paths 多个标签命中任一且自动包含标签子级；limit 缺省 10、上限 50；不返回内部 id。",
+				"summary、items（含 ref、version、parent、child_count、制作人、审核人、完整标签路径与图片数量）、total、limit、has_more、next_cursor 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
-				"query":     propString("按名称、型号、子项号、用途、备注、制作人或审核人模糊匹配，可用 | 分隔多个词（任一命中）；不传则不限。"),
-				"tag_paths": propStringArray("标签完整路径列表；多个标签命中任一且包含子标签，不传则不限。"),
+				"query":      propString("按自身名称、型号、子项号、用途、备注、制作人、审核人以及直接父台账的名称/型号模糊匹配，可用 | 分隔多个词（任一命中）；不传则不限。"),
+				"tag_paths":  propStringArray("标签完整路径列表；多个标签命中任一且包含子标签，不传则不限。"),
+				"node_scope": propEnum("节点层级；缺省 leaf（仅叶子节点）。", "leaf", "parent", "all"),
 			})),
 			OutputSchema: outputObject(map[string]any{
 				"summary":        propString("结果摘要"),
+				"node_scope":     propEnum("本次使用的节点层级。", "leaf", "parent", "all"),
 				"items":          propArray("台账精简列表", compactLedgerItemSchema()),
 				"total":          propInt("总条数"),
 				"limit":          propInt("本次返回上限"),
 				"has_more":       propBool("是否还有下一页"),
 				"next_cursor":    propString("下一页游标"),
 				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
-			}, "summary", "items", "total", "has_more"),
+			}, "summary", "node_scope", "items", "total", "has_more"),
 			handler: ledgerSearchItems,
 		},
 		{
 			Name: "ledger_get_item", Title: "查看台账详情",
 			Description: toolDescription(
-				"查看一条台账的完整内容、标签完整路径、制作人/审核人、图片元数据与最新 version。",
-				"已知 ref 时精确查看，或使用名称、型号、子项号、制作人、审核人等 query 模糊查找；修改、图片操作前先调用本工具获取最新 version 与 image_ref。",
-				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片仅返回元数据与 image_ref，不返回文件 id。",
-				"item、summary 与 suggested_next。",
+				"查看一条台账的完整内容、父台账与直接下级台账、标签完整路径、制作人/审核人、图片元数据与最新 version。",
+				"已知 ref 时精确查看，或使用名称、型号、子项号、制作人、审核人等 query 模糊查找；修改、层级调整、图片操作前先调用本工具获取最新 version 与 image_ref。",
+				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片仅返回元数据与 image_ref，不返回文件 id；parent/children 中的台账以 ref 标识。",
+				"item（含 parent、child_count、children）、summary 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
@@ -561,9 +616,9 @@ func ledgerTools() []*Tool {
 			Name: "ledger_create_item", Title: "新增台账记录",
 			Description: toolDescription(
 				"新增一条全局台账记录，并返回创建后的详情。",
-				"仅在用户明确要求新增台账时调用；缺少 name、model_spec、unit_name、usage 时先向用户追问；图片在创建后用 ledger_add_item_image 追加。",
-				"name、model_spec、unit_name、usage 必填；quantity 缺省 0；maker 与 reviewer 可空，maker 省略时默认当前用户姓名；tag_paths 必须是已存在的标签路径，不会自动创建标签；不接受图片字段。",
-				"item、summary 与 suggested_next。",
+				"仅在用户明确要求新增台账时调用；缺少 name、model_spec、unit_name、usage 时先向用户追问；创建元器件台账并挂到配电柜等父台账下时传 parent_ref；图片在创建后用 ledger_add_item_image 追加。",
+				"name、model_spec、unit_name、usage 必填；quantity 缺省 0；maker 与 reviewer 可空，maker 省略时默认当前用户姓名；parent_ref 必须是已存在台账的 ref，省略表示顶层台账；tag_paths 必须是已存在的标签路径，不会自动创建标签；不接受图片字段。",
+				"item（含 parent、child_count、children）、summary 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
@@ -576,6 +631,7 @@ func ledgerTools() []*Tool {
 				"remark":     propString("备注，可空，最多 1000 字。"),
 				"maker":      propString("制作人姓名；省略时默认当前用户姓名，传空字符串可留空。"),
 				"reviewer":   propString("审核人姓名，可空，最多 64 字。"),
+				"parent_ref": propString("上级台账的限时签名引用；省略表示创建顶层台账，不能指向自身或自己的下级。"),
 				"tag_paths":  propStringArray("标签完整路径列表，最多 20 个；每一项都必须已存在，不会自动创建。"),
 			}, "name", "model_spec", "unit_name", "usage"),
 			OutputSchema: outputObject(map[string]any{
@@ -589,18 +645,19 @@ func ledgerTools() []*Tool {
 			Name: "ledger_update_item", Title: "局部修改台账记录",
 			Description: toolDescription(
 				"按 ref 与最新 version 局部修改一条台账，只提交用户指定的变更内容。",
-				"仅在用户明确要求修改台账时使用；先通过 ledger_get_item 或查询获取最新 ref 与 version；清空可空文本用 clear_fields，标签增删用 add_tags 与 remove_tags，图片操作改用对应的图片工具。",
-				"fields 只放要修改的标量字段，未提供的字段保持原值；clear_fields 仅支持 subitem_no、remark、maker、reviewer；同一标签不能同时新增和移除；不得传入 tag_ids 或 image_ids；无实际变更返回 VALIDATION_ERROR；ref 或 version 失效会返回对应的 REF 错误或 VERSION_CONFLICT。",
-				"item、changed_fields、summary 与 suggested_next。",
+				"仅在用户明确要求修改台账时使用；先通过 ledger_get_item 或查询获取最新 ref 与 version；清空可空文本用 clear_fields，挂到其他父台账用 parent_ref，解除父台账用 clear_fields 中的 parent；标签增删用 add_tags 与 remove_tags，图片操作改用对应的图片工具。",
+				"fields 只放要修改的标量字段，未提供的字段保持原值；clear_fields 仅支持 subitem_no、remark、maker、reviewer、parent；parent_ref 与 clear_fields 的 parent 不能同时使用，且不能把台账挂到自身或自己的下级；同一标签不能同时新增和移除；不得传入 tag_ids 或 image_ids；无实际变更返回 VALIDATION_ERROR；ref 或 version 失效会返回对应的 REF 错误或 VERSION_CONFLICT。",
+				"item（含 parent、child_count、children）、changed_fields、summary 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"ref":     propString(refDesc),
-				"version": propInt(versionDesc),
-				"fields":  ledgerUpdateFieldsSchema(),
+				"ref":        propString(refDesc),
+				"version":    propInt(versionDesc),
+				"fields":     ledgerUpdateFieldsSchema(),
+				"parent_ref": propString("上级台账的限时签名引用；与 clear_fields 中的 parent 二选一；不传则保持原上级。"),
 				"clear_fields": map[string]any{
-					"type": "array", "description": "要清空的可空文本字段；仅支持 subitem_no、remark、maker、reviewer。",
-					"items": map[string]any{"type": "string", "enum": []any{"subitem_no", "remark", "maker", "reviewer"}},
+					"type": "array", "description": "要清空的可空字段；支持 subitem_no、remark、maker、reviewer（清空文本）与 parent（解除父台账，变为顶层台账）。",
+					"items": map[string]any{"type": "string", "enum": []any{"subitem_no", "remark", "maker", "reviewer", "parent"}},
 				},
 				"add_tags":    propStringArray("要新增的标签完整路径列表，最多 20 个；必须是已存在标签路径，不影响其他已有标签。"),
 				"remove_tags": propStringArray("要移除的标签完整路径列表，最多 20 个；只移除列出的标签，不影响其他标签。"),

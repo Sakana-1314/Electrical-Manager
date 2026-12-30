@@ -15,7 +15,7 @@ import (
 )
 
 var ledgerClearable = map[string]bool{
-	"subitem_no": true, "remark": true, "maker": true, "reviewer": true,
+	"subitem_no": true, "remark": true, "maker": true, "reviewer": true, "parent": true,
 }
 
 func ledgerVersionConflictError(currentVersion int64, ref string) *ToolError {
@@ -106,6 +106,13 @@ func ledgerCreateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 	data.Remark = args.Remark
 	data.Maker = maker
 	data.Reviewer = args.Reviewer
+	if args.ParentRef != nil && strings.TrimSpace(*args.ParentRef) != "" {
+		parentID, te := decodeLedgerItemRef(strings.TrimSpace(*args.ParentRef))
+		if te != nil {
+			return nil, te
+		}
+		data.ParentID = &parentID
+	}
 	data.TagIDs = tagIDs
 	data.ImageIDs = []string{}
 	item, err := ledger.CreateItem(s, data)
@@ -125,7 +132,7 @@ func ledgerUpdateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 	for _, f := range args.ClearFields {
 		f = strings.TrimSpace(f)
 		if !ledgerClearable[f] {
-			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "clear_fields 只支持 subitem_no / remark / maker / reviewer"}
+			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "clear_fields 只支持 subitem_no / remark / maker / reviewer / parent"}
 		}
 		if clearSet[f] {
 			return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "clear_fields 中存在重复字段：" + f}
@@ -145,8 +152,15 @@ func ledgerUpdateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 			}
 		}
 	}
-	if !hasFieldChanges && len(clearSet) == 0 && len(args.AddTags) == 0 && len(args.RemoveTags) == 0 {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段、清空字段或标签变更"}
+	parentRef := ""
+	if args.ParentRef != nil {
+		parentRef = strings.TrimSpace(*args.ParentRef)
+	}
+	if parentRef != "" && clearSet["parent"] {
+		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "parent_ref 与 clear_fields 中的 parent 不能同时使用"}
+	}
+	if !hasFieldChanges && len(clearSet) == 0 && parentRef == "" && len(args.AddTags) == 0 && len(args.RemoveTags) == 0 {
+		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段、父台账、清空字段或标签变更"}
 	}
 	ref := strings.TrimSpace(args.Ref)
 	item, te := ledgerLoadItemForWrite(s, ref, args.Version)
@@ -210,7 +224,7 @@ func ledgerUpdateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 			}
 		}
 	}
-	if !hasFieldChanges && len(clearSet) == 0 && !tagIDsChanged {
+	if !hasFieldChanges && len(clearSet) == 0 && parentRef == "" && !tagIDsChanged {
 		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "没有产生任何修改（标签已存在或未挂在该台账上）"}
 	}
 	data := schema.LedgerItemUpdate{Version: args.Version}
@@ -263,8 +277,18 @@ func ledgerUpdateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 			data.Maker = web.Opt[string]{Set: true, Null: true}
 		case "reviewer":
 			data.Reviewer = web.Opt[string]{Set: true, Null: true}
+		case "parent":
+			data.ParentID = web.Opt[int64]{Set: true, Null: true}
 		}
 		changed = append(changed, f)
+	}
+	if parentRef != "" {
+		parentID, te := decodeLedgerItemRef(parentRef)
+		if te != nil {
+			return nil, te
+		}
+		data.ParentID = web.Opt[int64]{Set: true, V: parentID}
+		changed = append(changed, "parent")
 	}
 	if tagIDsChanged {
 		ids := make([]int64, 0, len(finalTags))

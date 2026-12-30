@@ -16,6 +16,7 @@ import type {
 export interface LedgerItemListQuery extends PagedQueryParams {
   keyword?: string
   tag_ids?: string
+  node_scope?: 'leaf' | 'parent' | 'all'
 }
 
 /** 标签列表查询：scope 不传即不限（orphan=孤立标签，tree=处在层级里的标签）。 */

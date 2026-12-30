@@ -58,28 +58,50 @@ type LedgerTagRefRead struct {
 	Path string `json:"path"`
 }
 
-// LedgerItemRead 台账记录：标签以 id 列表返回，并附名称与完整路径。
+// LedgerItemParentRead 台账记录的上级台账摘要。
+type LedgerItemParentRead struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	ModelSpec string `json:"model_spec"`
+}
+
+// LedgerItemChildRead 台账记录的直接下级台账摘要。
+type LedgerItemChildRead struct {
+	ID         int64  `json:"id"`
+	Name       string `json:"name"`
+	ModelSpec  string `json:"model_spec"`
+	Quantity   int64  `json:"quantity"`
+	UnitName   string `json:"unit_name"`
+	ChildCount int64  `json:"child_count"`
+}
+
+// LedgerItemRead 台账记录：标签以 id 列表返回，并附名称与完整路径；记录支持父子层级。
 type LedgerItemRead struct {
-	ID        int64              `json:"id"`
-	Name      string             `json:"name"`
-	ModelSpec string             `json:"model_spec"`
-	SubitemNo *string            `json:"subitem_no"`
-	Quantity  int64              `json:"quantity"`
-	UnitName  string             `json:"unit_name"`
-	Usage     string             `json:"usage"`
-	Remark    *string            `json:"remark"`
-	Maker     *string            `json:"maker"`
-	Reviewer  *string            `json:"reviewer"`
-	TagIDs    []int64            `json:"tag_ids"`
-	Tags      []LedgerTagRefRead `json:"tags"`
-	Images    []FileObjectRead   `json:"images"`
-	CreatedAt jtype.UTCTime      `json:"created_at"`
-	UpdatedAt jtype.UTCTime      `json:"updated_at"`
-	Version   int64              `json:"version"`
+	ID         int64                 `json:"id"`
+	ParentID   *int64                `json:"parent_id"`
+	Parent     *LedgerItemParentRead `json:"parent"`
+	ChildCount int64                 `json:"child_count"`
+	Children   []LedgerItemChildRead `json:"children"`
+	Name       string                `json:"name"`
+	ModelSpec  string                `json:"model_spec"`
+	SubitemNo  *string               `json:"subitem_no"`
+	Quantity   int64                 `json:"quantity"`
+	UnitName   string                `json:"unit_name"`
+	Usage      string                `json:"usage"`
+	Remark     *string               `json:"remark"`
+	Maker      *string               `json:"maker"`
+	Reviewer   *string               `json:"reviewer"`
+	TagIDs     []int64               `json:"tag_ids"`
+	Tags       []LedgerTagRefRead    `json:"tags"`
+	Images     []FileObjectRead      `json:"images"`
+	CreatedAt  jtype.UTCTime         `json:"created_at"`
+	UpdatedAt  jtype.UTCTime         `json:"updated_at"`
+	Version    int64                 `json:"version"`
 }
 
 // LedgerItemCreate 解码前请用 NewLedgerItemCreate 预填默认值。
 type LedgerItemCreate struct {
+	ParentID  *int64   `json:"parent_id"`
 	Name      string   `json:"name" v:"required,min=1,max=128"`
 	ModelSpec string   `json:"model_spec" v:"required,min=1,max=255"`
 	SubitemNo *string  `json:"subitem_no" v:"max=64"`
@@ -103,6 +125,7 @@ func (d *LedgerItemCreate) Validate(loc []any) []web.FieldError {
 }
 
 type LedgerItemUpdate struct {
+	ParentID  web.Opt[int64]  `json:"parent_id"`
 	Name      *string         `json:"name" v:"min=1,max=128"`
 	ModelSpec *string         `json:"model_spec" v:"min=1,max=255"`
 	SubitemNo web.Opt[string] `json:"subitem_no" v:"max=64"`

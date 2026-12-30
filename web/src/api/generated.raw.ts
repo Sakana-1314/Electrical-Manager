@@ -5719,6 +5719,11 @@ export interface components {
          *     }
          */
         LedgerItemCreate: {
+            /**
+             * Parent Id
+             * @description 上级台账 id；留空表示顶层台账
+             */
+            parent_id?: number | null;
             /** Name */
             name: string;
             /** Model Spec */
@@ -5752,8 +5757,51 @@ export interface components {
             image_ids?: string[];
         };
         /**
+         * LedgerItemParentRead
+         * @description 台账的上级台账摘要。
+         * @example {
+         *       "id": 1,
+         *       "name": "交流接触器",
+         *       "model_spec": "CJX2-2510 AC220V"
+         *     }
+         */
+        LedgerItemParentRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Model Spec */
+            model_spec: string;
+        };
+        /**
+         * LedgerItemChildRead
+         * @description 台账的直接下级台账摘要。
+         * @example {
+         *       "id": 1,
+         *       "name": "交流接触器",
+         *       "model_spec": "CJX2-2510 AC220V",
+         *       "quantity": "4",
+         *       "unit_name": "个",
+         *       "child_count": 2
+         *     }
+         */
+        LedgerItemChildRead: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Model Spec */
+            model_spec: string;
+            /** Quantity */
+            quantity: number;
+            /** Unit Name */
+            unit_name: string;
+            /** Child Count */
+            child_count: number;
+        };
+        /**
          * LedgerItemRead
-         * @description 台账记录：标签以 id 列表返回，并附名称与完整路径，列表页无需再解析。
+         * @description 台账记录：支持父子层级（parent_id / parent / child_count / children），标签以 id 列表返回并附名称与完整路径，列表页无需再解析。
          * @example {
          *       "id": 1,
          *       "name": "1# 回转窑主电机",
@@ -5793,6 +5841,23 @@ export interface components {
         LedgerItemRead: {
             /** Id */
             id: number;
+            /**
+             * Parent Id
+             * @description 上级台账 id；为空表示顶层台账
+             */
+            parent_id?: number | null;
+            /** Parent */
+            parent?: components["schemas"]["LedgerItemParentRead"] | null;
+            /**
+             * Child Count
+             * @description 直接下级台账数量；0 表示叶子台账
+             */
+            child_count?: number;
+            /**
+             * Children
+             * @description 直接下级台账列表；列表接口只返回空数组，详情接口返回完整列表
+             */
+            children?: components["schemas"]["LedgerItemChildRead"][];
             /** Name */
             name: string;
             /** Model Spec */
@@ -5832,7 +5897,7 @@ export interface components {
         };
         /**
          * LedgerItemUpdate
-         * @description 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；tag_ids / image_ids 传数组时整表替换该集合。
+         * @description 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；parent_id 不传表示不变、传 null 表示移为顶层台账；tag_ids / image_ids 传数组时整表替换该集合。
          * @example {
          *       "name": "窑尾排风机电机",
          *       "model_spec": "YKK-400-8 220kW",
@@ -5854,6 +5919,11 @@ export interface components {
          *     }
          */
         LedgerItemUpdate: {
+            /**
+             * Parent Id
+             * @description 上级台账 id；不传表示不变，传 null 表示移为顶层台账
+             */
+            parent_id?: number | null;
             /** Name */
             name?: string | null;
             /** Model Spec */
@@ -21502,7 +21572,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
-                /** @description 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人模糊匹配 */
+                /** @description 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人以及直接父台账的名称、型号模糊匹配 */
                 keyword?: string | null;
                 name?: string | null;
                 model_spec?: string | null;
@@ -35645,6 +35715,8 @@ export interface operations {
                 keyword?: string | null;
                 /** @description 英文逗号分隔的标签 id，命中任一（含其子孙）即返回 */
                 tag_ids?: string | null;
+                /** @description 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点 */
+                node_scope?: "leaf" | "parent" | "all";
             };
             header?: never;
             path?: never;
