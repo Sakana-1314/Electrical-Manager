@@ -51,6 +51,8 @@ Page({
           quantity_label: `${result.quantity} ${result.unit_name}`,
           subitem_no_label: present(result.subitem_no),
           usage: present(result.usage),
+          maker_label: present(result.maker),
+          reviewer_label: present(result.reviewer),
           remark_label: present(result.remark),
           tags,
           tag_count_label: t('tagCount', { count: tags.length }),

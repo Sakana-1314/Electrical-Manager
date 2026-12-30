@@ -569,7 +569,7 @@ async def test_list_items_filters_keyword_and_tag_subtree(client: AsyncClient) -
 async def test_update_and_delete_item(client: AsyncClient) -> None:
     headers = await auth_headers(client, "ledger")
     tag = await create_tag(client, headers, name="配电柜")
-    created = await create_item(client, headers, quantity=1)
+    created = await create_item(client, headers, quantity=1, maker="王工")
 
     updated = await client.patch(
         f"/api/v1/ledger/items/{created['id']}",
@@ -580,6 +580,7 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
             "usage": "备用抽屉柜",
             "subitem_no": "TG-2026-018",
             "remark": "已核对",
+            "reviewer": "李工",
             "tag_ids": [tag["id"]],
             "version": created["version"],
         },
@@ -589,19 +590,39 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
     assert updated.json()["unit_name"] == "套"
     assert updated.json()["usage"] == "备用抽屉柜"
     assert updated.json()["subitem_no"] == "TG-2026-018"
+    assert updated.json()["maker"] == "王工"
+    assert updated.json()["reviewer"] == "李工"
     assert updated.json()["tag_ids"] == [tag["id"]]
     assert updated.json()["version"] == created["version"] + 1
 
-    # 子项号传空串表示清空；未传的字段保持原值
+    # 可空文本显式传 null 清空；未传的字段（含制作人/审核人）保持原值
     cleared = await client.patch(
         f"/api/v1/ledger/items/{created['id']}",
         headers=headers,
-        json={"subitem_no": "  ", "version": updated.json()["version"]},
+        json={
+            "subitem_no": None,
+            "remark": None,
+            "reviewer": None,
+            "version": updated.json()["version"],
+        },
     )
     assert cleared.status_code == 200, cleared.text
     assert cleared.json()["subitem_no"] is None
+    assert cleared.json()["remark"] is None
+    assert cleared.json()["maker"] == "王工"
+    assert cleared.json()["reviewer"] is None
     assert cleared.json()["unit_name"] == "套"
     assert cleared.json()["usage"] == "备用抽屉柜"
+
+    # 空白串仍兼容为清空
+    cleared_again = await client.patch(
+        f"/api/v1/ledger/items/{created['id']}",
+        headers=headers,
+        json={"maker": "  ", "version": cleared.json()["version"]},
+    )
+    assert cleared_again.status_code == 200, cleared_again.text
+    assert cleared_again.json()["maker"] is None
+    assert cleared_again.json()["unit_name"] == "套"
 
     stale = await client.patch(
         f"/api/v1/ledger/items/{created['id']}",
@@ -613,7 +634,7 @@ async def test_update_and_delete_item(client: AsyncClient) -> None:
 
     removed = await client.delete(
         f"/api/v1/ledger/items/{created['id']}",
-        headers={**headers, "If-Match": str(cleared.json()["version"])},
+        headers={**headers, "If-Match": str(cleared_again.json()["version"])},
     )
     assert removed.status_code == 204, removed.text
 
@@ -668,17 +689,19 @@ async def test_ledger_images_are_counted_as_attachments(client: AsyncClient) -> 
     tag_image = await upload_png(client, headers, color="green")
     item_image = await upload_png(client, headers, color="orange")
 
+    # 标签不再保存图片：旧客户端提交的 image_ids 被忽略，标签响应只返回空 images。
     tag = await create_tag(client, headers, name="配电柜", image_ids=[tag_image])
-    item = await create_item(client, headers, tag_ids=[tag["id"]], image_ids=[item_image])
+    assert tag["images"] == []
+    response = await client.delete(f"/api/v1/files/images/{tag_image}", headers=headers)
+    assert response.status_code == 200, response.text
 
-    assert len(tag["images"]) == 1
+    item = await create_item(client, headers, tag_ids=[tag["id"]], image_ids=[item_image])
     assert len(item["images"]) == 1
 
-    # 被标签 / 台账引用时不允许删除（附件管理与引用登记是否同步的直接验证）
-    for file_id in (tag_image, item_image):
-        response = await client.delete(f"/api/v1/files/images/{file_id}", headers=headers)
-        assert response.status_code == 409, response.text
-        assert response.json()["code"] == "FILE_IN_USE"
+    # 台账图片仍被引用时不允许删除（附件管理与引用登记是否同步的直接验证）
+    response = await client.delete(f"/api/v1/files/images/{item_image}", headers=headers)
+    assert response.status_code == 409, response.text
+    assert response.json()["code"] == "FILE_IN_USE"
 
     # 解除引用后即可软删除
     cleared = await client.patch(
@@ -694,9 +717,15 @@ async def test_ledger_images_are_counted_as_attachments(client: AsyncClient) -> 
 async def test_invalid_image_id_is_rejected(client: AsyncClient) -> None:
     headers = await auth_headers(client, "ledger")
     response = await client.post(
-        "/api/v1/ledger/tags",
+        "/api/v1/ledger/items",
         headers=headers,
-        json={"name": "标签", "image_ids": ["00000000-0000-7000-8000-000000000000"]},
+        json={
+            "name": "无效图片台账",
+            "model_spec": "X",
+            "unit_name": "台",
+            "usage": "测试",
+            "image_ids": ["00000000-0000-7000-8000-000000000000"],
+        },
     )
     assert response.status_code == 400, response.text
     assert response.json()["code"] == "INVALID_IMAGE_ID"

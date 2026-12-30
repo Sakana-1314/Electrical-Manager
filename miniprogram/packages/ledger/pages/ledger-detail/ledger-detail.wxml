@@ -31,6 +31,8 @@
         <view class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{record.subitem_no_label}}" /></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.quantityLabel}}</view><view class="detail-value"><text user-select="{{true}}">{{record.quantity_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><text user-select="{{true}}">{{record.usage}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.maker}}</view><view class="detail-value"><text user-select="{{true}}">{{record.maker_label}}</text></view></view>
+        <view class="detail-row"><view class="detail-label">{{i18n.reviewer}}</view><view class="detail-value"><text user-select="{{true}}">{{record.reviewer_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><text user-select="{{true}}">{{record.remark_label}}</text></view></view>
       </view>
     </view>

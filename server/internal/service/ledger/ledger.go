@@ -25,6 +25,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
 // MaxTagLevel 标签最多 3 层：根节点为第 1 层。
@@ -35,13 +36,10 @@ const TagsCacheVersionScope = "ledger:tags:global"
 
 func bumpTags(s *db.Session) { cache.BumpAfterCommit(s, TagsCacheVersionScope) }
 
-const (
-	tableTagImage  = "ledger_tag_image"
-	tableItemImage = "ledger_image"
-)
+const tableItemImage = "ledger_image"
 
 var (
-	keywordColumns    = []string{"name", "model_spec", "remark"}
+	keywordColumns    = []string{"name", "model_spec", "subitem_no", "remark", "maker", "reviewer"}
 	tagKeywordColumns = []string{"name", "remark"}
 )
 
@@ -56,6 +54,15 @@ func trim(v *string) *string {
 		return nil
 	}
 	return &t
+}
+
+// applyOptString 把三态文本归一化为可空字符串：null 或空白值都清空。
+func applyOptString(opt web.Opt[string]) *string {
+	if opt.Null {
+		return nil
+	}
+	v := opt.V
+	return trim(&v)
 }
 
 func scoped(_ *db.Session, _ string) (*common.Where, error) {
@@ -387,20 +394,12 @@ func itemCounts(s *db.Session) (map[int64]int64, error) {
 }
 
 func tagReads(s *db.Session, tags []*model.LedgerTag, byID tagMap, cc, ic map[int64]int64) ([]schema.LedgerTagRead, error) {
-	ids := make([]int64, len(tags))
-	for i, t := range tags {
-		ids[i] = t.ID
-	}
-	images, err := loadImages(s, tableTagImage, "tag_id", ids)
-	if err != nil {
-		return nil, err
-	}
 	out := make([]schema.LedgerTagRead, len(tags))
 	for i, t := range tags {
 		out[i] = schema.LedgerTagRead{
 			ID: t.ID, ParentID: t.ParentID, Name: t.Name, Remark: t.Remark,
 			Level: tagLevel(byID, t), ChildCount: cc[t.ID], ItemCount: ic[t.ID],
-			Images: nonNil(images[t.ID]), CreatedAt: common.UTC(t.CreatedAt), UpdatedAt: common.UTC(t.UpdatedAt), Version: t.Version,
+			Images: []schema.FileObjectRead{}, CreatedAt: common.UTC(t.CreatedAt), UpdatedAt: common.UTC(t.UpdatedAt), Version: t.Version,
 		}
 	}
 	return out, nil
@@ -431,7 +430,8 @@ func itemReads(s *db.Session, items []model.Ledger, byID tagMap) ([]schema.Ledge
 		}
 		out[i] = schema.LedgerItemRead{
 			ID: it.ID, Name: it.Name, ModelSpec: it.ModelSpec, SubitemNo: it.SubitemNo, Quantity: it.Quantity,
-			UnitName: it.UnitName, Usage: it.Usage, Remark: it.Remark, TagIDs: tagIDs, Tags: refs,
+			UnitName: it.UnitName, Usage: it.Usage, Remark: it.Remark, Maker: it.Maker, Reviewer: it.Reviewer,
+			TagIDs: tagIDs, Tags: refs,
 			Images: nonNil(images[it.ID]), CreatedAt: common.UTC(it.CreatedAt), UpdatedAt: common.UTC(it.UpdatedAt), Version: it.Version,
 		}
 	}
@@ -544,17 +544,10 @@ func CreateTag(s *db.Session, data schema.LedgerTagCreate) (schema.LedgerTagRead
 	if existing != nil {
 		return schema.LedgerTagRead{}, duplicateTag(data.Name)
 	}
-	fs, err := files(s, data.ImageIDs)
-	if err != nil {
-		return schema.LedgerTagRead{}, err
-	}
 	now := common.UTCNow()
 	id, err := s.Insert("INSERT INTO ledger_tag (parent_id, name, remark, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?)",
 		data.ParentID, data.Name, trim(data.Remark), now, now, 1)
 	if err != nil {
-		return schema.LedgerTagRead{}, err
-	}
-	if err := insertImages(s, tableTagImage, "tag_id", id, fs); err != nil {
 		return schema.LedgerTagRead{}, err
 	}
 	bumpTags(s)
@@ -625,15 +618,6 @@ func UpdateTag(s *db.Session, tagID int64, data schema.LedgerTagUpdate) (schema.
 	if data.Remark != nil {
 		tag.Remark = trim(data.Remark)
 	}
-	if data.ImageIDs != nil {
-		fs, err := files(s, *data.ImageIDs)
-		if err != nil {
-			return schema.LedgerTagRead{}, err
-		}
-		if err := replaceImages(s, tableTagImage, "tag_id", tag.ID, fs); err != nil {
-			return schema.LedgerTagRead{}, err
-		}
-	}
 	prevTagVersion := tag.Version
 	tag.Version++
 	tag.UpdatedAt = common.UTCNow()
@@ -693,14 +677,6 @@ func DeleteTag(s *db.Session, tagID int64, expectedVersion *int64) error {
 		return apperr.New("LEDGER_TAG_IN_USE", fmt.Sprintf("标签「%s」已被台账记录引用（%s），请先解除引用", tag.Name, strings.Join(names, "、"))).WithStatus(409)
 	}
 	w, err := scoped(s, "")
-	if err != nil {
-		return err
-	}
-	w.Add("tag_id = ?", tag.ID)
-	if _, err := s.Exec("DELETE FROM "+tableTagImage+w.SQL(), w.Args...); err != nil {
-		return err
-	}
-	w, err = scoped(s, "")
 	if err != nil {
 		return err
 	}
@@ -858,11 +834,12 @@ func CreateItem(s *db.Session, data schema.LedgerItemCreate) (schema.LedgerItemR
 	now := common.UTCNow()
 	it := model.Ledger{
 		Name: data.Name, ModelSpec: data.ModelSpec, SubitemNo: trim(data.SubitemNo), Quantity: data.Quantity,
-		UnitName: data.UnitName, Usage: data.Usage, Remark: trim(data.Remark), TagIds: FormatTagIDs(tagIDs),
+		UnitName: data.UnitName, Usage: data.Usage, Remark: trim(data.Remark),
+		Maker: trim(data.Maker), Reviewer: trim(data.Reviewer), TagIds: FormatTagIDs(tagIDs),
 		CreatedAt: now, UpdatedAt: now, Version: 1,
 	}
-	id, err := s.Insert("INSERT INTO ledger (name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, tag_ids, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-		it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.CreatedAt, it.UpdatedAt, it.Version)
+	id, err := s.Insert("INSERT INTO ledger (name, model_spec, subitem_no, quantity, unit_name, `usage`, remark, maker, reviewer, tag_ids, created_at, updated_at, version) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+		it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.CreatedAt, it.UpdatedAt, it.Version)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}
@@ -900,8 +877,8 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 	if data.ModelSpec != nil {
 		it.ModelSpec = *data.ModelSpec
 	}
-	if data.SubitemNo != nil {
-		it.SubitemNo = trim(data.SubitemNo)
+	if data.SubitemNo.Set {
+		it.SubitemNo = applyOptString(data.SubitemNo)
 	}
 	if data.Quantity != nil {
 		it.Quantity = *data.Quantity
@@ -912,8 +889,14 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 	if data.Usage != nil {
 		it.Usage = *data.Usage
 	}
-	if data.Remark != nil {
-		it.Remark = trim(data.Remark)
+	if data.Remark.Set {
+		it.Remark = applyOptString(data.Remark)
+	}
+	if data.Maker.Set {
+		it.Maker = applyOptString(data.Maker)
+	}
+	if data.Reviewer.Set {
+		it.Reviewer = applyOptString(data.Reviewer)
 	}
 	if data.TagIDs != nil {
 		byID, err := tagMapAll(s)
@@ -943,8 +926,8 @@ func UpdateItem(s *db.Session, itemID int64, data schema.LedgerItemUpdate) (sche
 		return schema.LedgerItemRead{}, err
 	}
 	w.Add("id = ?", it.ID).Add("version = ?", prevVersion)
-	res, err := s.Exec("UPDATE ledger SET name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
-		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...)
+	res, err := s.Exec("UPDATE ledger SET name = ?, model_spec = ?, subitem_no = ?, quantity = ?, unit_name = ?, `usage` = ?, remark = ?, maker = ?, reviewer = ?, tag_ids = ?, version = ?, updated_at = ?"+w.SQL(),
+		append([]any{it.Name, it.ModelSpec, it.SubitemNo, it.Quantity, it.UnitName, it.Usage, it.Remark, it.Maker, it.Reviewer, it.TagIds, it.Version, it.UpdatedAt}, w.Args...)...)
 	if err != nil {
 		return schema.LedgerItemRead{}, err
 	}

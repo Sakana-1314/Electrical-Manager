@@ -31,6 +31,7 @@ import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
+import { useAuthStore } from '@/stores/auth'
 
 const props = withDefaults(defineProps<{ show: boolean; itemId?: number | null }>(), {
   itemId: null,
@@ -43,6 +44,7 @@ const emit = defineEmits<{
 
 const message = useMessage()
 const dialog = useDialog()
+const auth = useAuthStore()
 
 const isEdit = computed(() => props.itemId !== null && props.itemId !== undefined)
 
@@ -63,6 +65,8 @@ const form = reactive({
   quantity: 1,
   unitName: '',
   usage: '',
+  maker: '',
+  reviewer: '',
   tagIds: [] as number[],
   remark: '',
 })
@@ -85,6 +89,8 @@ const {
   quantity: form.quantity,
   unit_name: form.unitName,
   usage: form.usage,
+  maker: form.maker,
+  reviewer: form.reviewer,
   tag_ids: [...form.tagIds],
   remark: form.remark,
   image_ids: images.value.map((image) => image.id),
@@ -108,6 +114,8 @@ function resetForm(): void {
     quantity: 1,
     unitName: '',
     usage: '',
+    maker: auth.user?.display_name ?? '',
+    reviewer: '',
     tagIds: [],
     remark: '',
   })
@@ -125,6 +133,8 @@ function applyDetail(item: LedgerItem): void {
     quantity: item.quantity,
     unitName: item.unit_name,
     usage: item.usage,
+    maker: item.maker ?? '',
+    reviewer: item.reviewer ?? '',
     tagIds: [...item.tag_ids],
     remark: item.remark ?? '',
   })
@@ -162,11 +172,13 @@ function payload(): LedgerItemWrite {
   return {
     name: form.name.trim(),
     model_spec: form.modelSpec.trim(),
-    // 子项号可留空：空串发给后端即「清空该字段」
-    subitem_no: form.subitemNo.trim(),
+    // 可空文本留空时传 null：后端按三态语义清空，不会误改其他字段
+    subitem_no: form.subitemNo.trim() || null,
     quantity: form.quantity ?? 0,
     unit_name: form.unitName.trim(),
     usage: form.usage.trim(),
+    maker: form.maker.trim() || null,
+    reviewer: form.reviewer.trim() || null,
     remark: form.remark.trim() || null,
     // 标签 id 去重升序：与后端存储口径一致，避免提交顺序影响回显
     tag_ids: [...new Set(form.tagIds)].sort((a, b) => a - b),
@@ -313,6 +325,16 @@ function confirmDelete(): void {
               filterable
               placeholder="可多选，含子标签"
             />
+          </n-form-item>
+        </n-grid-item>
+        <n-grid-item>
+          <n-form-item label="制作人">
+            <n-input v-model:value="form.maker" maxlength="64" placeholder="可留空" />
+          </n-form-item>
+        </n-grid-item>
+        <n-grid-item>
+          <n-form-item label="审核人">
+            <n-input v-model:value="form.reviewer" maxlength="64" placeholder="可留空" />
           </n-form-item>
         </n-grid-item>
         <n-grid-item :span="2">

@@ -25,14 +25,16 @@ import (
 
 const maxRequestBodyBytes = 16 * 1024 * 1024
 
-const instructions = "先用 purchase_get_workbench 了解当前用户、当前申购项目、待办数量与建议动作。" +
-	"工具不返回数据库内部 id，每条申购计划 / 记录都带限时签名引用 ref：后续查看详情、修改或转入时把 ref 原样传回（不要修改或编造；有效期约 30 分钟，过期返回 REF_EXPIRED，被改动或跨类型 / 跨项目返回 REF_INVALID，重新查询即可获取新 ref）。" +
+const instructions = "先用 purchase_get_workbench 了解当前用户、当前申购项目、待办数量与建议动作；台账相关任务先调用 ledger_get_workbench 了解全局台账与标签概况。" +
+	"工具不返回数据库内部 id，每条申购计划 / 记录 / 台账都带限时签名引用 ref：后续查看详情、修改或转入时把 ref 原样传回（不要修改或编造；有效期约 30 分钟，过期返回 REF_EXPIRED，被改动或跨类型 / 跨项目返回 REF_INVALID，重新查询即可获取新 ref）。" +
 	"查询申购计划用 purchase_search_plans（bucket 表示业务阶段：uncoded 待编码、ready_to_transfer 可转记录、deferred 暂不申购、archived 已归档；query 搜名称/型号/编码等）；" +
 	"查询结果带 ref、version、workflow_stage、blocking_reasons、available_actions 与 suggested_next。" +
 	"用 purchase_get_plan / purchase_get_record 传 ref 查看详情，也支持 query 模糊查找；匹配多条时返回 AMBIGUOUS 与带 ref 的候选。" +
+	"台账标签用完整路径（如“配电柜 / 低压柜 / 抽屉柜”），查询标签用 ledger_search_tags，查询台账用 ledger_search_items，查看详情用 ledger_get_item。" +
+	"修改台账只能用 ledger_update_item 的 fields 传要改的字段、clear_fields 显式清空可空字段、add_tags / remove_tags 增删标签；未传入的字段保持原值，不要回传完整对象或整表覆盖标签；图片用 ledger_add_item_image / ledger_remove_item_image / ledger_reorder_item_images，并传 image_ref。" +
 	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检并传 refs。优先直接采用 suggested_next 里给出的参数。" +
 	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 ref、version 或结果。" +
-	"当前申购项目固定使用默认项目（MCP 链接只携带 token，不传 project 参数）；写操作只在用户明确要求时执行。" +
+	"当前申购项目固定使用默认项目（MCP 链接只携带 token，不传 project 参数）；台账是全局数据、不依赖项目；写操作只在用户明确要求时执行。" +
 	"知识资源可通过 resources/list 与 resources/read 读取；可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
 
 // Register 挂载 /api/v1/mcp/。

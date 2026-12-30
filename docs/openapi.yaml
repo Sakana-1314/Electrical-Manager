@@ -6405,6 +6405,7 @@ paths:
             maxLength: 255
           - type: 'null'
           title: Keyword
+        description: 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人模糊匹配
       - name: name
         in: query
         required: false
@@ -26926,6 +26927,20 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
+        maker:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Maker
+          description: 制作人（自由文本姓名，可留空）
+        reviewer:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Reviewer
+          description: 审核人（自由文本姓名，可留空）
         tag_ids:
           items:
             type: integer
@@ -26956,6 +26971,8 @@ components:
         unit_name: 台
         usage: 窑尾收尘系统配套
         remark: 窑尾收尘系统配套
+        maker: 王工
+        reviewer: 李工
         tag_ids:
         - 5
         - 6
@@ -26991,6 +27008,16 @@ components:
           - type: string
           - type: 'null'
           title: Remark
+        maker:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Maker
+        reviewer:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Reviewer
         tag_ids:
           items:
             type: integer
@@ -27042,6 +27069,8 @@ components:
         unit_name: 台
         usage: 窑尾主传动备用电机
         remark: 窑尾主传动，2026 年 5 月更换轴承
+        maker: 王工
+        reviewer: 李工
         tag_ids:
         - 6
         tags:
@@ -27107,6 +27136,18 @@ components:
             maxLength: 1000
           - type: 'null'
           title: Remark
+        maker:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Maker
+        reviewer:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          title: Reviewer
         tag_ids:
           anyOf:
           - items:
@@ -27133,6 +27174,7 @@ components:
       required:
       - version
       title: LedgerItemUpdate
+      description: 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；tag_ids / image_ids 传数组时整表替换该集合。
       examples:
       - name: 窑尾排风机电机
         model_spec: YKK-400-8 220kW
@@ -27141,6 +27183,8 @@ components:
         unit_name: 台
         usage: 窑尾收尘系统配套
         remark: 窑尾收尘系统配套，含 1 台备用
+        maker: 王工
+        reviewer: 李工
         tag_ids:
         - 5
         - 6
@@ -27165,13 +27209,6 @@ components:
             maxLength: 500
           - type: 'null'
           title: Remark
-        image_ids:
-          items:
-            type: string
-            pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
-          type: array
-          maxItems: 9
-          title: Image Ids
       additionalProperties: false
       type: object
       required:
@@ -27181,8 +27218,6 @@ components:
       - parent_id: 1
         name: 电容器柜
         remark: 无功补偿柜，按柜号归档
-        image_ids:
-        - 3abf840e-14ec-7623-8b1c-713899902cc4
     LedgerTagRead:
       properties:
         id:
@@ -27210,11 +27245,6 @@ components:
         item_count:
           type: integer
           title: Item Count
-        images:
-          items:
-            $ref: '#/components/schemas/FileObjectRead'
-          type: array
-          title: Images
         created_at:
           type: string
           format: date-time
@@ -27233,7 +27263,6 @@ components:
       - level
       - child_count
       - item_count
-      - images
       - created_at
       - updated_at
       - version
@@ -27254,13 +27283,6 @@ components:
         level: 2
         child_count: 1
         item_count: 1
-        images:
-        - id: 3abf840e-14ec-7623-8b1c-713899902cc4
-          original_name: 低压柜现场照片.jpg
-          mime_type: image/jpeg
-          size_bytes: 402800
-          width: 1600
-          height: 1200
         created_at: '2026-08-28T09:10:00+08:00'
         updated_at: '2026-09-10T15:40:00+08:00'
         version: 1
@@ -27306,15 +27328,6 @@ components:
             maxLength: 500
           - type: 'null'
           title: Remark
-        image_ids:
-          anyOf:
-          - items:
-              type: string
-              pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
-            type: array
-            maxItems: 9
-          - type: 'null'
-          title: Image Ids
         version:
           type: integer
           title: Version
@@ -27323,20 +27336,18 @@ components:
       required:
       - version
       title: LedgerTagUpdate
-      description: '编辑标签：名称 / 备注 / 图片，以及上级节点。
+      description: '编辑标签：名称 / 备注以及上级节点（标签不保存图片）。
 
 
         `parent_id` 走「字段是否出现」区分：传 `null` 表示移为一级标签，**不传该字段表示不改上级**
 
-        （只改名称 / 备注 / 图片时无需传该字段）。改上级后整棵子树重新计入层级，
+        （只改名称 / 备注时无需传该字段）。改上级后整棵子树重新计入层级，
 
         「超过 3 层」或「移到自己子孙下」由 service 拒绝（`LEDGER_TAG_MAX_LEVEL`）。'
       examples:
       - parent_id: 1
         name: 电容器柜（低压）
         remark: 无功补偿柜，2026 年 9 月新增 2 台
-        image_ids:
-        - 3abf840e-14ec-7623-8b1c-713899902cc4
         version: 1
     LiteInventoryRead:
       properties:

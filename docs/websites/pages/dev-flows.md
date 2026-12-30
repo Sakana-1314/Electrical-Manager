@@ -455,7 +455,7 @@ flowchart LR
 | 小程序码生成 | 物资详情弹窗生成小程序码（重定向到带物资标识的入口） | 无（微信接口 + Redis 缓存，7 天 TTL） |
 | 物料编码存在性校验 | 计划补录编码时校验 | `material_code_library` |
 | 隐患登记与整改闭环 | 网页端登记/编辑、小程序登记与整改跟进 | `hazard`、`hazard_before_image`、`hazard_after_image`（字典表 `hazard_unit`、`hazard_type`） |
-| 台账登记与标签维护 | 标签管理页维护标签树、台账总览页新增/编辑台账记录 | `ledger`、`ledger_image`、`ledger_tag`、`ledger_tag_image` |
+| 台账登记与标签维护 | 标签管理页维护标签树、台账总览页新增/编辑台账记录 | `ledger`、`ledger_image`、`ledger_tag` |
 | 小程序台账查看 | 小程序台账列表搜索/分页、点开详情看用途与标签 | `ledger`（读）、`ledger_tag`（读，拼标签路径）、`file_object`（读图片） |
 | 工作管理 | 工作管理页维护任务（一行一个任务），按标签 / 完成状态 / 关键字查询 | `work_task`、`work_task_image` |
 | 备忘录 | 备忘录增删改查 | `memo`（草稿与字号存浏览器本地） |
@@ -507,14 +507,14 @@ sequenceDiagram
     participant W as 网页端
     participant S as 服务端
     participant DB as PostgreSQL
-    W->>S: 新增 / 编辑标签（名称、备注、图片、上级标签；编辑带 version）
+    W->>S: 新增 / 编辑标签（名称、备注、上级标签；编辑带 version）
     S->>S: 校验上级存在、改后子树不超过 3 层、未移入自身子孙，且同级名称唯一
-    S->>DB: 写 ledger_tag（含 parent_id），并整表替换 ledger_tag_image 关联
+    S->>DB: 写 ledger_tag（含 parent_id）
     W->>S: 删除标签（If-Match）
     S->>S: 有子标签、或自身与子孙被台账记录引用 → 拒绝（409）
     W->>S: 标签列表（读模型回填 item_count）
     S->>DB: 按 ledger.tag_ids 逗号串统计每个标签被直接引用的条数（不含子孙）
-    W->>S: 保存台账记录（name / model_spec / quantity / remark / tag_ids / image_ids）
+    W->>S: 保存台账记录（name / model_spec / quantity / remark / maker / reviewer / tag_ids / image_ids）
     S->>S: 校验 tag_ids 全部存在（缺失 → INVALID_TAG_ID），去重后升序
     S->>DB: 写 ledger（tag_ids 存成 '3,12,15' 逗号串）并整表替换 ledger_image 关联
     W->>S: 台账列表（keyword / tag_ids / 分页）
@@ -527,13 +527,13 @@ sequenceDiagram
 | 项 | 说明 |
 | --- | --- |
 | 标签层级 | 至多 3 层：在已到第 3 层的节点下新增子标签直接拒绝（`LEDGER_TAG_MAX_LEVEL`）；层级由祖先链实时算出，不落库 |
-| 改上级 | 标签可以改上级：`PATCH` 带 `parent_id`——传具体 id 换父节点，传 `null` 移为一级标签，**不传该字段表示不动层级**（只改名称 / 备注 / 图片的调用照旧）。改后整棵子树重新计入层级：「会超过 3 层」与「移到自己子孙下（成环）」都被 `LEDGER_TAG_MAX_LEVEL` 拒绝（400），同级重名按**落库后的父节点**判断（`DUPLICATE_LEDGER_TAG`）。页面上的上级选择器把第 3 层节点与自身子树置灰，服务端仍会再校验一次 |
+| 改上级 | 标签可以改上级：`PATCH` 带 `parent_id`——传具体 id 换父节点，传 `null` 移为一级标签，**不传该字段表示不动层级**（只改名称 / 备注的调用照旧）。改后整棵子树重新计入层级：「会超过 3 层」与「移到自己子孙下（成环）」都被 `LEDGER_TAG_MAX_LEVEL` 拒绝（400），同级重名按**落库后的父节点**判断（`DUPLICATE_LEDGER_TAG`）。页面上的上级选择器把第 3 层节点与自身子树置灰，服务端仍会再校验一次 |
 | 同级名称唯一 | 同一 `parent_id` 下名称唯一（`DUPLICATE_LEDGER_TAG`）；根节点的 `parent_id` 为 NULL，唯一索引对 NULL 不去重（默认 NULLS DISTINCT），因此这条由服务端校验 |
 | 删除保护 | 有子标签 → `LEDGER_TAG_HAS_CHILDREN`；自身或子孙被台账记录引用 → `LEDGER_TAG_IN_USE`（都按子树展开检查），均返回 409，未被引用则物理删除 |
 | 标签使用数量 | 读接口回填 `item_count`：**直接**引用该标签的台账记录数（不含子标签的使用量，按 `ledger.tag_ids` 逗号串匹配统计，与删除保护的引用判定同口径），标签管理页把它作为节点上的数字徽标（含 0，含义放 tooltip） |
 | 标签存储 | 台账记录的标签是 `ledger.tag_ids` 里的逗号分隔 id（写入时去重、升序规范化），没有关联表；写接口校验存在性，读接口回填标签名称与完整层级路径 |
 | 标签筛选 | 列表按 `tag_ids` 筛选时展开为「选中标签 + 全部子孙」；选中的 id 一个都不存在时返回空结果，不当作「不限」（手改 URL 不会误返回全量） |
-| 图片 | 标签图片与台账图片各一张关联表，与其它模块共用图片存储；附件管理的引用次数含这两张表，因此不会被判为悬空 |
+| 图片 | 台账记录通过 `ledger_image` 关联图片（标签不保存图片），与其它模块共用图片存储；附件管理的引用次数含该表，因此不会被判为悬空 |
 | 并发 | 标签与台账记录的 PATCH 都带 `version`、DELETE 走 `If-Match`，冲突返回 `VERSION_CONFLICT` 提示刷新后重试 |
 
 </TabsContent>
