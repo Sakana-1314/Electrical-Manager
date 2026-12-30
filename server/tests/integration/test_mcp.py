@@ -875,3 +875,77 @@ async def test_mcp_ledger_permissions(client: AsyncClient) -> None:
         client, readonly_token, "ledger_create_tag", {"name": "只读不能建标签"}
     )
     assert error_payload(denied)["code"] == "PERMISSION_DENIED"
+
+
+async def test_mcp_ledger_hierarchy_and_node_scope(client: AsyncClient) -> None:
+    token = await _issue_api_token(client, "admin")
+    parent = await _mcp_call(
+        client, token, "ledger_create_item",
+        {
+            "name": "MCP 层级配电柜",
+            "model_spec": "MCP-CAB-01",
+            "unit_name": "台",
+            "usage": "层级测试",
+        },
+    )
+    assert parent["isError"] is False, parent
+    parent_item = parent["structuredContent"]["item"]
+    assert parent_item["child_count"] == 0 and parent_item["children"] == []
+    parent_ref, parent_version = parent_item["ref"], parent_item["version"]
+
+    child = await _mcp_call(
+        client, token, "ledger_create_item",
+        {
+            "name": "MCP 层级断路器",
+            "model_spec": "MCP-BRK-01",
+            "unit_name": "个",
+            "usage": "层级测试元器件",
+            "parent_ref": parent_ref,
+        },
+    )
+    assert child["isError"] is False, child
+    child_item = child["structuredContent"]["item"]
+    assert child_item["parent"]["ref"]
+    assert child_item["parent"]["name"] == "MCP 层级配电柜"
+    child_ref, child_version = child_item["ref"], child_item["version"]
+
+    # 默认只查叶子节点，父台账被隐藏；父台账型号可命中内部元器件
+    leaf_search = await _mcp_call(
+        client, token, "ledger_search_items", {"query": "MCP 层级"}
+    )
+    leaf_names = [item["name"] for item in leaf_search["structuredContent"]["items"]]
+    assert leaf_names == ["MCP 层级断路器"]
+    assert leaf_search["structuredContent"]["node_scope"] == "leaf"
+    by_parent = await _mcp_call(
+        client, token, "ledger_search_items", {"query": "MCP-CAB-01"}
+    )
+    assert [item["name"] for item in by_parent["structuredContent"]["items"]] == ["MCP 层级断路器"]
+
+    parent_search = await _mcp_call(
+        client, token, "ledger_search_items",
+        {"query": "MCP 层级", "node_scope": "parent"},
+    )
+    assert [item["name"] for item in parent_search["structuredContent"]["items"]] == ["MCP 层级配电柜"]
+    assert parent_search["structuredContent"]["items"][0]["child_count"] == 1
+
+    parent_detail = await _mcp_call(client, token, "ledger_get_item", {"ref": parent_ref})
+    child_view = parent_detail["structuredContent"]["item"]["children"][0]
+    assert child_view["ref"] and child_view["name"] == "MCP 层级断路器"
+
+    # 环校验
+    cycle = await _mcp_call(
+        client, token, "ledger_update_item",
+        {"ref": parent_ref, "version": parent_version, "parent_ref": child_ref},
+    )
+    assert error_payload(cycle)["code"] == "LEDGER_PARENT_CYCLE"
+
+    # 显式清空父台账
+    cleared = await _mcp_call(
+        client, token, "ledger_update_item",
+        {"ref": child_ref, "version": child_version, "clear_fields": ["parent"]},
+    )
+    assert cleared["isError"] is False, cleared
+    child_item = cleared["structuredContent"]["item"]
+    assert child_item["parent"] is None
+    assert "parent" in cleared["structuredContent"]["changed_fields"]
+    assert child_item["name"] == "MCP 层级断路器"

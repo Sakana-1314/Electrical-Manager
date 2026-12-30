@@ -794,6 +794,7 @@ CREATE INDEX IF NOT EXISTS ix_ledger_tag_parent_id ON ledger_tag (parent_id);
 
 CREATE TABLE IF NOT EXISTS ledger (
   id BIGSERIAL NOT NULL,
+  parent_id BIGINT NULL,
   name VARCHAR(128) NOT NULL,
   model_spec VARCHAR(255) NOT NULL,
   subitem_no VARCHAR(64) NULL,
@@ -807,10 +808,13 @@ CREATE TABLE IF NOT EXISTS ledger (
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   version INTEGER NOT NULL DEFAULT 1,
-  CONSTRAINT pk_ledger PRIMARY KEY (id)
+  CONSTRAINT pk_ledger PRIMARY KEY (id),
+  CONSTRAINT fk_ledger_parent_id_ledger
+    FOREIGN KEY (parent_id) REFERENCES ledger (id)
 );
 
--- 台账总览默认排序（创建时间倒序）分页。
+-- 台账总览默认排序（创建时间倒序）分页；层级查询按 parent_id 查子台账。
+CREATE INDEX IF NOT EXISTS ix_ledger_parent_id ON ledger (parent_id);
 
 CREATE TABLE IF NOT EXISTS ledger_image (
   ledger_id BIGINT NOT NULL,
@@ -1735,8 +1739,9 @@ COMMENT ON COLUMN ledger_tag."remark" IS '备注（节点悬停浮层展示）';
 COMMENT ON COLUMN ledger_tag."created_at" IS '创建时间';
 COMMENT ON COLUMN ledger_tag."updated_at" IS '更新时间';
 COMMENT ON COLUMN ledger_tag."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
-COMMENT ON TABLE ledger IS '台账记录（名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 制作人 / 审核人 / 标签）';
+COMMENT ON TABLE ledger IS '台账记录（支持父子层级：名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 制作人 / 审核人 / 标签）';
 COMMENT ON COLUMN ledger."id" IS '主键';
+COMMENT ON COLUMN ledger."parent_id" IS '上级台账；NULL 表示顶层台账，有下级的记录为父节点';
 COMMENT ON COLUMN ledger."name" IS '名称';
 COMMENT ON COLUMN ledger."model_spec" IS '型号';
 COMMENT ON COLUMN ledger."subitem_no" IS '子项号（技改项目下的子项编号，可留空；PATCH 传空串即清空）';

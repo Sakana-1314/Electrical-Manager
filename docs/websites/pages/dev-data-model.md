@@ -59,6 +59,7 @@ flowchart LR
 | 责任单位 | `hazard_unit` | 单位与责任人一一对应；停用后不出现在登记下拉里，历史隐患仍保留名称与责任人快照 |
 | 隐患登记幂等键 | `hazard.client_request_id` | 小程序登记隐患时生成一次、重试复用：重复提交返回同一条隐患而不是新增；网页端登记留空，因此「非空」也表示该条来自小程序 |
 | 整改状态 / 隐患等级 | `HazardStatus` / `HazardLevel` | 状态三态：待整改 / 整改受阻 / 已整改；等级两档：一般隐患 / 重大隐患。逾期 = `due_date` 早于今天且状态非已整改（今天到期不算逾期） |
+| 台账层级 | `ledger.parent_id` | 台账记录通过 `parent_id` 组成自引用树（如配电柜为父台账、内部元器件为子台账）；同级不限名称，服务端禁止指向自身或下级形成环。列表默认只查叶子节点（没有下级的台账），`node_scope=parent` 只查父节点，`node_scope=all` 查全部；删除有下级的台账返回 `LEDGER_ITEM_HAS_CHILDREN` |
 | 台账标签 | `ledger_tag` / `ledger.tag_ids` | 标签是自引用邻接表（`parent_id`，一级标签为 NULL），至多 3 层，同一层级下名称唯一；标签可改上级（PATCH 传 `parent_id`，`null` 即移为一级标签），改后整棵子树重新计入层级，超过 3 层或移入自身子孙下会被拒绝。台账记录的标签以英文逗号分隔的标签 id 存在 `ledger.tag_ids`（空串 = 未挂标签），读接口按 id 回填名称与完整层级路径。孤立标签 = 既无父节点又无子节点，树标签 = 有父或有子；按标签筛选时命中选中标签及其全部子孙标签 |
 
 </TabsContent>
@@ -231,7 +232,7 @@ flowchart TD
 | `hazard_before_image` | `HazardBeforeImage` | 隐患「整改前」图片关联 | 隐患管理 |
 | `hazard_after_image` | `HazardAfterImage` | 隐患「整改后」图片关联 | 隐患管理 |
 | `ledger_tag` | `LedgerTag` | 台账标签节点（自引用邻接表，至多 3 层） | 台账管理 |
-| `ledger` | `Ledger` | 台账记录（名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 制作人 / 审核人 / 标签） | 台账管理 |
+| `ledger` | `Ledger` | 台账记录（自引用父子层级 + 名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 制作人 / 审核人 / 标签） | 台账管理 |
 | `ledger_image` | `LedgerImage` | 台账记录图片关联 | 台账管理 |
 | `work_task` | `WorkTask` | 工作任务（一行一个）：工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 | 工作管理 |
 | `work_task_image` | `WorkTaskImage` | 任务图片关联 | 工作管理 |
@@ -324,11 +325,12 @@ erDiagram
 ```mermaid
 erDiagram
     ledger_tag ||--o{ ledger_tag : "上级标签（自引用，至多 3 层）"
+    ledger ||--o{ ledger : "上下级台账"
     ledger ||--o{ ledger_image : "台账图片"
     file_object ||--o{ ledger_image : "图片对象"
 ```
 
-台账记录与标签**没有关联表**：一条记录的标签是 `ledger.tag_ids` 里的逗号分隔标签 id（读接口另外回填名称与完整路径），因此 ER 图里两者之间没有连线，标签的引用计数也由服务端按字符串匹配统计——标签读模型回填 `item_count`（直接引用该标签的台账记录数，不含子标签的使用量）供标签管理页的节点徽标展示。`ledger_tag.parent_id` 的外键是 RESTRICT，删除父节点必须先删子节点；台账记录通过 `ledger_image` 关联图片（标签不再保存图片）；附件管理的「被引用次数」同样把它计入。
+台账记录与标签**没有关联表**：一条记录的标签是 `ledger.tag_ids` 里的逗号分隔标签 id（读接口另外回填名称与完整路径），因此 ER 图里两者之间没有连线，标签的引用计数也由服务端按字符串匹配统计——标签读模型回填 `item_count`（直接引用该标签的台账记录数，不含子标签的使用量）供标签管理页的节点徽标展示。`ledger_tag.parent_id` 的外键是 RESTRICT，删除父节点必须先删子节点；台账记录通过 `ledger.parent_id` 自引用成父子层级（没有层级数量上限，但禁止环），删除仍有下级的父台账会被 `LEDGER_ITEM_HAS_CHILDREN` 拒绝；默认列表只返回叶子台账。台账记录通过 `ledger_image` 关联图片（标签不再保存图片）；附件管理的「被引用次数」同样把它计入。
 
 ### 工作管理
 
@@ -692,6 +694,7 @@ erDiagram
 | `ledger_tag` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
 | `ledger_tag` | *索引 / 外键* | — | — | — | 主键 `pk_ledger_tag(id)`；`ix_ledger_tag_parent_id(parent_id)`；外键 `parent_id → ledger_tag.id`（无 `ON DELETE` 子句，即 RESTRICT，删父节点前必须先删子节点） |
 | `ledger` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
+| `ledger` | `parent_id` | BIGINT UNSIGNED | 是 | NULL | 上级台账；NULL 表示顶层台账；不能指向自身或自己的下级（`LEDGER_PARENT_CYCLE`） |
 | `ledger` | `name` | VARCHAR(128) | 否 | 无 | 名称 |
 | `ledger` | `model_spec` | VARCHAR(255) | 否 | 无 | 型号 |
 | `ledger` | `subitem_no` | VARCHAR(64) | 是 | NULL | 子项号（技改项目下的子项编号，可留空；PATCH 传 null 或空白串即清空） |
@@ -704,7 +707,7 @@ erDiagram
 | `ledger` | `tag_ids` | VARCHAR(500) | 否 | `''` | 标签 id，英文逗号分隔（如 `'3,12,15'`），空串 = 未挂标签；写入时由服务端校验 id 存在并去重、升序规范化，单条记录最多 20 个标签 |
 | `ledger` | `created_at` / `updated_at` | DATETIME(6) | 否 | `CURRENT_TIMESTAMP(6)` | 审计列 |
 | `ledger` | `version` | INT UNSIGNED | 否 | `1` | 乐观锁版本 |
-| `ledger` | *索引 / 外键* | — | — | — | 主键 `pk_ledger(id)`；索引 `ix_ledger_created(created_at DESC, id DESC)`；标签只在 `tag_ids` 里以字符串表达，没有关联表与外键，读接口按 id 回填标签名称与完整路径 |
+| `ledger` | *索引 / 外键* | — | — | — | 主键 `pk_ledger(id)`；索引 `ix_ledger_created(created_at DESC, id DESC)`、`ix_ledger_parent_id(parent_id)`；外键 `parent_id → ledger.id`（无 `ON DELETE` 子句，即 RESTRICT，删除有下级的台账由服务端拒绝 `LEDGER_ITEM_HAS_CHILDREN`）；标签只在 `tag_ids` 里以字符串表达，没有关联表与外键，读接口按 id 回填标签名称与完整路径 |
 | `ledger_image` | `ledger_id` | BIGINT UNSIGNED | 否 | 无 | 台账记录（与 `file_id` 组合主键） |
 | `ledger_image` | `file_id` | VARCHAR(36) | 否 | 无 | 图片对象 |
 | `ledger_image` | `sort_order` | TINYINT UNSIGNED | 否 | `0` | 展示顺序（按上传顺序，每条记录最多 9 张） |

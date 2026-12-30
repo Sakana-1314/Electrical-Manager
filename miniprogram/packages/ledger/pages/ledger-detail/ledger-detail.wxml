@@ -28,12 +28,40 @@
       <view class="section-divider"></view>
       <view class="detail-list">
         <view class="detail-row"><view class="detail-label">{{i18n.modelSpecLabel}}</view><view class="detail-value"><copy-text value="{{record.model_spec}}" /></view></view>
+        <view wx:if="{{record.parent}}" class="detail-row hierarchy-row" bind:tap="openParent">
+          <view class="detail-label">{{i18n.parentLedger}}</view>
+          <view class="detail-value hierarchy-value"><text user-select="{{true}}">{{record.parent_label}}</text><t-icon name="chevron-right" size="32rpx" /></view>
+        </view>
         <view class="detail-row"><view class="detail-label">{{i18n.subitemNo}}</view><view class="detail-value"><copy-text value="{{record.subitem_no_label}}" /></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.quantityLabel}}</view><view class="detail-value"><text user-select="{{true}}">{{record.quantity_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.usage}}</view><view class="detail-value"><text user-select="{{true}}">{{record.usage}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.maker}}</view><view class="detail-value"><text user-select="{{true}}">{{record.maker_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.reviewer}}</view><view class="detail-value"><text user-select="{{true}}">{{record.reviewer_label}}</text></view></view>
         <view class="detail-row"><view class="detail-label">{{i18n.remark}}</view><view class="detail-value"><text user-select="{{true}}">{{record.remark_label}}</text></view></view>
+      </view>
+    </view>
+
+    <view wx:if="{{record.children.length}}" class="section-card child-card">
+      <view class="section-heading">
+        <view class="section-title">{{i18n.childLedgers}}</view>
+        <view class="child-count">{{record.child_count_label}}</view>
+      </view>
+      <view class="section-divider"></view>
+      <view class="child-list">
+        <view
+          wx:for="{{record.children}}"
+          wx:key="id"
+          class="child-row"
+          data-id="{{item.id}}"
+          bind:tap="openChild"
+        >
+          <view class="child-main">
+            <view class="child-name">{{item.name}}</view>
+            <view wx:if="{{item.model_spec}}" class="child-spec">{{item.model_spec}}</view>
+          </view>
+          <view class="child-meta">{{item.quantity_label}}</view>
+          <t-icon class="child-arrow" name="chevron-right" size="32rpx" />
+        </view>
       </view>
     </view>
 

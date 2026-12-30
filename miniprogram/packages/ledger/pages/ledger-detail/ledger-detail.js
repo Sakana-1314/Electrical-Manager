@@ -45,6 +45,11 @@ Page({
       const result = await request({ url: `/ledger/items/${id}` });
       const tags = result.tags || [];
       const images = result.images || [];
+      const parent = result.parent || null;
+      const children = (result.children || []).map((child) => ({
+        ...child,
+        quantity_label: `${child.quantity} ${child.unit_name}`,
+      }));
       this.setData({
         record: cleanStringFields({
           ...result,
@@ -54,6 +59,12 @@ Page({
           maker_label: present(result.maker),
           reviewer_label: present(result.reviewer),
           remark_label: present(result.remark),
+          parent_label: parent
+            ? [parent.name, parent.model_spec].filter(Boolean).join(' ')
+            : '',
+          parent,
+          children,
+          child_count_label: t('childLedgerCount', { count: children.length }),
           tags,
           tag_count_label: t('tagCount', { count: tags.length }),
           image_count_label: t('imageCount', { count: images.length }),
@@ -77,6 +88,22 @@ Page({
   previewImage(event) {
     const urls = this.data.record.images.map((image) => image.original_url);
     wx.previewImage({ current: urls[event.currentTarget.dataset.index], urls });
+  },
+
+  openParent() {
+    const parent = this.data.record && this.data.record.parent;
+    if (!parent || !parent.id) return;
+    wx.navigateTo({
+      url: `/packages/ledger/pages/ledger-detail/ledger-detail?id=${parent.id}`,
+    });
+  },
+
+  openChild(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({
+      url: `/packages/ledger/pages/ledger-detail/ledger-detail?id=${id}`,
+    });
   },
 
   onShareAppMessage() {

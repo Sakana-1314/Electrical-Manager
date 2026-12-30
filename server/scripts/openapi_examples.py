@@ -3046,6 +3046,7 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "remark": "201 冶炼主厂房配电室",
         "maker": "王工",
         "reviewer": "李工",
+        "parent_id": 3,
         "tag_ids": [2, 3],
         "image_seeds": [403, 404],
     },
@@ -3139,11 +3140,42 @@ def _ledger_tag_path(tag_id: int) -> str:
 
 
 def _ledger_item_rows() -> list[dict[str, Any]]:
+    by_id = {index: item for index, item in enumerate(_LEDGER_ITEMS, start=1)}
+    child_ids: dict[int, list[int]] = {}
+    for index, item in enumerate(_LEDGER_ITEMS, start=1):
+        parent_id = item.get("parent_id")
+        if parent_id is not None:
+            child_ids.setdefault(parent_id, []).append(index)
     rows = []
     for index, item in enumerate(_LEDGER_ITEMS, start=1):
+        parent_id = item.get("parent_id")
+        parent = (
+            {
+                "id": parent_id,
+                "name": by_id[parent_id]["name"],
+                "model_spec": by_id[parent_id]["model_spec"],
+            }
+            if parent_id is not None
+            else None
+        )
+        children = [
+            {
+                "id": child_id,
+                "name": by_id[child_id]["name"],
+                "model_spec": by_id[child_id]["model_spec"],
+                "quantity": by_id[child_id]["quantity"],
+                "unit_name": by_id[child_id]["unit_name"],
+                "child_count": len(child_ids.get(child_id, [])),
+            }
+            for child_id in child_ids.get(index, [])
+        ]
         rows.append(
             {
                 "id": index,
+                "parent_id": parent_id,
+                "parent": parent,
+                "child_count": len(children),
+                "children": children,
                 "name": item["name"],
                 "model_spec": item["model_spec"],
                 "subitem_no": item.get("subitem_no"),

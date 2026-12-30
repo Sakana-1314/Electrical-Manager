@@ -8,8 +8,9 @@ const Toast = toastModule.default || toastModule;
 // 分享链接携带的搜索词与标签筛选（与页面 data 字段同名，便于直接回填）。
 const SHARE_PARAMS = ['keyword', 'tagId'];
 // 筛选面板的分区：网页端台账只有「关键字 + 标签」两项，这里保持一致。
-const FILTER_SECTIONS = ['tagId'];
+const FILTER_SECTIONS = ['tagId', 'nodeScope'];
 const FILTER_SPEC = { tagId: { kind: 'single', param: 'tag_ids' } };
+const NODE_SCOPE_DEFAULT = 'leaf';
 const PAGE_ROUTE = '/packages/ledger/pages/ledger/ledger';
 
 const PAGE_SIZE = 15;
@@ -21,6 +22,9 @@ function decorateLedger(item) {
     quantity: item.quantity != null ? String(item.quantity) : '',
     quantity_unit: item.unit_name || '',
     subitem_no_label: item.subitem_no || t('notSet'),
+    parent_label: item.parent
+      ? [item.parent.name, item.parent.model_spec].filter(Boolean).join(' ')
+      : '',
   };
 }
 
@@ -28,7 +32,7 @@ Page({
   data: {
     items: [],
     keyword: '',
-    filters: { tagId: '' },
+    filters: { tagId: '', nodeScope: NODE_SCOPE_DEFAULT },
     /** 标签候选没拉到时为 true：面板里显示一行「重新加载」。 */
     optionsFailed: false,
     filterSections: [],
@@ -61,7 +65,12 @@ Page({
       if (Object.keys(shared).length) this.setData(shared);
       await this.loadFilterOptions(shared);
       // 分享带来的标签回填到筛选状态（面板据此显示已选）。
-      if (shared.tagId) this.setData({ filters: { tagId: shared.tagId }, filtered: true });
+      if (shared.tagId) {
+        this.setData({
+          filters: { tagId: shared.tagId, nodeScope: NODE_SCOPE_DEFAULT },
+          filtered: true,
+        });
+      }
       await this.loadLedger(true);
     } catch (error) {
       this.setData({ loading: false });
@@ -104,12 +113,21 @@ Page({
     void this.loadLedger(true);
   },
 
-  /** 筛选面板确认：标签单选，条件没变时不重复请求。 */
+  /** 筛选面板确认：标签与台账层级，条件没变时不重复请求。 */
   onFilterChange(event) {
     const values = (event.detail && event.detail.values) || {};
     const tagId = values.tagId || '';
-    if (tagId === this.data.filters.tagId) return;
-    this.setData({ filters: { tagId }, filtered: !!tagId });
+    const nodeScope = values.nodeScope || NODE_SCOPE_DEFAULT;
+    if (
+      tagId === this.data.filters.tagId &&
+      nodeScope === this.data.filters.nodeScope
+    ) {
+      return;
+    }
+    this.setData({
+      filters: { tagId, nodeScope },
+      filtered: !!tagId || nodeScope !== NODE_SCOPE_DEFAULT,
+    });
     void this.loadLedger(true);
   },
 
@@ -136,9 +154,23 @@ Page({
     if (shared.tagId && !options.some((option) => option.value === shared.tagId)) {
       options.splice(1, 0, { label: shared.tagId, value: shared.tagId });
     }
+    const scopeOptions = [
+      { label: t('ledgerScopeLeaf'), value: 'leaf' },
+      { label: t('ledgerScopeParent'), value: 'parent' },
+      { label: t('ledgerScopeAll'), value: 'all' },
+    ];
     this.setData({
       optionsFailed,
-      filterSections: [{ key: 'tagId', title: t('filterLedgerTag'), kind: 'single', options }],
+      filterSections: [
+        { key: 'tagId', title: t('filterLedgerTag'), kind: 'single', options },
+        {
+          key: 'nodeScope',
+          title: t('filterLedgerScope'),
+          kind: 'single',
+          defaultValue: NODE_SCOPE_DEFAULT,
+          options: scopeOptions,
+        },
+      ],
     });
   },
 
@@ -153,6 +185,7 @@ Page({
       const keyword = this.data.keyword.trim();
       if (keyword) data.keyword = keyword;
       if (this.data.filters.tagId) data.tag_ids = this.data.filters.tagId;
+      if (this.data.filters.nodeScope) data.node_scope = this.data.filters.nodeScope;
       const result = await request({ url: '/ledger/items', data });
       if (requestId !== this.requestId) return;
       const incoming = (result.items || []).map(decorateLedger);

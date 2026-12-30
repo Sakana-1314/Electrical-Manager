@@ -183,6 +183,7 @@ const ColsHuaxingInventory = `"id", "first_inbound_date", "warehouse", "material
 // Ledger ↔ 表 `ledger`（全局）。
 type Ledger struct {
 	ID        int64     `db:"id" json:"id"`
+	ParentID  *int64    `db:"parent_id" json:"parent_id"`
 	Name      string    `db:"name" json:"name"`
 	ModelSpec string    `db:"model_spec" json:"model_spec"`
 	SubitemNo *string   `db:"subitem_no" json:"subitem_no"`
@@ -199,7 +200,7 @@ type Ledger struct {
 }
 
 const TableLedger = "ledger"
-const ColsLedger = `"id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "maker", "reviewer", "tag_ids", "created_at", "updated_at", "version"`
+const ColsLedger = `"id", "parent_id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "maker", "reviewer", "tag_ids", "created_at", "updated_at", "version"`
 
 // LedgerImage ↔ 表 `ledger_image`（全局）。
 type LedgerImage struct {

@@ -759,3 +759,114 @@ async def test_update_tag_can_move_up_to_ancestor(client: AsyncClient) -> None:
     )
     assert cycle.status_code == 400, cycle.text
     assert cycle.json()["code"] == "LEDGER_TAG_MAX_LEVEL"
+
+
+async def test_ledger_hierarchy_leaf_filter_and_parent_links(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "ledger")
+    parent = await create_item(
+        client, headers, name="配电柜", model_spec="606AK201", usage="柴油发电机1#联络线"
+    )
+    child = await create_item(
+        client,
+        headers,
+        name="塑壳断路器",
+        model_spec="NSX250F",
+        unit_name="个",
+        usage="进线开关",
+        parent_id=parent["id"],
+    )
+    other = await create_item(client, headers, name="独立台账", model_spec="SOLO-1")
+
+    assert child["parent_id"] == parent["id"]
+    assert child["parent"] == {
+        "id": parent["id"],
+        "name": "配电柜",
+        "model_spec": "606AK201",
+    }
+    assert child["child_count"] == 0 and child["children"] == []
+
+    # 默认只查叶子节点：父台账不出现在默认列表，子台账与独立台账出现
+    default_list = await client.get("/api/v1/ledger/items", headers=headers, params={"page_size": 50})
+    assert default_list.status_code == 200, default_list.text
+    assert {row["name"] for row in default_list.json()["items"]} == {"塑壳断路器", "独立台账"}
+
+    # 仅父节点
+    parent_list = await client.get(
+        "/api/v1/ledger/items", headers=headers, params={"node_scope": "parent"}
+    )
+    assert [row["id"] for row in parent_list.json()["items"]] == [parent["id"]]
+    assert parent_list.json()["items"][0]["child_count"] == 1
+
+    # 全部节点
+    all_list = await client.get(
+        "/api/v1/ledger/items", headers=headers, params={"node_scope": "all", "page_size": 50}
+    )
+    assert {row["id"] for row in all_list.json()["items"]} == {parent["id"], child["id"], other["id"]}
+
+    # 默认叶子列表下，用父台账型号也能搜到其内部元器件
+    by_parent_model = await client.get(
+        "/api/v1/ledger/items", headers=headers, params={"keyword": "606AK201"}
+    )
+    assert [row["id"] for row in by_parent_model.json()["items"]] == [child["id"]]
+
+    # 父台账详情带回直接下级列表
+    parent_detail = await client.get(f"/api/v1/ledger/items/{parent['id']}", headers=headers)
+    assert parent_detail.status_code == 200, parent_detail.text
+    assert [item["id"] for item in parent_detail.json()["children"]] == [child["id"]]
+    assert parent_detail.json()["child_count"] == 1
+
+    # 不能把父台账挂到它的下级台账下
+    cycle = await client.patch(
+        f"/api/v1/ledger/items/{parent['id']}",
+        headers=headers,
+        json={"parent_id": child["id"], "version": parent["version"]},
+    )
+    assert cycle.status_code == 400, cycle.text
+    assert cycle.json()["code"] == "LEDGER_PARENT_CYCLE"
+
+    # 有下级台账时不允许删除父台账
+    blocked_delete = await client.delete(
+        f"/api/v1/ledger/items/{parent['id']}",
+        headers={**headers, "If-Match": str(parent["version"])},
+    )
+    assert blocked_delete.status_code == 409, blocked_delete.text
+    assert blocked_delete.json()["code"] == "LEDGER_ITEM_HAS_CHILDREN"
+
+    # 改挂到另一个父台账，再显式传 null 移为顶层
+    moved = await client.patch(
+        f"/api/v1/ledger/items/{child['id']}",
+        headers=headers,
+        json={"parent_id": other["id"], "version": child["version"]},
+    )
+    assert moved.status_code == 200, moved.text
+    assert moved.json()["parent"]["id"] == other["id"]
+    cleared = await client.patch(
+        f"/api/v1/ledger/items/{child['id']}",
+        headers=headers,
+        json={"parent_id": None, "version": moved.json()["version"]},
+    )
+    assert cleared.status_code == 200, cleared.text
+    assert cleared.json()["parent_id"] is None and cleared.json()["parent"] is None
+    assert cleared.json()["name"] == "塑壳断路器"
+
+    # 父台账不存在时拒绝
+    invalid_parent = await client.post(
+        "/api/v1/ledger/items",
+        headers=headers,
+        json={
+            "name": "孤立子台账",
+            "model_spec": "X",
+            "unit_name": "个",
+            "usage": "测试",
+            "parent_id": 99999999,
+        },
+    )
+    assert invalid_parent.status_code == 400, invalid_parent.text
+    assert invalid_parent.json()["code"] == "NOT_FOUND"
+
+    # 解除下级后父台账可删除
+    removed = await client.delete(
+        f"/api/v1/ledger/items/{parent['id']}",
+        headers={**headers, "If-Match": str(parent["version"])},
+    )
+    assert removed.status_code == 204, removed.text

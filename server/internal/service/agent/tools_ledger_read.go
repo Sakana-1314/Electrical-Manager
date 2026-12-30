@@ -31,7 +31,16 @@ func ledgerGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if err != nil {
 		return nil, err
 	}
-	reads, total, err := ledger.ListItems(s, nil, nil, 1, 5)
+	allScope, leafScope, parentScope := "all", "leaf", "parent"
+	reads, total, err := ledger.ListItems(s, nil, nil, &allScope, 1, 5)
+	if err != nil {
+		return nil, err
+	}
+	_, leafTotal, err := ledger.ListItems(s, nil, nil, &leafScope, 1, 1)
+	if err != nil {
+		return nil, err
+	}
+	_, parentTotal, err := ledger.ListItems(s, nil, nil, &parentScope, 1, 1)
 	if err != nil {
 		return nil, err
 	}
@@ -49,7 +58,7 @@ func ledgerGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if strings.TrimSpace(displayName) == "" {
 		displayName = caller.Username
 	}
-	summary := fmt.Sprintf("台账共 %d 条、标签 %d 个；最近新增 %d 条。", total, len(tags), len(recent))
+	summary := fmt.Sprintf("台账共 %d 条（叶子 %d 条、父台账 %d 条）、标签 %d 个；最近新增 %d 条。", total, leafTotal, parentTotal, len(tags), len(recent))
 	suggested := []map[string]any{
 		nextAction("ledger_search_items", "按关键字或标签查找台账", nil),
 		nextAction("ledger_search_tags", "查看标签完整路径", nil),
@@ -66,8 +75,10 @@ func ledgerGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (any,
 			"scope":     "全局台账（不区分项目与组织）",
 			"can_write": caller.HasPermission(domain.PermLedgerWrite),
 		},
-		"summary":        summary,
-		"counts":         map[string]any{"items": total, "tags": len(tags)},
+		"summary": summary,
+		"counts": map[string]any{
+			"items": total, "leaf_items": leafTotal, "parent_items": parentTotal, "tags": len(tags),
+		},
 		"top_tags":       topTags,
 		"recent_items":   recent,
 		"suggested_next": suggested,
@@ -179,24 +190,30 @@ func ledgerSearchItems(s *db.Session, caller Caller, raw json.RawMessage) (any, 
 		value := ledger.FormatTagIDs(ids)
 		tagIDs = &value
 	}
-	reads, total, err := ledger.ListItems(s, keyword, tagIDs, page, size)
+	nodeScope := "leaf"
+	if args.NodeScope != nil && strings.TrimSpace(*args.NodeScope) != "" {
+		nodeScope = strings.TrimSpace(*args.NodeScope)
+	}
+	reads, total, err := ledger.ListItems(s, keyword, tagIDs, &nodeScope, page, size)
 	if err != nil {
 		return nil, err
 	}
 	items := compactLedgerItems(reads, caller)
 	hasMore := page*size < total
+	scopeLabel := map[string]string{"leaf": "仅叶子台账", "parent": "仅父台账", "all": "全部台账"}[nodeScope]
 	out := map[string]any{
-		"summary":  fmt.Sprintf("找到 %d 条台账，当前第 %d 页，返回 %d 条。", total, page, len(items)),
-		"items":    items,
-		"total":    total,
-		"limit":    size,
-		"has_more": hasMore,
+		"summary":    fmt.Sprintf("%s：找到 %d 条，当前第 %d 页，返回 %d 条。", scopeLabel, total, page, len(items)),
+		"items":      items,
+		"total":      total,
+		"limit":      size,
+		"node_scope": nodeScope,
+		"has_more":   hasMore,
 	}
 	suggested := []map[string]any{}
 	if hasMore {
 		nextCursor := encodeCursor(page + 1)
 		out["next_cursor"] = nextCursor
-		nextArgs := map[string]any{"cursor": nextCursor}
+		nextArgs := map[string]any{"cursor": nextCursor, "node_scope": nodeScope}
 		if args.Query != nil {
 			nextArgs["query"] = *args.Query
 		}
@@ -247,7 +264,8 @@ func ledgerGetItem(s *db.Session, caller Caller, raw json.RawMessage) (any, erro
 		}
 		read = item
 	} else {
-		reads, total, err := ledger.ListItems(s, &query, nil, 1, ambiguityCandidateLimit)
+		allScope := "all"
+		reads, total, err := ledger.ListItems(s, &query, nil, &allScope, 1, ambiguityCandidateLimit)
 		if err != nil {
 			return nil, err
 		}

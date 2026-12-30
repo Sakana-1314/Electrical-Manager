@@ -33,6 +33,7 @@
         <view class="material-name">{{item.name}}</view>
       </view>
       <view wx:if="{{item.model_spec}}" class="material-spec">{{item.model_spec}}</view>
+      <view wx:if="{{item.parent_label}}" class="ledger-parent-label">{{i18n.parentLedger}}：{{item.parent_label}}</view>
       <view class="card-divider"></view>
       <view class="card-meta">
         <view class="meta-item">
