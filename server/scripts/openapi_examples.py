@@ -1702,14 +1702,12 @@ def _build_schema_examples() -> dict[str, Any]:
             "parent_id": 1,
             "name": "电容器柜",
             "remark": "无功补偿柜，按柜号归档",
-            "image_ids": [_file_id(403)],
         },
         "LedgerTagUpdate": {
             # 带上 parent_id 表示同时改上级（传 null 则移为一级标签；不传该字段则不动层级）。
             "parent_id": 1,
             "name": "电容器柜（低压）",
             "remark": "无功补偿柜，2026 年 9 月新增 2 台",
-            "image_ids": [_file_id(403)],
             "version": 1,
         },
         "LedgerTagRefRead": _LEDGER_ITEM_ROWS[1]["tags"][0],
@@ -1722,6 +1720,8 @@ def _build_schema_examples() -> dict[str, Any]:
             "unit_name": "台",
             "usage": "窑尾收尘系统配套",
             "remark": "窑尾收尘系统配套",
+            "maker": "王工",
+            "reviewer": "李工",
             "tag_ids": [5, 6],
             "image_ids": [_file_id(405)],
         },
@@ -1733,6 +1733,8 @@ def _build_schema_examples() -> dict[str, Any]:
             "unit_name": "台",
             "usage": "窑尾收尘系统配套",
             "remark": "窑尾收尘系统配套，含 1 台备用",
+            "maker": "王工",
+            "reviewer": "李工",
             "tag_ids": [5, 6],
             "image_ids": [_file_id(405)],
             "version": 1,
@@ -3006,7 +3008,6 @@ _LEDGER_TAGS: list[dict[str, Any]] = [
         "parent_id": 1,
         "name": "低压柜",
         "remark": "AC 400V 系统，MNS / GGD 柜型",
-        "image_seeds": [403],
     },
     {"id": 3, "parent_id": 2, "name": "抽屉柜", "remark": "MNS 抽屉单元，按回路统计"},
     {"id": 4, "parent_id": 1, "name": "高压柜", "remark": "AC 6kV 系统，KYN28A 柜型"},
@@ -3016,7 +3017,7 @@ _LEDGER_TAGS: list[dict[str, Any]] = [
     {"id": 8, "parent_id": None, "name": "现场仪表", "remark": "待归类：温度、压力、流量仪表"},
     {"id": 9, "parent_id": None, "name": "临时标签", "remark": "盘点期间临时使用，确认后可删除"},
 ]
-_LEDGER_TAG_IMAGE_NAMES: dict[int, str] = {
+_LEDGER_IMAGE_NAMES: dict[int, str] = {
     403: "低压柜现场照片.jpg",
     404: "抽屉柜铭牌.jpg",
     405: "异步电动机铭牌.jpg",
@@ -3030,6 +3031,8 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "unit_name": "台",
         "usage": "窑尾主传动备用电机",
         "remark": "窑尾主传动，2026 年 5 月更换轴承",
+        "maker": "王工",
+        "reviewer": "李工",
         "tag_ids": [6],
         "image_seeds": [405],
     },
@@ -3041,6 +3044,8 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "unit_name": "面",
         "usage": "201 冶炼主厂房低压配电",
         "remark": "201 冶炼主厂房配电室",
+        "maker": "王工",
+        "reviewer": "李工",
         "tag_ids": [2, 3],
         "image_seeds": [403, 404],
     },
@@ -3052,6 +3057,8 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "unit_name": "面",
         "usage": "6kV 高压室馈出柜",
         "remark": "6kV 高压室",
+        "maker": "王工",
+        "reviewer": "李工",
         "tag_ids": [4],
     },
     {
@@ -3062,6 +3069,8 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "unit_name": "台",
         "usage": "窑尾高温风机调速",
         "remark": "与主电机联锁，参数已备份",
+        "maker": "王工",
+        "reviewer": "李工",
         "tag_ids": [7, 6],
     },
     {
@@ -3072,6 +3081,8 @@ _LEDGER_ITEMS: list[dict[str, Any]] = [
         "unit_name": "只",
         "usage": "现场压力监测",
         "remark": "暂未归类到具体装置",
+        "maker": "王工",
+        "reviewer": "李工",
         "tag_ids": [],
     },
 ]
@@ -3108,10 +3119,6 @@ def _ledger_tag_rows() -> list[dict[str, Any]]:
                 "level": level,
                 "child_count": child_counts.get(item["id"], 0),
                 "item_count": item_counts.get(item["id"], 0),
-                "images": [
-                    _file_row(seed, _LEDGER_TAG_IMAGE_NAMES[seed], 402_800)
-                    for seed in item.get("image_seeds", [])
-                ],
                 "created_at": "2026-08-28T09:10:00+08:00",
                 "updated_at": "2026-09-10T15:40:00+08:00",
                 "version": 1,
@@ -3144,13 +3151,15 @@ def _ledger_item_rows() -> list[dict[str, Any]]:
                 "unit_name": item["unit_name"],
                 "usage": item["usage"],
                 "remark": item["remark"],
+                "maker": item.get("maker"),
+                "reviewer": item.get("reviewer"),
                 "tag_ids": sorted(item["tag_ids"]),
                 "tags": [
                     {"id": tag_id, "name": _LEDGER_TAGS[tag_id - 1]["name"], "path": _ledger_tag_path(tag_id)}
                     for tag_id in sorted(item["tag_ids"])
                 ],
                 "images": [
-                    _file_row(seed, _LEDGER_TAG_IMAGE_NAMES[seed], 512_400)
+                    _file_row(seed, _LEDGER_IMAGE_NAMES[seed], 512_400)
                     for seed in item.get("image_seeds", [])
                 ],
                 "created_at": "2026-09-02T10:20:00+08:00",

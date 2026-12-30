@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { FileObject, LedgerTag } from '@/api/generated'
+import type { LedgerTag } from '@/api/generated'
 import {
   buildLedgerTagTree,
   collectSubtreeIds,
@@ -32,7 +32,6 @@ function tag(
     level: parentId === null ? 1 : 2,
     child_count: childCount,
     item_count: itemCount,
-    images: [] as FileObject[],
     created_at: '2026-09-01T00:00:00+00:00',
     updated_at: '2026-09-01T00:00:00+00:00',
     version: 1,

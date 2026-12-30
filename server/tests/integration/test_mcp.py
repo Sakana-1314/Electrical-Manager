@@ -3,10 +3,12 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import io
 import json
 import time
 
 from httpx import AsyncClient
+from PIL import Image
 
 from tests.conftest import SECOND_PROJECT_ID, auth_headers
 from tests.testkit import settings
@@ -24,6 +26,12 @@ INTERNAL_ID_KEYS = {
     "purchase_request_id",
     "project_id",
     "source_plan_id",
+    "tag_id",
+    "tag_ids",
+    "parent_id",
+    "file_id",
+    "image_id",
+    "image_ids",
 }
 
 
@@ -152,6 +160,16 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         "purchase_get_record",
         "purchase_update_record",
         "purchase_search_templates",
+        "ledger_get_workbench",
+        "ledger_search_tags",
+        "ledger_search_items",
+        "ledger_get_item",
+        "ledger_create_item",
+        "ledger_update_item",
+        "ledger_create_tag",
+        "ledger_add_item_image",
+        "ledger_remove_item_image",
+        "ledger_reorder_item_images",
         "resource_search",
         "resource_read",
     } == names
@@ -170,6 +188,11 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
     assert "ref" in props_by_tool["purchase_update_plan"] and "ref" in props_by_tool["purchase_update_record"]
     assert "refs" in props_by_tool["purchase_transfer_plans"]
     assert "plans" not in props_by_tool["purchase_transfer_plans"]
+    assert "fields" in props_by_tool["ledger_update_item"]
+    assert "tag_ids" not in props_by_tool["ledger_update_item"]
+    assert "image_ids" not in props_by_tool["ledger_update_item"]
+    assert "data_base64" in props_by_tool["ledger_add_item_image"]
+    assert "source_url" in props_by_tool["ledger_add_item_image"]
 
     # 工作台：MCP 固定使用默认项目，链接里的 project_id 参数不再生效；不返回内部 id。
     default = await _mcp_call(client, token, "purchase_get_workbench", {})
@@ -677,3 +700,178 @@ async def test_mcp_resources_and_prompt_templates(client: AsyncClient) -> None:
     assert all(
         item["name"] != "purchase_guide" for item in hidden.json()["result"]["resources"]
     )
+
+
+def _png_data_url(color: str) -> str:
+    buf = io.BytesIO()
+    Image.new("RGB", (12, 10), color).save(buf, format="PNG")
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+
+async def test_mcp_ledger_partial_update_and_images(client: AsyncClient) -> None:
+    token = await _issue_api_token(client, "admin")
+    headers = await auth_headers(client, "admin")
+
+    root = (
+        await client.post("/api/v1/ledger/tags", headers=headers, json={"name": "MCP 配电柜"})
+    ).json()
+    child = (
+        await client.post(
+            "/api/v1/ledger/tags",
+            headers=headers,
+            json={"name": "MCP 低压柜", "parent_id": root["id"]},
+        )
+    ).json()
+    old_tag = (
+        await client.post("/api/v1/ledger/tags", headers=headers, json={"name": "MCP 旧分类"})
+    ).json()
+    root_path = f"MCP 配电柜 / MCP 低压柜"
+
+    workbench = (
+        await _mcp_call(client, token, "ledger_get_workbench", {})
+    )["structuredContent"]
+    assert_no_internal_ids(workbench)
+    assert workbench["context"]["can_write"] is True
+
+    tags = await _mcp_call(client, token, "ledger_search_tags", {"query": "MCP 低压"})
+    assert tags["structuredContent"]["items"][0]["path"] == root_path
+
+    created = await _mcp_call(
+        client,
+        token,
+        "ledger_create_item",
+        {
+            "name": "MCP 台账测试电机",
+            "model_spec": "YKK-355",
+            "unit_name": "台",
+            "usage": "测试用途",
+            "quantity": 2,
+            "subitem_no": "TG-MCP-1",
+            "remark": "原始备注",
+            "maker": "王工",
+            "reviewer": "李工",
+            "tag_paths": [root_path, "MCP 旧分类"],
+        },
+    )
+    assert created["isError"] is False, created
+    item = created["structuredContent"]["item"]
+    assert_no_internal_ids(created["structuredContent"])
+    assert item["tags"] == ["MCP 配电柜 / MCP 低压柜", "MCP 旧分类"]
+    assert item["maker"] == "王工" and item["reviewer"] == "李工"
+    ref, version = item["ref"], item["version"]
+
+    # 只改数量：其他字段、标签、图片数量都保持原值
+    updated = await _mcp_call(
+        client, token, "ledger_update_item",
+        {"ref": ref, "version": version, "fields": {"quantity": 7}},
+    )
+    assert updated["isError"] is False, updated
+    item = updated["structuredContent"]["item"]
+    assert item["quantity"] == 7
+    assert item["name"] == "MCP 台账测试电机"
+    assert item["usage"] == "测试用途"
+    assert item["remark"] == "原始备注"
+    assert item["maker"] == "王工" and item["reviewer"] == "李工"
+    assert item["tags"] == ["MCP 配电柜 / MCP 低压柜", "MCP 旧分类"]
+    assert updated["structuredContent"]["changed_fields"] == ["quantity"]
+
+    # 显式清空备注与审核人，标签按路径增删；不传的字段继续保留
+    version = item["version"]
+    updated = await _mcp_call(
+        client, token, "ledger_update_item",
+        {
+            "ref": ref,
+            "version": version,
+            "clear_fields": ["remark", "reviewer"],
+            "add_tags": ["MCP 配电柜"],
+            "remove_tags": ["MCP 旧分类"],
+        },
+    )
+    assert updated["isError"] is False, updated
+    item = updated["structuredContent"]["item"]
+    assert item.get("remark") is None and item.get("reviewer") is None
+    assert item["maker"] == "王工"
+    assert item["subitem_no"] == "TG-MCP-1"
+    assert item["tags"] == ["MCP 配电柜", "MCP 配电柜 / MCP 低压柜"]
+
+    # 版本冲突不会写入
+    conflict = await _mcp_call(
+        client, token, "ledger_update_item",
+        {"ref": ref, "version": version, "fields": {"quantity": 99}},
+    )
+    assert error_payload(conflict)["code"] == "VERSION_CONFLICT"
+
+    # 图片：新增两张、排序、删除，其他字段不受影响
+    version = item["version"]
+    added1 = await _mcp_call(
+        client, token, "ledger_add_item_image",
+        {
+            "ref": ref, "version": version, "filename": "first.png",
+            "data_base64": _png_data_url("red"),
+        },
+    )
+    assert added1["isError"] is False, added1
+    item = added1["structuredContent"]["item"]
+    assert len(item["images"]) == 1
+    assert added1["structuredContent"]["image_ref"] == item["images"][0]["image_ref"]
+    assert item["name"] == "MCP 台账测试电机" and item["maker"] == "王工"
+    version = item["version"]
+    added2 = await _mcp_call(
+        client, token, "ledger_add_item_image",
+        {
+            "ref": ref, "version": version, "filename": "second.png",
+            "data_base64": _png_data_url("blue"),
+        },
+    )
+    assert added2["isError"] is False, added2
+    item = added2["structuredContent"]["item"]
+    assert [img["original_name"] for img in item["images"]] == ["first.png", "second.png"]
+    refs = [img["image_ref"] for img in item["images"]]
+    version = item["version"]
+    reordered = await _mcp_call(
+        client, token, "ledger_reorder_item_images",
+        {"ref": ref, "version": version, "image_refs": [refs[1], refs[0]]},
+    )
+    assert reordered["isError"] is False, reordered
+    item = reordered["structuredContent"]["item"]
+    assert [img["original_name"] for img in item["images"]] == ["second.png", "first.png"]
+    version = item["version"]
+    removed = await _mcp_call(
+        client, token, "ledger_remove_item_image",
+        {"ref": ref, "version": version, "image_ref": item["images"][0]["image_ref"]},
+    )
+    assert removed["isError"] is False, removed
+    item = removed["structuredContent"]["item"]
+    assert [img["original_name"] for img in item["images"]] == ["first.png"]
+    assert item["tags"] == ["MCP 配电柜", "MCP 配电柜 / MCP 低压柜"]
+    assert item["quantity"] == 7 and item["maker"] == "王工"
+
+    # 查询列表：按标签路径（含子标签）与关键字都能找到
+    found = await _mcp_call(
+        client, token, "ledger_search_items",
+        {"query": "MCP 台账测试", "tag_paths": ["MCP 配电柜 / MCP 低压柜"]},
+    )
+    assert found["isError"] is False, found
+    assert found["structuredContent"]["total"] == 1
+    assert_no_internal_ids(found["structuredContent"])
+
+    detail = await _mcp_call(client, token, "ledger_get_item", {"ref": ref})
+    assert detail["structuredContent"]["item"]["images"][0]["original_name"] == "first.png"
+    assert detail["structuredContent"]["item"]["tags"] == ["MCP 配电柜", "MCP 配电柜 / MCP 低压柜"]
+
+
+async def test_mcp_ledger_permissions(client: AsyncClient) -> None:
+    readonly_token = await _issue_api_token(client, "readonly")
+    listed = await client.post(
+        "/api/v1/mcp/",
+        headers={**MCP_HEADERS, "X-API-Token": readonly_token},
+        json=mcp_request("tools/list"),
+    )
+    names = {item["name"] for item in listed.json()["result"]["tools"]}
+    assert "ledger_search_items" in names
+    assert "ledger_update_item" not in names
+    assert "ledger_add_item_image" not in names
+    denied = await _mcp_call(
+        client, readonly_token, "ledger_create_tag", {"name": "只读不能建标签"}
+    )
+    assert error_payload(denied)["code"] == "PERMISSION_DENIED"

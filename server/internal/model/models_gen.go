@@ -190,6 +190,8 @@ type Ledger struct {
 	UnitName  string    `db:"unit_name" json:"unit_name"`
 	Usage     string    `db:"usage" json:"usage"`
 	Remark    *string   `db:"remark" json:"remark"`
+	Maker     *string   `db:"maker" json:"maker"`
+	Reviewer  *string   `db:"reviewer" json:"reviewer"`
 	TagIds    string    `db:"tag_ids" json:"tag_ids"`
 	CreatedAt time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt time.Time `db:"updated_at" json:"updated_at"`
@@ -197,7 +199,7 @@ type Ledger struct {
 }
 
 const TableLedger = "ledger"
-const ColsLedger = `"id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "tag_ids", "created_at", "updated_at", "version"`
+const ColsLedger = `"id", "name", "model_spec", "subitem_no", "quantity", "unit_name", "usage", "remark", "maker", "reviewer", "tag_ids", "created_at", "updated_at", "version"`
 
 // LedgerImage ↔ 表 `ledger_image`（全局）。
 type LedgerImage struct {
@@ -222,16 +224,6 @@ type LedgerTag struct {
 
 const TableLedgerTag = "ledger_tag"
 const ColsLedgerTag = `"id", "parent_id", "name", "remark", "created_at", "updated_at", "version"`
-
-// LedgerTagImage ↔ 表 `ledger_tag_image`（全局）。
-type LedgerTagImage struct {
-	TagID     int64  `db:"tag_id" json:"tag_id"`
-	FileID    string `db:"file_id" json:"file_id"`
-	SortOrder int64  `db:"sort_order" json:"sort_order"`
-}
-
-const TableLedgerTagImage = "ledger_tag_image"
-const ColsLedgerTagImage = `"tag_id", "file_id", "sort_order"`
 
 // LiteInventory ↔ 表 `lite_inventory`（全局）。
 type LiteInventory struct {

@@ -4,7 +4,7 @@
  *
  * 标签最多 3 层，页面用横向树呈现（大类在左、子标签向右展开，连线由 vue3-tree-org 绘制）：
  * - 鼠标悬停节点时浮层展示备注与图片；
- * - 点击节点打开编辑弹窗（可改名称 / 备注 / 图片 / 上级标签）；节点上的「+」在未到第 3 层且有写权限时出现，
+ * - 点击节点打开编辑弹窗（可改名称 / 备注 / 上级标签）；节点上的「+」在未到第 3 层且有写权限时出现，
  *   点它新增子标签并预选当前节点为上级；
  * - 各层节点样式一致（同字号同字重、卡片同尺寸），层级只由连线与缩进表达；
  *   节点上的数字是「使用该标签的台账记录数」（只算直接挂这个标签的记录，不含子标签的使用量，含 0），
@@ -29,7 +29,6 @@ import { Vue3TreeOrg } from 'vue3-tree-org'
 import 'vue3-tree-org/lib/vue3-tree-org.css'
 import { ledgerApi } from '@/api/ledger'
 import type { LedgerTag } from '@/api/generated'
-import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import LedgerTagFormModal from '@/components/LedgerTagFormModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import {
@@ -123,10 +122,10 @@ function onNodeClick(event: MouseEvent, node: unknown): void {
   if (tag) openEdit(tag)
 }
 
-/** 节点浮层：有备注或图片才挂，避免空浮层挡住旁边的节点。 */
+/** 节点浮层：有备注才挂，避免空浮层挡住旁边的节点。 */
 function hasDetail(node: unknown): boolean {
   const tag = tagOf(node)
-  return Boolean(tag && (tag.remark || tag.images.length))
+  return Boolean(tag?.remark)
 }
 </script>
 
@@ -211,10 +210,6 @@ function hasDetail(node: unknown): boolean {
                   <div v-if="tagOf(node)?.remark" class="ledger-tag-popover__remark">
                     {{ tagOf(node)?.remark }}
                   </div>
-                  <ImageThumbnails
-                    v-if="tagOf(node)?.images.length"
-                    :images="tagOf(node)!.images"
-                  />
                 </div>
               </n-popover>
             </template>

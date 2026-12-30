@@ -17,8 +17,8 @@ func containsText(items []string, target string) bool { return slices.Contains(i
 
 func TestToolRegistryIsConsistent(t *testing.T) {
 	tools := ListTools()
-	if len(tools) != 13 {
-		t.Fatalf("expected 13 tools, got %d", len(tools))
+	if len(tools) != 23 {
+		t.Fatalf("expected 23 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, tool := range tools {
@@ -54,6 +54,9 @@ func TestToolRegistryIsConsistent(t *testing.T) {
 		"purchase_get_workbench", "purchase_search_plans", "purchase_get_plan", "purchase_lookup_material_code",
 		"purchase_create_plan", "purchase_update_plan", "purchase_transfer_plans",
 		"purchase_search_records", "purchase_get_record", "purchase_update_record", "purchase_search_templates",
+		"ledger_get_workbench", "ledger_search_tags", "ledger_search_items", "ledger_get_item",
+		"ledger_create_item", "ledger_update_item", "ledger_create_tag",
+		"ledger_add_item_image", "ledger_remove_item_image", "ledger_reorder_item_images",
 	}
 	for _, name := range expected {
 		if !seen[name] {
@@ -63,12 +66,12 @@ func TestToolRegistryIsConsistent(t *testing.T) {
 	if ToolByName("purchase_search_plans") == nil || ToolByName("missing") != nil {
 		t.Fatal("ToolByName lookup failed")
 	}
-	for _, itemSchema := range []map[string]any{compactPlanSchema(), compactRecordSchema()} {
+	for _, itemSchema := range []map[string]any{compactPlanSchema(), compactRecordSchema(), compactLedgerItemSchema(), detailLedgerItemSchema()} {
 		props, _ := itemSchema["properties"].(map[string]any)
 		if _, ok := props["ref"]; !ok {
 			t.Fatal("compact view schema should expose signed ref")
 		}
-		for _, forbidden := range []string{"id", "line_id", "plan_ids", "purchase_request_id"} {
+		for _, forbidden := range []string{"id", "line_id", "plan_ids", "purchase_request_id", "tag_ids", "image_ids", "file_id"} {
 			if _, ok := props[forbidden]; ok {
 				t.Fatalf("compact view schema must not expose %s", forbidden)
 			}
@@ -89,6 +92,15 @@ func TestToolPermissionChecks(t *testing.T) {
 	}
 	if ToolAllowed(Caller{}, readTool) {
 		t.Fatal("caller without purchase:read should not see purchase tools")
+	}
+	ledgerRead := ToolByName("ledger_search_items")
+	ledgerWrite := ToolByName("ledger_update_item")
+	if !ToolAllowed(Caller{Permissions: domain.PermLedgerRead}, ledgerRead) ||
+		ToolAllowed(Caller{Permissions: domain.PermLedgerRead}, ledgerWrite) {
+		t.Fatal("ledger read caller should only see read tools")
+	}
+	if ToolAllowed(Caller{Permissions: domain.PermPurchaseRead}, ledgerRead) {
+		t.Fatal("purchase-only caller should not see ledger tools")
 	}
 }
 

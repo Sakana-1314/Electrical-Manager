@@ -22,6 +22,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -64,7 +65,6 @@ var ReferenceTables = []string{
 	"hazard_before_image",
 	"hazard_after_image",
 	"ledger_image",
-	"ledger_tag_image",
 	"work_task_image",
 	"repair_report_image",
 	"repair_completion_image",
@@ -259,6 +259,16 @@ func ReencodePNG(raw []byte) ([]byte, int, int, error) {
 // SaveImage 对应 save_image：校验类型与大小、重编码为 PNG、按 sha256 去重（缺失文件就地修复），
 // 新图写盘并在独立事务中提交（提交失败回收磁盘文件）。会提交 s 上的事务。
 func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema.FileObjectRead, error) {
+	return saveImage(s, filename, contentType, r, true)
+}
+
+// SaveImageInSession 与 SaveImage 使用同一套校验、重编码与去重逻辑，但不提交当前事务，
+// 供 MCP 等需要把图片记录与业务写操作放在同一事务里的调用方使用；回滚时清理本次新写入的磁盘文件。
+func SaveImageInSession(s *db.Session, filename, contentType string, r io.Reader) (schema.FileObjectRead, error) {
+	return saveImage(s, filename, contentType, r, false)
+}
+
+func saveImage(s *db.Session, filename, contentType string, r io.Reader, commit bool) (schema.FileObjectRead, error) {
 	if !AcceptedTypes[contentType] {
 		return schema.FileObjectRead{}, invalidImageType()
 	}
@@ -279,10 +289,17 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 	fingerprint := ComputeSourceFingerprint(raw)
 
 	unlock := lockDigest(s.Ctx(), digest)
-	defer unlock()
-	// 结束鉴权依赖开启的只读事务，让下面的查重读到其他请求已提交的同摘要记录。
-	if err := s.Commit(); err != nil {
-		return schema.FileObjectRead{}, err
+	if commit {
+		defer unlock()
+		// 结束鉴权依赖开启的只读事务，让下面的查重读到其他请求已提交的同摘要记录。
+		if err := s.Commit(); err != nil {
+			return schema.FileObjectRead{}, err
+		}
+	} else {
+		var once sync.Once
+		release := func() { once.Do(unlock) }
+		s.AfterCommit(release)
+		s.AfterRollback(release)
 	}
 
 	var existing []model.FileObject
@@ -329,15 +346,19 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 			missing.UpdatedAt = common.UTCNow()
 			if _, err := s.Exec("UPDATE file_object SET mime_type = ?, size_bytes = ?, width = ?, height = ?, updated_at = ? WHERE id = ?",
 				missing.MimeType, missing.SizeBytes, missing.Width, missing.Height, missing.UpdatedAt, missing.ID); err != nil {
-				s.Rollback()
+				if commit {
+					s.Rollback()
+				}
 				_ = os.Remove(target)
 				return schema.FileObjectRead{}, err
 			}
 		}
-		if err := s.Commit(); err != nil {
-			s.Rollback()
-			_ = os.Remove(target)
-			return schema.FileObjectRead{}, err
+		if commit {
+			if err := s.Commit(); err != nil {
+				s.Rollback()
+				_ = os.Remove(target)
+				return schema.FileObjectRead{}, err
+			}
 		}
 		return schema.FileRead(missing), nil
 	}
@@ -380,14 +401,19 @@ func SaveImage(s *db.Session, filename, contentType string, r io.Reader) (schema
 	}
 	_, err = s.Exec("INSERT INTO file_object (id, original_name, mime_type, size_bytes, width, height, sha256, source_sha256, source_probes, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?)",
 		item.ID, item.OriginalName, item.MimeType, item.SizeBytes, item.Width, item.Height, item.SHA256, item.SourceSHA256, probes, item.CreatedAt, item.UpdatedAt)
-	if err == nil {
+	if err == nil && commit {
 		// 上传是独立事务：只有数据库记录真正提交后才向客户端返回成功。
 		err = s.Commit()
 	}
 	if err != nil {
-		s.Rollback()
+		if commit {
+			s.Rollback()
+		}
 		_ = os.Remove(target)
 		return schema.FileObjectRead{}, err
+	}
+	if !commit {
+		s.AfterRollback(func() { _ = os.Remove(target) })
 	}
 	return schema.FileRead(&item), nil
 }

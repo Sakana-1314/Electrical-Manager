@@ -8,7 +8,7 @@ import (
 // ===== 台账管理（台账总览 / 标签管理） =====
 
 const (
-	// LedgerImageLimit 标签节点与台账记录各自最多 9 张图片。
+	// LedgerImageLimit 台账记录最多 9 张图片。
 	LedgerImageLimit = 9
 	// LedgerTagLimit 一条台账记录最多挂 20 个标签。
 	LedgerTagLimit = 20
@@ -16,25 +16,27 @@ const (
 
 // LedgerTagRead 台账标签节点：平铺返回（靠 parent_id 表达层级）。
 type LedgerTagRead struct {
-	ID         int64            `json:"id"`
-	ParentID   *int64           `json:"parent_id"`
-	Name       string           `json:"name"`
-	Remark     *string          `json:"remark"`
-	Level      int64            `json:"level"`
-	ChildCount int64            `json:"child_count"`
-	ItemCount  int64            `json:"item_count"`
-	Images     []FileObjectRead `json:"images"`
-	CreatedAt  jtype.UTCTime    `json:"created_at"`
-	UpdatedAt  jtype.UTCTime    `json:"updated_at"`
-	Version    int64            `json:"version"`
+	ID         int64   `json:"id"`
+	ParentID   *int64  `json:"parent_id"`
+	Name       string  `json:"name"`
+	Remark     *string `json:"remark"`
+	Level      int64   `json:"level"`
+	ChildCount int64   `json:"child_count"`
+	ItemCount  int64   `json:"item_count"`
+	// Images 仅用于兼容尚未刷新的旧网页，始终返回空数组；标签图片功能已移除。
+	Images    []FileObjectRead `json:"images"`
+	CreatedAt jtype.UTCTime    `json:"created_at"`
+	UpdatedAt jtype.UTCTime    `json:"updated_at"`
+	Version   int64            `json:"version"`
 }
 
 // LedgerTagCreate 解码前请用 NewLedgerTagCreate 预填默认值。
 type LedgerTagCreate struct {
-	ParentID *int64   `json:"parent_id"`
-	Name     string   `json:"name" v:"required,min=1,max=128"`
-	Remark   *string  `json:"remark" v:"max=500"`
-	ImageIDs []string `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
+	ParentID *int64  `json:"parent_id"`
+	Name     string  `json:"name" v:"required,min=1,max=128"`
+	Remark   *string `json:"remark" v:"max=500"`
+	// ImageIDs 仅接受但忽略旧网页仍提交的标签图片字段；标签不再保存图片。
+	ImageIDs []string `json:"image_ids"`
 }
 
 func NewLedgerTagCreate() LedgerTagCreate { return LedgerTagCreate{ImageIDs: []string{}} }
@@ -44,8 +46,9 @@ type LedgerTagUpdate struct {
 	ParentID web.Opt[int64] `json:"parent_id"`
 	Name     *string        `json:"name" v:"min=1,max=128"`
 	Remark   *string        `json:"remark" v:"max=500"`
-	ImageIDs *[]string      `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
-	Version  int64          `json:"version" v:"required"`
+	// ImageIDs 仅接受但忽略旧网页仍提交的标签图片字段；标签不再保存图片。
+	ImageIDs *[]string `json:"image_ids"`
+	Version  int64     `json:"version" v:"required"`
 }
 
 // LedgerTagRefRead 台账记录上的标签引用：id + 名称 + 完整层级路径。
@@ -65,6 +68,8 @@ type LedgerItemRead struct {
 	UnitName  string             `json:"unit_name"`
 	Usage     string             `json:"usage"`
 	Remark    *string            `json:"remark"`
+	Maker     *string            `json:"maker"`
+	Reviewer  *string            `json:"reviewer"`
 	TagIDs    []int64            `json:"tag_ids"`
 	Tags      []LedgerTagRefRead `json:"tags"`
 	Images    []FileObjectRead   `json:"images"`
@@ -82,6 +87,8 @@ type LedgerItemCreate struct {
 	UnitName  string   `json:"unit_name" v:"required,min=1,max=32"`
 	Usage     string   `json:"usage" v:"required,min=1,max=500"`
 	Remark    *string  `json:"remark" v:"max=1000"`
+	Maker     *string  `json:"maker" v:"max=64"`
+	Reviewer  *string  `json:"reviewer" v:"max=64"`
 	TagIDs    []int64  `json:"tag_ids" v:"max=20"`
 	ImageIDs  []string `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
 }
@@ -96,16 +103,18 @@ func (d *LedgerItemCreate) Validate(loc []any) []web.FieldError {
 }
 
 type LedgerItemUpdate struct {
-	Name      *string   `json:"name" v:"min=1,max=128"`
-	ModelSpec *string   `json:"model_spec" v:"min=1,max=255"`
-	SubitemNo *string   `json:"subitem_no" v:"max=64"`
-	Quantity  *int64    `json:"quantity" v:"ge=0,le=2147483647"`
-	UnitName  *string   `json:"unit_name" v:"min=1,max=32"`
-	Usage     *string   `json:"usage" v:"min=1,max=500"`
-	Remark    *string   `json:"remark" v:"max=1000"`
-	TagIDs    *[]int64  `json:"tag_ids" v:"max=20"`
-	ImageIDs  *[]string `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
-	Version   int64     `json:"version" v:"required"`
+	Name      *string         `json:"name" v:"min=1,max=128"`
+	ModelSpec *string         `json:"model_spec" v:"min=1,max=255"`
+	SubitemNo web.Opt[string] `json:"subitem_no" v:"max=64"`
+	Quantity  *int64          `json:"quantity" v:"ge=0,le=2147483647"`
+	UnitName  *string         `json:"unit_name" v:"min=1,max=32"`
+	Usage     *string         `json:"usage" v:"min=1,max=500"`
+	Remark    web.Opt[string] `json:"remark" v:"max=1000"`
+	Maker     web.Opt[string] `json:"maker" v:"max=64"`
+	Reviewer  web.Opt[string] `json:"reviewer" v:"max=64"`
+	TagIDs    *[]int64        `json:"tag_ids" v:"max=20"`
+	ImageIDs  *[]string       `json:"image_ids" v:"max=9,unique=image_ids,itempattern=uuid7"`
+	Version   int64           `json:"version" v:"required"`
 }
 
 func (d *LedgerItemUpdate) Validate(loc []any) []web.FieldError {

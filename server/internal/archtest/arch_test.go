@@ -63,7 +63,6 @@ var tableOwner = map[string]string{
 	"ledger":                  "ledger",
 	"ledger_tag":              "ledger",
 	"ledger_image":            "ledger",
-	"ledger_tag_image":        "ledger",
 	"work_task":               "work",
 	"work_task_image":         "work",
 	"repair_order":            "repair",

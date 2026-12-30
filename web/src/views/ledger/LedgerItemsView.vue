@@ -123,8 +123,15 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
         const chips = visible.map((tag) =>
           h(
             NTag,
-            { size: 'small', bordered: false, type: 'info', title: tag.path },
-            { default: () => tag.name },
+            {
+              size: 'small',
+              bordered: false,
+              type: 'info',
+              title: tag.path,
+              style:
+                'max-width: 100%; height: auto; white-space: normal; line-height: 1.4; text-align: left;',
+            },
+            { default: () => tag.path },
           ),
         )
         if (extra) {
@@ -140,7 +147,7 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
             ),
           )
         }
-        return h('div', { class: 'action-row' }, chips)
+        return h('div', { class: 'action-row ledger-tag-paths' }, chips)
       },
     },
   },
@@ -168,6 +175,28 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
     },
   },
   {
+    key: 'maker',
+    label: '制作人',
+    column: {
+      title: '制作人',
+      key: 'maker',
+      width: tableColumnWidths.person,
+      ellipsis: { tooltip: true },
+      render: (row) => row.maker || '—',
+    },
+  },
+  {
+    key: 'reviewer',
+    label: '审核人',
+    column: {
+      title: '审核人',
+      key: 'reviewer',
+      width: tableColumnWidths.person,
+      ellipsis: { tooltip: true },
+      render: (row) => row.reviewer || '—',
+    },
+  },
+  {
     key: 'remark',
     label: '备注',
     column: {
@@ -191,7 +220,7 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
 ]
 
 // 列显隐的本地键带版本号：新增 / 合并列导致列集合变化时版本 +1，让旧选择失效，新列默认可见
-// （与申购各页一致；本次「型号」并入「名称 / 型号」，所以 v2 → v3）。
+// （与申购各页一致；本次新增制作人、审核人列，所以 v3 → v4）。
 const visibleColumnKeys = ref<string[]>(allColumns.map((item) => item.key))
 const fieldOptions = allColumns.map((item) => ({ label: item.label, value: item.key }))
 const columns = computed(() =>
@@ -238,10 +267,10 @@ onMounted(loadTags)
   <div class="page">
     <FilterPanel v-model:expanded="filterExpanded" :active-count="activeFilterCount">
       <label class="filter-field">
-        <span>名称 / 型号 / 备注</span>
+        <span>名称 / 型号 / 人员</span>
         <n-input
           v-model:value="filters.keyword"
-          placeholder="模糊搜索，可用 | 分隔多个关键词"
+          placeholder="名称、型号、子项号、备注、制作人、审核人，可用 | 分隔多个关键词"
           clearable
           @keyup.enter="query"
         />
@@ -262,7 +291,7 @@ onMounted(loadTags)
         <ColumnVisibilityPicker
           :value="visibleColumnKeys"
           :options="fieldOptions"
-          storage-key="ledger.items.visible-columns.v3"
+          storage-key="ledger.items.visible-columns.v4"
           @update:value="visibleColumnKeys = $event"
         />
       </template>
@@ -289,4 +318,10 @@ onMounted(loadTags)
   </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+/* 标签列显示完整层级路径时允许换行，避免长路径撑出列或只能看到截断文本。 */
+.ledger-tag-paths {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+</style>

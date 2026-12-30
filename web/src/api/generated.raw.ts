@@ -5707,6 +5707,8 @@ export interface components {
          *       "unit_name": "台",
          *       "usage": "窑尾收尘系统配套",
          *       "remark": "窑尾收尘系统配套",
+         *       "maker": "王工",
+         *       "reviewer": "李工",
          *       "tag_ids": [
          *         5,
          *         6
@@ -5734,6 +5736,16 @@ export interface components {
             usage: string;
             /** Remark */
             remark?: string | null;
+            /**
+             * Maker
+             * @description 制作人（自由文本姓名，可留空）
+             */
+            maker?: string | null;
+            /**
+             * Reviewer
+             * @description 审核人（自由文本姓名，可留空）
+             */
+            reviewer?: string | null;
             /** Tag Ids */
             tag_ids?: number[];
             /** Image Ids */
@@ -5751,6 +5763,8 @@ export interface components {
          *       "unit_name": "台",
          *       "usage": "窑尾主传动备用电机",
          *       "remark": "窑尾主传动，2026 年 5 月更换轴承",
+         *       "maker": "王工",
+         *       "reviewer": "李工",
          *       "tag_ids": [
          *         6
          *       ],
@@ -5793,6 +5807,10 @@ export interface components {
             usage: string;
             /** Remark */
             remark?: string | null;
+            /** Maker */
+            maker?: string | null;
+            /** Reviewer */
+            reviewer?: string | null;
             /** Tag Ids */
             tag_ids: number[];
             /** Tags */
@@ -5814,6 +5832,7 @@ export interface components {
         };
         /**
          * LedgerItemUpdate
+         * @description 局部更新：未出现的字段保持不变；可空文本传 null 表示清空；tag_ids / image_ids 传数组时整表替换该集合。
          * @example {
          *       "name": "窑尾排风机电机",
          *       "model_spec": "YKK-400-8 220kW",
@@ -5822,6 +5841,8 @@ export interface components {
          *       "unit_name": "台",
          *       "usage": "窑尾收尘系统配套",
          *       "remark": "窑尾收尘系统配套，含 1 台备用",
+         *       "maker": "王工",
+         *       "reviewer": "李工",
          *       "tag_ids": [
          *         5,
          *         6
@@ -5847,6 +5868,10 @@ export interface components {
             usage?: string | null;
             /** Remark */
             remark?: string | null;
+            /** Maker */
+            maker?: string | null;
+            /** Reviewer */
+            reviewer?: string | null;
             /** Tag Ids */
             tag_ids?: number[] | null;
             /** Image Ids */
@@ -5859,10 +5884,7 @@ export interface components {
          * @example {
          *       "parent_id": 1,
          *       "name": "电容器柜",
-         *       "remark": "无功补偿柜，按柜号归档",
-         *       "image_ids": [
-         *         "3abf840e-14ec-7623-8b1c-713899902cc4"
-         *       ]
+         *       "remark": "无功补偿柜，按柜号归档"
          *     }
          */
         LedgerTagCreate: {
@@ -5872,8 +5894,6 @@ export interface components {
             name: string;
             /** Remark */
             remark?: string | null;
-            /** Image Ids */
-            image_ids?: string[];
         };
         /**
          * LedgerTagRead
@@ -5890,16 +5910,6 @@ export interface components {
          *       "level": 2,
          *       "child_count": 1,
          *       "item_count": 1,
-         *       "images": [
-         *         {
-         *           "id": "3abf840e-14ec-7623-8b1c-713899902cc4",
-         *           "original_name": "低压柜现场照片.jpg",
-         *           "mime_type": "image/jpeg",
-         *           "size_bytes": 402800,
-         *           "width": 1600,
-         *           "height": 1200
-         *         }
-         *       ],
          *       "created_at": "2026-08-28T09:10:00+08:00",
          *       "updated_at": "2026-09-10T15:40:00+08:00",
          *       "version": 1
@@ -5920,8 +5930,6 @@ export interface components {
             child_count: number;
             /** Item Count */
             item_count: number;
-            /** Images */
-            images: components["schemas"]["FileObjectRead"][];
             /**
              * Created At
              * Format: date-time
@@ -5954,18 +5962,15 @@ export interface components {
         };
         /**
          * LedgerTagUpdate
-         * @description 编辑标签：名称 / 备注 / 图片，以及上级节点。
+         * @description 编辑标签：名称 / 备注以及上级节点（标签不保存图片）。
          *
          *     `parent_id` 走「字段是否出现」区分：传 `null` 表示移为一级标签，**不传该字段表示不改上级**
-         *     （只改名称 / 备注 / 图片时无需传该字段）。改上级后整棵子树重新计入层级，
+         *     （只改名称 / 备注时无需传该字段）。改上级后整棵子树重新计入层级，
          *     「超过 3 层」或「移到自己子孙下」由 service 拒绝（`LEDGER_TAG_MAX_LEVEL`）。
          * @example {
          *       "parent_id": 1,
          *       "name": "电容器柜（低压）",
          *       "remark": "无功补偿柜，2026 年 9 月新增 2 台",
-         *       "image_ids": [
-         *         "3abf840e-14ec-7623-8b1c-713899902cc4"
-         *       ],
          *       "version": 1
          *     }
          */
@@ -5976,8 +5981,6 @@ export interface components {
             name?: string | null;
             /** Remark */
             remark?: string | null;
-            /** Image Ids */
-            image_ids?: string[] | null;
             /** Version */
             version: number;
         };
@@ -21499,6 +21502,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
+                /** @description 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人模糊匹配 */
                 keyword?: string | null;
                 name?: string | null;
                 model_spec?: string | null;

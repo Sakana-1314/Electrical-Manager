@@ -21,9 +21,8 @@ import {
 } from 'naive-ui'
 import { ledgerApi } from '@/api/ledger'
 import { submitConfig } from '@/api/idempotency'
-import type { FileObject, LedgerTag, LedgerTagWrite } from '@/api/generated'
+import type { LedgerTag, LedgerTagWrite } from '@/api/generated'
 import FormSurface from '@/components/FormSurface.vue'
-import ImageUploader from '@/components/ImageUploader.vue'
 import { tagParentOptions } from '@/utils/ledger'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
@@ -54,9 +53,6 @@ const formRef = ref<FormInst | null>(null)
 const saving = ref(false)
 const submitKey = useSubmitKey()
 const deleting = ref(false)
-const images = ref<FileObject[]>([])
-/** 图片附件是否还有在途上传：有则禁用保存，避免 `image_ids` 漏掉还没传完的图。 */
-const imagesUploading = ref(false)
 /** 弹窗自己加载全量标签：页面可能正按「孤立 / 树标签」筛选，筛选后的局部列表不能当上级候选。 */
 const allTags = ref<LedgerTag[]>([])
 const loadingParent = ref(false)
@@ -74,7 +70,6 @@ const {
   name: form.name,
   parent_id: form.parentId,
   remark: form.remark,
-  image_ids: images.value.map((image) => image.id),
 }))
 
 const { requestClose } = useMaskCloseGuard({
@@ -108,7 +103,6 @@ function resetForm(): void {
     parentId: props.tag?.parent_id ?? props.parentId ?? null,
     remark: props.tag?.remark ?? '',
   })
-  images.value = props.tag ? [...props.tag.images] : []
   submitKey.reset()
   markFormClean()
   formRef.value?.restoreValidation()
@@ -139,14 +133,12 @@ async function handleSubmit(): Promise<void> {
       parent_id: form.parentId,
       name: form.name.trim(),
       remark: form.remark.trim() || null,
-      image_ids: images.value.map((file) => file.id),
     }
     if (isEdit.value && props.tag) {
       const body = {
         parent_id: payload.parent_id,
         name: payload.name,
         remark: payload.remark,
-        image_ids: payload.image_ids,
         version: props.tag.version,
       }
       await ledgerApi.updateTag(props.tag.id, body, submitConfig(submitKey.current(body)))
@@ -226,9 +218,6 @@ function confirmDelete(): void {
           placeholder="鼠标悬停标签节点时会展示这段备注"
         />
       </n-form-item>
-      <n-form-item label="图片附件">
-        <ImageUploader v-model:files="images" v-model:busy="imagesUploading" />
-      </n-form-item>
     </n-form>
     <template #footer>
       <div class="modal-footer">
@@ -239,13 +228,9 @@ function confirmDelete(): void {
         </div>
         <div class="modal-footer-right">
           <n-button @click="close">取消</n-button>
-          <n-button
-            type="primary"
-            :loading="saving"
-            :disabled="imagesUploading"
-            @click="handleSubmit"
-            >{{ isEdit ? `保存修改（${changedFieldCount} 项）` : '保存' }}</n-button
-          >
+          <n-button type="primary" :loading="saving" @click="handleSubmit">{{
+            isEdit ? `保存修改（${changedFieldCount} 项）` : '保存'
+          }}</n-button>
         </div>
       </div>
     </template>

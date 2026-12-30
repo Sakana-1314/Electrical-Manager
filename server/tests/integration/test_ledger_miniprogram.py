@@ -57,6 +57,7 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     await create_ledger_item(
         client, admin, name="熔断器芯", model_spec="RT18-32 6A", quantity=20, unit_name="个",
         subitem_no="305", usage="配电柜检修", remark="库存偏低，注意补库",
+        maker="王工", reviewer="李工",
     )
     await create_ledger_item(client, admin, name="指示灯", model_spec="AD16-22DS", quantity=10, unit_name="个")
 
@@ -72,7 +73,7 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     row = body["items"][0]
     assert set(row) == {
         "id", "name", "model_spec", "subitem_no", "quantity", "unit_name",
-        "usage", "remark", "tag_ids", "tags", "images",
+        "usage", "remark", "maker", "reviewer", "tag_ids", "tags", "images",
         "created_at", "updated_at", "version",
     }
     assert row["quantity"] == 10 and row["unit_name"] == "个"
@@ -106,6 +107,13 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     )
     assert [row["name"] for row in by_remark.json()["items"]] == ["熔断器芯"]
 
+    # 关键字：制作人 / 审核人 / 子项号命中
+    for keyword in ("王工", "李工", "305"):
+        by_person = await client.get(
+            "/api/v1/ledger/items", headers=headers, params={"keyword": keyword}
+        )
+        assert [row["name"] for row in by_person.json()["items"]] == ["熔断器芯"]
+
     # 搜不到时返回空页而不是报错
     empty = await client.get(
         "/api/v1/ledger/items", headers=headers, params={"keyword": "不存在的物资"}
@@ -126,6 +134,7 @@ async def test_ledger_list_search_pagination_and_detail(client: AsyncClient) -> 
     assert payload["quantity"] == 20 and payload["unit_name"] == "个"
     assert payload["usage"] == "配电柜检修"
     assert payload["remark"] == "库存偏低，注意补库"
+    assert payload["maker"] == "王工" and payload["reviewer"] == "李工"
     assert payload["tags"] == [] and payload["images"] == []
 
 

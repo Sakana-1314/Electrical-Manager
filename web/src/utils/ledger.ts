@@ -107,7 +107,7 @@ export interface LedgerTagNode {
   label: string
   expand: boolean
   children: LedgerTagNode[]
-  /** 该节点对应的原始标签数据（点击编辑、悬停浮层展示备注与图片都用它）。 */
+  /** 该节点对应的原始标签数据（点击编辑、悬停浮层展示备注都用它）。 */
   tag: LedgerTag
 }
 

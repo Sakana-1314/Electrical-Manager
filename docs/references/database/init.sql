@@ -771,7 +771,7 @@ CREATE TABLE IF NOT EXISTS hazard_after_image (
 -- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
 CREATE INDEX IF NOT EXISTS ix_hazard_after_image_file_id ON hazard_after_image (file_id);
 
--- 台账管理：标签节点（自引用邻接表，至多 3 层）+ 标签图片关联 + 台账记录 + 台账图片关联。
+-- 台账管理：标签节点（自引用邻接表，至多 3 层）+ 台账记录 + 台账图片关联。
 -- 台账记录的标签以英文逗号分隔的标签 id 存在 ledger.tag_ids（如 '3,12,15'，空串代表未挂标签），
 -- 由服务端规范化写入（去重、升序、无空格）。层级上限、同级名称唯一、被引用/有子节点不可删除
 -- 都写在服务端：外键只保证父节点存在，唯一索引对 NULL 不去重（默认 NULLS DISTINCT），
@@ -792,20 +792,6 @@ CREATE TABLE IF NOT EXISTS ledger_tag (
 
 CREATE INDEX IF NOT EXISTS ix_ledger_tag_parent_id ON ledger_tag (parent_id);
 
-CREATE TABLE IF NOT EXISTS ledger_tag_image (
-  tag_id BIGINT NOT NULL,
-  file_id VARCHAR(36) NOT NULL,
-  sort_order SMALLINT NOT NULL DEFAULT 0,
-  CONSTRAINT pk_ledger_tag_image PRIMARY KEY (tag_id, file_id),
-  CONSTRAINT fk_ledger_tag_image_tag_id_ledger_tag
-    FOREIGN KEY (tag_id) REFERENCES ledger_tag (id) ON DELETE CASCADE,
-  CONSTRAINT fk_ledger_tag_image_file_id_file_object
-    FOREIGN KEY (file_id) REFERENCES file_object (id)
-);
-
--- 附件引用计数、悬空清理与删除前预检都按 file_id 反查（主键以 owner_id 开头用不上）。
-CREATE INDEX IF NOT EXISTS ix_ledger_tag_image_file_id ON ledger_tag_image (file_id);
-
 CREATE TABLE IF NOT EXISTS ledger (
   id BIGSERIAL NOT NULL,
   name VARCHAR(128) NOT NULL,
@@ -815,6 +801,8 @@ CREATE TABLE IF NOT EXISTS ledger (
   unit_name VARCHAR(32) NOT NULL,
   usage VARCHAR(500) NOT NULL,
   remark VARCHAR(1000) NULL,
+  maker VARCHAR(64) NULL,
+  reviewer VARCHAR(64) NULL,
   tag_ids VARCHAR(500) NOT NULL DEFAULT '',
   created_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
   updated_at TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT now(),
@@ -1747,11 +1735,7 @@ COMMENT ON COLUMN ledger_tag."remark" IS '备注（节点悬停浮层展示）';
 COMMENT ON COLUMN ledger_tag."created_at" IS '创建时间';
 COMMENT ON COLUMN ledger_tag."updated_at" IS '更新时间';
 COMMENT ON COLUMN ledger_tag."version" IS '乐观锁版本号（条件更新 / 删除时校验并 +1）';
-COMMENT ON TABLE ledger_tag_image IS '台账标签图片关联';
-COMMENT ON COLUMN ledger_tag_image."tag_id" IS '标签（与 `file_id` 组合主键）';
-COMMENT ON COLUMN ledger_tag_image."file_id" IS '图片对象';
-COMMENT ON COLUMN ledger_tag_image."sort_order" IS '展示顺序（按上传顺序，每个标签最多 9 张）';
-COMMENT ON TABLE ledger IS '台账记录（名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 标签）';
+COMMENT ON TABLE ledger IS '台账记录（名称 / 型号 / 子项号 / 数量 / 单位 / 用途 / 备注 / 制作人 / 审核人 / 标签）';
 COMMENT ON COLUMN ledger."id" IS '主键';
 COMMENT ON COLUMN ledger."name" IS '名称';
 COMMENT ON COLUMN ledger."model_spec" IS '型号';
@@ -1760,6 +1744,8 @@ COMMENT ON COLUMN ledger."quantity" IS '数量（整数件数，按台 / 套 / �
 COMMENT ON COLUMN ledger."unit_name" IS '单位；列表与数量合并展示（如「12 台」），因此必填';
 COMMENT ON COLUMN ledger."usage" IS '用途';
 COMMENT ON COLUMN ledger."remark" IS '备注';
+COMMENT ON COLUMN ledger."maker" IS '制作人（自由文本姓名，可留空）';
+COMMENT ON COLUMN ledger."reviewer" IS '审核人（自由文本姓名，可留空）';
 COMMENT ON COLUMN ledger."tag_ids" IS '标签 id，英文逗号分隔（如 `''3,12,15''`），空串 = 未挂标签；写入时由服务端校验 id 存在并去重、升序规范化，单条记录最多 20 个标签';
 COMMENT ON COLUMN ledger."created_at" IS '创建时间';
 COMMENT ON COLUMN ledger."updated_at" IS '更新时间';
