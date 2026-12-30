@@ -24,7 +24,7 @@ describe('分享图片列解析', () => {
     expect(keys).toContain('material_name')
   })
 
-  it('台账分享图片排除图片列并格式化数量、标签和父台账', () => {
+  it('台账分享图片排除图片列并格式化数量、标签和所属台账', () => {
     const columns = resolveShareImageColumns('ledger_item', [
       'tags',
       'quantity',

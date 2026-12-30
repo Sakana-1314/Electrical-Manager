@@ -568,14 +568,14 @@ func ledgerTools() []*Tool {
 			Name: "ledger_search_items", Title: "查询台账记录",
 			Description: toolDescription(
 				"按关键字、标签路径和节点层级查询台账记录，返回精简列表与游标分页。",
-				"默认只查叶子台账（没有下级的记录），适合日常按元器件查找；需要查看配电柜等父台账时传 node_scope=parent 或 all；查看单条详情用 ledger_get_item，统计概览用 ledger_get_workbench。",
-				"node_scope 缺省 leaf：leaf=仅叶子节点，parent=仅父节点，all=全部节点；query 模糊匹配自身名称、型号、子项号、用途、备注、制作人、审核人以及直接父台账的名称/型号，可用 | 分隔多个词（任一命中）；tag_paths 多个标签命中任一且自动包含标签子级；limit 缺省 10、上限 50；不返回内部 id。",
+				"默认只查叶子台账（没有下级的记录），适合日常按元器件查找；需要查看配电柜等所属台账时传 node_scope=parent 或 all；查看单条详情用 ledger_get_item，统计概览用 ledger_get_workbench。",
+				"node_scope 缺省 leaf：leaf=仅叶子节点，parent=仅父节点，all=全部节点；query 模糊匹配自身名称、型号、子项号、用途、备注、制作人、审核人以及直接所属台账的名称/型号，可用 | 分隔多个词（任一命中）；tag_paths 多个标签命中任一且自动包含标签子级；limit 缺省 10、上限 50；不返回内部 id。",
 				"summary、items（含 ref、version、parent、child_count、制作人、审核人、完整标签路径与图片数量）、total、limit、has_more、next_cursor 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
-				"query":      propString("按自身名称、型号、子项号、用途、备注、制作人、审核人以及直接父台账的名称/型号模糊匹配，可用 | 分隔多个词（任一命中）；不传则不限。"),
+				"query":      propString("按自身名称、型号、子项号、用途、备注、制作人、审核人以及直接所属台账的名称/型号模糊匹配，可用 | 分隔多个词（任一命中）；不传则不限。"),
 				"tag_paths":  propStringArray("标签完整路径列表；多个标签命中任一且包含子标签，不传则不限。"),
 				"node_scope": propEnum("节点层级；缺省 leaf（仅叶子节点）。", "leaf", "parent", "all"),
 			})),
@@ -594,7 +594,7 @@ func ledgerTools() []*Tool {
 		{
 			Name: "ledger_get_item", Title: "查看台账详情",
 			Description: toolDescription(
-				"查看一条台账的完整内容、父台账与直接下级台账、标签完整路径、制作人/审核人、图片元数据与最新 version。",
+				"查看一条台账的完整内容、所属台账与直接下级台账、标签完整路径、制作人/审核人、图片元数据与最新 version。",
 				"已知 ref 时精确查看，或使用名称、型号、子项号、制作人、审核人等 query 模糊查找；修改、层级调整、图片操作前先调用本工具获取最新 version 与 image_ref。",
 				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片仅返回元数据与 image_ref，不返回文件 id；parent/children 中的台账以 ref 标识。",
 				"item（含 parent、child_count、children）、summary 与 suggested_next。",
@@ -616,7 +616,7 @@ func ledgerTools() []*Tool {
 			Name: "ledger_create_item", Title: "新增台账记录",
 			Description: toolDescription(
 				"新增一条全局台账记录，并返回创建后的详情。",
-				"仅在用户明确要求新增台账时调用；缺少 name、model_spec、unit_name、usage 时先向用户追问；创建元器件台账并挂到配电柜等父台账下时传 parent_ref；图片在创建后用 ledger_add_item_image 追加。",
+				"仅在用户明确要求新增台账时调用；缺少 name、model_spec、unit_name、usage 时先向用户追问；创建元器件台账并挂到配电柜等所属台账下时传 parent_ref；图片在创建后用 ledger_add_item_image 追加。",
 				"name、model_spec、unit_name、usage 必填；quantity 缺省 0；maker 与 reviewer 可空，maker 省略时默认当前用户姓名；parent_ref 必须是已存在台账的 ref，省略表示顶层台账；tag_paths 必须是已存在的标签路径，不会自动创建标签；不接受图片字段。",
 				"item（含 parent、child_count、children）、summary 与 suggested_next。",
 			),
@@ -645,7 +645,7 @@ func ledgerTools() []*Tool {
 			Name: "ledger_update_item", Title: "局部修改台账记录",
 			Description: toolDescription(
 				"按 ref 与最新 version 局部修改一条台账，只提交用户指定的变更内容。",
-				"仅在用户明确要求修改台账时使用；先通过 ledger_get_item 或查询获取最新 ref 与 version；清空可空文本用 clear_fields，挂到其他父台账用 parent_ref，解除父台账用 clear_fields 中的 parent；标签增删用 add_tags 与 remove_tags，图片操作改用对应的图片工具。",
+				"仅在用户明确要求修改台账时使用；先通过 ledger_get_item 或查询获取最新 ref 与 version；清空可空文本用 clear_fields，挂到其他所属台账用 parent_ref，解除所属台账用 clear_fields 中的 parent；标签增删用 add_tags 与 remove_tags，图片操作改用对应的图片工具。",
 				"fields 只放要修改的标量字段，未提供的字段保持原值；clear_fields 仅支持 subitem_no、remark、maker、reviewer、parent；parent_ref 与 clear_fields 的 parent 不能同时使用，且不能把台账挂到自身或自己的下级；同一标签不能同时新增和移除；不得传入 tag_ids 或 image_ids；无实际变更返回 VALIDATION_ERROR；ref 或 version 失效会返回对应的 REF 错误或 VERSION_CONFLICT。",
 				"item（含 parent、child_count、children）、changed_fields、summary 与 suggested_next。",
 			),
@@ -656,7 +656,7 @@ func ledgerTools() []*Tool {
 				"fields":     ledgerUpdateFieldsSchema(),
 				"parent_ref": propString("上级台账的限时签名引用；与 clear_fields 中的 parent 二选一；不传则保持原上级。"),
 				"clear_fields": map[string]any{
-					"type": "array", "description": "要清空的可空字段；支持 subitem_no、remark、maker、reviewer（清空文本）与 parent（解除父台账，变为顶层台账）。",
+					"type": "array", "description": "要清空的可空字段；支持 subitem_no、remark、maker、reviewer（清空文本）与 parent（解除所属台账，变为顶层台账）。",
 					"items": map[string]any{"type": "string", "enum": []any{"subitem_no", "remark", "maker", "reviewer", "parent"}},
 				},
 				"add_tags":    propStringArray("要新增的标签完整路径列表，最多 20 个；必须是已存在标签路径，不影响其他已有标签。"),

@@ -216,7 +216,7 @@ const dictionaries = {
     ledgerScopeLeaf: '仅叶子节点',
     ledgerScopeParent: '仅父节点',
     ledgerScopeAll: '全部节点',
-    parentLedger: '所属父台账',
+    parentLedger: '所属所属台账',
     childLedgers: '下级台账',
     childLedgerCount: '{count} 项',
     filterName: '货品名称',

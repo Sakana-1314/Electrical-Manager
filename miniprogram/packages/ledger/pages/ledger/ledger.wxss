@@ -16,6 +16,6 @@
 
 .ledger-parent-label {
   margin-top: 8rpx;
-  color: var(--app-text-secondary);
+  color: var(--app-brand);
   font-size: 24rpx;
 }

@@ -236,7 +236,7 @@ const ledgerColumnDefs: ShareColumnDef[] = [
   },
   {
     key: 'parent',
-    title: '父台账',
+    title: '所属台账',
     width: 170,
     ellipsis: { tooltip: true },
     render: (row) => String(row.parent ?? '—'),

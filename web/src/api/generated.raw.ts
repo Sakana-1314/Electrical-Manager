@@ -12104,7 +12104,7 @@ export interface components {
          * @description 匿名读取端点返回体：分享类型 + 按分享时的 id 实时读取的数据行快照。
          *
          *     当 columns 为 NULL 时 items 为完整类型行；否则 items 为仅含所选列（+行身份键）的字典行，
-         *     隐藏列的数据不会随响应下发；台账分享行的标签为完整路径字符串、父台账为“名称 型号”摘要。
+         *     隐藏列的数据不会随响应下发；台账分享行的标签为完整路径字符串、所属台账为“名称 型号”摘要。
          * @example {
          *       "share_type": "purchase_plan",
          *       "item_count": 2,
@@ -21572,7 +21572,7 @@ export interface operations {
             query?: {
                 page?: number;
                 page_size?: number;
-                /** @description 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人以及直接父台账的名称、型号模糊匹配 */
+                /** @description 名称 / 型号 / 子项号 / 备注 / 制作人 / 审核人以及直接所属台账的名称、型号模糊匹配 */
                 keyword?: string | null;
                 name?: string | null;
                 model_spec?: string | null;

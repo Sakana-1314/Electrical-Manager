@@ -210,6 +210,14 @@ Page({
     });
   },
 
+  openParentFromCard(event) {
+    const id = event.currentTarget.dataset.id;
+    if (!id) return;
+    wx.navigateTo({
+      url: `/packages/ledger/pages/ledger-detail/ledger-detail?id=${id}`,
+    });
+  },
+
   showError(error) {
     Toast({
       context: this,
