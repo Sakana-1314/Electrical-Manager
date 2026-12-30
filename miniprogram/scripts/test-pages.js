@@ -1824,12 +1824,37 @@ async function run() {
     page.copyMcpJson();
     assert(global.__clipboard === page.data.mcpJson, 'copyMcpJson must write the MCP JSON to clipboard');
 
-    // 令牌为空或请求失败时给出可点击重试态，不生成半截地址。
+    // 令牌为空或请求失败时不生成半截地址，复制时先重新读取令牌再复制。
     global.__responses = { '/auth/me/api-token': { api_token: null } };
     await page.loadMcpToken();
     assert(
       page.data.mcpFailed === true && page.data.mcpUrl === '',
       'missing token must switch the MCP block to retry state',
+    );
+    global.__responses = {
+      '/auth/me/api-token': { api_token: '22222222-2222-4222-8222-222222222222' },
+    };
+    global.__clipboard = '';
+    await page.copyMcpUrl();
+    assert(
+      page.data.mcpUrl.endsWith('?token=22222222-2222-4222-8222-222222222222') &&
+        global.__clipboard === page.data.mcpUrl,
+      'copyMcpUrl must retry loading the MCP config before copying',
+    );
+
+    // 重试仍失败时给出错误提示，不往剪贴板写空内容。
+    global.__responses = { '/auth/me/api-token': { api_token: null } };
+    global.__clipboard = '';
+    toasts.length = 0;
+    await page.loadMcpToken();
+    await page.copyMcpJson();
+    assert(
+      global.__clipboard === '',
+      `failed MCP copy must not write to clipboard: ${JSON.stringify(global.__clipboard)}`,
+    );
+    assert(
+      toasts.some((item) => item.message === i18n.t('mcpConfigLoadFailed')),
+      'failed MCP copy must toast the load failure message',
     );
     global.__responses = savedResponses;
   }

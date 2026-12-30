@@ -77,124 +77,67 @@
   word-break: break-all;
 }
 
-/* MCP 配置卡：地址独占一行可长按选中，下面两个复制按钮并排。 */
-.mcp-body {
-  padding: 24rpx 32rpx 28rpx;
-}
-
-.mcp-url-label {
-  color: var(--app-text-secondary);
-  font-size: 24rpx;
-  line-height: 1.4;
-}
-
-.mcp-url-text {
-  margin-top: 8rpx;
-  color: var(--app-text-strong);
-  font-size: 26rpx;
-  line-height: 1.5;
-  word-break: break-all;
-}
-
-.mcp-url-placeholder {
-  color: var(--app-text-secondary);
-}
-
-.mcp-url-failed {
-  color: var(--app-status-danger);
-}
-
-.mcp-actions {
-  display: flex;
-  gap: 16rpx;
-  margin-top: 24rpx;
-}
-
-.mcp-action {
-  flex: 1;
-  min-width: 0;
-}
-
-/* 进入网页版 / 复制网页版链接：中性白卡，左右两个可点区域。 */
-.records-entry {
-  display: flex;
-  align-items: stretch;
+/* 底部外部入口：MCP 与网页版统一为一张卡里的两行单元格。
+ * 左侧是入口名称，右侧是等高的胶囊操作选项。 */
+.profile-links {
   margin-top: 20rpx;
   overflow: hidden;
   border: 2rpx solid var(--app-card-border);
   border-radius: 24rpx;
   background: var(--app-surface);
-  transition: background 120ms ease;
 }
 
-.records-entry-open {
+.profile-link-cell {
   display: flex;
-  flex: 1;
-  min-width: 0;
   align-items: center;
   justify-content: space-between;
   gap: 16rpx;
-  padding: 26rpx 24rpx 26rpx 28rpx;
-  transition: background 120ms ease;
+  padding: 16rpx 20rpx 16rpx 28rpx;
 }
 
-.records-entry-active {
-  background: var(--app-surface-soft);
-}
-
-.records-entry-main {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: 12rpx;
-}
-
-.records-entry-text {
-  overflow: hidden;
+.profile-link-label {
+  flex: none;
   color: var(--app-text-strong);
   font-size: 28rpx;
   font-weight: 500;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.records-entry-icon {
-  flex: none;
-  color: var(--app-brand-text);
-}
-
-.records-entry-arrow {
-  flex: none;
-  color: var(--app-text-secondary);
-}
-
-.records-entry-divider {
-  flex: none;
-  width: 2rpx;
-  margin: 20rpx 0;
-  background: var(--app-divider);
-}
-
-.records-entry-copy {
+.profile-link-actions {
   display: flex;
-  flex: none;
+  min-width: 0;
   align-items: center;
-  gap: 8rpx;
+  justify-content: flex-end;
+  gap: 12rpx;
+}
+
+.profile-link-action {
+  display: flex;
+  box-sizing: border-box;
+  min-height: 80rpx;
+  align-items: center;
+  justify-content: center;
   padding: 0 24rpx;
+  border-radius: 20rpx;
+  background: var(--app-brand-soft);
   color: var(--app-brand-text);
   font-size: 26rpx;
   font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
   transition: background 120ms ease;
 }
 
-.records-entry-copy-disabled {
+.profile-link-action-active {
+  background: var(--app-brand-soft-active);
+}
+
+.profile-link-action-disabled {
   opacity: 0.45;
 }
 
-.records-entry-copy-icon {
-  flex: none;
-}
-
-.records-entry-copy-text {
-  white-space: nowrap;
+.profile-link-divider {
+  height: 2rpx;
+  margin: 0 28rpx;
+  background: var(--app-divider);
 }

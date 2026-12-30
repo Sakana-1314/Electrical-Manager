@@ -95,20 +95,27 @@ Page({
   },
 
   /** 读取当前用户的接口令牌（首次自动生成，不轮换），生成 MCP 地址与 JSON 配置。 */
-  async loadMcpToken() {
+  loadMcpToken() {
+    if (this.mcpLoadPromise) return this.mcpLoadPromise;
     this.setData({ mcpLoading: true, mcpFailed: false });
-    try {
-      const info = await request({ url: '/auth/me/api-token' });
-      const token = String((info && info.api_token) || '');
-      if (!token) throw new Error(t('mcpConfigLoadFailed'));
-      this.setData({
-        mcpUrl: resolveMcpUrl(token),
-        mcpJson: resolveMcpJson(token),
-        mcpLoading: false,
-      });
-    } catch (_error) {
-      this.setData({ mcpLoading: false, mcpFailed: true, mcpUrl: '', mcpJson: '' });
-    }
+    const promise = (async () => {
+      try {
+        const info = await request({ url: '/auth/me/api-token' });
+        const token = String((info && info.api_token) || '');
+        if (!token) throw new Error(t('mcpConfigLoadFailed'));
+        this.setData({
+          mcpUrl: resolveMcpUrl(token),
+          mcpJson: resolveMcpJson(token),
+          mcpLoading: false,
+        });
+      } catch (_error) {
+        this.setData({ mcpLoading: false, mcpFailed: true, mcpUrl: '', mcpJson: '' });
+      } finally {
+        this.mcpLoadPromise = null;
+      }
+    })();
+    this.mcpLoadPromise = promise;
+    return promise;
   },
 
   /** 静默写入剪贴板（按既有复制约定不弹提示）。 */
@@ -122,12 +129,33 @@ Page({
     });
   },
 
+  showError(message) {
+    Toast({
+      context: this,
+      selector: '#profile-toast',
+      message,
+      theme: 'error',
+      direction: 'column',
+    });
+  },
+
+  /** 复制 MCP 配置；尚未就绪时先重新读取令牌，仍失败则提示。 */
+  async copyMcp(field) {
+    if (!this.data[field]) await this.loadMcpToken();
+    const value = this.data[field];
+    if (!value) {
+      this.showError(t('mcpConfigLoadFailed'));
+      return;
+    }
+    this.copyText(value);
+  },
+
   copyMcpUrl() {
-    this.copyText(this.data.mcpUrl);
+    return this.copyMcp('mcpUrl');
   },
 
   copyMcpJson() {
-    this.copyText(this.data.mcpJson);
+    return this.copyMcp('mcpJson');
   },
 
   copyWebVersionLink() {
@@ -174,13 +202,7 @@ Page({
       });
       if (!opened) throw new Error(t('webOpenFailed'));
     } catch (error) {
-      Toast({
-        context: this,
-        selector: '#profile-toast',
-        message: (error && error.message) || t('webOpenFailed'),
-        theme: 'error',
-        direction: 'column',
-      });
+      this.showError((error && error.message) || t('webOpenFailed'));
     } finally {
       this.setData({ openingWeb: false });
     }
