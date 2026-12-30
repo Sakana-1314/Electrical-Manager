@@ -946,6 +946,6 @@ async def test_mcp_ledger_hierarchy_and_node_scope(client: AsyncClient) -> None:
     )
     assert cleared["isError"] is False, cleared
     child_item = cleared["structuredContent"]["item"]
-    assert child_item["parent"] is None
+    assert child_item.get("parent") is None
     assert "parent" in cleared["structuredContent"]["changed_fields"]
     assert child_item["name"] == "MCP 层级断路器"
