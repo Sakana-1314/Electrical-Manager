@@ -39,10 +39,13 @@
       </view>
     </view>
 
-    <!-- 外部入口：MCP 与网页版统一为一张卡里的两行单元格，左侧是入口名称，右侧是两个操作选项。 -->
+    <!-- 外部入口：MCP 与网页版统一为一张卡里的两行单元格，左侧图标 + 入口名称，右侧纯文本操作区。 -->
     <view class="profile-links">
       <view class="profile-link-cell">
-        <view class="profile-link-label">{{i18n.mcpLabel}}</view>
+        <view class="profile-link-main">
+          <t-icon class="profile-link-icon" name="api" size="36rpx" />
+          <view class="profile-link-label">{{i18n.mcpLabel}}</view>
+        </view>
         <view class="profile-link-actions">
           <view
             class="profile-link-action"
@@ -50,19 +53,28 @@
             aria-role="button"
             aria-label="{{i18n.mcpLabel}} {{i18n.copyLink}}"
             bind:tap="copyMcpUrl"
-          >{{i18n.copyLink}}</view>
+          >
+            <t-icon class="profile-link-action-icon" name="copy" size="30rpx" />
+            <text class="profile-link-action-text">{{i18n.copyLink}}</text>
+          </view>
           <view
             class="profile-link-action"
             hover-class="profile-link-action-active"
             aria-role="button"
             aria-label="{{i18n.mcpLabel}} {{i18n.copyMcpJson}}"
             bind:tap="copyMcpJson"
-          >{{i18n.copyMcpJson}}</view>
+          >
+            <t-icon class="profile-link-action-icon" name="copy" size="30rpx" />
+            <text class="profile-link-action-text">{{i18n.copyMcpJson}}</text>
+          </view>
         </view>
       </view>
       <view class="profile-link-divider"></view>
       <view class="profile-link-cell">
-        <view class="profile-link-label">{{i18n.webVersionLabel}}</view>
+        <view class="profile-link-main">
+          <t-icon class="profile-link-icon" name="desktop" size="36rpx" />
+          <view class="profile-link-label">{{i18n.webVersionLabel}}</view>
+        </view>
         <view class="profile-link-actions">
           <view
             class="profile-link-action {{openingWeb ? 'profile-link-action-disabled' : ''}}"
@@ -71,7 +83,10 @@
             aria-label="{{i18n.webVersionLabel}} {{i18n.enterWebVersion}}"
             aria-disabled="{{openingWeb}}"
             bind:tap="openWebVersion"
-          >{{i18n.enterWebVersion}}</view>
+          >
+            <t-icon class="profile-link-action-icon" name="jump" size="30rpx" />
+            <text class="profile-link-action-text">{{i18n.enterWebVersion}}</text>
+          </view>
           <view
             class="profile-link-action {{webBaseUrl ? '' : 'profile-link-action-disabled'}}"
             hover-class="profile-link-action-active"
@@ -79,7 +94,10 @@
             aria-label="{{i18n.webVersionLabel}} {{i18n.copyLink}}"
             aria-disabled="{{!webBaseUrl}}"
             bind:tap="copyWebVersionLink"
-          >{{i18n.copyLink}}</view>
+          >
+            <t-icon class="profile-link-action-icon" name="copy" size="30rpx" />
+            <text class="profile-link-action-text">{{i18n.copyLink}}</text>
+          </view>
         </view>
       </view>
     </view>
