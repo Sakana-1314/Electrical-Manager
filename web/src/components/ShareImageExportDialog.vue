@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useMessage } from 'naive-ui'
-import type { SharePublicView } from '@/api/generated'
+import type { SharePublicView, ShareType } from '@/api/generated'
 import { shareApi } from '@/api/share'
 import FormSurface from '@/components/FormSurface.vue'
 import { formatShanghaiTime } from '@/utils/time'
@@ -23,6 +23,11 @@ const emit = defineEmits<{
 }>()
 
 const message = useMessage()
+const shareTypeLabels: Record<ShareType, string> = {
+  purchase_plan: '申购计划',
+  purchase_record: '申购记录',
+  ledger_item: '台账',
+}
 const loading = ref(false)
 const error = ref('')
 const images = ref<Array<{ url: string; blob: Blob; filename: string }>>([])
@@ -72,7 +77,7 @@ async function generate() {
     qrObjectUrl = URL.createObjectURL(qrBlob)
     const qrImage = await loadImage(qrObjectUrl)
     if (currentRun !== runId) return
-    const typeLabel = view.share_type === 'purchase_record' ? '申购记录' : '申购计划'
+    const typeLabel = shareTypeLabels[view.share_type] ?? view.share_type
     const blobs = await renderShareImages({
       shareType: view.share_type,
       columns,

@@ -41,7 +41,7 @@ $$;
 
 DO $$
 BEGIN
-  CREATE TYPE sharetype AS ENUM ('PURCHASE_PLAN', 'PURCHASE_RECORD');
+  CREATE TYPE sharetype AS ENUM ('PURCHASE_PLAN', 'PURCHASE_RECORD', 'LEDGER_ITEM');
 EXCEPTION WHEN duplicate_object THEN NULL;
 END
 $$;
@@ -1498,7 +1498,7 @@ COMMENT ON COLUMN excel_export_job."updated_at" IS '更新时间';
 COMMENT ON TABLE share_link IS '匿名分享链接';
 COMMENT ON COLUMN share_link."id" IS '主键';
 COMMENT ON COLUMN share_link."token" IS '分享令牌（UUID，唯一，不可猜解）';
-COMMENT ON COLUMN share_link."share_type" IS '分享数据类型，接口值为 `purchase_plan` / `purchase_record`';
+COMMENT ON COLUMN share_link."share_type" IS '分享数据类型，接口值为 `purchase_plan` / `purchase_record` / `ledger_item`';
 COMMENT ON COLUMN share_link."item_ids" IS '被分享数据行 id 数组（弱关联）';
 COMMENT ON COLUMN share_link."columns" IS '展示列键名数组；NULL 表示全部默认列';
 COMMENT ON COLUMN share_link."expires_at" IS '失效时间；NULL 表示永久有效';

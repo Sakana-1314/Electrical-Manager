@@ -12028,7 +12028,7 @@ export interface components {
         };
         /**
          * ShareCreateRequest
-         * @description 创建匿名分享链接：把勾选的申购计划/申购记录分享为无鉴权页面。
+         * @description 创建匿名分享链接：把勾选的申购计划 / 申购记录 / 台账记录分享为无鉴权页面。
          * @example {
          *       "share_type": "purchase_plan",
          *       "item_ids": [
@@ -12104,7 +12104,7 @@ export interface components {
          * @description 匿名读取端点返回体：分享类型 + 按分享时的 id 实时读取的数据行快照。
          *
          *     当 columns 为 NULL 时 items 为完整类型行；否则 items 为仅含所选列（+行身份键）的字典行，
-         *     隐藏列的数据不会随响应下发。
+         *     隐藏列的数据不会随响应下发；台账分享行的标签为完整路径字符串、父台账为“名称 型号”摘要。
          * @example {
          *       "share_type": "purchase_plan",
          *       "item_count": 2,
@@ -12190,10 +12190,10 @@ export interface components {
         };
         /**
          * ShareType
-         * @description 链接分享的数据类型：申购计划 / 申购记录。
+         * @description 链接分享的数据类型：申购计划 / 申购记录 / 台账。
          * @enum {string}
          */
-        ShareType: "purchase_plan" | "purchase_record";
+        ShareType: "purchase_plan" | "purchase_record" | "ledger_item";
         /**
          * ShareUpdateRequest
          * @description 更新分享链接：展示列 + 到期时间。缺省/为 None 表示对应项不修改。

@@ -125,7 +125,7 @@ web/src/
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
 | `/hazard-units` | `hazard-units` | `views/hazard/HazardUnitsView.vue` | 需登录 | 责任单位：单位与责任人一一对应、行内启停 |
-| `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 父台账 / 标签完整路径 / 数量（合并单位展示）/ 用途 / 制作人 / 审核人 / 备注 / 图片）、关键字与标签多选及台账层级筛选（默认只查叶子节点，可切仅父节点 / 全部节点）、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
+| `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 父台账 / 标签完整路径 / 数量（合并单位展示）/ 用途 / 制作人 / 审核人 / 备注 / 图片）、关键字与标签多选及台账层级筛选（默认只查叶子节点，可切仅父节点 / 全部节点）、勾选记录后可链接分享、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
 | `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗（登记需 `repair:create`），整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
@@ -397,7 +397,7 @@ web/src/
 | 文件 | 职责 |
 | --- | --- |
 | `constants/branding.ts` / `constants/purchase.ts` | `LOGO_URL = publicUrl('logo.png')`（512px，登录页大图；按构建 base 拼前缀，子路径部署也正确）、`LOGO_MARK_URL = publicUrl('logo-96.png')`（侧栏 / 抽屉品牌行用的小图）；申购默认值/选项：`defaultPurchasePlanStatus`、`purchasePlanStatusOptions`、`defaultDemandDepartment`、`defaultPurchaseUrgency`、`purchaseUrgencyOptions`、`purchaseCategoryOptions` |
-| `constants/shareColumns.ts` | 分享页可展示列定义（键名与后端 Literal 严格一致）：`SHARE_PLAN_COLUMNS`、`SHARE_RECORD_COLUMNS`、`shareColumnOptions()`、`SHARE_DEFAULT_HIDDEN_KEYS = ['status']`、`defaultShareColumnKeys()`，供 `ShareView` 渲染、创建分享与「我的分享」编辑勾选共用 |
+| `constants/shareColumns.ts` | 分享页可展示列定义（键名与后端 Literal 严格一致）：`SHARE_PLAN_COLUMNS`、`SHARE_RECORD_COLUMNS`、`SHARE_LEDGER_COLUMNS`、`shareColumnOptions()`、`SHARE_DEFAULT_HIDDEN_KEYS = ['status']`、`defaultShareColumnKeys()`，供 `ShareView` 渲染、创建分享与「我的分享」编辑勾选共用 |
 | `constants/table.ts` | `tableColumnWidths`（unit/quantity/date/datetime/status/person/code/identifier/name/material/model/text/action）、`preventTableColumnCompression`、`getTableScrollX` |
 | `types/navigation.ts` | `Permission` 字面量联合（`system:admin` + 各模块 `read/write` + 通配 `read`）、`hasPermission(perms, permission)` |
 | `types/export.ts` / `types/reorder.ts` / `config/env.ts` | `ExportOption = DropdownOption & { label: string; key: string }`；`ReorderItem`（调整顺序弹窗行模型）；VITE_* 解析（见 API 客户端一节的 baseURL 说明） |
@@ -897,7 +897,7 @@ flowchart LR
 | 全局接口（编码库 / 价格 / 周期模板 CRUD / 分享 / 导出任务查询） | 不读取项目参数，路由无项目依赖 |
 | MCP | 连接链接只携带 `?token=`，不带 `project_id` 参数；全部申购工具固定使用默认项目的项目上下文，`purchase_get_workbench` 回显当前用户、项目与项目来源 |
 | 智能体 / 微信 Bot | 会话、消息与 WebSocket 连接都不按项目隔离；可选 `GET /agent/ws?project_id=` 作为申购类工具上下文（静默使用申购模块当前项目，缺省/无效/停用回退默认项目），页面不提供项目切换；微信 Bot 中继没有项目参数，统一使用默认项目作为工具上下文 |
-| 匿名分享页 | 在系统上下文里按 token 取全局 `share_link`，再按 `item_ids` 读取计划 / 记录数据 |
+| 匿名分享页 | 在系统上下文里按 token 取全局 `share_link`，再按 `item_ids` 读取计划 / 记录 / 台账数据 |
 | 导入 / 导出后台任务 | 任务表是全局表，后台 goroutine 使用 `db.SystemSession` 系统上下文执行，不保存项目 |
 | 事件投递 / 清理任务 / 附件引用统计 / 匿名导出下载 | 显式 `db.SystemSession(ctx)` / `s.System()` / `auth.SystemScope`（全局数据，不属于单个项目） |
 

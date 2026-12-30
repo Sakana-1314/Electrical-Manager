@@ -56,3 +56,25 @@ func TestFilterFieldsKeepsFieldOrder(t *testing.T) {
 		t.Fatalf("filtered = %s", raw)
 	}
 }
+
+func TestLedgerShareColumns(t *testing.T) {
+	cols := resolvedColumns(domain.ShareLedgerItem, nil)
+	for _, key := range []string{"name", "model_spec", "parent", "quantity", "tags", "images"} {
+		if !cols[key] {
+			t.Fatalf("default ledger columns missing %s: %v", key, cols)
+		}
+	}
+	if cols["status"] {
+		t.Fatalf("ledger columns should not contain status: %v", cols)
+	}
+	selected := []string{"name", "parent"}
+	if err := validateColumns(domain.ShareLedgerItem, &selected); err != nil {
+		t.Fatalf("valid ledger columns rejected: %v", err)
+	}
+	invalid := []string{"purchase_order_no"}
+	err := validateColumns(domain.ShareLedgerItem, &invalid)
+	ae, ok := err.(*apperr.Error)
+	if !ok || ae.Status != 422 || ae.Message != "包含不适用于台账的列: purchase_order_no" {
+		t.Fatalf("invalid ledger columns error = %#v", err)
+	}
+}

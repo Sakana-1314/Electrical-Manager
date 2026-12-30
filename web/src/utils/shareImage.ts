@@ -57,11 +57,26 @@ const RECORD_COLUMN_DEFS: ColumnDef[] = [
   { key: 'status', label: '状态', width: 100, align: 'left', kind: 'text' },
 ]
 
+const LEDGER_COLUMN_DEFS: ColumnDef[] = [
+  { key: 'subitem_no', label: '子项号', width: 90, align: 'left', kind: 'text' },
+  { key: 'name', label: '名称', width: 160, align: 'left', kind: 'text' },
+  { key: 'model_spec', label: '型号', width: 180, align: 'left', kind: 'text' },
+  { key: 'parent', label: '父台账', width: 170, align: 'left', kind: 'text' },
+  { key: 'quantity', label: '数量', width: 100, align: 'right', kind: 'quantity' },
+  { key: 'usage', label: '用途', width: 200, align: 'left', kind: 'text' },
+  { key: 'maker', label: '制作人', width: 110, align: 'left', kind: 'text' },
+  { key: 'reviewer', label: '审核人', width: 110, align: 'left', kind: 'text' },
+  { key: 'remark', label: '备注', width: 220, align: 'left', kind: 'text' },
+  { key: 'tags', label: '标签', width: 200, align: 'left', kind: 'text' },
+]
+
 /** 图片列始终不进入分享图（即使分享页选择了它）。 */
 export const SHARE_IMAGE_EXCLUDED_KEYS: readonly string[] = ['images']
 
 function columnDefsFor(shareType: ShareType): ColumnDef[] {
-  return shareType === 'purchase_record' ? RECORD_COLUMN_DEFS : PLAN_COLUMN_DEFS
+  if (shareType === 'purchase_record') return RECORD_COLUMN_DEFS
+  if (shareType === 'ledger_item') return LEDGER_COLUMN_DEFS
+  return PLAN_COLUMN_DEFS
 }
 
 /** 解析分享图实际渲染的列：按注册表顺序过滤，跳过「图片」列。 */
@@ -99,6 +114,11 @@ export function shareImageCellText(
   if (def.key === 'planned_qty') return formatCellValue('quantity', row.planned_qty, row.unit_name)
   if (def.key === 'purchase_qty')
     return formatCellValue('quantity', row.purchase_qty, row.unit_name)
+  if (def.key === 'quantity') return formatCellValue('quantity', row.quantity, row.unit_name)
+  if (def.key === 'tags') {
+    const tags = row.tags
+    return Array.isArray(tags) ? tags.map((tag) => String(tag)).join('、') : ''
+  }
   return formatCellValue(def.kind, row[def.key], row.unit_name)
 }
 

@@ -24,6 +24,31 @@ describe('分享图片列解析', () => {
     expect(keys).toContain('material_name')
   })
 
+  it('台账分享图片排除图片列并格式化数量、标签和父台账', () => {
+    const columns = resolveShareImageColumns('ledger_item', [
+      'tags',
+      'quantity',
+      'images',
+      'parent',
+    ])
+    expect(columns.map((column) => column.key)).toEqual(['parent', 'quantity', 'tags'])
+    const quantity = columns.find((column) => column.key === 'quantity')!
+    expect(shareImageCellText({ quantity: 2, unit_name: '个' }, quantity, 'ledger_item')).toBe(
+      '2个',
+    )
+    const tags = columns.find((column) => column.key === 'tags')!
+    expect(shareImageCellText({ tags: ['配电柜 / 低压柜', '电动机'] }, tags, 'ledger_item')).toBe(
+      '配电柜 / 低压柜、电动机',
+    )
+    const parent = columns.find((column) => column.key === 'parent')!
+    expect(shareImageCellText({ parent: '配电柜 606AK201' }, parent, 'ledger_item')).toBe(
+      '配电柜 606AK201',
+    )
+    expect(resolveShareImageColumns('ledger_item', null).map((column) => column.key)).not.toContain(
+      'images',
+    )
+  })
+
   it('按注册表顺序输出所选列，并正确格式化数量与日期', () => {
     const columns = resolveShareImageColumns('purchase_plan', ['planned_qty', 'plan_date', 'name'])
     expect(columns.map((column) => column.key)).toEqual(['plan_date', 'name', 'planned_qty'])

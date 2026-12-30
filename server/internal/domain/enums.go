@@ -184,6 +184,7 @@ var MaterialCodeImportTable = newEnum("MATERIAL", "material", "PRICE", "price")
 const (
 	SharePurchasePlan   = "purchase_plan"
 	SharePurchaseRecord = "purchase_record"
+	ShareLedgerItem     = "ledger_item"
 
 	ShareExpiry24h       = "24h"
 	ShareExpiry3d        = "3d"
@@ -192,5 +193,5 @@ const (
 	ShareExpiryPermanent = "permanent"
 )
 
-var ShareType = newEnum("PURCHASE_PLAN", "purchase_plan", "PURCHASE_RECORD", "purchase_record")
+var ShareType = newEnum("PURCHASE_PLAN", "purchase_plan", "PURCHASE_RECORD", "purchase_record", "LEDGER_ITEM", "ledger_item")
 var ShareExpiryOption = newEnum("HOURS_24", "24h", "DAYS_3", "3d", "DAYS_7", "7d", "DAYS_30", "30d", "PERMANENT", "permanent")

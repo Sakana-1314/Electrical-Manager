@@ -16,6 +16,7 @@ import DataTable from '@/components/data/DataTable.vue'
 import FilterPanel from '@/components/data/FilterPanel.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import LedgerItemFormModal from '@/components/LedgerItemFormModal.vue'
+import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
@@ -37,6 +38,8 @@ const canWrite = computed(() => auth.can('ledger:write'))
 const tags = ref<LedgerTag[]>([])
 const showModal = ref(false)
 const editingId = ref<number | null>(null)
+const showShare = ref(false)
+const checkedRowKeys = ref<Array<string | number>>([])
 const rowClickGuard = createTableRowClickGuard()
 const filterExpanded = ref(false)
 
@@ -254,6 +257,11 @@ const columns = computed(() =>
   ),
 )
 
+const selectedItems = computed(() => {
+  const selected = new Set(checkedRowKeys.value.map(Number))
+  return items.value.filter((item) => selected.has(item.id))
+})
+
 function openCreate(): void {
   editingId.value = null
   showModal.value = true
@@ -324,24 +332,35 @@ onMounted(loadTags)
       </template>
       <template #buttons>
         <n-button v-if="canWrite" type="primary" @click="openCreate">新增台账</n-button>
+        <n-button :disabled="!selectedItems.length" @click="showShare = true">
+          分享（{{ selectedItems.length }}）
+        </n-button>
         <n-button @click="resetFilters">重置</n-button>
         <n-button type="primary" @click="query">查询</n-button>
       </template>
     </FilterPanel>
 
     <DataTable
+      v-model:selected-keys="checkedRowKeys"
       storage-key="ledger/ledger-items"
       :columns="columns"
       :data="items"
       :loading="loading"
       :row-key="(row) => row.id"
       :row-props="rowProps"
+      :row-selectable="() => auth.can('ledger:read')"
       :pagination="{ page, pageSize, total, pageSizes: pageSizeOptions }"
       @update:page="changePage"
       @update:page-size="changePageSize"
     />
 
     <LedgerItemFormModal v-model:show="showModal" :item-id="editingId" @saved="query" />
+    <ShareLinkDialog
+      v-model:show="showShare"
+      share-type="ledger_item"
+      :item-ids="selectedItems.map((item) => item.id)"
+      title="台账"
+    />
   </div>
 </template>
 
