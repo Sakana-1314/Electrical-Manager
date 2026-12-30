@@ -42,7 +42,7 @@ func listShares(c *web.Ctx) error {
 	return c.OK(schema.NewPage(items, page, size, total))
 }
 
-// createShare 创建匿名分享链接：把勾选的申购计划 / 申购记录分享为无鉴权页面。
+// createShare 创建匿名分享链接：把勾选的申购计划 / 申购记录 / 台账记录分享为无鉴权页面。
 func createShare(c *web.Ctx) error {
 	p := c.Params()
 	var data schema.ShareCreateRequest

@@ -23,7 +23,7 @@ func validateShareColumns(loc []any, value *[]string) []web.FieldError {
 
 // ShareCreateRequest 对应 ShareCreateRequest。
 type ShareCreateRequest struct {
-	ShareType string    `json:"share_type" v:"required,oneof=purchase_plan|purchase_record"`
+	ShareType string    `json:"share_type" v:"required,oneof=purchase_plan|purchase_record|ledger_item"`
 	ItemIDs   []int64   `json:"item_ids" v:"required,min=1,max=200"`
 	ExpiresIn string    `json:"expires_in" v:"required,oneof=24h|3d|7d|30d|permanent"`
 	Columns   *[]string `json:"columns"`

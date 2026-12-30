@@ -529,3 +529,84 @@ async def test_share_mini_program_code_is_public_and_uses_share_page(
     )
     assert missing.status_code == 400, missing.text
     assert missing.json()["code"] == "SHARE_NOT_FOUND"
+
+
+@pytest.mark.asyncio
+async def test_share_ledger_item_hierarchy_and_anonymous_view(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "ledger")
+    tag_resp = await client.post("/api/v1/ledger/tags", headers=headers, json={"name": "分享配电柜"})
+    assert tag_resp.status_code == 201, tag_resp.text
+    tag_id = tag_resp.json()["id"]
+
+    parent_resp = await client.post(
+        "/api/v1/ledger/items",
+        headers=headers,
+        json={
+            "name": "配电柜",
+            "model_spec": "SHARE-CAB-01",
+            "unit_name": "台",
+            "usage": "分享测试父台账",
+        },
+    )
+    assert parent_resp.status_code == 201, parent_resp.text
+    parent = parent_resp.json()
+    child_resp = await client.post(
+        "/api/v1/ledger/items",
+        headers=headers,
+        json={
+            "name": "塑壳断路器",
+            "model_spec": "NSX250F",
+            "unit_name": "个",
+            "quantity": 2,
+            "usage": "进线开关",
+            "maker": "王工",
+            "reviewer": "李工",
+            "parent_id": parent["id"],
+            "tag_ids": [tag_id],
+        },
+    )
+    assert child_resp.status_code == 201, child_resp.text
+    child = child_resp.json()
+
+    created = await client.post(
+        "/api/v1/procurement/shares",
+        headers=headers,
+        json={
+            "share_type": "ledger_item",
+            "item_ids": [child["id"], parent["id"]],
+            "expires_in": "7d",
+        },
+    )
+    assert created.status_code == 201, created.text
+    body = created.json()
+    assert body["share_type"] == "ledger_item"
+    assert body["item_count"] == 2
+    token = body["token"]
+
+    view = await client.get(f"/api/v1/procurement/shares/{token}")
+    assert view.status_code == 200, view.text
+    public = view.json()
+    assert public["share_type"] == "ledger_item"
+    rows = {row["id"]: row for row in public["items"]}
+    parent_row = rows[parent["id"]]
+    child_row = rows[child["id"]]
+    assert parent_row["name"] == "配电柜" and parent_row["parent"] is None
+    assert child_row["name"] == "塑壳断路器"
+    assert child_row["parent"] == "配电柜 SHARE-CAB-01"
+    assert child_row["quantity"] == 2 and child_row["unit_name"] == "个"
+    assert child_row["maker"] == "王工" and child_row["reviewer"] == "李工"
+    assert child_row["tags"] == ["分享配电柜"]
+    assert "tag_ids" not in child_row and "parent_id" not in child_row
+    assert child_row["images"] == []
+
+    updated = await client.patch(
+        f"/api/v1/procurement/shares/{token}",
+        headers=headers,
+        json={"columns": ["name", "parent", "quantity"]},
+    )
+    assert updated.status_code == 200, updated.text
+    filtered = await client.get(f"/api/v1/procurement/shares/{token}")
+    assert filtered.status_code == 200, filtered.text
+    filtered_child = next(row for row in filtered.json()["items"] if row["id"] == child["id"])
+    assert set(filtered_child.keys()) == {"id", "name", "parent", "quantity", "unit_name"}
+    assert filtered_child["parent"] == "配电柜 SHARE-CAB-01"

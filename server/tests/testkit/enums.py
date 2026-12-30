@@ -112,6 +112,7 @@ class MiniProgramCodeEnv(StrEnum):
 class ShareType(StrEnum):
     PURCHASE_PLAN = "purchase_plan"
     PURCHASE_RECORD = "purchase_record"
+    LEDGER_ITEM = "ledger_item"
 
 
 class WebhookPlatform(StrEnum):

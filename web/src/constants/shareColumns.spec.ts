@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultShareColumnKeys,
+  SHARE_LEDGER_COLUMNS,
   SHARE_PLAN_COLUMNS,
   SHARE_RECORD_COLUMNS,
   shareColumnOptions,
@@ -21,6 +22,20 @@ const PLAN_KEYS = [
   'subitem_no',
   'usage',
   'status',
+  'images',
+]
+
+const LEDGER_KEYS = [
+  'subitem_no',
+  'name',
+  'model_spec',
+  'parent',
+  'quantity',
+  'usage',
+  'maker',
+  'reviewer',
+  'remark',
+  'tags',
   'images',
 ]
 
@@ -57,9 +72,17 @@ describe('shareColumns', () => {
     for (const option of SHARE_RECORD_COLUMNS) expect(option.label.length).toBeGreaterThan(0)
   })
 
+  it('台账列键与后端一致且无重复、label 非空', () => {
+    const keys = SHARE_LEDGER_COLUMNS.map((option) => option.key)
+    expect(keys).toEqual(LEDGER_KEYS)
+    expect(new Set(keys).size).toBe(keys.length)
+    for (const option of SHARE_LEDGER_COLUMNS) expect(option.label.length).toBeGreaterThan(0)
+  })
+
   it('shareColumnOptions 按类型返回对应列定义', () => {
     expect(shareColumnOptions('purchase_plan')).toBe(SHARE_PLAN_COLUMNS)
     expect(shareColumnOptions('purchase_record')).toBe(SHARE_RECORD_COLUMNS)
+    expect(shareColumnOptions('ledger_item')).toBe(SHARE_LEDGER_COLUMNS)
   })
 
   it('默认展示列 = 全部列去掉「状态」', () => {
@@ -71,5 +94,6 @@ describe('shareColumns', () => {
     )
     expect(defaultShareColumnKeys('purchase_plan')).not.toContain('status')
     expect(defaultShareColumnKeys('purchase_record')).not.toContain('status')
+    expect(defaultShareColumnKeys('ledger_item')).toEqual(LEDGER_KEYS)
   })
 })

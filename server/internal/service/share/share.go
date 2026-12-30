@@ -1,4 +1,4 @@
-// Package share 对应原 services/share_link_service.py：匿名分享链接（把勾选的申购计划 / 申购记录分享为无鉴权页面）。
+// Package share 对应原 services/share_link_service.py：匿名分享链接（把勾选的申购计划 / 申购记录 / 台账记录分享为无鉴权页面）。
 //
 // 与导出文件的匿名下载同一信任模型：分享 token 为 UUIDv7（不可猜解），匿名读取端点（GET /shares/{token}）
 // 不鉴权，仅凭 token 返回该分享的数据快照。过期行由 CleanupExpired 定期删除（启动时 + 每日 worker）。
@@ -24,6 +24,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/schema"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/security"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/ledger"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/material"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/purchaserequest"
 )
@@ -54,6 +55,7 @@ var expiryDeltas = map[string]time.Duration{
 var shareTypeLabels = map[string]string{
 	domain.SharePurchasePlan:   "申购计划",
 	domain.SharePurchaseRecord: "申购记录",
+	domain.ShareLedgerItem:     "台账",
 }
 
 func keySet(keys ...string) map[string]bool {
@@ -71,13 +73,19 @@ var (
 	shareRecordKeys = keySet("plan_date", "purchase_order_no", "trace_no", "category", "demand_department", "material_name",
 		"model_spec", "purchase_qty", "actual_demand_person", "purchase_responsible", "salesperson", "subitem_no", "usage",
 		"status", "images")
+	shareLedgerKeys = keySet("subitem_no", "name", "model_spec", "parent", "quantity", "usage", "maker", "reviewer",
+		"remark", "tags", "images")
 )
 
 func allowedKeys(shareType string) map[string]bool {
-	if shareType == domain.SharePurchasePlan {
+	switch shareType {
+	case domain.SharePurchasePlan:
 		return sharePlanKeys
+	case domain.ShareLedgerItem:
+		return shareLedgerKeys
+	default:
+		return shareRecordKeys
 	}
-	return shareRecordKeys
 }
 
 // validateColumns 校验展示列：nil 表示全部；否则都必须是该类型合法键。
@@ -172,8 +180,11 @@ func CreateShare(s *db.Session, shareType string, itemIDs []int64, expiresIn str
 	}
 	sort.Slice(ids, func(i, j int) bool { return ids[i] < ids[j] })
 	table := "purchase_request_line"
-	if shareType == domain.SharePurchasePlan {
+	switch shareType {
+	case domain.SharePurchasePlan:
 		table = "purchase_material"
+	case domain.ShareLedgerItem:
+		table = "ledger"
 	}
 	var found []int64
 	if err := s.System().SelectIn(&found, "SELECT id FROM "+table+" WHERE id IN (?)", ids); err != nil {
@@ -257,10 +268,45 @@ func indexOf(ids []int64, id int64) int {
 	return len(ids)
 }
 
+// ledgerShareRow 是台账分享页的展示行：标签只输出完整路径，父台账只输出名称与型号。
+type ledgerShareRow struct {
+	ID        int64                   `json:"id"`
+	SubitemNo *string                 `json:"subitem_no"`
+	Name      string                  `json:"name"`
+	ModelSpec string                  `json:"model_spec"`
+	Parent    *string                 `json:"parent"`
+	Quantity  int64                   `json:"quantity"`
+	UnitName  string                  `json:"unit_name"`
+	Usage     string                  `json:"usage"`
+	Maker     *string                 `json:"maker"`
+	Reviewer  *string                 `json:"reviewer"`
+	Remark    *string                 `json:"remark"`
+	Tags      []string                `json:"tags"`
+	Images    []schema.FileObjectRead `json:"images"`
+}
+
+func ledgerShareParent(r schema.LedgerItemRead) *string {
+	if r.Parent == nil {
+		return nil
+	}
+	label := strings.TrimSpace(r.Parent.Name)
+	if spec := strings.TrimSpace(r.Parent.ModelSpec); spec != "" {
+		if label != "" {
+			label += " "
+		}
+		label += spec
+	}
+	if label == "" {
+		return nil
+	}
+	return &label
+}
+
 func buildPublicView(s *db.Session, l *Link) (schema.SharePublicView, error) {
 	var rows []any
 	var identity string
-	if l.Type == domain.SharePurchasePlan {
+	switch l.Type {
+	case domain.SharePurchasePlan:
 		identity = "id"
 		items := []*material.Purchase{}
 		if len(l.ItemIDs) > 0 {
@@ -279,7 +325,26 @@ func buildPublicView(s *db.Session, l *Link) (schema.SharePublicView, error) {
 		for _, r := range material.PurchaseReads(items) {
 			rows = append(rows, r)
 		}
-	} else {
+	case domain.ShareLedgerItem:
+		identity = "id"
+		reads, err := ledger.GetItemsByIDs(s, l.ItemIDs)
+		if err != nil {
+			return schema.SharePublicView{}, err
+		}
+		sort.SliceStable(reads, func(i, j int) bool { return indexOf(l.ItemIDs, reads[i].ID) < indexOf(l.ItemIDs, reads[j].ID) })
+		for _, r := range reads {
+			tags := make([]string, len(r.Tags))
+			for i, tag := range r.Tags {
+				tags[i] = tag.Path
+			}
+			rows = append(rows, ledgerShareRow{
+				ID: r.ID, SubitemNo: r.SubitemNo, Name: r.Name, ModelSpec: r.ModelSpec,
+				Parent: ledgerShareParent(r), Quantity: r.Quantity, UnitName: r.UnitName,
+				Usage: r.Usage, Maker: r.Maker, Reviewer: r.Reviewer, Remark: r.Remark,
+				Tags: tags, Images: r.Images,
+			})
+		}
+	default:
 		identity = "line_id"
 		lines, err := purchaserequest.LinesByIDs(s, l.ItemIDs)
 		if err != nil {

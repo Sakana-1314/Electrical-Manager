@@ -459,7 +459,7 @@ erDiagram
 | `material_price` | *索引 / 外键* | — | — | — | 索引 `pk_material_price(id)`；唯一 `uq_material_price_material_code(material_code)`（全局唯一）；外键：无 |
 | `share_link` | `id` | BIGINT UNSIGNED | 否 | 自增 | 主键 |
 | `share_link` | `token` | VARCHAR(36) | 否 | 无 | 分享令牌（UUID，唯一，不可猜解） |
-| `share_link` | `share_type` | ENUM('PURCHASE_PLAN','PURCHASE_RECORD') | 否 | 无 | 分享数据类型，接口值为 `purchase_plan` / `purchase_record` |
+| `share_link` | `share_type` | ENUM('PURCHASE_PLAN','PURCHASE_RECORD','LEDGER_ITEM') | 否 | 无 | 分享数据类型，接口值为 `purchase_plan` / `purchase_record` / `ledger_item` |
 | `share_link` | `item_ids` | JSON | 否 | 无 | 被分享数据行 id 数组（弱关联） |
 | `share_link` | `columns` | JSON | 是 | NULL | 展示列键名数组；NULL 表示全部默认列 |
 | `share_link` | `expires_at` | DATETIME(6) | 是 | NULL | 失效时间；NULL 表示永久有效 |

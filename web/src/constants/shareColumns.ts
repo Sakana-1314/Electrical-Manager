@@ -1,5 +1,7 @@
+import type { ShareType } from '@/api/generated'
+
 /**
- * 分享页可展示列定义：键名与后端 SharePlanColumn / ShareRecordColumn Literal 严格一致，
+ * 分享页可展示列定义：键名与后端 SharePlanColumn / ShareRecordColumn / ShareLedgerColumn 严格一致，
  * 供分享页（ShareView）渲染注册表与管理页（ShareLinksView）勾选列表共用，避免两处漂移。
  */
 
@@ -43,18 +45,32 @@ export const SHARE_RECORD_COLUMNS: ShareColumnOption[] = [
   { key: 'images', label: '图片' },
 ]
 
+export const SHARE_LEDGER_COLUMNS: ShareColumnOption[] = [
+  { key: 'subitem_no', label: '子项号' },
+  { key: 'name', label: '名称' },
+  { key: 'model_spec', label: '型号' },
+  { key: 'parent', label: '父台账' },
+  { key: 'quantity', label: '数量' },
+  { key: 'usage', label: '用途' },
+  { key: 'maker', label: '制作人' },
+  { key: 'reviewer', label: '审核人' },
+  { key: 'remark', label: '备注' },
+  { key: 'tags', label: '标签' },
+  { key: 'images', label: '图片' },
+]
+
 /** 按分享类型取可展示列定义。 */
-export function shareColumnOptions(
-  shareType: 'purchase_plan' | 'purchase_record',
-): ShareColumnOption[] {
-  return shareType === 'purchase_record' ? SHARE_RECORD_COLUMNS : SHARE_PLAN_COLUMNS
+export function shareColumnOptions(shareType: ShareType): ShareColumnOption[] {
+  if (shareType === 'purchase_record') return SHARE_RECORD_COLUMNS
+  if (shareType === 'ledger_item') return SHARE_LEDGER_COLUMNS
+  return SHARE_PLAN_COLUMNS
 }
 
 /** 默认不展示的列：分享链接默认不对外展示「状态」。 */
 export const SHARE_DEFAULT_HIDDEN_KEYS: readonly string[] = ['status']
 
 /** 分享链接默认展示列 = 该类型全部列去掉默认隐藏列。 */
-export function defaultShareColumnKeys(shareType: 'purchase_plan' | 'purchase_record'): string[] {
+export function defaultShareColumnKeys(shareType: ShareType): string[] {
   const hidden = new Set(SHARE_DEFAULT_HIDDEN_KEYS)
   return shareColumnOptions(shareType)
     .map((option) => option.key)

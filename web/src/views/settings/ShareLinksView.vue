@@ -45,6 +45,7 @@ const { items, total, page, pageSize, loading, load, changePage, changePageSize 
 const shareTypeLabels: Record<ShareType, string> = {
   purchase_plan: '申购计划',
   purchase_record: '申购记录',
+  ledger_item: '台账',
 }
 
 // ---- 编辑弹窗（展示列 + 到期时间 + 删除） ----

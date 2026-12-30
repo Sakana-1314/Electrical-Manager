@@ -449,7 +449,7 @@ const ColsPurchaseRequestLineImage = `"line_id", "file_id", "sort_order"`
 type ShareLink struct {
 	ID        int64      `db:"id" json:"id"`
 	Token     string     `db:"token" json:"token"`
-	ShareType string     `db:"share_type" json:"share_type"` // enum: PURCHASE_PLAN, PURCHASE_RECORD
+	ShareType string     `db:"share_type" json:"share_type"` // enum: PURCHASE_PLAN, PURCHASE_RECORD, LEDGER_ITEM
 	ItemIds   jtype.JSON `db:"item_ids" json:"item_ids"`
 	Columns   jtype.JSON `db:"columns" json:"columns"`
 	ExpiresAt *time.Time `db:"expires_at" json:"expires_at"`

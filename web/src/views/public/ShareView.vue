@@ -21,7 +21,14 @@ const showImageExport = ref(false)
 const token = computed(() => String(route.params.token ?? ''))
 
 const isRecord = computed(() => data.value?.share_type === 'purchase_record')
-const title = computed(() => (isRecord.value ? '申购记录' : '申购计划'))
+const isLedger = computed(() => data.value?.share_type === 'ledger_item')
+const shareType = computed(() => data.value?.share_type ?? 'purchase_plan')
+const title = computed(
+  () =>
+    ({ purchase_plan: '申购计划', purchase_record: '申购记录', ledger_item: '台账' })[
+      shareType.value
+    ] ?? '分享',
+)
 const createdLabel = computed(() => (data.value ? formatShanghaiTime(data.value.created_at) : '—'))
 
 /** 匿名分享行：列配置时为仅含所选列（+行身份键）的字典。 */
@@ -43,6 +50,18 @@ function renderStatus(value: unknown) {
 }
 
 const renderName = (value: unknown) => h('span', { class: 'cell-name' }, String(value ?? ''))
+
+const renderTags = (value: unknown) => {
+  const tags = Array.isArray(value) ? value.map((tag) => String(tag)) : []
+  if (!tags.length) return '—'
+  return h(
+    'div',
+    { style: 'display:flex;flex-wrap:wrap;gap:4px' },
+    tags.map((tag) =>
+      h(NTag, { size: 'small', bordered: false, type: 'info' }, { default: () => tag }),
+    ),
+  )
+}
 
 const renderQuantity = (value: unknown, unit: unknown) => {
   if (value == null || value === '') return '—'
@@ -205,18 +224,78 @@ const recordColumnDefs: ShareColumnDef[] = [
   },
 ]
 
-const columnDefs = computed<ShareColumnDef[]>(() =>
-  isRecord.value ? recordColumnDefs : planColumnDefs,
-)
+const ledgerColumnDefs: ShareColumnDef[] = [
+  { key: 'subitem_no', title: '子项号', width: 90, render: (row) => String(row.subitem_no ?? '—') },
+  { key: 'name', title: '名称', width: 170, render: (row) => renderName(row.name) },
+  {
+    key: 'model_spec',
+    title: '型号',
+    width: 190,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.model_spec ?? ''),
+  },
+  {
+    key: 'parent',
+    title: '父台账',
+    width: 170,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.parent ?? '—'),
+  },
+  {
+    key: 'quantity',
+    title: '数量',
+    width: 110,
+    align: 'right',
+    render: (row) => renderQuantity(row.quantity, row.unit_name),
+  },
+  {
+    key: 'usage',
+    title: '用途',
+    width: 210,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.usage ?? ''),
+  },
+  {
+    key: 'maker',
+    title: '制作人',
+    width: 110,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.maker ?? '—'),
+  },
+  {
+    key: 'reviewer',
+    title: '审核人',
+    width: 110,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.reviewer ?? '—'),
+  },
+  {
+    key: 'remark',
+    title: '备注',
+    width: 220,
+    ellipsis: { tooltip: true },
+    render: (row) => String(row.remark ?? ''),
+  },
+  { key: 'tags', title: '标签', width: 240, render: (row) => renderTags(row.tags) },
+  {
+    key: 'images',
+    title: '图片',
+    width: 150,
+    render: (row) => h(ImageThumbnails, { images: (row.images ?? []) as FileObject[] }),
+  },
+]
+
+const columnDefs = computed<ShareColumnDef[]>(() => {
+  if (isLedger.value) return ledgerColumnDefs
+  return isRecord.value ? recordColumnDefs : planColumnDefs
+})
 
 /** 展示列：配置了 columns 且非空时按配置过滤注册表，否则用默认展示列（全部列去掉「状态」）。 */
 const visibleKeys = computed<string[]>(() => {
   const all = columnDefs.value.map((def) => def.key)
   const configured = data.value?.columns
   if (!configured || configured.length === 0) {
-    const defaults = new Set(
-      defaultShareColumnKeys(isRecord.value ? 'purchase_record' : 'purchase_plan'),
-    )
+    const defaults = new Set(defaultShareColumnKeys(shareType.value))
     return all.filter((key) => defaults.has(key))
   }
   return all.filter((key) => configured.includes(key))

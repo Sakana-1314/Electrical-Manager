@@ -911,6 +911,25 @@ func itemRead(s *db.Session, it *model.Ledger) (schema.LedgerItemRead, error) {
 	return read, nil
 }
 
+// GetItemsByIDs 按 id 批量读取台账读模型（共享链接快照用）；不保证返回顺序，缺省记录自动跳过。
+func GetItemsByIDs(s *db.Session, ids []int64) ([]schema.LedgerItemRead, error) {
+	if len(ids) == 0 {
+		return []schema.LedgerItemRead{}, nil
+	}
+	tags, err := listTags(s, nil)
+	if err != nil {
+		return nil, err
+	}
+	var items []model.Ledger
+	if err := s.SelectIn(&items, "SELECT "+model.ColsLedger+" FROM ledger WHERE id IN (?)", ids); err != nil {
+		return nil, err
+	}
+	if len(items) == 0 {
+		return []schema.LedgerItemRead{}, nil
+	}
+	return itemReads(s, items, toMap(tags))
+}
+
 // GetItemRead 台账详情读模型，不存在报 NOT_FOUND「台账记录不存在」。
 func GetItemRead(s *db.Session, itemID int64) (schema.LedgerItemRead, error) {
 	it, err := getItem(s, itemID)

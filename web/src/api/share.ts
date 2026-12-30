@@ -10,7 +10,7 @@ import type {
   ShareUpdateRequest,
 } from './generated'
 
-/** 链接分享：把勾选的申购计划/申购记录分享为无鉴权页面。 */
+/** 链接分享：把勾选的申购计划/申购记录/台账记录分享为无鉴权页面。 */
 export const shareApi = {
   /** 创建匿名分享链接（需登录），返回 token 与失效时间。 */
   createShare: (payload: ShareCreateRequest, config?: AxiosRequestConfig) =>
