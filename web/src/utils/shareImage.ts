@@ -61,7 +61,7 @@ const LEDGER_COLUMN_DEFS: ColumnDef[] = [
   { key: 'subitem_no', label: '子项号', width: 90, align: 'left', kind: 'text' },
   { key: 'name', label: '名称', width: 160, align: 'left', kind: 'text' },
   { key: 'model_spec', label: '型号', width: 180, align: 'left', kind: 'text' },
-  { key: 'parent', label: '父台账', width: 170, align: 'left', kind: 'text' },
+  { key: 'parent', label: '所属台账', width: 170, align: 'left', kind: 'text' },
   { key: 'quantity', label: '数量', width: 100, align: 'right', kind: 'quantity' },
   { key: 'usage', label: '用途', width: 200, align: 'left', kind: 'text' },
   { key: 'maker', label: '制作人', width: 110, align: 'left', kind: 'text' },

@@ -127,13 +127,46 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
   },
   {
     key: 'parent',
-    label: '父台账',
+    label: '所属台账',
     column: {
-      title: '父台账',
+      title: '所属台账',
       key: 'parent',
       width: tableColumnWidths.name,
       ellipsis: { tooltip: true },
-      render: (row) => parentLabel(row),
+      render: (row) => {
+        if (row.parent) {
+          return h(
+            NButton,
+            {
+              text: true,
+              type: 'primary',
+              size: 'small',
+              title: parentLabel(row),
+              onClick: (event: MouseEvent) => {
+                event.stopPropagation()
+                openItem(row.parent!.id)
+              },
+            },
+            { default: () => parentLabel(row) },
+          )
+        }
+        if ((row.child_count ?? 0) > 0) {
+          return h(
+            NButton,
+            {
+              text: true,
+              type: 'primary',
+              size: 'small',
+              onClick: (event: MouseEvent) => {
+                event.stopPropagation()
+                openEdit(row)
+              },
+            },
+            { default: () => `下级 ${row.child_count ?? 0} 项` },
+          )
+        }
+        return '—'
+      },
     },
   },
   {
@@ -246,7 +279,7 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
 ]
 
 // 列显隐的本地键带版本号：新增 / 合并列导致列集合变化时版本 +1，让旧选择失效，新列默认可见
-// （与申购各页一致；本次新增父台账列，所以 v4 → v5）。
+// （与申购各页一致；本次新增所属台账列，所以 v4 → v5）。
 const visibleColumnKeys = ref<string[]>(allColumns.map((item) => item.key))
 const fieldOptions = allColumns.map((item) => ({ label: item.label, value: item.key }))
 const columns = computed(() =>
@@ -269,6 +302,11 @@ function openCreate(): void {
 
 function openEdit(row: LedgerItem): void {
   editingId.value = row.id
+  showModal.value = true
+}
+
+function openItem(id: number): void {
+  editingId.value = id
   showModal.value = true
 }
 
@@ -301,7 +339,7 @@ onMounted(loadTags)
         <span>名称 / 型号 / 人员</span>
         <n-input
           v-model:value="filters.keyword"
-          placeholder="名称、型号、子项号、备注、制作人、审核人、父台账，可用 | 分隔多个关键词"
+          placeholder="名称、型号、子项号、备注、制作人、审核人、所属台账，可用 | 分隔多个关键词"
           clearable
           @keyup.enter="query"
         />
@@ -354,7 +392,12 @@ onMounted(loadTags)
       @update:page-size="changePageSize"
     />
 
-    <LedgerItemFormModal v-model:show="showModal" :item-id="editingId" @saved="query" />
+    <LedgerItemFormModal
+      v-model:show="showModal"
+      :item-id="editingId"
+      @saved="query"
+      @open-item="openItem"
+    />
     <ShareLinkDialog
       v-model:show="showShare"
       share-type="ledger_item"

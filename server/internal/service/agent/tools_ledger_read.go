@@ -58,7 +58,7 @@ func ledgerGetWorkbench(s *db.Session, caller Caller, raw json.RawMessage) (any,
 	if strings.TrimSpace(displayName) == "" {
 		displayName = caller.Username
 	}
-	summary := fmt.Sprintf("台账共 %d 条（叶子 %d 条、父台账 %d 条）、标签 %d 个；最近新增 %d 条。", total, leafTotal, parentTotal, len(tags), len(recent))
+	summary := fmt.Sprintf("台账共 %d 条（叶子 %d 条、所属台账 %d 条）、标签 %d 个；最近新增 %d 条。", total, leafTotal, parentTotal, len(tags), len(recent))
 	suggested := []map[string]any{
 		nextAction("ledger_search_items", "按关键字或标签查找台账", nil),
 		nextAction("ledger_search_tags", "查看标签完整路径", nil),
@@ -200,7 +200,7 @@ func ledgerSearchItems(s *db.Session, caller Caller, raw json.RawMessage) (any, 
 	}
 	items := compactLedgerItems(reads, caller)
 	hasMore := page*size < total
-	scopeLabel := map[string]string{"leaf": "仅叶子台账", "parent": "仅父台账", "all": "全部台账"}[nodeScope]
+	scopeLabel := map[string]string{"leaf": "仅叶子台账", "parent": "仅所属台账", "all": "全部台账"}[nodeScope]
 	out := map[string]any{
 		"summary":    fmt.Sprintf("%s：找到 %d 条，当前第 %d 页，返回 %d 条。", scopeLabel, total, page, len(items)),
 		"items":      items,

@@ -160,7 +160,7 @@ func ledgerUpdateItem(s *db.Session, caller Caller, raw json.RawMessage) (any, e
 		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "parent_ref 与 clear_fields 中的 parent 不能同时使用"}
 	}
 	if !hasFieldChanges && len(clearSet) == 0 && parentRef == "" && len(args.AddTags) == 0 && len(args.RemoveTags) == 0 {
-		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段、父台账、清空字段或标签变更"}
+		return nil, &ToolError{Code: "VALIDATION_ERROR", Message: "至少提供一个要修改的字段、所属台账、清空字段或标签变更"}
 	}
 	ref := strings.TrimSpace(args.Ref)
 	item, te := ledgerLoadItemForWrite(s, ref, args.Version)

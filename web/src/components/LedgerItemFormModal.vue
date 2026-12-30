@@ -41,6 +41,7 @@ const props = withDefaults(defineProps<{ show: boolean; itemId?: number | null }
 const emit = defineEmits<{
   'update:show': [value: boolean]
   saved: []
+  'open-item': [id: number]
 }>()
 
 const message = useMessage()
@@ -57,6 +58,7 @@ const deleting = ref(false)
 const tags = ref<LedgerTag[]>([])
 const images = ref<FileObject[]>([])
 const parentOptions = ref<{ label: string; value: number }[]>([])
+const currentParent = ref<{ id: number; name: string; model_spec: string } | null>(null)
 const parentLoading = ref(false)
 const children = ref<
   { id: number; name: string; model_spec: string; quantity: number; unit_name: string }[]
@@ -132,6 +134,7 @@ function resetForm(): void {
   images.value = []
   children.value = []
   parentOptions.value = []
+  currentParent.value = null
   submitKey.reset()
   markFormClean()
   formRef.value?.restoreValidation()
@@ -164,6 +167,9 @@ function applyDetail(item: LedgerItem): void {
     quantity: child.quantity,
     unit_name: child.unit_name,
   }))
+  currentParent.value = item.parent
+    ? { id: item.parent.id, name: item.parent.name, model_spec: item.parent.model_spec }
+    : null
   parentOptions.value = item.parent
     ? [
         {
@@ -174,7 +180,23 @@ function applyDetail(item: LedgerItem): void {
     : []
 }
 
-/** 搜索可选父台账：全层级查询，排除当前记录自身。 */
+/** 快速跳转到上级 / 下级台账；有未保存修改时先确认。 */
+function goToItem(id: number): void {
+  if (id === props.itemId) return
+  if (formDirty.value) {
+    dialog.warning({
+      title: '放弃未保存的修改？',
+      content: '当前有未保存的修改，跳转到其他台账会放弃这些修改。',
+      positiveText: '继续跳转',
+      negativeText: '取消',
+      onPositiveClick: () => emit('open-item', id),
+    })
+    return
+  }
+  emit('open-item', id)
+}
+
+/** 搜索可选所属台账：全层级查询，排除当前记录自身。 */
 async function searchParents(query: string): Promise<void> {
   const seq = ++parentSearchSeq
   parentLoading.value = true
@@ -196,7 +218,7 @@ async function searchParents(query: string): Promise<void> {
     }
     parentOptions.value = options
   } catch {
-    // 父台账候选加载失败不阻塞表单；用户仍可留空或重试搜索。
+    // 所属台账候选加载失败不阻塞表单；用户仍可留空或重试搜索。
   } finally {
     if (seq === parentSearchSeq) parentLoading.value = false
   }
@@ -223,8 +245,8 @@ async function prepare(): Promise<void> {
 }
 
 watch(
-  () => props.show,
-  (open) => {
+  () => [props.show, props.itemId] as const,
+  ([open]) => {
     if (open) void prepare()
   },
 )
@@ -382,7 +404,7 @@ function confirmDelete(): void {
           </n-form-item>
         </n-grid-item>
         <n-grid-item :span="2">
-          <n-form-item label="父台账">
+          <n-form-item label="所属台账">
             <n-select
               v-model:value="form.parentId"
               :options="parentOptions"
@@ -394,6 +416,16 @@ function confirmDelete(): void {
               @search="searchParents"
               @update:show="handleParentShow"
             />
+            <n-button
+              v-if="currentParent && form.parentId === currentParent.id"
+              text
+              type="primary"
+              size="small"
+              class="ledger-parent-link"
+              @click="goToItem(currentParent.id)"
+            >
+              查看所属台账：{{ parentOptionLabel(currentParent.name, currentParent.model_spec) }}
+            </n-button>
           </n-form-item>
         </n-grid-item>
         <n-grid-item>
@@ -438,9 +470,15 @@ function confirmDelete(): void {
     <div v-if="isEdit && children.length" class="ledger-children">
       <div class="ledger-children__title">下级台账（{{ children.length }}）</div>
       <div class="ledger-children__list">
-        <span v-for="child in children" :key="child.id" class="ledger-children__item">
+        <button
+          v-for="child in children"
+          :key="child.id"
+          type="button"
+          class="ledger-children__item"
+          @click="goToItem(child.id)"
+        >
           {{ child.name }}（{{ child.model_spec }}）
-        </span>
+        </button>
       </div>
     </div>
     <template #footer>
@@ -485,9 +523,22 @@ function confirmDelete(): void {
 
 .ledger-children__item {
   padding: 2px 8px;
+  border: 0;
   border-radius: 4px;
   background: var(--n-merged-th-color, #f5f5f5);
+  color: var(--color-primary);
   font-size: 12px;
+  cursor: pointer;
+}
+
+.ledger-children__item:hover,
+.ledger-parent-link:hover {
+  text-decoration: underline;
+}
+
+.ledger-parent-link {
+  margin-top: 6px;
+  align-self: flex-start;
 }
 
 /* 数量与单位同一行：列表里两者也是合并展示的（「12 台」） */

@@ -49,7 +49,7 @@ export const SHARE_LEDGER_COLUMNS: ShareColumnOption[] = [
   { key: 'subitem_no', label: '子项号' },
   { key: 'name', label: '名称' },
   { key: 'model_spec', label: '型号' },
-  { key: 'parent', label: '父台账' },
+  { key: 'parent', label: '所属台账' },
   { key: 'quantity', label: '数量' },
   { key: 'usage', label: '用途' },
   { key: 'maker', label: '制作人' },
