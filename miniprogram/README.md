@@ -59,7 +59,11 @@
 
 ## 进入网页版（小程序内 web-view）
 
-个人信息页「进入网页版」先等当前项目解析完成，再调 `POST /auth/handoff-codes` 创建一次性登录交接码
+个人信息页底部统一为「MCP」「网页版」两行单元格：左侧为入口名称，右侧为两个胶囊选项。
+「MCP」行提供「复制链接 / 复制 JSON」（进入页面即读取接口令牌生成，复制时令牌未就绪会先重新读取）；
+「网页版」行提供「直接进入 / 复制链接」。
+
+「直接进入」先等当前项目解析完成，再调 `POST /auth/handoff-codes` 创建一次性登录交接码
 （60 秒有效），把交接码、当前项目 `project_id` 与目标路径拼成
 `{web_base_url}/web-open?code=…&path=/&project_id=…`，然后通过 `wx.navigateTo` 在当前小程序内打开
 `pages/web-open/web-open?url=…`，由该页的 `<web-view>` 加载网页版。网页端用一次性交接码兑换与密码登录
