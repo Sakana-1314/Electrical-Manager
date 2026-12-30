@@ -34,6 +34,14 @@ function landingRoute() {
   }
 }
 
+/** 管理端「智能体能力」旧入口（?tab=）统一落到对应的独立页面。 */
+export function agentCapabilityRouteName(tab: unknown): string {
+  if (tab === 'resources') return 'agent-resources'
+  if (tab === 'prompts') return 'agent-prompts'
+  if (tab === 'agents') return 'agent-agents'
+  return 'agent-tools'
+}
+
 const router = createRouter({
   // import.meta.env.BASE_URL 即 vite 的 base（默认 '/'，子路径部署时为该前缀），
   // 路由随之生成正确前缀，代码里无需硬编码部署路径。
@@ -256,9 +264,31 @@ const router = createRouter({
         },
         {
           path: '/admin/agent-capabilities',
-          name: 'agent-capabilities',
-          component: () => import('@/views/agent/AgentCapabilitiesView.vue'),
-          meta: { title: '智能体能力', parent: '管理控制台' },
+          redirect: (to) => ({ name: agentCapabilityRouteName(to.query.tab) }),
+        },
+        {
+          path: '/admin/agent-tools',
+          name: 'agent-tools',
+          component: () => import('@/views/agent/AgentToolsView.vue'),
+          meta: { title: '智能体工具', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/agent-resources',
+          name: 'agent-resources',
+          component: () => import('@/views/agent/AgentResourcesView.vue'),
+          meta: { title: '智能体资源', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/agent-prompts',
+          name: 'agent-prompts',
+          component: () => import('@/views/agent/AgentPromptsView.vue'),
+          meta: { title: '提示词模板', parent: '管理控制台' },
+        },
+        {
+          path: '/admin/agent-agents',
+          name: 'agent-agents',
+          component: () => import('@/views/agent/AgentProfilesView.vue'),
+          meta: { title: '智能体配置', parent: '管理控制台' },
         },
         {
           path: '/admin/advanced',
@@ -287,13 +317,13 @@ const router = createRouter({
       ],
     },
     {
-      // 智能体能力管理已迁入管理端，保留旧入口地址跳转。
+      // 智能体能力管理已迁入管理端并拆分为独立页面，保留旧入口地址按原 tab 跳转。
       path: '/agent-capabilities',
-      redirect: { name: 'agent-capabilities' },
+      redirect: (to) => ({ name: agentCapabilityRouteName(to.query.tab) }),
     },
     {
       path: '/agent-tools',
-      redirect: { name: 'agent-capabilities' },
+      redirect: { name: 'agent-tools' },
     },
     {
       path: '/share/:token',

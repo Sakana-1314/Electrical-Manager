@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import router from './index'
+import router, { agentCapabilityRouteName } from './index'
 
 /**
  * 管理端路由边界：`/admin` 独立外壳。
@@ -11,7 +11,10 @@ describe('管理端路由', () => {
       'users',
       'third-party-accounts',
       'projects',
-      'agent-capabilities',
+      'agent-tools',
+      'agent-resources',
+      'agent-prompts',
+      'agent-agents',
       'push-channels',
       'advanced-settings',
       'attachments',
@@ -34,5 +37,13 @@ describe('管理端路由', () => {
 
   it('/admin 默认进入用户管理', () => {
     expect(router.resolve('/admin').matched[0]?.redirect).toEqual({ name: 'users' })
+  })
+
+  it('旧智能体能力入口按原 tab 跳到对应独立页面', () => {
+    expect(agentCapabilityRouteName(undefined)).toBe('agent-tools')
+    expect(agentCapabilityRouteName('tools')).toBe('agent-tools')
+    expect(agentCapabilityRouteName('resources')).toBe('agent-resources')
+    expect(agentCapabilityRouteName('prompts')).toBe('agent-prompts')
+    expect(agentCapabilityRouteName('agents')).toBe('agent-agents')
   })
 })
