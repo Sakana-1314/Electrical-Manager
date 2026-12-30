@@ -32,6 +32,11 @@ func TestToolRegistryIsConsistent(t *testing.T) {
 		if tool.handler == nil {
 			t.Errorf("tool %s has no handler", tool.Name)
 		}
+		for _, section := range []string{"用途：", "何时使用：", "关键规则：", "返回："} {
+			if !strings.Contains(tool.Description, section) {
+				t.Errorf("tool %s description missing section %q", tool.Name, section)
+			}
+		}
 		if tool.InputSchema == nil || tool.InputSchema["type"] != "object" {
 			t.Errorf("tool %s input schema is not an object schema", tool.Name)
 		}

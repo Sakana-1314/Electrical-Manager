@@ -411,7 +411,7 @@ func ledgerTagSchema() map[string]any {
 
 func ledgerImageSchema() map[string]any {
 	return jsonSchemaObject(map[string]any{
-		"image_ref":     propString("图片签名引用（删除 / 排序时原样传回，不要修改）"),
+		"image_ref":     propString(imageRefDesc),
 		"original_name": propString("原始文件名"),
 		"mime_type":     propString("图片类型（服务端统一转为 image/png）"),
 		"size_bytes":    propInt("图片字节数"),
@@ -422,8 +422,8 @@ func ledgerImageSchema() map[string]any {
 
 func compactLedgerItemSchema() map[string]any {
 	return jsonSchemaObject(map[string]any{
-		"ref":               propString("台账记录的限时签名引用（原样传回，不要修改）"),
-		"version":           propInt("乐观锁版本号（修改 / 图片操作时使用）"),
+		"ref":               propString(refDesc),
+		"version":           propInt(versionDesc),
 		"name":              propString("名称"),
 		"model_spec":        propString("型号"),
 		"subitem_no":        propString("子项号"),
@@ -449,17 +449,17 @@ func detailLedgerItemSchema() map[string]any {
 
 func ledgerUpdateFieldsSchema() map[string]any {
 	out := jsonSchemaObject(map[string]any{
-		"name":       propString("名称（非空）"),
-		"model_spec": propString("型号（非空）"),
-		"subitem_no": propString("子项号（非空；清空请用 clear_fields）"),
-		"quantity":   map[string]any{"type": "integer", "description": "数量（≥0）", "minimum": 0},
-		"unit_name":  propString("单位（非空）"),
-		"usage":      propString("用途（非空）"),
-		"remark":     propString("备注（非空；清空请用 clear_fields）"),
-		"maker":      propString("制作人（非空；清空请用 clear_fields）"),
-		"reviewer":   propString("审核人（非空；清空请用 clear_fields）"),
+		"name":       propString("名称；非空，1–128 字；不传则不变。"),
+		"model_spec": propString("型号；非空，1–255 字；不传则不变。"),
+		"subitem_no": propString("子项号；非空，最多 64 字；不传则不变，清空请用 clear_fields。"),
+		"quantity":   map[string]any{"type": "integer", "description": "数量；须大于等于 0，不传则不变。", "minimum": 0},
+		"unit_name":  propString("单位；非空，1–32 字；不传则不变。"),
+		"usage":      propString("用途；非空，1–500 字；不传则不变。"),
+		"remark":     propString("备注；非空，最多 1000 字；不传则不变，清空请用 clear_fields。"),
+		"maker":      propString("制作人；非空，最多 64 字；不传则不变，清空请用 clear_fields。"),
+		"reviewer":   propString("审核人；非空，最多 64 字；不传则不变，清空请用 clear_fields。"),
 	})
-	out["description"] = "只放要修改的字段；未放入的字段保持原值"
+	out["description"] = "只放要修改的标量字段；未放入的字段保持原值。可空文本要清空时不要放这里，改用 clear_fields。"
 	return out
 }
 
@@ -467,8 +467,12 @@ func ledgerTools() []*Tool {
 	return []*Tool{
 		{
 			Name: "ledger_get_workbench", Title: "台账工作台概览",
-			Description: "台账工具的推荐入口：返回当前用户与是否可写、台账/标签总数、顶层标签概况、最近台账精简列表和下一步建议。" +
-				"台账为全局数据，不依赖申购项目上下文；回答“台账里有什么”“最近新增了什么”前先调用本工具。",
+			Description: toolDescription(
+				"汇总全局台账概况：当前用户与可写权限、台账与标签总数、顶层标签、最近新增台账与推荐动作。",
+				"当用户询问“台账里有什么”“最近新增了什么”或想了解标签分类时首先调用；按条件查找具体台账用 ledger_search_items，查标签路径用 ledger_search_tags。",
+				"台账为全局数据，不受申购项目上下文影响；recent_items 最多 5 条，top_tags 仅作顶层概览，完整标签树请用 ledger_search_tags。",
+				"context、summary、counts、top_tags、recent_items 与 suggested_next；不返回数据库内部 id。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: jsonSchemaObject(map[string]any{}),
@@ -478,40 +482,48 @@ func ledgerTools() []*Tool {
 				"counts":         map[string]any{"type": "object", "description": "台账与标签总数"},
 				"top_tags":       propArray("顶层标签概况", ledgerTagSchema()),
 				"recent_items":   propArray("最近台账精简列表", compactLedgerItemSchema()),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "context", "summary", "counts", "top_tags", "recent_items", "suggested_next"),
 			handler: ledgerGetWorkbench,
 		},
 		{
 			Name: "ledger_search_tags", Title: "查询台账标签",
-			Description: "按关键字、上级路径或层级查找台账标签，返回标签的完整路径（如“配电柜 / 低压柜 / 抽屉柜”）、直接关联台账数和子标签数。" +
-				"标签只用路径作为业务标识，不返回内部 id；新增或修改台账前可用本工具确认标签路径。",
+			Description: toolDescription(
+				"按关键字、上级路径或层级查询台账标签，返回完整路径、直接关联台账数、子标签数与备注。",
+				"查询、新增或修改台账前确认标签路径时使用；需要列出某分类下的台账请改用 ledger_search_items 的 tag_paths。",
+				"query 对名称、完整路径或备注做不区分大小写匹配；parent_path 只返回该节点及其子孙；level 为 1–3；limit 缺省 30、上限 100；标签以完整路径识别，不返回内部 id。",
+				"items（path、name、level、item_count、child_count、remark）、total、has_more、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: jsonSchemaObject(map[string]any{
-				"query":       propString("按标签名称、完整路径或备注模糊查找"),
-				"parent_path": propString("上级标签路径，只返回该节点及其子孙"),
-				"level":       map[string]any{"type": "integer", "description": "只查指定层级（1-3）", "minimum": 1, "maximum": 3},
-				"limit":       map[string]any{"type": "integer", "description": "最多返回条数，缺省 30，上限 100", "minimum": 1, "maximum": 100},
+				"query":       propString("按标签名称、完整路径或备注模糊查找；不传则不限。"),
+				"parent_path": propString("上级标签完整路径；只返回该节点及其子孙，省略则不限。"),
+				"level":       map[string]any{"type": "integer", "description": "只查指定层级（1–3）；省略则不限。", "minimum": 1, "maximum": 3},
+				"limit":       map[string]any{"type": "integer", "description": "返回条数；缺省 30，上限 100。", "minimum": 1, "maximum": 100},
 			}),
 			OutputSchema: outputObject(map[string]any{
 				"items":          propArray("标签列表", ledgerTagSchema()),
 				"total":          propInt("匹配总数"),
 				"has_more":       propBool("是否还有未返回的标签"),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "items", "total", "has_more", "summary"),
 			handler: ledgerSearchTags,
 		},
 		{
 			Name: "ledger_search_items", Title: "查询台账记录",
-			Description: "按关键字（名称、型号、子项号、用途、备注、制作人、审核人）和标签路径（多个标签取任一，自动包含子标签）查询台账记录。" +
-				"返回不含内部 id 的精简列表，条目带 ref、version、图片数量与标签完整路径；后续查看或修改请原样传回 ref。",
+			Description: toolDescription(
+				"按关键字和标签路径查询台账记录，返回精简列表与游标分页。",
+				"需要筛选台账或获取详情、修改所需的 ref 时使用；查看单条详情用 ledger_get_item，统计概览用 ledger_get_workbench。",
+				"query 模糊匹配名称、型号、子项号、用途、备注、制作人、审核人，可用 | 分隔多个词（任一命中）；tag_paths 多个标签命中任一且自动包含子标签；limit 缺省 10、上限 50；不返回内部 id。",
+				"summary、items（含 ref、version、制作人、审核人、完整标签路径与图片数量）、total、limit、has_more、next_cursor 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: jsonSchemaObject(paginationProps(map[string]any{
-				"query":     propString("台账名称、型号、子项号、用途、备注、制作人或审核人模糊查找（可用 | 分隔多个词）"),
-				"tag_paths": propStringArray("标签完整路径列表；多个标签命中任一，自动包含子标签"),
+				"query":     propString("按名称、型号、子项号、用途、备注、制作人或审核人模糊匹配，可用 | 分隔多个词（任一命中）；不传则不限。"),
+				"tag_paths": propStringArray("标签完整路径列表；多个标签命中任一且包含子标签，不传则不限。"),
 			})),
 			OutputSchema: outputObject(map[string]any{
 				"summary":        propString("结果摘要"),
@@ -520,145 +532,172 @@ func ledgerTools() []*Tool {
 				"limit":          propInt("本次返回上限"),
 				"has_more":       propBool("是否还有下一页"),
 				"next_cursor":    propString("下一页游标"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "summary", "items", "total", "has_more"),
 			handler: ledgerSearchItems,
 		},
 		{
 			Name: "ledger_get_item", Title: "查看台账详情",
-			Description: "查看一条台账的完整内容、标签完整路径、制作人/审核人、图片元数据（用 image_ref 操作图片，不暴露文件 id）与最新 version。" +
-				"传 ref（查询结果中的签名引用，原样传回）精确查看，或传 query 模糊查找；多条匹配返回 ITEM_AMBIGUOUS 与候选。",
+			Description: toolDescription(
+				"查看一条台账的完整内容、标签完整路径、制作人/审核人、图片元数据与最新 version。",
+				"已知 ref 时精确查看，或使用名称、型号、子项号、制作人、审核人等 query 模糊查找；修改、图片操作前先调用本工具获取最新 version 与 image_ref。",
+				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片仅返回元数据与 image_ref，不返回文件 id。",
+				"item、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,
 			InputSchema: anyOfRequired(map[string]any{
-				"ref":   propString("台账记录的限时签名引用（与 query 二选一）"),
-				"query": propString("按名称、型号、子项号、制作人、审核人等模糊查找（与 ref 二选一）"),
+				"ref":   propString(refDesc + "与 query 二选一。"),
+				"query": propString("按名称、型号、子项号、制作人、审核人等模糊查找；与 ref 二选一。"),
 			}, "ref", "query"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "summary"),
 			handler: ledgerGetItem,
 		},
 		{
 			Name: "ledger_create_item", Title: "新增台账记录",
-			Description: "仅当用户明确要求新增台账时调用。必填 name、model_spec、unit_name、usage；数量默认 0。" +
-				"制作人、审核人可留空；制作人省略时默认当前用户姓名。标签用已有路径传入，不会自动创建标签；图片需创建后用 ledger_add_item_image 追加。",
+			Description: toolDescription(
+				"新增一条全局台账记录，并返回创建后的详情。",
+				"仅在用户明确要求新增台账时调用；缺少 name、model_spec、unit_name、usage 时先向用户追问；图片在创建后用 ledger_add_item_image 追加。",
+				"name、model_spec、unit_name、usage 必填；quantity 缺省 0；maker 与 reviewer 可空，maker 省略时默认当前用户姓名；tag_paths 必须是已存在的标签路径，不会自动创建标签；不接受图片字段。",
+				"item、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"name":       propString("名称（必须）"),
-				"model_spec": propString("型号（必须）"),
-				"subitem_no": propString("子项号，可留空"),
-				"quantity":   map[string]any{"type": "integer", "description": "数量，缺省 0", "minimum": 0},
-				"unit_name":  propString("单位（必须）"),
-				"usage":      propString("用途（必须）"),
-				"remark":     propString("备注，可留空"),
-				"maker":      propString("制作人姓名；省略时默认当前用户姓名，传空字符串可留空"),
-				"reviewer":   propString("审核人姓名，可留空"),
-				"tag_paths":  propStringArray("标签完整路径列表（最多 20 个，必须已存在）"),
+				"name":       propString("名称；必填，1–128 字。"),
+				"model_spec": propString("型号；必填，1–255 字。"),
+				"subitem_no": propString("子项号，可空，最多 64 字。"),
+				"quantity":   map[string]any{"type": "integer", "description": "数量；缺省 0，须大于等于 0。", "minimum": 0},
+				"unit_name":  propString("单位；必填，1–32 字，如“台”“套”。"),
+				"usage":      propString("用途；必填，1–500 字。"),
+				"remark":     propString("备注，可空，最多 1000 字。"),
+				"maker":      propString("制作人姓名；省略时默认当前用户姓名，传空字符串可留空。"),
+				"reviewer":   propString("审核人姓名，可空，最多 64 字。"),
+				"tag_paths":  propStringArray("标签完整路径列表，最多 20 个；每一项都必须已存在，不会自动创建。"),
 			}, "name", "model_spec", "unit_name", "usage"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "summary"),
 			handler: ledgerCreateItem,
 		},
 		{
 			Name: "ledger_update_item", Title: "局部修改台账记录",
-			Description: "只修改用户指定的内容，未传入的字段保持原值，不会清空其他字段、标签或图片。传 ref 与最新 version：" +
-				"fields 只放要改的标量字段；清空可空文本必须用 clear_fields；标签用 add_tags / remove_tags 按路径增删，不要整表替换。" +
-				"图片请用专门的图片工具操作。",
+			Description: toolDescription(
+				"按 ref 与最新 version 局部修改一条台账，只提交用户指定的变更内容。",
+				"仅在用户明确要求修改台账时使用；先通过 ledger_get_item 或查询获取最新 ref 与 version；清空可空文本用 clear_fields，标签增删用 add_tags 与 remove_tags，图片操作改用对应的图片工具。",
+				"fields 只放要修改的标量字段，未提供的字段保持原值；clear_fields 仅支持 subitem_no、remark、maker、reviewer；同一标签不能同时新增和移除；不得传入 tag_ids 或 image_ids；无实际变更返回 VALIDATION_ERROR；ref 或 version 失效会返回对应的 REF 错误或 VERSION_CONFLICT。",
+				"item、changed_fields、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"ref":     propString("台账记录的限时签名引用"),
-				"version": propInt("最新乐观锁版本号"),
+				"ref":     propString(refDesc),
+				"version": propInt(versionDesc),
 				"fields":  ledgerUpdateFieldsSchema(),
 				"clear_fields": map[string]any{
-					"type": "array", "description": "要清空的可空文本字段，仅支持 subitem_no / remark / maker / reviewer",
+					"type": "array", "description": "要清空的可空文本字段；仅支持 subitem_no、remark、maker、reviewer。",
 					"items": map[string]any{"type": "string", "enum": []any{"subitem_no", "remark", "maker", "reviewer"}},
 				},
-				"add_tags":    propStringArray("要新增的标签完整路径列表（不替换已有标签）"),
-				"remove_tags": propStringArray("要移除的标签完整路径列表（不替换其他标签）"),
+				"add_tags":    propStringArray("要新增的标签完整路径列表，最多 20 个；必须是已存在标签路径，不影响其他已有标签。"),
+				"remove_tags": propStringArray("要移除的标签完整路径列表，最多 20 个；只移除列出的标签，不影响其他标签。"),
 			}, "ref", "version"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
 				"changed_fields": propStringArray("本次实际修改的字段"),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "changed_fields", "summary"),
 			handler: ledgerUpdateItem,
 		},
 		{
 			Name: "ledger_create_tag", Title: "新增台账标签",
-			Description: "仅当用户明确要求新增分类时使用。创建标签节点（最多 3 层），可指定上级路径和备注；标签不保存图片。" +
-				"同一上级下不能重名；只传唯一匹配的名称不够确定时请先 ledger_search_tags 查清路径。",
+			Description: toolDescription(
+				"新建一个台账标签节点，并返回其完整路径。",
+				"仅当用户明确要求新增分类且 ledger_search_tags 未找到合适标签时使用；不要在新增或修改台账时自动创建标签。",
+				"name 必填且同一上级下不能重名；parent_path 省略表示一级标签；全树最多 3 层；标签不保存图片；路径不明确时先用 ledger_search_tags 确认。",
+				"tag（path、name、level、item_count、child_count、remark）、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"name":        propString("标签名称（必须）"),
-				"parent_path": propString("上级标签完整路径；省略表示一级标签"),
-				"remark":      propString("备注，可留空"),
+				"name":        propString("标签名称；必填，1–128 字，同一上级下不能重名。"),
+				"parent_path": propString("上级标签完整路径；省略表示创建一级标签。"),
+				"remark":      propString("备注，可空，最多 500 字。"),
 			}, "name"),
 			OutputSchema: outputObject(map[string]any{
 				"tag":            ledgerTagSchema(),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "tag", "summary"),
 			handler: ledgerCreateTag,
 		},
 		{
 			Name: "ledger_add_item_image", Title: "为台账添加图片",
-			Description: "向一条台账追加一张图片（最多 9 张）。需要 ref 与最新 version；data_base64 或 source_url 二选一。" +
-				"图片会按现有规则校验类型/大小并重编码为 PNG，按摘要去重；失败或版本冲突时不会留下台账变更。",
+			Description: toolDescription(
+				"向一条台账追加一张图片（每条台账最多 9 张）。",
+				"用户明确要求给台账加图时使用；先通过 ledger_get_item 获取最新 ref 与 version；只追加单张图片，删除用 ledger_remove_item_image，排序用 ledger_reorder_item_images。",
+				"data_base64 与 source_url 必须且只能提供一个；支持 JPEG、PNG、WebP 且不超过 10 MB，服务端统一重编码为 PNG 并按内容去重；source_url 仅允许 http/https，会拦截回环与内网地址；重复图片或超过数量上限会被拒绝；失败或版本冲突时不留下台账变更。",
+				"item、image_ref（新图片的签名引用）、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"ref":         propString("台账记录的限时签名引用"),
-				"version":     propInt("最新乐观锁版本号"),
-				"filename":    propString("原始文件名，可省略"),
-				"mime_type":   propString("图片类型（image/jpeg、image/png、image/webp）；省略时按内容识别"),
-				"data_base64": propString("图片内容的 Base64 编码（支持 data URL 前缀）；与 source_url 二选一"),
-				"source_url":  propString("可下载的 http/https 图片地址；与 data_base64 二选一，服务端会做安全校验"),
+				"ref":         propString(refDesc),
+				"version":     propInt(versionDesc),
+				"filename":    propString("原始文件名，可省略，最多 255 字。"),
+				"mime_type":   propString("图片类型：image/jpeg、image/png 或 image/webp；省略时按内容识别。"),
+				"data_base64": propString("图片内容的 Base64 编码，支持 data URL 前缀；与 source_url 二选一。"),
+				"source_url":  propString("可下载的 http/https 图片地址；与 data_base64 二选一，服务端会拦截回环与内网地址。"),
 			}, "ref", "version"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
-				"image_ref":      propString("新追加图片的签名引用"),
+				"image_ref":      propString("新追加图片的签名引用；后续删除或排序时原样传回。"),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "image_ref", "summary"),
 			handler: ledgerAddItemImage,
 		},
 		{
 			Name: "ledger_remove_item_image", Title: "移除台账图片",
-			Description: "按 image_ref 移除台账与一张图片的关联（不删除全局图片对象）。需要 ref 与最新 version；" +
-				"只影响指定图片，不改动台账其他字段、标签或其他图片。",
+			Description: toolDescription(
+				"按 image_ref 移除台账与一张图片的关联。",
+				"用户要求删除台账中的某张图片时使用；先通过 ledger_get_item 获取最新 image_ref 与 version。",
+				"只解除台账与图片的关联，不删除全局图片对象或其他台账的引用；只影响指定图片，其他字段、标签和图片保持不变；image_ref 必须属于当前台账，否则返回 REF_INVALID；版本冲突返回 VERSION_CONFLICT。",
+				"item、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"ref":       propString("台账记录的限时签名引用"),
-				"version":   propInt("最新乐观锁版本号"),
-				"image_ref": propString("要移除图片的 image_ref（来自台账详情，原样传回）"),
+				"ref":       propString(refDesc),
+				"version":   propInt(versionDesc),
+				"image_ref": propString(imageRefDesc),
 			}, "ref", "version", "image_ref"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "summary"),
 			handler: ledgerRemoveItemImage,
 		},
 		{
 			Name: "ledger_reorder_item_images", Title: "调整台账图片顺序",
-			Description: "按完整顺序重排一条台账的图片。需要 ref、最新 version 和当前全部图片的 image_refs（不重不漏）；" +
-				"集合不一致会拒绝并返回当前图片引用，不会增删图片，也不会改动其他字段。",
+			Description: toolDescription(
+				"按指定顺序重排一条台账的全部图片。",
+				"用户要求调整台账图片展示顺序时使用；先通过 ledger_get_item 获取当前全部 image_refs 与 version。",
+				"image_refs 必须包含当前全部图片，不重复、不遗漏，否则返回 IMAGE_SET_MISMATCH 及当前图片引用；不会增删图片，也不改动其他字段；顺序未变化返回 VALIDATION_ERROR。",
+				"item、summary 与 suggested_next。",
+			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:write",
 			InputSchema: jsonSchemaObject(map[string]any{
-				"ref":        propString("台账记录的限时签名引用"),
-				"version":    propInt("最新乐观锁版本号"),
-				"image_refs": propStringArray("按目标顺序排列的全部当前图片 image_ref（不重复、不遗漏）"),
+				"ref":        propString(refDesc),
+				"version":    propInt(versionDesc),
+				"image_refs": propStringArray("按目标顺序排列的全部当前图片引用；必须不重复、不遗漏。"),
 			}, "ref", "version", "image_refs"),
 			OutputSchema: outputObject(map[string]any{
 				"item":           detailLedgerItemSchema(),
 				"summary":        propString("结果摘要"),
-				"suggested_next": propArray("推荐的下一步工具调用", map[string]any{"type": "object"}),
+				"suggested_next": propArray(suggestedNextDesc, map[string]any{"type": "object"}),
 			}, "item", "summary"),
 			handler: ledgerReorderItemImages,
 		},
