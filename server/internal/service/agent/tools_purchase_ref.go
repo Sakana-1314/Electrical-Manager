@@ -23,7 +23,10 @@ const (
 	refKindRecord           = "record"
 	refTTL                  = 30 * time.Minute
 	ambiguityCandidateLimit = 6
-	refDesc                 = "限时签名引用（来自查询 / 详情结果，原样传回，不要修改；过期或无效时重新查询）"
+	refDesc                 = "限时签名引用，来自查询或详情结果；原样传回，不要修改，约 30 分钟有效。"
+	versionDesc             = "最新乐观锁版本号，来自最近一次查询或详情结果。"
+	imageRefDesc            = "图片的限时签名引用，来自台账详情；原样传回，不要修改。"
+	suggestedNextDesc       = "推荐的下一步工具调用（含工具名、原因与建议参数）。"
 )
 
 // refPayload 是签名引用的载荷；字段名尽量短以控制模型上下文里的 token 长度。

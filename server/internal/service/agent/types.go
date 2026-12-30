@@ -78,6 +78,22 @@ func nextAction(tool, reason string, arguments map[string]any) map[string]any {
 	return out
 }
 
+// toolDescription 统一工具描述结构：用途、何时使用、关键规则、返回。描述面向模型编写，
+// 明确工具职责与边界、参数约束与错误语义，避免依赖模型自行猜测隐含行为。
+func toolDescription(purpose, whenToUse, rules, returns string) string {
+	sections := []string{"用途：" + purpose}
+	if whenToUse != "" {
+		sections = append(sections, "何时使用："+whenToUse)
+	}
+	if rules != "" {
+		sections = append(sections, "关键规则："+rules)
+	}
+	if returns != "" {
+		sections = append(sections, "返回："+returns)
+	}
+	return strings.Join(sections, "\n")
+}
+
 // ToolErrorPayload 返回给模型 / MCP 客户端的紧凑错误对象（code / message / details / suggested_next）。
 func ToolErrorPayload(err error) map[string]any {
 	if err == nil {
