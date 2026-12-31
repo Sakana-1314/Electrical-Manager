@@ -1,22 +1,20 @@
 <script setup lang="ts">
 /**
- * 台账详情弹窗：替换独立详情页，在台账浏览页行点击 / 叶子节点 /「查看详情」时打开。
+ * 台账详情弹窗：在台账浏览页行点击 / 叶子节点 /「查看详情」时打开。
  *
- * 只读展示完整字段、标签完整路径、图片与下级台账，支持在弹窗内切换所属 / 下级台账；
- * 新增下级、编辑（含删除）与分享沿用现有弹窗，按层叠加在当前页内，不跳转页面。
+ * 以台账名称为唯一标题，型号与标签放在摘要条；内容分为基本信息 / 关联台账 / 备注与附件三个 Tab。
+ * 点击所属 / 下级台账由父级在弹窗栈顶部再叠一个详情弹窗，保留当前弹窗；新增下级与编辑沿用现有弹窗。
  */
 import { computed, ref, watch } from 'vue'
-import { NButton, NEmpty, NIcon, NSpin, NTabPane, NTabs, NTag } from 'naive-ui'
-import { AddOutline, CreateOutline, ShareSocialOutline } from '@vicons/ionicons5'
+import { NButton, NEmpty, NSpin, NTabPane, NTabs, NTag } from 'naive-ui'
 import { ledgerApi } from '@/api/ledger'
 import type { LedgerItem } from '@/api/generated'
 import FormSurface from '@/components/FormSurface.vue'
 import ImageThumbnails from '@/components/ImageThumbnails.vue'
 import LedgerItemFormModal from '@/components/LedgerItemFormModal.vue'
-import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useAuthStore } from '@/stores/auth'
-import { displayLedgerModelSpec, ledgerItemLabel } from '@/utils/ledger'
+import { displayLedgerModelSpec } from '@/utils/ledger'
 import { formatShanghaiTime } from '@/utils/time'
 
 const props = withDefaults(
@@ -34,7 +32,7 @@ const emit = defineEmits<{
   saved: []
   /** 当前台账被删除，父级关闭详情并刷新 */
   deleted: []
-  /** 在弹窗内点击所属 / 下级台账，父级切换详情 id */
+  /** 点击所属 / 下级台账，父级在弹窗栈顶部再叠一个详情弹窗 */
   'open-item': [id: number]
 }>()
 
@@ -48,15 +46,15 @@ const showModel = computed({
 
 const item = ref<LedgerItem | null>(null)
 const childItems = computed(() => item.value?.children ?? [])
+const modelLabel = computed(() => displayLedgerModelSpec(item.value?.model_spec))
 const loading = ref(false)
 const itemError = ref<unknown>(null)
 const loadedId = ref<number | null>(null)
 let loadSeq = 0
 
-const activeTab = ref<'basic' | 'children' | 'images'>('basic')
+const activeTab = ref<'basic' | 'related' | 'notes'>('basic')
 const showEdit = ref(false)
 const showCreateChild = ref(false)
-const showShare = ref(false)
 
 const errorMessage = computed(() => {
   if (itemError.value instanceof Error && itemError.value.message) return itemError.value.message
@@ -92,7 +90,6 @@ watch(
     if (!visible) {
       showEdit.value = false
       showCreateChild.value = false
-      showShare.value = false
       return
     }
     if (id) {
@@ -149,21 +146,23 @@ function handleChildSaved(): void {
   <FormSurface
     :show="showModel"
     detail
-    title="台账详情"
-    modal-width="min(760px, calc(100vw - 24px))"
+    :title="item?.name ?? ''"
+    modal-width="min(720px, calc(100vw - 24px))"
     @update:show="showModel = $event"
     @mask-click="requestClose"
     @esc="requestClose"
     @close="handleCloseClick"
   >
+    <template v-if="item" #header-extra>
+      <span class="card-header-time">{{ formatShanghaiTime(item.updated_at) }}</span>
+    </template>
+
     <n-spin :show="loading">
       <template v-if="item">
-        <div class="ledger-detail-hero">
-          <div class="ledger-detail-hero__heading">
-            <h3 class="ledger-detail-name">{{ item.name }}</h3>
-            <span v-if="displayLedgerModelSpec(item.model_spec)" class="ledger-detail-model">
-              {{ displayLedgerModelSpec(item.model_spec) }}
-            </span>
+        <div v-if="modelLabel || item.tags.length" class="ledger-detail-summary">
+          <div v-if="modelLabel" class="ledger-detail-model-line">
+            <span class="ledger-detail-model-label">型号</span>
+            <span class="ledger-detail-model-value">{{ modelLabel }}</span>
           </div>
           <div v-if="item.tags.length" class="ledger-detail-tags">
             <n-tag
@@ -189,22 +188,6 @@ function handleChildSaved(): void {
           <n-tab-pane name="basic" tab="基本信息">
             <div class="form-grid ledger-detail-fields">
               <div class="ledger-detail-field">
-                <span class="ledger-detail-label">所属台账</span>
-                <div class="ledger-detail-value">
-                  <n-button
-                    v-if="item.parent"
-                    text
-                    type="primary"
-                    size="small"
-                    class="ledger-detail-parent-link"
-                    @click="openItem(item.parent.id)"
-                  >
-                    {{ ledgerItemLabel(item.parent.name, item.parent.model_spec) }}
-                  </n-button>
-                  <span v-else>—</span>
-                </div>
-              </div>
-              <div class="ledger-detail-field">
                 <span class="ledger-detail-label">位置 / 子项号</span>
                 <div class="ledger-detail-value">{{ item.subitem_no || '未设置位置' }}</div>
               </div>
@@ -220,50 +203,72 @@ function handleChildSaved(): void {
                 <span class="ledger-detail-label">审核人</span>
                 <div class="ledger-detail-value">{{ item.reviewer || '—' }}</div>
               </div>
-              <div class="ledger-detail-field">
-                <span class="ledger-detail-label">更新时间</span>
-                <div class="ledger-detail-value">{{ formatShanghaiTime(item.updated_at) }}</div>
-              </div>
               <div class="ledger-detail-field ledger-detail-field--wide">
                 <span class="ledger-detail-label">用途</span>
                 <div class="ledger-detail-value">{{ item.usage || '—' }}</div>
               </div>
-              <div class="ledger-detail-field ledger-detail-field--wide">
-                <span class="ledger-detail-label">备注</span>
-                <div class="ledger-detail-value ledger-detail-multiline">
-                  {{ item.remark || '—' }}
-                </div>
-              </div>
             </div>
           </n-tab-pane>
 
-          <n-tab-pane name="children" :tab="`下级台账（${childItems.length}）`">
-            <ul v-if="childItems.length" class="ledger-child-list">
-              <li v-for="child in childItems" :key="child.id">
-                <button type="button" class="ledger-child-item" @click="openItem(child.id)">
-                  <span class="ledger-child-item__main">
-                    <span class="ledger-child-item__name">{{ child.name }}</span>
-                    <span
-                      v-if="displayLedgerModelSpec(child.model_spec)"
-                      class="ledger-child-item__meta"
-                    >
-                      {{ displayLedgerModelSpec(child.model_spec) }}
-                    </span>
+          <n-tab-pane name="related" tab="关联台账">
+            <section class="ledger-detail-related-section">
+              <div class="dialog-section-title">所属台账</div>
+              <button
+                v-if="item.parent"
+                type="button"
+                class="ledger-related-item"
+                @click="openItem(item.parent.id)"
+              >
+                <span class="ledger-related-item__main">
+                  <span class="ledger-related-item__name">{{ item.parent.name }}</span>
+                  <span
+                    v-if="displayLedgerModelSpec(item.parent.model_spec)"
+                    class="ledger-related-item__meta"
+                  >
+                    {{ displayLedgerModelSpec(item.parent.model_spec) }}
                   </span>
-                  <span class="ledger-child-item__extra">
-                    <span>{{ child.quantity }} {{ child.unit_name }}</span>
-                    <span v-if="child.child_count > 0" class="ledger-child-item__badge">
-                      下级 {{ child.child_count }} 项
+                </span>
+                <span class="ledger-related-item__hint">查看</span>
+              </button>
+              <span v-else class="ledger-detail-empty">无所属台账</span>
+            </section>
+
+            <section class="ledger-detail-related-section">
+              <div class="dialog-section-title">下级台账（{{ childItems.length }}）</div>
+              <ul v-if="childItems.length" class="ledger-related-list">
+                <li v-for="child in childItems" :key="child.id">
+                  <button type="button" class="ledger-related-item" @click="openItem(child.id)">
+                    <span class="ledger-related-item__main">
+                      <span class="ledger-related-item__name">{{ child.name }}</span>
+                      <span
+                        v-if="displayLedgerModelSpec(child.model_spec)"
+                        class="ledger-related-item__meta"
+                      >
+                        {{ displayLedgerModelSpec(child.model_spec) }}
+                      </span>
                     </span>
-                  </span>
-                </button>
-              </li>
-            </ul>
-            <span v-else class="ledger-detail-empty">暂无下级台账</span>
+                    <span class="ledger-related-item__extra">
+                      <span>{{ child.quantity }} {{ child.unit_name }}</span>
+                      <span v-if="child.child_count > 0" class="ledger-related-item__badge">
+                        下级 {{ child.child_count }} 项
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+              <span v-else class="ledger-detail-empty">暂无下级台账</span>
+            </section>
           </n-tab-pane>
 
-          <n-tab-pane name="images" :tab="`图片附件（${item.images.length}）`">
-            <ImageThumbnails v-if="item.images.length" :images="item.images" :max="9" :size="64" />
+          <n-tab-pane name="notes" tab="备注与附件">
+            <div class="dialog-section-title">备注</div>
+            <div class="ledger-detail-remark" :class="{ 'is-empty': !item.remark }">
+              {{ item.remark || '暂无备注' }}
+            </div>
+            <div class="dialog-section-title ledger-detail-attachment-title">
+              图片附件（{{ item.images.length }}）
+            </div>
+            <ImageThumbnails v-if="item.images.length" :images="item.images" :max="9" :size="72" />
             <span v-else class="ledger-detail-empty">暂无图片</span>
           </n-tab-pane>
         </n-tabs>
@@ -272,7 +277,7 @@ function handleChildSaved(): void {
       <div v-else-if="itemError && !loading" class="ledger-detail-error">
         <n-empty :description="errorMessage">
           <template #extra>
-            <n-button size="small" @click="reload">重试</n-button>
+            <n-button @click="reload">重试</n-button>
           </template>
         </n-empty>
       </div>
@@ -282,26 +287,10 @@ function handleChildSaved(): void {
     <template #footer>
       <div class="modal-footer">
         <div class="modal-footer-left">
-          <n-button v-if="canWrite && item" @click="showCreateChild = true">
-            <template #icon>
-              <n-icon><AddOutline /></n-icon>
-            </template>
-            新增下级
-          </n-button>
-          <n-button v-if="canWrite && item" type="primary" secondary @click="showEdit = true">
-            <template #icon>
-              <n-icon><CreateOutline /></n-icon>
-            </template>
-            编辑
-          </n-button>
+          <n-button v-if="canWrite && item" @click="showCreateChild = true">新增下级</n-button>
+          <n-button v-if="canWrite && item" @click="showEdit = true">编辑</n-button>
         </div>
         <div class="modal-footer-right">
-          <n-button v-if="item" @click="showShare = true">
-            <template #icon>
-              <n-icon><ShareSocialOutline /></n-icon>
-            </template>
-            分享
-          </n-button>
           <n-button type="primary" @click="requestClose">关闭</n-button>
         </div>
       </div>
@@ -322,48 +311,49 @@ function handleChildSaved(): void {
     @saved="handleChildSaved"
     @deleted="handleChildSaved"
   />
-  <ShareLinkDialog
-    v-model:show="showShare"
-    share-type="ledger_item"
-    :item-ids="item ? [item.id] : []"
-    title="台账"
-  />
 </template>
 
 <style scoped>
-.ledger-detail-hero {
+.ledger-detail-summary {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ledger-detail-hero__heading {
-  display: flex;
-  align-items: baseline;
   flex-wrap: wrap;
-  gap: 10px;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface-soft);
+}
+
+.ledger-detail-model-line {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
+  margin-right: auto;
 }
 
-.ledger-detail-name {
-  margin: 0;
-  color: var(--color-text-strong);
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-
-.ledger-detail-model {
+.ledger-detail-model-label {
+  flex: none;
   color: var(--color-text-muted);
-  font-size: 13px;
+  font-size: var(--dialog-caption-size, 12px);
+  line-height: 1.4;
+}
+
+.ledger-detail-model-value {
+  min-width: 0;
   overflow-wrap: anywhere;
+  color: var(--color-text-strong);
+  font-size: var(--dialog-body-size, 13px);
+  font-weight: 500;
+  line-height: 1.45;
 }
 
 .ledger-detail-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+  justify-content: flex-end;
 }
 
 .ledger-detail-tags :deep(.n-tag) {
@@ -379,13 +369,13 @@ function handleChildSaved(): void {
 }
 
 .ledger-detail-fields {
-  gap: 12px 20px;
+  gap: 14px 20px;
 }
 
 .ledger-detail-field {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   min-width: 0;
 }
 
@@ -402,26 +392,15 @@ function handleChildSaved(): void {
 .ledger-detail-value {
   color: var(--color-text-strong);
   font-size: var(--dialog-body-size, 13px);
-  line-height: 1.5;
+  line-height: var(--dialog-body-line-height, 1.5);
   overflow-wrap: anywhere;
 }
 
-.ledger-detail-multiline {
-  white-space: pre-wrap;
+.ledger-detail-related-section + .ledger-detail-related-section {
+  margin-top: 16px;
 }
 
-.ledger-detail-parent-link {
-  padding: 0;
-  height: auto;
-  vertical-align: top;
-}
-
-.ledger-detail-empty {
-  color: var(--color-text-muted);
-  font-size: var(--dialog-body-size, 13px);
-}
-
-.ledger-child-list {
+.ledger-related-list {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -430,72 +409,108 @@ function handleChildSaved(): void {
   list-style: none;
 }
 
-.ledger-child-item {
+.ledger-related-item {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
-  padding: 7px 9px;
+  padding: 9px 12px;
   border: 1px solid var(--color-border-subtle);
   border-radius: 8px;
-  background: var(--color-surface);
+  background: var(--color-surface-soft);
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
-.ledger-child-item:hover {
+.ledger-related-item:hover {
   border-color: var(--color-primary-border);
   background: var(--color-primary-soft);
 }
 
-.ledger-child-item__main {
+.ledger-related-item__main {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
 }
 
-.ledger-child-item__name {
+.ledger-related-item__name {
   overflow: hidden;
   color: var(--color-text-strong);
+  font-size: var(--dialog-body-size, 13px);
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ledger-child-item__meta {
+.ledger-related-item__meta {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--dialog-caption-size, 12px);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ledger-child-item__extra {
+.ledger-related-item__hint {
+  flex: none;
+  color: var(--color-primary);
+  font-size: var(--dialog-caption-size, 12px);
+}
+
+.ledger-related-item__extra {
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: flex-end;
-  gap: 1px;
+  gap: 2px;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: var(--dialog-caption-size, 12px);
 }
 
-.ledger-child-item__badge {
+.ledger-related-item__badge {
   color: var(--color-primary);
+}
+
+.ledger-detail-remark {
+  min-height: 42px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 8px;
+  background: var(--color-surface-soft);
+  color: var(--color-text-strong);
+  font-size: var(--dialog-body-size, 13px);
+  line-height: var(--dialog-body-line-height, 1.5);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.ledger-detail-remark.is-empty {
+  color: var(--color-text-muted);
+}
+
+.ledger-detail-attachment-title {
+  margin-top: 16px;
+}
+
+.ledger-detail-empty {
+  color: var(--color-text-muted);
+  font-size: var(--dialog-body-size, 13px);
 }
 
 .ledger-detail-error {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 180px;
+  min-height: 160px;
 }
 
 .ledger-detail-placeholder {
-  min-height: 180px;
+  min-height: 160px;
 }
 </style>
