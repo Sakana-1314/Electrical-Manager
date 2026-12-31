@@ -844,7 +844,8 @@ paths:
       tags:
       - 智能体
       summary: 智能体列表
-      description: 需要 `ai:use` 或 `system:admin` 权限位；返回代码侧固定的智能体目录（`tools_enabled`、绑定工具数量 `tool_count`、是否启用与 `usable`），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
+      description: 需要 `ai:use` 或 `system:admin` 权限位；返回代码侧固定的智能体目录（`tools_enabled`、绑定工具数量
+        `tool_count`、是否启用与 `usable`），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
       operationId: list_agents_api_v1_agent_agents_get
       security:
       - HTTPBearer: []
