@@ -7,6 +7,7 @@ import { useThemeStore } from './stores/theme'
 import { loadNaiveDarkTheme } from './utils/naiveDarkTheme'
 import { installEscapeLayerGuard } from './utils/escape'
 import { installStaleChunkRecovery, resumePendingRoute } from './utils/staleChunk'
+import { detectMiniProgramWebview } from './utils/miniProgramWebview'
 import './styles.css'
 
 async function bootstrap() {
@@ -20,6 +21,8 @@ async function bootstrap() {
   // 外观（自动 / 浅色 / 深色）在 mount 前落到 <html>，与 index.html 的首屏预置脚本一致，避免闪主题。
   const theme = useThemeStore(pinia)
   theme.apply()
+  // 通过微信 JS-SDK 的 wx.miniProgram.getEnv 检测是否在小程序 web-view 内（不阻塞首屏）。
+  void detectMiniProgramWebview()
   // 双后端：先并发探测所有候选地址并选出延迟更低的线路，后续所有请求都走选中的地址；
   // 只配置一条地址时立即返回，不产生额外请求。
   await ensureBackendSelected()

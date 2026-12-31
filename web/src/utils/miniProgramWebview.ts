@@ -1,19 +1,28 @@
+import { ref } from 'vue'
+
 /**
- * 小程序内嵌网页版（web-view）的识别与退出。
+ * 小程序内嵌网页版（web-view）环境检测与退出。
  *
- * 小程序「进入网页版」通过 `/web-open` 的一次性交接码进入，入口页在 sessionStorage 写下标记；
- * 同一 web-view 会话内刷新、切换业务路由都保持该标记，左下角用户菜单据此把「退出登录」
- * 替换为「退出网页版」。普通浏览器直接打开站点没有标记（UA 也不含 miniProgram），仍显示「退出登录」。
+ * 微信 JS-SDK 在 index.html 中通过 `<script async>` 引入（静态站 CSP 的 script-src
+ * 已放行 `https://res.wx.qq.com`）。是否处于小程序 web-view 由 `wx.miniProgram.getEnv`
+ * 判定（回调参数 `miniprogram`）：
+ * - 小程序 web-view 内回调为 true，左下角用户菜单把「退出登录」替换为「退出网页版」；
+ * - 微信内置浏览器 / 普通浏览器为 false（非微信浏览器不会触发回调，按普通网页处理）。
  *
- * 退出时按需加载微信官方 JS-SDK，调用 `wx.miniProgram.reLaunch` 回到小程序首页；
- * 不清除浏览器里的登录态——web-view 关闭后重新进入会走新的交接码兑换并覆盖会话。
+ * 退出网页版调用 `wx.miniProgram.reLaunch('/pages/home/home')` 返回小程序首页，
+ * 不清除浏览器登录态——web-view 关闭后重新进入会走新的交接码兑换并覆盖会话。
  */
-export const MINI_PROGRAM_WEBVIEW_STORAGE_KEY = 'mini_program_webview'
 export const MINI_PROGRAM_HOME_URL = '/pages/home/home'
-export const WECHAT_JSSDK_URL = 'https://res.wx.qq.com/open/js/jweixin-1.6.0.js'
+
+/** 等待 `async` 脚本加载的轮询间隔与上限。 */
+const SDK_POLL_INTERVAL_MS = 50
+const SDK_LOAD_TIMEOUT_MS = 3000
+/** 非微信浏览器里 jweixin 的 getEnv 不会回调（内部等待 WeixinJSBridge），超时按非小程序环境收口。 */
+const ENV_CALLBACK_TIMEOUT_MS = 1000
 
 export interface WechatMiniProgramApi {
   reLaunch?: (options: { url: string }) => void
+  getEnv?: (callback: (res: { miniprogram?: boolean }) => void) => void
 }
 
 interface WechatSdk {
@@ -22,58 +31,74 @@ interface WechatSdk {
 
 type WechatWindow = Window & { wx?: WechatSdk }
 
-/** `/web-open` 成功或失败进入时打标记：只要是从小程序 web-view 打开的就保留「退出网页版」入口。 */
-export function markMiniProgramWebview(): void {
-  try {
-    sessionStorage.setItem(MINI_PROGRAM_WEBVIEW_STORAGE_KEY, '1')
-  } catch {
-    // 隐私模式 / 存储被禁用：不影响页面，UA 兜底仍可识别小程序环境。
-  }
-}
-
-/** 当前页面是否运行在小程序 web-view 内。 */
-export function isMiniProgramWebview(): boolean {
-  try {
-    if (sessionStorage.getItem(MINI_PROGRAM_WEBVIEW_STORAGE_KEY) === '1') return true
-  } catch {
-    // 同 markMiniProgramWebview。
-  }
-  return /miniProgram/i.test(navigator.userAgent)
-}
+/** 当前是否在小程序 web-view 内；由 `detectMiniProgramWebview()` 的检测结果驱动，供菜单响应式更新。 */
+export const miniProgramWebview = ref(false)
 
 function currentWechatSdk(): WechatSdk | undefined {
   return (window as WechatWindow).wx
 }
 
-let sdkPromise: Promise<WechatSdk> | null = null
-
-/** 按需加载微信 JS-SDK（仅退出网页版时调用；静态站 CSP 已允许 res.wx.qq.com）。 */
-export function loadWechatJssdk(): Promise<WechatSdk> {
-  const existing = currentWechatSdk()
-  if (existing?.miniProgram) return Promise.resolve(existing)
-  if (sdkPromise) return sdkPromise
-  sdkPromise = new Promise<WechatSdk>((resolve, reject) => {
-    const script = document.createElement('script')
-    script.src = WECHAT_JSSDK_URL
-    script.async = true
-    script.onload = () => {
-      const sdk = currentWechatSdk()
-      if (sdk?.miniProgram) resolve(sdk)
-      else reject(new Error('微信 JS-SDK 未提供小程序接口'))
+/** 等待 index.html 的 async 脚本把 `window.wx.miniProgram` 挂上来；超时返回 null。 */
+function waitForWechatSdk(): Promise<WechatMiniProgramApi | null> {
+  const existing = currentWechatSdk()?.miniProgram
+  if (existing?.getEnv) return Promise.resolve(existing)
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (api: WechatMiniProgramApi | null) => {
+      if (settled) return
+      settled = true
+      window.clearInterval(interval)
+      window.clearTimeout(timeout)
+      resolve(api)
     }
-    script.onerror = () => reject(new Error('微信 JS-SDK 加载失败'))
-    document.head.appendChild(script)
-  }).catch((error: unknown) => {
-    sdkPromise = null
-    throw error
+    const check = () => {
+      const api = currentWechatSdk()?.miniProgram
+      if (api?.getEnv) finish(api)
+    }
+    const interval = window.setInterval(check, SDK_POLL_INTERVAL_MS)
+    const timeout = window.setTimeout(() => {
+      const api = currentWechatSdk()?.miniProgram
+      finish(api?.getEnv ? api : null)
+    }, SDK_LOAD_TIMEOUT_MS)
+    check()
   })
-  return sdkPromise
+}
+
+let detection: Promise<boolean> | null = null
+
+/** 通过微信 JS-SDK 的 `wx.miniProgram.getEnv` 检测是否运行在小程序 web-view 内。重复调用复用同一次检测。 */
+export function detectMiniProgramWebview(): Promise<boolean> {
+  if (detection) return detection
+  detection = (async () => {
+    const api = await waitForWechatSdk()
+    if (!api?.getEnv) {
+      miniProgramWebview.value = false
+      return false
+    }
+    const value = await new Promise<boolean>((resolve) => {
+      let settled = false
+      const finish = (result: boolean) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(timer)
+        resolve(result)
+      }
+      const timer = window.setTimeout(() => finish(false), ENV_CALLBACK_TIMEOUT_MS)
+      try {
+        api.getEnv?.((res) => finish(Boolean(res && res.miniprogram)))
+      } catch {
+        finish(false)
+      }
+    })
+    miniProgramWebview.value = value
+    return value
+  })()
+  return detection
 }
 
 /** 退出网页版：返回小程序首页。 */
-export async function exitMiniProgramWebview(): Promise<void> {
-  const sdk = await loadWechatJssdk()
-  const api = sdk.miniProgram
+export function exitMiniProgramWebview(): void {
+  const api = currentWechatSdk()?.miniProgram
   if (!api?.reLaunch) throw new Error('当前环境不支持返回小程序')
   api.reLaunch({ url: MINI_PROGRAM_HOME_URL })
 }

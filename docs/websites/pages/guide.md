@@ -172,7 +172,7 @@ frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 
 | 指令 | 取值理由 |
 | --- | --- |
-| `script-src 'self' https://res.wx.qq.com` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval`。`res.wx.qq.com` 仅用于小程序 web-view 内点击「退出网页版」时按需加载微信官方 JS-SDK（`jweixin-1.6.0.js`），普通浏览器不加载 |
+| `script-src 'self' https://res.wx.qq.com` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval`。`res.wx.qq.com` 用于 `index.html` 以 `async` 引入微信官方 JS-SDK（`jweixin-1.6.0.js`）：通过 `wx.miniProgram.getEnv` 检测是否运行在小程序 web-view 内（据此切换「退出网页版」入口），退出时调用 `wx.miniProgram.reLaunch` 返回小程序首页；非微信浏览器不会触发 `getEnv` 回调 |
 | `style-src 'self' 'unsafe-inline'` | Naive UI / css-render 在运行时插入 `<style>`，且没有 nonce；这是当前唯一保留的 `unsafe-inline` |
 | `img-src 'self' data: blob: https:` | 图片预览使用 data/blob，后端附件可能来自另一个域名的 https |
 | `connect-src 'self' https: wss:` | 接口可部署在独立域名（`VITE_API_BASE_URLS`），需要跨域 https 请求；智能体流式对话使用 `wss://` WebSocket |

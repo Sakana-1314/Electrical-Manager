@@ -69,7 +69,7 @@
 `pages/web-open/web-open?url=…`，由该页的 `<web-view>` 加载网页版。网页端用一次性交接码兑换与密码登录
 相同的完整会话（`access` + `refresh` + 用户信息），并先解析写回当前项目再落到工作台，避免进入业务页后
 因缺少 `project_id` 报 `PROJECT_REQUIRED`。需要在小程序后台把 `APP_WEB_BASE_URL` 的域名配置为业务域名。
-在小程序 web-view 会话内，网页版左下角用户菜单不提供「退出登录」，改为「退出网页版」（通过微信 JS-SDK `wx.miniProgram.reLaunch` 返回小程序首页 `/pages/home/home`）。
+网页版通过引入微信 JS-SDK 调用 `wx.miniProgram.getEnv` 检测是否在小程序 web-view 内：是则左下角用户菜单不提供「退出登录」，改为「退出网页版」（通过 `wx.miniProgram.reLaunch` 返回小程序首页 `/pages/home/home`）。
 
 ## 分享查看（小程序内 web-view）
 
