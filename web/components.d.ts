@@ -82,6 +82,7 @@ declare module 'vue' {
     NTabPane: typeof import('naive-ui')['NTabPane']
     NTabs: typeof import('naive-ui')['NTabs']
     NTag: typeof import('naive-ui')['NTag']
+    NTree: typeof import('naive-ui')['NTree']
     OperationDetailModal: typeof import('./src/components/OperationDetailModal.vue')['default']
     OperationLinesEditor: typeof import('./src/components/OperationLinesEditor.vue')['default']
     PasswordInput: typeof import('./src/components/PasswordInput.vue')['default']

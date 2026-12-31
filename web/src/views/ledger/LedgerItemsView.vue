@@ -20,6 +20,7 @@ import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import { preventTableColumnCompression, tableColumnWidths } from '@/constants/table'
 import { usePagedTable } from '@/composables/usePagedTable'
 import { useAuthStore } from '@/stores/auth'
+import { markListStale } from '@/composables/useListRefresh'
 import {
   initialLedgerFilters,
   ledgerFiltersFromQuery,
@@ -64,7 +65,7 @@ const {
     }),
   initialFilters: initialLedgerFilters,
   urlSync: {
-    routeName: 'ledger-items',
+    routeName: 'ledger-table',
     fromQuery: (route) => ledgerFiltersFromQuery(route.query as Record<string, unknown>),
     toQuery: (f) => ledgerQuery(f),
   },
@@ -321,6 +322,11 @@ function rowProps(row: LedgerItem) {
   }
 }
 
+function handleMutated(): void {
+  markListStale('ledger-browse')
+  void query()
+}
+
 async function loadTags(): Promise<void> {
   try {
     tags.value = await ledgerApi.tags()
@@ -395,7 +401,8 @@ onMounted(loadTags)
     <LedgerItemFormModal
       v-model:show="showModal"
       :item-id="editingId"
-      @saved="query"
+      @saved="handleMutated"
+      @deleted="handleMutated"
       @open-item="openItem"
     />
     <ShareLinkDialog

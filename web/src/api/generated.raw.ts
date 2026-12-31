@@ -2256,6 +2256,26 @@ export interface paths {
         patch: operations["update_ledger_tag_api_v1_ledger_tags__tag_id__patch"];
         trace?: never;
     };
+    "/api/v1/ledger/tree": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 台账浏览树
+         * @description 台账浏览页左侧的位置 / 设备混合树：位置按顶层台账的 subitem_no 归组，设备与元器件层级由 parent_id 表达；返回全部台账节点摘要，用于展示树、面包屑与当前层级表。
+         */
+        get: operations["get_ledger_tree_api_v1_ledger_tree_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/ledger/items": {
         parameters: {
             query?: never;
@@ -5798,6 +5818,141 @@ export interface components {
             unit_name: string;
             /** Child Count */
             child_count: number;
+        };
+        /**
+         * LedgerTreeLocationRead
+         * @description 台账浏览左侧树的位置分组信息（按顶层台账的 subitem_no 归组）。
+         * @example {
+         *       "key": "TG-2026-011",
+         *       "label": "TG-2026-011",
+         *       "root_count": 1
+         *     }
+         */
+        LedgerTreeLocationRead: {
+            /**
+             * Key
+             * @description 位置分组键：顶层台账的 subitem_no，未填写位置为空串
+             */
+            key: string;
+            /**
+             * Label
+             * @description 位置分组展示名：subitem_no 原值或「未设置位置」
+             */
+            label: string;
+            /**
+             * Root Count
+             * @description 该位置分组下的顶层台账数量
+             */
+            root_count: number;
+        };
+        /**
+         * LedgerTreeItemRead
+         * @description 台账浏览树的节点摘要（不包含图片与标签等详情字段）。
+         * @example {
+         *       "id": 1,
+         *       "parent_id": null,
+         *       "name": "1# 回转窑主电机",
+         *       "model_spec": "YKK-450-6 355kW",
+         *       "subitem_no": "TG-2026-011",
+         *       "child_count": 0
+         *     }
+         */
+        LedgerTreeItemRead: {
+            /** Id */
+            id: number;
+            /**
+             * Parent Id
+             * @description 所属台账 id；为空表示顶层台账
+             */
+            parent_id?: number | null;
+            /** Name */
+            name: string;
+            /** Model Spec */
+            model_spec: string;
+            /** Subitem No */
+            subitem_no?: string | null;
+            /**
+             * Child Count
+             * @description 直接下级台账数量
+             */
+            child_count: number;
+        };
+        /**
+         * LedgerTreeRead
+         * @description 台账浏览左侧的位置 / 设备混合树数据。
+         * @example {
+         *       "locations": [
+         *         {
+         *           "key": "TG-2026-011",
+         *           "label": "TG-2026-011",
+         *           "root_count": 1
+         *         },
+         *         {
+         *           "key": "TG-2026-021",
+         *           "label": "TG-2026-021",
+         *           "root_count": 1
+         *         },
+         *         {
+         *           "key": "",
+         *           "label": "未设置位置",
+         *           "root_count": 2
+         *         }
+         *       ],
+         *       "items": [
+         *         {
+         *           "id": 1,
+         *           "parent_id": null,
+         *           "name": "1# 回转窑主电机",
+         *           "model_spec": "YKK-450-6 355kW",
+         *           "subitem_no": "TG-2026-011",
+         *           "child_count": 0
+         *         },
+         *         {
+         *           "id": 2,
+         *           "parent_id": 3,
+         *           "name": "低压抽屉柜",
+         *           "model_spec": "MNS-400 8E/2",
+         *           "subitem_no": "TG-2026-014",
+         *           "child_count": 0
+         *         },
+         *         {
+         *           "id": 3,
+         *           "parent_id": null,
+         *           "name": "高压开关柜",
+         *           "model_spec": "KYN28A-12 05",
+         *           "subitem_no": null,
+         *           "child_count": 1
+         *         },
+         *         {
+         *           "id": 4,
+         *           "parent_id": null,
+         *           "name": "窑尾高温风机变频器",
+         *           "model_spec": "ACS880-07-0320A-3",
+         *           "subitem_no": "TG-2026-021",
+         *           "child_count": 0
+         *         },
+         *         {
+         *           "id": 5,
+         *           "parent_id": null,
+         *           "name": "现场压力变送器",
+         *           "model_spec": "EJA530E-JCS4N",
+         *           "subitem_no": null,
+         *           "child_count": 0
+         *         }
+         *       ]
+         *     }
+         */
+        LedgerTreeRead: {
+            /**
+             * Locations
+             * @description 位置分组列表（按子项号自然排序，未设置位置在最后）
+             */
+            locations: components["schemas"]["LedgerTreeLocationRead"][];
+            /**
+             * Items
+             * @description 全部台账节点摘要（按 id 升序）
+             */
+            items: components["schemas"]["LedgerTreeItemRead"][];
         };
         /**
          * LedgerItemRead
@@ -35707,6 +35862,157 @@ export interface operations {
             };
         };
     };
+    get_ledger_tree_api_v1_ledger_tree_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "locations": [
+                     *         {
+                     *           "key": "TG-2026-011",
+                     *           "label": "TG-2026-011",
+                     *           "root_count": 1
+                     *         },
+                     *         {
+                     *           "key": "TG-2026-021",
+                     *           "label": "TG-2026-021",
+                     *           "root_count": 1
+                     *         },
+                     *         {
+                     *           "key": "",
+                     *           "label": "未设置位置",
+                     *           "root_count": 2
+                     *         }
+                     *       ],
+                     *       "items": [
+                     *         {
+                     *           "id": 1,
+                     *           "parent_id": null,
+                     *           "name": "1# 回转窑主电机",
+                     *           "model_spec": "YKK-450-6 355kW",
+                     *           "subitem_no": "TG-2026-011",
+                     *           "child_count": 0
+                     *         },
+                     *         {
+                     *           "id": 2,
+                     *           "parent_id": 3,
+                     *           "name": "低压抽屉柜",
+                     *           "model_spec": "MNS-400 8E/2",
+                     *           "subitem_no": "TG-2026-014",
+                     *           "child_count": 0
+                     *         },
+                     *         {
+                     *           "id": 3,
+                     *           "parent_id": null,
+                     *           "name": "高压开关柜",
+                     *           "model_spec": "KYN28A-12 05",
+                     *           "subitem_no": null,
+                     *           "child_count": 1
+                     *         },
+                     *         {
+                     *           "id": 4,
+                     *           "parent_id": null,
+                     *           "name": "窑尾高温风机变频器",
+                     *           "model_spec": "ACS880-07-0320A-3",
+                     *           "subitem_no": "TG-2026-021",
+                     *           "child_count": 0
+                     *         },
+                     *         {
+                     *           "id": 5,
+                     *           "parent_id": null,
+                     *           "name": "现场压力变送器",
+                     *           "model_spec": "EJA530E-JCS4N",
+                     *           "subitem_no": null,
+                     *           "child_count": 0
+                     *         }
+                     *       ]
+                     *     }
+                     */
+                    "application/json": components["schemas"]["LedgerTreeRead"];
+                };
+            };
+            /** @description 业务校验失败 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "NOT_FOUND",
+                     *       "message": "二级库物资不存在",
+                     *       "details": {},
+                     *       "request_id": "3e8bde7a-5efd-4970-a60e-3fc57a9f7654"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 未认证或凭证无效 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "UNAUTHORIZED",
+                     *       "message": "请先登录",
+                     *       "details": {},
+                     *       "request_id": "7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 权限不足 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "FORBIDDEN",
+                     *       "message": "没有执行此操作的权限",
+                     *       "details": {},
+                     *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "code": "VALIDATION_ERROR",
+                     *       "message": "请求字段或筛选参数不合法",
+                     *       "details": {},
+                     *       "request_id": "caf23a6c-e039-448d-a4bf-451c669db663"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ApiError"];
+                };
+            };
+        };
+    };
     list_ledger_items_api_v1_ledger_items_get: {
         parameters: {
             query?: {
@@ -35717,6 +36023,10 @@ export interface operations {
                 tag_ids?: string | null;
                 /** @description 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点 */
                 node_scope?: "leaf" | "parent" | "all";
+                /** @description 只看指定层级的直接台账：root 为顶层台账，正整数为所属台账 id */
+                parent_id?: string | null;
+                /** @description 只看某位置分组下的顶层台账（匹配 subitem_no；__unassigned__ 表示未填写位置） */
+                location?: string | null;
             };
             header?: never;
             path?: never;

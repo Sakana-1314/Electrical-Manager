@@ -18,7 +18,7 @@
 | `/api/v1/warehouse/*` | 二级库物资（`/materials...`）、库存余额/流水（`/inventory/balances`、`/inventory/operations...`）、华星总库存（`/huaxing-inventory...`）、二级库 Lite（`/lite-inventory...`） |
 | `/api/v1/procurement/*` | 申购计划（`/plans`）、周期性计划（`/plan-templates`）、申购记录（`/records`）、同步（`/record-sync`）、物料编码（`/material-codes`）、分享链接（`/shares`）、导出任务（`/export-jobs`） |
 | `/api/v1/hazards/*` | 隐患台账（`/hazards` 本身即列表/新建）、筛选项/统计、责任单位（`/hazards/units`）、隐患类型（`/hazards/types`） |
-| `/api/v1/ledger/*` | 台账记录（`/ledger/items`）、标签（`/ledger/tags`）、标签候选（`/ledger/tag-options`） |
+| `/api/v1/ledger/*` | 台账记录（`/ledger/items`，支持浏览层级 `parent_id` / `location` 筛选）、台账浏览树（`/ledger/tree`）、标签（`/ledger/tags`）、标签候选（`/ledger/tag-options`） |
 | `/api/v1/work/*` | 工作任务（`/work/tasks`）、任务标签（`/work/tags`） |
 | `/api/v1/repairs/*` | 报修单、接单 / 完成 / 验收 / 撤销、统计 |
 | `/api/v1/dashboard/*` | 工作台聚合（`/dashboard/summary`） |

@@ -1,4 +1,4 @@
-// Package ledger 是台账管理接口：台账总览（台账记录）与分层标签（`/ledger`）。
+// Package ledger 是台账管理接口：台账记录（台账表 / 台账浏览 / 详情）与分层标签（`/ledger`）。
 //
 // 权限：读取对所有登录用户开放；写操作需要 LedgerWriter（超级管理员 / 台账管理员）。
 package ledger
@@ -23,6 +23,7 @@ func Register(r *web.Router) {
 	g.DELETE("/tags/{tag_id}", deleteTag, auth.LedgerWriter)
 	g.GET("/tag-options", tagOptions, auth.LedgerReader)
 
+	g.GET("/tree", treeItems, auth.LedgerReader)
 	g.GET("/items", listItems, auth.LedgerReader)
 	g.GET("/items/{item_id}", getItem, auth.LedgerReader)
 	g.GET("/items/{item_id}/share-image", itemShareImage, auth.LedgerReader)
@@ -112,16 +113,27 @@ func deleteTag(c *web.Ctx) error {
 
 // ===== 台账记录 =====
 
+// treeItems 台账浏览左侧位置 / 设备混合树（位置分组 + 全部台账节点摘要）。
+func treeItems(c *web.Ctx) error {
+	out, err := svc.Tree(c.DB)
+	if err != nil {
+		return err
+	}
+	return c.OK(out)
+}
+
 func listItems(c *web.Ctx) error {
 	p := c.Params()
 	page, size := p.Page()
 	keyword := p.QueryStr("keyword", "max=255")
 	tagIDs := p.QueryStr("tag_ids", "max=500")
 	nodeScope := p.QueryStrDefault("node_scope", "leaf", "oneof=leaf|parent|all")
+	parentID := p.QueryStr("parent_id", "max=20,pattern=^(root|[1-9][0-9]*)$")
+	location := p.QueryStrNonEmpty("location", "max=64")
 	if err := p.Err(); err != nil {
 		return err
 	}
-	items, total, err := svc.ListItems(c.DB, keyword, tagIDs, &nodeScope, page, size)
+	items, total, err := svc.ListItemsFiltered(c.DB, keyword, tagIDs, &nodeScope, parentID, location, page, size)
 	if err != nil {
 		return err
 	}

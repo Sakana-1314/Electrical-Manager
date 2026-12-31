@@ -5,7 +5,7 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// ===== 台账管理（台账总览 / 标签管理） =====
+// ===== 台账管理（台账表 / 台账浏览 / 标签管理） =====
 
 const (
 	// LedgerImageLimit 台账记录最多 9 张图片。
@@ -73,6 +73,31 @@ type LedgerItemChildRead struct {
 	Quantity   int64  `json:"quantity"`
 	UnitName   string `json:"unit_name"`
 	ChildCount int64  `json:"child_count"`
+}
+
+// LedgerTreeLocationRead 台账浏览左侧树的位置分组：按顶层台账的 subitem_no 归组。
+type LedgerTreeLocationRead struct {
+	// Key 位置分组键：subitem_no 原值，未填写位置为空串。
+	Key string `json:"key"`
+	// Label 展示名：subitem_no 或「未设置位置」。
+	Label     string `json:"label"`
+	RootCount int64  `json:"root_count"`
+}
+
+// LedgerTreeItemRead 台账浏览树的节点摘要：层级由 parent_id 表达，位置分组由根节点的 subitem_no 决定。
+type LedgerTreeItemRead struct {
+	ID         int64   `json:"id"`
+	ParentID   *int64  `json:"parent_id"`
+	Name       string  `json:"name"`
+	ModelSpec  string  `json:"model_spec"`
+	SubitemNo  *string `json:"subitem_no"`
+	ChildCount int64   `json:"child_count"`
+}
+
+// LedgerTreeRead 台账浏览的混合树数据：位置分组 + 全部台账节点（id / parent_id / child_count）。
+type LedgerTreeRead struct {
+	Locations []LedgerTreeLocationRead `json:"locations"`
+	Items     []LedgerTreeItemRead     `json:"items"`
 }
 
 // LedgerItemRead 台账记录：标签以 id 列表返回，并附名称与完整路径；记录支持父子层级。

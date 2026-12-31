@@ -654,6 +654,7 @@ async def test_ledger_write_requires_ledger_admin(client: AsyncClient) -> None:
     # 读取按 ledger:read 门禁：只读用户有该权限位，仓库管理员没有
     assert (await client.get("/api/v1/ledger/tags", headers=readonly_headers)).status_code == 200
     assert (await client.get("/api/v1/ledger/items", headers=readonly_headers)).status_code == 200
+    assert (await client.get("/api/v1/ledger/tree", headers=readonly_headers)).status_code == 200
     denied_read = await client.get("/api/v1/ledger/items", headers=warehouse_headers)
     assert denied_read.status_code == 403, denied_read.text
     assert denied_read.json()["code"] == "PERMISSION_DENIED"
@@ -870,3 +871,75 @@ async def test_ledger_hierarchy_leaf_filter_and_parent_links(client: AsyncClient
         headers={**headers, "If-Match": str(parent["version"])},
     )
     assert removed.status_code == 204, removed.text
+
+
+async def test_ledger_browse_tree_and_level_filters(client: AsyncClient) -> None:
+    """台账浏览：位置 / 设备混合树与当前层级列表（位置、顶层与直接下级筛选）。"""
+    headers = await auth_headers(client, "ledger")
+    cabinet = await create_item(
+        client, headers, name="配电柜", model_spec="606AK201", subitem_no="606"
+    )
+    component = await create_item(
+        client,
+        headers,
+        name="塑壳断路器",
+        model_spec="NSX250F",
+        unit_name="个",
+        parent_id=cabinet["id"],
+    )
+    another_cabinet = await create_item(
+        client, headers, name="配电柜", model_spec="606AK202", subitem_no="606"
+    )
+    other_area = await create_item(
+        client, headers, name="高压柜", model_spec="KYN28A-12", subitem_no="101"
+    )
+    unassigned = await create_item(client, headers, name="独立台账", model_spec="SOLO-1")
+
+    tree_resp = await client.get("/api/v1/ledger/tree", headers=headers)
+    assert tree_resp.status_code == 200, tree_resp.text
+    tree = tree_resp.json()
+    # 位置分组按子项号自然排序，未填写位置排最后
+    assert [(row["key"], row["label"], row["root_count"]) for row in tree["locations"]] == [
+        ("101", "101", 1),
+        ("606", "606", 2),
+        ("", "未设置位置", 1),
+    ]
+    tree_items = {row["id"]: row for row in tree["items"]}
+    assert set(tree_items) == {
+        cabinet["id"],
+        component["id"],
+        another_cabinet["id"],
+        other_area["id"],
+        unassigned["id"],
+    }
+    assert tree_items[cabinet["id"]]["child_count"] == 1
+    assert tree_items[component["id"]]["parent_id"] == cabinet["id"]
+
+    async def level(**params: object) -> list[int]:
+        response = await client.get(
+            "/api/v1/ledger/items",
+            headers=headers,
+            params={"node_scope": "all", "page_size": 100, **params},
+        )
+        assert response.status_code == 200, response.text
+        return [row["id"] for row in response.json()["items"]]
+
+    # 全部位置：只看顶层台账
+    assert set(await level(parent_id="root")) == {
+        cabinet["id"],
+        another_cabinet["id"],
+        other_area["id"],
+        unassigned["id"],
+    }
+    # 位置 606：顶层设备
+    assert set(await level(location="606")) == {cabinet["id"], another_cabinet["id"]}
+    # 未设置位置
+    assert await level(location="__unassigned__") == [unassigned["id"]]
+    # 选中设备：只展示直接下级
+    assert await level(parent_id=str(cabinet["id"])) == [component["id"]]
+
+    invalid = await client.get(
+        "/api/v1/ledger/items", headers=headers, params={"parent_id": "abc"}
+    )
+    assert invalid.status_code == 422, invalid.text
+    assert invalid.json()["code"] == "VALIDATION_ERROR"

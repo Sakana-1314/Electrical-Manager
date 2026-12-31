@@ -125,7 +125,10 @@ web/src/
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
 | `/hazard-units` | `hazard-units` | `views/hazard/HazardUnitsView.vue` | 需登录 | 责任单位：单位与责任人一一对应、行内启停 |
-| `/ledger/items` | `ledger-items` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账总览：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 所属台账 / 标签完整路径 / 数量（合并单位展示）/ 用途 / 制作人 / 审核人 / 备注 / 图片）、关键字与标签多选及台账层级筛选（默认只查叶子节点，可切仅父节点 / 全部节点）、勾选记录后可链接分享、分页/列显隐与 URL 同步、整行点击编辑弹窗 |
+| `/ledger/browse` | `ledger-browse` | `views/ledger/LedgerBrowseView.vue`（`keepAlive`） | 需登录 | 台账浏览：左侧位置 / 设备混合树（顶层台账按 `subitem_no` 归入位置、设备与元器件按 `parent_id` 展开、关键字搜索），右侧当前层级台账表（`node_scope=all` + `location` 或 `parent_id` 筛选）、面包屑、树节点选中状态与 `?location=` / `?item=` URL 同步、按当前选中位置 / 设备预填新增台账 |
+| `/ledger/browse/:itemId` | `ledger-item-detail` | `views/ledger/LedgerItemDetail.vue` | 需登录 | 台账详情页：完整字段（所属台账 / 位置 / 数量 / 用途 / 制作人 / 审核人 / 备注）、标签路径、图片附件、下级台账列表与所属 / 下级台账快捷跳转，支持新增下级、编辑弹窗（含删除）与单条分享；资源不存在时展示重试空态 |
+| `/ledger/table` | `ledger-table` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账表：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 所属台账 / 标签完整路径 / 数量（合并单位展示）/ 用途 / 制作人 / 审核人 / 备注 / 图片）、关键字与标签多选及台账层级筛选（默认只查叶子节点，可切仅父节点 / 全部节点）、勾选记录后可链接分享、分页/列显隐与 URL 同步、整行点击编辑弹窗；旧 `/ledger/items` 重定向到本页并保留查询参数 |
+| `/ledger/items` | — | 重定向到 `ledger-table` | 需登录 | 旧台账总览入口兼容：重定向到 `/ledger/table` 并保留查询参数 |
 | `/ledger/tags` | `ledger-tags` | `views/ledger/LedgerTagsView.vue` | 需登录 | 标签管理：横向树（至多 3 层，`vue3-tree-org`）、节点上的数字是「使用该标签的台账记录数」（`item_count`，只算直接引用，不含子标签的使用量，含 0）、节点悬停浮层看备注、按「孤立标签 / 树标签」筛选、节点上新增子标签与编辑 |
 | `/work/tasks` | `work-tasks` | `views/work/WorkTasksView.vue`（`keepAlive`） | 需登录 | 工作管理：一行一个任务（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片），按标签 / 完成状态 / 关键字筛选，分页 / 列显隐与 URL 同步，整行点击编辑弹窗（无写权限为只读详情） |
 | `/repairs` | `repair-report` | `views/repair/RepairReportView.vue`（`keepAlive`，按视口切换 `RepairMobileReport` / `RepairDesktopReport`） | `repair:read` | 检修作业 · 报修：只列「我提交的」报修单。**手机（≤768px）**：问卷式报修表单（必填问题编号、选填折叠、现场照片）+ 我的报修记录卡片（分页、点开详情、本人待接单可直接编辑）；**桌面**：筛选 / 分页 / 列显隐列表 + 报修弹窗（登记需 `repair:create`），整行点击打开详情（接单 / 完成 / 验收 / 撤销按权限出现） |
@@ -170,7 +173,7 @@ web/src/
 | 权限点 | `can(permission)` 查登录用户 `permissions`（后端按位展开的权限键）：`system:admin`、各模块 `:read` / `:write`；`read` 通配命中任一读权限 | `types/navigation.ts`、`stores/auth.ts` |
 | 无权限时 | 静默重定向到落地页（当前权限下可见的第一个主 tab，默认工作台）；无独立 403 页、无全局拦截，页面内用 `auth.can()` 自行隐藏入口 | `router/index.ts`、`layouts/AppLayout.vue` |
 | 功能可见性 | 管理端与小程序端统一按权限位：有 `warehouse:read` 才显示二级库、`huaxing:read` 显示华星总库存等；系统管理页面收口在 `/admin`，父路由统一要求 `system:admin`，用户菜单另提供「管理控制台」入口。**不再有「后台可见功能」配置**；可见性只影响侧栏与落地页推导，不拦路由，接口按同一权限位返回 403 | `utils/navigation.ts`、`layouts/mainMenu.ts`、`layouts/UserMenu.vue` |
-| keep-alive | `meta.keepAlive` 只在 6 个列表路由（`purchase-materials`、`purchase-plan-templates`、`purchase-records`、`hazard-records`、`ledger-items`、`work-tasks`）声明，由 `<keep-alive>` 使用，路由守卫不读该字段 | 同上 |
+| keep-alive | `meta.keepAlive` 只在列表路由（`purchase-materials`、`purchase-plan-templates`、`purchase-records`、`hazard-records`、`ledger-browse`、`ledger-table`、`work-tasks` 等）声明，由 `<keep-alive>` 使用，路由守卫不读该字段 | 同上 |
 ### 状态管理
 `web/src/stores/` 下只有 3 个 store，均为 setup 语法（`defineStore(id, () => {...})`）。
 
@@ -263,7 +266,7 @@ web/src/
 | `agent.ts` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`、`/agent/conversations*` | 智能体列表与管理员维护（名称 / 说明 / 提示词 / 启停 / 删除）、能力目录与管理员启停 / 资源 / 模板维护、当前用户会话 CRUD 与读取消息；`/agent/profile` 仅用于兼容旧后端；流式发送与连接管理由 `agentSocket.ts` 承担并在此重导出 |
 | `agentBot.ts` | `/agent/wechat-bot*` | 微信 ClawBot 绑定：读取绑定概要、创建扫码会话、长轮询扫码状态（`retry: false`）、提交配对数字、解绑；旧后端 404 判定为「未提供该能力」 |
 | `agentSocket.ts` | `GET /agent/ws`（可选 `?project_id=` 工具上下文） | 智能体 WebSocket 客户端：`activeBackendUrl()` 转 `ws(s)`、首帧 `auth`、`ready` 后发送 `turn.start`（`turn_id` / `conversation_id` / `content`）；按 `turn_id` 分发 `turn.event`（`delta` / `tool` / `done` / `error`），`turn.rejected` / 连接错误归一成 `AppError`；鉴权失败刷新令牌重连一次，心跳 `ping` / `pong`，停止发送 `turn.cancel`，页面卸载 `closeAgentSocket()` |
-| `ledger.ts` | `/ledger/items*`、`/ledger/tags*` | 台账记录 CRUD 与分层标签维护（含孤立 / 树标签筛选、标签多选） |
+| `ledger.ts` | `/ledger/tree`、`/ledger/items*`、`/ledger/tags*` | 台账浏览树、台账记录 CRUD（含浏览层级筛选）与分层标签维护（含孤立 / 树标签筛选、标签多选） |
 | `work.ts` | `/work/tasks*`、`/work/tags` | 工作任务 CRUD（一行一个任务）与项目内标签清单（筛选下拉与标签输入辅助共用） |
 | `repairs.ts` | `/repairs*` | 检修作业列表 / 详情 / 概览、报修登记与编辑、接单 / 完成 / 验收 / 撤销 |
 | `files.ts` | `/files/images*` | 图片上传与删除、上传前摘要查重（`dedup-check`）、附件列表、未引用附件软删除与撤销 |
@@ -328,7 +331,7 @@ web/src/
 | `HazardFormModal.vue` | 隐患登记 / 编辑弹窗（新增与编辑共用，删除入口在页脚左下角，责任人由责任单位只读联动） | props：`show: boolean`、`hazardId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
 | `HazardLevelTag.vue` | 隐患等级标签（一般隐患 / 重大隐患），色值取自 `hazardLevelTypes` | props：`level: HazardLevel` |
 | `HazardStatusTag.vue` | 整改状态标签（待整改 / 整改受阻 / 已整改），色值取自 `hazardStatusTypes` | props：`status: HazardStatus` |
-| `LedgerItemFormModal.vue` | 台账记录新增 / 编辑弹窗（所属台账远程搜索选择、标签多选树、制作人 / 审核人、图片上传、下级台账只读列表，删除入口在页脚） | props：`show: boolean`、`itemId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
+| `LedgerItemFormModal.vue` | 台账记录新增 / 编辑弹窗（所属台账远程搜索选择、标签多选树、制作人 / 审核人、图片上传、下级台账只读列表，删除入口在页脚） | props：`show: boolean`、`itemId?: number \| null`（默认 null，null 为新增）、`defaultParentId?: number \| null`、`defaultSubitemNo?: string`（新建时预填所属台账与子项号）；emits：`update:show`、`saved`、`deleted`、`open-item` |
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注；新增子标签时预填上级；标签不配图片） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
 | `RepairFormModal.vue` | 报修登记 / 编辑弹窗（报修时间、报修车间、报送部门、子项 / 设备、故障描述、风险源、报修图片；报修单位默认当前用户所属组织，可改） | props：`show: boolean`、`repair?: Repair \| null`（默认 null，null 为新建）；emits：`update:show`、`saved` |
@@ -596,7 +599,7 @@ server/
 | `api/exportjob` | `/procurement/export-jobs` | `GET /{job_id}` 挂 `auth.CurrentUser`；`GET /files/{file_uuid}` 匿名（全局任务表） |
 | `api/files` | `/files/images` | 分组挂 `auth.SystemScope`；上传 / 查重用各写权限位（`auth.FileWriter`），附件治理用 `auth.SystemAdmin`；读图公开 |
 | `api/hazard` | `/hazards*`、`/hazards/types*`、`/hazards/units*` | `auth.HazardReader`、`auth.HazardWriter`（全局数据） |
-| `api/ledger` | `/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
+| `api/ledger` | `/ledger/tree`、`/ledger/items`、`/ledger/tags`、`/ledger/tag-options` | `auth.LedgerReader`、`auth.LedgerWriter`（全局数据） |
 | `api/work` | `/work/tasks`、`/work/tags` | `auth.WorkReader`、`auth.WorkWriter`（全局数据） |
 | `api/repair` | `/repairs*` | `auth.RepairReader`、`auth.RepairWriter`、`auth.RepairReaderAll`、`auth.RepairWriterAll`（全局数据；自己 / 全局范围在 service 统一判定） |
 | `api/agent` | `/agent/profile`、`/agent/agents*`、`/agent/tools*`、`/agent/resources*`、`/agent/prompt-templates*`（仅供管理端维护与 MCP 模板使用）、`/agent/conversations*`、`/agent/wechat-bot*`、`/agent/ws` | 能力目录与配置读取挂 `auth.AICapabilityReader`（`ai:use` 或 `system:admin`），智能体配置、能力维护与工具启停写操作需 `auth.SystemAdmin`；`/agent/profile`、会话（含 PATCH 归档）与 `GET /agent/ws` 仍要求 `ai:use`（WS 鉴权在连接首帧 `auth` 完成，缺失返回 `PERMISSION_DENIED`）；`project_id` 仅作工具上下文，缺省/无效/停用回退默认项目（不走 HTTP 依赖链） |

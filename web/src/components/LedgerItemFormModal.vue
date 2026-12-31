@@ -34,13 +34,22 @@ import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { useSubmitKey } from '@/composables/useSubmitKey'
 import { useAuthStore } from '@/stores/auth'
 
-const props = withDefaults(defineProps<{ show: boolean; itemId?: number | null }>(), {
-  itemId: null,
-})
+const props = withDefaults(
+  defineProps<{
+    show: boolean
+    itemId?: number | null
+    /** 新建时预选的所属台账（台账浏览 / 详情页「新增下级」入口）。 */
+    defaultParentId?: number | null
+    /** 新建时预填的子项号 / 位置（台账浏览当前选中的位置或父台账）。 */
+    defaultSubitemNo?: string
+  }>(),
+  { itemId: null, defaultParentId: null, defaultSubitemNo: '' },
+)
 
 const emit = defineEmits<{
   'update:show': [value: boolean]
   saved: []
+  deleted: []
   'open-item': [id: number]
 }>()
 
@@ -119,10 +128,10 @@ const tagOptions = computed<TreeSelectOption[]>(
 
 function resetForm(): void {
   Object.assign(form, {
-    parentId: null,
+    parentId: props.defaultParentId ?? null,
     name: '',
     modelSpec: '',
-    subitemNo: '',
+    subitemNo: props.defaultSubitemNo ?? '',
     quantity: 1,
     unitName: '',
     usage: '',
@@ -235,6 +244,21 @@ async function prepare(): Promise<void> {
     tags.value = await ledgerApi.tags()
     if (isEdit.value && props.itemId !== null) {
       applyDetail(await ledgerApi.item(props.itemId))
+    } else if (props.defaultParentId) {
+      try {
+        const parent = await ledgerApi.item(props.defaultParentId)
+        currentParent.value = {
+          id: parent.id,
+          name: parent.name,
+          model_spec: parent.model_spec,
+        }
+        parentOptions.value = [
+          { value: parent.id, label: parentOptionLabel(parent.name, parent.model_spec) },
+        ]
+        if (!form.subitemNo.trim() && parent.subitem_no) form.subitemNo = parent.subitem_no
+      } catch {
+        form.parentId = null
+      }
     }
     markFormClean()
   } catch (error) {
@@ -323,7 +347,7 @@ function confirmDelete(): void {
         const current = await ledgerApi.item(itemId)
         await ledgerApi.deleteItem(itemId, current.version)
         message.success('台账已删除')
-        emit('saved')
+        emit('deleted')
         close()
       } catch (error) {
         message.error(error instanceof Error ? error.message : '删除失败')

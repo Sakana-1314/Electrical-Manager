@@ -37,7 +37,7 @@ export const NAV_FEATURES = [
     permission: 'purchase:read',
   },
   { key: 'hazards', label: '隐患管理', route: 'hazard-records', permission: 'hazard:read' },
-  { key: 'ledger', label: '台账管理', route: 'ledger-items', permission: 'ledger:read' },
+  { key: 'ledger', label: '台账管理', route: 'ledger-browse', permission: 'ledger:read' },
   { key: 'work', label: '工作管理', route: 'work-tasks', permission: 'work:read' },
   // 检修作业：只看自己的报修也要能进入模块（报修 / 接单 / 统计三个页面各自再按权限过滤）
   { key: 'repair', label: '检修作业', route: 'repair-report', permission: 'repair:read' },

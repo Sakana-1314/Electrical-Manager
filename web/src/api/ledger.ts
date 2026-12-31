@@ -8,6 +8,7 @@ import type {
   LedgerTag,
   LedgerTagUpdate,
   LedgerTagWrite,
+  LedgerTree,
   Page,
   PagedQueryParams,
 } from './generated'
@@ -17,6 +18,10 @@ export interface LedgerItemListQuery extends PagedQueryParams {
   keyword?: string
   tag_ids?: string
   node_scope?: 'leaf' | 'parent' | 'all'
+  /** 台账浏览层级：root 只看顶层台账，正整数只看该台账的直接下级 */
+  parent_id?: string
+  /** 台账浏览位置分组：匹配顶层台账的 subitem_no，__unassigned__ 表示未填写位置 */
+  location?: string
 }
 
 /** 标签列表查询：scope 不传即不限（orphan=孤立标签，tree=处在层级里的标签）。 */
@@ -26,6 +31,7 @@ export interface LedgerTagListQuery {
 }
 
 export const ledgerApi = {
+  tree: () => apiClient.get<LedgerTree>('/ledger/tree').then((r) => r.data),
   items: (params?: LedgerItemListQuery) =>
     apiClient.get<Page<LedgerItem>>('/ledger/items', { params }).then((r) => r.data),
   item: (id: number) => apiClient.get<LedgerItem>(`/ledger/items/${id}`).then((r) => r.data),

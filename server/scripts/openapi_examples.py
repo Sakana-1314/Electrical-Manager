@@ -1696,7 +1696,7 @@ def _build_schema_examples() -> dict[str, Any]:
             "version": _HAZARD_READ_ROWS[0]["version"],
         },
         "Page_HazardRead_": _page(_HAZARD_READ_ROWS),
-        # —— 台账管理（台账总览 / 分层标签）——
+        # —— 台账管理（台账表 / 台账浏览 / 分层标签）——
         "LedgerTagRead": _LEDGER_TAG_ROWS[1],
         "LedgerTagCreate": {
             "parent_id": 1,
@@ -1711,6 +1711,9 @@ def _build_schema_examples() -> dict[str, Any]:
             "version": 1,
         },
         "LedgerTagRefRead": _LEDGER_ITEM_ROWS[1]["tags"][0],
+        "LedgerTreeLocationRead": _LEDGER_TREE["locations"][0],
+        "LedgerTreeItemRead": _LEDGER_TREE["items"][0],
+        "LedgerTreeRead": _LEDGER_TREE,
         "LedgerItemRead": _LEDGER_ITEM_ROWS[0],
         "LedgerItemCreate": {
             "name": "窑尾排风机电机",
@@ -3204,6 +3207,35 @@ def _ledger_item_rows() -> list[dict[str, Any]]:
 
 _LEDGER_TAG_ROWS = _ledger_tag_rows()
 _LEDGER_ITEM_ROWS = _ledger_item_rows()
+
+
+def _ledger_tree_example() -> dict[str, Any]:
+    """台账浏览树示例：顶层台账按 subitem_no 归组为位置，设备 / 元器件按 parent_id 展开。"""
+    root_counts: dict[str, int] = {}
+    for row in _LEDGER_ITEM_ROWS:
+        if row["parent_id"] is None:
+            key = (row["subitem_no"] or "").strip()
+            root_counts[key] = root_counts.get(key, 0) + 1
+    keys = sorted(root_counts, key=lambda key: (key == "", key))
+    locations = [
+        {"key": key, "label": key or "未设置位置", "root_count": root_counts[key]}
+        for key in keys
+    ]
+    items = [
+        {
+            "id": row["id"],
+            "parent_id": row["parent_id"],
+            "name": row["name"],
+            "model_spec": row["model_spec"],
+            "subitem_no": row["subitem_no"],
+            "child_count": row["child_count"],
+        }
+        for row in _LEDGER_ITEM_ROWS
+    ]
+    return {"locations": locations, "items": items}
+
+
+_LEDGER_TREE = _ledger_tree_example()
 
 
 # ===========================================================================

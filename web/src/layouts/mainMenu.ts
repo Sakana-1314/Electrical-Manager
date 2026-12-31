@@ -112,13 +112,17 @@ export function buildMainMenu(context: MainMenuContext): MenuOption[] {
       }),
     },
     {
-      // 台账管理：同样读取开放，菜单不做权限过滤；第一个子 tab 是台账总览。
+      // 台账管理：同样读取开放，菜单不做权限过滤；第一个子 tab 是台账浏览。
       key: 'ledger',
       build: () => ({
         label: '台账管理',
         key: 'ledger-group',
         icon: renderIcon(LibraryOutline),
-        children: [link('台账总览', 'ledger-items'), link('标签管理', 'ledger-tags')],
+        children: [
+          link('台账浏览', 'ledger-browse'),
+          link('台账表', 'ledger-table'),
+          link('标签管理', 'ledger-tags'),
+        ],
       }),
     },
     {

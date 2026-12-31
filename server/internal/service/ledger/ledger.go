@@ -1,5 +1,5 @@
 // Package ledger 对应原 services/ledger_service.py + repositories/ledger_repository.py：
-// 台账总览（台账记录）+ 分层标签。
+// 台账表 / 台账浏览（台账记录）+ 分层标签。
 //
 // 规则要点：
 //   - 标签是自引用邻接表，至多 3 层；可以改上级（含移为一级），超层或成环拒绝（400）；
@@ -807,6 +807,46 @@ func ledgerKeywordCondition(keyword *string) (string, []any) {
 // ListItems 台账列表：tagIDs 是英文逗号分隔的标签 id 串，命中任一（含其子孙）即返回；按创建时间倒序分页。
 // nodeScope 缺省 leaf（只查没有下级的叶子台账），parent 只查有下级的父台账，all 查询全部节点。
 func ListItems(s *db.Session, keyword, tagIDs, nodeScope *string, page, pageSize int64) ([]schema.LedgerItemRead, int64, error) {
+	return ListItemsFiltered(s, keyword, tagIDs, nodeScope, nil, nil, page, pageSize)
+}
+
+// ledgerUnassignedLocation 是台账浏览中「未设置位置」分组的查询参数值。
+const ledgerUnassignedLocation = "__unassigned__"
+
+// addLedgerTreeFilter 把台账浏览的层级筛选条件写入查询：
+// parentID="root" 只看顶层台账，parentID=<id> 只看该台账的直接下级；
+// location=<subitem_no> 只看该位置分组下的顶层台账，location=__unassigned__ 看未填位置的顶层台账。
+func addLedgerTreeFilter(w *common.Where, parentID, location *string) error {
+	if location != nil {
+		loc := strings.TrimSpace(*location)
+		if loc != "" {
+			w.Add("ledger.parent_id IS NULL")
+			if loc == ledgerUnassignedLocation {
+				w.Add("(ledger.subitem_no IS NULL OR ledger.subitem_no = '')")
+			} else {
+				w.Add("ledger.subitem_no = ?", loc)
+			}
+		}
+	}
+	if parentID != nil {
+		p := strings.TrimSpace(*parentID)
+		switch {
+		case p == "":
+		case p == "root":
+			w.Add("ledger.parent_id IS NULL")
+		default:
+			n, ok := parseDigitInt(p)
+			if !ok || n <= 0 {
+				return apperr.New("VALIDATION_ERROR", "parent_id 不合法").WithStatus(422)
+			}
+			w.Add("ledger.parent_id = ?", n)
+		}
+	}
+	return nil
+}
+
+// ListItemsFiltered 是 ListItems 的扩展版本：额外支持台账浏览页的层级 / 位置筛选。
+func ListItemsFiltered(s *db.Session, keyword, tagIDs, nodeScope, parentID, location *string, page, pageSize int64) ([]schema.LedgerItemRead, int64, error) {
 	tags, err := listTags(s, nil)
 	if err != nil {
 		return nil, 0, err
@@ -838,6 +878,9 @@ func ListItems(s *db.Session, keyword, tagIDs, nodeScope *string, page, pageSize
 	if cond, args := ledgerKeywordCondition(keyword); cond != "" {
 		w.Add(cond, args...)
 	}
+	if err := addLedgerTreeFilter(w, parentID, location); err != nil {
+		return nil, 0, err
+	}
 	switch nodeScopeValue(nodeScope) {
 	case "leaf":
 		w.Add("NOT EXISTS (SELECT 1 FROM ledger c WHERE c.parent_id = ledger.id)")
@@ -868,6 +911,85 @@ func ListItems(s *db.Session, keyword, tagIDs, nodeScope *string, page, pageSize
 		return nil, 0, err
 	}
 	return reads, total, nil
+}
+
+type ledgerTreeRow struct {
+	ID        int64   `db:"id"`
+	ParentID  *int64  `db:"parent_id"`
+	Name      string  `db:"name"`
+	ModelSpec string  `db:"model_spec"`
+	SubitemNo *string `db:"subitem_no"`
+}
+
+func ledgerLocationLess(a, b string) bool {
+	if a == b {
+		return false
+	}
+	if a == "" {
+		return false
+	}
+	if b == "" {
+		return true
+	}
+	an, aok := parseDigitInt(a)
+	bn, bok := parseDigitInt(b)
+	switch {
+	case aok && bok:
+		if an != bn {
+			return an < bn
+		}
+		return a < b
+	case aok != bok:
+		return aok
+	default:
+		return a < b
+	}
+}
+
+// Tree 台账浏览左侧混合树：按顶层台账的 subitem_no 归出位置分组，设备 / 元器件层级由 parent_id 表达。
+func Tree(s *db.Session) (schema.LedgerTreeRead, error) {
+	w, err := scoped(s, "")
+	if err != nil {
+		return schema.LedgerTreeRead{}, err
+	}
+	var rows []ledgerTreeRow
+	if err := s.Select(&rows, "SELECT id, parent_id, name, model_spec, subitem_no FROM ledger"+w.SQL()+" ORDER BY id", w.Args...); err != nil {
+		return schema.LedgerTreeRead{}, err
+	}
+	childCounts := map[int64]int64{}
+	rootCounts := map[string]int64{}
+	for _, row := range rows {
+		if row.ParentID != nil {
+			childCounts[*row.ParentID]++
+		} else {
+			key := ""
+			if row.SubitemNo != nil {
+				key = strings.TrimSpace(*row.SubitemNo)
+			}
+			rootCounts[key]++
+		}
+	}
+	keys := make([]string, 0, len(rootCounts))
+	for key := range rootCounts {
+		keys = append(keys, key)
+	}
+	sort.Slice(keys, func(i, j int) bool { return ledgerLocationLess(keys[i], keys[j]) })
+	locations := make([]schema.LedgerTreeLocationRead, len(keys))
+	for i, key := range keys {
+		label := key
+		if label == "" {
+			label = "未设置位置"
+		}
+		locations[i] = schema.LedgerTreeLocationRead{Key: key, Label: label, RootCount: rootCounts[key]}
+	}
+	items := make([]schema.LedgerTreeItemRead, len(rows))
+	for i, row := range rows {
+		items[i] = schema.LedgerTreeItemRead{
+			ID: row.ID, ParentID: row.ParentID, Name: row.Name, ModelSpec: row.ModelSpec,
+			SubitemNo: row.SubitemNo, ChildCount: childCounts[row.ID],
+		}
+	}
+	return schema.LedgerTreeRead{Locations: locations, Items: items}, nil
 }
 
 func getItem(s *db.Session, id int64) (*model.Ledger, error) {

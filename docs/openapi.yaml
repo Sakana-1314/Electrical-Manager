@@ -17919,6 +17919,109 @@ paths:
                 message: 请求字段或筛选参数不合法
                 details: {}
                 request_id: caf23a6c-e039-448d-a4bf-451c669db663
+  /api/v1/ledger/tree:
+    get:
+      tags:
+      - 台账管理
+      summary: 台账浏览树
+      description: 台账浏览页左侧的位置 / 设备混合树：位置按顶层台账的 subitem_no 归组，设备与元器件层级由 parent_id 表达；返回全部台账节点摘要，用于展示树、面包屑与当前层级表。
+      operationId: get_ledger_tree_api_v1_ledger_tree_get
+      security:
+      - HTTPBearer: []
+      - APIKeyHeader: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTreeRead'
+              example:
+                locations:
+                - key: TG-2026-011
+                  label: TG-2026-011
+                  root_count: 1
+                - key: TG-2026-021
+                  label: TG-2026-021
+                  root_count: 1
+                - key: ''
+                  label: 未设置位置
+                  root_count: 2
+                items:
+                - id: 1
+                  parent_id: null
+                  name: 1# 回转窑主电机
+                  model_spec: YKK-450-6 355kW
+                  subitem_no: TG-2026-011
+                  child_count: 0
+                - id: 2
+                  parent_id: 3
+                  name: 低压抽屉柜
+                  model_spec: MNS-400 8E/2
+                  subitem_no: TG-2026-014
+                  child_count: 0
+                - id: 3
+                  parent_id: null
+                  name: 高压开关柜
+                  model_spec: KYN28A-12 05
+                  subitem_no: null
+                  child_count: 1
+                - id: 4
+                  parent_id: null
+                  name: 窑尾高温风机变频器
+                  model_spec: ACS880-07-0320A-3
+                  subitem_no: TG-2026-021
+                  child_count: 0
+                - id: 5
+                  parent_id: null
+                  name: 现场压力变送器
+                  model_spec: EJA530E-JCS4N
+                  subitem_no: null
+                  child_count: 0
+        '400':
+          description: 业务校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: NOT_FOUND
+                message: 二级库物资不存在
+                details: {}
+                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
+        '401':
+          description: 未认证或凭证无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: UNAUTHORIZED
+                message: 请先登录
+                details: {}
+                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
+        '403':
+          description: 权限不足
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: FORBIDDEN
+                message: 没有执行此操作的权限
+                details: {}
+                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
+        '422':
+          description: 请求参数校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+              example:
+                code: VALIDATION_ERROR
+                message: 请求字段或筛选参数不合法
+                details: {}
+                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/ledger/items:
     get:
       tags:
@@ -17979,6 +18082,29 @@ paths:
           title: Node Scope
           description: 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点
         description: 节点层级筛选：leaf 仅叶子节点（默认）、parent 仅父节点、all 全部节点
+      - name: parent_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 20
+            pattern: ^(root|[1-9][0-9]*)$
+          - type: 'null'
+          description: 只看指定层级的直接台账：root 为顶层台账，正整数为所属台账 id
+          title: Parent Id
+        description: 只看指定层级的直接台账：root 为顶层台账，正整数为所属台账 id
+      - name: location
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+          - type: 'null'
+          description: 只看某位置分组下的顶层台账（匹配 subitem_no；__unassigned__ 表示未填写位置）
+          title: Location
+        description: 只看某位置分组下的顶层台账（匹配 subitem_no；__unassigned__ 表示未填写位置）
       responses:
         '200':
           description: Successful Response
@@ -27057,6 +27183,134 @@ components:
         quantity: '4'
         unit_name: 个
         child_count: 2
+    LedgerTreeLocationRead:
+      properties:
+        key:
+          type: string
+          title: Key
+          description: 位置分组键：顶层台账的 subitem_no，未填写位置为空串
+        label:
+          type: string
+          title: Label
+          description: 位置分组展示名：subitem_no 原值或「未设置位置」
+        root_count:
+          type: integer
+          title: Root Count
+          description: 该位置分组下的顶层台账数量
+      type: object
+      required:
+      - key
+      - label
+      - root_count
+      title: LedgerTreeLocationRead
+      description: 台账浏览左侧树的位置分组信息（按顶层台账的 subitem_no 归组）。
+      examples:
+      - key: TG-2026-011
+        label: TG-2026-011
+        root_count: 1
+    LedgerTreeItemRead:
+      properties:
+        id:
+          type: integer
+          title: Id
+        parent_id:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Parent Id
+          description: 所属台账 id；为空表示顶层台账
+        name:
+          type: string
+          title: Name
+        model_spec:
+          type: string
+          title: Model Spec
+        subitem_no:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subitem No
+        child_count:
+          type: integer
+          title: Child Count
+          description: 直接下级台账数量
+      type: object
+      required:
+      - id
+      - name
+      - model_spec
+      - child_count
+      title: LedgerTreeItemRead
+      description: 台账浏览树的节点摘要（不包含图片与标签等详情字段）。
+      examples:
+      - id: 1
+        parent_id: null
+        name: 1# 回转窑主电机
+        model_spec: YKK-450-6 355kW
+        subitem_no: TG-2026-011
+        child_count: 0
+    LedgerTreeRead:
+      properties:
+        locations:
+          items:
+            $ref: '#/components/schemas/LedgerTreeLocationRead'
+          type: array
+          title: Locations
+          description: 位置分组列表（按子项号自然排序，未设置位置在最后）
+        items:
+          items:
+            $ref: '#/components/schemas/LedgerTreeItemRead'
+          type: array
+          title: Items
+          description: 全部台账节点摘要（按 id 升序）
+      type: object
+      required:
+      - locations
+      - items
+      title: LedgerTreeRead
+      description: 台账浏览左侧的位置 / 设备混合树数据。
+      examples:
+      - locations:
+        - key: TG-2026-011
+          label: TG-2026-011
+          root_count: 1
+        - key: TG-2026-021
+          label: TG-2026-021
+          root_count: 1
+        - key: ''
+          label: 未设置位置
+          root_count: 2
+        items:
+        - id: 1
+          parent_id: null
+          name: 1# 回转窑主电机
+          model_spec: YKK-450-6 355kW
+          subitem_no: TG-2026-011
+          child_count: 0
+        - id: 2
+          parent_id: 3
+          name: 低压抽屉柜
+          model_spec: MNS-400 8E/2
+          subitem_no: TG-2026-014
+          child_count: 0
+        - id: 3
+          parent_id: null
+          name: 高压开关柜
+          model_spec: KYN28A-12 05
+          subitem_no: null
+          child_count: 1
+        - id: 4
+          parent_id: null
+          name: 窑尾高温风机变频器
+          model_spec: ACS880-07-0320A-3
+          subitem_no: TG-2026-021
+          child_count: 0
+        - id: 5
+          parent_id: null
+          name: 现场压力变送器
+          model_spec: EJA530E-JCS4N
+          subitem_no: null
+          child_count: 0
     LedgerItemRead:
       properties:
         id:
