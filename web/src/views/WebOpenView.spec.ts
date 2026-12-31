@@ -19,6 +19,7 @@ vi.mock('@/api/projects', () => ({
 
 import { authApi } from '@/api/auth'
 import { projectApi } from '@/api/projects'
+import { MINI_PROGRAM_WEBVIEW_STORAGE_KEY } from '@/utils/miniProgramWebview'
 import WebOpenView from './WebOpenView.vue'
 
 const api = vi.mocked(authApi)
@@ -64,6 +65,7 @@ async function mountView(query: string) {
 beforeEach(() => {
   setActivePinia(createPinia())
   localStorage.clear()
+  sessionStorage.clear()
   vi.clearAllMocks()
   projectsApi.list.mockResolvedValue(projects)
   api.exchangeHandoffCode.mockResolvedValue({
@@ -80,6 +82,7 @@ describe('WebOpenView 小程序进入网页版', () => {
     expect(api.exchangeHandoffCode).toHaveBeenCalledWith('handoff-code')
     expect(projectsApi.list).toHaveBeenCalled()
     expect(localStorage.getItem('current_project_id')).toBe('1')
+    expect(sessionStorage.getItem(MINI_PROGRAM_WEBVIEW_STORAGE_KEY)).toBe('1')
     expect(router.currentRoute.value.name).toBe('dashboard')
     wrapper.unmount()
   })
@@ -88,6 +91,13 @@ describe('WebOpenView 小程序进入网页版', () => {
     const { router, wrapper } = await mountView('code=handoff-code&path=/dashboard&project_id=2')
     expect(localStorage.getItem('current_project_id')).toBe('2')
     expect(router.currentRoute.value.name).toBe('dashboard')
+    wrapper.unmount()
+  })
+
+  it('没有交接码时不标记为小程序 web-view', async () => {
+    const { wrapper } = await mountView('')
+    expect(api.exchangeHandoffCode).not.toHaveBeenCalled()
+    expect(sessionStorage.getItem(MINI_PROGRAM_WEBVIEW_STORAGE_KEY)).toBeNull()
     wrapper.unmount()
   })
 })

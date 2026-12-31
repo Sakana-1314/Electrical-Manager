@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { authApi } from '@/api/auth'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
+import { markMiniProgramWebview } from '@/utils/miniProgramWebview'
 
 /**
  * 小程序「进入网页版」的入口页（公开路由）。
@@ -54,6 +55,8 @@ onMounted(async () => {
   const code = queryValue(route.query.code)
 
   if (code) {
+    // 标记本次会话来自小程序 web-view：后续业务页左下角用户菜单显示「退出网页版」。
+    markMiniProgramWebview()
     // 先丢掉浏览器里可能残留的旧会话，避免旧用户的权限快照混进来。
     auth.logout()
     project.clear()
