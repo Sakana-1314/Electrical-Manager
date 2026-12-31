@@ -20,8 +20,6 @@ declare module 'vue-router' {
     keepAlive?: boolean
     /** 不进顶部标签页（登录、分享等公共页；表单页由 keepAlive: false 之外的方式排除） */
     noTab?: boolean
-    /** 侧栏高亮的菜单路由名（详情页等不在菜单里的子页面指向所属菜单项） */
-    menuKey?: string
   }
 }
 
@@ -193,10 +191,12 @@ const router = createRouter({
           meta: { title: '台账浏览', parent: '台账管理', keepAlive: true },
         },
         {
+          // 旧台账详情链接兼容：回到台账浏览页并直接打开详情弹窗，不再渲染独立页面。
           path: 'ledger/browse/:itemId',
-          name: 'ledger-item-detail',
-          component: () => import('@/views/ledger/LedgerItemDetail.vue'),
-          meta: { title: '台账详情', parent: '台账浏览', menuKey: 'ledger-browse' },
+          redirect: (to) => ({
+            name: 'ledger-browse',
+            query: { ...to.query, detail: String(to.params.itemId ?? '') },
+          }),
         },
         {
           path: 'ledger/table',

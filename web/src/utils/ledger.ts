@@ -235,22 +235,20 @@ export function tagParentOptions(tags: LedgerTag[], excludeId?: number): LedgerT
 
 /* ===== 台账浏览：位置 / 设备混合树 ===== */
 
-export const LEDGER_ALL_TREE_KEY = 'all'
 export const LEDGER_LOCATION_TREE_PREFIX = 'location:'
 export const LEDGER_ITEM_TREE_PREFIX = 'item:'
-export const LEDGER_ALL_LOCATION_LABEL = '全部位置'
 export const LEDGER_UNASSIGNED_LOCATION_LABEL = '未设置位置'
 export const LEDGER_UNASSIGNED_LOCATION_QUERY = '__unassigned__'
 
-/** 台账浏览当前选择：全部位置 / 某个位置分组 / 某条台账（显示其直接下级）。 */
+/** 台账浏览当前选择：某个位置分组 / 某条台账（显示其直接下级）。 */
 export type LedgerBrowseSelection =
-  { kind: 'all' } | { kind: 'location'; locationKey: string } | { kind: 'item'; itemId: number }
+  { kind: 'location'; locationKey: string } | { kind: 'item'; itemId: number }
 
 /** 左侧混合树节点；额外字段供搜索、选中解析与面包屑使用。 */
 export interface LedgerTreeOption {
   key: string
   label: string
-  kind: 'all' | 'location' | 'item'
+  kind: 'location' | 'item'
   locationKey?: string
   itemId?: number
   item?: LedgerTreeItem
@@ -261,19 +259,21 @@ export interface LedgerTreeOption {
 }
 
 export interface LedgerTreeModel {
-  /** NTree 数据：单一根节点「全部位置」，其下是各个位置分组及其设备 / 元器件。 */
+  /** NTree 数据：顶层直接是位置分组，位置下是该位置的顶层设备与逐级元器件。 */
   options: LedgerTreeOption[]
   nodes: Map<string, LedgerTreeOption>
   parentKeys: Map<string, string | null>
   itemsById: Map<number, LedgerTreeItem>
   /** 每条台账所属的顶层位置分组键（未填写位置为空串）。 */
   rootLocationByItem: Map<number, string>
+  /** 未指定选择时默认选中第一个位置分组；没有任何位置时为 null。 */
+  defaultSelection: LedgerBrowseSelection | null
 }
 
 export interface LedgerBreadcrumbEntry {
   key: string
   label: string
-  kind: 'all' | 'location' | 'item'
+  kind: 'location' | 'item'
   locationKey?: string
   itemId?: number
 }
@@ -326,8 +326,8 @@ function compareLocationKeys(a: string, b: string): number {
 /**
  * 把接口的树数据组装成 NTree 数据结构。
  *
- * 位置分组来自顶层台账的 subitem_no（未填写归入「未设置位置」）；设备 / 元器件按 parent_id
- * 挂到所属位置下。遇到缺失父节点或脏数据环时按顶层节点兜底，保证任何一条记录都仍可访问。
+ * 顶层节点直接是位置分组（来自顶层台账的 subitem_no，未填写归入「未设置位置」），
+ * 位置下按 parent_id 挂设备 / 元器件。遇到缺失父节点或脏数据环时按顶层节点兜底。
  */
 export function buildLedgerTree(tree: LedgerTree): LedgerTreeModel {
   const items = [...(tree.items ?? [])].sort((a, b) => a.id - b.id)
@@ -377,16 +377,6 @@ export function buildLedgerTree(tree: LedgerTree): LedgerTreeModel {
   const nodes = new Map<string, LedgerTreeOption>()
   const parentKeys = new Map<string, string | null>()
   const rootLocationByItem = new Map<number, string>()
-  const allRootKey = LEDGER_ALL_TREE_KEY
-  const allNode: LedgerTreeOption = {
-    key: allRootKey,
-    label: LEDGER_ALL_LOCATION_LABEL,
-    kind: 'all',
-    searchText: LEDGER_ALL_LOCATION_LABEL.toLowerCase(),
-    children: [],
-  }
-  nodes.set(allRootKey, allNode)
-  parentKeys.set(allRootKey, null)
 
   const buildItemNode = (
     item: LedgerTreeItem,
@@ -441,46 +431,51 @@ export function buildLedgerTree(tree: LedgerTree): LedgerTreeModel {
       ...(children.length ? { children } : { isLeaf: true }),
     }
     nodes.set(locationKeyNode, locationNode)
-    parentKeys.set(locationKeyNode, allRootKey)
+    parentKeys.set(locationKeyNode, null)
     locationNodes.push(locationNode)
   }
-  allNode.children = locationNodes
 
+  const firstLocation = locationNodes[0]
   return {
-    options: [allNode],
+    options: locationNodes,
     nodes,
     parentKeys,
     itemsById,
     rootLocationByItem,
+    defaultSelection: firstLocation
+      ? { kind: 'location', locationKey: firstLocation.locationKey ?? '' }
+      : null,
   }
 }
 
-/** 把可能来自 URL / 父页面的选择解析为当前树里存在的节点，找不到时回退「全部位置」。 */
+/** 解析为当前树里存在的选择；缺省 / 失效时回退到第一个位置分组。 */
 export function resolveLedgerSelection(
   model: LedgerTreeModel,
-  selection: LedgerBrowseSelection,
-): LedgerBrowseSelection {
-  if (selection.kind === 'item') {
-    return model.itemsById.has(selection.itemId) ? selection : { kind: 'all' }
+  selection: LedgerBrowseSelection | null,
+): LedgerBrowseSelection | null {
+  if (selection?.kind === 'item' && model.itemsById.has(selection.itemId)) return selection
+  if (
+    selection?.kind === 'location' &&
+    model.nodes.has(ledgerLocationTreeKey(selection.locationKey))
+  ) {
+    return selection
   }
-  if (selection.kind === 'location') {
-    return model.nodes.has(ledgerLocationTreeKey(selection.locationKey))
-      ? selection
-      : { kind: 'all' }
-  }
-  return { kind: 'all' }
+  return model.defaultSelection
 }
 
 /** 选择 → 浏览页地址栏 query。 */
-export function ledgerSelectionToQuery(selection: LedgerBrowseSelection): Record<string, string> {
+export function ledgerSelectionToQuery(
+  selection: LedgerBrowseSelection | null,
+): Record<string, string> {
+  if (!selection) return {}
   if (selection.kind === 'item') return { item: String(selection.itemId) }
-  if (selection.kind === 'location')
-    return { location: ledgerLocationQueryValue(selection.locationKey) }
-  return {}
+  return { location: ledgerLocationQueryValue(selection.locationKey) }
 }
 
-/** 浏览页地址栏 query → 选择（item 优先于 location；都缺省为全部位置）。 */
-export function ledgerSelectionFromQuery(query: Record<string, unknown>): LedgerBrowseSelection {
+/** 浏览页地址栏 query → 选择（item 优先于 location；都没传时返回 null）。 */
+export function ledgerSelectionFromQuery(
+  query: Record<string, unknown>,
+): LedgerBrowseSelection | null {
   const read = (value: unknown): string =>
     Array.isArray(value) ? String(value[0] ?? '') : String(value ?? '')
   const rawItem = read(query.item).trim()
@@ -491,32 +486,29 @@ export function ledgerSelectionFromQuery(query: Record<string, unknown>): Ledger
   if (rawLocation) {
     return { kind: 'location', locationKey: ledgerLocationKeyFromQuery(rawLocation) }
   }
-  return { kind: 'all' }
+  return null
 }
 
-/** 选择 → 当前层级列表查询参数（台账表接口新增的 parent_id / location 筛选）。 */
+/** 选择 → 当前层级列表查询参数（parent_id / location 筛选）。 */
 export function ledgerSelectionListQuery(selection: LedgerBrowseSelection): {
   parent_id?: string
   location?: string
 } {
   if (selection.kind === 'item') return { parent_id: String(selection.itemId) }
-  if (selection.kind === 'location')
-    return { location: ledgerLocationQueryValue(selection.locationKey) }
-  return { parent_id: 'root' }
+  return { location: ledgerLocationQueryValue(selection.locationKey) }
 }
 
-/** 当前选择在树中的面包屑（全部位置 → 位置 → 各级所属台账 → 当前台账）。 */
+/** 当前选择在树中的面包屑（位置 → 各级所属台账 → 当前台账），不含虚拟根节点。 */
 export function ledgerBreadcrumb(
   model: LedgerTreeModel,
-  selection: LedgerBrowseSelection,
+  selection: LedgerBrowseSelection | null,
 ): LedgerBreadcrumbEntry[] {
   const resolved = resolveLedgerSelection(model, selection)
+  if (!resolved) return []
   let key: string | null =
-    resolved.kind === 'all'
-      ? LEDGER_ALL_TREE_KEY
-      : resolved.kind === 'location'
-        ? ledgerLocationTreeKey(resolved.locationKey)
-        : ledgerItemTreeKey(resolved.itemId)
+    resolved.kind === 'location'
+      ? ledgerLocationTreeKey(resolved.locationKey)
+      : ledgerItemTreeKey(resolved.itemId)
   const chain: string[] = []
   const seen = new Set<string>()
   while (key !== null && !seen.has(key)) {
@@ -543,8 +535,6 @@ export function ledgerBreadcrumb(
         kind: 'location',
         locationKey: node.locationKey ?? '',
       })
-    } else {
-      entries.push({ key: node.key, label: LEDGER_ALL_LOCATION_LABEL, kind: 'all' })
     }
   }
   return entries
@@ -554,9 +544,9 @@ export function ledgerBreadcrumb(
 export function ledgerParentSelectionForItem(
   model: LedgerTreeModel,
   itemId: number,
-): LedgerBrowseSelection {
+): LedgerBrowseSelection | null {
   const item = model.itemsById.get(itemId)
-  if (!item) return { kind: 'all' }
+  if (!item) return model.defaultSelection
   const parentId = item.parent_id ?? null
   if (parentId !== null && model.itemsById.has(parentId)) {
     return { kind: 'item', itemId: parentId }
@@ -565,18 +555,18 @@ export function ledgerParentSelectionForItem(
   if (model.nodes.has(ledgerLocationTreeKey(locationKey))) {
     return { kind: 'location', locationKey }
   }
-  return { kind: 'all' }
+  return model.defaultSelection
 }
 
-/** 在左侧树中定位某条台账需要的展开键（沿父链展开到该台账；有下级时也展开它本身）。 */
+/** 在左侧树中定位选择需要的展开键（位置或沿父链展开；有下级时也展开该项本身）。 */
 export function ledgerExpandedKeysForSelection(
   model: LedgerTreeModel,
-  selection: LedgerBrowseSelection,
+  selection: LedgerBrowseSelection | null,
 ): string[] {
   const resolved = resolveLedgerSelection(model, selection)
-  if (resolved.kind === 'all') return [LEDGER_ALL_TREE_KEY]
+  if (!resolved) return []
   if (resolved.kind === 'location') {
-    return [LEDGER_ALL_TREE_KEY, ledgerLocationTreeKey(resolved.locationKey)]
+    return [ledgerLocationTreeKey(resolved.locationKey)]
   }
   const itemKey = ledgerItemTreeKey(resolved.itemId)
   const keys: string[] = [itemKey]

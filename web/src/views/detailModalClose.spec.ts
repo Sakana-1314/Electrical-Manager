@@ -24,6 +24,7 @@ const MARKER = 'data-detail-modal'
 
 /** 全部详情弹窗（相对 `web/src` 的路径）。 */
 const DETAIL_MODAL_FILES = [
+  'components/LedgerItemDetailModal.vue', // 台账详情（台账浏览页弹窗）
   'components/StockMaterialFormModal.vue', // 二级库物资详情
   'components/OperationDetailModal.vue', // 出入库流水详情
   'components/PurchaseRecordDetailModal.vue', // 申购记录详情
