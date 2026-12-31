@@ -24,6 +24,8 @@ import { markListStale } from '@/composables/useListRefresh'
 import {
   initialLedgerFilters,
   ledgerFiltersFromQuery,
+  displayLedgerModelSpec,
+  ledgerItemLabel,
   ledgerNodeScopeOptions,
   ledgerQuery,
   tagColumnDisplay,
@@ -88,7 +90,7 @@ const activeFilterCount = computed(
 
 function parentLabel(row: LedgerItem): string {
   if (!row.parent) return '—'
-  return [row.parent.name, row.parent.model_spec].filter(Boolean).join(' ')
+  return ledgerItemLabel(row.parent.name, row.parent.model_spec)
 }
 
 const allColumns: { key: string; label: string; column: DataTableColumns<LedgerItem>[number] }[] = [
@@ -112,18 +114,20 @@ const allColumns: { key: string; label: string; column: DataTableColumns<LedgerI
       key: 'name',
       width: tableColumnWidths.material,
       // 两行都靠 CSS 截断（名称加粗 + 型号灰色小字），完整内容看 title
-      render: (row) =>
-        h(
+      render: (row) => {
+        const model = displayLedgerModelSpec(row.model_spec)
+        return h(
           'div',
           {
             class: 'table-material-summary',
-            title: `${row.name}\n${row.model_spec}`,
+            title: [row.name, model].filter(Boolean).join('\n'),
           },
           [
             h('div', { class: 'table-material-summary__name' }, row.name),
-            h('div', { class: 'table-material-summary__meta' }, row.model_spec),
+            model ? h('div', { class: 'table-material-summary__meta' }, model) : null,
           ],
-        ),
+        )
+      },
     },
   },
   {

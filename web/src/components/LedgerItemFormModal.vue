@@ -27,7 +27,7 @@ import { submitConfig } from '@/api/idempotency'
 import type { FileObject, LedgerItem, LedgerItemWrite, LedgerTag } from '@/api/generated'
 import FormSurface from '@/components/FormSurface.vue'
 import ImageUploader from '@/components/ImageUploader.vue'
-import { tagSelectOptions } from '@/utils/ledger'
+import { displayLedgerModelSpec, tagSelectOptions } from '@/utils/ledger'
 import { useFormDiff } from '@/composables/useFormDiff'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
@@ -150,8 +150,13 @@ function resetForm(): void {
 }
 
 function parentOptionLabel(name: string, modelSpec: string, parentName = ''): string {
-  const base = [name, modelSpec].filter(Boolean).join(' ')
+  const base = [name, displayLedgerModelSpec(modelSpec)].filter(Boolean).join(' ')
   return parentName ? `${parentName} / ${base}` : base
+}
+
+function childLabel(child: { name: string; model_spec: string }): string {
+  const model = displayLedgerModelSpec(child.model_spec)
+  return model ? `${child.name}（${model}）` : child.name
 }
 
 function applyDetail(item: LedgerItem): void {
@@ -501,7 +506,7 @@ function confirmDelete(): void {
           class="ledger-children__item"
           @click="goToItem(child.id)"
         >
-          {{ child.name }}（{{ child.model_spec }}）
+          {{ childLabel(child) }}
         </button>
       </div>
     </div>

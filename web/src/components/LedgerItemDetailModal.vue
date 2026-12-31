@@ -6,7 +6,7 @@
  * 新增下级、编辑（含删除）与分享沿用现有弹窗，按层叠加在当前页内，不跳转页面。
  */
 import { computed, ref, watch } from 'vue'
-import { NButton, NEmpty, NIcon, NSpin, NTag } from 'naive-ui'
+import { NButton, NEmpty, NIcon, NSpin, NTabPane, NTabs, NTag } from 'naive-ui'
 import { AddOutline, CreateOutline, ShareSocialOutline } from '@vicons/ionicons5'
 import { ledgerApi } from '@/api/ledger'
 import type { LedgerItem } from '@/api/generated'
@@ -16,7 +16,7 @@ import LedgerItemFormModal from '@/components/LedgerItemFormModal.vue'
 import ShareLinkDialog from '@/components/ShareLinkDialog.vue'
 import { useMaskCloseGuard } from '@/composables/useMaskCloseGuard'
 import { useAuthStore } from '@/stores/auth'
-import { ledgerItemLabel } from '@/utils/ledger'
+import { displayLedgerModelSpec, ledgerItemLabel } from '@/utils/ledger'
 import { formatShanghaiTime } from '@/utils/time'
 
 const props = withDefaults(
@@ -53,6 +53,7 @@ const itemError = ref<unknown>(null)
 const loadedId = ref<number | null>(null)
 let loadSeq = 0
 
+const activeTab = ref<'basic' | 'children' | 'images'>('basic')
 const showEdit = ref(false)
 const showCreateChild = ref(false)
 const showShare = ref(false)
@@ -95,6 +96,7 @@ watch(
       return
     }
     if (id) {
+      activeTab.value = 'basic'
       void loadItem(id)
     } else {
       item.value = null
@@ -148,7 +150,7 @@ function handleChildSaved(): void {
     :show="showModel"
     detail
     title="台账详情"
-    modal-width="min(860px, calc(100vw - 24px))"
+    modal-width="min(760px, calc(100vw - 24px))"
     @update:show="showModel = $event"
     @mask-click="requestClose"
     @esc="requestClose"
@@ -159,7 +161,9 @@ function handleChildSaved(): void {
         <div class="ledger-detail-hero">
           <div class="ledger-detail-hero__heading">
             <h3 class="ledger-detail-name">{{ item.name }}</h3>
-            <span class="ledger-detail-model">{{ item.model_spec }}</span>
+            <span v-if="displayLedgerModelSpec(item.model_spec)" class="ledger-detail-model">
+              {{ displayLedgerModelSpec(item.model_spec) }}
+            </span>
           </div>
           <div v-if="item.tags.length" class="ledger-detail-tags">
             <n-tag
@@ -175,63 +179,76 @@ function handleChildSaved(): void {
           </div>
         </div>
 
-        <div class="dialog-section-title">基本信息</div>
-        <div class="form-grid ledger-detail-fields">
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">所属台账</span>
-            <div class="ledger-detail-value">
-              <n-button
-                v-if="item.parent"
-                text
-                type="primary"
-                size="small"
-                class="ledger-detail-parent-link"
-                @click="openItem(item.parent.id)"
-              >
-                {{ ledgerItemLabel(item.parent.name, item.parent.model_spec) }}
-              </n-button>
-              <span v-else>—</span>
+        <n-tabs
+          v-model:value="activeTab"
+          type="line"
+          size="small"
+          display-directive="show"
+          class="ledger-detail-tabs"
+        >
+          <n-tab-pane name="basic" tab="基本信息">
+            <div class="form-grid ledger-detail-fields">
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">所属台账</span>
+                <div class="ledger-detail-value">
+                  <n-button
+                    v-if="item.parent"
+                    text
+                    type="primary"
+                    size="small"
+                    class="ledger-detail-parent-link"
+                    @click="openItem(item.parent.id)"
+                  >
+                    {{ ledgerItemLabel(item.parent.name, item.parent.model_spec) }}
+                  </n-button>
+                  <span v-else>—</span>
+                </div>
+              </div>
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">位置 / 子项号</span>
+                <div class="ledger-detail-value">{{ item.subitem_no || '未设置位置' }}</div>
+              </div>
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">数量</span>
+                <div class="ledger-detail-value">{{ item.quantity }} {{ item.unit_name }}</div>
+              </div>
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">制作人</span>
+                <div class="ledger-detail-value">{{ item.maker || '—' }}</div>
+              </div>
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">审核人</span>
+                <div class="ledger-detail-value">{{ item.reviewer || '—' }}</div>
+              </div>
+              <div class="ledger-detail-field">
+                <span class="ledger-detail-label">更新时间</span>
+                <div class="ledger-detail-value">{{ formatShanghaiTime(item.updated_at) }}</div>
+              </div>
+              <div class="ledger-detail-field ledger-detail-field--wide">
+                <span class="ledger-detail-label">用途</span>
+                <div class="ledger-detail-value">{{ item.usage || '—' }}</div>
+              </div>
+              <div class="ledger-detail-field ledger-detail-field--wide">
+                <span class="ledger-detail-label">备注</span>
+                <div class="ledger-detail-value ledger-detail-multiline">
+                  {{ item.remark || '—' }}
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">位置 / 子项号</span>
-            <div class="ledger-detail-value">{{ item.subitem_no || '未设置位置' }}</div>
-          </div>
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">数量</span>
-            <div class="ledger-detail-value">{{ item.quantity }} {{ item.unit_name }}</div>
-          </div>
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">制作人</span>
-            <div class="ledger-detail-value">{{ item.maker || '—' }}</div>
-          </div>
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">审核人</span>
-            <div class="ledger-detail-value">{{ item.reviewer || '—' }}</div>
-          </div>
-          <div class="ledger-detail-field">
-            <span class="ledger-detail-label">更新时间</span>
-            <div class="ledger-detail-value">{{ formatShanghaiTime(item.updated_at) }}</div>
-          </div>
-          <div class="ledger-detail-field ledger-detail-field--wide">
-            <span class="ledger-detail-label">用途</span>
-            <div class="ledger-detail-value">{{ item.usage || '—' }}</div>
-          </div>
-          <div class="ledger-detail-field ledger-detail-field--wide">
-            <span class="ledger-detail-label">备注</span>
-            <div class="ledger-detail-value ledger-detail-multiline">{{ item.remark || '—' }}</div>
-          </div>
-        </div>
+          </n-tab-pane>
 
-        <div class="form-grid ledger-detail-columns">
-          <section class="ledger-detail-section">
-            <div class="dialog-section-title">下级台账（{{ childItems.length }}）</div>
+          <n-tab-pane name="children" :tab="`下级台账（${childItems.length}）`">
             <ul v-if="childItems.length" class="ledger-child-list">
               <li v-for="child in childItems" :key="child.id">
                 <button type="button" class="ledger-child-item" @click="openItem(child.id)">
                   <span class="ledger-child-item__main">
                     <span class="ledger-child-item__name">{{ child.name }}</span>
-                    <span class="ledger-child-item__meta">{{ child.model_spec }}</span>
+                    <span
+                      v-if="displayLedgerModelSpec(child.model_spec)"
+                      class="ledger-child-item__meta"
+                    >
+                      {{ displayLedgerModelSpec(child.model_spec) }}
+                    </span>
                   </span>
                   <span class="ledger-child-item__extra">
                     <span>{{ child.quantity }} {{ child.unit_name }}</span>
@@ -243,14 +260,13 @@ function handleChildSaved(): void {
               </li>
             </ul>
             <span v-else class="ledger-detail-empty">暂无下级台账</span>
-          </section>
+          </n-tab-pane>
 
-          <section class="ledger-detail-section">
-            <div class="dialog-section-title">图片附件（{{ item.images.length }}）</div>
+          <n-tab-pane name="images" :tab="`图片附件（${item.images.length}）`">
             <ImageThumbnails v-if="item.images.length" :images="item.images" :max="9" :size="64" />
             <span v-else class="ledger-detail-empty">暂无图片</span>
-          </section>
-        </div>
+          </n-tab-pane>
+        </n-tabs>
       </template>
 
       <div v-else-if="itemError && !loading" class="ledger-detail-error">
@@ -319,8 +335,6 @@ function handleChildSaved(): void {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .ledger-detail-hero__heading {
@@ -360,6 +374,10 @@ function handleChildSaved(): void {
   text-align: left;
 }
 
+.ledger-detail-tabs {
+  margin-top: 6px;
+}
+
 .ledger-detail-fields {
   gap: 12px 20px;
 }
@@ -396,16 +414,6 @@ function handleChildSaved(): void {
   padding: 0;
   height: auto;
   vertical-align: top;
-}
-
-.ledger-detail-columns {
-  margin-top: 16px;
-  gap: 16px 20px;
-  align-items: start;
-}
-
-.ledger-detail-section {
-  min-width: 0;
 }
 
 .ledger-detail-empty {

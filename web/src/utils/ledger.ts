@@ -299,9 +299,15 @@ export function ledgerLocationKeyFromQuery(value: string): string {
   return value === LEDGER_UNASSIGNED_LOCATION_QUERY ? '' : value
 }
 
-/** 台账在面包屑 / 下拉中的展示名：名称 + 型号。 */
+/** 台账型号展示值：空值或历史占位「未标注型号」按无型号处理，不展示。 */
+export function displayLedgerModelSpec(value?: string | null): string {
+  const trimmed = (value ?? '').trim()
+  return trimmed === '' || trimmed === '未标注型号' ? '' : trimmed
+}
+
+/** 台账在面包屑 / 下拉中的展示名：名称 + 型号（无有效型号时只显示名称）。 */
 export function ledgerItemLabel(name: string, modelSpec: string): string {
-  return [name, modelSpec].filter(Boolean).join(' ')
+  return [name, displayLedgerModelSpec(modelSpec)].filter(Boolean).join(' ')
 }
 
 function normalizeLocationKey(subitemNo?: string | null): string {
@@ -392,7 +398,12 @@ export function buildLedgerTree(tree: LedgerTree): LedgerTreeModel {
     rootLocationByItem.set(item.id, locationKey)
     const children = childItems.map((child) => buildItemNode(child, locationKey, key, visited))
     const locationText = `${locationKey} ${ledgerLocationLabel(locationKey)}`
-    const searchText = [item.name, item.model_spec, item.subitem_no ?? '', locationText]
+    const searchText = [
+      item.name,
+      displayLedgerModelSpec(item.model_spec),
+      item.subitem_no ?? '',
+      locationText,
+    ]
       .join(' ')
       .toLowerCase()
     const node: LedgerTreeOption = {
