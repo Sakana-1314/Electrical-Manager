@@ -60,10 +60,12 @@ const expandedKeys = ref<string[]>([])
 function onUpdateExpandedKeys(keys: string[]) {
   expandedKeys.value = accordionExpandedKeys(expandedKeys.value, keys)
 }
+/** 侧栏高亮键：详情页等非菜单子页面通过 meta.menuKey 指向所属菜单项。 */
+const activeMenuKey = computed(() => String(route.meta.menuKey || route.name || ''))
 watch(
-  () => route.name,
-  (name) => {
-    const group = groupKeyForRoute(menuOptions.value, typeof name === 'string' ? name : null)
+  () => activeMenuKey.value,
+  (key) => {
+    const group = groupKeyForRoute(menuOptions.value, key || null)
     if (group) expandedKeys.value = [group]
   },
   { immediate: true },
@@ -194,7 +196,7 @@ watch(
         :icon-size="16"
         :collapsed-icon-size="18"
         :options="menuOptions"
-        :value="String(route.name || '')"
+        :value="activeMenuKey"
         :expanded-keys="expandedKeys"
         @update:expanded-keys="onUpdateExpandedKeys"
       />
@@ -263,7 +265,7 @@ watch(
       class="drawer-menu"
       :icon-size="16"
       :options="menuOptions"
-      :value="String(route.name || '')"
+      :value="activeMenuKey"
       :expanded-keys="expandedKeys"
       @update:expanded-keys="onUpdateExpandedKeys"
       @update:value="closeDrawer"

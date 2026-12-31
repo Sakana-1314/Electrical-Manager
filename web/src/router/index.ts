@@ -20,6 +20,8 @@ declare module 'vue-router' {
     keepAlive?: boolean
     /** 不进顶部标签页（登录、分享等公共页；表单页由 keepAlive: false 之外的方式排除） */
     noTab?: boolean
+    /** 侧栏高亮的菜单路由名（详情页等不在菜单里的子页面指向所属菜单项） */
+    menuKey?: string
   }
 }
 
@@ -185,10 +187,27 @@ const router = createRouter({
           meta: { title: '责任单位', parent: '隐患管理' },
         },
         {
-          path: 'ledger/items',
-          name: 'ledger-items',
+          path: 'ledger/browse',
+          name: 'ledger-browse',
+          component: () => import('@/views/ledger/LedgerBrowseView.vue'),
+          meta: { title: '台账浏览', parent: '台账管理', keepAlive: true },
+        },
+        {
+          path: 'ledger/browse/:itemId',
+          name: 'ledger-item-detail',
+          component: () => import('@/views/ledger/LedgerItemDetail.vue'),
+          meta: { title: '台账详情', parent: '台账浏览', menuKey: 'ledger-browse' },
+        },
+        {
+          path: 'ledger/table',
+          name: 'ledger-table',
           component: () => import('@/views/ledger/LedgerItemsView.vue'),
-          meta: { title: '台账总览', parent: '台账管理', keepAlive: true },
+          meta: { title: '台账表', parent: '台账管理', keepAlive: true },
+        },
+        {
+          // 旧台账总览入口保留兼容，统一回到台账表并保留筛选 / 分页参数。
+          path: 'ledger/items',
+          redirect: (to) => ({ name: 'ledger-table', query: to.query }),
         },
         {
           path: 'ledger/tags',
