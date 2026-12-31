@@ -38,7 +38,7 @@ const props = withDefaults(
   defineProps<{
     show: boolean
     itemId?: number | null
-    /** 新建时预选的所属台账（台账浏览 / 详情页「新增下级」入口）。 */
+    /** 新建时预选的所属台账（台账浏览 / 详情弹窗「新增下级」入口）。 */
     defaultParentId?: number | null
     /** 新建时预填的子项号 / 位置（台账浏览当前选中的位置或父台账）。 */
     defaultSubitemNo?: string

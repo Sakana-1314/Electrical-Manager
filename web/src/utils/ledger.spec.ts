@@ -257,42 +257,57 @@ describe('台账浏览：位置 / 设备混合树', () => {
     ],
   }
 
-  it('按位置分组挂载设备与元器件，未设置位置排最后', () => {
+  it('顶层直接是位置分组，位置下挂设备与元器件，未设置位置排最后', () => {
     const model = buildLedgerTree(treeData)
-    const all = model.options[0]
-    expect(all?.key).toBe('all')
-    expect(all?.children?.map((node) => node.label)).toEqual(['101', '606', '未设置位置'])
-    const location606 = all?.children?.[1]
+    expect(model.options.map((node) => node.label)).toEqual(['101', '606', '未设置位置'])
+    expect(model.options.every((node) => node.kind === 'location')).toBe(true)
+    expect(model.defaultSelection).toEqual({ kind: 'location', locationKey: '101' })
+    const location606 = model.options[1]
     expect(location606?.rootCount).toBe(2)
     expect(location606?.children?.map((node) => node.itemId)).toEqual([1, 5])
     const cabinet = location606?.children?.[0]
     expect(cabinet?.children?.[0]?.itemId).toBe(2)
     expect(cabinet?.children?.[0]?.children?.[0]?.itemId).toBe(7)
-    expect(all?.children?.[2]?.children?.[0]?.itemId).toBe(4)
+    expect(model.options[2]?.children?.[0]?.itemId).toBe(4)
     expect(model.rootLocationByItem.get(7)).toBe('606')
     expect(model.rootLocationByItem.get(4)).toBe('')
   })
 
-  it('选中项的完整面包屑：全部位置 → 位置 → 各级所属台账', () => {
+  it('只有未设置位置分组时也能默认选中它', () => {
+    const model = buildLedgerTree({
+      locations: [{ key: '', label: '未设置位置', root_count: 1 }],
+      items: [
+        {
+          id: 4,
+          parent_id: null,
+          name: '独立台账',
+          model_spec: 'SOLO-1',
+          subitem_no: null,
+          child_count: 0,
+        },
+      ],
+    })
+    expect(model.defaultSelection).toEqual({ kind: 'location', locationKey: '' })
+  })
+
+  it('面包屑从位置开始，不含「全部位置」', () => {
     const model = buildLedgerTree(treeData)
     expect(
       ledgerBreadcrumb(model, { kind: 'item', itemId: 7 }).map((entry) => entry.label),
-    ).toEqual(['全部位置', '606', '配电柜 606AK201', '塑壳断路器 NSX250F', '脱扣器 T1'])
+    ).toEqual(['606', '配电柜 606AK201', '塑壳断路器 NSX250F', '脱扣器 T1'])
     expect(
       ledgerBreadcrumb(model, { kind: 'location', locationKey: '' }).map((entry) => entry.label),
-    ).toEqual(['全部位置', '未设置位置'])
-    expect(ledgerBreadcrumb(model, { kind: 'all' }).map((entry) => entry.label)).toEqual([
-      '全部位置',
-    ])
+    ).toEqual(['未设置位置'])
+    expect(ledgerBreadcrumb(model, null).map((entry) => entry.label)).toEqual(['101'])
   })
 
   it('选择与地址栏 query、当前层级列表参数互相对应', () => {
-    expect(ledgerSelectionToQuery({ kind: 'all' })).toEqual({})
+    expect(ledgerSelectionToQuery(null)).toEqual({})
     expect(ledgerSelectionToQuery({ kind: 'location', locationKey: '' })).toEqual({
       location: '__unassigned__',
     })
     expect(ledgerSelectionToQuery({ kind: 'item', itemId: 7 })).toEqual({ item: '7' })
-    expect(ledgerSelectionFromQuery({})).toEqual({ kind: 'all' })
+    expect(ledgerSelectionFromQuery({})).toBeNull()
     expect(ledgerSelectionFromQuery({ item: '7', location: '606' })).toEqual({
       kind: 'item',
       itemId: 7,
@@ -301,8 +316,7 @@ describe('台账浏览：位置 / 设备混合树', () => {
       kind: 'location',
       locationKey: '',
     })
-    expect(ledgerSelectionFromQuery({ item: '0' })).toEqual({ kind: 'all' })
-    expect(ledgerSelectionListQuery({ kind: 'all' })).toEqual({ parent_id: 'root' })
+    expect(ledgerSelectionFromQuery({ item: '0' })).toBeNull()
     expect(ledgerSelectionListQuery({ kind: 'location', locationKey: '606' })).toEqual({
       location: '606',
     })
@@ -312,11 +326,16 @@ describe('台账浏览：位置 / 设备混合树', () => {
     expect(ledgerSelectionListQuery({ kind: 'item', itemId: 1 })).toEqual({ parent_id: '1' })
   })
 
-  it('失效选择回退全部位置；返回浏览页定位到所属台账或位置', () => {
+  it('失效选择回退第一个位置；返回浏览定位到所属台账或位置', () => {
     const model = buildLedgerTree(treeData)
-    expect(resolveLedgerSelection(model, { kind: 'item', itemId: 999 })).toEqual({ kind: 'all' })
+    expect(resolveLedgerSelection(model, null)).toEqual({ kind: 'location', locationKey: '101' })
+    expect(resolveLedgerSelection(model, { kind: 'item', itemId: 999 })).toEqual({
+      kind: 'location',
+      locationKey: '101',
+    })
     expect(resolveLedgerSelection(model, { kind: 'location', locationKey: '999' })).toEqual({
-      kind: 'all',
+      kind: 'location',
+      locationKey: '101',
     })
     expect(ledgerParentSelectionForItem(model, 7)).toEqual({ kind: 'item', itemId: 2 })
     expect(ledgerParentSelectionForItem(model, 1)).toEqual({
@@ -327,19 +346,22 @@ describe('台账浏览：位置 / 设备混合树', () => {
       kind: 'location',
       locationKey: '',
     })
-    expect(ledgerParentSelectionForItem(model, 999)).toEqual({ kind: 'all' })
+    expect(ledgerParentSelectionForItem(model, 999)).toEqual({
+      kind: 'location',
+      locationKey: '101',
+    })
   })
 
   it('定位与展开键覆盖选择路径；筛选按名称、型号、位置匹配', () => {
     const model = buildLedgerTree(treeData)
     const keys = ledgerExpandedKeysForSelection(model, { kind: 'item', itemId: 7 })
-    expect(keys).toContain('all')
+    expect(keys).not.toContain('all')
     expect(keys).toContain(ledgerLocationTreeKey('606'))
     expect(keys).toContain(ledgerItemTreeKey(1))
     expect(keys).toContain(ledgerItemTreeKey(2))
     expect(keys).toContain(ledgerItemTreeKey(7))
     expect(ledgerExpandedKeysForSelection(model, { kind: 'location', locationKey: '101' })).toEqual(
-      ['all', ledgerLocationTreeKey('101')],
+      [ledgerLocationTreeKey('101')],
     )
     const node7 = model.nodes.get(ledgerItemTreeKey(7))
     expect(node7).toBeTruthy()
