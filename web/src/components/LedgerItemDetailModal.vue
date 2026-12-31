@@ -159,11 +159,8 @@ function handleChildSaved(): void {
 
     <n-spin :show="loading">
       <template v-if="item">
-        <div v-if="modelLabel || item.tags.length" class="ledger-detail-summary">
-          <div v-if="modelLabel" class="ledger-detail-model-line">
-            <span class="ledger-detail-model-label">型号</span>
-            <span class="ledger-detail-model-value">{{ modelLabel }}</span>
-          </div>
+        <div v-if="modelLabel || item.tags.length" class="ledger-detail-meta">
+          <div v-if="modelLabel" class="ledger-detail-model">{{ modelLabel }}</div>
           <div v-if="item.tags.length" class="ledger-detail-tags">
             <n-tag
               v-for="tag in item.tags"
@@ -314,46 +311,25 @@ function handleChildSaved(): void {
 </template>
 
 <style scoped>
-.ledger-detail-summary {
+.ledger-detail-meta {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-surface-soft);
+  flex-direction: column;
+  gap: 7px;
+  padding-bottom: 10px;
 }
 
-.ledger-detail-model-line {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
-  margin-right: auto;
-}
-
-.ledger-detail-model-label {
-  flex: none;
+.ledger-detail-model {
   color: var(--color-text-muted);
-  font-size: var(--dialog-caption-size, 12px);
-  line-height: 1.4;
-}
-
-.ledger-detail-model-value {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--color-text-strong);
   font-size: var(--dialog-body-size, 13px);
-  font-weight: 500;
-  line-height: 1.45;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .ledger-detail-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  justify-content: flex-end;
 }
 
 .ledger-detail-tags :deep(.n-tag) {
@@ -365,7 +341,7 @@ function handleChildSaved(): void {
 }
 
 .ledger-detail-tabs {
-  margin-top: 6px;
+  margin-top: 2px;
 }
 
 .ledger-detail-fields {

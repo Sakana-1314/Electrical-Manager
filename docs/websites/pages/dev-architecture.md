@@ -331,7 +331,7 @@ web/src/
 | `HazardFormModal.vue` | 隐患登记 / 编辑弹窗（新增与编辑共用，删除入口在页脚左下角，责任人由责任单位只读联动） | props：`show: boolean`、`hazardId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
 | `HazardLevelTag.vue` | 隐患等级标签（一般隐患 / 重大隐患），色值取自 `hazardLevelTypes` | props：`level: HazardLevel` |
 | `HazardStatusTag.vue` | 整改状态标签（待整改 / 整改受阻 / 已整改），色值取自 `hazardStatusTypes` | props：`status: HazardStatus` |
-| `LedgerItemDetailModal.vue` | 台账详情弹窗（以台账名称为唯一标题，型号与标签为摘要条；基本信息 / 关联台账 / 备注与附件三个 Tab 降低高度；所属台账并入关联台账、备注与图片合并，支持新增下级、编辑弹窗（含删除）与所属 / 下级台账叠加详情弹窗，不提供分享） | props：`show: boolean`、`itemId?: number \| null`；emits：`update:show`、`saved`、`deleted`、`open-item`（父级在弹窗栈顶部再叠一个详情弹窗） |
+| `LedgerItemDetailModal.vue` | 台账详情弹窗（以台账名称为唯一标题，型号作为标题下方副标题、标签单独一行；基本信息 / 关联台账 / 备注与附件三个 Tab 降低高度；所属台账并入关联台账、备注与图片合并，支持新增下级、编辑弹窗（含删除）与所属 / 下级台账叠加详情弹窗，不提供分享） | props：`show: boolean`、`itemId?: number \| null`；emits：`update:show`、`saved`、`deleted`、`open-item`（父级在弹窗栈顶部再叠一个详情弹窗） |
 | `LedgerItemFormModal.vue` | 台账记录新增 / 编辑弹窗（所属台账远程搜索选择、标签多选树、制作人 / 审核人、图片上传、下级台账只读列表，删除入口在页脚） | props：`show: boolean`、`itemId?: number \| null`（默认 null，null 为新增）、`defaultParentId?: number \| null`、`defaultSubitemNo?: string`（新建时预填所属台账与子项号）；emits：`update:show`、`saved`、`deleted`、`open-item` |
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注；新增子标签时预填上级；标签不配图片） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |
