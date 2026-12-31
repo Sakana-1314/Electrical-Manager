@@ -1,13 +1,8 @@
 <script setup lang="ts">
 import { computed, h, ref, type Component as VueComponent } from 'vue'
 import { useRouter } from 'vue-router'
-import { NIcon, type MenuOption } from 'naive-ui'
-import {
-  LogOutOutline,
-  PersonCircleOutline,
-  SettingsOutline,
-  ShareSocialOutline,
-} from '@vicons/ionicons5'
+import { NIcon, useMessage, type MenuOption } from 'naive-ui'
+import { PersonCircleOutline, SettingsOutline, ShareSocialOutline } from '@vicons/ionicons5'
 import AccountSettingsModal from '@/components/AccountSettingsModal.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useProjectStore } from '@/stores/project'
@@ -16,6 +11,8 @@ import { activeBackendIndex, backendCandidates, selectBackend } from '@/api/back
 import { buildThemeMenuSubmenu, isThemeModeKey } from '@/layouts/appearanceMenu'
 import { buildTableModeSubmenu, isTableModeKey } from '@/layouts/tableModeMenu'
 import { buildConsoleSwitchMenu, consoleSwitchRouteName } from '@/layouts/consoleSwitchMenu'
+import { buildAccountExitMenu, EXIT_WEBVIEW_KEY, LOGOUT_KEY } from '@/layouts/accountMenu'
+import { exitMiniProgramWebview, isMiniProgramWebview } from '@/utils/miniProgramWebview'
 import {
   backendIndexFromMenuKey,
   buildBackendMenuSubmenu,
@@ -50,6 +47,9 @@ const auth = useAuthStore()
 const project = useProjectStore()
 const theme = useThemeStore()
 const table = useTableMode()
+const message = useMessage()
+/** 小程序 web-view 内不提供退出登录，改为「退出网页版」返回小程序首页。 */
+const miniProgramWebview = isMiniProgramWebview()
 // 级联子菜单（外观 / 表格 / 线路）的「安全三角区」：斜向移入子菜单时不被其它菜单项截胡
 useDropdownSafeTriangle()
 /** 「用户设置」弹窗：个人资料只读，只能改密码与复制自己的 MCP 令牌。 */
@@ -95,10 +95,10 @@ const userMenuOptions = computed<MenuOption[]>(() => [
   { type: 'divider', key: 'account-divider' },
   { label: '我的分享', key: 'my-shares', icon: renderIcon(ShareSocialOutline) },
   { label: '用户设置', key: 'account-settings', icon: renderIcon(SettingsOutline) },
-  { label: '退出登录', key: 'logout', icon: renderIcon(LogOutOutline) },
+  buildAccountExitMenu(miniProgramWebview, renderIcon),
 ])
 
-/** 用户菜单选择：退出登录 + 外观三档 + 线路切换。 */
+/** 用户菜单选择：退出登录 / 退出网页版 + 外观三档 + 线路切换。 */
 function onUserMenuSelect(key: string) {
   if (key === 'my-shares') {
     props.onNavigate?.()
@@ -109,7 +109,11 @@ function onUserMenuSelect(key: string) {
     showAccountSettings.value = true
     return
   }
-  if (key === 'logout') {
+  if (key === EXIT_WEBVIEW_KEY) {
+    void exitWebVersion()
+    return
+  }
+  if (key === LOGOUT_KEY) {
     logout()
     return
   }
@@ -141,6 +145,15 @@ function logout() {
   // 标签页也全部作废：换账号后不能还留着上一个账号打开的页面（含权限不同的菜单）
   resetAppTabs()
   void router.push({ name: 'login' })
+}
+
+/** 退出网页版：回到小程序首页（只在小程序 web-view 内显示该入口）。 */
+async function exitWebVersion() {
+  try {
+    await exitMiniProgramWebview()
+  } catch (error) {
+    message.error(error instanceof Error ? error.message : '退出网页版失败，请重试')
+  }
 }
 </script>
 
