@@ -154,7 +154,7 @@ func botCaller(s *db.Session, binding *model.AgentBotBinding) (Caller, error) {
 
 // EnsureBotChatConversation 解析绑定 + 渠道会话对应的智能体会话：
 // 已有会话可继续则复用；会话被删除 / 已归档 / 智能体不可用时透明新建一个。
-func EnsureBotChatConversation(s *db.Session, binding *model.AgentBotBinding, chatKey string) (*model.AgentConversation, *model.AgentProfile, error) {
+func EnsureBotChatConversation(s *db.Session, binding *model.AgentBotBinding, chatKey string) (*model.AgentConversation, *AgentProfile, error) {
 	if chat, err := FindBotChat(s, binding.ID, chatKey); err != nil {
 		return nil, nil, err
 	} else if chat != nil {
@@ -186,7 +186,7 @@ func EnsureBotChatConversation(s *db.Session, binding *model.AgentBotBinding, ch
 }
 
 // SwitchBotChatAgent 为绑定会话切换到指定智能体：新建会话并更新映射，历史会话保留。
-func SwitchBotChatAgent(s *db.Session, binding *model.AgentBotBinding, chatKey string, profile *model.AgentProfile) (*model.AgentConversation, error) {
+func SwitchBotChatAgent(s *db.Session, binding *model.AgentBotBinding, chatKey string, profile *AgentProfile) (*model.AgentConversation, error) {
 	conv, err := CreateConversation(s, binding.UserID, profile)
 	if err != nil {
 		return nil, err

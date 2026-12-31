@@ -12,7 +12,6 @@ describe('管理端路由', () => {
       'third-party-accounts',
       'projects',
       'agent-tools',
-      'agent-resources',
       'agent-prompts',
       'agent-agents',
       'push-channels',
@@ -42,7 +41,6 @@ describe('管理端路由', () => {
   it('旧智能体能力入口按原 tab 跳到对应独立页面', () => {
     expect(agentCapabilityRouteName(undefined)).toBe('agent-tools')
     expect(agentCapabilityRouteName('tools')).toBe('agent-tools')
-    expect(agentCapabilityRouteName('resources')).toBe('agent-resources')
     expect(agentCapabilityRouteName('prompts')).toBe('agent-prompts')
     expect(agentCapabilityRouteName('agents')).toBe('agent-agents')
   })

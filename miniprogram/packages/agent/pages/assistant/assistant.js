@@ -265,6 +265,7 @@ Page({
             name: item.name || t('agentTitle'),
             description: item.description || '',
             toolsEnabled: item.tools_enabled !== false,
+            toolCount: typeof item.tool_count === 'number' ? item.tool_count : null,
           }));
         llmConfigured = Boolean(agentList.llm_configured);
         toolCount = typeof agentList.tool_count === 'number' ? agentList.tool_count : 0;
@@ -325,7 +326,8 @@ Page({
     }
     if (!this.llmConfigured) return false;
     if (agent.toolsEnabled === false) return true;
-    return (this.toolCount || 0) > 0;
+    const count = typeof agent.toolCount === 'number' ? agent.toolCount : this.toolCount || 0;
+    return count > 0;
   },
 
   refreshCanSend() {

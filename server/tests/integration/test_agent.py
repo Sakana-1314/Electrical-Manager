@@ -191,7 +191,7 @@ async def test_agent_chat_streams_tool_call_and_persists_history(client: AsyncCl
         assert payload["llm_configured"] is True
         assert payload["available"] is True
         assert payload["name"] == "申购助手"
-        assert payload["tool_count"] == 13
+        assert payload["tool_count"] == 11
 
         created_plan = await client.post(
             "/api/v1/procurement/plans",
@@ -452,91 +452,65 @@ async def test_agent_chat_requires_configured_model(client: AsyncClient) -> None
     assert created.json()["code"] == "AGENT_NOT_CONFIGURED"
 
 
-async def test_agent_profiles_admin_crud_and_usable_checks(client: AsyncClient) -> None:
+async def test_agent_profiles_static_catalog_and_toggle(client: AsyncClient) -> None:
     await _point_llm_at_stub(client, "")
     admin_headers = await ai_headers(client, "admin")
     purchase_headers = await ai_headers(client, "purchase")
+    readonly_headers = await ai_headers(client, "readonly")
 
     listed = await client.get("/api/v1/agent/agents", headers=purchase_headers)
     assert listed.status_code == 200, listed.text
     payload = listed.json()
     assert payload["llm_configured"] is False
-    assert payload["tool_count"] == 13
-    assert len(payload["items"]) == 1
-    assert payload["items"][0]["name"] == "申购助手"
-    assert payload["items"][0]["usable"] is True
-    assert payload["items"][0]["system_prompt"] == ""
+    assert payload["tool_count"] == 11
+    names = [item["name"] for item in payload["items"]]
+    assert names == ["申购助手", "聊天小伙伴", "台账查询助手"]
+    buy = payload["items"][0]
+    assert buy["id"] == 1 and buy["usable"] is True and buy["tool_count"] == 11
+    assert buy["system_prompt"] == ""
+    chat = payload["items"][1]
+    assert chat["id"] == 2 and chat["tools_enabled"] is False and chat["tool_count"] == 0
+    ledger = payload["items"][2]
+    assert ledger["id"] == 3 and ledger["tools_enabled"] is True
+    # 只读账号无 ledger:read，台账查询助手对当前账号无可用工具
+    assert ledger["tool_count"] == 0
+
+    ledger_headers = await ai_headers(client, "ledger")
+    ledger_listed = await client.get("/api/v1/agent/agents", headers=ledger_headers)
+    assert ledger_listed.status_code == 200, ledger_listed.text
+    ledger_item = next(
+        item for item in ledger_listed.json()["items"] if item["name"] == "台账查询助手"
+    )
+    assert ledger_item["tool_count"] == 4
 
     admin_listed = await client.get("/api/v1/agent/agents", headers=admin_headers)
     assert admin_listed.status_code == 200, admin_listed.text
     assert admin_listed.json()["items"][0]["system_prompt"].strip()
 
+    # 目录在代码侧固定：不能新建 / 删除
     forbidden = await client.post(
         "/api/v1/agent/agents",
-        headers=purchase_headers,
+        headers=admin_headers,
         json={"name": "无权限助手", "system_prompt": "提示词"},
     )
-    assert forbidden.status_code == 403, forbidden.text
-
-    invalid = await client.post(
-        "/api/v1/agent/agents",
+    assert forbidden.status_code in (400, 403, 405), forbidden.text
+    deleted = await client.delete(
+        "/api/v1/agent/agents/1?version=1",
         headers=admin_headers,
-        json={"name": "空提示词助手", "system_prompt": "   "},
     )
-    assert invalid.status_code == 422, invalid.text
+    assert deleted.status_code in (400, 403, 405), deleted.text
 
-    created = await client.post(
-        "/api/v1/agent/agents",
-        headers=admin_headers,
-        json={
-            "name": "采购分析助手",
-            "description": "分析采购进度",
-            "system_prompt": "你是采购分析助手，回答前必须调用工具核对数据。",
-        },
-    )
-    assert created.status_code == 201, created.text
-    created_agent = created.json()
-    agent_id = created_agent["id"]
-    assert created_agent["usable"] is True
-    assert created_agent["version"] == 1
-    assert created_agent["enabled"] is True
-
-    duplicate = await client.post(
-        "/api/v1/agent/agents",
-        headers=admin_headers,
-        json={"name": "采购分析助手", "system_prompt": "提示词"},
-    )
-    assert duplicate.status_code == 409, duplicate.text
-    assert duplicate.json()["code"] == "DATA_CONFLICT"
-
-    blank_patch = await client.patch(
-        f"/api/v1/agent/agents/{agent_id}",
-        headers=admin_headers,
-        json={"system_prompt": " ", "version": 1},
-    )
-    assert blank_patch.status_code == 422, blank_patch.text
-
-    disabled = await client.patch(
-        f"/api/v1/agent/agents/{agent_id}",
-        headers=admin_headers,
+    forbidden_toggle = await client.patch(
+        "/api/v1/agent/agents/2",
+        headers=purchase_headers,
         json={"enabled": False, "version": 1},
     )
-    assert disabled.status_code == 200, disabled.text
-    assert disabled.json()["usable"] is False
-    assert disabled.json()["version"] == 2
+    assert forbidden_toggle.status_code == 403, forbidden_toggle.text
 
     stub = LLMStub()
     stub.responses.append(content_chunks("好的"))
     await _point_llm_at_stub(client, stub.base_url)
     try:
-        unavailable = await client.post(
-            "/api/v1/agent/conversations",
-            headers=purchase_headers,
-            json={"agent_id": agent_id},
-        )
-        assert unavailable.status_code == 400, unavailable.text
-        assert unavailable.json()["code"] == "AGENT_UNAVAILABLE"
-
         default_conv = await client.post(
             "/api/v1/agent/conversations",
             headers=purchase_headers,
@@ -545,62 +519,73 @@ async def test_agent_profiles_admin_crud_and_usable_checks(client: AsyncClient) 
         assert default_conv.json()["agent_id"] == 1
         assert default_conv.json()["agent_name"] == "申购助手"
 
-        enabled = await client.patch(
-            f"/api/v1/agent/agents/{agent_id}",
-            headers=admin_headers,
-            json={"enabled": True, "version": 2},
-        )
-        assert enabled.status_code == 200, enabled.text
-        second_conv = await client.post(
+        chat_conv = await client.post(
             "/api/v1/agent/conversations",
             headers=purchase_headers,
-            json={"agent_id": agent_id},
+            json={"agent_id": 2},
         )
-        assert second_conv.status_code == 201, second_conv.text
-        second_payload = second_conv.json()
-        assert second_payload["agent_id"] == agent_id
-        assert second_payload["agent_name"] == "采购分析助手"
-
-        detail = await client.get(
-            f"/api/v1/agent/conversations/{second_payload['id']}",
-            headers=purchase_headers,
-        )
-        assert detail.status_code == 200, detail.text
-        assert detail.json()["agent_id"] == agent_id
-
+        assert chat_conv.status_code == 201, chat_conv.text
         async with agent_ws(bearer(purchase_headers)) as ws:
             await run_turn(
                 ws,
-                conversation_id=second_payload["id"],
-                content="打个招呼",
+                conversation_id=chat_conv.json()["id"],
+                content="你好",
                 turn_id=f"turn-{uuid.uuid4().hex}",
             )
-        system_prompt = next(
-            msg["content"]
-            for msg in stub.requests[0]["messages"]
-            if msg.get("role") == "system"
-        )
-        assert "你是采购分析助手" in system_prompt
+        assert stub.requests[0].get("tools") in (None, [])
 
-        in_use = await client.delete(
-            f"/api/v1/agent/agents/{agent_id}?version={enabled.json()['version']}",
-            headers=admin_headers,
+        # 关闭台账查询助手后不能再新建它的会话；默认助手不受影响
+        ledger_headers = await ai_headers(client, "ledger")
+        ledger_before = await client.get("/api/v1/agent/agents", headers=ledger_headers)
+        ledger_version = next(
+            item["version"]
+            for item in ledger_before.json()["items"]
+            if item["id"] == 3
         )
-        assert in_use.status_code == 409, in_use.text
-        assert in_use.json()["code"] == "AGENT_IN_USE"
+        disabled = await client.patch(
+            "/api/v1/agent/agents/3",
+            headers=admin_headers,
+            json={"enabled": False, "version": ledger_version},
+        )
+        assert disabled.status_code == 200, disabled.text
+        assert disabled.json()["usable"] is False
+        assert disabled.json()["id"] == 3
+        unavailable = await client.post(
+            "/api/v1/agent/conversations",
+            headers=ledger_headers,
+            json={"agent_id": 3},
+        )
+        assert unavailable.status_code == 400, unavailable.text
+        assert unavailable.json()["code"] == "AGENT_UNAVAILABLE"
 
-        extra = await client.post(
-            "/api/v1/agent/agents",
+        restored = await client.patch(
+            "/api/v1/agent/agents/3",
             headers=admin_headers,
-            json={"name": "临时助手", "system_prompt": "提示词"},
+            json={"enabled": True, "version": disabled.json()["version"]},
         )
-        assert extra.status_code == 201, extra.text
-        extra_payload = extra.json()
-        deleted = await client.delete(
-            f"/api/v1/agent/agents/{extra_payload['id']}?version={extra_payload['version']}",
-            headers=admin_headers,
+        assert restored.status_code == 200, restored.text
+        assert restored.json()["usable"] is True
+
+        ledger_conv = await client.post(
+            "/api/v1/agent/conversations",
+            headers=ledger_headers,
+            json={"agent_id": 3},
         )
-        assert deleted.status_code == 204, deleted.text
+        assert ledger_conv.status_code == 201, ledger_conv.text
+        stub.responses.append(content_chunks("好的"))
+        async with agent_ws(bearer(ledger_headers)) as ws:
+            await run_turn(
+                ws,
+                conversation_id=ledger_conv.json()["id"],
+                content="台账有什么",
+                turn_id=f"turn-{uuid.uuid4().hex}",
+            )
+        ledger_request = stub.requests[-1]
+        ledger_tools = {tool["function"]["name"] for tool in ledger_request.get("tools", [])}
+        assert ledger_tools
+        assert all(name.startswith("ledger_") for name in ledger_tools)
+        assert "ledger_create_item" not in ledger_tools
+        assert "purchase_search_plans" not in ledger_tools
     finally:
         stub.close()
         await _point_llm_at_stub(client, "")
@@ -719,7 +704,6 @@ async def test_ai_capability_reads_allow_admin_without_ai_use(client: AsyncClien
     for path in (
         "/api/v1/agent/agents",
         "/api/v1/agent/tools",
-        "/api/v1/agent/resources",
         "/api/v1/agent/prompt-templates",
     ):
         response = await client.get(path, headers=headers)

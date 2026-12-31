@@ -17,8 +17,8 @@ func containsText(items []string, target string) bool { return slices.Contains(i
 
 func TestToolRegistryIsConsistent(t *testing.T) {
 	tools := ListTools()
-	if len(tools) != 23 {
-		t.Fatalf("expected 23 tools, got %d", len(tools))
+	if len(tools) != 21 {
+		t.Fatalf("expected 21 tools, got %d", len(tools))
 	}
 	seen := map[string]bool{}
 	for _, tool := range tools {
@@ -343,27 +343,51 @@ func TestMaterialLookupScoring(t *testing.T) {
 }
 
 func TestAgentProfileUsability(t *testing.T) {
-	usable := &model.AgentProfile{Name: "申购助手", SystemPrompt: "提示词", Enabled: true}
+	usable := &AgentProfile{Name: "申购助手", SystemPrompt: "提示词", Enabled: true}
 	if !ProfileUsable(usable) {
 		t.Fatal("enabled agent with prompt should be usable")
 	}
-	if ProfileUsable(&model.AgentProfile{Name: "空提示词", SystemPrompt: "  ", Enabled: true}) {
+	if ProfileUsable(&AgentProfile{Name: "空提示词", SystemPrompt: "  ", Enabled: true}) {
 		t.Fatal("agent without prompt must not be usable")
 	}
-	if ProfileUsable(&model.AgentProfile{Name: "停用", SystemPrompt: "提示词", Enabled: false}) {
+	if ProfileUsable(&AgentProfile{Name: "停用", SystemPrompt: "提示词", Enabled: false}) {
 		t.Fatal("disabled agent must not be usable")
 	}
 	if ProfileUsable(nil) {
 		t.Fatal("nil profile must not be usable")
 	}
-	if err := validateProfileFields("申购助手", "", "   "); err == nil {
-		t.Fatal("blank prompt should be rejected")
-	}
-	if err := validateProfileFields(" ", "", "提示词"); err == nil {
-		t.Fatal("blank name should be rejected")
-	}
 	if AgentLegacyID == "" {
 		t.Fatal("legacy conversation id is required for old data compatibility")
+	}
+}
+
+func TestToolBindingByProfile(t *testing.T) {
+	profiles := builtinProfiles()
+	byID := map[int64]*AgentProfile{}
+	for _, p := range profiles {
+		byID[p.ID] = p
+	}
+	purchase := byID[ProfilePurchaseAssistantID]
+	ledger := byID[ProfileLedgerAssistantID]
+	chat := byID[ProfileChatCompanionID]
+	for _, tool := range ListTools() {
+		inPurchase := ToolBoundToProfile(purchase, tool)
+		inLedger := ToolBoundToProfile(ledger, tool)
+		if tool.ModuleKey == modulePurchaseKey && !inPurchase {
+			t.Errorf("purchase tool %s should bind to purchase assistant", tool.Name)
+		}
+		if tool.ModuleKey != modulePurchaseKey && inPurchase {
+			t.Errorf("non-purchase tool %s must not bind to purchase assistant", tool.Name)
+		}
+		if tool.ModuleKey == moduleLedgerKey && tool.ReadOnly && !inLedger {
+			t.Errorf("read-only ledger tool %s should bind to ledger assistant", tool.Name)
+		}
+		if inLedger && (!tool.ReadOnly || tool.ModuleKey != moduleLedgerKey) {
+			t.Errorf("ledger assistant must only expose read-only ledger tools, got %s", tool.Name)
+		}
+		if ToolBoundToProfile(chat, tool) {
+			t.Errorf("chat companion must not bind any tool, got %s", tool.Name)
+		}
 	}
 }
 
@@ -433,7 +457,7 @@ func TestToolErrorPayloadIncludesNext(t *testing.T) {
 }
 
 func TestBuildSystemPromptWithoutTools(t *testing.T) {
-	profile := &model.AgentProfile{Name: "聊天小伙伴", SystemPrompt: "你是聊天小伙伴", ToolsEnabled: false}
+	profile := &AgentProfile{Name: "聊天小伙伴", SystemPrompt: "你是聊天小伙伴", ToolsEnabled: false}
 	prompt := buildSystemPrompt(profile, Caller{Username: "user", DisplayName: "用户"}, "", nil, "2026-01-01 00:00")
 	if !strings.Contains(prompt, "未启用业务工具") {
 		t.Fatalf("no-tool prompt should explain tools are disabled: %s", prompt)

@@ -844,8 +844,7 @@ paths:
       tags:
       - 智能体
       summary: 智能体列表
-      description: 需要 `ai:use` 或 `system:admin` 权限位；按创建顺序返回全部智能体配置（包含 `tools_enabled`、是否启用与
-        `usable`：已启用且配置了非空提示词），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
+      description: 需要 `ai:use` 或 `system:admin` 权限位；返回代码侧固定的智能体目录（`tools_enabled`、绑定工具数量 `tool_count`、是否启用与 `usable`），并返回当前账号可用工具数量与模型配置状态；`system_prompt` 仅系统管理员返回内容，其他账号为空串。
       operationId: list_agents_api_v1_agent_agents_get
       security:
       - HTTPBearer: []
@@ -861,15 +860,16 @@ paths:
                 items:
                 - id: 1
                   name: 申购助手
-                  description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-                  system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+                  description: 查询申购计划、申购记录、物料编码与周期性计划。
+                  system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板。所有业务数据必须来自工具返回，不得编造。
                   tools_enabled: true
+                  tool_count: 11
                   enabled: true
                   usable: true
                   version: 1
                   updated_at: '2026-09-13T10:30:00+08:00'
                 llm_configured: true
-                tool_count: 13
+                tool_count: 11
         '401':
           description: 未认证或凭证无效
           content:
@@ -892,92 +892,13 @@ paths:
                 message: 没有执行此操作的权限
                 details: {}
                 request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-    post:
-      tags:
-      - 智能体
-      summary: 新建智能体
-      description: 系统管理员新建智能体配置；名称唯一且不能为空，提示词不能为空；`tools_enabled`（是否启用业务工具）与 `enabled`
-        缺省均为 true。
-      operationId: create_agent_api_v1_agent_agents_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentCreate'
-      responses:
-        '201':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentRead'
-              example:
-                id: 1
-                name: 申购助手
-                description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-                system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
-                tools_enabled: true
-                enabled: true
-                usable: true
-                version: 1
-                updated_at: '2026-09-13T10:30:00+08:00'
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 智能体名称已存在（DATA_CONFLICT）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/agent/agents/{agent_id}:
     patch:
       tags:
       - 智能体
-      summary: 修改智能体
-      description: 系统管理员修改智能体名称、说明、提示词、业务工具开关与启用状态；`version` 为当前版本（乐观锁），名称与提示词不能为空。
-      operationId: update_agent_api_v1_agent_agents__agent_id__patch
+      summary: 启停智能体
+      description: 系统管理员启用或停用代码侧固定智能体；`version` 为当前版本（乐观锁）。智能体名称、说明、提示词与可用工具由代码固定，不能新增、修改或删除。
+      operationId: toggle_agent_api_v1_agent_agents__agent_id__patch
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
@@ -995,7 +916,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentUpdate'
+              $ref: '#/components/schemas/AgentToggleRequest'
       responses:
         '200':
           description: Successful Response
@@ -1006,9 +927,10 @@ paths:
               example:
                 id: 1
                 name: 申购助手
-                description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-                system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+                description: 查询申购计划、申购记录、物料编码与周期性计划。
+                system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板。所有业务数据必须来自工具返回，不得编造。
                 tools_enabled: true
+                tool_count: 11
                 enabled: true
                 usable: true
                 version: 1
@@ -1048,90 +970,6 @@ paths:
                 request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
         '409':
           description: 版本冲突或名称冲突（VERSION_CONFLICT / DATA_CONFLICT）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-    delete:
-      tags:
-      - 智能体
-      summary: 删除智能体
-      description: 系统管理员删除智能体配置；已有会话引用时返回 409 AGENT_IN_USE（请改为停用）；`version` 用于乐观锁校验。
-      operationId: delete_agent_api_v1_agent_agents__agent_id__delete
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: agent_id
-        in: path
-        required: true
-        schema:
-          type: integer
-          title: Agent Id
-        description: 智能体配置 id
-      - name: version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 0
-          title: Version
-        description: 当前版本号（乐观锁）
-      - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '204':
-          description: Successful Response
-        '400':
-          description: 智能体不存在（NOT_FOUND）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details: {}
-                request_id: 3e8bde7a-5efd-4970-a60e-3fc57a9f7654
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 版本冲突或智能体已有会话（VERSION_CONFLICT / AGENT_IN_USE）
           content:
             application/json:
               schema:
@@ -1376,10 +1214,10 @@ paths:
                 $ref: '#/components/schemas/AgentProfileRead'
               example:
                 name: 申购助手
-                description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+                description: 查询申购计划、申购记录、物料编码与周期性计划。
                 available: true
                 unavailable_reason: ''
-                tool_count: 13
+                tool_count: 11
                 llm_configured: true
         '401':
           description: 未认证或凭证无效
@@ -1392,317 +1230,12 @@ paths:
                 message: 请先登录
                 details: {}
                 request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-  /api/v1/agent/resources:
-    get:
-      tags:
-      - 智能体
-      summary: 智能体资源列表
-      description: 需要 `ai:use` 或 `system:admin` 权限位；列出全部全局资源及其启停、权限与版本信息；非管理员只能看到自己有权且已启用资源的正文。
-      operationId: list_agent_resources_api_v1_agent_resources_get
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentResourceListRead'
-              example:
-                items:
-                - name: purchase_workflow
-                  title: 申购流程说明
-                  description: 从计划提报到转采购记录的流程与注意事项
-                  content: ''
-                  mime_type: text/markdown
-                  permission: purchase:read
-                  permission_label: 申购计划 / 申购记录 / 物料编码库查看
-                  enabled: true
-                  allowed: true
-                  version: 1
-                  updated_at: '2026-09-13T10:30:00+08:00'
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-    post:
-      tags:
-      - 智能体
-      summary: 新建智能体资源
-      description: 系统管理员新建全局资源；名称创建后不可修改。
-      operationId: create_agent_resource_api_v1_agent_resources_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentResourceCreate'
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentResourceRead'
-              example:
-                name: purchase_workflow
-                title: 申购流程说明
-                description: 从计划提报到转采购记录的流程与注意事项
-                content: 申购计划确认后......
-                mime_type: text/markdown
-                permission: purchase:read
-                permission_label: 申购计划 / 申购记录 / 物料编码库查看
-                enabled: true
-                allowed: true
-                version: 1
-                updated_at: '2026-09-13T10:30:00+08:00'
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 名称或版本冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-  /api/v1/agent/resources/{resource_name}:
-    patch:
-      tags:
-      - 智能体
-      summary: 修改或启停智能体资源
-      description: 系统管理员修改资源标题、说明、正文、权限键或启停状态；名称不可修改，需带当前 version。
-      operationId: update_agent_resource_api_v1_agent_resources__resource_name__patch
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: resource_name
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 64
-        description: 资源名称
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentResourceUpdate'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentResourceRead'
-              example:
-                name: purchase_workflow
-                title: 申购流程说明
-                description: 从计划提报到转采购记录的流程与注意事项
-                content: 申购计划确认后......
-                mime_type: text/markdown
-                permission: purchase:read
-                permission_label: 申购计划 / 申购记录 / 物料编码库查看
-                enabled: true
-                allowed: true
-                version: 1
-                updated_at: '2026-09-13T10:30:00+08:00'
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '400':
-          description: 资源不存在
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details:
-                  material_id: 404
-                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
-        '409':
-          description: 版本冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-    delete:
-      tags:
-      - 智能体
-      summary: 删除智能体资源
-      description: 系统管理员删除资源，需通过查询参数提供当前 version。
-      operationId: delete_agent_resource_api_v1_agent_resources__resource_name__delete
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: resource_name
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 64
-        description: 资源名称
-      - name: version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 0
-        description: 当前版本号
-      - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '204':
-          description: No Content
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '400':
-          description: 资源不存在
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details:
-                  material_id: 404
-                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
-        '409':
-          description: 版本冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/agent/prompt-templates:
     get:
       tags:
       - 智能体
       summary: 提示词模板列表
-      description: 需要 `ai:use` 或 `system:admin` 权限位；列出全部提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
+      description: 需要 `ai:use` 或 `system:admin` 权限位；列出代码侧固定的提示词模板、参数定义、启停与权限信息；非管理员只能看到自己有权且已启用模板的正文。
       operationId: list_agent_prompt_templates_api_v1_agent_prompt_templates_get
       security:
       - HTTPBearer: []
@@ -1738,93 +1271,13 @@ paths:
                 message: 请先登录
                 details: {}
                 request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-    post:
-      tags:
-      - 智能体
-      summary: 新建提示词模板
-      description: 系统管理员新建全局提示词模板；参数用 {{参数名}} 占位符，名称创建后不可修改。
-      operationId: create_agent_prompt_template_api_v1_agent_prompt_templates_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentPromptTemplateCreate'
-      responses:
-        '201':
-          description: Created
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentPromptTemplateRead'
-              example:
-                name: purchase_recent_plans
-                title: 最近申购计划
-                description: 查看最近的申购计划与当前阶段
-                content: 查一下最近的申购计划
-                arguments: []
-                permission: purchase:read
-                permission_label: 申购计划 / 申购记录 / 物料编码库查看
-                enabled: true
-                allowed: true
-                version: 1
-                updated_at: '2026-09-13T10:30:00+08:00'
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '409':
-          description: 名称冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
   /api/v1/agent/prompt-templates/{prompt_name}:
     patch:
       tags:
       - 智能体
-      summary: 修改提示词模板
-      description: 系统管理员修改标题、说明、正文、参数、权限键或启停状态；名称不可修改，需带当前 version。
-      operationId: update_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__patch
+      summary: 启停提示词模板
+      description: 系统管理员启用或停用代码侧固定提示词模板；`version` 为当前版本（乐观锁）。模板标题、说明、正文与参数由代码固定，不能新增、修改或删除。
+      operationId: toggle_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__patch
       security:
       - HTTPBearer: []
       - APIKeyHeader: []
@@ -1842,26 +1295,18 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/AgentPromptTemplateUpdate'
+              $ref: '#/components/schemas/AgentPromptTemplateToggleRequest'
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AgentPromptTemplateRead'
+                $ref: '#/components/schemas/AgentPromptTemplateToggleRead'
               example:
                 name: purchase_recent_plans
-                title: 最近申购计划
-                description: 查看最近的申购计划与当前阶段
-                content: 查一下最近的申购计划
-                arguments: []
-                permission: purchase:read
-                permission_label: 申购计划 / 申购记录 / 物料编码库查看
-                enabled: true
-                allowed: true
-                version: 1
-                updated_at: '2026-09-13T10:30:00+08:00'
+                enabled: false
+                version: 2
         '401':
           description: 未认证或凭证无效
           content:
@@ -1909,159 +1354,6 @@ paths:
                 request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
         '422':
           description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-    delete:
-      tags:
-      - 智能体
-      summary: 删除提示词模板
-      description: 系统管理员删除提示词模板，需通过查询参数提供当前 version。
-      operationId: delete_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__delete
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: prompt_name
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 64
-        description: 提示词模板名称
-      - name: version
-        in: query
-        required: true
-        schema:
-          type: integer
-          minimum: 0
-        description: 当前版本号
-      - $ref: '#/components/parameters/IdempotencyKey'
-      responses:
-        '204':
-          description: No Content
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '403':
-          description: 权限不足（仅系统管理员可操作）
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: FORBIDDEN
-                message: 没有执行此操作的权限
-                details: {}
-                request_id: c14b4ca3-c239-4d97-a1ea-d2880f942054
-        '400':
-          description: 提示词模板不存在
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details:
-                  material_id: 404
-                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
-        '409':
-          description: 版本冲突
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VERSION_CONFLICT
-                message: 数据已被其他用户修改，请刷新后重试
-                details: {}
-                request_id: fde9fdd5-0168-4a03-afd0-eb8ae0526629
-        '422':
-          description: 请求参数校验失败
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: VALIDATION_ERROR
-                message: 请求字段或筛选参数不合法
-                details: {}
-                request_id: caf23a6c-e039-448d-a4bf-451c669db663
-  /api/v1/agent/prompt-templates/{prompt_name}/render:
-    post:
-      tags:
-      - 智能体
-      summary: 渲染提示词模板
-      description: 按参数定义校验并渲染模板为可编辑的提问文本；不自动发送消息。
-      operationId: render_agent_prompt_template_api_v1_agent_prompt_templates__prompt_name__render_post
-      security:
-      - HTTPBearer: []
-      - APIKeyHeader: []
-      parameters:
-      - name: prompt_name
-        in: path
-        required: true
-        schema:
-          type: string
-          maxLength: 64
-        description: 提示词模板名称
-      - $ref: '#/components/parameters/IdempotencyKey'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AgentPromptRenderRequest'
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentPromptRenderRead'
-              example:
-                name: purchase_recent_plans
-                content: 查一下最近的申购计划
-        '401':
-          description: 未认证或凭证无效
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: UNAUTHORIZED
-                message: 请先登录
-                details: {}
-                request_id: 7a72e9dd-f00d-4735-a2bf-ff2718b5d3bc
-        '400':
-          description: 提示词模板不存在或不可用
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ApiError'
-              example:
-                code: NOT_FOUND
-                message: 二级库物资不存在
-                details:
-                  material_id: 404
-                request_id: 967336b6-a5d9-4d99-ab62-3fb99f380371
-        '422':
-          description: 参数校验失败
           content:
             application/json:
               schema:
@@ -24148,48 +23440,25 @@ components:
       description: 提交微信配对数字的请求体。
       examples:
       - code: '1234'
-    AgentCreate:
+    AgentToggleRequest:
       properties:
-        name:
-          type: string
-          maxLength: 120
-          minLength: 1
-          title: Name
-          description: 智能体名称（唯一）
-        description:
-          type: string
-          maxLength: 1000
-          title: Description
-          description: 说明
-        system_prompt:
-          type: string
-          minLength: 1
-          title: System Prompt
-          description: 系统提示词（不能为空，最多 50000 字符）
-        tools_enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Tools Enabled
-          description: 是否启用业务工具（false 时不向模型提供任何工具），缺省为 true
         enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
+          type: boolean
           title: Enabled
-          description: 是否启用，缺省为 true
+          description: 是否启用
+        version:
+          type: integer
+          minimum: 0
+          title: Version
       additionalProperties: false
       type: object
       required:
-      - name
-      - system_prompt
-      title: AgentCreate
+      - enabled
+      - version
+      title: AgentToggleRequest
       examples:
-      - name: 采购分析助手
-        description: 协助梳理申购记录与采购进度
-        system_prompt: 你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。
-        tools_enabled: true
-        enabled: true
+      - enabled: false
+        version: 2
     AgentListRead:
       properties:
         items:
@@ -24204,7 +23473,7 @@ components:
         tool_count:
           type: integer
           title: Tool Count
-          description: 当前账号可用的工具数量
+          description: 默认智能体当前账号可用的工具数量
       type: object
       required:
       - items
@@ -24215,15 +23484,16 @@ components:
       - items:
         - id: 1
           name: 申购助手
-          description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-          system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+          description: 查询申购计划、申购记录、物料编码与周期性计划。
+          system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板。所有业务数据必须来自工具返回，不得编造。
           tools_enabled: true
+          tool_count: 11
           enabled: true
           usable: true
           version: 1
           updated_at: '2026-09-13T10:30:00+08:00'
         llm_configured: true
-        tool_count: 13
+        tool_count: 11
     AgentRead:
       properties:
         id:
@@ -24243,6 +23513,10 @@ components:
           type: boolean
           title: Tools Enabled
           description: 是否启用业务工具（false 时不向模型提供任何工具）
+        tool_count:
+          type: integer
+          title: Tool Count
+          description: 该智能体绑定工具中当前账号可用且已启用的数量
         enabled:
           type: boolean
           title: Enabled
@@ -24264,6 +23538,7 @@ components:
       - description
       - system_prompt
       - tools_enabled
+      - tool_count
       - enabled
       - usable
       - version
@@ -24272,55 +23547,14 @@ components:
       examples:
       - id: 1
         name: 申购助手
-        description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-        system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板，并读取管理员提供的知识资源。所有业务数据必须来自工具返回，不得编造。
+        description: 查询申购计划、申购记录、物料编码与周期性计划。
+        system_prompt: 你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板。所有业务数据必须来自工具返回，不得编造。
         tools_enabled: true
+        tool_count: 11
         enabled: true
         usable: true
         version: 1
         updated_at: '2026-09-13T10:30:00+08:00'
-    AgentUpdate:
-      properties:
-        name:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Name
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
-        system_prompt:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: System Prompt
-        tools_enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Tools Enabled
-          description: 是否启用业务工具（false 时不向模型提供任何工具）
-        enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Enabled
-        version:
-          type: integer
-          minimum: 0
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-      - version
-      title: AgentUpdate
-      examples:
-      - description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
-        tools_enabled: true
-        enabled: true
-        version: 2
     AgentMessageRead:
       properties:
         id:
@@ -24417,10 +23651,10 @@ components:
       title: AgentProfileRead
       examples:
       - name: 申购助手
-        description: 查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。
+        description: 查询申购计划、申购记录、物料编码与周期性计划。
         available: true
         unavailable_reason: ''
-        tool_count: 13
+        tool_count: 11
         llm_configured: true
     AgentPromptArgument:
       properties:
@@ -24443,87 +23677,46 @@ components:
       - name: material_name
         description: 要查询的物资名称
         required: true
-    AgentPromptRenderRead:
+    AgentPromptTemplateToggleRequest:
       properties:
-        name:
-          type: string
-          title: Name
-        content:
-          type: string
-          title: Content
-      type: object
-      required:
-      - name
-      - content
-      title: AgentPromptRenderRead
-      examples:
-      - name: purchase_recent_plans
-        content: 查一下最近的申购计划
-    AgentPromptRenderRequest:
-      properties:
-        arguments:
-          additionalProperties:
-            type: string
-          type: object
-          title: Arguments
-      type: object
-      title: AgentPromptRenderRequest
-      examples:
-      - arguments: {}
-    AgentPromptTemplateCreate:
-      properties:
-        name:
-          type: string
-          maxLength: 64
-          minLength: 1
-          title: Name
-        title:
-          type: string
-          maxLength: 120
-          minLength: 1
-          title: Title
-        description:
-          type: string
-          title: Description
-        content:
-          type: string
-          minLength: 1
-          title: Content
-        arguments:
-          items:
-            $ref: '#/components/schemas/AgentPromptArgument'
-          type: array
-          title: Arguments
-        permission:
-          type: string
-          maxLength: 64
-          title: Permission
         enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
+          type: boolean
           title: Enabled
+          description: 是否启用
+        version:
+          type: integer
+          minimum: 0
+          title: Version
       additionalProperties: false
       type: object
       required:
-      - name
-      - title
-      - content
-      - arguments
-      - description
-      - permission
-      title: AgentPromptTemplateCreate
+      - enabled
+      - version
+      title: AgentPromptTemplateToggleRequest
       examples:
-      - name: purchase_by_material
-        title: 按物资查申购
-        description: 查询某个物资相关的申购计划
-        content: 查一下物资 {{material_name}} 的申购计划
-        arguments:
-        - name: material_name
-          description: 要查询的物资名称
-          required: true
-        permission: purchase:read
-        enabled: true
+      - enabled: false
+        version: 2
+    AgentPromptTemplateToggleRead:
+      properties:
+        name:
+          type: string
+          title: Name
+        enabled:
+          type: boolean
+          title: Enabled
+        version:
+          type: integer
+          title: Version
+      type: object
+      required:
+      - name
+      - enabled
+      - version
+      title: AgentPromptTemplateToggleRead
+      examples:
+      - name: purchase_recent_plans
+        enabled: false
+        version: 2
     AgentPromptTemplateListRead:
       properties:
         items:
@@ -24612,233 +23805,6 @@ components:
         allowed: true
         version: 1
         updated_at: '2026-09-13T10:30:00+08:00'
-    AgentPromptTemplateUpdate:
-      properties:
-        title:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Title
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
-        content:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Content
-        arguments:
-          anyOf:
-          - items:
-              $ref: '#/components/schemas/AgentPromptArgument'
-            type: array
-          - type: 'null'
-          title: Arguments
-        permission:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Permission
-        enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Enabled
-        version:
-          type: integer
-          minimum: 0
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-      - version
-      title: AgentPromptTemplateUpdate
-      examples:
-      - title: 最近申购计划
-        enabled: false
-        version: 1
-    AgentResourceCreate:
-      properties:
-        name:
-          type: string
-          maxLength: 64
-          minLength: 1
-          title: Name
-        title:
-          type: string
-          maxLength: 120
-          minLength: 1
-          title: Title
-        description:
-          type: string
-          maxLength: 1000
-          title: Description
-        content:
-          type: string
-          title: Content
-        mime_type:
-          type: string
-          maxLength: 100
-          title: Mime Type
-        permission:
-          type: string
-          maxLength: 64
-          title: Permission
-        enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Enabled
-      additionalProperties: false
-      type: object
-      required:
-      - name
-      - title
-      - description
-      - content
-      - mime_type
-      - permission
-      title: AgentResourceCreate
-      examples:
-      - name: purchase_workflow
-        title: 申购流程说明
-        description: 从计划提报到转采购记录的流程与注意事项
-        content: 申购计划确认后......
-        mime_type: text/markdown
-        permission: purchase:read
-        enabled: true
-    AgentResourceListRead:
-      properties:
-        items:
-          items:
-            $ref: '#/components/schemas/AgentResourceRead'
-          type: array
-          title: Items
-      type: object
-      required:
-      - items
-      title: AgentResourceListRead
-      examples:
-      - items:
-        - name: purchase_workflow
-          title: 申购流程说明
-          description: 从计划提报到转采购记录的流程与注意事项
-          content: ''
-          mime_type: text/markdown
-          permission: purchase:read
-          permission_label: 申购计划 / 申购记录 / 物料编码库查看
-          enabled: true
-          allowed: true
-          version: 1
-          updated_at: '2026-09-13T10:30:00+08:00'
-    AgentResourceRead:
-      properties:
-        name:
-          type: string
-          title: Name
-        title:
-          type: string
-          title: Title
-        description:
-          type: string
-          title: Description
-        content:
-          type: string
-          title: Content
-        mime_type:
-          type: string
-          title: Mime Type
-        permission:
-          type: string
-          title: Permission
-        permission_label:
-          type: string
-          title: Permission Label
-        enabled:
-          type: boolean
-          title: Enabled
-        allowed:
-          type: boolean
-          title: Allowed
-        version:
-          type: integer
-          title: Version
-        updated_at:
-          type: string
-          format: date-time
-          title: Updated At
-      type: object
-      required:
-      - name
-      - title
-      - description
-      - content
-      - mime_type
-      - permission
-      - permission_label
-      - enabled
-      - allowed
-      - version
-      - updated_at
-      title: AgentResourceRead
-      examples:
-      - name: purchase_workflow
-        title: 申购流程说明
-        description: 从计划提报到转采购记录的流程与注意事项
-        content: 申购计划确认后......
-        mime_type: text/markdown
-        permission: purchase:read
-        permission_label: 申购计划 / 申购记录 / 物料编码库查看
-        enabled: true
-        allowed: true
-        version: 1
-        updated_at: '2026-09-13T10:30:00+08:00'
-    AgentResourceUpdate:
-      properties:
-        title:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Title
-        description:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Description
-        content:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Content
-        mime_type:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Mime Type
-        permission:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Permission
-        enabled:
-          anyOf:
-          - type: boolean
-          - type: 'null'
-          title: Enabled
-        version:
-          type: integer
-          minimum: 0
-          title: Version
-      additionalProperties: false
-      type: object
-      required:
-      - version
-      title: AgentResourceUpdate
-      examples:
-      - enabled: false
-        version: 1
     AgentToolListRead:
       properties:
         items:

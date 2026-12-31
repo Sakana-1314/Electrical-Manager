@@ -4,7 +4,6 @@ import (
 	"testing"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/domain"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 )
 
 func TestValidatePromptArguments(t *testing.T) {
@@ -25,9 +24,9 @@ func TestValidatePromptArguments(t *testing.T) {
 }
 
 func TestRenderPromptTemplate(t *testing.T) {
-	row := &model.AgentPromptTemplate{
+	row := &PromptTemplate{
 		Content:   "查一下 {{ material_name }} 最近 {{days}} 天的计划",
-		Arguments: []byte(`[{"name":"material_name","description":"物资","required":true},{"name":"days","description":"天数","required":false}]`),
+		Arguments: []PromptArgument{{Name: "material_name", Description: "物资", Required: true}, {Name: "days", Description: "天数"}},
 	}
 	got, err := RenderPromptTemplate(row, map[string]string{"material_name": "交流接触器"})
 	if err != nil {
@@ -44,7 +43,7 @@ func TestRenderPromptTemplate(t *testing.T) {
 	}
 }
 
-func TestCapabilityPermissionAndURI(t *testing.T) {
+func TestCapabilityPermission(t *testing.T) {
 	caller := Caller{Permissions: domain.PermPurchaseRead}
 	if !CapabilityAllowed(caller, "") || !CapabilityAllowed(caller, "purchase:read") {
 		t.Fatal("empty and held permissions should be allowed")
@@ -52,13 +51,64 @@ func TestCapabilityPermissionAndURI(t *testing.T) {
 	if CapabilityAllowed(caller, "purchase:write") {
 		t.Fatal("missing permission should be denied")
 	}
-	if ResourceURI("guide") != "electrical://agent-resources/guide" {
-		t.Fatal("unexpected resource URI")
+}
+
+func TestBuiltinPromptTemplatesAreValid(t *testing.T) {
+	templates := builtinPromptTemplates()
+	if len(templates) == 0 {
+		t.Fatal("expected builtin prompt templates")
 	}
-	if ResourceNameFromURI("electrical://agent-resources/guide") != "guide" {
-		t.Fatal("resource URI should parse")
+	seen := map[string]bool{}
+	for _, tpl := range templates {
+		if tpl.Name == "" || tpl.Title == "" || tpl.Content == "" {
+			t.Errorf("template %q has empty fields", tpl.Name)
+		}
+		if seen[tpl.Name] {
+			t.Errorf("duplicate template name %s", tpl.Name)
+		}
+		seen[tpl.Name] = true
+		if err := validatePromptTemplateFields(tpl.Content, tpl.Permission, tpl.Arguments); err != nil {
+			t.Errorf("template %s invalid: %v", tpl.Name, err)
+		}
+		if tpl.Permission != "" {
+			if _, ok := domain.PermissionForKey(tpl.Permission); !ok {
+				t.Errorf("template %s references unknown permission %q", tpl.Name, tpl.Permission)
+			}
+		}
 	}
-	if ResourceNameFromURI("https://example.com/guide") != "" {
-		t.Fatal("foreign URI should be rejected")
+}
+
+func TestBuiltinProfilesBindToolModules(t *testing.T) {
+	profiles := builtinProfiles()
+	if len(profiles) == 0 {
+		t.Fatal("expected builtin profiles")
+	}
+	seenID, seenName := map[int64]bool{}, map[string]bool{}
+	for _, p := range profiles {
+		if p.ID <= 0 || p.Name == "" || p.SystemPrompt == "" {
+			t.Errorf("profile %+v has empty fields", p)
+		}
+		if seenID[p.ID] {
+			t.Errorf("duplicate profile id %d", p.ID)
+		}
+		if seenName[p.Name] {
+			t.Errorf("duplicate profile name %s", p.Name)
+		}
+		seenID[p.ID], seenName[p.Name] = true, true
+		if p.ToolsEnabled && len(p.ToolModules) == 0 {
+			t.Errorf("profile %s enables tools without binding any module", p.Name)
+		}
+	}
+	if !ProfileUsable(&AgentProfile{Name: "申购助手", SystemPrompt: "提示词", Enabled: true}) {
+		t.Fatal("enabled agent with prompt should be usable")
+	}
+	if ProfileUsable(&AgentProfile{Name: "空提示词", SystemPrompt: "  ", Enabled: true}) {
+		t.Fatal("agent without prompt must not be usable")
+	}
+	if ProfileUsable(&AgentProfile{Name: "停用", SystemPrompt: "提示词", Enabled: false}) {
+		t.Fatal("disabled agent must not be usable")
+	}
+	if ProfileUsable(nil) {
+		t.Fatal("nil profile must not be usable")
 	}
 }

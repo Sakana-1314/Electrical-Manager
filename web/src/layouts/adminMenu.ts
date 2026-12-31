@@ -48,7 +48,6 @@ export function buildAdminMenu(context: AdminMenuContext = {}): MenuOption[] {
       icon: renderIcon(SparklesOutline),
       children: [
         link(context, '工具', 'agent-tools'),
-        link(context, '资源', 'agent-resources'),
         link(context, '提示词模板', 'agent-prompts'),
         link(context, '智能体', 'agent-agents'),
       ],

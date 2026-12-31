@@ -69,6 +69,7 @@ const agent = (overrides: Partial<AgentRead> = {}): AgentRead => ({
   description: '查询申购计划、申购记录、物料编码与周期性计划。',
   system_prompt: '',
   tools_enabled: true,
+  tool_count: 11,
   enabled: true,
   usable: true,
   version: 1,
@@ -160,7 +161,7 @@ beforeEach(() => {
   api.listAgents.mockResolvedValue({
     items: [agent()],
     llm_configured: true,
-    tool_count: 13,
+    tool_count: 11,
     legacy: false,
   })
   api.listConversations.mockResolvedValue(conversationPage())
@@ -224,7 +225,7 @@ describe('AgentsView', () => {
         agent({ id: 3, name: '空提示词', system_prompt: '', usable: false }),
       ],
       llm_configured: true,
-      tool_count: 13,
+      tool_count: 11,
       legacy: false,
     })
     const { view } = await mountView()
@@ -243,7 +244,7 @@ describe('AgentsView', () => {
     api.listAgents.mockResolvedValue({
       items: [agent(), agent({ id: 2, name: '采购分析助手', description: '梳理采购进度' })],
       llm_configured: true,
-      tool_count: 13,
+      tool_count: 11,
       legacy: false,
     })
     api.createConversation.mockResolvedValue(

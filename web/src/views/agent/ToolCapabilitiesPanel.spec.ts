@@ -115,7 +115,6 @@ describe('ToolCapabilitiesPanel', () => {
       version: 1,
     })
     expect(view.findAllComponents(NSwitch)[0].props('value')).toBe(false)
-    expect(view.text()).toContain('已停用')
 
     // 第二次切换应使用更新后的全局版本号 2
     api.updateTool.mockResolvedValue({
@@ -145,10 +144,8 @@ describe('ToolCapabilitiesPanel', () => {
   it('非系统管理员看不到开关，看到只读提示与无权限标记', async () => {
     const view = await mountView(['purchase:read'], listPayload([tool({ allowed: false })]))
     expect(view.findAllComponents(NSwitch)).toHaveLength(0)
-    expect(view.text()).toContain('仅系统管理员可启用或停用工具')
     expect(view.text()).toContain('当前账号无权限')
     expect(view.text()).toContain('只读')
-    expect(view.text()).toContain('已启用')
     expect(view.text()).toContain('申购计划 / 申购记录查看')
     expect(view.text()).toContain('需申购项目')
     expect(view.text()).not.toContain('入参 Schema')

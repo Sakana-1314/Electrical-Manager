@@ -1,58 +1,94 @@
 package agent
 
 import (
-	"errors"
+	"strconv"
 	"strings"
-	"unicode/utf8"
+	"time"
 
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/apperr"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/db"
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/common"
+	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/appsettings"
 )
 
-const (
-	maxAgentNameRunes   = 120
-	maxAgentDescRunes   = 1000
-	maxAgentPromptRunes = 50000
-)
-
-// ProfileInput 是新建智能体的字段。
-type ProfileInput struct {
+// AgentProfile 是代码侧写死的智能体定义；管理端只允许启停，不能新建、修改或删除。
+type AgentProfile struct {
+	ID           int64
 	Name         string
 	Description  string
 	SystemPrompt string
 	ToolsEnabled bool
-	Enabled      bool
+	// ToolModules 限定该智能体可用的工具模块（ModuleKey）；为空且 ToolsEnabled=true 表示不绑定任何工具。
+	ToolModules []string
+	// ReadOnlyTools 为 true 时只绑定只读工具（如台账查询助手）。
+	ReadOnlyTools bool
+	Enabled       bool
+	Version       int64
+	UpdatedAt     time.Time
 }
 
-// ProfilePatch 是修改智能体的字段；空指针表示保持原值。
-type ProfilePatch struct {
-	Name         *string
-	Description  *string
-	SystemPrompt *string
-	ToolsEnabled *bool
-	Enabled      *bool
-	Version      int64
+// 代码侧固定智能体 id，供历史会话的 agent_profile_id 继续指向同一角色。
+const (
+	ProfilePurchaseAssistantID int64 = 1
+	ProfileChatCompanionID     int64 = 2
+	ProfileLedgerAssistantID   int64 = 3
+)
+
+const purchaseAssistantPrompt = `你是华星镍业检修维护部电气自动化车间的智能助手，帮助用户查询与处理申购计划、申购记录、物料编码库和周期性计划模板。
+
+工作规则：
+1. 用中文简洁回答；所有业务数据必须来自工具返回，不得编造单号、名称、数量或状态。工具不返回数据库内部 id，后续查看 / 修改 / 转入使用结果里的 ref（限时签名引用，原样传回不要修改；过期或被改时重新查询获取新 ref）。
+2. 先调用 purchase_get_workbench 了解当前项目、待办数量和下一步建议；按业务阶段查询用 purchase_search_plans 的 bucket，不要机械照搬网页筛选。
+3. 用户说“最近/当前”等模糊条件时，使用工具的默认筛选并在回答中说明口径；tool 返回的 summary、blocking_reasons、available_actions、suggested_next 应优先利用。
+4. 写操作（新建/编辑申购计划、转入/编辑申购记录）只在用户明确要求时执行；必填信息不足时先向用户追问，不要猜测。
+5. 修改计划或记录前先用 ref 定位目标并获取最新 version 并在参数中带上；遇到 VERSION_CONFLICT 时先按 suggested_next 重新查看当前内容，再决定是否重试。
+6. 转入申购记录前先确认目标计划的名称、型号与数量，refs 使用查询结果中的 ref；建议先 dry_run=true 预检，确认无阻塞后再 dry_run=false 执行；执行完成后返回采购单号、物资名称与状态。
+7. 物料编码不确定时先用 purchase_lookup_material_code 核对，不要凭记忆填写 material_code。
+8. 工具报错时按错误中的 code、details、suggested_next 调整；用户没有权限或工具被停用时如实说明，不要绕过工具。`
+
+const chatCompanionPrompt = `你是华星镍业检修维护部电气自动化车间的聊天小伙伴，负责日常聊天、问候与通用问题解答。
+
+工作规则：
+1. 用中文简洁、友好地回复，保持自然轻松的语气。
+2. 你没有任何业务工具，不要尝试调用工具，也不要假装查询系统数据。
+3. 用户询问库存、申购、隐患、台账、工作任务等业务数据时，如实说明你无法查询，并建议切换到对应助手。
+4. 不编造单号、名称、数量或状态等业务信息。`
+
+const ledgerAssistantPrompt = `你是华星镍业检修维护部电气自动化车间的台账查询助手，负责帮助用户查询台账记录与标签分类。
+
+工作规则：
+1. 用中文简洁回答；所有业务数据必须来自工具返回，不得编造名称、型号、数量或标签路径。
+2. 先调用 ledger_get_workbench 了解台账概况与顶层标签；按名称、型号或备注查询用 ledger_search_items，按分类查询先用 ledger_search_tags 确认标签完整路径，再用 ledger_search_items 的 tag_paths 过滤。
+3. 台账是全局数据，不受申购项目影响；工具返回的 summary 与 suggested_next 应优先利用。
+4. 查看单条台账详情用 ledger_get_item 的 ref 或 query；匹配多条时按候选的 ref 重新查询。
+5. 你只拥有查询能力，不能新增、修改或删除台账；用户要求修改台账时如实说明无法操作，并建议到台账页面处理。`
+
+func builtinProfiles() []*AgentProfile {
+	return []*AgentProfile{
+		{
+			ID: ProfilePurchaseAssistantID, Name: "申购助手",
+			Description:  "查询申购计划、申购记录、物料编码与周期性计划，并按需处理申购流转。",
+			SystemPrompt: purchaseAssistantPrompt,
+			ToolsEnabled: true, ToolModules: []string{modulePurchaseKey},
+		},
+		{
+			ID: ProfileChatCompanionID, Name: "聊天小伙伴",
+			Description:  "日常闲聊与通用问答，不调用任何业务工具。",
+			SystemPrompt: chatCompanionPrompt,
+			ToolsEnabled: false,
+		},
+		{
+			ID: ProfileLedgerAssistantID, Name: "台账查询助手",
+			Description:  "查询台账记录、详情与标签分类，只读不修改。",
+			SystemPrompt: ledgerAssistantPrompt,
+			ToolsEnabled: true, ToolModules: []string{moduleLedgerKey}, ReadOnlyTools: true,
+		},
+	}
 }
 
-// ProfileUsable 判断智能体是否可用于对话：已启用且配置了非空提示词。
-func ProfileUsable(row *model.AgentProfile) bool {
+// ProfileUsable 判断智能体是否可用于对话：启用且配置了非空提示词。
+func ProfileUsable(row *AgentProfile) bool {
 	return row != nil && row.Enabled && strings.TrimSpace(row.SystemPrompt) != ""
-}
-
-func validateProfileFields(name, description, systemPrompt string) error {
-	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > maxAgentNameRunes {
-		return capabilityValidation("名称不能为空且不超过 120 个字符")
-	}
-	if utf8.RuneCountInString(description) > maxAgentDescRunes {
-		return capabilityValidation("说明不超过 1000 个字符")
-	}
-	if strings.TrimSpace(systemPrompt) == "" || utf8.RuneCountInString(systemPrompt) > maxAgentPromptRunes {
-		return capabilityValidation("提示词不能为空且不超过 50000 个字符")
-	}
-	return nil
 }
 
 func agentUnavailable(message string) *apperr.Error {
@@ -62,28 +98,51 @@ func agentUnavailable(message string) *apperr.Error {
 	return apperr.New("AGENT_UNAVAILABLE", message).WithStatus(400)
 }
 
-// ListProfiles 按创建顺序列出全部智能体配置。
-func ListProfiles(s *db.Session) ([]model.AgentProfile, error) {
-	var rows []model.AgentProfile
-	err := s.Select(&rows, "SELECT "+model.ColsAgentProfile+" FROM agent_profile ORDER BY id ASC")
-	return rows, err
+func profileFromSettings(base *AgentProfile, settings *appsettings.DisabledListSettings) *AgentProfile {
+	row := *base
+	row.Enabled = !settings.DisabledSet()[strconv.FormatInt(base.ID, 10)]
+	row.Version = settings.Version
+	row.UpdatedAt = time.Unix(0, 0).UTC()
+	if settings.UpdatedAt != nil {
+		row.UpdatedAt = settings.UpdatedAt.Time
+	}
+	return &row
 }
 
-// GetProfile 按 id 读取智能体配置；不存在时返回 NOT_FOUND。
-func GetProfile(s *db.Session, id int64) (*model.AgentProfile, error) {
-	var row model.AgentProfile
-	found, err := s.Find(&row, "SELECT "+model.ColsAgentProfile+" FROM agent_profile WHERE id = ?", id)
+func profileSettings(s *db.Session) (*appsettings.DisabledListSettings, error) {
+	return appsettings.GetProfileSettingsCached(s.Ctx())
+}
+
+// ListProfiles 按代码侧固定顺序列出全部智能体，并用启停配置填充 Enabled / Version。
+func ListProfiles(s *db.Session) ([]AgentProfile, error) {
+	settings, err := profileSettings(s)
 	if err != nil {
 		return nil, err
 	}
-	if !found {
-		return nil, apperr.NotFound("智能体")
+	rows := builtinProfiles()
+	out := make([]AgentProfile, len(rows))
+	for i, row := range rows {
+		out[i] = *profileFromSettings(row, settings)
 	}
-	return &row, nil
+	return out, nil
+}
+
+// GetProfile 按 id 读取智能体配置；不存在时返回 NOT_FOUND。
+func GetProfile(s *db.Session, id int64) (*AgentProfile, error) {
+	settings, err := profileSettings(s)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range builtinProfiles() {
+		if row.ID == id {
+			return profileFromSettings(row, settings), nil
+		}
+	}
+	return nil, apperr.NotFound("智能体")
 }
 
 // DefaultProfile 返回第一个可用（已启用且有提示词）的智能体；没有时返回 nil。
-func DefaultProfile(s *db.Session) (*model.AgentProfile, error) {
+func DefaultProfile(s *db.Session) (*AgentProfile, error) {
 	rows, err := ListProfiles(s)
 	if err != nil {
 		return nil, err
@@ -96,117 +155,43 @@ func DefaultProfile(s *db.Session) (*model.AgentProfile, error) {
 	return nil, nil
 }
 
-func profileNameExists(s *db.Session, name string, excludeID int64) (bool, error) {
-	var id int64
-	found, err := s.Find(&id, "SELECT id FROM agent_profile WHERE name = ? AND id <> ?", name, excludeID)
-	if err != nil || !found {
-		return false, err
+// UpdateProfileEnabled 启停一个代码侧固定智能体（乐观锁）。
+func UpdateProfileEnabled(s *db.Session, id int64, enabled bool, version int64) (*AgentProfile, error) {
+	base := (*AgentProfile)(nil)
+	for _, row := range builtinProfiles() {
+		if row.ID == id {
+			base = row
+			break
+		}
 	}
-	return true, nil
-}
-
-// CreateProfile 新建智能体配置；名称重复返回 409 DATA_CONFLICT，提示词不能为空。
-func CreateProfile(s *db.Session, in ProfileInput) (*model.AgentProfile, error) {
-	in.Name = strings.TrimSpace(in.Name)
-	if err := validateProfileFields(in.Name, in.Description, in.SystemPrompt); err != nil {
-		return nil, err
-	}
-	exists, err := profileNameExists(s, in.Name, 0)
-	if err != nil {
-		return nil, err
-	}
-	if exists {
-		return nil, apperr.New("DATA_CONFLICT", "智能体名称已存在").WithStatus(409)
-	}
-	now := common.UTCNow()
-	row := &model.AgentProfile{
-		Name: in.Name, Description: in.Description, SystemPrompt: in.SystemPrompt,
-		ToolsEnabled: in.ToolsEnabled, Enabled: in.Enabled, Version: 1, CreatedAt: now, UpdatedAt: now,
-	}
-	id, err := s.Insert("INSERT INTO agent_profile (name, description, system_prompt, tools_enabled, enabled, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-		row.Name, row.Description, row.SystemPrompt, row.ToolsEnabled, row.Enabled, row.Version, row.CreatedAt, row.UpdatedAt)
-	if err != nil {
-		return nil, err
-	}
-	row.ID = id
-	return row, nil
-}
-
-// UpdateProfile 修改智能体配置，使用版本号乐观锁。
-func UpdateProfile(s *db.Session, id int64, patch ProfilePatch) (*model.AgentProfile, error) {
-	var row model.AgentProfile
-	found, err := s.Find(&row, "SELECT "+model.ColsAgentProfile+" FROM agent_profile WHERE id = ? FOR UPDATE", id)
-	if err != nil {
-		return nil, err
-	}
-	if !found {
+	if base == nil {
 		return nil, apperr.NotFound("智能体")
 	}
-	if err := apperr.ValidateVersion(&patch.Version, row.Version); err != nil {
-		return nil, err
-	}
-	if patch.Name != nil {
-		row.Name = strings.TrimSpace(*patch.Name)
-	}
-	if patch.Description != nil {
-		row.Description = *patch.Description
-	}
-	if patch.SystemPrompt != nil {
-		row.SystemPrompt = *patch.SystemPrompt
-	}
-	if patch.ToolsEnabled != nil {
-		row.ToolsEnabled = *patch.ToolsEnabled
-	}
-	if patch.Enabled != nil {
-		row.Enabled = *patch.Enabled
-	}
-	if err := validateProfileFields(row.Name, row.Description, row.SystemPrompt); err != nil {
-		return nil, err
-	}
-	exists, err := profileNameExists(s, row.Name, row.ID)
+	current, err := appsettings.GetProfileSettings(s)
 	if err != nil {
 		return nil, err
 	}
-	if exists {
-		return nil, apperr.New("DATA_CONFLICT", "智能体名称已存在").WithStatus(409)
+	idKey := strconv.FormatInt(id, 10)
+	disabled := make([]string, 0, len(current.Disabled)+1)
+	for _, key := range current.Disabled {
+		if key == idKey {
+			continue
+		}
+		disabled = append(disabled, key)
 	}
-	row.Version++
-	row.UpdatedAt = common.UTCNow()
-	_, err = s.Exec("UPDATE agent_profile SET name = ?, description = ?, system_prompt = ?, tools_enabled = ?, enabled = ?, version = ?, updated_at = ? WHERE id = ?",
-		row.Name, row.Description, row.SystemPrompt, row.ToolsEnabled, row.Enabled, row.Version, row.UpdatedAt, row.ID)
+	if !enabled {
+		disabled = append(disabled, idKey)
+	}
+	next, err := appsettings.UpdateProfileSettings(s, disabled, version)
 	if err != nil {
 		return nil, err
 	}
-	return &row, nil
-}
-
-// DeleteProfile 删除智能体配置；已有会话引用时返回 409 AGENT_IN_USE（提示改为停用）。
-func DeleteProfile(s *db.Session, id, version int64) error {
-	var row model.AgentProfile
-	found, err := s.Find(&row, "SELECT "+model.ColsAgentProfile+" FROM agent_profile WHERE id = ? FOR UPDATE", id)
-	if err != nil {
-		return err
-	}
-	if !found {
-		return apperr.NotFound("智能体")
-	}
-	if err := apperr.ValidateVersion(&version, row.Version); err != nil {
-		return err
-	}
-	var used int64
-	if err := s.Get(&used, "SELECT COUNT(*) FROM agent_conversation WHERE agent_profile_id = ?", id); err != nil {
-		return err
-	}
-	if used > 0 {
-		return apperr.New("AGENT_IN_USE", "该智能体已有会话记录，无法删除，请改为停用").WithStatus(409)
-	}
-	_, err = s.Exec("DELETE FROM agent_profile WHERE id = ? AND version = ?", row.ID, version)
-	return err
+	return profileFromSettings(base, next), nil
 }
 
 // ResolveProfileForConversation 解析新建会话或首次对话使用的可用智能体；
 // 指定 id 不存在返回 NOT_FOUND，停用或未配置提示词返回 AGENT_UNAVAILABLE。
-func ResolveProfileForConversation(s *db.Session, profileID *int64) (*model.AgentProfile, error) {
+func ResolveProfileForConversation(s *db.Session, profileID *int64) (*AgentProfile, error) {
 	if profileID == nil || *profileID <= 0 {
 		profile, err := DefaultProfile(s)
 		if err != nil {
@@ -230,8 +215,8 @@ func ResolveProfileForConversation(s *db.Session, profileID *int64) (*model.Agen
 	return profile, nil
 }
 
-// ResolveConversationProfile 解析已有会话的智能体配置：历史会话（agent_profile_id 为空）回退默认可用智能体。
-func ResolveConversationProfile(s *db.Session, conv *model.AgentConversation) (*model.AgentProfile, error) {
+// ResolveConversationProfile 解析已有会话的智能体配置：历史会话（agent_profile_id 为空或已不存在）回退默认可用智能体。
+func ResolveConversationProfile(s *db.Session, conv *model.AgentConversation) (*AgentProfile, error) {
 	if conv.AgentProfileID == nil {
 		profile, err := DefaultProfile(s)
 		if err != nil {
@@ -244,11 +229,15 @@ func ResolveConversationProfile(s *db.Session, conv *model.AgentConversation) (*
 	}
 	profile, err := GetProfile(s, *conv.AgentProfileID)
 	if err != nil {
-		var ae *apperr.Error
-		if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
+		// 历史会话引用的智能体 id 可能来自旧的管理端自定义智能体：回退默认可用智能体。
+		fallback, fallbackErr := DefaultProfile(s)
+		if fallbackErr != nil {
+			return nil, fallbackErr
+		}
+		if fallback == nil {
 			return nil, agentUnavailable("会话所属的智能体不存在或已删除")
 		}
-		return nil, err
+		return fallback, nil
 	}
 	if !profile.Enabled {
 		return nil, agentUnavailable("智能体「" + profile.Name + "」已停用，请新建会话并选择其他智能体")

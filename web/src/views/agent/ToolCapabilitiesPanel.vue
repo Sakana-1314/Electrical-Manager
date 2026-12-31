@@ -101,10 +101,6 @@ onMounted(loadTools)
 
 <template>
   <div class="capability-panel">
-    <n-alert v-if="!loading && !loadError && !isAdmin" type="info" :bordered="false">
-      仅系统管理员可启用或停用工具，当前账号为只读查看。
-    </n-alert>
-
     <n-card class="filter-card" :bordered="false">
       <div class="filter-panel">
         <label class="filter-field tool-search-field">
@@ -174,9 +170,6 @@ onMounted(loadTools)
                 </n-tag>
                 <n-tag v-if="tool.destructive" size="small" :bordered="false" type="error">
                   破坏性
-                </n-tag>
-                <n-tag size="small" :bordered="false" :type="tool.enabled ? 'success' : 'default'">
-                  {{ tool.enabled ? '已启用' : '已停用' }}
                 </n-tag>
                 <n-tag size="small" :bordered="false">权限：{{ permissionText(tool) }}</n-tag>
                 <n-tag v-if="!tool.allowed" size="small" :bordered="false" type="error">
