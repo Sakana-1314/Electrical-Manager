@@ -3,8 +3,6 @@ package agent
 import (
 	"strings"
 	"testing"
-
-	"github.com/Sakana-1314/Electrical-Manager/server/internal/model"
 )
 
 func TestParseBotCommand(t *testing.T) {
@@ -40,7 +38,7 @@ func TestParseBotCommand(t *testing.T) {
 }
 
 func TestMatchBotAgent(t *testing.T) {
-	profiles := []model.AgentProfile{{ID: 10, Name: "申购助手"}, {ID: 20, Name: "设备助手"}}
+	profiles := []AgentProfile{{ID: 10, Name: "申购助手"}, {ID: 20, Name: "设备助手"}}
 	if got, ok := matchBotAgent(profiles, "2"); !ok || got.ID != 20 {
 		t.Fatalf("按序号匹配失败：%+v %v", got, ok)
 	}

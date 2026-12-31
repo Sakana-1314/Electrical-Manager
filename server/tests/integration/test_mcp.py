@@ -170,8 +170,6 @@ async def test_mcp_ai_workflow_and_project_isolation(client: AsyncClient) -> Non
         "ledger_add_item_image",
         "ledger_remove_item_image",
         "ledger_reorder_item_images",
-        "resource_search",
-        "resource_read",
     } == names
     assert "get_current_user" not in names
     assert "call_api_operation" not in names
@@ -601,44 +599,12 @@ async def test_mcp_tool_permissions_and_admin_toggle(client: AsyncClient) -> Non
     assert forbidden.status_code == 403
 
 
-async def test_mcp_resources_and_prompt_templates(client: AsyncClient) -> None:
+async def test_mcp_prompt_templates(client: AsyncClient) -> None:
     token = await _issue_api_token(client, "admin")
     admin_access = (
         await client.post("/api/v1/auth/login", json={"username": "admin", "password": "123456"})
     ).json()["access_token"]
     admin_headers = {"Authorization": f"Bearer {admin_access}"}
-
-    created_resource = await client.post(
-        "/api/v1/agent/resources",
-        headers=admin_headers,
-        json={
-            "name": "purchase_guide",
-            "title": "申购流程说明",
-            "description": "转记录前检查物料编码",
-            "content": "转记录前必须维护物料编码。",
-            "mime_type": "text/markdown",
-            "permission": "",
-            "enabled": True,
-        },
-    )
-    assert created_resource.status_code == 201, created_resource.text
-
-    created_prompt = await client.post(
-        "/api/v1/agent/prompt-templates",
-        headers=admin_headers,
-        json={
-            "name": "query_material",
-            "title": "按物资查询",
-            "description": "查询指定物资的申购计划",
-            "content": "查一下 {{material_name}} 的申购计划",
-            "arguments": [
-                {"name": "material_name", "description": "物资名称", "required": True}
-            ],
-            "permission": "",
-            "enabled": True,
-        },
-    )
-    assert created_prompt.status_code == 201, created_prompt.text
 
     initialized = await client.post(
         "/api/v1/mcp/",
@@ -646,60 +612,68 @@ async def test_mcp_resources_and_prompt_templates(client: AsyncClient) -> None:
         json=mcp_request("initialize", {"protocolVersion": "2025-06-18"}),
     )
     capabilities = initialized.json()["result"]["capabilities"]
-    assert "resources" in capabilities and "prompts" in capabilities
+    assert "prompts" in capabilities and "resources" not in capabilities
 
-    listed_resources = await client.post(
+    listed = await client.post(
         "/api/v1/mcp/",
         headers={**MCP_HEADERS, "X-API-Token": token},
-        json=mcp_request("resources/list"),
+        json=mcp_request("prompts/list"),
     )
-    resources = listed_resources.json()["result"]["resources"]
-    resource = next(item for item in resources if item["name"] == "purchase_guide")
-    assert resource["uri"] == "electrical://agent-resources/purchase_guide"
-
-    read_resource = await client.post(
-        "/api/v1/mcp/",
-        headers={**MCP_HEADERS, "X-API-Token": token},
-        json=mcp_request("resources/read", {"uri": resource["uri"]}),
-    )
-    assert read_resource.status_code == 200
-    contents = read_resource.json()["result"]["contents"]
-    assert contents[0]["text"] == "转记录前必须维护物料编码。"
+    prompts = listed.json()["result"]["prompts"]
+    names = {item["name"] for item in prompts}
+    assert {"purchase_recent_plans", "purchase_uncoded_materials", "purchase_recent_records"} <= names
 
     prompt_result = await client.post(
         "/api/v1/mcp/",
         headers={**MCP_HEADERS, "X-API-Token": token},
-        json=mcp_request(
-            "prompts/get",
-            {"name": "query_material", "arguments": {"material_name": "交流接触器"}},
-        ),
+        json=mcp_request("prompts/get", {"name": "purchase_recent_plans", "arguments": {}}),
     )
     prompt_payload = prompt_result.json()["result"]
-    assert prompt_payload["messages"][0]["content"]["text"] == "查一下 交流接触器 的申购计划"
+    assert prompt_payload["messages"][0]["content"]["text"] == "查一下最近的申购计划"
 
-    rendered = await client.post(
-        "/api/v1/agent/prompt-templates/query_material/render",
+    # 目录在代码侧固定：不能新建提示词模板，只能启停
+    create = await client.post(
+        "/api/v1/agent/prompt-templates",
         headers=admin_headers,
-        json={"arguments": {"material_name": "中间继电器"}},
+        json={"name": "query_material", "title": "按物资查询", "content": "查一下 {{material_name}}"},
     )
-    assert rendered.status_code == 200, rendered.text
-    assert rendered.json()["content"] == "查一下 中间继电器 的申购计划"
+    assert create.status_code in (400, 403, 405), create.text
 
+    listed_admin = await client.get("/api/v1/agent/prompt-templates", headers=admin_headers)
+    assert listed_admin.status_code == 200, listed_admin.text
+    target = next(
+        item for item in listed_admin.json()["items"] if item["name"] == "purchase_recent_plans"
+    )
     disabled = await client.patch(
-        "/api/v1/agent/resources/purchase_guide",
+        "/api/v1/agent/prompt-templates/purchase_recent_plans",
         headers=admin_headers,
-        json={"enabled": False, "version": 1},
+        json={"enabled": False, "version": target["version"]},
     )
     assert disabled.status_code == 200, disabled.text
-
-    hidden = await client.post(
-        "/api/v1/mcp/",
-        headers={**MCP_HEADERS, "X-API-Token": token},
-        json=mcp_request("resources/list"),
-    )
-    assert all(
-        item["name"] != "purchase_guide" for item in hidden.json()["result"]["resources"]
-    )
+    assert disabled.json()["enabled"] is False
+    try:
+        hidden = await client.post(
+            "/api/v1/mcp/",
+            headers={**MCP_HEADERS, "X-API-Token": token},
+            json=mcp_request("prompts/list"),
+        )
+        assert all(
+            item["name"] != "purchase_recent_plans"
+            for item in hidden.json()["result"]["prompts"]
+        )
+        get_hidden = await client.post(
+            "/api/v1/mcp/",
+            headers={**MCP_HEADERS, "X-API-Token": token},
+            json=mcp_request("prompts/get", {"name": "purchase_recent_plans"}),
+        )
+        assert get_hidden.json()["error"]["code"] == -32602
+    finally:
+        restored = await client.patch(
+            "/api/v1/agent/prompt-templates/purchase_recent_plans",
+            headers=admin_headers,
+            json={"enabled": True, "version": disabled.json()["version"]},
+        )
+        assert restored.status_code == 200, restored.text
 
 
 def _png_data_url(color: str) -> str:

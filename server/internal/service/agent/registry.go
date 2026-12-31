@@ -18,7 +18,7 @@ var (
 
 func toolRegistry() []*Tool {
 	registryOnce.Do(func() {
-		registry = append(append(purchaseTools(), ledgerTools()...), capabilityTools()...)
+		registry = append(purchaseTools(), ledgerTools()...)
 		byName = make(map[string]*Tool, len(registry))
 		for _, t := range registry {
 			if t.PermissionKey != "" {
@@ -56,21 +56,59 @@ func ToolEnabled(settings *appsettings.ToolSettings, name string) bool {
 	return !settings.DisabledSet()[name]
 }
 
-// VisibleTools 返回调用者可用且已启用的工具。
-func VisibleTools(s *db.Session, caller Caller) ([]*Tool, *appsettings.ToolSettings, error) {
-	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
-	if err != nil {
-		return nil, nil, err
+// ToolBoundToProfile 判断工具是否属于智能体写死的工具范围：模块必须匹配，只读智能体只能调用只读工具。
+func ToolBoundToProfile(profile *AgentProfile, tool *Tool) bool {
+	if profile == nil || !profile.ToolsEnabled || tool == nil {
+		return false
 	}
+	matched := false
+	for _, module := range profile.ToolModules {
+		if module == tool.ModuleKey {
+			matched = true
+			break
+		}
+	}
+	if !matched {
+		return false
+	}
+	if profile.ReadOnlyTools && !tool.ReadOnly {
+		return false
+	}
+	return true
+}
+
+// visibleToolsWithSettings 返回调用者可用且已启用的工具；profile 非 nil 时再按智能体写死的工具范围过滤。
+func visibleToolsWithSettings(caller Caller, profile *AgentProfile, settings *appsettings.ToolSettings) []*Tool {
 	disabled := settings.DisabledSet()
 	out := make([]*Tool, 0, len(ListTools()))
 	for _, t := range ListTools() {
 		if disabled[t.Name] || !ToolAllowed(caller, t) {
 			continue
 		}
+		if profile != nil && !ToolBoundToProfile(profile, t) {
+			continue
+		}
 		out = append(out, t)
 	}
-	return out, settings, nil
+	return out
+}
+
+// VisibleTools 返回调用者可用且已启用的工具。
+func VisibleTools(s *db.Session, caller Caller) ([]*Tool, *appsettings.ToolSettings, error) {
+	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
+	if err != nil {
+		return nil, nil, err
+	}
+	return visibleToolsWithSettings(caller, nil, settings), settings, nil
+}
+
+// VisibleToolsForProfile 返回调用者在指定智能体下可用且已启用的工具（按智能体写死的工具范围过滤）。
+func VisibleToolsForProfile(s *db.Session, caller Caller, profile *AgentProfile) ([]*Tool, error) {
+	settings, err := appsettings.GetToolSettingsCached(s.Ctx())
+	if err != nil {
+		return nil, err
+	}
+	return visibleToolsWithSettings(caller, profile, settings), nil
 }
 
 // ListVisibleTools 用独立短会话读取启停配置后返回调用者可用工具。

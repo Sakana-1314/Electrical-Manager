@@ -36,7 +36,6 @@ function landingRoute() {
 
 /** 管理端「智能体能力」旧入口（?tab=）统一落到对应的独立页面。 */
 export function agentCapabilityRouteName(tab: unknown): string {
-  if (tab === 'resources') return 'agent-resources'
   if (tab === 'prompts') return 'agent-prompts'
   if (tab === 'agents') return 'agent-agents'
   return 'agent-tools'
@@ -290,12 +289,6 @@ const router = createRouter({
           name: 'agent-tools',
           component: () => import('@/views/agent/AgentToolsView.vue'),
           meta: { title: '智能体工具', parent: '管理控制台' },
-        },
-        {
-          path: '/admin/agent-resources',
-          name: 'agent-resources',
-          component: () => import('@/views/agent/AgentResourcesView.vue'),
-          meta: { title: '智能体资源', parent: '管理控制台' },
         },
         {
           path: '/admin/agent-prompts',

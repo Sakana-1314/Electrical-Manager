@@ -187,7 +187,7 @@ func botAgentCommand(ctx context.Context, binding *model.AgentBotBinding, chatKe
 	if err != nil {
 		return "", err
 	}
-	usable := make([]model.AgentProfile, 0, len(profiles))
+	usable := make([]AgentProfile, 0, len(profiles))
 	for i := range profiles {
 		if ProfileUsable(&profiles[i]) {
 			usable = append(usable, profiles[i])
@@ -228,7 +228,7 @@ func botAgentCommand(ctx context.Context, binding *model.AgentBotBinding, chatKe
 	return "已切换到「" + target.Name + "」，新的对话开始。\n发送 /help 查看可用命令。", nil
 }
 
-func botAgentListText(profiles []model.AgentProfile, current *model.AgentProfile) string {
+func botAgentListText(profiles []AgentProfile, current *AgentProfile) string {
 	var b strings.Builder
 	b.WriteString("可用智能体：\n")
 	for i := range profiles {
@@ -243,20 +243,20 @@ func botAgentListText(profiles []model.AgentProfile, current *model.AgentProfile
 }
 
 // matchBotAgent 按 1 起的序号或精确名称匹配智能体。
-func matchBotAgent(profiles []model.AgentProfile, argument string) (model.AgentProfile, bool) {
+func matchBotAgent(profiles []AgentProfile, argument string) (AgentProfile, bool) {
 	argument = strings.TrimSpace(argument)
 	if n, err := strconv.Atoi(argument); err == nil {
 		if n >= 1 && n <= len(profiles) {
 			return profiles[n-1], true
 		}
-		return model.AgentProfile{}, false
+		return AgentProfile{}, false
 	}
 	for _, profile := range profiles {
 		if profile.Name == argument {
 			return profile, true
 		}
 	}
-	return model.AgentProfile{}, false
+	return AgentProfile{}, false
 }
 
 func botCommandErrorText(err error) string {

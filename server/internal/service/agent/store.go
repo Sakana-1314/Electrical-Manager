@@ -30,7 +30,7 @@ type MessageTraceEntry struct {
 }
 
 // CreateConversation 新建会话并绑定使用的智能体；agent_id 写入历史占位值，实际关联在 agent_profile_id。
-func CreateConversation(s *db.Session, userID int64, profile *model.AgentProfile) (*model.AgentConversation, error) {
+func CreateConversation(s *db.Session, userID int64, profile *AgentProfile) (*model.AgentConversation, error) {
 	now := common.UTCNow()
 	profileID := profile.ID
 	row := &model.AgentConversation{

@@ -26,7 +26,6 @@ describe('管理端侧栏菜单', () => {
     const children = (group?.children ?? []) as MenuOption[]
     expect(children.map((option) => String(option.key))).toEqual([
       'agent-tools',
-      'agent-resources',
       'agent-prompts',
       'agent-agents',
     ])

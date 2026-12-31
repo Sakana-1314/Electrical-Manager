@@ -2304,17 +2304,19 @@ def _build_schema_examples() -> dict[str, Any]:
         "AgentListRead": {
             "items": [_ref("AgentRead")],
             "llm_configured": True,
-            "tool_count": 13,
+            "tool_count": 11,
         },
-        "AgentCreate": {
-            "name": "采购分析助手",
-            "description": "协助梳理申购记录与采购进度",
-            "system_prompt": "你是电气自动化车间的采购分析助手，回答业务数据前必须先调用工具核对。",
-            "enabled": True,
+        "AgentToggleRequest": {
+            "enabled": False,
+            "version": 2,
         },
-        "AgentUpdate": {
-            "description": "查询申购计划、申购记录、物料编码与周期性计划，也可按需读取已启用的知识资源。",
-            "enabled": True,
+        "AgentPromptTemplateToggleRequest": {
+            "enabled": False,
+            "version": 2,
+        },
+        "AgentPromptTemplateToggleRead": {
+            "name": "purchase_recent_plans",
+            "enabled": False,
             "version": 2,
         },
         "AgentConversationCreate": {

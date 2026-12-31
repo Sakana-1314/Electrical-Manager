@@ -35,7 +35,7 @@ const instructions = "先用 purchase_get_workbench 了解当前用户、当前�
 	"修改前使用最新 version；转入申购记录前可先用 dry_run=true 预检并传 refs。优先直接采用 suggested_next 里给出的参数。" +
 	"工具返回的错误是 JSON（code / message / details / suggested_next），按建议修正参数后再重试，不要编造 ref、version 或结果。" +
 	"当前申购项目固定使用默认项目（MCP 链接只携带 token，不传 project 参数）；台账是全局数据、不依赖项目；写操作只在用户明确要求时执行。" +
-	"知识资源可通过 resources/list 与 resources/read 读取；可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
+	"可复用的提问模板通过 prompts/list 与 prompts/get 获取。"
 
 // Register 挂载 /api/v1/mcp/。
 func Register(r *web.Router) {
@@ -240,7 +240,6 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 			"capabilities": map[string]any{
 				"experimental": map[string]any{},
 				"tools":        map[string]any{"listChanged": false},
-				"resources":    map[string]any{"subscribe": false, "listChanged": false},
 				"prompts":      map[string]any{"listChanged": false},
 			},
 			"serverInfo": map[string]any{
@@ -274,29 +273,6 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 			return resp
 		}
 		resp.Result = callTool(c, ident, params.Name, params.Arguments)
-	case "resources/list":
-		result, err := listResources(c, ident)
-		if err != nil {
-			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
-			return resp
-		}
-		resp.Result = result
-	case "resources/read":
-		var params struct {
-			URI string `json:"uri"`
-		}
-		if err := json.Unmarshal(req.Params, &params); err != nil {
-			resp.Error = &rpcError{Code: -32602, Message: "Invalid params"}
-			return resp
-		}
-		result, rpcErr, err := readResource(c, ident, params.URI)
-		if err != nil {
-			resp.Error = &rpcError{Code: -32603, Message: "Internal error: " + err.Error()}
-		} else if rpcErr != nil {
-			resp.Error = rpcErr
-		} else {
-			resp.Result = result
-		}
 	case "prompts/list":
 		result, err := listPrompts(c, ident)
 		if err != nil {
@@ -325,43 +301,6 @@ func dispatch(c *gin.Context, ident *identity, req rpcRequest) *rpcResponse {
 		resp.Error = &rpcError{Code: -32601, Message: "Method not found"}
 	}
 	return resp
-}
-
-func listResources(c *gin.Context, ident *identity) (map[string]any, error) {
-	s := db.NewSession(c.Request.Context())
-	defer s.Close()
-	rows, err := agent.VisibleResources(s, ident.caller())
-	if err != nil {
-		return nil, err
-	}
-	out := make([]map[string]any, len(rows))
-	for i, row := range rows {
-		out[i] = map[string]any{
-			"uri": agent.ResourceURI(row.Name), "name": row.Name, "title": row.Title,
-			"description": row.Description, "mimeType": row.MimeType,
-		}
-	}
-	return map[string]any{"resources": out}, nil
-}
-
-func readResource(c *gin.Context, ident *identity, uri string) (map[string]any, *rpcError, error) {
-	name := agent.ResourceNameFromURI(uri)
-	if name == "" {
-		return nil, &rpcError{Code: -32602, Message: "Invalid params: uri is not a valid resource URI"}, nil
-	}
-	s := db.NewSession(c.Request.Context())
-	defer s.Close()
-	row, err := agent.GetResourceForCaller(s, ident.caller(), name)
-	if err != nil {
-		var ae *apperr.Error
-		if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
-			return nil, &rpcError{Code: -32002, Message: "Resource not found"}, nil
-		}
-		return nil, nil, err
-	}
-	return map[string]any{
-		"contents": []any{map[string]any{"uri": uri, "mimeType": row.MimeType, "text": row.Content}},
-	}, nil, nil
 }
 
 func listPrompts(c *gin.Context, ident *identity) (map[string]any, error) {

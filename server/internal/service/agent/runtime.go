@@ -27,7 +27,7 @@ var errAgentNotConfigured = apperr.New("AGENT_NOT_CONFIGURED", "智能体模型�
 // PreparedTurn 是一轮已校验、已写入用户消息的对话上下文。
 type PreparedTurn struct {
 	Conversation *model.AgentConversation
-	Agent        *model.AgentProfile
+	Agent        *AgentProfile
 	Caller       Caller
 	Replay       *model.AgentMessage
 	turnID       string
@@ -55,7 +55,7 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	}
 	var tools []*Tool
 	if profile.ToolsEnabled {
-		visible, _, err := VisibleTools(s, caller)
+		visible, err := VisibleToolsForProfile(s, caller, profile)
 		if err != nil {
 			return nil, err
 		}
@@ -138,7 +138,7 @@ func PrepareTurn(ctx context.Context, caller Caller, conversationID int64, turnI
 	return &PreparedTurn{Conversation: conv, Agent: profile, Caller: caller, turnID: turnID, messages: messages, tools: tools}, nil
 }
 
-func buildSystemPrompt(profile *model.AgentProfile, caller Caller, projectName string, tools []*Tool, now string) string {
+func buildSystemPrompt(profile *AgentProfile, caller Caller, projectName string, tools []*Tool, now string) string {
 	var b strings.Builder
 	b.WriteString(profile.SystemPrompt)
 	b.WriteString("\n\n当前上下文：\n")

@@ -3,22 +3,16 @@ import type {
   AgentConversationDetail,
   AgentConversationPage,
   AgentConversationRead,
-  AgentCreate,
   AgentListRead,
   AgentProfileRead,
-  AgentPromptTemplateCreate,
   AgentPromptTemplateListRead,
-  AgentPromptTemplateRead,
-  AgentPromptTemplateUpdate,
+  AgentPromptTemplateToggleRead,
+  AgentPromptTemplateToggleRequest,
   AgentRead,
-  AgentResourceCreate,
-  AgentResourceListRead,
-  AgentResourceRead,
-  AgentResourceUpdate,
+  AgentToggleRequest,
   AgentToolListRead,
   AgentToolUpdateRead,
   AgentToolUpdateRequest,
-  AgentUpdate,
 } from './generated'
 
 export interface AgentConversationListQuery {
@@ -110,6 +104,7 @@ export const agentApi = {
             description: profile.description,
             system_prompt: '',
             tools_enabled: true,
+            tool_count: profile.tool_count,
             enabled: profile.available,
             usable: profile.available,
             version: 0,
@@ -124,43 +119,22 @@ export const agentApi = {
     }
   },
   getProfile: loadProfile,
-  createAgent: (payload: AgentCreate) =>
-    apiClient.post<AgentRead>('/agent/agents', payload).then((r) => r.data),
-  updateAgent: (id: number, payload: AgentUpdate) =>
+  toggleAgent: (id: number, payload: AgentToggleRequest) =>
     apiClient.patch<AgentRead>(`/agent/agents/${id}`, payload).then((r) => r.data),
-  deleteAgent: (id: number, version: number) =>
-    apiClient.delete<void>(`/agent/agents/${id}`, { params: { version } }).then(() => undefined),
   listTools: () => apiClient.get<AgentToolListRead>('/agent/tools').then((r) => r.data),
   updateTool: (name: string, payload: AgentToolUpdateRequest) =>
     apiClient
       .patch<AgentToolUpdateRead>(`/agent/tools/${encodeURIComponent(name)}`, payload)
       .then((r) => r.data),
-  listResources: () => apiClient.get<AgentResourceListRead>('/agent/resources').then((r) => r.data),
-  createResource: (payload: AgentResourceCreate) =>
-    apiClient.post<AgentResourceRead>('/agent/resources', payload).then((r) => r.data),
-  updateResource: (name: string, payload: AgentResourceUpdate) =>
-    apiClient
-      .patch<AgentResourceRead>(`/agent/resources/${encodeURIComponent(name)}`, payload)
-      .then((r) => r.data),
-  deleteResource: (name: string, version: number) =>
-    apiClient
-      .delete<void>(`/agent/resources/${encodeURIComponent(name)}`, { params: { version } })
-      .then(() => undefined),
   listPromptTemplates: () =>
     apiClient.get<AgentPromptTemplateListRead>('/agent/prompt-templates').then((r) => r.data),
-  createPromptTemplate: (payload: AgentPromptTemplateCreate) =>
-    apiClient.post<AgentPromptTemplateRead>('/agent/prompt-templates', payload).then((r) => r.data),
-  updatePromptTemplate: (name: string, payload: AgentPromptTemplateUpdate) =>
+  togglePromptTemplate: (name: string, payload: AgentPromptTemplateToggleRequest) =>
     apiClient
-      .patch<AgentPromptTemplateRead>(
+      .patch<AgentPromptTemplateToggleRead>(
         `/agent/prompt-templates/${encodeURIComponent(name)}`,
         payload,
       )
       .then((r) => r.data),
-  deletePromptTemplate: (name: string, version: number) =>
-    apiClient
-      .delete<void>(`/agent/prompt-templates/${encodeURIComponent(name)}`, { params: { version } })
-      .then(() => undefined),
   listConversations: (params: AgentConversationListQuery = {}) =>
     apiClient.get<AgentConversationPage>('/agent/conversations', { params }).then((r) => r.data),
   createConversation: (agentId?: number) =>

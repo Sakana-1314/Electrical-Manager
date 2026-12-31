@@ -88,11 +88,17 @@ const chatTitle = computed(() => {
 })
 const activeConversationArchived = computed(() => Boolean(activeConversationArchivedAt.value))
 const selectedAgentNeedsTools = computed(() => selectedAgent.value?.tools_enabled !== false)
+const selectedAgentToolCount = computed(() => {
+  const agent = selectedAgent.value
+  if (!agent) return 0
+  if (typeof agent.tool_count === 'number') return agent.tool_count
+  return toolCount.value
+})
 const canSend = computed(
   () =>
     Boolean(selectedAgent.value?.usable) &&
     llmConfigured.value &&
-    (!selectedAgentNeedsTools.value || toolCount.value > 0) &&
+    (!selectedAgentNeedsTools.value || selectedAgentToolCount.value > 0) &&
     !streaming.value &&
     !activeConversationArchived.value,
 )
@@ -474,7 +480,7 @@ async function sendMessage(): Promise<void> {
   if (!selectedAgent.value || streaming.value || activeConversationArchived.value) return
   if (
     !llmConfigured.value ||
-    (selectedAgent.value.tools_enabled !== false && toolCount.value <= 0) ||
+    (selectedAgent.value.tools_enabled !== false && selectedAgentToolCount.value <= 0) ||
     !selectedAgent.value.usable
   ) {
     return

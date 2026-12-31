@@ -20,33 +20,23 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/web"
 )
 
-// Register 注册 /agent/profile、/agent/agents、/agent/tools、资源与提示词模板、/agent/conversations 路由。
+// Register 注册 /agent/profile、/agent/agents、/agent/tools、提示词模板、/agent/conversations 路由。
 func Register(r *web.Router) {
 	// 能力目录与配置：管理端能力页由系统管理员访问，业务端需要 ai:use 读取可用智能体。
+	// 工具、提示词模板与智能体清单都在代码侧固定，管理端只能启停。
 	caps := r.Group("/agent", auth.AICapabilityReader)
 
 	agents := caps.Group("/agents")
 	agents.GET("", listAgents)
-	agents.POST("", createAgent, auth.SystemAdmin)
-	agents.PATCH("/{agent_id}", updateAgent, auth.SystemAdmin)
-	agents.DELETE("/{agent_id}", deleteAgent, auth.SystemAdmin)
+	agents.PATCH("/{agent_id}", toggleAgent, auth.SystemAdmin)
 
 	tools := caps.Group("/tools")
 	tools.GET("", listAgentTools)
 	tools.PATCH("/{tool_name}", updateAgentTool, auth.SystemAdmin)
 
-	resources := caps.Group("/resources")
-	resources.GET("", listAgentResources)
-	resources.POST("", createAgentResource, auth.SystemAdmin)
-	resources.PATCH("/{resource_name}", updateAgentResource, auth.SystemAdmin)
-	resources.DELETE("/{resource_name}", deleteAgentResource, auth.SystemAdmin)
-
 	prompts := caps.Group("/prompt-templates")
 	prompts.GET("", listAgentPromptTemplates)
-	prompts.POST("", createAgentPromptTemplate, auth.SystemAdmin)
-	prompts.PATCH("/{prompt_name}", updateAgentPromptTemplate, auth.SystemAdmin)
-	prompts.DELETE("/{prompt_name}", deleteAgentPromptTemplate, auth.SystemAdmin)
-	prompts.POST("/{prompt_name}/render", renderAgentPromptTemplate)
+	prompts.PATCH("/{prompt_name}", toggleAgentPromptTemplate, auth.SystemAdmin)
 
 	// 智能体对话与个人会话：业务端能力，统一要求 ai:use。
 	ai := r.Group("/agent", auth.AIUser)
@@ -130,6 +120,17 @@ func permissionLabel(key string) string {
 	return ""
 }
 
+func removeName(names []string, target string) []string {
+	out := make([]string, 0, len(names)+1)
+	for _, name := range names {
+		if name == target {
+			continue
+		}
+		out = append(out, name)
+	}
+	return out
+}
+
 // ---------------- 工具能力 ----------------
 
 func listAgentTools(c *web.Ctx) error {
@@ -164,13 +165,7 @@ func updateAgentTool(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	disabled := make([]string, 0, len(current.DisabledTools)+1)
-	for _, n := range current.DisabledTools {
-		if n == name {
-			continue
-		}
-		disabled = append(disabled, n)
-	}
+	disabled := removeName(current.Disabled, name)
 	if !*data.Enabled {
 		disabled = append(disabled, name)
 	}
@@ -183,16 +178,27 @@ func updateAgentTool(c *web.Ctx) error {
 
 // ---------------- 智能体配置 ----------------
 
-func agentRead(row model.AgentProfile, caller agent.Caller) schema.AgentRead {
+func agentRead(row agent.AgentProfile, caller agent.Caller, visibleTools []*agent.Tool) schema.AgentRead {
 	systemPrompt := ""
 	if caller.IsSystemAdmin() {
 		systemPrompt = row.SystemPrompt
 	}
+	toolCount := len(visibleTools)
+	if !row.ToolsEnabled {
+		toolCount = 0
+	}
 	return schema.AgentRead{
 		ID: row.ID, Name: row.Name, Description: row.Description, SystemPrompt: systemPrompt,
-		ToolsEnabled: row.ToolsEnabled, Enabled: row.Enabled, Usable: agent.ProfileUsable(&row),
+		ToolsEnabled: row.ToolsEnabled, ToolCount: toolCount, Enabled: row.Enabled, Usable: agent.ProfileUsable(&row),
 		Version: row.Version, UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
 	}
+}
+
+func visibleToolsForProfile(c *web.Ctx, caller agent.Caller, row *agent.AgentProfile) ([]*agent.Tool, error) {
+	if row == nil || !row.ToolsEnabled {
+		return []*agent.Tool{}, nil
+	}
+	return agent.VisibleToolsForProfile(c.DB, caller, row)
 }
 
 func listAgents(c *web.Ctx) error {
@@ -201,86 +207,58 @@ func listAgents(c *web.Ctx) error {
 	if err != nil {
 		return err
 	}
-	visible, _, err := agent.VisibleTools(c.DB, caller)
-	if err != nil {
-		return err
-	}
+	defaultCount := 0
 	items := make([]schema.AgentRead, len(rows))
-	for i, row := range rows {
-		items[i] = agentRead(row, caller)
+	for i := range rows {
+		visible, err := agent.VisibleToolsForProfile(c.DB, caller, &rows[i])
+		if err != nil {
+			return err
+		}
+		items[i] = agentRead(rows[i], caller, visible)
+		if rows[i].ID == agent.ProfilePurchaseAssistantID {
+			defaultCount = items[i].ToolCount
+		}
+	}
+	if defaultCount == 0 {
+		visible, _, err := agent.VisibleTools(c.DB, caller)
+		if err != nil {
+			return err
+		}
+		defaultCount = len(visible)
 	}
 	return c.OK(schema.AgentListRead{
-		Items: items, LLMConfigured: agent.LLMConfigured(), ToolCount: len(visible),
+		Items: items, LLMConfigured: agent.LLMConfigured(), ToolCount: defaultCount,
 	})
 }
 
-func createAgent(c *web.Ctx) error {
+func toggleAgent(c *web.Ctx) error {
 	p := c.Params()
-	var data schema.AgentCreate
+	id := p.PathInt("agent_id")
+	var data schema.AgentToggleRequest
 	p.Body(&data)
 	if err := p.Err(); err != nil {
 		return err
 	}
-	enabled := true
-	if data.Enabled != nil {
-		enabled = *data.Enabled
-	}
-	toolsEnabled := true
-	if data.ToolsEnabled != nil {
-		toolsEnabled = *data.ToolsEnabled
-	}
-	row, err := agent.CreateProfile(c.DB, agent.ProfileInput{
-		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt,
-		ToolsEnabled: toolsEnabled, Enabled: enabled,
-	})
+	row, err := agent.UpdateProfileEnabled(c.DB, id, *data.Enabled, data.Version)
 	if err != nil {
 		return err
 	}
-	return c.Created(agentRead(*row, callerOf(c)))
-}
-
-func updateAgent(c *web.Ctx) error {
-	p := c.Params()
-	id := p.PathInt("agent_id")
-	var data schema.AgentUpdate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	row, err := agent.UpdateProfile(c.DB, id, agent.ProfilePatch{
-		Name: data.Name, Description: data.Description, SystemPrompt: data.SystemPrompt,
-		ToolsEnabled: data.ToolsEnabled, Enabled: data.Enabled, Version: data.Version,
-	})
+	caller := callerOf(c)
+	visible, err := visibleToolsForProfile(c, caller, row)
 	if err != nil {
 		return err
 	}
-	return c.OK(agentRead(*row, callerOf(c)))
-}
-
-func deleteAgent(c *web.Ctx) error {
-	p := c.Params()
-	id := p.PathInt("agent_id")
-	version := p.QueryIntRequired("version", "ge=0")
-	if err := p.Err(); err != nil {
-		return err
-	}
-	if err := agent.DeleteProfile(c.DB, id, version); err != nil {
-		return err
-	}
-	return c.NoContent()
+	return c.OK(agentRead(*row, caller, visible))
 }
 
 // getAgentProfile 返回默认智能体概要（兼容旧版单智能体客户端；新版使用 GET /agent/agents）。
 func getAgentProfile(c *web.Ctx) error {
-	visible, _, err := agent.VisibleTools(c.DB, callerOf(c))
-	if err != nil {
-		return err
-	}
+	caller := callerOf(c)
 	rows, err := agent.ListProfiles(c.DB)
 	if err != nil {
 		return err
 	}
-	var profile *model.AgentProfile
+	var profile *agent.AgentProfile
 	for i := range rows {
 		if agent.ProfileUsable(&rows[i]) {
 			profile = &rows[i]
@@ -298,9 +276,15 @@ func getAgentProfile(c *web.Ctx) error {
 	llmConfigured := agent.LLMConfigured()
 	available := true
 	reason := ""
-	toolCount := len(visible)
-	if profile != nil && !profile.ToolsEnabled {
-		toolCount = 0
+	toolCount := 0
+	if profile != nil {
+		visible, err := agent.VisibleToolsForProfile(c.DB, caller, profile)
+		if err != nil {
+			return err
+		}
+		if profile.ToolsEnabled {
+			toolCount = len(visible)
+		}
 	}
 	switch {
 	case !llmConfigured:
@@ -309,7 +293,7 @@ func getAgentProfile(c *web.Ctx) error {
 	case profile == nil:
 		available = false
 		reason = "暂无可用的智能体（已停用或未配置提示词）"
-	case profile.ToolsEnabled && len(visible) == 0:
+	case profile.ToolsEnabled && toolCount == 0:
 		available = false
 		reason = "当前账号没有可用的工具（无权限或工具已停用）"
 	}
@@ -319,87 +303,9 @@ func getAgentProfile(c *web.Ctx) error {
 	})
 }
 
-// ---------------- 资源与提示词模板 ----------------
+// ---------------- 提示词模板 ----------------
 
-func resourceRead(row model.AgentResource, caller agent.Caller) schema.AgentResourceRead {
-	allowed := agent.CapabilityAllowed(caller, row.Permission)
-	content := row.Content
-	if !caller.IsSystemAdmin() && (!allowed || !row.Enabled) {
-		content = ""
-	}
-	return schema.AgentResourceRead{
-		Name: row.Name, Title: row.Title, Description: row.Description, Content: content,
-		MimeType: row.MimeType, Permission: row.Permission, PermissionLabel: permissionLabel(row.Permission),
-		Enabled: row.Enabled, Allowed: allowed, Version: row.Version, UpdatedAt: schema.NewAwareTime(row.UpdatedAt),
-	}
-}
-
-func listAgentResources(c *web.Ctx) error {
-	rows, err := agent.ListResources(c.DB)
-	if err != nil {
-		return err
-	}
-	caller := callerOf(c)
-	items := make([]schema.AgentResourceRead, len(rows))
-	for i, row := range rows {
-		items[i] = resourceRead(row, caller)
-	}
-	return c.OK(schema.AgentResourceListRead{Items: items})
-}
-
-func createAgentResource(c *web.Ctx) error {
-	p := c.Params()
-	var data schema.AgentResourceCreate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	enabled := true
-	if data.Enabled != nil {
-		enabled = *data.Enabled
-	}
-	row, err := agent.CreateResource(c.DB, agent.ResourceInput{
-		Name: data.Name, Title: data.Title, Description: data.Description, Content: data.Content,
-		MimeType: data.MimeType, Permission: data.Permission, Enabled: enabled,
-	})
-	if err != nil {
-		return err
-	}
-	return c.Created(resourceRead(*row, callerOf(c)))
-}
-
-func updateAgentResource(c *web.Ctx) error {
-	p := c.Params()
-	name := p.PathStr("resource_name", "max=64")
-	var data schema.AgentResourceUpdate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	row, err := agent.UpdateResource(c.DB, name, agent.ResourcePatch{
-		Title: data.Title, Description: data.Description, Content: data.Content,
-		MimeType: data.MimeType, Permission: data.Permission, Enabled: data.Enabled, Version: data.Version,
-	})
-	if err != nil {
-		return err
-	}
-	return c.OK(resourceRead(*row, callerOf(c)))
-}
-
-func deleteAgentResource(c *web.Ctx) error {
-	p := c.Params()
-	name := p.PathStr("resource_name", "max=64")
-	version := p.QueryIntRequired("version", "ge=0")
-	if err := p.Err(); err != nil {
-		return err
-	}
-	if err := agent.DeleteResource(c.DB, name, version); err != nil {
-		return err
-	}
-	return c.NoContent()
-}
-
-func promptTemplateRead(row model.AgentPromptTemplate, caller agent.Caller) schema.AgentPromptTemplateRead {
+func promptTemplateRead(row agent.PromptTemplate, caller agent.Caller) schema.AgentPromptTemplateRead {
 	allowed := agent.CapabilityAllowed(caller, row.Permission)
 	content := row.Content
 	if !caller.IsSystemAdmin() && (!allowed || !row.Enabled) {
@@ -417,14 +323,6 @@ func promptTemplateRead(row model.AgentPromptTemplate, caller agent.Caller) sche
 	}
 }
 
-func promptArgumentsInput(in []schema.AgentPromptArgument) []agent.PromptArgument {
-	out := make([]agent.PromptArgument, len(in))
-	for i, arg := range in {
-		out[i] = agent.PromptArgument{Name: arg.Name, Description: arg.Description, Required: arg.Required}
-	}
-	return out
-}
-
 func listAgentPromptTemplates(c *web.Ctx) error {
 	rows, err := agent.ListPromptTemplates(c.DB)
 	if err != nil {
@@ -438,89 +336,29 @@ func listAgentPromptTemplates(c *web.Ctx) error {
 	return c.OK(schema.AgentPromptTemplateListRead{Items: items})
 }
 
-func createAgentPromptTemplate(c *web.Ctx) error {
+func toggleAgentPromptTemplate(c *web.Ctx) error {
 	p := c.Params()
-	var data schema.AgentPromptTemplateCreate
+	name := p.PathStr("prompt_name", "max=64")
+	var data schema.AgentPromptTemplateToggleRequest
 	p.Body(&data)
 	if err := p.Err(); err != nil {
 		return err
 	}
-	enabled := true
-	if data.Enabled != nil {
-		enabled = *data.Enabled
-	}
-	row, err := agent.CreatePromptTemplate(c.DB, agent.PromptTemplateInput{
-		Name: data.Name, Title: data.Title, Description: data.Description, Content: data.Content,
-		Arguments: promptArgumentsInput(data.Arguments), Permission: data.Permission, Enabled: enabled,
-	})
+	row, err := agent.UpdatePromptTemplateEnabled(c.DB, name, *data.Enabled, data.Version)
 	if err != nil {
 		return err
 	}
-	return c.Created(promptTemplateRead(*row, callerOf(c)))
-}
-
-func updateAgentPromptTemplate(c *web.Ctx) error {
-	p := c.Params()
-	name := p.PathStr("prompt_name", "max=64")
-	var data schema.AgentPromptTemplateUpdate
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	var args *[]agent.PromptArgument
-	if data.Arguments != nil {
-		converted := promptArgumentsInput(*data.Arguments)
-		args = &converted
-	}
-	row, err := agent.UpdatePromptTemplate(c.DB, name, agent.PromptTemplatePatch{
-		Title: data.Title, Description: data.Description, Content: data.Content, Arguments: args,
-		Permission: data.Permission, Enabled: data.Enabled, Version: data.Version,
-	})
-	if err != nil {
-		return err
-	}
-	return c.OK(promptTemplateRead(*row, callerOf(c)))
-}
-
-func deleteAgentPromptTemplate(c *web.Ctx) error {
-	p := c.Params()
-	name := p.PathStr("prompt_name", "max=64")
-	version := p.QueryIntRequired("version", "ge=0")
-	if err := p.Err(); err != nil {
-		return err
-	}
-	if err := agent.DeletePromptTemplate(c.DB, name, version); err != nil {
-		return err
-	}
-	return c.NoContent()
-}
-
-func renderAgentPromptTemplate(c *web.Ctx) error {
-	p := c.Params()
-	name := p.PathStr("prompt_name", "max=64")
-	var data schema.AgentPromptRenderRequest
-	p.Body(&data)
-	if err := p.Err(); err != nil {
-		return err
-	}
-	if data.Arguments == nil {
-		data.Arguments = map[string]string{}
-	}
-	content, err := agent.RenderPromptForCaller(c.DB, callerOf(c), name, data.Arguments)
-	if err != nil {
-		return err
-	}
-	return c.OK(schema.AgentPromptRenderRead{Name: name, Content: content})
+	return c.OK(schema.AgentPromptTemplateToggleRead{Name: row.Name, Enabled: row.Enabled, Version: row.Version})
 }
 
 // ---------------- 会话 ----------------
 
-func profileLookup(rows []model.AgentProfile) (map[int64]model.AgentProfile, *model.AgentProfile) {
-	byID := make(map[int64]model.AgentProfile, len(rows))
+func profileLookup(rows []agent.AgentProfile) (map[int64]agent.AgentProfile, *agent.AgentProfile) {
+	byID := make(map[int64]agent.AgentProfile, len(rows))
 	for _, row := range rows {
 		byID[row.ID] = row
 	}
-	var fallback *model.AgentProfile
+	var fallback *agent.AgentProfile
 	for i := range rows {
 		if agent.ProfileUsable(&rows[i]) {
 			fallback = &rows[i]
@@ -533,7 +371,7 @@ func profileLookup(rows []model.AgentProfile) (map[int64]model.AgentProfile, *mo
 	return byID, fallback
 }
 
-func conversationProfile(row model.AgentConversation, byID map[int64]model.AgentProfile, fallback *model.AgentProfile) *model.AgentProfile {
+func conversationProfile(row model.AgentConversation, byID map[int64]agent.AgentProfile, fallback *agent.AgentProfile) *agent.AgentProfile {
 	if row.AgentProfileID != nil {
 		if profile, ok := byID[*row.AgentProfileID]; ok {
 			return &profile
@@ -542,7 +380,7 @@ func conversationProfile(row model.AgentConversation, byID map[int64]model.Agent
 	return fallback
 }
 
-func conversationRead(row model.AgentConversation, profile *model.AgentProfile) schema.AgentConversationRead {
+func conversationRead(row model.AgentConversation, profile *agent.AgentProfile) schema.AgentConversationRead {
 	var agentID int64
 	agentName := ""
 	if profile != nil {

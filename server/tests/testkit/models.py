@@ -95,17 +95,6 @@ class User(AuditColumns, Base):
     last_used_at: Mapped[datetime | None]
 
 
-class AgentProfile(AuditColumns, Base):
-    __tablename__ = "agent_profile"
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    name: Mapped[str] = mapped_column(String(120))
-    description: Mapped[str] = mapped_column(server_default="")
-    system_prompt: Mapped[str] = mapped_column(server_default="")
-    tools_enabled: Mapped[bool] = mapped_column(server_default="true")
-    enabled: Mapped[bool] = mapped_column(server_default="true")
-
-
 class AgentBotBinding(AuditColumns, Base):
     __tablename__ = "agent_bot_binding"
 

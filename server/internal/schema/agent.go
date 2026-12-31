@@ -52,6 +52,7 @@ type AgentRead struct {
 	Description  string    `json:"description"`
 	SystemPrompt string    `json:"system_prompt"`
 	ToolsEnabled bool      `json:"tools_enabled"`
+	ToolCount    int       `json:"tool_count"`
 	Enabled      bool      `json:"enabled"`
 	Usable       bool      `json:"usable"`
 	Version      int64     `json:"version"`
@@ -64,21 +65,16 @@ type AgentListRead struct {
 	ToolCount     int         `json:"tool_count"`
 }
 
-type AgentCreate struct {
-	Name         string `json:"name" v:"required,min=1,max=120"`
-	Description  string `json:"description" v:"max=1000"`
-	SystemPrompt string `json:"system_prompt" v:"required"`
-	ToolsEnabled *bool  `json:"tools_enabled"`
-	Enabled      *bool  `json:"enabled"`
+type AgentToggleRequest struct {
+	Enabled *bool `json:"enabled"`
+	Version int64 `json:"version" v:"ge=0"`
 }
 
-type AgentUpdate struct {
-	Name         *string `json:"name"`
-	Description  *string `json:"description"`
-	SystemPrompt *string `json:"system_prompt"`
-	ToolsEnabled *bool   `json:"tools_enabled"`
-	Enabled      *bool   `json:"enabled"`
-	Version      int64   `json:"version" v:"ge=0"`
+func (r *AgentToggleRequest) Validate(loc []any) []web.FieldError {
+	if r.Enabled == nil {
+		return []web.FieldError{web.ValueError(loc, "enabled is required", nil)}
+	}
+	return nil
 }
 
 type AgentProfileRead struct {
@@ -90,45 +86,7 @@ type AgentProfileRead struct {
 	LLMConfigured     bool   `json:"llm_configured"`
 }
 
-// ---------------- 资源与提示词模板 ----------------
-
-type AgentResourceRead struct {
-	Name            string    `json:"name"`
-	Title           string    `json:"title"`
-	Description     string    `json:"description"`
-	Content         string    `json:"content"`
-	MimeType        string    `json:"mime_type"`
-	Permission      string    `json:"permission"`
-	PermissionLabel string    `json:"permission_label"`
-	Enabled         bool      `json:"enabled"`
-	Allowed         bool      `json:"allowed"`
-	Version         int64     `json:"version"`
-	UpdatedAt       AwareTime `json:"updated_at"`
-}
-
-type AgentResourceListRead struct {
-	Items []AgentResourceRead `json:"items"`
-}
-
-type AgentResourceCreate struct {
-	Name        string `json:"name" v:"required,min=1,max=64"`
-	Title       string `json:"title" v:"required,min=1,max=120"`
-	Description string `json:"description" v:"max=1000"`
-	Content     string `json:"content"`
-	MimeType    string `json:"mime_type" v:"max=100"`
-	Permission  string `json:"permission" v:"max=64"`
-	Enabled     *bool  `json:"enabled"`
-}
-
-type AgentResourceUpdate struct {
-	Title       *string `json:"title"`
-	Description *string `json:"description"`
-	Content     *string `json:"content"`
-	MimeType    *string `json:"mime_type"`
-	Permission  *string `json:"permission"`
-	Enabled     *bool   `json:"enabled"`
-	Version     int64   `json:"version" v:"ge=0"`
-}
+// ---------------- 提示词模板 ----------------
 
 type AgentPromptArgument struct {
 	Name        string `json:"name"`
@@ -154,33 +112,22 @@ type AgentPromptTemplateListRead struct {
 	Items []AgentPromptTemplateRead `json:"items"`
 }
 
-type AgentPromptTemplateCreate struct {
-	Name        string                `json:"name" v:"required,min=1,max=64"`
-	Title       string                `json:"title" v:"required,min=1,max=120"`
-	Description string                `json:"description"`
-	Content     string                `json:"content" v:"required"`
-	Arguments   []AgentPromptArgument `json:"arguments"`
-	Permission  string                `json:"permission" v:"max=64"`
-	Enabled     *bool                 `json:"enabled"`
+type AgentPromptTemplateToggleRequest struct {
+	Enabled *bool `json:"enabled"`
+	Version int64 `json:"version" v:"ge=0"`
 }
 
-type AgentPromptTemplateUpdate struct {
-	Title       *string                `json:"title"`
-	Description *string                `json:"description"`
-	Content     *string                `json:"content"`
-	Arguments   *[]AgentPromptArgument `json:"arguments"`
-	Permission  *string                `json:"permission"`
-	Enabled     *bool                  `json:"enabled"`
-	Version     int64                  `json:"version" v:"ge=0"`
+func (r *AgentPromptTemplateToggleRequest) Validate(loc []any) []web.FieldError {
+	if r.Enabled == nil {
+		return []web.FieldError{web.ValueError(loc, "enabled is required", nil)}
+	}
+	return nil
 }
 
-type AgentPromptRenderRequest struct {
-	Arguments map[string]string `json:"arguments"`
-}
-
-type AgentPromptRenderRead struct {
+type AgentPromptTemplateToggleRead struct {
 	Name    string `json:"name"`
-	Content string `json:"content"`
+	Enabled bool   `json:"enabled"`
+	Version int64  `json:"version"`
 }
 
 // ---------------- 会话与消息 ----------------
