@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, onActivated, onMounted, ref, watch } from 'vue'
+import { computed, h, onActivated, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   NButton,
@@ -21,15 +21,15 @@ import { ledgerApi } from '@/api/ledger'
 import type { LedgerItem, LedgerTag, LedgerTree } from '@/api/generated'
 import DataTable from '@/components/data/DataTable.vue'
 import LedgerItemDetailModal from '@/components/LedgerItemDetailModal.vue'
-import LedgerItemFormModal from '@/components/LedgerItemFormModal.vue'
 import PinyinTreeSelect from '@/components/PinyinTreeSelect.vue'
 import { listVersion, markListStale } from '@/composables/useListRefresh'
 import { preventTableColumnCompression } from '@/constants/table'
-import { useAuthStore } from '@/stores/auth'
 import {
   buildLedgerTree,
+  displayLedgerModelSpec,
   formatTagIds,
   ledgerBreadcrumb,
+  ledgerItemLabel,
   ledgerExpandedKeysForSelection,
   ledgerItemTreeKey,
   ledgerLocationTreeKey,
@@ -50,8 +50,6 @@ import { createTableRowClickGuard } from '@/utils/tableRowNavigation'
 
 const route = useRoute()
 const router = useRouter()
-const auth = useAuthStore()
-const canWrite = computed(() => auth.can('ledger:write'))
 
 const rawSelection = computed<LedgerBrowseSelection | null>(() =>
   ledgerSelectionFromQuery(route.query as Record<string, unknown>),
@@ -94,9 +92,110 @@ const levelLoading = ref(false)
 const levelError = ref<unknown>(null)
 let levelRequestSeq = 0
 
-const showCreate = ref(false)
-const createParentId = ref<number | null>(null)
-const createSubitemNo = ref('')
+const TREE_WIDTH_STORAGE_KEY = 'ledger.browse.tree-width'
+const DEFAULT_TREE_WIDTH = 320
+const MIN_TREE_WIDTH = 220
+const MAX_TREE_WIDTH = 560
+const MIN_LEVEL_WIDTH = 360
+const RESIZE_HANDLE_WIDTH = 8
+
+const layoutRef = ref<HTMLElement | null>(null)
+const resizingTree = ref(false)
+
+function initialTreeWidth(): number {
+  if (typeof window === 'undefined') return DEFAULT_TREE_WIDTH
+  try {
+    const saved = Number(localStorage.getItem(TREE_WIDTH_STORAGE_KEY))
+    if (Number.isFinite(saved) && saved > 0) {
+      return Math.min(MAX_TREE_WIDTH, Math.max(MIN_TREE_WIDTH, Math.round(saved)))
+    }
+  } catch {
+    // 本地存储不可用时使用默认宽度
+  }
+  return DEFAULT_TREE_WIDTH
+}
+
+const treeWidth = ref(initialTreeWidth())
+
+function clampTreeWidth(value: number): number {
+  const containerWidth = layoutRef.value?.clientWidth ?? 0
+  const upper =
+    containerWidth > 0
+      ? Math.max(
+          MIN_TREE_WIDTH,
+          Math.min(MAX_TREE_WIDTH, containerWidth - MIN_LEVEL_WIDTH - RESIZE_HANDLE_WIDTH),
+        )
+      : MAX_TREE_WIDTH
+  return Math.min(upper, Math.max(MIN_TREE_WIDTH, Math.round(value)))
+}
+
+function saveTreeWidth(): void {
+  try {
+    localStorage.setItem(TREE_WIDTH_STORAGE_KEY, String(treeWidth.value))
+  } catch {
+    // 持久化失败只影响下次进入，当前宽度已生效
+  }
+}
+
+function adjustTreeWidth(delta: number): void {
+  treeWidth.value = clampTreeWidth(treeWidth.value + delta)
+  saveTreeWidth()
+}
+
+function resetTreeWidth(): void {
+  treeWidth.value = clampTreeWidth(DEFAULT_TREE_WIDTH)
+  saveTreeWidth()
+}
+
+function startTreeResize(event: PointerEvent): void {
+  if (event.button !== 0 || window.innerWidth <= 768) return
+  const layout = layoutRef.value
+  if (!layout) return
+  event.preventDefault()
+  const handle = event.currentTarget as HTMLElement
+  const pointerId = event.pointerId
+  const startX = event.clientX
+  const startWidth = treeWidth.value
+  resizingTree.value = true
+  try {
+    handle.setPointerCapture(pointerId)
+  } catch {
+    // 不支持 pointer capture 时仍通过 window 监听拖动
+  }
+  const onMove = (moveEvent: PointerEvent) => {
+    if (moveEvent.pointerId !== pointerId) return
+    treeWidth.value = clampTreeWidth(startWidth + moveEvent.clientX - startX)
+  }
+  const finish = () => {
+    resizingTree.value = false
+    window.removeEventListener('pointermove', onMove)
+    window.removeEventListener('pointerup', finish)
+    window.removeEventListener('pointercancel', finish)
+    try {
+      handle.releasePointerCapture(pointerId)
+    } catch {
+      // 忽略已释放的 pointer capture
+    }
+    saveTreeWidth()
+  }
+  window.addEventListener('pointermove', onMove)
+  window.addEventListener('pointerup', finish)
+  window.addEventListener('pointercancel', finish)
+}
+
+function onResizeKeydown(event: KeyboardEvent): void {
+  if (event.key === 'ArrowLeft') {
+    event.preventDefault()
+    adjustTreeWidth(-16)
+  } else if (event.key === 'ArrowRight') {
+    event.preventDefault()
+    adjustTreeWidth(16)
+  }
+}
+
+function handleWindowResize(): void {
+  if (window.innerWidth > 768) treeWidth.value = clampTreeWidth(treeWidth.value)
+}
 
 function optionOf(option: TreeOption): LedgerTreeOption {
   return option as unknown as LedgerTreeOption
@@ -129,10 +228,11 @@ function renderTreeLabel({ option }: { option: TreeOption }) {
     ])
   }
   if (node.kind === 'item' && node.item) {
-    const title = [node.item.name, node.item.model_spec].filter(Boolean).join(' ')
+    const model = displayLedgerModelSpec(node.item.model_spec)
+    const title = ledgerItemLabel(node.item.name, node.item.model_spec)
     return h('span', { class: 'ledger-tree-label', title }, [
       h('span', { class: 'ledger-tree-label__name' }, node.item.name),
-      h('span', { class: 'ledger-tree-label__meta' }, node.item.model_spec),
+      model ? h('span', { class: 'ledger-tree-label__meta' }, model) : null,
     ])
   }
   return h('span', { class: 'ledger-tree-label' }, node.label)
@@ -288,6 +388,21 @@ async function reloadAfterMutation(): Promise<void> {
 
 const rowClickGuard = createTableRowClickGuard()
 
+const detailStack = ref<number[]>([])
+
+watch(
+  detailId,
+  (id) => {
+    if (id === null) {
+      detailStack.value = []
+      return
+    }
+    if (detailStack.value[0] === id) return
+    detailStack.value = [id]
+  },
+  { immediate: true },
+)
+
 function openDetailById(id: number): void {
   void router.replace({
     name: 'ledger-browse',
@@ -304,12 +419,27 @@ function closeDetail(): void {
   void router.replace({ name: 'ledger-browse', query: ledgerSelectionToQuery(selection.value) })
 }
 
-function handleDetailShowChange(value: boolean): void {
-  if (!value) closeDetail()
+/** 详情弹窗内点所属 / 下级台账：在当前弹窗之上再叠一个详情弹窗，保留原弹窗。 */
+function pushDetail(id: number): void {
+  if (detailStack.value[detailStack.value.length - 1] === id) return
+  detailStack.value = [...detailStack.value, id]
 }
 
-function handleDetailDeleted(): void {
-  closeDetail()
+function closeDetailAt(index: number): void {
+  if (index <= 0) {
+    closeDetail()
+    return
+  }
+  detailStack.value = detailStack.value.filter((_, current) => current !== index)
+}
+
+function handleDetailShowChange(index: number, value: boolean): void {
+  if (!value) closeDetailAt(index)
+}
+
+function handleDetailDeleted(index: number): void {
+  if (index <= 0) closeDetail()
+  else closeDetailAt(index)
   void reloadAfterMutation()
 }
 
@@ -366,18 +496,20 @@ const columns = computed<DataTableColumns<LedgerItem>>(() =>
       title: '名称 / 型号',
       key: 'name',
       width: 250,
-      render: (row) =>
-        h(
+      render: (row) => {
+        const model = displayLedgerModelSpec(row.model_spec)
+        return h(
           'div',
           {
             class: 'table-material-summary',
-            title: `${row.name}\n${row.model_spec}`,
+            title: [row.name, model].filter(Boolean).join('\n'),
           },
           [
             h('div', { class: 'table-material-summary__name' }, row.name),
-            h('div', { class: 'table-material-summary__meta' }, row.model_spec),
+            model ? h('div', { class: 'table-material-summary__meta' }, model) : null,
           ],
-        ),
+        )
+      },
     },
     {
       title: '位置',
@@ -435,23 +567,6 @@ const selectedItemId = computed<number | null>(() =>
   selection.value?.kind === 'item' ? selection.value.itemId : null,
 )
 
-function openCreate(): void {
-  const current = selection.value
-  if (current?.kind === 'item') {
-    const item = model.value?.itemsById.get(current.itemId)
-    createParentId.value = current.itemId
-    createSubitemNo.value =
-      (item?.subitem_no ?? '').trim() || model.value?.rootLocationByItem.get(current.itemId) || ''
-  } else if (current?.kind === 'location') {
-    createParentId.value = null
-    createSubitemNo.value = current.locationKey
-  } else {
-    createParentId.value = null
-    createSubitemNo.value = ''
-  }
-  showCreate.value = true
-}
-
 async function loadTags(): Promise<void> {
   try {
     tags.value = await ledgerApi.tags()
@@ -464,8 +579,14 @@ let lastRefreshVersion = listVersion('ledger-browse')
 let activatedOnce = false
 
 onMounted(() => {
+  treeWidth.value = clampTreeWidth(treeWidth.value)
+  window.addEventListener('resize', handleWindowResize)
   void loadTree()
   void loadTags()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleWindowResize)
 })
 
 onActivated(() => {
@@ -482,7 +603,12 @@ onActivated(() => {
 
 <template>
   <div class="page ledger-browse-page">
-    <div class="ledger-browse-layout">
+    <div
+      ref="layoutRef"
+      class="ledger-browse-layout"
+      :class="{ 'is-resizing': resizingTree }"
+      :style="{ '--ledger-tree-width': `${treeWidth}px` }"
+    >
       <n-card class="ledger-tree-panel" :bordered="false">
         <div class="ledger-tree-search">
           <n-input v-model:value="treeKeyword" clearable placeholder="搜索位置、设备或元器件">
@@ -519,6 +645,19 @@ onActivated(() => {
         </div>
       </n-card>
 
+      <div
+        class="ledger-resize-handle"
+        role="separator"
+        aria-label="调整台账树宽度"
+        aria-orientation="vertical"
+        :aria-valuenow="treeWidth"
+        tabindex="0"
+        title="拖动调整宽度，双击恢复默认"
+        @pointerdown="startTreeResize"
+        @dblclick="resetTreeWidth"
+        @keydown="onResizeKeydown"
+      />
+
       <div class="ledger-level-panel">
         <n-card class="ledger-browse-bar" :bordered="false">
           <div class="ledger-browse-bar__inner">
@@ -538,16 +677,22 @@ onActivated(() => {
                 </span>
               </n-breadcrumb-item>
             </n-breadcrumb>
-            <div v-if="model" class="ledger-browse-actions">
+            <div v-if="model" class="ledger-browse-filters">
+              <pinyin-tree-select
+                v-model:value="tagFilterIds"
+                :options="tagOptions"
+                multiple
+                clearable
+                filterable
+                placeholder="按标签筛选"
+                class="ledger-browse-tag-filter"
+              />
               <n-button
                 v-if="selectedItemId !== null"
                 size="small"
                 @click="openDetailById(selectedItemId)"
               >
                 查看详情
-              </n-button>
-              <n-button v-if="canWrite" type="primary" size="small" @click="openCreate">
-                新增台账
               </n-button>
             </div>
           </div>
@@ -568,17 +713,6 @@ onActivated(() => {
           @update:page="changePage"
           @update:page-size="changePageSize"
         >
-          <template #toolbar>
-            <pinyin-tree-select
-              v-model:value="tagFilterIds"
-              :options="tagOptions"
-              multiple
-              clearable
-              filterable
-              placeholder="按标签筛选"
-              class="ledger-level-tag-filter"
-            />
-          </template>
           <template #empty>
             <div class="ledger-browse-empty">
               <span>{{
@@ -603,20 +737,15 @@ onActivated(() => {
       </div>
     </div>
 
-    <LedgerItemFormModal
-      v-model:show="showCreate"
-      :default-parent-id="createParentId"
-      :default-subitem-no="createSubitemNo"
-      @saved="reloadAfterMutation"
-      @deleted="reloadAfterMutation"
-    />
     <LedgerItemDetailModal
-      :show="detailId !== null"
-      :item-id="detailId"
-      @update:show="handleDetailShowChange"
-      @open-item="openDetailById"
+      v-for="(stackItemId, index) in detailStack"
+      :key="index"
+      :show="true"
+      :item-id="stackItemId"
+      @update:show="handleDetailShowChange(index, $event)"
+      @open-item="pushDetail"
       @saved="reloadAfterMutation"
-      @deleted="handleDetailDeleted"
+      @deleted="handleDetailDeleted(index)"
     />
   </div>
 </template>
@@ -625,10 +754,45 @@ onActivated(() => {
 .ledger-browse-layout {
   display: grid;
   flex: 1 1 0;
-  grid-template-columns: 320px minmax(0, 1fr);
+  grid-template-columns: var(--ledger-tree-width, 320px) 8px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  gap: var(--page-gap);
+  gap: 0;
   min-height: 0;
+}
+
+.ledger-browse-layout.is-resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.ledger-resize-handle {
+  position: relative;
+  width: 8px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+
+.ledger-resize-handle::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 2px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--color-border-subtle);
+  content: '';
+  transform: translate(-50%, -50%);
+  transition:
+    height 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.ledger-resize-handle:hover::before,
+.ledger-resize-handle:focus-visible::before,
+.ledger-browse-layout.is-resizing .ledger-resize-handle::before {
+  height: 64px;
+  background: var(--color-primary);
 }
 
 .ledger-tree-panel {
@@ -686,7 +850,7 @@ onActivated(() => {
 :deep(.ledger-tree-label) {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   min-width: 0;
 }
@@ -695,6 +859,9 @@ onActivated(() => {
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
+  color: var(--color-text-strong);
+  font-size: 13px;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -704,7 +871,8 @@ onActivated(() => {
   min-width: 0;
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -723,24 +891,33 @@ onActivated(() => {
 }
 
 .ledger-browse-bar :deep(.n-card-content) {
-  padding: 10px 14px;
+  padding: 8px 12px;
 }
 
 .ledger-browse-bar__inner {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .ledger-browse-bar :deep(.n-breadcrumb) {
+  flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
 }
 
-.ledger-browse-actions {
+.ledger-browse-filters {
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ledger-browse-tag-filter {
+  width: 220px;
+  max-width: 100%;
 }
 
 .ledger-crumb-button,
@@ -776,16 +953,6 @@ onActivated(() => {
   min-height: 180px;
 }
 
-.ledger-level-table :deep(.data-table-toolbar) {
-  padding: 8px 12px 0;
-  margin-bottom: 4px;
-}
-
-.ledger-level-tag-filter {
-  width: 240px;
-  max-width: 100%;
-}
-
 .ledger-level-fallback {
   display: flex;
   flex: 1 1 0;
@@ -813,6 +980,11 @@ onActivated(() => {
     display: flex;
     flex: none;
     flex-direction: column;
+    gap: var(--page-gap);
+  }
+
+  .ledger-resize-handle {
+    display: none;
   }
 
   .ledger-tree-panel {
@@ -829,21 +1001,25 @@ onActivated(() => {
     min-height: 0;
   }
 
-  .ledger-level-table :deep(.data-table-toolbar) {
-    padding: 4px 0 0;
-  }
-
-  .ledger-level-tag-filter {
-    width: 100%;
-  }
-
   .ledger-browse-bar__inner {
     align-items: flex-start;
     flex-wrap: wrap;
   }
 
   .ledger-browse-bar :deep(.n-breadcrumb) {
+    flex: 1 1 100%;
     overflow: visible;
+  }
+
+  .ledger-browse-filters {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+
+  .ledger-browse-tag-filter {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
   }
 
   .ledger-crumb-button,

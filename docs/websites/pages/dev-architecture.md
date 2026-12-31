@@ -125,7 +125,7 @@ web/src/
 | `/hazards` | `hazard-records` | `views/hazard/HazardRecordsView.vue`（`keepAlive`） | 需登录 | 隐患台账：筛选（类型/状态/等级/单位/整改员工/区域/关键字/日期）/分页/列显隐与 URL 同步、整行点击编辑弹窗、逾期标记 |
 | `/hazard-types` | `hazard-types` | `views/hazard/HazardTypesView.vue` | 需登录 | 隐患类型：两级横向树（大类在左、小类在右，连线由 `vue3-tree-org` 绘制），大类可折叠，点小类编辑 |
 | `/hazard-units` | `hazard-units` | `views/hazard/HazardUnitsView.vue` | 需登录 | 责任单位：单位与责任人一一对应、行内启停 |
-| `/ledger/browse` | `ledger-browse` | `views/ledger/LedgerBrowseView.vue`（`keepAlive`） | 需登录 | 台账浏览：左侧位置 / 设备混合树（顶层直接是位置分组、设备与元器件按 `parent_id` 展开、关键字搜索），右侧当前层级台账表（`node_scope=all` + `location` 或 `parent_id` + `tag_ids` 标签筛选）、从位置开始的面包屑、树节点选中状态与 `?location=` / `?item=` URL 同步、按当前选中位置 / 设备预填新增台账；点击台账 / 叶子节点打开详情弹窗并写入 `?detail=<id>`（关闭清掉） |
+| `/ledger/browse` | `ledger-browse` | `views/ledger/LedgerBrowseView.vue`（`keepAlive`） | 需登录 | 台账浏览：左侧位置 / 设备混合树（顶层直接是位置分组、设备与元器件按 `parent_id` 展开、名称 / 型号字号层级区分、无有效型号不展示、关键字搜索）；左右分栏用可拖拽分隔条调整宽度并持久化（键盘方向键可调，双击恢复默认）；右侧顶部融合面包屑与标签筛选（`tag_ids`），当前层级台账表（`node_scope=all` + `location` / `parent_id`）、从位置开始的面包屑、树节点选中状态与 `?location=` / `?item=` URL 同步；无新增按钮；点击台账 / 叶子节点打开详情弹窗并写入 `?detail=<id>`，点所属 / 下级台账时在弹窗栈顶部叠加新详情弹窗（保留原弹窗），关闭时按栈弹出 |
 | `/ledger/browse/:itemId` | — | 重定向到 `ledger-browse` | 需登录 | 旧台账详情页链接兼容：重定向到 `/ledger/browse?detail=<id>` 并打开详情弹窗 |
 | `/ledger/table` | `ledger-table` | `views/ledger/LedgerItemsView.vue`（`keepAlive`） | 需登录 | 台账表：固定列（子项号 / 名称 + 型号（合并一列两行展示）/ 所属台账 / 标签完整路径 / 数量（合并单位展示）/ 用途 / 制作人 / 审核人 / 备注 / 图片）、关键字与标签多选及台账层级筛选（默认只查叶子节点，可切仅父节点 / 全部节点）、勾选记录后可链接分享、分页/列显隐与 URL 同步、整行点击编辑弹窗；旧 `/ledger/items` 重定向到本页并保留查询参数 |
 | `/ledger/items` | — | 重定向到 `ledger-table` | 需登录 | 旧台账总览入口兼容：重定向到 `/ledger/table` 并保留查询参数 |
@@ -331,7 +331,7 @@ web/src/
 | `HazardFormModal.vue` | 隐患登记 / 编辑弹窗（新增与编辑共用，删除入口在页脚左下角，责任人由责任单位只读联动） | props：`show: boolean`、`hazardId?: number \| null`（默认 null，null 为新增）；emits：`update:show`、`saved` |
 | `HazardLevelTag.vue` | 隐患等级标签（一般隐患 / 重大隐患），色值取自 `hazardLevelTypes` | props：`level: HazardLevel` |
 | `HazardStatusTag.vue` | 整改状态标签（待整改 / 整改受阻 / 已整改），色值取自 `hazardStatusTypes` | props：`status: HazardStatus` |
-| `LedgerItemDetailModal.vue` | 台账详情弹窗（完整字段、标签完整路径、图片附件、下级台账列表与所属 / 下级台账弹窗内跳转，支持新增下级、编辑弹窗（含删除）与单条分享） | props：`show: boolean`、`itemId?: number \| null`；emits：`update:show`、`saved`、`deleted`、`open-item` |
+| `LedgerItemDetailModal.vue` | 台账详情弹窗（基本信息 / 下级台账 / 图片附件三个 Tab 降低高度；完整字段、标签完整路径、图片附件、下级台账列表与所属 / 下级台账叠加详情弹窗入口，支持新增下级、编辑弹窗（含删除）与单条分享） | props：`show: boolean`、`itemId?: number \| null`；emits：`update:show`、`saved`、`deleted`、`open-item`（父级在弹窗栈顶部再叠一个详情弹窗） |
 | `LedgerItemFormModal.vue` | 台账记录新增 / 编辑弹窗（所属台账远程搜索选择、标签多选树、制作人 / 审核人、图片上传、下级台账只读列表，删除入口在页脚） | props：`show: boolean`、`itemId?: number \| null`（默认 null，null 为新增）、`defaultParentId?: number \| null`、`defaultSubitemNo?: string`（新建时预填所属台账与子项号）；emits：`update:show`、`saved`、`deleted`、`open-item` |
 | `LedgerTagFormModal.vue` | 标签新增 / 编辑弹窗（上级标签选择、备注；新增子标签时预填上级；标签不配图片） | props：`show: boolean`、`tag?: LedgerTag \| null`、`parentId?: number \| null`（组件自行加载全量标签）；emits：`update:show`、`saved` |
 | `WorkTaskFormModal.vue` | 工作任务新增 / 编辑弹窗（工作任务 / 事项或步骤 / 开始时间 / 完成时间 / 责任人 / 完成度 / 备注 / 标签 / 图片，删除入口在页脚；`readonly` 时变成只读详情） | props：`show: boolean`、`taskId?: number \| null`（默认 null，null 为新增）、`readonly?`；emits：`update:show`、`saved` |

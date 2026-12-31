@@ -3,6 +3,8 @@ import type { LedgerTag, LedgerTree } from '@/api/generated'
 import {
   buildLedgerTagTree,
   collectSubtreeIds,
+  displayLedgerModelSpec,
+  ledgerItemLabel,
   formatTagIds,
   initialLedgerFilters,
   isOrphanTag,
@@ -202,6 +204,17 @@ describe('改上级（reparent）辅助', () => {
       key: 7,
       disabled: true,
     })
+  })
+})
+
+describe('台账型号展示', () => {
+  it('空型号与历史占位「未标注型号」不展示，展示名只保留名称', () => {
+    expect(displayLedgerModelSpec('未标注型号')).toBe('')
+    expect(displayLedgerModelSpec(' 未标注型号 ')).toBe('')
+    expect(displayLedgerModelSpec(null)).toBe('')
+    expect(displayLedgerModelSpec('YKK-450-6')).toBe('YKK-450-6')
+    expect(ledgerItemLabel('布袋MCC柜', '未标注型号')).toBe('布袋MCC柜')
+    expect(ledgerItemLabel('配电柜', '606AK201')).toBe('配电柜 606AK201')
   })
 })
 
