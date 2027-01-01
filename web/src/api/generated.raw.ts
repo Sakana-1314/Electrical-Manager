@@ -4499,7 +4499,7 @@ export interface components {
         };
         /**
          * DashboardSummaryRead
-         * @description 工作台概览计数；二级库 Pro 与二级库 Lite 同时计数，前端按用户权限位选择展示。
+         * @description 工作台概览计数；二级库 Pro 与二级库 Lite 同时计数，前端按用户权限位选择展示；台账计数按全局台账汇总。
          * @example {
          *       "stock_material_count": 23,
          *       "lite_inventory_count": 41,
@@ -4509,7 +4509,11 @@ export interface components {
          *       "pending_purchase_plan_count": 4,
          *       "purchase_in_progress_count": 3,
          *       "today_inbound_count": 1,
-         *       "today_outbound_count": 2
+         *       "today_outbound_count": 2,
+         *       "ledger_item_count": 5,
+         *       "ledger_parent_count": 1,
+         *       "ledger_leaf_count": 4,
+         *       "ledger_tag_count": 9
          *     }
          */
         DashboardSummaryRead: {
@@ -4546,6 +4550,26 @@ export interface components {
              * @description 今天（上海时区自然日）发生的出库单据数，不含反向冲销单据。
              */
             today_outbound_count: number;
+            /**
+             * Ledger Item Count
+             * @description 台账记录总数（全部节点）。
+             */
+            ledger_item_count: number;
+            /**
+             * Ledger Parent Count
+             * @description 父台账数（有下级台账的节点，对应列表 node_scope=parent）。
+             */
+            ledger_parent_count: number;
+            /**
+             * Ledger Leaf Count
+             * @description 叶子台账数（没有下级台账的节点，对应列表默认 node_scope=leaf）。
+             */
+            ledger_leaf_count: number;
+            /**
+             * Ledger Tag Count
+             * @description 台账标签数（ledger_tag 行数）。
+             */
+            ledger_tag_count: number;
         };
         /**
          * ExcelExportJobRead
@@ -20408,7 +20432,11 @@ export interface operations {
                      *       "pending_purchase_plan_count": 4,
                      *       "purchase_in_progress_count": 3,
                      *       "today_inbound_count": 1,
-                     *       "today_outbound_count": 2
+                     *       "today_outbound_count": 2,
+                     *       "ledger_item_count": 5,
+                     *       "ledger_parent_count": 1,
+                     *       "ledger_leaf_count": 4,
+                     *       "ledger_tag_count": 9
                      *     }
                      */
                     "application/json": components["schemas"]["DashboardSummaryRead"];

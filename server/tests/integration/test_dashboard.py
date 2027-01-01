@@ -6,6 +6,7 @@ import pytest
 from httpx import AsyncClient
 
 from tests.conftest import auth_headers
+from tests.integration.test_ledger import create_item, create_tag
 from tests.integration.test_procurement import create_purchase_plan
 
 
@@ -35,3 +36,20 @@ async def test_dashboard_in_progress_only_counts_purchase_flow_statuses(
     summary = await client.get("/api/v1/dashboard/summary", headers=headers)
     assert summary.status_code == 200, summary.text
     assert summary.json()["purchase_in_progress_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_dashboard_counts_ledger_items_and_tags(client: AsyncClient) -> None:
+    headers = await auth_headers(client, "ledger")
+    parent = await create_item(client, headers, name="1# 配电柜")
+    await create_item(client, headers, name="塑壳断路器", parent_id=parent["id"])
+    root_tag = await create_tag(client, headers, name="配电柜")
+    await create_tag(client, headers, name="低压柜", parent_id=root_tag["id"])
+
+    summary = await client.get("/api/v1/dashboard/summary", headers=headers)
+    assert summary.status_code == 200, summary.text
+    body = summary.json()
+    assert body["ledger_item_count"] == 2
+    assert body["ledger_parent_count"] == 1
+    assert body["ledger_leaf_count"] == 1
+    assert body["ledger_tag_count"] == 2

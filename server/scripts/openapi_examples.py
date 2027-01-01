@@ -1608,6 +1608,7 @@ def _build_schema_examples() -> dict[str, Any]:
         # —— 工作台与系统设置 ——
         "DashboardSummaryRead": {
             "stock_material_count": len(_MATERIAL_ROWS),
+            "lite_inventory_count": 41,
             "low_stock_count": len(_LOW_STOCK_ROWS),
             "uncoded_purchase_material_count": len(
                 [row for row in _PLAN_ROWS if row["material_code"] is None]
@@ -1617,6 +1618,14 @@ def _build_schema_examples() -> dict[str, Any]:
             "purchase_in_progress_count": 3,
             "today_inbound_count": 1,
             "today_outbound_count": 2,
+            "ledger_item_count": len(_LEDGER_ITEM_ROWS),
+            "ledger_parent_count": len(
+                [row for row in _LEDGER_ITEM_ROWS if row["child_count"] > 0]
+            ),
+            "ledger_leaf_count": len(
+                [row for row in _LEDGER_ITEM_ROWS if row["child_count"] == 0]
+            ),
+            "ledger_tag_count": len(_LEDGER_TAG_ROWS),
         },
         # —— 隐患管理（隐患台账 / 隐患类型 / 责任单位）——
         "HazardUnitRead": _HAZARD_UNIT_ROWS[0],

@@ -247,6 +247,11 @@ type DashboardSummaryRead struct {
 	// 今天（上海时区自然日）发生的入库 / 出库单据数，不含反向冲销单据。
 	TodayInboundCount  int64 `json:"today_inbound_count"`
 	TodayOutboundCount int64 `json:"today_outbound_count"`
+	// 台账总数 / 父台账 / 叶子台账 / 标签数：工作台「台账」卡片，口径与 /ledger/items 的 node_scope 一致。
+	LedgerItemCount   int64 `json:"ledger_item_count"`
+	LedgerParentCount int64 `json:"ledger_parent_count"`
+	LedgerLeafCount   int64 `json:"ledger_leaf_count"`
+	LedgerTagCount    int64 `json:"ledger_tag_count"`
 }
 
 // ---------------- 校验辅助 ----------------
