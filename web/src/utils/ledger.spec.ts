@@ -19,6 +19,7 @@ import {
   ledgerSelectionListQuery,
   ledgerSelectionToQuery,
   ledgerTreeFilter,
+  splitLedgerHighlight,
   buildLedgerTree,
   resolveLedgerSelection,
   parseTagIds,
@@ -383,5 +384,23 @@ describe('台账浏览：位置 / 设备混合树', () => {
     expect(ledgerTreeFilter('NSX', { searchText: node2?.searchText })).toBe(true)
     expect(ledgerTreeFilter('606', { searchText: node7?.searchText })).toBe(true)
     expect(ledgerTreeFilter('', { searchText: node7?.searchText })).toBe(true)
+  })
+
+  it('搜索关键字高亮片段不区分大小写并保留未命中文本', () => {
+    expect(splitLedgerHighlight('', 'nsx')).toEqual([])
+    expect(splitLedgerHighlight('塑壳断路器', '  ')).toEqual([{ text: '塑壳断路器', match: false }])
+    expect(splitLedgerHighlight('塑壳断路器', '接触器')).toEqual([
+      { text: '塑壳断路器', match: false },
+    ])
+    expect(splitLedgerHighlight('NSX 塑壳断路器 nsx100', ' nsx ')).toEqual([
+      { text: 'NSX', match: true },
+      { text: ' 塑壳断路器 ', match: false },
+      { text: 'nsx', match: true },
+      { text: '100', match: false },
+    ])
+    expect(splitLedgerHighlight('606 配电室', '606')).toEqual([
+      { text: '606', match: true },
+      { text: ' 配电室', match: false },
+    ])
   })
 })

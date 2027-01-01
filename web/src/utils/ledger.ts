@@ -599,3 +599,31 @@ export function ledgerTreeFilter(
   const haystack = `${option.searchText ?? ''} ${option.label ?? ''}`.toLowerCase()
   return haystack.includes(query)
 }
+
+/** 搜索关键字高亮片段：命中关键字的部分由调用方标蓝。 */
+export interface LedgerHighlightSegment {
+  text: string
+  match: boolean
+}
+
+/**
+ * 把展示文本按搜索关键字切成命中 / 未命中片段（不区分大小写，与左侧树筛选口径一致）。
+ * 关键字为空或未命中时返回整段未命中。
+ */
+export function splitLedgerHighlight(text: string, keyword: string): LedgerHighlightSegment[] {
+  if (!text) return []
+  const query = keyword.trim().toLowerCase()
+  if (!query) return [{ text, match: false }]
+  const lower = text.toLowerCase()
+  const segments: LedgerHighlightSegment[] = []
+  let start = 0
+  let index = lower.indexOf(query, start)
+  while (index !== -1) {
+    if (index > start) segments.push({ text: text.slice(start, index), match: false })
+    segments.push({ text: text.slice(index, index + query.length), match: true })
+    start = index + query.length
+    index = lower.indexOf(query, start)
+  }
+  if (start < text.length) segments.push({ text: text.slice(start), match: false })
+  return segments
+}
