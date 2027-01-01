@@ -290,12 +290,6 @@
   line-height: 1.5;
 }
 
-.tool-error {
-  color: var(--app-status-danger);
-  font-size: 24rpx;
-  line-height: 1.5;
-}
-
 .thinking-text {
   color: var(--app-text-secondary);
   font-size: 26rpx;

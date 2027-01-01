@@ -95,7 +95,6 @@ function parseAgentEvent(event: unknown, rawData: unknown): AgentStreamEvent | n
       if (typeof data.duration_ms === 'number' && Number.isFinite(data.duration_ms)) {
         tool.duration_ms = data.duration_ms
       }
-      if (typeof data.error === 'string' && data.error) tool.error = data.error
       return { type: 'tool', ...tool }
     }
     case 'done':

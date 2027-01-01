@@ -293,14 +293,9 @@ func compactLedgerItem(r schema.LedgerItemRead, caller Caller) map[string]any {
 func ledgerImageViews(r schema.LedgerItemRead) []map[string]any {
 	out := make([]map[string]any, len(r.Images))
 	for i, img := range r.Images {
-		out[i] = map[string]any{
-			"image_ref":     encodeLedgerImageRef(r.ID, img.ID),
-			"original_name": img.OriginalName,
-			"mime_type":     img.MimeType,
-			"size_bytes":    img.SizeBytes,
-			"width":         img.Width,
-			"height":        img.Height,
-		}
+		view := agentImageView(img)
+		view["image_ref"] = encodeLedgerImageRef(r.ID, img.ID)
+		out[i] = view
 	}
 	return out
 }
@@ -441,14 +436,9 @@ func ledgerTagSchema() map[string]any {
 }
 
 func ledgerImageSchema() map[string]any {
-	return jsonSchemaObject(map[string]any{
-		"image_ref":     propString(imageRefDesc),
-		"original_name": propString("原始文件名"),
-		"mime_type":     propString("图片类型（服务端统一转为 image/png）"),
-		"size_bytes":    propInt("图片字节数"),
-		"width":         propInt("宽度"),
-		"height":        propInt("高度"),
-	}, "image_ref", "original_name", "mime_type")
+	props := agentImageSchema()["properties"].(map[string]any)
+	props["image_ref"] = propString(imageRefDesc)
+	return outputObject(props, "image_ref", "url", "original_name", "mime_type")
 }
 
 func ledgerParentSchema() map[string]any {
@@ -494,7 +484,7 @@ func compactLedgerItemSchema() map[string]any {
 func detailLedgerItemSchema() map[string]any {
 	props := compactLedgerItemSchema()["properties"].(map[string]any)
 	props["remark"] = propString("备注")
-	props["images"] = propArray("图片元数据（不返回文件 id，使用 image_ref）", ledgerImageSchema())
+	props["images"] = propArray("图片列表（image_ref 用于增删排序，url 可直接用于 Markdown 图片展示）", ledgerImageSchema())
 	props["children"] = propArray("直接下级台账列表（仅详情返回）", ledgerChildSchema())
 	props["created_at"] = propString("创建时间")
 	return outputObject(props, "ref", "version", "name", "model_spec", "quantity", "unit_name", "tags", "image_count", "images", "children", "available_actions")
@@ -596,8 +586,8 @@ func ledgerTools() []*Tool {
 			Description: toolDescription(
 				"查看一条台账的完整内容、所属台账与直接下级台账、标签完整路径、制作人/审核人、图片元数据与最新 version。",
 				"已知 ref 时精确查看，或使用名称、型号、子项号、制作人、审核人等 query 模糊查找；修改、层级调整、图片操作前先调用本工具获取最新 version 与 image_ref。",
-				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片仅返回元数据与 image_ref，不返回文件 id；parent/children 中的台账以 ref 标识。",
-				"item（含 parent、child_count、children）、summary 与 suggested_next。",
+				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 ITEM_AMBIGUOUS 与带 ref 的候选；图片返回 image_ref、元数据与可直接用于 Markdown 图片语法的展示地址 url（不返回文件 id 字段），展示图片时 url 原样复制，不要编造或改写；parent/children 中的台账以 ref 标识。",
+				"item（含 parent、child_count、children 与 images）、summary 与 suggested_next。",
 			),
 			Module: moduleLedger, ModuleKey: moduleLedgerKey, PermissionKey: "ledger:read",
 			ReadOnly: true, Idempotent: true,

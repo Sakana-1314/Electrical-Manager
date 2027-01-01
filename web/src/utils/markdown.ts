@@ -1,5 +1,6 @@
 import MarkdownIt, { type Token } from 'markdown-it'
 import { h, type VNode, type VNodeChild } from 'vue'
+import { resolveMarkdownImageUrl } from './image'
 
 /**
  * 助手消息的安全 Markdown 渲染。
@@ -102,7 +103,7 @@ function renderInlineTokens(tokens: Token[]): VNodeChild[] {
         const title = tokenAttr(token, 'title')
         if (src) {
           const props: Record<string, unknown> = {
-            src,
+            src: resolveMarkdownImageUrl(src),
             alt,
             loading: 'lazy',
             referrerpolicy: 'no-referrer',

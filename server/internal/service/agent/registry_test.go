@@ -291,6 +291,50 @@ func TestToolViewsAndOutputsExcludeDatabaseIDs(t *testing.T) {
 	}
 }
 
+func TestToolImageViewsExposeMarkdownURLs(t *testing.T) {
+	code := "M-1"
+	plan := schema.PurchaseMaterialRead{
+		ID: 7, Version: 2, Name: "保险丝", ModelSpec: "RT18-32", MaterialCode: &code,
+		UnitName: "只", PlannedQty: jtype.MustDecimal("2.5"), PlanDate: jtype.NewDate(2026, 12, 25),
+		Status: domain.PlanStatusNormal, Usage: "检修",
+		Images: []schema.FileObjectRead{{
+			ID: "file-plan-1", OriginalName: "plan.png", MimeType: "image/png",
+			SizeBytes: 123, Width: 640, Height: 480,
+		}},
+	}
+	caller := Caller{Permissions: domain.PermPurchaseRead | domain.PermPurchaseWrite, ProjectID: 3}
+	if compactPlan(plan, caller)["image_count"] != 1 {
+		t.Fatal("compact plan should expose image_count")
+	}
+	planImages, ok := planDetail(plan, caller)["images"].([]map[string]any)
+	if !ok || len(planImages) != 1 {
+		t.Fatalf("plan detail images = %#v", planDetail(plan, caller)["images"])
+	}
+	if planImages[0]["url"] != "/api/v1/files/images/file-plan-1" ||
+		planImages[0]["original_name"] != "plan.png" ||
+		planImages[0]["width"] != int64(640) {
+		t.Fatalf("unexpected plan image view: %#v", planImages[0])
+	}
+	if _, leaked := planImages[0]["id"]; leaked {
+		t.Fatal("plan image view must not expose file id")
+	}
+
+	rec := schema.PurchaseRecordRead{
+		LineID: 9, Version: 1, MaterialName: "保险丝", Status: "已申购",
+		Images: []schema.FileObjectRead{{ID: "file-record-1", OriginalName: "record.png", MimeType: "image/png"}},
+	}
+	if compactRecord(rec, caller)["image_count"] != 1 {
+		t.Fatal("compact record should expose image_count")
+	}
+	recordImages, ok := recordDetailMap(rec, caller)["images"].([]map[string]any)
+	if !ok || len(recordImages) != 1 || recordImages[0]["url"] != "/api/v1/files/images/file-record-1" {
+		t.Fatalf("record detail images = %#v", recordDetailMap(rec, caller)["images"])
+	}
+	if _, leaked := recordImages[0]["id"]; leaked {
+		t.Fatal("record image view must not expose file id")
+	}
+}
+
 func TestPlanStageAndActions(t *testing.T) {
 	code := "M-1"
 	ready := schema.PurchaseMaterialRead{ID: 1, Version: 1, Name: "保险丝", Status: domain.PlanStatusNormal, MaterialCode: &code}

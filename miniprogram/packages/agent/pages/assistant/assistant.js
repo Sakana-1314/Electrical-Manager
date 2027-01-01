@@ -2,7 +2,8 @@ const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { createAgentSocket } = require('../../../../utils/agentSocket');
-const { splitThinkContent } = require('../../../../utils/agentThink');
+const { resolveAgentImageUrls, splitThinkContent } = require('../../../../utils/agentThink');
+const { apiBaseUrl } = require('../../../../config/api');
 const { canUseAgent } = require('../../../../utils/features');
 const { ensureProject, getCurrentProjectId } = require('../../../../utils/project');
 
@@ -59,7 +60,6 @@ function decorateTool(entry, index) {
     statusLabel: toolStatusLabel(entry.status || 'running'),
     duration_ms: duration,
     durationText,
-    error: entry.error || '',
     key: entry.id || `${entry.name || 'tool'}-${index}`,
   };
 }
@@ -74,10 +74,12 @@ function decorateMessage(message) {
     role === 'assistant'
       ? splitThinkContent(rawContent, status === 'STREAMING')
       : { visible: rawContent, thinking: '', hasThinking: false };
+  const visibleContent =
+    role === 'assistant' ? resolveAgentImageUrls(parsed.visible, apiBaseUrl) : parsed.visible;
   return {
     id: String(message.id),
     role,
-    content: parsed.visible,
+    content: visibleContent,
     rawContent,
     thinkingText: parsed.thinking,
     hasThinking: parsed.hasThinking,
@@ -110,7 +112,6 @@ function upsertToolTrace(trace, event) {
     status: event.status || 'running',
   };
   if (event.duration_ms !== undefined) entry.duration_ms = event.duration_ms;
-  if (event.error) entry.error = event.error;
   const index = entry.id
     ? next.findIndex((item) => item.id === entry.id)
     : next.findIndex((item) => item.name === entry.name && item.status === 'running');
@@ -865,7 +866,7 @@ Page({
       const parsed = splitThinkContent(rawContent, true);
       this.updateMessageField(index, {
         rawContent,
-        content: parsed.visible,
+        content: resolveAgentImageUrls(parsed.visible, apiBaseUrl),
         thinkingText: parsed.thinking,
         hasThinking: parsed.hasThinking,
       });
@@ -896,7 +897,7 @@ Page({
         statusLabel: statusLabel(status),
         isStreaming: false,
         markdownStreaming: null,
-        content: parsed.visible,
+        content: resolveAgentImageUrls(parsed.visible, apiBaseUrl),
         thinkingText: parsed.thinking,
         hasThinking: parsed.hasThinking,
         thinkingExpanded: false,

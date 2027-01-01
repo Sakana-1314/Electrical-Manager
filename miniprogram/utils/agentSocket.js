@@ -63,7 +63,6 @@ function parseAgentEvent(event, rawData) {
     if (typeof data.duration_ms === 'number' && isFinite(data.duration_ms)) {
       tool.duration_ms = data.duration_ms;
     }
-    if (typeof data.error === 'string' && data.error) tool.error = data.error;
     return Object.assign({ type: 'tool' }, tool);
   }
   if (event === 'done') {

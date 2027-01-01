@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -287,9 +288,9 @@ func RunTurn(ctx context.Context, turn *PreparedTurn, emit func(event string, da
 			entry.DurationMS = time.Since(start).Milliseconds()
 			if execErr != nil {
 				payload := ToolErrorPayload(execErr)
-				message, _ := payload["message"].(string)
+				code, _ := payload["code"].(string)
+				slog.Warn("agent tool execution failed", "tool", call.Function.Name, "code", code, "error", execErr)
 				entry.Status = "error"
-				entry.Error = message
 				trace = append(trace, entry)
 				safeEmit("tool", entry)
 				resultBytes, _ := json.Marshal(map[string]any{"error": payload})

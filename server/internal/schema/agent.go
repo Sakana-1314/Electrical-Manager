@@ -173,7 +173,6 @@ type AgentToolTraceEntry struct {
 	Title      string `json:"title"`
 	Status     string `json:"status"`
 	DurationMS int64  `json:"duration_ms,omitempty"`
-	Error      string `json:"error,omitempty"`
 }
 
 type AgentConversationDetail struct {

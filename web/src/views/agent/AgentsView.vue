@@ -193,7 +193,6 @@ function upsertToolTrace(
   }
   if (event.id) entry.id = event.id
   if (event.duration_ms !== undefined) entry.duration_ms = event.duration_ms
-  if (event.error) entry.error = event.error
   const index = entry.id
     ? trace.findIndex((item) => item.id === entry.id)
     : trace.findIndex((item) => item.name === entry.name && item.status === 'running')
@@ -945,9 +944,6 @@ onBeforeUnmount(() => {
                             >
                               {{ formatDuration(entry.duration_ms) }}
                             </span>
-                            <span v-if="entry.error" class="agent-tool-error">{{
-                              entry.error
-                            }}</span>
                           </div>
                         </div>
                       </div>
@@ -1699,8 +1695,12 @@ onBeforeUnmount(() => {
 }
 
 .agent-assistant-content :deep(.agent-markdown img) {
+  display: block;
   max-width: 100%;
+  max-height: 360px;
+  margin: 6px 0;
   border-radius: 6px;
+  object-fit: contain;
 }
 
 .agent-tool-trace {
@@ -1755,8 +1755,7 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
-.agent-tool-row.is-error .agent-tool-status,
-.agent-tool-row.is-error .agent-tool-error {
+.agent-tool-row.is-error .agent-tool-status {
   color: var(--color-danger);
 }
 

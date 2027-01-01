@@ -73,6 +73,27 @@ async function main() {
     },
   });
 
+  // 助手 Markdown 中的后端图片地址按当前接口线路改写，外部地址保持不变。
+  const agentThink = require(path.join(root, 'utils/agentThink.js'));
+  assert.strictEqual(
+    agentThink.resolveAgentImageUrls(
+      '![台账图](/api/v1/files/images/file-1)',
+      'https://api.example.com/api/v1/',
+    ),
+    '![台账图](https://api.example.com/api/v1/files/images/file-1)',
+  );
+  assert.strictEqual(
+    agentThink.resolveAgentImageUrls(
+      '![外链](https://img.example.com/a.png)',
+      'https://api.example.com/api/v1',
+    ),
+    '![外链](https://img.example.com/a.png)',
+  );
+  assert.strictEqual(
+    agentThink.resolveAgentImageUrls('![图](/api/v1/files/images/file-1)', ''),
+    '![图](/api/v1/files/images/file-1)',
+  );
+
   // 默认项目兜底：is_default 不能因 projectSummary 裁剪而丢失（默认项不在列表首位时仍能选对）
   const requestPath = require.resolve(path.join(root, 'utils/request.js'));
   delete require.cache[requestPath];
