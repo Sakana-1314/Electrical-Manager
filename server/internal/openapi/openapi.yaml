@@ -1941,9 +1941,9 @@ paths:
       summary: 轮询微信 Bot 扫码状态
       description: 服务端代持一次微信二维码状态长轮询（最多等待约 35 秒）；返回 `wait` / `scaned` / `need_verifycode`
         / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify
-        提交手机上的配对数字（连续输错 3 次自动换码）；`confirmed` 时响应携带最新绑定概要。二维码过期或配对数字被
-        微信封锁时服务端自动换一张新二维码（最多 3 次），此时 `status=wait` 且 `qrcode_image` / `content_url`
-        携带新二维码，客户端应替换图片继续轮询；换码次数用尽才返回 `expired`。
+        提交手机上的配对数字（连续输错 3 次自动换码）；`confirmed` 时响应携带最新绑定概要。二维码过期或配对数字被 微信封锁时服务端自动换一张新二维码（最多
+        3 次），此时 `status=wait` 且 `qrcode_image` / `content_url` 携带新二维码，客户端应替换图片继续轮询；换码次数用尽才返回
+        `expired`。
       operationId: poll_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions__session_id__get
       security:
       - HTTPBearer: []

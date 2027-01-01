@@ -171,7 +171,8 @@ class ILinkStub:
                             {
                                 "ret": 0,
                                 "qrcode": "qr-token-" + uuid.uuid4().hex[:8],
-                                "qrcode_img_content": "https://liteapp.weixin.qq.com/q/test",
+                                # 每次申请返回不同的绑定链接，渲染出的二维码图片才会变化
+                                "qrcode_img_content": f"https://liteapp.weixin.qq.com/q/test-{stub.qr_requests}",
                             }
                         )
                         return
