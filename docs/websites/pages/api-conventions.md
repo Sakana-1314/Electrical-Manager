@@ -231,8 +231,10 @@
 `GET /api/v1/agent/wechat-bot/qr-sessions/{session_id}` 是绑定微信 ClawBot 的状态轮询接口：
 
 - 服务端代持一次微信 `get_qrcode_status` 长轮询，**最多等待约 35 秒**后返回（上游无变化时返回 `status=wait`），客户端收到响应后应立即再次请求，直到 `confirmed` / `expired`。
-- 返回 `need_verifycode`（`verify_required=true`）时，先 `POST .../qr-sessions/{session_id}/verify` 提交手机微信上显示的 4-8 位配对数字，再继续轮询。
-- 会话存 Redis（10 分钟）；不存在、过期或不属于当前用户返回 400 `WECHAT_BOT_BIND_SESSION_EXPIRED`。上游长轮询超时、网络抖动或临时错误统一按 `status=wait` 返回、不中断绑定；仅绑定会话本身不可用（Redis）返回 503 `CACHE_UNAVAILABLE`。
+- 返回 `need_verifycode`（`verify_required=true`）时，先 `POST .../qr-sessions/{session_id}/verify` 提交手机微信上显示的 4-8 位配对数字，再继续轮询；配对数字连续输错 3 次时服务端自动换码。
+- 二维码过期或配对数字被微信封锁（`verify_code_blocked`）时，服务端自动换一张新二维码（最多 3 次）：响应 `status=wait` 且 `qrcode_image` / `content_url` 携带新码，客户端应替换图片继续轮询；换码次数用尽才返回 `expired`，其余情况这两个字段为 `null`。
+- 上游 `scaned_but_redirect`（IDC 重定向）由服务端透明处理：后续轮询改用跳转主机，对客户端仍表现为 `status=wait`。
+- 会话存 Redis（10 分钟，自动换码会续期）；不存在、过期或不属于当前用户返回 400 `WECHAT_BOT_BIND_SESSION_EXPIRED`。上游长轮询超时、网络抖动或临时错误统一按 `status=wait` 返回、不中断绑定；仅绑定会话本身不可用（Redis）返回 503 `CACHE_UNAVAILABLE`。
 - GET 不参与幂等；创建会话 / 提交配对数字 / 解绑是写接口，照常携带 `Idempotency-Key`。
 
 ## 流式响应（SSE）
