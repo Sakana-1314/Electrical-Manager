@@ -69,7 +69,6 @@
                     <text class="tool-title">{{tool.title}}</text>
                     <text class="tool-status tool-status-{{tool.status}}">{{tool.statusLabel}}</text>
                     <text wx:if="{{tool.durationText}}" class="tool-duration">{{tool.durationText}}</text>
-                    <text wx:if="{{tool.error}}" class="tool-error">{{tool.error}}</text>
                   </view>
                 </view>
               </view>

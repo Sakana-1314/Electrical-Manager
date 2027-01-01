@@ -30,6 +30,14 @@ export function imagePreviewUrl(fileId: string, size: number): string {
   return `${imageUrl(fileId)}?size=${size}`
 }
 
+const AGENT_IMAGE_PATH_PREFIX = '/api/v1/files/images/'
+
+/** 把助手 Markdown 里的后端图片地址对齐到当前后端线路（独立域名部署 / 多线路切换）。 */
+export function resolveMarkdownImageUrl(src: string): string {
+  if (!src.startsWith(AGENT_IMAGE_PATH_PREFIX)) return src
+  return imageUrl(src.slice(AGENT_IMAGE_PATH_PREFIX.length))
+}
+
 export function validateImageSelection(
   existingCount: number,
   files: File[],

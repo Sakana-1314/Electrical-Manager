@@ -44,6 +44,17 @@ describe('renderMarkdown', () => {
     expect(wrapper.find('pre code').text()).toContain('const a = 1')
   })
 
+  it('渲染 Markdown 图片并对齐后端图片地址', () => {
+    const wrapper = render('![台账图片](/api/v1/files/images/019abc "标题")')
+    const img = wrapper.find('img')
+    expect(img.exists()).toBe(true)
+    expect(img.attributes('src')).toBe('/api/v1/files/images/019abc')
+    expect(img.attributes('alt')).toBe('台账图片')
+    expect(img.attributes('title')).toBe('标题')
+    expect(img.attributes('loading')).toBe('lazy')
+    expect(img.attributes('referrerpolicy')).toBe('no-referrer')
+  })
+
   it('空内容返回空数组', () => {
     expect(renderMarkdown('  ')).toEqual([])
   })

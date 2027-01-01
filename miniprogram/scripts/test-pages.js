@@ -2313,6 +2313,7 @@ async function run() {
 
   // ===== 智能体：首页 AI 入口 + 独立页面（历史 / 流式 / 停止 / 项目切换 / 不可用态） =====
   {
+    const agentApiBaseUrl = require(path.join(root, 'config/api.js')).apiBaseUrl;
     const originalResponses = global.__responses;
     const originalConnectSocket = global.wx.connectSocket;
     const originalShowModal = global.wx.showModal;
@@ -2500,6 +2501,7 @@ async function run() {
             name: 'purchase_search_plans',
             title: '按阶段查询申购计划',
             status: 'running',
+            error: '参数校验失败：ref 无效',
           },
         });
         task.emit({
@@ -2520,6 +2522,10 @@ async function run() {
       'assistant delta applied',
     );
     assert(agentPage.data.messages[1].tool_trace[0].status === 'running', 'tool running event shown');
+    assert(
+      !('error' in agentPage.data.messages[1].tool_trace[0]),
+      'tool trace must not expose raw error details',
+    );
     assert(
       agentPage.data.messages[1].content === '查询' &&
         agentPage.data.messages[1].thinkingText === '先想' &&
@@ -2671,7 +2677,9 @@ async function run() {
       turn_id: followUpTurn.message.turn_id,
       conversation_id: followUpTurn.message.conversation_id,
       event: 'delta',
-      data: { text: '<think>新的思考</think>新的回答' },
+      data: {
+        text: '<think>新的思考</think>新的回答\n![示意图](/api/v1/files/images/file-demo)',
+      },
     });
     assert(
       agentPage.data.messages.length === 4 &&
@@ -2679,6 +2687,12 @@ async function run() {
         agentPage.data.messages[3].thinkingExpanded === true &&
         agentPage.data.messages[3].thinkingText === '新的思考',
       'only the latest streaming reply must auto expand its thinking process',
+    );
+    assert(
+      agentPage.data.messages[3].content.includes(
+        `![示意图](${agentApiBaseUrl}/files/images/file-demo)`,
+      ),
+      'assistant markdown image urls must resolve against the api base',
     );
     followUpTurn.task.emit({
       type: 'turn.event',

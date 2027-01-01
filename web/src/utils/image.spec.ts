@@ -5,6 +5,7 @@ import {
   imageUrl,
   matchesDedupSlice,
   maxImageBytes,
+  resolveMarkdownImageUrl,
   shouldCheckDuplicate,
   validateImageSelection,
   type DedupSlice,
@@ -28,6 +29,14 @@ describe('图片上传限制', () => {
   it('图片直接走当前后端线路的 /files/images', () => {
     expect(imageUrl('019abc')).toBe('/api/v1/files/images/019abc')
     expect(imagePreviewUrl('019abc', 192)).toBe('/api/v1/files/images/019abc?size=192')
+  })
+  it('助手 Markdown 中的后端图片地址对齐当前线路，外部地址保持不变', () => {
+    expect(resolveMarkdownImageUrl('/api/v1/files/images/019abc')).toBe(
+      '/api/v1/files/images/019abc',
+    )
+    expect(resolveMarkdownImageUrl('https://img.example.com/a.png')).toBe(
+      'https://img.example.com/a.png',
+    )
   })
 })
 

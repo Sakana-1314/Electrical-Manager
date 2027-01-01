@@ -1,5 +1,6 @@
 const THINK_TAG_RE = /<think\s*>|<\/think\s*>/gi;
 const TAG_PREFIXES = ['<think>', '</think>'];
+const AGENT_IMAGE_PREFIX = '/api/v1/files/images/';
 
 function stripPartialTagSuffix(text) {
   const lower = text.toLowerCase();
@@ -68,4 +69,17 @@ function splitThinkContent(content, streaming) {
   };
 }
 
-module.exports = { splitThinkContent };
+/**
+ * 把工具结果里的后端图片地址（/api/v1/files/images/<id>）改写成当前接口线路的绝对地址。
+ * 小程序 <image> 组件不能直接加载相对路径。
+ */
+function resolveAgentImageUrls(content, apiBaseUrl) {
+  const text = content || '';
+  const base = String(apiBaseUrl || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!base || text.indexOf(AGENT_IMAGE_PREFIX) < 0) return text;
+  return text.split(AGENT_IMAGE_PREFIX).join(`${base}/files/images/`);
+}
+
+module.exports = { splitThinkContent, resolveAgentImageUrls };

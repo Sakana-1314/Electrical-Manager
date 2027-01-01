@@ -19,14 +19,14 @@ const (
 	MessageInterrupted = "INTERRUPTED"
 )
 
-// MessageTraceEntry 是一条工具调用轨迹（用于界面展示，不参与后续模型上下文）。
+// MessageTraceEntry 是一条工具调用轨迹（用于界面展示，不参与后续模型上下文）；
+// 工具失败的原始报错只回传给模型用于自行修正，不落库也不展示给用户。
 type MessageTraceEntry struct {
 	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	Title      string `json:"title"`
 	Status     string `json:"status"` // running / done / error
 	DurationMS int64  `json:"duration_ms,omitempty"`
-	Error      string `json:"error,omitempty"`
 }
 
 // CreateConversation 新建会话并绑定使用的智能体；agent_id 写入历史占位值，实际关联在 agent_profile_id。

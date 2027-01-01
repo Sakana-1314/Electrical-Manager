@@ -407,7 +407,7 @@ func traceEntries(raw jtype.JSON) []schema.AgentToolTraceEntry {
 	out := make([]schema.AgentToolTraceEntry, 0, len(entries))
 	for _, e := range entries {
 		out = append(out, schema.AgentToolTraceEntry{
-			ID: e.ID, Name: e.Name, Title: e.Title, Status: e.Status, DurationMS: e.DurationMS, Error: e.Error,
+			ID: e.ID, Name: e.Name, Title: e.Title, Status: e.Status, DurationMS: e.DurationMS,
 		})
 	}
 	return out

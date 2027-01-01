@@ -23620,7 +23620,7 @@ components:
             $ref: '#/components/schemas/AgentToolTraceEntry'
           type: array
           title: Tool Trace
-          description: 本轮工具调用轨迹（用户消息为空数组）
+          description: 本轮工具调用轨迹（仅工具名、状态与耗时，不返回原始报错文本；用户消息为空数组）
         created_at:
           type: string
           format: date-time
@@ -24113,10 +24113,6 @@ components:
           type: integer
           title: Duration Ms
           description: 调用耗时（毫秒）
-        error:
-          type: string
-          title: Error
-          description: 调用失败时的错误信息
       type: object
       required:
       - name

@@ -126,6 +126,7 @@ describe('streamAgentMessage', () => {
         name: 'purchase_search_plans',
         title: '查询申购计划',
         status: 'running',
+        error: '参数校验失败：ref 无效',
       },
     })
     socket.receive({

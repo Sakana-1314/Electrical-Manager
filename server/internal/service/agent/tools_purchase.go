@@ -127,6 +127,7 @@ func compactPlan(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
 		"workflow_stage":    stage.Stage,
 		"stage_label":       stage.Label,
 		"blocking_reasons":  stage.Blockers,
+		"image_count":       len(r.Images),
 		"available_actions": planActions(r, caller),
 	}
 	putStringPtr(out, "material_code", r.MaterialCode)
@@ -143,7 +144,7 @@ func planDetail(r schema.PurchaseMaterialRead, caller Caller) map[string]any {
 	putString(out, "usage", r.Usage)
 	putStringPtr(out, "subitem_no", r.SubitemNo)
 	putStringPtr(out, "remark", r.Remark)
-	out["image_count"] = len(r.Images)
+	out["images"] = agentImageViews(r.Images)
 	return out
 }
 
@@ -169,6 +170,7 @@ func compactRecord(r schema.PurchaseRecordRead, caller Caller) map[string]any {
 		"unit_name":         r.UnitName,
 		"purchase_qty":      r.PurchaseQty,
 		"status":            r.Status,
+		"image_count":       len(r.Images),
 		"available_actions": recordActions(caller),
 	}
 	putStringPtr(out, "purchase_order_no", r.PurchaseOrderNo)
@@ -207,7 +209,7 @@ func recordDetailMap(r schema.PurchaseRecordRead, caller Caller) map[string]any 
 	if r.ContractSignDate != nil {
 		out["contract_sign_date"] = *r.ContractSignDate
 	}
-	out["image_count"] = len(r.Images)
+	out["images"] = agentImageViews(r.Images)
 	return out
 }
 
@@ -251,6 +253,7 @@ func compactPlanSchema() map[string]any {
 			planStageDefer, planStageArchive),
 		"stage_label":          propString("流程阶段中文说明"),
 		"blocking_reasons":     propStringArray("当前不能继续流转的原因（空数组表示可转记录）"),
+		"image_count":          propInt("图片数量；0 表示无图片，详情返回图片列表"),
 		"available_actions":    propStringArray("当前账号可对此计划调用的工具名"),
 		"actual_demand_person": propString("提报员工"),
 		"purchase_responsible": propString("实际需求人"),
@@ -262,7 +265,7 @@ func detailPlanSchema() map[string]any {
 	props["usage"] = propString("用途")
 	props["subitem_no"] = propString("子项号")
 	props["remark"] = propString("备注")
-	props["image_count"] = propInt("图片数量（不返回图片内容）")
+	props["images"] = propArray("图片列表（url 可直接用于 Markdown 图片展示）", agentImageSchema())
 	return outputObject(props, "ref", "version", "name", "workflow_stage", "available_actions")
 }
 
@@ -283,6 +286,7 @@ func compactRecordSchema() map[string]any {
 		"purchase_date":     propString("采购日期"),
 		"status":            propString("申购状态，如 已申购 / 已采购 / 部分入库 / 已入库"),
 		"salesperson":       propString("业务员"),
+		"image_count":       propInt("图片数量；0 表示无图片，详情返回图片列表"),
 		"available_actions": propStringArray("当前账号可对此记录调用的工具名"),
 	}, "version", "material_name", "status", "available_actions")
 }
@@ -303,10 +307,10 @@ func detailRecordSchema() map[string]any {
 		"consolidation_port":   propString("集港港口"),
 		"sailing_date":         propString("开船日期"),
 		"contract_sign_date":   propString("合同签订日期"),
-		"image_count":          propInt("图片数量（不返回图片内容）"),
 	} {
 		props[k] = v
 	}
+	props["images"] = propArray("图片列表（url 可直接用于 Markdown 图片展示）", agentImageSchema())
 	return outputObject(props, "ref", "version", "material_name", "status", "available_actions")
 }
 
@@ -377,7 +381,7 @@ func purchaseTools() []*Tool {
 				"按业务阶段、关键字和物资类别查询申购计划，返回精简列表与游标分页。",
 				"需要筛选计划、查看待处理事项或获取后续详情、修改、转入所需的 ref 时使用；统计总数用 purchase_get_workbench，查看单条详情用 purchase_get_plan。",
 				"bucket 缺省 active：uncoded=正常且无物料编码，ready_to_transfer=正常且已编码，deferred=暂不申购，archived=已归档（仅管理员），all=全部可见状态；query 模糊匹配名称、型号、编码、提报人、用途等；category 精确匹配；limit 缺省 10、上限 50。",
-				"summary、bucket、items、total、limit、has_more、next_cursor 与 suggested_next；items 含 ref、version、workflow_stage、blocking_reasons、available_actions。",
+				"summary、bucket、items、total、limit、has_more、next_cursor 与 suggested_next；items 含 ref、version、workflow_stage、blocking_reasons、available_actions 与 image_count。",
 			),
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -404,8 +408,8 @@ func purchaseTools() []*Tool {
 			Description: toolDescription(
 				"查看一条申购计划的完整详情、当前流程阶段、阻塞原因、可执行动作与最新 version。",
 				"已知 ref 时精确查看，或使用名称、型号、编码等 query 模糊查找；修改或转入前先用本工具确认最新内容与 version。",
-				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 PLAN_AMBIGUOUS 与带 ref 的候选，选定后用候选 ref 重试。",
-				"item、summary 与 suggested_next；不返回数据库内部 id。",
+				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 PLAN_AMBIGUOUS 与带 ref 的候选，选定后用候选 ref 重试；详情 images 中的 url 可直接用于 Markdown 图片展示，原样使用不要编造或改写。",
+				"item（含 images 图片列表）、summary 与 suggested_next；不返回数据库内部 id。",
 			),
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -564,7 +568,7 @@ func purchaseTools() []*Tool {
 				"按关键字和申购状态查询申购记录（采购进度），返回精简列表与游标分页。",
 				"需要查找申购记录或获取后续详情、修改所需的 ref 时使用；查看完整字段用 purchase_get_record，统计用工作台。",
 				"query 模糊匹配采购单号、追溯号、合同号、物资名称、型号、编码、业务员等；status 精确匹配申购状态；limit 缺省 10、上限 50；结果不返回内部 id。",
-				"summary、items、total、limit、has_more、next_cursor 与 suggested_next；items 含 ref、version 与采购进度字段。",
+				"summary、items、total、limit、has_more、next_cursor 与 suggested_next；items 含 ref、version、采购进度字段与 image_count。",
 			),
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,
@@ -588,8 +592,8 @@ func purchaseTools() []*Tool {
 			Description: toolDescription(
 				"查看一条申购记录的完整详情，包括计划快照、采购与到货信息、可执行动作与最新 version。",
 				"已知 ref 时精确查看，或使用采购单号、追溯号、物资名称等 query 模糊查找；修改记录前先用本工具确认最新内容与 version。",
-				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 RECORD_AMBIGUOUS 与带 ref 的候选。",
-				"item、summary 与 suggested_next；不返回数据库内部 id。",
+				"ref 与 query 必须且只能提供一个；ref 必须原样传回，篡改或跨项目返回 REF_INVALID，过期返回 REF_EXPIRED；匹配多条返回 RECORD_AMBIGUOUS 与带 ref 的候选；详情 images 中的 url 可直接用于 Markdown 图片展示，原样使用不要编造或改写。",
+				"item（含 images 图片列表）、summary 与 suggested_next；不返回数据库内部 id。",
 			),
 			Module: modulePurchase, ModuleKey: modulePurchaseKey, PermissionKey: "purchase:read", RequiresProject: true,
 			ReadOnly: true, Idempotent: true,

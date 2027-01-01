@@ -3630,7 +3630,7 @@ export interface components {
             error_message?: string | null;
             /**
              * Tool Trace
-             * @description 本轮工具调用轨迹（用户消息为空数组）
+             * @description 本轮工具调用轨迹（仅工具名、状态与耗时，不返回原始报错文本；用户消息为空数组）
              */
             tool_trace: components["schemas"]["AgentToolTraceEntry"][];
             /**
@@ -4114,11 +4114,6 @@ export interface components {
              * @description 调用耗时（毫秒）
              */
             duration_ms?: number;
-            /**
-             * Error
-             * @description 调用失败时的错误信息
-             */
-            error?: string;
         };
         /**
          * AgentToolUpdateRead

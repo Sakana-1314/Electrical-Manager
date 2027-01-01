@@ -95,4 +95,7 @@ func TestLedgerViewsDoNotExposeInternalIDs(t *testing.T) {
 	if !strings.Contains(text, `"image_ref"`) || !strings.Contains(text, `"tags":["电动机"]`) {
 		t.Fatalf("ledger detail missing ref/path: %s", text)
 	}
+	if !strings.Contains(text, `"/api/v1/files/images/file-uuid"`) {
+		t.Fatalf("ledger detail missing display url: %s", text)
+	}
 }
