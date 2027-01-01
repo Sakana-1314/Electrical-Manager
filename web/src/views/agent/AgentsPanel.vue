@@ -156,9 +156,6 @@ onMounted(() => {
                   <n-tag v-if="!item.usable" size="small" :bordered="false" type="warning">
                     不可用
                   </n-tag>
-                  <n-tag v-if="item.tools_enabled === false" size="small" :bordered="false">
-                    无工具
-                  </n-tag>
                 </div>
                 <div v-if="isAdmin" class="capability-switch">
                   <span class="capability-switch-label">启用</span>

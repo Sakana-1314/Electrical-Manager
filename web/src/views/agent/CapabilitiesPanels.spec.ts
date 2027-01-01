@@ -152,7 +152,7 @@ describe('智能体配置面板', () => {
     expect(readonlyView.text()).not.toContain('查看提示词')
   })
 
-  it('无工具智能体显示无工具标记', async () => {
+  it('无工具智能体只显示一个无工具标记', async () => {
     api.listAgents.mockResolvedValue({
       items: [agent({ id: 2, name: '聊天小伙伴', tools_enabled: false, tool_count: 0 })],
       llm_configured: true,
@@ -161,6 +161,6 @@ describe('智能体配置面板', () => {
     })
     const wrapper = mountWithAuth(AgentsPanel)
     await flushPromises()
-    expect(wrapper.text()).toContain('无工具')
+    expect(wrapper.text().match(/无工具/g)).toHaveLength(1)
   })
 })
