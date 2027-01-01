@@ -2527,17 +2527,20 @@ async function run() {
       'think block must be split from visible content while streaming',
     );
     assert(
-      agentPage.data.messages[1].thinkingExpanded === false,
-      'thinking process must be collapsed by default',
+      agentPage.data.messages[1].thinkingExpanded === true,
+      'thinking process must auto expand while streaming',
     );
     agentPage.toggleThinking({
       currentTarget: { dataset: { id: agentPage.data.messages[1].id } },
     });
-    assert(agentPage.data.messages[1].thinkingExpanded === true, 'tapping toggles thinking process');
+    assert(agentPage.data.messages[1].thinkingExpanded === false, 'tapping collapses thinking process');
     agentPage.toggleThinking({
       currentTarget: { dataset: { id: agentPage.data.messages[1].id } } },
     );
-    assert(agentPage.data.messages[1].thinkingExpanded === false, 'thinking process collapses again');
+    assert(
+      agentPage.data.messages[1].thinkingExpanded === true,
+      'tapping expands thinking process again',
+    );
     const firstSocket = sockets[sockets.length - 1];
     assert(firstSocket.url.includes('/agent/ws?project_id=1'), 'assistant must connect WS with project_id');
     assert(firstSocket.sent[0].type === 'auth', 'assistant WS must authenticate in first frame');
@@ -2562,6 +2565,10 @@ async function run() {
       event: 'done',
       data: { conversation_id: 5, message_id: 2, status: 'COMPLETE' },
     });
+    assert(
+      agentPage.data.messages[1].thinkingExpanded === false,
+      'thinking process must auto collapse once the answer completes',
+    );
     await firstSend;
     assert(agentPage.data.streaming === false, 'streaming must end after done');
     assert(agentPage.data.messages[1].content === '查询完成', 'after turn must reload persisted messages');
@@ -2651,6 +2658,40 @@ async function run() {
         agentPage.data.messages[1].thinkingExpanded === false,
       'persisted think blocks must be folded into thinking text',
     );
+    // 仅正在生成的最后一条回复自动展开思考过程，历史消息保持折叠
+    let followUpTurn = null;
+    onTurnStart = (task, message) => {
+      followUpTurn = { task, message };
+    };
+    agentPage.onInput({ detail: { value: '继续查' } });
+    const followUpSend = agentPage.sendMessage();
+    await waitFor(() => followUpTurn !== null, 'follow-up turn started');
+    followUpTurn.task.emit({
+      type: 'turn.event',
+      turn_id: followUpTurn.message.turn_id,
+      conversation_id: followUpTurn.message.conversation_id,
+      event: 'delta',
+      data: { text: '<think>新的思考</think>新的回答' },
+    });
+    assert(
+      agentPage.data.messages.length === 4 &&
+        agentPage.data.messages[1].thinkingExpanded === false &&
+        agentPage.data.messages[3].thinkingExpanded === true &&
+        agentPage.data.messages[3].thinkingText === '新的思考',
+      'only the latest streaming reply must auto expand its thinking process',
+    );
+    followUpTurn.task.emit({
+      type: 'turn.event',
+      turn_id: followUpTurn.message.turn_id,
+      conversation_id: followUpTurn.message.conversation_id,
+      event: 'done',
+      data: { conversation_id: 5, message_id: 4, status: 'INTERRUPTED' },
+    });
+    assert(
+      agentPage.data.messages[3].thinkingExpanded === false,
+      'follow-up thinking process must collapse after the answer ends',
+    );
+    await followUpSend;
     global.__responses['/agent/conversations/5'] = completeDetail;
     let modalOptions = null;
     global.wx.showModal = (options) => {

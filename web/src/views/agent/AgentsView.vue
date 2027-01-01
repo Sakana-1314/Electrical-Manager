@@ -66,6 +66,7 @@ const detailLoading = ref(false)
 const input = ref('')
 const streaming = ref(false)
 const expandedTraces = ref<Record<string, boolean>>({})
+const streamingTraceId = ref<string | null>(null)
 const messageListRef = ref<HTMLElement | null>(null)
 const botBinding = ref<AgentBotBindingRead | null>(null)
 const botSupported = ref(true)
@@ -284,6 +285,7 @@ async function openConversation(id: number): Promise<void> {
   activeConversationId.value = id
   activeConversationArchivedAt.value = null
   messages.value = []
+  resetTraceState()
   const ok = await loadConversationDetail(id)
   if (!ok) {
     activeConversationId.value = null
@@ -301,6 +303,7 @@ async function selectConversation(conversation: AgentConversationRead): Promise<
   activeConversationId.value = conversation.id
   activeConversationArchivedAt.value = conversation.archived_at ?? null
   messages.value = []
+  resetTraceState()
   await syncConversationQuery(conversation.id)
   const ok = await loadConversationDetail(conversation.id)
   if (!ok) {
@@ -320,6 +323,7 @@ async function startNewChat(agent?: AgentRead): Promise<void> {
   activeConversationArchivedAt.value = null
   conversationAgentName.value = ''
   messages.value = []
+  resetTraceState()
   input.value = ''
   await syncConversationQuery(null)
   if (archiveSupported.value && conversationView.value !== 'active') {
@@ -337,6 +341,7 @@ function selectAgent(agent: AgentRead): void {
     activeConversationId.value = null
     activeConversationArchivedAt.value = null
     messages.value = []
+    resetTraceState()
     void syncConversationQuery(null)
   }
 }
@@ -401,6 +406,7 @@ function confirmDeleteConversation(conversation: AgentConversationRead): void {
           activeConversationId.value = null
           activeConversationArchivedAt.value = null
           messages.value = []
+          resetTraceState()
           await syncConversationQuery(null)
         }
         message.success('对话已删除')
@@ -461,8 +467,36 @@ async function loadInitial(): Promise<void> {
   await loadConversations()
 }
 
-function toggleTrace(id: string): void {
-  expandedTraces.value = { ...expandedTraces.value, [id]: !expandedTraces.value[id] }
+/**
+ * 思考过程是否展开：正在生成的最后一条回复默认展开（用户仍可手动切换），
+ * 其余消息默认收起，仅在用户手动展开后保持展开。
+ */
+function isTraceExpanded(item: UiMessage): boolean {
+  if (item.role !== 'assistant') return false
+  const explicit = expandedTraces.value[item.id]
+  if (explicit !== undefined) return explicit
+  return item.id === streamingTraceId.value && item.status === 'STREAMING'
+}
+
+function toggleTrace(item: UiMessage): void {
+  expandedTraces.value = {
+    ...expandedTraces.value,
+    [item.id]: !isTraceExpanded(item),
+  }
+}
+
+/** 回答结束（完成 / 中断 / 失败）后自动收起该条回复的思考过程。 */
+function collapseTrace(id: string): void {
+  if (streamingTraceId.value === id) streamingTraceId.value = null
+  if (!(id in expandedTraces.value)) return
+  const next = { ...expandedTraces.value }
+  delete next[id]
+  expandedTraces.value = next
+}
+
+function resetTraceState(): void {
+  expandedTraces.value = {}
+  streamingTraceId.value = null
 }
 
 function stopStreaming(): void {
@@ -519,6 +553,7 @@ async function sendMessage(): Promise<void> {
   })
   // 取回响应式代理再持续修改，保证流式增量 / 工具轨迹能触发视图更新。
   const assistantDraft = messages.value[messages.value.length - 1]
+  streamingTraceId.value = assistantDraft.id
   scheduleScroll()
 
   streaming.value = true
@@ -576,6 +611,7 @@ async function sendMessage(): Promise<void> {
                     : 'FAILED'
               if (event.status === 'COMPLETE') assistantDraft.error_message = null
               syncMessageThink(assistantDraft, false)
+              collapseTrace(assistantDraft.id)
             }
           },
         },
@@ -589,8 +625,10 @@ async function sendMessage(): Promise<void> {
       assistantDraft.status = 'INTERRUPTED'
       assistantDraft.error_message = '已停止生成'
       syncMessageThink(assistantDraft, false)
+      collapseTrace(assistantDraft.id)
     } else if (failure) {
       if (conversationId == null) {
+        collapseTrace(assistantDraft.id)
         messages.value = messages.value.filter(
           (item) => item.id !== userMessage.id && item.id !== assistantDraft.id,
         )
@@ -601,6 +639,7 @@ async function sendMessage(): Promise<void> {
         assistantDraft.status = 'FAILED'
         assistantDraft.error_message = text
         syncMessageThink(assistantDraft, false)
+        collapseTrace(assistantDraft.id)
         message.error(text)
       }
     } else {
@@ -612,11 +651,13 @@ async function sendMessage(): Promise<void> {
           assistantDraft.status = 'COMPLETE'
         }
       }
+      collapseTrace(assistantDraft.id)
       if (conversationId != null && (streamState.doneReceived || !streamState.error)) {
         await Promise.all([loadConversationDetail(conversationId), loadConversations()])
       }
     }
   } finally {
+    collapseTrace(assistantDraft.id)
     streaming.value = false
     abortController = null
   }
@@ -872,17 +913,17 @@ onBeforeUnmount(() => {
                       <button
                         type="button"
                         class="agent-thinking-toggle"
-                        :aria-expanded="Boolean(expandedTraces[item.id])"
-                        @click="toggleTrace(item.id)"
+                        :aria-expanded="isTraceExpanded(item)"
+                        @click="toggleTrace(item)"
                       >
                         <span>思考过程</span>
                         <span
                           class="agent-thinking-chevron"
-                          :class="{ 'is-open': expandedTraces[item.id] }"
+                          :class="{ 'is-open': isTraceExpanded(item) }"
                           aria-hidden="true"
                         />
                       </button>
-                      <div v-if="expandedTraces[item.id]" class="agent-thinking-body">
+                      <div v-if="isTraceExpanded(item)" class="agent-thinking-body">
                         <div v-if="item.thinking" class="agent-think-text">
                           {{ item.thinking }}
                         </div>
@@ -1835,7 +1876,7 @@ onBeforeUnmount(() => {
   }
 }
 
-/* 思考过程默认折叠，只保留一行切换入口。 */
+/* 流式回答未完成时自动展开思考过程，回答完成后自动收起。 */
 .agent-thinking {
   margin-bottom: 10px;
 }

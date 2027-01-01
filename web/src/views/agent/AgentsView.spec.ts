@@ -335,17 +335,107 @@ describe('AgentsView', () => {
     expect((view.find('textarea').element as HTMLTextAreaElement).disabled).toBe(false)
   })
 
-  it('思考过程默认折叠，点击后展开工具轨迹', async () => {
+  it('流式回答未完成时自动展开思考过程，完成后自动收起', async () => {
     api.createConversation.mockResolvedValue(conversation({ id: 5 }))
-    vi.mocked(streamAgentMessage).mockImplementation(async (_id, _payload, options) => {
-      options.onEvent({
-        type: 'tool',
-        id: 'call_1',
-        name: 'purchase_search_plans',
-        title: '按阶段查询申购计划',
-        status: 'running',
+    const detail: AgentConversationDetail = {
+      ...conversation({ id: 5, title: '查一下计划' }),
+      messages: [
+        {
+          id: 1,
+          role: 'user',
+          content: '查一下计划',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:00+08:00',
+        },
+        {
+          id: 2,
+          role: 'assistant',
+          content: '<think>正在推理</think>查询完成',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:04+08:00',
+        },
+      ],
+    }
+    api.getConversation.mockResolvedValue(detail)
+    let onEvent: Parameters<typeof streamAgentMessage>[2]['onEvent'] | null = null
+    let resolveStream: (() => void) | null = null
+    vi.mocked(streamAgentMessage).mockImplementation((_id, _payload, options) => {
+      onEvent = options.onEvent
+      return new Promise<void>((resolve) => {
+        resolveStream = resolve
       })
-      await new Promise<void>((_resolve, reject) => {
+    })
+
+    const { view } = await mountView()
+    await view.find('textarea').setValue('查一下计划')
+    clickButton(view, '发送')
+    await flushPromises()
+
+    onEvent!({
+      type: 'tool',
+      id: 'call_1',
+      name: 'purchase_search_plans',
+      title: '按阶段查询申购计划',
+      status: 'running',
+    })
+    onEvent!({ type: 'delta', text: '<think>正在推理</think>部分回答' })
+    await flushPromises()
+    expect(view.find('.agent-thinking-toggle').attributes('aria-expanded')).toBe('true')
+    expect(view.find('.agent-thinking-body').exists()).toBe(true)
+    expect(view.text()).toContain('正在推理')
+    expect(view.find('.agent-tool-trace').exists()).toBe(true)
+
+    await view.find('.agent-thinking-toggle').trigger('click')
+    expect(view.find('.agent-thinking-body').exists()).toBe(false)
+    await view.find('.agent-thinking-toggle').trigger('click')
+    expect(view.find('.agent-thinking-body').exists()).toBe(true)
+
+    onEvent!({ type: 'done', conversation_id: 5, message_id: 2, status: 'COMPLETE' })
+    await flushPromises()
+    expect(view.find('.agent-thinking-toggle').attributes('aria-expanded')).toBe('false')
+    expect(view.find('.agent-thinking-body').exists()).toBe(false)
+
+    resolveStream!()
+    await flushPromises()
+    await flushPromises()
+    expect(view.find('.agent-thinking-body').exists()).toBe(false)
+  })
+
+  it('只自动展开正在生成的最后一条回复，历史消息保持折叠', async () => {
+    api.listConversations.mockResolvedValue(
+      conversationPage([conversation({ id: 5, title: '旧对话' })]),
+    )
+    api.getConversation.mockResolvedValue({
+      ...conversation({ id: 5, title: '旧对话' }),
+      messages: [
+        {
+          id: 1,
+          role: 'user',
+          content: '之前的问题',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:00+08:00',
+        },
+        {
+          id: 2,
+          role: 'assistant',
+          content: '<think>旧的思考</think>旧的回答',
+          status: 'COMPLETE',
+          error_message: null,
+          tool_trace: [],
+          created_at: '2026-09-13T10:25:04+08:00',
+        },
+      ],
+    })
+    let onEvent: Parameters<typeof streamAgentMessage>[2]['onEvent'] | null = null
+    vi.mocked(streamAgentMessage).mockImplementation((_id, _payload, options) => {
+      onEvent = options.onEvent
+      return new Promise<void>((_resolve, reject) => {
         const abort = () => {
           const error = new Error('Aborted')
           error.name = 'AbortError'
@@ -357,14 +447,28 @@ describe('AgentsView', () => {
     })
 
     const { view } = await mountView()
-    await view.find('textarea').setValue('查一下计划')
+    await view.find('.agent-conversation-main').trigger('click')
+    await flushPromises()
+    expect(view.text()).toContain('旧的回答')
+    expect(view.text()).not.toContain('旧的思考')
+    expect(view.findAll('.agent-thinking-toggle')).toHaveLength(1)
+    expect(view.find('.agent-thinking-toggle').attributes('aria-expanded')).toBe('false')
+
+    await view.find('textarea').setValue('新的问题')
     clickButton(view, '发送')
     await flushPromises()
-    expect(view.find('.agent-tool-trace').exists()).toBe(false)
-    await view.find('.agent-thinking-toggle').trigger('click')
-    expect(view.find('.agent-tool-trace').exists()).toBe(true)
+    onEvent!({ type: 'delta', text: '<think>新的思考</think>新的回答' })
+    await flushPromises()
+    const toggles = view.findAll('.agent-thinking-toggle')
+    expect(toggles).toHaveLength(2)
+    expect(toggles[0].attributes('aria-expanded')).toBe('false')
+    expect(toggles[1].attributes('aria-expanded')).toBe('true')
+    expect(view.text()).toContain('新的思考')
+    expect(view.text()).not.toContain('旧的思考')
+
     clickButton(view, '停止')
     await flushPromises()
+    expect(view.findAll('.agent-thinking-toggle')[1].attributes('aria-expanded')).toBe('false')
   })
 
   it('流式输出中的 <think> 折叠且不显示标签，展开后可见思考内容', async () => {
