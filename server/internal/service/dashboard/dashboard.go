@@ -42,7 +42,11 @@ func Summary(s *db.Session) (schema.DashboardSummaryRead, error) {
 		"(SELECT COUNT(pm.id) FROM purchase_material pm WHERE pm.status = ?) AS pending_purchase_plan_count, " +
 		"(SELECT COUNT(id) FROM purchase_request_line WHERE status IN (?, ?, ?)) AS purchase_in_progress_count, " +
 		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_inbound_count, " +
-		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_outbound_count"
+		"(SELECT COUNT(id) FROM stock_operation WHERE operation_type = ? AND reversal_of_id IS NULL AND occurred_at >= ? AND occurred_at < ?) AS today_outbound_count, " +
+		"(SELECT COUNT(id) FROM ledger) AS ledger_item_count, " +
+		"(SELECT COUNT(l.id) FROM ledger l WHERE EXISTS (SELECT 1 FROM ledger c WHERE c.parent_id = l.id)) AS ledger_parent_count, " +
+		"(SELECT COUNT(l.id) FROM ledger l WHERE NOT EXISTS (SELECT 1 FROM ledger c WHERE c.parent_id = l.id)) AS ledger_leaf_count, " +
+		"(SELECT COUNT(id) FROM ledger_tag) AS ledger_tag_count"
 	args := []any{
 		true,
 		normal,
@@ -61,6 +65,10 @@ func Summary(s *db.Session) (schema.DashboardSummaryRead, error) {
 		PurchaseInProgressCount      int64 `db:"purchase_in_progress_count"`
 		TodayInboundCount            int64 `db:"today_inbound_count"`
 		TodayOutboundCount           int64 `db:"today_outbound_count"`
+		LedgerItemCount              int64 `db:"ledger_item_count"`
+		LedgerParentCount            int64 `db:"ledger_parent_count"`
+		LedgerLeafCount              int64 `db:"ledger_leaf_count"`
+		LedgerTagCount               int64 `db:"ledger_tag_count"`
 	}
 	if err := s.Get(&row, query, args...); err != nil {
 		return out, err

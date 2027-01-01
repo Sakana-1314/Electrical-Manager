@@ -9,9 +9,13 @@ import {
   BarcodeOutline,
   CartOutline,
   ChevronForwardOutline,
+  CubeOutline,
   DocumentTextOutline,
   FileTrayStackedOutline,
+  HardwareChipOutline,
   HourglassOutline,
+  LibraryOutline,
+  PricetagsOutline,
   RefreshOutline,
   ShieldCheckmarkOutline,
   TimeOutline,
@@ -64,6 +68,7 @@ const showWarehouse = computed(() => auth.can('warehouse:read'))
 const showLite = computed(() => auth.can('lite:read'))
 const showProcurement = computed(() => auth.can('purchase:read'))
 const showHazards = computed(() => auth.can('hazard:read'))
+const showLedger = computed(() => auth.can('ledger:read'))
 
 const groups = computed<MetricGroup[]>(() => {
   const s = summary.value
@@ -205,6 +210,47 @@ const groups = computed<MetricGroup[]>(() => {
           icon: ShieldCheckmarkOutline,
           tone: 'success',
           to: { name: 'hazard-records', query: { status: '已整改' } },
+        },
+      ],
+    })
+  }
+  if (showLedger.value) {
+    out.push({
+      key: 'ledger',
+      title: '台账',
+      to: { name: 'ledger-browse' },
+      metrics: [
+        {
+          key: 'ledger-items',
+          label: '台账总数',
+          value: s?.ledger_item_count ?? null,
+          icon: LibraryOutline,
+          tone: 'primary',
+          to: { name: 'ledger-table', query: { node_scope: 'all' } },
+        },
+        {
+          key: 'ledger-parent',
+          label: '父台账',
+          value: s?.ledger_parent_count ?? null,
+          icon: CubeOutline,
+          tone: 'primary',
+          to: { name: 'ledger-table', query: { node_scope: 'parent' } },
+        },
+        {
+          key: 'ledger-leaf',
+          label: '叶子台账',
+          value: s?.ledger_leaf_count ?? null,
+          icon: HardwareChipOutline,
+          tone: 'primary',
+          to: { name: 'ledger-table', query: { node_scope: 'leaf' } },
+        },
+        {
+          key: 'ledger-tags',
+          label: '标签数',
+          value: s?.ledger_tag_count ?? null,
+          icon: PricetagsOutline,
+          tone: 'neutral',
+          to: { name: 'ledger-tags' },
         },
       ],
     })

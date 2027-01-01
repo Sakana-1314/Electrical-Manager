@@ -109,6 +109,7 @@ var allowedForeign = map[string][]string{
 	"dashboard": {
 		"stock_material", "stock_balance", "stock_replenishment_policy", "stock_operation",
 		"lite_inventory", "purchase_material", "purchase_request_line",
+		"ledger", "ledger_tag",
 	},
 	// webhook 发事件时需要项目名。
 	"webhook": {"project"},
