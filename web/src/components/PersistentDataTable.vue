@@ -93,6 +93,7 @@ const scrollX = computed(() =>
 /** 移动端（与布局抽屉同一断点）：宽表切成卡片，避免横向拖表。 */
 const isMobile = useMediaQuery('(max-width: 768px)')
 const rows = computed(() => (attrs.data as DataTableRowData[] | undefined) ?? [])
+const loading = computed(() => Boolean(attrs.loading))
 const rowKey = computed(
   () => attrs.rowKey as ((row: DataTableRowData) => string | number) | undefined,
 )
@@ -159,13 +160,16 @@ onBeforeUnmount(() => {
     v-if="isMobile"
     :columns="resolvedColumns"
     :data="rows"
+    :loading="loading"
     :row-key="rowKey"
     :row-props="rowProps"
     :density="density"
     :selectable="selectable"
     :checked-keys="checkedKeys"
     :on-toggle-check="onToggleCheck"
-  />
+  >
+    <template #empty><slot name="empty" /></template>
+  </MobileTableCards>
   <n-data-table
     v-else
     v-bind="desktopAttrs"
