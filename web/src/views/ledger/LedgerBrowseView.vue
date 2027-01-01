@@ -6,9 +6,9 @@ import {
   NCard,
   NBreadcrumb,
   NBreadcrumbItem,
-  NEmpty,
   NIcon,
   NInput,
+  NSkeleton,
   NSpin,
   NTag,
   NTooltip,
@@ -91,6 +91,31 @@ const pageSizeOptions = [20, 50, 100, 200]
 const levelLoading = ref(false)
 const levelError = ref<unknown>(null)
 let levelRequestSeq = 0
+/** 目录尚未返回时表格跟着目录一起转圈，避免先闪一下「暂无台账」空态。 */
+const tableLoading = computed(() => (model.value ? levelLoading.value : treeLoading.value))
+/** 首次加载 / 目录失败时还没有可翻页的数据，先不显示「共 0 条」分页条。 */
+const tablePagination = computed(() =>
+  !model.value || (tableLoading.value && !items.value.length)
+    ? false
+    : {
+        page: page.value,
+        pageSize: pageSize.value,
+        total: total.value,
+        pageSizes: pageSizeOptions,
+      },
+)
+
+/** 左侧树首次加载的骨架行：缩进贴近真实位置 / 设备树层级。 */
+const TREE_SKELETON_ROWS = [
+  { indent: 8, width: 132 },
+  { indent: 32, width: 172 },
+  { indent: 56, width: 126 },
+  { indent: 8, width: 104 },
+  { indent: 32, width: 150 },
+  { indent: 8, width: 118 },
+  { indent: 32, width: 138 },
+  { indent: 56, width: 110 },
+] as const
 
 const TREE_WIDTH_STORAGE_KEY = 'ledger.browse.tree-width'
 const DEFAULT_TREE_WIDTH = 320
@@ -618,13 +643,8 @@ onActivated(() => {
           </n-input>
         </div>
         <div class="ledger-tree-body">
-          <n-spin :show="treeLoading">
-            <div v-if="treeError && !model" class="ledger-tree-state">
-              <span>台账目录加载失败</span>
-              <n-button size="small" @click="reloadAll">重试</n-button>
-            </div>
+          <n-spin v-if="model" :show="treeLoading">
             <n-tree
-              v-else-if="model"
               class="ledger-tree"
               block-line
               virtual-scroll
@@ -640,8 +660,28 @@ onActivated(() => {
               @update:selected-keys="onTreeSelect"
               @update:expanded-keys="onTreeExpand"
             />
-            <div v-else class="ledger-tree-state">正在加载…</div>
           </n-spin>
+          <div v-else-if="treeError" class="ledger-tree-state">
+            <span>台账目录加载失败</span>
+            <n-button size="small" @click="reloadAll">重试</n-button>
+          </div>
+          <div
+            v-else
+            class="ledger-tree-skeleton"
+            role="status"
+            aria-busy="true"
+            aria-label="正在加载台账目录"
+          >
+            <div
+              v-for="(row, index) in TREE_SKELETON_ROWS"
+              :key="index"
+              class="ledger-tree-skeleton__row"
+              :style="{ paddingLeft: `${row.indent}px` }"
+            >
+              <n-skeleton class="ledger-tree-skeleton__icon" :width="15" :height="15" />
+              <n-skeleton class="ledger-tree-skeleton__line" :width="row.width" :height="12" />
+            </div>
+          </div>
         </div>
       </n-card>
 
@@ -659,9 +699,9 @@ onActivated(() => {
       />
 
       <div class="ledger-level-panel">
-        <n-card class="ledger-browse-bar" :bordered="false">
+        <n-card v-if="model || treeLoading" class="ledger-browse-bar" :bordered="false">
           <div class="ledger-browse-bar__inner">
-            <n-breadcrumb>
+            <n-breadcrumb v-if="model">
               <n-breadcrumb-item v-for="(entry, index) in breadcrumb" :key="entry.key">
                 <button
                   v-if="index < breadcrumb.length - 1"
@@ -677,6 +717,9 @@ onActivated(() => {
                 </span>
               </n-breadcrumb-item>
             </n-breadcrumb>
+            <div v-else class="ledger-browse-bar__loading" aria-hidden="true">
+              <n-skeleton class="ledger-browse-bar__crumb" :width="120" :height="14" />
+            </div>
             <div v-if="model" class="ledger-browse-filters">
               <pinyin-tree-select
                 v-model:value="tagFilterIds"
@@ -695,45 +738,41 @@ onActivated(() => {
                 查看详情
               </n-button>
             </div>
+            <div v-else class="ledger-browse-filters" aria-hidden="true">
+              <n-skeleton class="ledger-browse-tag-filter" :height="34" />
+            </div>
           </div>
         </n-card>
 
         <DataTable
-          v-if="model"
           class="ledger-level-table"
           storage-key="ledger/ledger-browse"
           :columns="columns"
           :data="items"
-          :loading="levelLoading"
+          :loading="tableLoading"
           :row-key="(row: LedgerItem) => row.id"
           :row-props="rowProps"
           :selectable="false"
-          :pagination="{ page, pageSize, total, pageSizes: pageSizeOptions }"
+          :pagination="tablePagination"
           :clear-selection-on-data-change="false"
           @update:page="changePage"
           @update:page-size="changePageSize"
         >
           <template #empty>
             <div class="ledger-browse-empty">
-              <span>{{
-                levelError
-                  ? '当前层级加载失败'
-                  : tagFilterIds.length
-                    ? '当前标签筛选下暂无台账'
-                    : '当前层级暂无台账'
-              }}</span>
-              <n-button v-if="levelError" size="small" @click="loadLevel">重试</n-button>
+              <template v-if="!model && treeError">
+                <span>台账目录加载失败</span>
+                <n-button size="small" @click="reloadAll">重试</n-button>
+              </template>
+              <template v-else-if="levelError">
+                <span>当前层级加载失败</span>
+                <n-button size="small" @click="loadLevel">重试</n-button>
+              </template>
+              <span v-else-if="tagFilterIds.length">当前标签筛选下暂无台账</span>
+              <span v-else>当前层级暂无台账</span>
             </div>
           </template>
         </DataTable>
-
-        <n-card v-else class="ledger-level-fallback" :bordered="false">
-          <n-empty :description="treeError ? '台账目录暂不可用' : '正在加载台账目录…'">
-            <template v-if="treeError" #extra>
-              <n-button size="small" @click="reloadAll">重试</n-button>
-            </template>
-          </n-empty>
-        </n-card>
       </div>
     </div>
 
@@ -842,6 +881,34 @@ onActivated(() => {
   color: var(--color-text-muted);
 }
 
+/* 首次加载目录时的树形骨架：行高与缩进对齐真实树节点，避免先出现空白或文字占位。 */
+.ledger-tree-skeleton {
+  display: flex;
+  flex-direction: column;
+  padding: 4px 0;
+}
+
+.ledger-tree-skeleton__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: 32px;
+  min-width: 0;
+  padding-right: 8px;
+}
+
+.ledger-tree-skeleton__icon,
+.ledger-tree-skeleton__line {
+  flex: 0 0 auto;
+  border-radius: 4px;
+}
+
+.ledger-tree-skeleton__line {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
 /* 树节点 label/prefix 由 renderLabel/renderPrefix 的 h() 生成，不带 scoped 属性，需 :deep 命中。 */
 :deep(.ledger-tree-prefix) {
   color: var(--color-text-muted);
@@ -901,6 +968,21 @@ onActivated(() => {
   min-width: 0;
 }
 
+.ledger-browse-bar__loading {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.ledger-browse-bar__crumb {
+  border-radius: 4px;
+}
+
+.ledger-browse-tag-filter.n-skeleton {
+  border-radius: var(--radius-control);
+}
+
 .ledger-browse-bar :deep(.n-breadcrumb) {
   flex: 1 1 auto;
   min-width: 0;
@@ -951,14 +1033,6 @@ onActivated(() => {
 .ledger-level-table {
   flex: 1 1 0;
   min-height: 180px;
-}
-
-.ledger-level-fallback {
-  display: flex;
-  flex: 1 1 0;
-  align-items: center;
-  justify-content: center;
-  min-height: 240px;
 }
 
 .ledger-browse-empty {

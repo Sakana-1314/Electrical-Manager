@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, h } from 'vue'
-import { NCheckbox } from 'naive-ui'
+import { NCheckbox, NSkeleton } from 'naive-ui'
 import type { DataTableColumns, DataTableRowData } from 'naive-ui'
 import { buildMobileCards } from '@/utils/mobileCards'
 
@@ -22,6 +22,8 @@ const props = defineProps<{
   selectable?: boolean
   checkedKeys?: Array<string | number>
   onToggleCheck?: (key: string | number, checked: boolean) => void
+  /** 加载中：无数据时用骨架卡片占位，已有数据时压暗并禁用点击（对齐桌面表格 loading 表现）。 */
+  loading?: boolean
 }>()
 
 const cards = computed(() => buildMobileCards(props.columns, props.data, props.rowKey))
@@ -59,45 +61,84 @@ function cardStyle(index: number) {
 </script>
 
 <template>
-  <div class="mobile-table-cards" :class="{ 'is-compact': density === 'compact' }">
-    <div
-      v-for="(card, index) in cards"
-      :key="card.key"
-      class="mobile-card"
-      :style="cardStyle(index)"
-      @click="onCardClick(index, $event)"
-    >
-      <div class="mobile-card-title">
-        <n-checkbox
-          v-if="selectable"
-          class="mobile-card-checkbox"
-          :checked="isChecked(card.key)"
-          @click.stop
-          @update:checked="toggleCheck(card.key, $event)"
-        />
-        <component :is="cellComponent(card.title)" />
-      </div>
-      <div v-if="card.fields.length" class="mobile-card-fields">
-        <div v-for="field in card.fields" :key="field.label" class="mobile-card-field">
-          <span class="mobile-card-label">{{ field.label }}</span>
-          <span class="mobile-card-value"><component :is="cellComponent(field.value)" /></span>
+  <div
+    class="mobile-table-cards"
+    :class="{ 'is-compact': density === 'compact', 'is-loading': loading && cards.length > 0 }"
+    :aria-busy="loading || undefined"
+  >
+    <template v-if="loading && !cards.length">
+      <div
+        v-for="index in 3"
+        :key="index"
+        class="mobile-card mobile-card-skeleton"
+        aria-hidden="true"
+      >
+        <n-skeleton :width="'52%'" :height="15" />
+        <div class="mobile-card-fields">
+          <div class="mobile-card-field">
+            <n-skeleton :width="56" :height="12" />
+            <n-skeleton :width="'62%'" :height="12" />
+          </div>
+          <div class="mobile-card-field">
+            <n-skeleton :width="44" :height="12" />
+            <n-skeleton :width="'48%'" :height="12" />
+          </div>
         </div>
       </div>
-      <div v-if="card.actions.length" class="mobile-card-actions">
-        <span
-          v-for="(action, actionIndex) in card.actions"
-          :key="actionIndex"
-          class="mobile-card-action"
-        >
-          <component :is="cellComponent(action)" />
-        </span>
+    </template>
+    <template v-else>
+      <div
+        v-for="(card, index) in cards"
+        :key="card.key"
+        class="mobile-card"
+        :style="cardStyle(index)"
+        @click="onCardClick(index, $event)"
+      >
+        <div class="mobile-card-title">
+          <n-checkbox
+            v-if="selectable"
+            class="mobile-card-checkbox"
+            :checked="isChecked(card.key)"
+            @click.stop
+            @update:checked="toggleCheck(card.key, $event)"
+          />
+          <component :is="cellComponent(card.title)" />
+        </div>
+        <div v-if="card.fields.length" class="mobile-card-fields">
+          <div v-for="field in card.fields" :key="field.label" class="mobile-card-field">
+            <span class="mobile-card-label">{{ field.label }}</span>
+            <span class="mobile-card-value"><component :is="cellComponent(field.value)" /></span>
+          </div>
+        </div>
+        <div v-if="card.actions.length" class="mobile-card-actions">
+          <span
+            v-for="(action, actionIndex) in card.actions"
+            :key="actionIndex"
+            class="mobile-card-action"
+          >
+            <component :is="cellComponent(action)" />
+          </span>
+        </div>
       </div>
-    </div>
-    <div v-if="!cards.length" class="mobile-card-empty">暂无数据</div>
+      <slot v-if="!cards.length" name="empty">
+        <div class="mobile-card-empty">暂无数据</div>
+      </slot>
+    </template>
   </div>
 </template>
 
 <style scoped>
+/* 加载中已有卡片：压暗并禁止点击，翻页 / 筛选后返回前不会误触旧数据（与桌面表格一致）。 */
+.mobile-table-cards.is-loading :deep(.mobile-card) {
+  opacity: 0.55;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
+.mobile-card-skeleton {
+  pointer-events: none;
+}
+
 /* 扩大勾选点击热区（图标位置不变），手机上不必精准点小方框。 */
 .mobile-card-checkbox {
   margin: -10px 8px -10px -10px;
