@@ -38,6 +38,7 @@ import {
   ledgerSelectionToQuery,
   ledgerTreeFilter,
   resolveLedgerSelection,
+  splitLedgerHighlight,
   tagColumnDisplay,
   tagSelectOptions,
   type LedgerBreadcrumbEntry,
@@ -244,11 +245,20 @@ function ensureExpandedForSelection(current: LedgerBrowseSelection): void {
   expandedKeys.value = [...new Set([...expandedKeys.value.map(String), ...keys])]
 }
 
+/** 搜索关键字命中片段标蓝，其余保持原文本。 */
+function highlightedText(text: string) {
+  return splitLedgerHighlight(text, treeKeyword.value).map((segment, index) =>
+    segment.match
+      ? h('span', { class: 'ledger-tree-match', key: index }, segment.text)
+      : segment.text,
+  )
+}
+
 function renderTreeLabel({ option }: { option: TreeOption }) {
   const node = optionOf(option)
   if (node.kind === 'location') {
     return h('span', { class: 'ledger-tree-label', title: node.label }, [
-      h('span', { class: 'ledger-tree-label__name' }, node.label),
+      h('span', { class: 'ledger-tree-label__name' }, highlightedText(node.label)),
       h('span', { class: 'ledger-tree-label__meta' }, `（${node.rootCount ?? 0} 项）`),
     ])
   }
@@ -256,11 +266,11 @@ function renderTreeLabel({ option }: { option: TreeOption }) {
     const model = displayLedgerModelSpec(node.item.model_spec)
     const title = ledgerItemLabel(node.item.name, node.item.model_spec)
     return h('span', { class: 'ledger-tree-label', title }, [
-      h('span', { class: 'ledger-tree-label__name' }, node.item.name),
-      model ? h('span', { class: 'ledger-tree-label__meta' }, model) : null,
+      h('span', { class: 'ledger-tree-label__name' }, highlightedText(node.item.name)),
+      model ? h('span', { class: 'ledger-tree-label__meta' }, highlightedText(model)) : null,
     ])
   }
-  return h('span', { class: 'ledger-tree-label' }, node.label)
+  return h('span', { class: 'ledger-tree-label' }, highlightedText(node.label))
 }
 
 function renderTreePrefix({ option }: { option: TreeOption }) {
@@ -942,6 +952,12 @@ onActivated(() => {
   font-weight: 400;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* 树搜索命中关键字标蓝（名称 / 型号 / 位置）。 */
+:deep(.ledger-tree-match) {
+  color: var(--color-primary);
+  font-weight: 600;
 }
 
 .ledger-level-panel {
