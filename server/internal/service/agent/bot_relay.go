@@ -425,7 +425,8 @@ func runBotTurn(ctx context.Context, session *botSession, msg wechatbot.Message,
 	if ctx.Err() != nil {
 		return
 	}
-	reply := strings.TrimSpace(content.String())
+	// 微信不渲染折叠：去掉 <think>…</think> 思考过程，只发可见正文（规则与网页端一致）。
+	reply := VisibleAnswer(content.String())
 	if reply == "" {
 		if runErr != nil {
 			reply = botTurnErrorText(runErr)

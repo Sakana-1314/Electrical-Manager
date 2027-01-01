@@ -690,12 +690,35 @@ async def test_relay_filters_and_plain_text_replies(
         assert ilink_stub.sent[-1]["msg"]["context_token"] == "ctx-304"
         assert ilink_stub.sent[-1]["msg"]["client_id"].startswith("electrical-manager:")
 
+        # 思考模型：<think>…</think> 不发到微信，只发可见正文（规则与网页端折叠一致）
+        llm.responses.append(
+            content_chunks(
+                "<think>先查一下工作台\n再想想</think>\n\n**最近有 4 条**申购计划"
+                "<think>补充说明</think>，都在 P027-1。"
+            )
+        )
+        ilink_stub.push_text("最近有多少申购计划", message_id="307")
+        await _run_once(client)
+        assert len(llm.requests) == 2
+        assert _reply_texts(ilink_stub)[-1] == "最近有 4 条申购计划，都在 P027-1。"
+        # 网页端仍保留完整内容（含思考过程）用于折叠展示
+        conversations = (
+            await client.get("/api/v1/agent/conversations", headers=headers)
+        ).json()["items"]
+        assert len(conversations) == 1
+        detail = (
+            await client.get(
+                f"/api/v1/agent/conversations/{conversations[0]['id']}", headers=headers
+            )
+        ).json()
+        assert "<think>" in detail["messages"][-1]["content"]
+
         # 没有 context_token 的消息照常进入模型，但回复无法关联会话、不发送
         before = len(ilink_stub.sent)
         llm.responses.append(content_chunks("无法送达的回复"))
         ilink_stub.push_text("你好", message_id="305", context_token="")
         await _run_once(client)
-        assert len(llm.requests) == 2
+        assert len(llm.requests) == 3
         assert len(ilink_stub.sent) == before
 
         # 文件消息：提示里带文件名，不进入模型
@@ -703,7 +726,7 @@ async def test_relay_filters_and_plain_text_replies(
         await _run_once(client)
         assert "清单.xlsx" in _reply_texts(ilink_stub)[-1]
         assert "暂时只能处理文字消息" in _reply_texts(ilink_stub)[-1]
-        assert len(llm.requests) == 2
+        assert len(llm.requests) == 3
     finally:
         llm.close()
         await _point_llm_at_stub(client, "")
