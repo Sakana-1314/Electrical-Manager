@@ -899,6 +899,7 @@ Page({
         content: parsed.visible,
         thinkingText: parsed.thinking,
         hasThinking: parsed.hasThinking,
+        thinkingExpanded: false,
       };
       if (status === 'COMPLETE') fields.error_message = '';
       if (status === 'INTERRUPTED' && !(state.error && state.error.message)) {
@@ -966,6 +967,8 @@ Page({
       status: 'STREAMING',
       created_at: now,
     });
+    // 未完成回答的回复默认展开思考过程，回答结束后再自动收起。
+    assistantMessage.thinkingExpanded = true;
     const messages = this.data.messages.concat([userMessage, assistantMessage]);
     const assistantIndex = messages.length - 1;
     this.setData({
@@ -1021,6 +1024,7 @@ Page({
               error_message: streamState.error.message,
               isStreaming: false,
               markdownStreaming: null,
+              thinkingExpanded: false,
             },
             false,
           );
@@ -1033,6 +1037,7 @@ Page({
               error_message: '',
               isStreaming: false,
               markdownStreaming: null,
+              thinkingExpanded: false,
             },
             false,
           );
@@ -1052,6 +1057,7 @@ Page({
               error_message: t('agentStoppedMessage'),
               isStreaming: false,
               markdownStreaming: null,
+              thinkingExpanded: false,
             },
             false,
           );
@@ -1078,6 +1084,7 @@ Page({
               error_message: message,
               isStreaming: false,
               markdownStreaming: null,
+              thinkingExpanded: false,
             },
             false,
           );
