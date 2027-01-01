@@ -22,20 +22,46 @@ import (
 	"github.com/Sakana-1314/Electrical-Manager/server/internal/service/agent/wechatbot"
 )
 
-const botBindSessionTTL = 10 * time.Minute
+const (
+	botBindSessionTTL = 10 * time.Minute
+	// botQRPollTimeout 与腾讯客户端一致：二维码状态长轮询单次最多 35 秒，超时按「暂无变化」处理。
+	botQRPollTimeout = 35 * time.Second
+	// botMaxVerifyAttempts 是配对数字连续输错的上限，达到后换新二维码（与腾讯客户端的 3 次一致）。
+	botMaxVerifyAttempts = 3
+	// botMaxQRRefreshes 是二维码过期 / 配对数字被封锁时自动换码的次数上限。
+	botMaxQRRefreshes = 3
+)
 
 var botVerifyCodePattern = regexp.MustCompile(`^[0-9]{4,8}$`)
 
 // BotBindSession 是一次扫码绑定会话（存 Redis，10 分钟过期）。
 type BotBindSession struct {
-	UserID     int64     `json:"user_id"`
-	Provider   string    `json:"provider"`
-	Code       string    `json:"code"`
-	ContentURL string    `json:"content_url"`
-	BaseURL    string    `json:"base_url"`
-	Status     string    `json:"status"`
-	VerifyCode string    `json:"verify_code"`
-	ExpiresAt  time.Time `json:"expires_at"`
+	UserID   int64  `json:"user_id"`
+	Provider string `json:"provider"`
+	// Code 是当前二维码的标识；过期自动换码后会更新。
+	Code       string `json:"code"`
+	ContentURL string `json:"content_url"`
+	// BaseURL 是申请二维码时的 API 地址，作为机器人接口地址的兜底。
+	BaseURL string `json:"base_url"`
+	// PollBaseURL 是当前状态轮询地址：IDC 重定向（scaned_but_redirect）后改为 https://<redirect_host>。
+	PollBaseURL string `json:"poll_base_url"`
+	Status      string `json:"status"`
+	// VerifyCode 是待提交的配对数字：随下一次轮询带给上游，提交后清空。
+	VerifyCode string `json:"verify_code"`
+	// VerifyAttempts 是连续输错配对数字的次数；换码或输入正确后清零。
+	VerifyAttempts int `json:"verify_attempts"`
+	// RefreshCount 是本会话已自动换码的次数。
+	RefreshCount int       `json:"refresh_count"`
+	ExpiresAt    time.Time `json:"expires_at"`
+}
+
+// BotBindPollResult 是一次扫码状态轮询的结果：会话状态、confirmed 时的绑定记录，
+// 以及本次轮询自动换了新二维码时的图片与链接（前端据此刷新二维码）。
+type BotBindPollResult struct {
+	Session     *BotBindSession
+	Binding     *model.AgentBotBinding
+	QrcodeImage string
+	ContentURL  string
 }
 
 func botBindSessionKey(sessionID string) string {
@@ -85,19 +111,24 @@ func deleteBotBindSession(ctx context.Context, sessionID string) {
 	_ = redisx.Default.Del(ctx, botBindSessionKey(sessionID))
 }
 
-// CreateBotBindSession 申请二维码并写入 Redis 会话；返回会话、session_id 与二维码 PNG 的 data URL。
-func CreateBotBindSession(ctx context.Context, userID int64, provider string) (*BotBindSession, string, string, error) {
-	if !redisx.Ready() {
-		return nil, "", "", apperr.New("CACHE_UNAVAILABLE", "Redis 服务暂时不可用").WithStatus(503)
-	}
+// botQRCode 是向微信申请到的一张二维码及其 PNG data URL。
+type botQRCode struct {
+	Code       string
+	ContentURL string
+	Image      string
+}
+
+// requestBotQRCode 申请绑定二维码并渲染成 PNG。localTokens 只带当前用户 ACTIVE 绑定的 token：
+// 微信据此判断该机器人是否已绑定在本客户端（返回 binded_redirect）；失效绑定的 token 不回传，保证能重新扫码。
+func requestBotQRCode(ctx context.Context, userID int64, provider string) (*botQRCode, error) {
 	s := db.NewSession(ctx)
 	existing, err := FindBotBinding(s, userID, provider)
 	s.Close()
 	if err != nil {
-		return nil, "", "", err
+		return nil, err
 	}
 	var tokens []string
-	if existing != nil {
+	if existing != nil && existing.Status == BotStatusActive {
 		if token := decryptBotToken(existing); token != "" {
 			tokens = append(tokens, token)
 		}
@@ -105,7 +136,7 @@ func CreateBotBindSession(ctx context.Context, userID int64, provider string) (*
 	client := wechatbot.New("", config.S.AgentWeChatBotBaseURL, config.S.AgentWeChatBotClientVersion)
 	qr, err := client.GetBotQRCode(ctx, tokens)
 	if err != nil {
-		return nil, "", "", mapWeChatBotError(err, "get_bot_qrcode")
+		return nil, mapWeChatBotError(err, "get_bot_qrcode")
 	}
 	content := strings.TrimSpace(qr.ContentURL)
 	if content == "" {
@@ -113,13 +144,26 @@ func CreateBotBindSession(ctx context.Context, userID int64, provider string) (*
 	}
 	image, err := qrCodeDataURL(content)
 	if err != nil {
-		return nil, "", "", apperr.New("WECHAT_BOT_INVALID_RESPONSE", "绑定二维码生成失败，请稍后重试").WithStatus(502)
+		return nil, apperr.New("WECHAT_BOT_INVALID_RESPONSE", "绑定二维码生成失败，请稍后重试").WithStatus(502)
+	}
+	return &botQRCode{Code: strings.TrimSpace(qr.Code), ContentURL: content, Image: image}, nil
+}
+
+// CreateBotBindSession 申请二维码并写入 Redis 会话；返回会话、session_id 与二维码 PNG 的 data URL。
+func CreateBotBindSession(ctx context.Context, userID int64, provider string) (*BotBindSession, string, string, error) {
+	if !redisx.Ready() {
+		return nil, "", "", apperr.New("CACHE_UNAVAILABLE", "Redis 服务暂时不可用").WithStatus(503)
+	}
+	qr, err := requestBotQRCode(ctx, userID, provider)
+	if err != nil {
+		return nil, "", "", err
 	}
 	session := &BotBindSession{
 		UserID:     userID,
 		Provider:   provider,
-		Code:       strings.TrimSpace(qr.Code),
-		ContentURL: content,
+		Code:       qr.Code,
+		ContentURL: qr.ContentURL,
+		BaseURL:    wechatbot.ResolveBaseURL(config.S.AgentWeChatBotBaseURL),
 		Status:     wechatbot.QRStatusWait,
 		ExpiresAt:  time.Now().Add(botBindSessionTTL),
 	}
@@ -127,26 +171,31 @@ func CreateBotBindSession(ctx context.Context, userID int64, provider string) (*
 	if err := saveBotBindSession(ctx, sessionID, session); err != nil {
 		return nil, "", "", err
 	}
-	return session, sessionID, image, nil
+	return session, sessionID, qr.Image, nil
 }
 
-// PollBotBindSession 长轮询一次扫码状态；confirmed 时创建 / 更新绑定并返回绑定记录。
-func PollBotBindSession(ctx context.Context, userID int64, sessionID string) (*BotBindSession, *model.AgentBotBinding, error) {
+// PollBotBindSession 长轮询一次扫码状态；confirmed / 已绑定（binded_redirect）时带出绑定记录，
+// 二维码过期或配对数字被封锁时自动换一张新二维码（最多 3 次）。
+func PollBotBindSession(ctx context.Context, userID int64, sessionID string) (*BotBindPollResult, error) {
 	session, err := loadBotBindSession(ctx, sessionID)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if session.UserID != userID {
-		return nil, nil, apperr.New("WECHAT_BOT_BIND_SESSION_EXPIRED", "绑定二维码已过期，请重新获取").WithStatus(400)
+		return nil, apperr.New("WECHAT_BOT_BIND_SESSION_EXPIRED", "绑定二维码已过期，请重新获取").WithStatus(400)
 	}
-	client := wechatbot.New("", session.BaseURL, config.S.AgentWeChatBotClientVersion)
-	// 与腾讯客户端一致：长轮询单次最多 35 秒；超时按「暂无变化」继续。
-	statusCtx, cancelStatus := context.WithTimeout(ctx, 35*time.Second)
+	result := &BotBindPollResult{Session: session}
+	pollBase := session.PollBaseURL
+	if pollBase == "" {
+		pollBase = session.BaseURL
+	}
+	client := wechatbot.New("", pollBase, config.S.AgentWeChatBotClientVersion)
+	statusCtx, cancelStatus := context.WithTimeout(ctx, botQRPollTimeout)
 	status, err := client.GetQRCodeStatus(statusCtx, session.Code, session.VerifyCode)
 	cancelStatus()
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return nil, nil, err
+			return nil, err
 		}
 		// 长轮询超时、网络抖动、上游临时错误都按「暂无变化」处理：
 		// 扫码状态接口本来就是长轮询，把瞬时失败暴露成 502/503 只会打断绑定流程。
@@ -155,55 +204,92 @@ func PollBotBindSession(ctx context.Context, userID int64, sessionID string) (*B
 		}
 		session.Status = wechatbot.QRStatusWait
 		if saveErr := saveBotBindSession(ctx, sessionID, session); saveErr != nil {
-			return nil, nil, saveErr
+			return nil, saveErr
 		}
-		return session, nil, nil
+		return result, nil
 	}
 	statusText := strings.TrimSpace(status.Status)
 	switch {
 	case status.NeedVerifyCode():
-		// 手机端要求输入配对数字；之前提交过的数字不正确时清空，等用户重新输入。
-		session.Status = "need_verifycode"
-		session.VerifyCode = ""
+		// 带着上次提交的配对数字轮询仍要求输入 → 上次输错了：清空让用户重输，连续错 3 次换新二维码。
+		if session.VerifyCode != "" {
+			session.VerifyAttempts++
+			session.VerifyCode = ""
+		}
+		if session.VerifyAttempts >= botMaxVerifyAttempts {
+			return refreshBotBindSession(ctx, sessionID, session, result)
+		}
+		session.Status = wechatbot.QRStatusNeedVerifyCode
 	case statusText == wechatbot.QRStatusScaned:
-		session.Status = wechatbot.QRStatusScaned
+		// 带着配对数字轮询返回已扫码 → 配对数字被接受。
 		session.VerifyCode = ""
+		session.VerifyAttempts = 0
+		session.Status = wechatbot.QRStatusScaned
 	case statusText == wechatbot.QRStatusRedirect:
-		if base := strings.TrimSpace(status.BaseURL); base != "" {
-			session.BaseURL = base
+		// IDC 重定向：后续状态轮询改用跳转主机，机器人接口地址仍以 confirmed 时的 baseurl 为准。
+		if host := status.RedirectHost; host != "" {
+			session.PollBaseURL = "https://" + host
 		}
 		session.Status = wechatbot.QRStatusWait
 	case statusText == wechatbot.QRStatusBinded:
-		// 服务端认为该机器人已经绑定在本客户端：已有绑定直接复用。
-		deleteBotBindSession(ctx, sessionID)
-		session.Status = wechatbot.QRStatusExpired
-		if existing, err := botBindingForUser(ctx, userID, session.Provider); err != nil {
-			return nil, nil, err
-		} else if existing != nil && existing.Status == BotStatusActive {
-			session.Status = wechatbot.QRStatusConfirmed
-			return session, existing, nil
+		// 服务端认为该机器人已经绑定在本客户端：已有 ACTIVE 绑定直接复用，否则让用户重新获取二维码。
+		result.Session.Status = wechatbot.QRStatusExpired
+		existing, err := botBindingForUser(ctx, userID, session.Provider)
+		if err != nil {
+			return nil, err
 		}
-		return session, nil, nil
+		deleteBotBindSession(ctx, sessionID)
+		if existing != nil && existing.Status == BotStatusActive {
+			result.Session.Status = wechatbot.QRStatusConfirmed
+			result.Binding = existing
+		}
+		return result, nil
 	case statusText == wechatbot.QRStatusConfirmed:
 		binding, err := confirmBotBinding(ctx, session, status)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 		deleteBotBindSession(ctx, sessionID)
 		session.Status = wechatbot.QRStatusConfirmed
 		NotifyBotBindingChanged()
-		return session, binding, nil
-	case statusText == wechatbot.QRStatusExpired:
-		deleteBotBindSession(ctx, sessionID)
-		session.Status = wechatbot.QRStatusExpired
-		return session, nil, nil
+		result.Binding = binding
+		return result, nil
+	case statusText == wechatbot.QRStatusExpired || statusText == wechatbot.QRStatusVerifyCodeBlocked:
+		// 二维码过期 / 配对数字输错次数过多被封锁：自动换一张新二维码。
+		return refreshBotBindSession(ctx, sessionID, session, result)
 	default:
 		session.Status = wechatbot.QRStatusWait
 	}
 	if err := saveBotBindSession(ctx, sessionID, session); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return session, nil, nil
+	return result, nil
+}
+
+// refreshBotBindSession 换一张新二维码并重置配对数字状态；换码次数用尽时按 expired 结束会话。
+func refreshBotBindSession(ctx context.Context, sessionID string, session *BotBindSession, result *BotBindPollResult) (*BotBindPollResult, error) {
+	if session.RefreshCount >= botMaxQRRefreshes {
+		deleteBotBindSession(ctx, sessionID)
+		session.Status = wechatbot.QRStatusExpired
+		return result, nil
+	}
+	qr, err := requestBotQRCode(ctx, session.UserID, session.Provider)
+	if err != nil {
+		return nil, err
+	}
+	session.Code = qr.Code
+	session.ContentURL = qr.ContentURL
+	session.VerifyCode = ""
+	session.VerifyAttempts = 0
+	session.RefreshCount++
+	session.ExpiresAt = time.Now().Add(botBindSessionTTL)
+	session.Status = wechatbot.QRStatusWait
+	result.QrcodeImage = qr.Image
+	result.ContentURL = qr.ContentURL
+	if err := saveBotBindSession(ctx, sessionID, session); err != nil {
+		return nil, err
+	}
+	return result, nil
 }
 
 // SubmitBotVerifyCode 记录手机端显示的配对数字，供下一次状态轮询带给上游。
@@ -247,9 +333,10 @@ func botBindingForUser(ctx context.Context, userID int64, provider string) (*mod
 }
 
 // confirmBotBinding 在扫码确认后写绑定：凭证加密入库，换绑到不同微信账号时清空旧会话映射。
+// 机器人接口地址取 confirmed 响应里的 baseurl，缺省沿用配置地址（与腾讯客户端一致，不使用 IDC 跳转主机）。
 func confirmBotBinding(ctx context.Context, session *BotBindSession, status *wechatbot.QRStatus) (*model.AgentBotBinding, error) {
 	creds := status.Credentials
-	if creds == nil || strings.TrimSpace(creds.BotToken) == "" || strings.TrimSpace(creds.UserID) == "" {
+	if creds == nil || strings.TrimSpace(creds.BotToken) == "" || strings.TrimSpace(creds.BotID) == "" {
 		return nil, apperr.New("WECHAT_BOT_INVALID_RESPONSE", "微信 Bot 服务返回的凭证不完整").WithStatus(502)
 	}
 	s := db.NewSession(ctx)
@@ -264,9 +351,6 @@ func confirmBotBinding(ctx context.Context, session *BotBindSession, status *wec
 		}
 	}
 	baseURL := strings.TrimSpace(status.BaseURL)
-	if baseURL == "" {
-		baseURL = strings.TrimSpace(session.BaseURL)
-	}
 	if baseURL == "" {
 		baseURL = wechatbot.ResolveBaseURL(config.S.AgentWeChatBotBaseURL)
 	}

@@ -9,7 +9,8 @@ import { formatShanghaiTime } from '@/utils/time'
 
 /**
  * 微信 ClawBot 绑定弹窗：
- * - 未绑定：自动申请二维码并轮询状态（wait / scaned / need_verifycode / confirmed / expired）；
+ * - 未绑定：自动申请二维码并轮询状态（wait / scaned / need_verifycode / confirmed / expired），
+ *   二维码过期或配对数字被封锁时服务端自动换码，响应里的 qrcode_image 直接替换图片；
  * - 已绑定：展示绑定状态、脱敏微信号与微信内命令，支持解绑 / 重新绑定。
  */
 const props = defineProps<{ show: boolean }>()
@@ -142,6 +143,16 @@ async function pollLoop(gen: number): Promise<void> {
       pollAbort = null
       if (gen !== generation || !props.show) return
       statusText.value = statusLabel(status.status)
+      if (status.qrcode_image) {
+        // 二维码过期 / 配对数字被封锁：服务端已自动换码，替换图片后继续轮询（旧后端不返回该字段）。
+        qrSession.value = {
+          session_id: qrSession.value.session_id,
+          qrcode_image: status.qrcode_image,
+          content_url: status.content_url ?? '',
+          expires_at: status.expires_at,
+        }
+        phase.value = 'qr'
+      }
       if (status.status === 'confirmed') {
         binding.value = status.binding ?? binding.value
         phase.value = 'confirmed'

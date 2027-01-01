@@ -42,18 +42,31 @@ type Credentials struct {
 	UserID   string `json:"ilink_user_id"`
 }
 
-// QRStatus 是二维码扫描状态；Status 取值 wait / scaned / confirmed / expired 等，
-// 其中包含 need_verifycode 的状态表示需要在手机上输入配对数字。
+// QRStatus 是二维码扫描状态；Status 取值见下方常量，
+// 其中 need_verifycode 表示需要在手机上输入配对数字。
 type QRStatus struct {
-	Status      string
+	Status string
+	// Credentials 仅 confirmed 时有值。
 	Credentials *Credentials
-	BaseURL     string
+	// BaseURL 是 confirmed 时上游给机器人接口的 baseurl（可能为空，空时沿用默认地址）。
+	BaseURL string
+	// RedirectHost 是 scaned_but_redirect 时给出的 IDC 主机，后续状态轮询改用 https://<host>。
+	RedirectHost string
 }
 
 // NeedVerifyCode 表示需要用户输入手机上的配对数字。
 func (s *QRStatus) NeedVerifyCode() bool {
 	return strings.Contains(s.Status, "need_verifycode")
 }
+
+// 入站消息里的媒体类型（item.type）。
+const (
+	ItemTypeText  = 1
+	ItemTypeImage = 2
+	ItemTypeVoice = 3
+	ItemTypeFile  = 4
+	ItemTypeVideo = 5
+)
 
 // Message 是一条入站微信消息（只保留中继需要的字段）。
 type Message struct {
@@ -65,12 +78,15 @@ type Message struct {
 	MessageType  int
 	MessageState int
 	ContextToken string
-	// Text 是全部 text_item 拼接后的正文。
+	// Text 是第一个 text_item 的正文（不含引用前缀）。
 	Text string
+	// Quoted 是被引用消息的内联摘要（标题 | 引用正文），没有引用时为空。
+	Quoted string
 	// VoiceText 是语音消息的转写文本（可能为空）。
 	VoiceText string
-	// HasUnsupported 表示含图片 / 文件 / 视频等当前无法处理的项。
-	HasUnsupported bool
+	// MediaKind 是没有可处理文字时的媒体类型：image / voice / file / video；FileName 是文件名。
+	MediaKind string
+	FileName  string
 }
 
 // TextContent 返回可送入智能体的文本：优先文字，其次语音转写。
@@ -84,6 +100,15 @@ func (m Message) TextContent() (string, bool) {
 	return "", false
 }
 
+// AgentInput 返回送入模型的正文（文字优先，其次语音转写）；引用消息时在前面补 `[引用: …]`，与腾讯客户端一致。
+func (m Message) AgentInput() string {
+	text, _ := m.TextContent()
+	if strings.TrimSpace(m.Quoted) == "" {
+		return text
+	}
+	return "[引用: " + m.Quoted + "]\n" + text
+}
+
 // Updates 是一次 getupdates 的结果。
 type Updates struct {
 	Messages []Message
@@ -91,7 +116,7 @@ type Updates struct {
 	LongPoll time.Duration
 }
 
-// MessageTypeUser / MessageTypeBot 是上游的 message_type 取值。
+// MessageTypeUser / MessageTypeBot 是上游的 message_type 取值；0 表示未设置。
 const (
 	MessageTypeUser = 1
 	MessageTypeBot  = 2
@@ -99,10 +124,12 @@ const (
 
 // 二维码状态常量（上游还可能出现带后缀的状态，用 QRStatus.NeedVerifyCode 判断配对数字）。
 const (
-	QRStatusWait      = "wait"
-	QRStatusScaned    = "scaned"
-	QRStatusConfirmed = "confirmed"
-	QRStatusExpired   = "expired"
-	QRStatusRedirect  = "scaned_but_redirect"
-	QRStatusBinded    = "binded_redirect"
+	QRStatusWait              = "wait"
+	QRStatusScaned            = "scaned"
+	QRStatusConfirmed         = "confirmed"
+	QRStatusExpired           = "expired"
+	QRStatusRedirect          = "scaned_but_redirect"
+	QRStatusBinded            = "binded_redirect"
+	QRStatusNeedVerifyCode    = "need_verifycode"
+	QRStatusVerifyCodeBlocked = "verify_code_blocked"
 )

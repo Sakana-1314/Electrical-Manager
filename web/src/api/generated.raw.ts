@@ -492,7 +492,7 @@ export interface paths {
         };
         /**
          * 轮询微信 Bot 扫码状态
-         * @description 服务端代持一次微信二维码状态长轮询（最多等待约 35 秒）；返回 `wait` / `scaned` / `need_verifycode` / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify 提交手机上的配对数字； `confirmed` 时响应携带最新绑定概要。
+         * @description 服务端代持一次微信二维码状态长轮询（最多等待约 35 秒）；返回 `wait` / `scaned` / `need_verifycode` / `confirmed` / `expired`。返回 `wait` 后客户端应立即再次请求；`need_verifycode` 时先调用 verify 提交手机上的配对数字（连续输错 3 次自动换码）；`confirmed` 时响应携带最新绑定概要。二维码过期或配对数字被 微信封锁时服务端自动换一张新二维码（最多 3 次），此时 `status=wait` 且 `qrcode_image` / `content_url` 携带新二维码，客户端应替换图片继续轮询；换码次数用尽才返回 `expired`。
          */
         get: operations["poll_wechat_bot_qr_session_api_v1_agent_wechat_bot_qr_sessions__session_id__get"];
         put?: never;
@@ -3414,6 +3414,17 @@ export interface components {
          *       "status": "wait",
          *       "verify_required": false,
          *       "expires_at": "2026-09-13T10:35:00+08:00",
+         *       "qrcode_image": null,
+         *       "content_url": null,
+         *       "binding": null
+         *     }
+         * @example {
+         *       "session_id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+         *       "status": "wait",
+         *       "verify_required": false,
+         *       "expires_at": "2026-09-13T10:40:00+08:00",
+         *       "qrcode_image": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+         *       "content_url": "https://liteapp.weixin.qq.com/q/7GiQu1?qrcode=34e57804cc094652cb8068e093be6eb4&bot_type=3",
          *       "binding": null
          *     }
          */
@@ -3425,7 +3436,7 @@ export interface components {
             session_id: string;
             /**
              * Status
-             * @description wait（等待扫码）/ scaned（已扫码）/ need_verifycode（需输入手机上的配对数字）/ confirmed（已确认）/ expired（二维码过期）
+             * @description wait（等待扫码）/ scaned（已扫码）/ need_verifycode（需输入手机上的配对数字）/ confirmed（已确认）/ expired（二维码过期且自动换码次数用尽）
              */
             status: string;
             /**
@@ -3439,6 +3450,16 @@ export interface components {
              * @description 扫码会话过期时间
              */
             expires_at: string;
+            /**
+             * Qrcode Image
+             * @description 二维码过期 / 配对数字被封锁时服务端自动换码：新二维码 PNG 的 data URL；未换码时为 null
+             */
+            qrcode_image?: string | null;
+            /**
+             * Content Url
+             * @description 自动换码后的新二维码内容链接；未换码时为 null
+             */
+            content_url?: string | null;
             /**
              * Binding
              * @description confirmed 时的最新绑定概要；其余状态为 null
@@ -15947,7 +15968,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description 创建扫码会话时返回的 session_id（10 分钟有效） */
+                /** @description 创建扫码会话时返回的 session_id（10 分钟有效，自动换码会续期） */
                 session_id: string;
             };
             cookie?: never;
@@ -15966,6 +15987,8 @@ export interface operations {
                      *       "status": "wait",
                      *       "verify_required": false,
                      *       "expires_at": "2026-09-13T10:35:00+08:00",
+                     *       "qrcode_image": null,
+                     *       "content_url": null,
                      *       "binding": null
                      *     }
                      */
