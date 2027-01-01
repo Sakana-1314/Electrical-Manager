@@ -95,6 +95,8 @@ class ILinkStub:
         self.bot_id = "ilink-bot-" + uuid.uuid4().hex[:8]
         self.user_id = "o9cq800kum_test@im.wechat"
         self.expired = False
+        self.redirect_host = "127.0.0.1:1"
+        self.qr_requests = 0
         self._lock = threading.Lock()
         stub = self
 
@@ -145,14 +147,15 @@ class ILinkStub:
                                 self.wfile.write(raw)
                                 return
                         status = stub.qr_statuses.popleft() if stub.qr_statuses else "wait"
+                        # 与腾讯 iLink 接口一致：confirmed 的凭证在响应顶层，IDC 重定向给 redirect_host
                         payload: dict[str, Any] = {"ret": 0, "status": status}
                         if status == "confirmed":
-                            payload["credentials"] = {
-                                "bot_token": stub.bot_token,
-                                "ilink_bot_id": stub.bot_id,
-                                "ilink_user_id": stub.user_id,
-                            }
+                            payload["bot_token"] = stub.bot_token
+                            payload["ilink_bot_id"] = stub.bot_id
+                            payload["ilink_user_id"] = stub.user_id
                             payload["baseurl"] = stub.base_url
+                        if status == "scaned_but_redirect":
+                            payload["redirect_host"] = stub.redirect_host
                         self._reply(payload)
                         return
                 self._reply({"ret": -1})
@@ -163,6 +166,7 @@ class ILinkStub:
                 with stub._lock:
                     stub.requests.append(("POST", parsed.path, body))
                     if parsed.path == "/ilink/bot/get_bot_qrcode":
+                        stub.qr_requests += 1
                         self._reply(
                             {
                                 "ret": 0,
@@ -209,23 +213,29 @@ class ILinkStub:
         self.server.shutdown()
         self.server.server_close()
 
-    def push_text(self, content: str, *, message_id: str = "1", sender: str | None = None) -> None:
-        self.updates.append(
-            (
-                [
-                    {
-                        "seq": int(message_id) if message_id.isdigit() else 1,
-                        "message_id": message_id,
-                        "from_user_id": sender or self.user_id,
-                        "message_type": 1,
-                        "message_state": 2,
-                        "context_token": "ctx-" + message_id,
-                        "item_list": [{"type": 1, "text_item": {"text": content}}],
-                    }
-                ],
-                "cursor-" + message_id,
-            )
-        )
+    def push_text(
+        self,
+        content: str,
+        *,
+        message_id: str = "1",
+        sender: str | None = None,
+        message_type: int | None = 1,
+        message_state: int | None = 2,
+        context_token: str | None = None,
+        items: list[dict] | None = None,
+    ) -> None:
+        message: dict[str, Any] = {
+            "seq": int(message_id) if message_id.isdigit() else 1,
+            "message_id": message_id,
+            "from_user_id": sender or self.user_id,
+            "context_token": ("ctx-" + message_id) if context_token is None else context_token,
+            "item_list": items if items is not None else [{"type": 1, "text_item": {"text": content}}],
+        }
+        if message_type is not None:
+            message["message_type"] = message_type
+        if message_state is not None:
+            message["message_state"] = message_state
+        self.updates.append(([message], "cursor-" + message_id))
 
     def push_image(self, *, message_id: str = "img-1") -> None:
         self.updates.append(
@@ -513,3 +523,186 @@ async def test_requires_ai_permission(client: AsyncClient, ilink_stub: ILinkStub
     assert response.status_code == 403, response.text
     response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
     assert response.status_code == 403, response.text
+
+
+async def test_qr_redirect_then_confirmed_uses_top_level_credentials(
+    client: AsyncClient, ilink_stub: ILinkStub
+) -> None:
+    """IDC 重定向后继续轮询；confirmed 的凭证在响应顶层（线上曾因读嵌套 credentials 而 502）。"""
+    headers = await _ai_headers(client, "admin")
+    await _point_bot_at_stub(client, ilink_stub)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
+    assert response.status_code == 201, response.text
+    session_id = response.json()["session_id"]
+
+    ilink_stub.qr_statuses.extend(["scaned_but_redirect", "wait"])
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "wait"
+    assert status["qrcode_image"] is None
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "wait"
+    assert ilink_stub.qr_requests == 1
+
+    ilink_stub.qr_statuses.append("confirmed")
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "confirmed", status
+    binding = status["binding"]
+    assert binding["bound"] is True
+    assert binding["bot_id"] == ilink_stub.bot_id
+    async with system_session() as session:
+        row = (await session.execute(select(AgentBotBinding))).scalar_one()
+        assert row.token_enc and row.token_enc != ilink_stub.bot_token
+        # 机器人接口地址取 confirmed 的 baseurl，而不是 IDC 跳转主机
+        assert row.base_url == ilink_stub.base_url
+    # 再次打开：本地 ACTIVE token 回传 → 微信提示已绑定，直接复用现有绑定
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
+    again = response.json()["session_id"]
+    ilink_stub.qr_statuses.append("binded_redirect")
+    status = await _poll(client, headers, again)
+    assert status["status"] == "confirmed"
+    assert status["binding"]["bot_id"] == ilink_stub.bot_id
+
+
+async def test_expired_qr_is_refreshed_automatically(
+    client: AsyncClient, ilink_stub: ILinkStub
+) -> None:
+    """二维码过期 / 配对数字被封锁：自动换码并在轮询响应里带新图片，最多 3 次。"""
+    headers = await _ai_headers(client, "admin")
+    await _point_bot_at_stub(client, ilink_stub)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
+    session_id = response.json()["session_id"]
+    first_image = response.json()["qrcode_image"]
+
+    for upstream in ("expired", "verify_code_blocked", "expired"):
+        ilink_stub.qr_statuses.append(upstream)
+        status = await _poll(client, headers, session_id)
+        assert status["status"] == "wait", status
+        assert status["verify_required"] is False
+        assert status["qrcode_image"].startswith("data:image/png;base64,")
+        assert status["qrcode_image"] != first_image
+        assert status["content_url"].startswith("https://liteapp.weixin.qq.com/")
+    assert ilink_stub.qr_requests == 4
+
+    # 第 4 次过期：换码次数用尽，会话结束
+    ilink_stub.qr_statuses.append("expired")
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "expired"
+    assert status["qrcode_image"] is None
+    assert ilink_stub.qr_requests == 4
+    gone = await client.get(f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}", headers=headers)
+    assert gone.status_code == 400
+    assert gone.json()["code"] == "WECHAT_BOT_BIND_SESSION_EXPIRED"
+
+
+async def test_wrong_verify_code_three_times_refreshes_qr(
+    client: AsyncClient, ilink_stub: ILinkStub
+) -> None:
+    headers = await _ai_headers(client, "admin")
+    await _point_bot_at_stub(client, ilink_stub)
+    response = await client.post("/api/v1/agent/wechat-bot/qr-sessions", headers=headers)
+    session_id = response.json()["session_id"]
+
+    ilink_stub.qr_statuses.append("need_verifycode")
+    assert (await _poll(client, headers, session_id))["verify_required"] is True
+
+    # 连续输错两次：每次都重新要求输入，并把新数字带给微信
+    for code in ("1111", "2222"):
+        verify = await client.post(
+            f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify",
+            headers=headers,
+            json={"code": code},
+        )
+        assert verify.status_code == 204, verify.text
+        ilink_stub.qr_statuses.append("need_verifycode")
+        status = await _poll(client, headers, session_id)
+        assert status["verify_required"] is True
+        assert ilink_stub.status_requests[-1].get("verify_code") == code
+
+    # 第三次输错：换新二维码，而不是继续要求输入
+    verify = await client.post(
+        f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify",
+        headers=headers,
+        json={"code": "3333"},
+    )
+    assert verify.status_code == 204, verify.text
+    ilink_stub.qr_statuses.append("need_verifycode")
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "wait", status
+    assert status["qrcode_image"].startswith("data:image/png;base64,")
+
+    # 换码后配对数字状态重置：正确数字被接受并完成绑定
+    verify = await client.post(
+        f"/api/v1/agent/wechat-bot/qr-sessions/{session_id}/verify",
+        headers=headers,
+        json={"code": "2468"},
+    )
+    assert verify.status_code == 204, verify.text
+    ilink_stub.qr_statuses.extend(["scaned", "confirmed"])
+    assert (await _poll(client, headers, session_id))["status"] == "scaned"
+    status = await _poll(client, headers, session_id)
+    assert status["status"] == "confirmed"
+    assert status["binding"]["bound"] is True
+
+
+async def test_relay_filters_and_plain_text_replies(
+    client: AsyncClient, ilink_stub: ILinkStub
+) -> None:
+    """入站过滤、引用拼接、纯文本回复与缺少 context_token 的处理。"""
+    headers = await _ai_headers(client, "admin")
+    await _point_bot_at_stub(client, ilink_stub)
+    await _bind(client, headers, ilink_stub)
+
+    llm = LLMStub()
+    try:
+        await _point_llm_at_stub(client, llm.base_url)
+
+        # 机器人自己的回显（message_type=2 或 from 等于 bot_id）与生成中的分段帧都不处理
+        # （每次 push 是一个批次，驱动三轮各取一批）
+        ilink_stub.push_text("回显", message_id="301", sender=ilink_stub.bot_id, message_type=2)
+        ilink_stub.push_text("回显", message_id="302", sender=ilink_stub.bot_id)
+        ilink_stub.push_text("生成中", message_id="303", message_state=1)
+        total = 0
+        for _ in range(3):
+            total += (await _run_once(client))["messages"]
+        assert total == 3
+        assert not llm.requests and not ilink_stub.sent
+
+        # message_type 缺省的用户消息照常处理；引用消息在正文前补 [引用: …]
+        llm.responses.append(content_chunks("**加粗** 与 [链接](https://example.com/a_b)\n| 列 |\n| --- |"))
+        ilink_stub.push_text(
+            "九点",
+            message_id="304",
+            message_type=None,
+            items=[
+                {
+                    "type": 1,
+                    "ref_msg": {"title": "张三", "message_item": {"type": 1, "text_item": {"text": "明天几点？"}}},
+                    "text_item": {"text": "九点"},
+                }
+            ],
+        )
+        await _run_once(client)
+        assert len(llm.requests) == 1
+        assert llm.requests[0]["messages"][-1]["content"] == "[引用: 张三 | 明天几点？]\n九点"
+        # 微信气泡不渲染 Markdown：回复折成纯文本
+        assert _reply_texts(ilink_stub)[-1] == "加粗 与 链接\nhttps://example.com/a_b\n列"
+        assert ilink_stub.sent[-1]["msg"]["context_token"] == "ctx-304"
+        assert ilink_stub.sent[-1]["msg"]["client_id"].startswith("electrical-manager:")
+
+        # 没有 context_token 的消息照常进入模型，但回复无法关联会话、不发送
+        before = len(ilink_stub.sent)
+        llm.responses.append(content_chunks("无法送达的回复"))
+        ilink_stub.push_text("你好", message_id="305", context_token="")
+        await _run_once(client)
+        assert len(llm.requests) == 2
+        assert len(ilink_stub.sent) == before
+
+        # 文件消息：提示里带文件名，不进入模型
+        ilink_stub.push_text("", message_id="306", items=[{"type": 4, "file_item": {"file_name": "清单.xlsx"}}])
+        await _run_once(client)
+        assert "清单.xlsx" in _reply_texts(ilink_stub)[-1]
+        assert "暂时只能处理文字消息" in _reply_texts(ilink_stub)[-1]
+        assert len(llm.requests) == 2
+    finally:
+        llm.close()
+        await _point_llm_at_stub(client, "")

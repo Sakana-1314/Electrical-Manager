@@ -30,12 +30,15 @@ type AgentBotQrSessionRead struct {
 	ExpiresAt   AwareTime `json:"expires_at"`
 }
 
-// AgentBotQrStatusRead 是扫码状态轮询结果；confirmed 时携带最新绑定概要。
+// AgentBotQrStatusRead 是扫码状态轮询结果；confirmed 时携带最新绑定概要，
+// 二维码过期 / 配对数字被封锁而自动换码时携带新二维码（qrcode_image / content_url，其余情况为 null）。
 type AgentBotQrStatusRead struct {
 	SessionID      string               `json:"session_id"`
 	Status         string               `json:"status"`
 	VerifyRequired bool                 `json:"verify_required"`
 	ExpiresAt      AwareTime            `json:"expires_at"`
+	QrcodeImage    *string              `json:"qrcode_image"`
+	ContentURL     *string              `json:"content_url"`
 	Binding        *AgentBotBindingRead `json:"binding"`
 }
 

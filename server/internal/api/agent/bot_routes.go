@@ -78,18 +78,24 @@ func pollWeChatBotQRSession(c *web.Ctx) error {
 	if err := p.Err(); err != nil {
 		return err
 	}
-	session, binding, err := agent.PollBotBindSession(c.Std(), c.UserID, sessionID)
+	result, err := agent.PollBotBindSession(c.Std(), c.UserID, sessionID)
 	if err != nil {
 		return err
 	}
+	session := result.Session
 	out := schema.AgentBotQrStatusRead{
 		SessionID:      sessionID,
 		Status:         session.Status,
 		VerifyRequired: session.Status == "need_verifycode",
 		ExpiresAt:      schema.NewAwareTime(session.ExpiresAt),
 	}
-	if binding != nil {
-		read := botBindingRead(binding)
+	if result.QrcodeImage != "" {
+		image, contentURL := result.QrcodeImage, result.ContentURL
+		out.QrcodeImage = &image
+		out.ContentURL = &contentURL
+	}
+	if result.Binding != nil {
+		read := botBindingRead(result.Binding)
 		out.Binding = &read
 	}
 	return c.OK(out)

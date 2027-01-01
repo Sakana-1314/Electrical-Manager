@@ -135,6 +135,45 @@ describe('WeChatBotDialog', () => {
     expect(refresh).toBeTruthy()
   })
 
+  it('服务端自动换码时替换二维码图片并继续轮询', async () => {
+    api.pollQrStatus
+      .mockResolvedValueOnce({
+        session_id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        status: 'wait',
+        verify_required: false,
+        expires_at: '2026-09-13T10:40:00+08:00',
+        qrcode_image: 'data:image/png;base64,BBBB',
+        content_url: 'https://liteapp.weixin.qq.com/q/new',
+        binding: null,
+      })
+      .mockReturnValue(new Promise(() => {}))
+    await mountDialog()
+    await flushPromises()
+    const image = document.body.querySelector('img.bot-qr') as HTMLImageElement | null
+    expect(image).toBeTruthy()
+    expect(image!.getAttribute('src')).toBe('data:image/png;base64,BBBB')
+    expect(document.body.textContent).toContain('等待微信扫码')
+    // 仍停留在二维码阶段并继续轮询，而不是进入过期 / 错误态
+    expect(api.pollQrStatus).toHaveBeenCalledTimes(2)
+    expect(document.body.textContent).not.toContain('二维码已过期')
+    // 旧后端不返回 qrcode_image：图片保持原样
+  })
+
+  it('旧后端不带 qrcode_image 时保持原二维码', async () => {
+    api.pollQrStatus
+      .mockResolvedValueOnce({
+        session_id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        status: 'wait',
+        verify_required: false,
+        expires_at: '2026-09-13T10:35:00+08:00',
+      })
+      .mockReturnValue(new Promise(() => {}))
+    await mountDialog()
+    await flushPromises()
+    const image = document.body.querySelector('img.bot-qr') as HTMLImageElement | null
+    expect(image!.getAttribute('src')).toBe('data:image/png;base64,AAAA')
+  })
+
   it('已绑定时展示状态、微信号与解绑入口', async () => {
     api.get.mockResolvedValue(binding())
     await mountDialog()
