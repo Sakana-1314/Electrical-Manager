@@ -3,6 +3,7 @@ const { request, requestCached } = require('../../../../utils/request');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
+const { attachRichText, collectTerms, quantitySegments } = require('../../../../utils/richText');
 const Toast = toastModule.default || toastModule;
 
 // 分享链接携带的搜索词与标签筛选（与页面 data 字段同名，便于直接回填）。
@@ -14,6 +15,14 @@ const NODE_SCOPE_DEFAULT = 'leaf';
 const PAGE_ROUTE = '/packages/ledger/pages/ledger/ledger';
 
 const PAGE_SIZE = 15;
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  name: 'name',
+  model_spec: 'model_spec',
+  parent_label: (item) => (item.parent ? item.parent_label : ''),
+  quantity: (item) => quantitySegments(item.quantity, item.quantity_unit),
+  subitem_no_label: 'subitem_no_label',
+};
 
 /** 列表行装饰：数量与单位拆开存（卡片数值大字 + 单位小字后缀），子项号缺省显示「未设置」。 */
 function decorateLedger(item) {
@@ -43,6 +52,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     resultCount: '',
     backTopVisible: false,
     i18n: getMessages(),
@@ -109,7 +120,7 @@ Page({
   },
 
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadLedger(true);
   },
 
@@ -127,6 +138,7 @@ Page({
     this.setData({
       filters: { tagId, nodeScope },
       filtered: !!tagId || nodeScope !== NODE_SCOPE_DEFAULT,
+      searching: true,
     });
     void this.loadLedger(true);
   },
@@ -180,6 +192,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword);
     try {
       const data = { page, page_size: this.data.pageSize };
       const keyword = this.data.keyword.trim();
@@ -188,7 +201,7 @@ Page({
       if (this.data.filters.nodeScope) data.node_scope = this.data.filters.nodeScope;
       const result = await request({ url: '/ledger/items', data });
       if (requestId !== this.requestId) return;
-      const incoming = (result.items || []).map(decorateLedger);
+      const incoming = attachRichText((result.items || []).map(decorateLedger), terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -200,7 +213,7 @@ Page({
     } catch (error) {
       if (requestId === this.requestId) this.showError(error);
     } finally {
-      if (requestId === this.requestId) this.setData({ loading: false, loadingMore: false });
+      if (requestId === this.requestId) this.setData({ loading: false, loadingMore: false, searching: false });
     }
   },
 

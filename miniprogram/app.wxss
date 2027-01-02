@@ -456,6 +456,27 @@ page {
   margin-bottom: 20rpx;
 }
 
+/* rich-text 字段：内部 div 已声明继承，宿主保持行内，不破坏卡片原有排版。 */
+.rich-field {
+  display: inline;
+  line-height: inherit;
+}
+
+/* 搜索 / 筛选 / 刷新重查时：列表顶部显示加载态，旧列表压暗并禁止点击，
+ * 避免用户把还没刷新的旧结果当成新的搜索结果。 */
+.list-loading-strip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8rpx 0 16rpx;
+}
+
+.list-loading {
+  opacity: 0.45;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+
 .action-bar {
   display: flex;
   gap: 16rpx;

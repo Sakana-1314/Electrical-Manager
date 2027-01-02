@@ -5,6 +5,7 @@ const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { ensureProject, getEnabledProjects } = require('../../../../utils/project');
 const { decoratePurchaseRecord } = require('../../../../utils/purchase');
+const { attachRichText, collectTerms, quantitySegments } = require('../../../../utils/richText');
 const {
   buildFieldQuery,
   buildFilterQuery,
@@ -58,6 +59,17 @@ const FIELD_DEFS = [
   { key: 'usage', labelKey: 'filterSearchUsage', param: 'usage' },
 ];
 const PAGE_ROUTE = '/packages/procurement/pages/purchase-records/purchase-records';
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  plan_date: (item) => [item.plan_date_label, item.project_label ? ` · ${item.project_label}` : ''],
+  status: 'status',
+  material_name: 'material_name',
+  model_spec: 'model_spec',
+  trace_no: 'trace_no',
+  subitem_no: 'subitem_no',
+  quantity: (item) => quantitySegments(item.quantity, item.quantity_unit),
+  purchase_order_no: (item) => item.purchase_order_no_label,
+};
 
 /** 项目筛选值归一：空 / 非法值回落到「全部项目」。 */
 function normalizeProjectFilter(value) {
@@ -114,6 +126,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     resultCount: '',
     backTopVisible: false,
     i18n: getMessages(),
@@ -184,7 +198,7 @@ Page({
 
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadPlans(true);
   },
 
@@ -206,6 +220,7 @@ Page({
       filters,
       fieldValues,
       filtered: hasActiveConditions(filters, fieldValues),
+      searching: true,
     });
     if (projectChanged) {
       void this.loadFilterOptions(this.lastShared || {});
@@ -308,6 +323,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     try {
       const data = {
         page,
@@ -318,7 +334,7 @@ Page({
       };
       const result = await request({ url: '/procurement/records', data });
       if (requestId !== this.requestId) return;
-      const incoming = (result.items || []).map(decoratePurchaseRecord);
+      const incoming = attachRichText((result.items || []).map(decoratePurchaseRecord), terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -330,7 +346,7 @@ Page({
     } catch (error) {
       if (requestId === this.requestId) this.showError(error);
     } finally {
-      if (requestId === this.requestId) this.setData({ loading: false, loadingMore: false });
+      if (requestId === this.requestId) this.setData({ loading: false, loadingMore: false, searching: false });
     }
   },
 

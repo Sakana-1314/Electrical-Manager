@@ -5,6 +5,7 @@ const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../
 const { getMessages, t } = require('../../../../utils/i18n');
 const { canReadAllRepairs } = require('../../../../utils/features');
 const { STATUSES, decorateRepair, statusLabel } = require('../../../../utils/repair');
+const { attachRichText, collectTerms } = require('../../../../utils/richText');
 const {
   buildFilterQuery,
   buildSearchQuery,
@@ -23,6 +24,16 @@ const FILTER_SPEC = {
   reportedDate: { kind: 'dateRange', fromParam: 'date_from', toParam: 'date_to' },
 };
 const PAGE_ROUTE = '/packages/repair/pages/repair-stats/repair-stats';
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  reported_label: 'reported_label',
+  status_label: 'status_label',
+  equipment_name: 'equipment_name',
+  organization_name: 'organization_name',
+  fault_description: 'fault_description',
+  order_no: 'order_no',
+  leader_label: 'leader_label',
+};
 // 概览卡片：前三个状态卡片点击后把列表筛到对应状态，本月统计只做展示。
 const METRIC_STATUS = {
   pending: '待接单',
@@ -48,6 +59,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     backTopVisible: false,
     resultCount: '',
     noPermission: false,
@@ -142,7 +155,7 @@ Page({
   },
 
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadRepairs(true);
   },
 
@@ -155,6 +168,7 @@ Page({
     this.setData({
       filters,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS),
+      searching: true,
     });
     void this.loadRepairs(true);
   },
@@ -275,6 +289,7 @@ Page({
     this.setData({
       filters,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS),
+      searching: true,
     });
     void this.loadRepairs(true);
   },
@@ -287,6 +302,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword);
     try {
       const data = {
         page,
@@ -298,7 +314,7 @@ Page({
       if (requestId !== this.requestId) {
         return;
       }
-      const incoming = (result.items || []).map(decorateRepair);
+      const incoming = attachRichText((result.items || []).map(decorateRepair), terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -313,7 +329,7 @@ Page({
       }
     } finally {
       if (requestId === this.requestId) {
-        this.setData({ loading: false, loadingMore: false });
+        this.setData({ loading: false, loadingMore: false, searching: false });
       }
     }
   },

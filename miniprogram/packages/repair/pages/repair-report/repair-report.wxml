@@ -14,7 +14,10 @@
     />
   </view>
 
-  <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{items.length && !searching}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{searching && items.length}}" class="list-loading-strip" aria-busy="true">
+    <t-loading theme="circular" size="32rpx" text="{{i18n.searching}}" />
+  </view>
 
   <view wx:if="{{loading && !items.length}}" class="state-panel">
     <t-loading theme="circular" size="48rpx" text="{{i18n.loadingRepairs}}" />
@@ -27,7 +30,7 @@
     />
   </view>
 
-  <view wx:else class="repair-list">
+  <view wx:else class="repair-list {{searching ? 'list-loading' : ''}}">
     <view
       wx:for="{{items}}"
       wx:key="id"
@@ -37,25 +40,25 @@
       bind:tap="goDetail"
     >
       <view class="card-topline">
-        <view class="card-date">{{item.reported_label}}</view>
+        <view class="card-date"><rich-text class="rich-field" nodes="{{item.rich.reported_label}}" /></view>
         <view class="topline-right">
-          <t-tag theme="{{item.status_theme}}" variant="light" size="small">{{item.status_label}}</t-tag>
+          <t-tag theme="{{item.status_theme}}" variant="light" size="small"><rich-text class="rich-field" nodes="{{item.rich.status_label}}" /></t-tag>
         </view>
       </view>
       <view class="card-heading">
-        <view class="material-name">{{item.equipment_name}}</view>
+        <view class="material-name"><rich-text class="rich-field" nodes="{{item.rich.equipment_name}}" /></view>
       </view>
-      <view wx:if="{{item.organization_name}}" class="material-spec">{{item.organization_name}}</view>
-      <view wx:if="{{item.fault_description}}" class="trace-line fault-line">{{item.fault_description}}</view>
+      <view wx:if="{{item.organization_name}}" class="material-spec"><rich-text class="rich-field" nodes="{{item.rich.organization_name}}" /></view>
+      <view wx:if="{{item.fault_description}}" class="trace-line fault-line"><rich-text class="rich-field" nodes="{{item.rich.fault_description}}" /></view>
       <view class="card-divider"></view>
       <view class="card-meta">
         <view class="meta-item">
           <view class="meta-label">{{i18n.repairOrderNo}}</view>
-          <view class="meta-value">{{item.order_no}}</view>
+          <view class="meta-value"><rich-text class="rich-field" nodes="{{item.rich.order_no}}" /></view>
         </view>
         <view class="meta-item">
           <view class="meta-label">{{i18n.repairMaintenanceLeader}}</view>
-          <view class="meta-value">{{item.leader_label || i18n.repairWaitingAccept}}</view>
+          <view class="meta-value"><rich-text class="rich-field" nodes="{{item.rich.leader_label}}" /></view>
         </view>
         <view
           wx:if="{{canEdit && item.status === '待接单'}}"
@@ -71,7 +74,7 @@
   <view wx:if="{{loadingMore}}" class="load-more">
     <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
   </view>
-  <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+  <view wx:elif="{{items.length && !hasMore && !searching}}" class="load-finished">{{i18n.noMore}}</view>
 
   <t-fab
     wx:if="{{canCreate}}"

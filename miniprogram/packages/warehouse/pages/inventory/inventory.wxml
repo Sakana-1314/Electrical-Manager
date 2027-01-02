@@ -26,7 +26,10 @@
     </view>
   </view>
 
-  <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{items.length && !searching}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{searching && items.length}}" class="list-loading-strip" aria-busy="true">
+    <t-loading theme="circular" size="32rpx" text="{{i18n.searching}}" />
+  </view>
 
   <view wx:if="{{loading && !items.length}}" class="state-panel">
     <t-loading theme="circular" size="48rpx" text="{{i18n.loadingInventory}}" />
@@ -36,7 +39,7 @@
     <t-empty icon="search" description="{{keyword || filtered ? i18n.inventoryEmptyFiltered : i18n.inventoryEmpty}}" />
   </view>
 
-  <view wx:else class="inventory-list">
+  <view wx:else class="inventory-list {{searching ? 'list-loading' : ''}}">
     <view
       wx:for="{{items}}"
       wx:key="key"
@@ -47,22 +50,22 @@
     >
       <view wx:if="{{item.first_inbound_label || item.stock_status}}" class="card-topline">
         <!-- 左上角：首次入库时间（Pro 卡片；没有入库流水时这一格留空，Lite 卡片没有该字段） -->
-        <view wx:if="{{item.first_inbound_label}}" class="card-date">{{item.first_inbound_label}}</view>
+        <view wx:if="{{item.first_inbound_label}}" class="card-date"><rich-text class="rich-field" nodes="{{item.rich.first_inbound_label}}" /></view>
         <view wx:if="{{item.stock_status}}" class="topline-right">
           <t-tag theme="{{item.stock_status_theme}}" variant="light" size="small">
-            {{item.stock_status_label}}
+            <rich-text class="rich-field" nodes="{{item.rich.stock_status_label}}" />
           </t-tag>
         </view>
       </view>
       <view class="card-heading">
-        <view class="material-name">{{item.name}}</view>
+        <view class="material-name"><rich-text class="rich-field" nodes="{{item.rich.name}}" /></view>
       </view>
-      <view wx:if="{{item.model_spec}}" class="material-spec">{{item.model_spec}}</view>
+      <view wx:if="{{item.model_spec}}" class="material-spec"><rich-text class="rich-field" nodes="{{item.rich.model_spec}}" /></view>
       <view class="card-divider"></view>
       <view class="card-meta">
         <view class="meta-item">
           <view class="meta-label">{{i18n.stockQuantity}}</view>
-          <view class="quantity-value">{{item.current_qty}}<text wx:if="{{item.unit_name}}" class="quantity-unit">{{item.unit_name}}</text></view>
+          <view class="quantity-value"><rich-text class="rich-field" nodes="{{item.rich.quantity}}" /></view>
         </view>
         <t-icon wx:if="{{!item.is_lite}}" class="card-arrow" name="chevron-right" size="36rpx" />
       </view>
@@ -72,7 +75,7 @@
   <view wx:if="{{loadingMore}}" class="load-more">
     <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
   </view>
-  <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+  <view wx:elif="{{items.length && !hasMore && !searching}}" class="load-finished">{{i18n.noMore}}</view>
   <t-toast id="inventory-toast" />
   <button
     wx:if="{{backTopVisible}}"

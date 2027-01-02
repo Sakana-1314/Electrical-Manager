@@ -4,6 +4,7 @@ const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { decorateWorkTask } = require('../../../../utils/work');
+const { attachRichText, collectTerms } = require('../../../../utils/richText');
 const { imageUrl } = require('../../../../utils/inventory');
 const {
   buildFieldQuery,
@@ -32,6 +33,15 @@ const FILTER_SPEC = {
 // 分字段搜索：网页端只有综合搜索，这里不再提供额外字段输入框。
 const FIELD_DEFS = [];
 const PAGE_ROUTE = '/packages/work/pages/work-tasks/work-tasks';
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  date_label: (item) => item.start_label || item.end_label,
+  status: (item) => (item.done ? t('workStatusDone') : t('workStatusDoing')),
+  name: 'name',
+  owner_label: 'owner_label',
+  progress_label: 'progress_label',
+  end_label: 'end_label',
+};
 
 Page({
   data: {
@@ -50,6 +60,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     backTopVisible: false,
     resultCount: '',
     i18n: getMessages(),
@@ -145,7 +157,7 @@ Page({
   },
 
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadTasks(true);
   },
 
@@ -160,6 +172,7 @@ Page({
       filters,
       fieldValues,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      searching: true,
     });
     void this.loadTasks(true);
   },
@@ -226,6 +239,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     try {
       const tags = this.data.filters.tags || [];
       const data = {
@@ -239,7 +253,11 @@ Page({
       if (requestId !== this.requestId) {
         return;
       }
-      const incoming = (result.items || []).map((item) => decorateWorkTask(item, imageUrl));
+      const incoming = attachRichText(
+        (result.items || []).map((item) => decorateWorkTask(item, imageUrl)),
+        terms,
+        RICH_FIELDS,
+      );
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -254,7 +272,7 @@ Page({
       }
     } finally {
       if (requestId === this.requestId) {
-        this.setData({ loading: false, loadingMore: false });
+        this.setData({ loading: false, loadingMore: false, searching: false });
       }
     }
   },

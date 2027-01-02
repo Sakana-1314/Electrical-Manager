@@ -33,6 +33,38 @@ async function main() {
   searchHistory.clear('unit-a');
   assert.deepStrictEqual(searchHistory.load('unit-a'), []);
 
+  // 列表搜索关键词高亮：rich-text 节点 HTML（<div style> 包裹 + 命中词红色 span）。
+  const richText = require(path.join(root, 'utils/richText.js'));
+  assert.deepStrictEqual(
+    richText.collectTerms('熔断|接触器 ｜ 熔断', { name: '接触器' }),
+    ['熔断', '接触器'],
+    'collectTerms must split | / ｜, dedupe and merge field values',
+  );
+  const highlighted = richText.highlightHtml('交流接触器 CJX2', ['接触器', 'cjx2']);
+  assert(
+    highlighted.includes('<span style="') && highlighted.includes('>接触器</span>'),
+    'matched keyword must be wrapped in a red span',
+  );
+  assert(highlighted.includes('>CJX2</span>'), 'matching must be case-insensitive');
+  assert(
+    richText.highlightHtml('<b>危险</b>', ['危险']).includes('&lt;b&gt;'),
+    'field text must be HTML-escaped before wrapping in rich-text nodes',
+  );
+  assert(
+    richText.fieldHtml('普通文本', []).startsWith('<div style="') &&
+      richText.fieldHtml('普通文本', []).endsWith('</div>'),
+    'every field must be wrapped in a styled div',
+  );
+  const richItems = richText.attachRichText(
+    [{ name: '交流接触器', qty: '5', unit: '个' }],
+    ['接触器'],
+    { name: 'name', quantity: (item) => richText.quantitySegments(item.qty, item.unit) },
+  );
+  assert(
+    richItems[0].rich.name.includes('接触器</span>') && richItems[0].rich.quantity.includes('个'),
+    'attachRichText must attach rich nodes per field',
+  );
+
   // 403 FORBIDDEN 保留服务端具体原因
   const forbidden = formatApiError(
     { code: 'FORBIDDEN', message: '没有操作该报修单的权限' },

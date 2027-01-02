@@ -16,7 +16,10 @@
     />
   </view>
 
-  <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{items.length && !searching}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{searching && items.length}}" class="list-loading-strip" aria-busy="true">
+    <t-loading theme="circular" size="32rpx" text="{{i18n.searching}}" />
+  </view>
 
   <view wx:if="{{loading && !items.length}}" class="state-panel">
     <t-loading theme="circular" size="48rpx" text="{{i18n.loadingWorkTasks}}" />
@@ -29,7 +32,7 @@
     />
   </view>
 
-  <view wx:else class="work-list">
+  <view wx:else class="work-list {{searching ? 'list-loading' : ''}}">
     <view
       wx:for="{{items}}"
       wx:key="id"
@@ -39,17 +42,17 @@
       bind:tap="goDetail"
     >
       <view class="card-topline">
-        <view class="card-date">{{item.start_label || item.end_label}}</view>
+        <view class="card-date"><rich-text class="rich-field" nodes="{{item.rich.date_label}}" /></view>
         <view class="topline-right">
           <t-tag theme="{{item.done ? 'success' : 'warning'}}" variant="light" size="small">
-            {{item.done ? i18n.workStatusDone : i18n.workStatusDoing}}
+            <rich-text class="rich-field" nodes="{{item.rich.status}}" />
           </t-tag>
         </view>
       </view>
       <view class="card-heading">
-        <view class="material-name">{{item.name}}</view>
+        <view class="material-name"><rich-text class="rich-field" nodes="{{item.rich.name}}" /></view>
       </view>
-      <view wx:if="{{item.owner_label}}" class="material-spec">{{item.owner_label}}</view>
+      <view wx:if="{{item.owner_label}}" class="material-spec"><rich-text class="rich-field" nodes="{{item.rich.owner_label}}" /></view>
       <view class="card-divider"></view>
       <view class="card-meta">
         <view class="meta-item progress-item">
@@ -58,12 +61,12 @@
             <view class="progress-track">
               <view class="progress-fill {{item.done ? 'progress-fill-done' : ''}}" style="width: {{item.progress}}%"></view>
             </view>
-            <view class="progress-value">{{item.progress_label}}</view>
+            <view class="progress-value"><rich-text class="rich-field" nodes="{{item.rich.progress_label}}" /></view>
           </view>
         </view>
         <view class="meta-item date-item">
           <view class="meta-label">{{i18n.workEndDateLabel}}</view>
-          <view class="meta-value">{{item.end_label}}</view>
+          <view class="meta-value"><rich-text class="rich-field" nodes="{{item.rich.end_label}}" /></view>
         </view>
         <t-icon class="card-arrow" name="chevron-right" size="36rpx" />
       </view>
@@ -73,7 +76,7 @@
   <view wx:if="{{loadingMore}}" class="load-more">
     <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
   </view>
-  <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+  <view wx:elif="{{items.length && !hasMore && !searching}}" class="load-finished">{{i18n.noMore}}</view>
 
   <t-toast id="work-tasks-toast" />
   <button

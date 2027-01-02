@@ -826,6 +826,36 @@ async function run() {
   );
   assert(page.data.filters.urgency === '非常紧急', 'shared value must be applied');
 
+  // 搜索必查期间进入 searching（列表顶部加载态、旧结果压暗），请求结束恢复；
+  // 列表字段带 rich 节点：外层是带样式的 div，命中关键词包成红色 span。
+  global.__responses = {
+    '/projects': [
+      { id: 1, name: '华星现有项目', enabled: true, is_default: true },
+      { id: 2, name: '二期项目', enabled: true, is_default: false },
+    ],
+    '/procurement/plans': {
+      items: [
+        { id: 12, project_id: 2, name: '交流接触器', model_spec: 'CJX2-2510', planned_qty: '5', unit_name: '个' },
+      ],
+      total: 1,
+    },
+  };
+  page.data.items = [];
+  page.data.fieldValues = {};
+  page.onSearchChange({ detail: { value: '接触器' } });
+  assert(page.data.searching === true, 'search must enter the searching state immediately');
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert(page.data.searching === false, 'searching must clear after the list request settles');
+  const richPlan = page.data.items[0];
+  assert(
+    richPlan && richPlan.rich && richPlan.rich.name.startsWith('<div style='),
+    'list fields must render through rich-text nodes wrapped in a styled div',
+  );
+  assert(
+    richPlan.rich.name.includes('>接触器</span>'),
+    'matched keyword must be wrapped in a red span in the rich-text node',
+  );
+
   // 申购计划行 → 详情页（路由带项目 id，详情请求沿用）
   page.data.items = [{ id: 11, project_id: 2, name: '交流接触器' }];
   let navigatedDetail = '';
