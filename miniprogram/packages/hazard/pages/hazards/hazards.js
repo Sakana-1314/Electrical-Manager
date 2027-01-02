@@ -5,6 +5,7 @@ const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../
 const { getMessages, t } = require('../../../../utils/i18n');
 const { canWriteHazards } = require('../../../../utils/features');
 const { decorateHazard } = require('../../../../utils/hazard');
+const { attachRichText, collectTerms } = require('../../../../utils/richText');
 const {
   buildFieldQuery,
   buildFilterQuery,
@@ -53,6 +54,17 @@ const FIELD_DEFS = [
   { key: 'area', labelKey: 'filterSearchArea', param: 'area' },
 ];
 const PAGE_ROUTE = '/packages/hazard/pages/hazards/hazards';
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  date_label: 'date_label',
+  status: 'status',
+  description: 'description',
+  level: 'level',
+  type_label: 'type_label',
+  inspection_area: 'inspection_area',
+  rectify_person: (item) => item.rectify_person_label || t('notSet'),
+  due_label: 'due_label',
+};
 
 /** 把字段定义转成组件要的 `{ key, label, placeholder }`（label 走 i18n）。 */
 function toFieldDefs() {
@@ -91,6 +103,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     backTopVisible: false,
     resultCount: '',
     canWrite: false,
@@ -194,7 +208,7 @@ Page({
 
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadHazards(true);
   },
 
@@ -213,6 +227,7 @@ Page({
       filters,
       fieldValues,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      searching: true,
     });
     void this.loadHazards(true);
   },
@@ -304,6 +319,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     try {
       const data = {
         page,
@@ -319,7 +335,7 @@ Page({
       if (requestId !== this.requestId) {
         return;
       }
-      const incoming = (result.items || []).map(decorateHazard);
+      const incoming = attachRichText((result.items || []).map(decorateHazard), terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -334,7 +350,7 @@ Page({
       }
     } finally {
       if (requestId === this.requestId) {
-        this.setData({ loading: false, loadingMore: false });
+        this.setData({ loading: false, loadingMore: false, searching: false });
       }
     }
   },

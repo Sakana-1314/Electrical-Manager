@@ -893,6 +893,47 @@ for (const file of ['app.wxss'].concat(listStyles('pages'), listStyles('componen
   }
 }
 
+// 列表搜索：结果字段统一用 rich-text 渲染（命中词标红），搜索 / 筛选重查期间显示加载态并压暗旧列表。
+{
+  const richTextSource = read('utils/richText.js');
+  for (const snippet of ['<div style="', 'function attachRichText(', 'function collectTerms(']) {
+    if (!richTextSource.includes(snippet)) {
+      throw new Error(`utils/richText.js must provide rich-text node generation: ${snippet}`);
+    }
+  }
+  const listPages = [
+    'inventory/inventory',
+    'huaxing-inventory/huaxing-inventory',
+    'stock-materials/stock-materials',
+    'records/records',
+    'material-codes/material-codes',
+    'purchase-plans/purchase-plans',
+    'purchase-records/purchase-records',
+    'ledger/ledger',
+    'hazards/hazards',
+    'work-tasks/work-tasks',
+    'repair-report/repair-report',
+    'repair-accept/repair-accept',
+    'repair-stats/repair-stats',
+  ];
+  for (const page of listPages) {
+    const script = read(`${pageDir(page)}.js`);
+    const markup = read(`${pageDir(page)}.wxml`);
+    if (!script.includes("require('../../../../utils/richText')") || !script.includes('attachRichText(')) {
+      throw new Error(`pages/${page}.js must render list fields through rich-text`);
+    }
+    if (!markup.includes('<rich-text') || !markup.includes('nodes="{{item.rich.')) {
+      throw new Error(`pages/${page}.wxml must render item text with rich-text nodes`);
+    }
+    if (!script.includes('searching: true') || !script.includes('searching: false')) {
+      throw new Error(`pages/${page}.js must track searching while list reloads`);
+    }
+    if (!markup.includes('class="list-loading-strip"') || !markup.includes("list-loading'")) {
+      throw new Error(`pages/${page}.wxml must show list loading state during search`);
+    }
+  }
+}
+
 // 列表页筛选面板（.filter-panel）是页面里唯一的筛选入口：旧的常驻下拉必须彻底退场。
 {
   for (const page of [

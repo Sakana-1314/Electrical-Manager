@@ -1,6 +1,7 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { operationsToRows } = require('../../../../utils/inventory');
+const { attachRichText, collectTerms, quantitySegments } = require('../../../../utils/richText');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { getMessages, t } = require('../../../../utils/i18n');
 const {
@@ -26,6 +27,20 @@ const FIELD_DEFS = [
   { key: 'materialName', labelKey: 'filterSearchName', param: 'material_name' },
   { key: 'operationNo', labelKey: 'filterSearchOperationNo', param: 'operation_no' },
 ];
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  occurred_at_label: 'occurred_at_label',
+  operation_type_label: 'operation_type_label',
+  reversed_label: (item) => (item.is_reversed ? t('operationReversed') : ''),
+  material_name: 'material_name',
+  model_spec: 'model_spec',
+  quantity: (item) => quantitySegments(item.quantity, item.quantity_unit),
+  stock_change_label: 'stock_change_label',
+  business_reason: 'business_reason',
+  receiver_name_label: 'receiver_name_label',
+  subitem_no_label: 'subitem_no_label',
+  operation_no: 'operation_no',
+};
 
 function toFieldDefs() {
   return FIELD_DEFS.map((field) => ({
@@ -117,6 +132,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     backTopVisible: false,
     resultCount: '',
     i18n: getMessages(),
@@ -170,7 +187,7 @@ Page({
   },
 
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadRecords(true);
   },
 
@@ -190,6 +207,7 @@ Page({
       fieldValues,
       filtered:
         hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      searching: true,
     });
     void this.loadRecords(true);
   },
@@ -202,6 +220,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     try {
       const data = {
         page,
@@ -216,7 +235,7 @@ Page({
       if (requestId !== this.requestId) {
         return;
       }
-      const incoming = (result.items || []).map(decorateRecord);
+      const incoming = attachRichText((result.items || []).map(decorateRecord), terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       const total = result.total || 0;
       this.setData({
@@ -233,7 +252,7 @@ Page({
       }
     } finally {
       if (requestId === this.requestId) {
-        this.setData({ loading: false, loadingMore: false });
+        this.setData({ loading: false, loadingMore: false, searching: false });
       }
     }
   },

@@ -1,6 +1,7 @@
 const toastModule = require('tdesign-miniprogram/toast/index');
 const { request } = require('../../../../utils/request');
 const { decorateStock } = require('../../../../utils/inventory');
+const { attachRichText, collectTerms, quantitySegments } = require('../../../../utils/richText');
 const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, isAllowedShareValue, readShareParams } = require('../../../../utils/share');
 const { resolveInventorySource } = require('../../../../utils/features');
@@ -36,6 +37,14 @@ const FIELD_DEFS = [
   { key: 'name', labelKey: 'filterSearchName', param: 'name' },
   { key: 'modelSpec', labelKey: 'filterSearchModelSpec', param: 'model_spec' },
 ];
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  name: 'name',
+  model_spec: 'model_spec',
+  quantity: (item) => quantitySegments(item.current_qty, item.unit_name),
+  first_inbound_label: 'first_inbound_label',
+  stock_status_label: 'stock_status_label',
+};
 
 function stockStatusSection() {
   return {
@@ -82,6 +91,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     backTopVisible: false,
     resultCount: '',
     lastImportAtLabel: '',
@@ -183,7 +194,7 @@ Page({
 
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadInventory(true);
   },
 
@@ -203,6 +214,7 @@ Page({
       filters,
       fieldValues,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      searching: true,
     });
     void this.loadInventory(true);
   },
@@ -225,6 +237,7 @@ Page({
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
     this.setData(reset ? { loading: true } : { loadingMore: true });
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     try {
       // 精简模式只有关键字搜索（后端精简接口只认 keyword）。
       const query = {
@@ -251,7 +264,7 @@ Page({
       }
       // 精简条目无 uuid/库存状态：统一补 current_qty 与行键，仅展示数量。
       // Pro 条目额外把首次入库时间格式化成卡片顶栏文案（没有入库流水时留空，顶栏该段不渲染）。
-      const incoming = this.data.liteMode
+      const baseItems = this.data.liteMode
         ? (result.items || []).map((item) => ({
             ...item,
             key: item.id,
@@ -259,6 +272,7 @@ Page({
             is_lite: true,
           }))
         : (result.items || []).map((item) => ({ ...item, key: item.uuid, is_lite: false, ...decorateStock(item) }));
+      const incoming = attachRichText(baseItems, terms, RICH_FIELDS);
       const items = reset ? incoming : [...this.data.items, ...incoming];
       this.setData({
         items,
@@ -273,7 +287,7 @@ Page({
       }
     } finally {
       if (requestId === this.requestId) {
-        this.setData({ loading: false, loadingMore: false });
+        this.setData({ loading: false, loadingMore: false, searching: false });
       }
     }
   },

@@ -14,7 +14,10 @@
     />
   </view>
 
-  <view wx:if="{{items.length}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{items.length && !searching}}" class="result-count">{{resultCount}}</view>
+  <view wx:if="{{searching && items.length}}" class="list-loading-strip" aria-busy="true">
+    <t-loading theme="circular" size="32rpx" text="{{i18n.searching}}" />
+  </view>
 
   <view wx:if="{{loading && !items.length}}" class="state-panel">
     <t-loading theme="circular" size="48rpx" text="{{i18n.loadingRecords}}" />
@@ -24,7 +27,7 @@
     <t-empty icon="time" description="{{keyword || filtered ? i18n.recordsEmptyFiltered : i18n.recordsEmpty}}" />
   </view>
 
-  <view wx:else class="records-list">
+  <view wx:else class="records-list {{searching ? 'list-loading' : ''}}">
     <view
       wx:for="{{items}}"
       wx:key="row_key"
@@ -34,46 +37,46 @@
       bind:tap="openDetail"
     >
       <view class="card-topline">
-        <view class="card-date">{{item.occurred_at_label}}</view>
+        <view class="card-date"><rich-text class="rich-field" nodes="{{item.rich.occurred_at_label}}" /></view>
         <view class="topline-right">
-          <t-tag wx:if="{{item.is_reversed}}" theme="default" variant="light" size="small">{{i18n.operationReversed}}</t-tag>
+          <t-tag wx:if="{{item.is_reversed}}" theme="default" variant="light" size="small"><rich-text class="rich-field" nodes="{{item.rich.reversed_label}}" /></t-tag>
           <t-tag theme="{{item.operation_type_theme}}" variant="light" size="small">
-            {{item.operation_type_label}}
+            <rich-text class="rich-field" nodes="{{item.rich.operation_type_label}}" />
           </t-tag>
         </view>
       </view>
       <view class="card-heading">
-        <view class="material-name">{{item.material_name}}</view>
+        <view class="material-name"><rich-text class="rich-field" nodes="{{item.rich.material_name}}" /></view>
       </view>
-      <view wx:if="{{item.model_spec}}" class="material-spec">{{item.model_spec}}</view>
+      <view wx:if="{{item.model_spec}}" class="material-spec"><rich-text class="rich-field" nodes="{{item.rich.model_spec}}" /></view>
       <view class="card-divider"></view>
       <view class="card-meta">
         <view class="meta-item">
           <view class="meta-label">{{i18n.quantityLabel}}</view>
-          <view class="quantity-value">{{item.quantity}}<text wx:if="{{item.quantity_unit}}" class="quantity-unit">{{item.quantity_unit}}</text></view>
+          <view class="quantity-value"><rich-text class="rich-field" nodes="{{item.rich.quantity}}" /></view>
         </view>
         <view class="meta-item change-item">
           <view class="meta-label">{{i18n.stockChange}}</view>
-          <view class="meta-value">{{item.stock_change_label}}</view>
+          <view class="meta-value"><rich-text class="rich-field" nodes="{{item.rich.stock_change_label}}" /></view>
         </view>
         <t-icon class="card-arrow" name="chevron-right" size="36rpx" />
       </view>
       <view class="detail-list">
         <view class="detail-row">
           <view class="detail-label">{{i18n.outboundPurpose}}</view>
-          <view class="detail-value">{{item.business_reason}}</view>
+          <view class="detail-value"><rich-text class="rich-field" nodes="{{item.rich.business_reason}}" /></view>
         </view>
         <view class="detail-row" wx:if="{{item.operation_type === 'OUTBOUND'}}">
           <view class="detail-label">{{i18n.receiverName}}</view>
-          <view class="detail-value">{{item.receiver_name_label}}</view>
+          <view class="detail-value"><rich-text class="rich-field" nodes="{{item.rich.receiver_name_label}}" /></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.subitemNo}}</view>
-          <view class="detail-value">{{item.subitem_no_label}}</view>
+          <view class="detail-value"><rich-text class="rich-field" nodes="{{item.rich.subitem_no_label}}" /></view>
         </view>
         <view class="detail-row">
           <view class="detail-label">{{i18n.operationNo}}</view>
-          <view class="detail-value">{{item.operation_no}}</view>
+          <view class="detail-value"><rich-text class="rich-field" nodes="{{item.rich.operation_no}}" /></view>
         </view>
       </view>
     </view>
@@ -82,7 +85,7 @@
   <view wx:if="{{loadingMore}}" class="load-more">
     <t-loading theme="circular" size="36rpx" text="{{i18n.loadMore}}" />
   </view>
-  <view wx:elif="{{items.length && !hasMore}}" class="load-finished">{{i18n.noMore}}</view>
+  <view wx:elif="{{items.length && !hasMore && !searching}}" class="load-finished">{{i18n.noMore}}</view>
   <t-toast id="records-toast" />
   <button
     wx:if="{{backTopVisible}}"

@@ -10,6 +10,7 @@ const { buildRedirectQuery } = require('../../../../utils/navigation');
 const { buildSharePath, readShareParams } = require('../../../../utils/share');
 const { getMessages, t } = require('../../../../utils/i18n');
 const { formatDateTime, importTimeLabel } = require('../../../../utils/time');
+const { attachRichText, collectTerms, quantitySegments } = require('../../../../utils/richText');
 const {
   buildFieldQuery,
   buildFilterQuery,
@@ -47,6 +48,15 @@ const FIELD_DEFS = [
   { key: 'modelSpec', labelKey: 'filterSearchModelSpec', param: 'model_spec' },
   { key: 'materialCode', labelKey: 'filterSearchMaterialCode', param: 'material_code' },
 ];
+/** 列表卡各字段的 rich-text 定义：命中的搜索词标红。 */
+const RICH_FIELDS = {
+  first_inbound_date_label: 'first_inbound_date_label',
+  material_code: 'material_code',
+  name: (item) => item.name || t('notSet'),
+  model_spec: 'model_spec',
+  quantity: (item) => quantitySegments(item.quantity, item.quantity_unit),
+  purchaser: (item) => item.purchaser || t('notSet'),
+};
 const PAGE_ROUTE = '/packages/warehouse/pages/huaxing-inventory/huaxing-inventory';
 
 /** 分享里的多选值用 | 分隔（与后端「任一」匹配一致），还原成数组。 */
@@ -107,6 +117,8 @@ Page({
     hasMore: false,
     loading: true,
     loadingMore: false,
+    /** 正在按新的搜索 / 筛选条件重查：列表顶部显示加载态、旧列表压暗禁点。 */
+    searching: false,
     resultCount: '',
     backTopVisible: false,
     lastImportAtLabel: '',
@@ -292,7 +304,7 @@ Page({
 
   /** 收起态搜索框：只做综合搜索（跨字段），多字段组合在筛选面板里。 */
   onSearchChange(event) {
-    this.setData({ keyword: (event.detail && event.detail.value) || '' });
+    this.setData({ keyword: (event.detail && event.detail.value) || '', searching: true });
     void this.loadInventory(true);
   },
 
@@ -312,6 +324,7 @@ Page({
       filters,
       fieldValues,
       filtered: hasActiveFilter(filters, FILTER_SECTIONS) || countFieldValues(fieldValues, FIELD_DEFS) > 0,
+      searching: true,
     });
     void this.loadInventory(true);
   },
@@ -319,7 +332,10 @@ Page({
   /** 内存快照筛选 + 分页（与后端 Search 同语义，不发网络请求）。 */
   async loadInventory(reset) {
     if (!reset && (this.data.loading || this.data.loadingMore || !this.data.hasMore)) return;
-    if (!this.snapshot) return;
+    if (!this.snapshot) {
+      this.setData({ searching: false });
+      return;
+    }
     const requestId = (this.requestId || 0) + 1;
     this.requestId = requestId;
     const page = reset ? 1 : this.data.page + 1;
@@ -329,9 +345,10 @@ Page({
       ...buildFieldQuery(this.data.fieldValues, FIELD_DEFS),
       ...buildFilterQuery(this.data.filters, FILTER_SPEC),
     };
+    const terms = collectTerms(this.data.keyword, this.data.fieldValues);
     const result = querySnapshot(this.snapshot, query, page, this.data.pageSize);
     if (requestId !== this.requestId) return;
-    const incoming = result.items.map(decorateItem);
+    const incoming = attachRichText(result.items.map(decorateItem), terms, RICH_FIELDS);
     const items = reset ? incoming : [...this.data.items, ...incoming];
     this.setData({
       items,
@@ -341,6 +358,7 @@ Page({
       hasMore: items.length < result.total,
       loading: false,
       loadingMore: false,
+      searching: false,
     });
   },
 
