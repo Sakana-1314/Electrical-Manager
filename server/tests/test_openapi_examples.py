@@ -210,11 +210,19 @@ def test_response_examples_match_their_schema() -> None:
     assert problems == []
 
 
+# 个别接口的错误码与状态码默认映射不同（如登录 403 在启用 Turnstile 时返回 TURNSTILE_FAILED）。
+_OPERATION_ERROR_OVERRIDES: dict[tuple[str, str, str], tuple[str, str]] = {
+    ("POST", "/api/v1/auth/login", "403"): ("TURNSTILE_FAILED", "请完成人机验证后重试"),
+}
+
+
 def test_error_response_examples_use_real_error_codes() -> None:
     """错误响应示例要给真实错误码 + 对应文案，不能是 code/message 打架的假数据。"""
     offenders = []
     for method, path, status, media in _json_responses():
-        expected = _ERROR_BY_STATUS.get(status)
+        expected = _OPERATION_ERROR_OVERRIDES.get((method, path, status)) or _ERROR_BY_STATUS.get(
+            status
+        )
         if expected is None:
             continue
         example = media["example"]
