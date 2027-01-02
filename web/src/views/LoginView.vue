@@ -10,6 +10,7 @@ import { resolveLandingRouteName } from '@/utils/navigation'
 import { LOGO_URL } from '@/constants/branding'
 import LoginTerminal, { type TerminalScene } from '@/components/LoginTerminal.vue'
 import TurnstileField from '@/components/TurnstileField.vue'
+import { loadTurnstile, turnstileEnabled } from '@/utils/turnstile'
 import {
   hasHandoffIntent,
   sessionHandoffRequest,
@@ -25,6 +26,20 @@ const loading = ref(false)
 const model = reactive({ username: '', password: '' })
 /** 账号密码表单里的 Turnstile 组件（只有密码页签会挂载，用函数 ref 同时覆盖两个模板分支）。 */
 const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
+/** Turnstile 配置开启后，未拿到有效令牌前不允许提交登录。 */
+const turnstileReady = ref(false)
+const turnstileRequired = computed(() => turnstileEnabled())
+const loginDisabled = computed(
+  () => loading.value || (turnstileRequired.value && !turnstileReady.value),
+)
+const loginLabel = computed(() =>
+  turnstileRequired.value && !turnstileReady.value ? '请先完成人机验证' : '登录',
+)
+
+function onTurnstileTokenChange(ready: boolean) {
+  turnstileReady.value = ready
+}
+
 /**
  * 油猴脚本的交接模式：`?userscript=1&origin=…&session=…`，且来源在白名单里。
  * 有值时登录成功不跳转，改为等待用户点「授权」。
@@ -110,6 +125,10 @@ const mobileUserAgent =
 /** 手机端扫码不方便，改为一键通过 URL Scheme 拉起小程序授权页。 */
 const isMobile = computed(() => mobileUserAgent || narrowScreen.value)
 const qrTabLabel = computed(() => (isMobile.value ? '小程序授权' : '小程序扫码'))
+// 切出 / 切回密码页签时组件会卸载重建，按钮立即回到禁用态，等新挑战完成后再放开。
+watch(activeTab, (tab) => {
+  if (tab !== 'password') turnstileReady.value = false
+})
 
 /**
  * 扫码 / 小程序授权面板统一视图：所有状态只用 title + description + 一个主操作，
@@ -196,7 +215,7 @@ async function submit() {
     if (turnstile?.enabled) {
       turnstileToken = await turnstile.token()
       if (!turnstileToken) {
-        message.warning('请完成人机验证后重试')
+        message.warning('请先完成人机验证')
         return
       }
     }
@@ -346,6 +365,8 @@ watch(isMobile, (mobile) => {
 
 // 默认页签就是扫码登录，mount 时 watch 不会触发，这里主动创建一次会话。
 void startQrLogin()
+// Turnstile 脚本体积不小且要经过边缘节点：进入登录页就提前下载，切到密码页签时少等一次网络往返。
+if (turnstileEnabled()) void loadTurnstile().catch(() => undefined)
 
 const authorizing = ref(false)
 
@@ -529,10 +550,21 @@ onBeforeUnmount(() => {
                         placeholder="密码"
                         @keyup.enter="submit"
                     /></n-form-item>
-                    <TurnstileField v-if="activeTab === 'password'" ref="turnstileFieldRef" />
-                    <n-button type="primary" block size="large" :loading="loading" @click="submit"
-                      >登录</n-button
+                    <TurnstileField
+                      v-if="activeTab === 'password'"
+                      ref="turnstileFieldRef"
+                      @token-change="onTurnstileTokenChange"
+                    />
+                    <n-button
+                      type="primary"
+                      block
+                      size="large"
+                      :loading="loading"
+                      :disabled="loginDisabled"
+                      @click="submit"
                     >
+                      {{ loginLabel }}
+                    </n-button>
                   </n-form>
                 </n-tab-pane>
               </n-tabs>
@@ -559,10 +591,21 @@ onBeforeUnmount(() => {
                       placeholder="密码"
                       @keyup.enter="submit"
                   /></n-form-item>
-                  <TurnstileField v-if="activeTab === 'password'" ref="turnstileFieldRef" />
-                  <n-button type="primary" block size="large" :loading="loading" @click="submit"
-                    >登录</n-button
+                  <TurnstileField
+                    v-if="activeTab === 'password'"
+                    ref="turnstileFieldRef"
+                    @token-change="onTurnstileTokenChange"
+                  />
+                  <n-button
+                    type="primary"
+                    block
+                    size="large"
+                    :loading="loading"
+                    :disabled="loginDisabled"
+                    @click="submit"
                   >
+                    {{ loginLabel }}
+                  </n-button>
                 </n-form>
               </n-tab-pane>
               <n-tab-pane name="qr" :tab="qrTabLabel">

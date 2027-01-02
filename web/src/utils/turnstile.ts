@@ -86,6 +86,13 @@ export function loadTurnstile(): Promise<TurnstileApi> {
   return scriptPromise
 }
 
+export interface TurnstileWidgetHandlers {
+  /** 令牌变化：挑战成功给非空 token；过期 / 重置 / 失败 / 卸载给空串。 */
+  onToken?: (token: string) => void
+  /** 挑战失败或脚本加载失败的错误提示（已做用户可读处理）。 */
+  onError?: (message: string) => void
+}
+
 export interface TurnstileWidget {
   /** 当前持有的令牌（挑战成功后才非空）。 */
   token(): string
@@ -108,6 +115,7 @@ const TOKEN_TIMEOUT_MS = 20_000
 export function renderTurnstile(
   container: HTMLElement,
   theme: 'auto' | 'light' | 'dark' = 'auto',
+  handlers: TurnstileWidgetHandlers = {},
 ): TurnstileWidget {
   if (!turnstileEnabled()) {
     return {
@@ -124,14 +132,19 @@ export function renderTurnstile(
   let waiters: Array<(token: string) => void> = []
   let failure: string | null = null
 
+  const setToken = (token: string) => {
+    currentToken = token
+    handlers.onToken?.(token)
+  }
   const settle = (token: string) => {
     const pending = waiters
     waiters = []
     for (const resolve of pending) resolve(token)
   }
   const fail = (message: string) => {
-    currentToken = ''
     failure = message
+    setToken('')
+    handlers.onError?.(message)
     // 失败时让等待方立刻失败，而不是等到超时。
     const pending = waiters
     waiters = []
@@ -147,14 +160,14 @@ export function renderTurnstile(
         theme,
         callback: (token) => {
           failure = null
-          currentToken = token
+          setToken(token)
           settle(token)
         },
         'expired-callback': () => {
-          currentToken = ''
+          setToken('')
         },
         'timeout-callback': () => {
-          currentToken = ''
+          setToken('')
         },
         'error-callback': () => {
           fail('人机验证失败，请重试')
@@ -165,21 +178,21 @@ export function renderTurnstile(
       })
     })
     .catch(() => {
-      fail('人机验证加载失败，请刷新页面后重试')
+      if (!disposed) fail('人机验证加载失败，请刷新页面后重试')
     })
 
   return {
     enabled: true,
     token: () => currentToken,
     reset() {
-      currentToken = ''
       failure = null
+      setToken('')
       if (!widgetId || !window.turnstile) return
       window.turnstile.reset(widgetId)
     },
     dispose() {
       disposed = true
-      currentToken = ''
+      setToken('')
       if (widgetId && window.turnstile) {
         try {
           window.turnstile.remove(widgetId)

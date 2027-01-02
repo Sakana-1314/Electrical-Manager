@@ -224,6 +224,42 @@ describe('登录页的油猴授权模式', () => {
       wrapper.unmount()
     })
 
+    it('Turnstile 未完成前登录按钮禁用并提示请先完成人机验证，完成后恢复登录', async () => {
+      vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key-login')
+      let options: Record<string, unknown> = {}
+      window.turnstile = {
+        render: vi.fn((_container: unknown, renderOptions: Record<string, unknown>) => {
+          options = renderOptions
+          return 'widget-1'
+        }),
+        reset: vi.fn(),
+        remove: vi.fn(),
+      } as never
+
+      const wrapper = await mountLogin('/login')
+      await wrapper
+        .findAll('.n-tabs-tab')
+        .find((b) => b.text() === '账号密码')!
+        .trigger('click')
+      await flushPromises()
+
+      const loginButton = () =>
+        wrapper
+          .findAll('button')
+          .find((b) => b.text().includes('请先完成人机验证') || b.text() === '登录')!
+      expect(loginButton().text()).toContain('请先完成人机验证')
+      expect(loginButton().attributes('disabled')).toBeDefined()
+
+      ;(options.callback as (token: string) => void)('turnstile-token-ok')
+      await flushPromises()
+      expect(loginButton().text()).toBe('登录')
+      expect(loginButton().attributes('disabled')).toBeUndefined()
+
+      wrapper.unmount()
+      delete (window as { turnstile?: unknown }).turnstile
+      vi.unstubAllEnvs()
+    })
+
     it('账号密码登录把 Turnstile 令牌放进 X-Turnstile-Token 请求头并重置验证', async () => {
       vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key-login')
       api.login.mockResolvedValue({
