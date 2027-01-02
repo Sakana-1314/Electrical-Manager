@@ -401,7 +401,7 @@ onBeforeUnmount(() => {
 
         <div class="brand__copy">
           <p class="brand__eyebrow">ELECTRICAL · SMART WORKSHOP</p>
-          <h1>备件有数，台账有据，<br /><em>检修心里有底。</em></h1>
+          <h1>备件有数，<br /><em>台账有据。</em></h1>
           <p class="brand__lead">
             二级库、申购、台账、隐患与智能体在同一处协同，让检修与备件管理的每一步都清晰可循。
           </p>
