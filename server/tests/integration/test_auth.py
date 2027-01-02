@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+from urllib.parse import parse_qsl
 from uuid import UUID
 
+import httpx
 import pytest
 from httpx import AsyncClient
 
 from tests.conftest import DEFAULT_ORGANIZATION_ID, auth_headers, project_session
+from tests.go_upstream import UpstreamStub
 from tests.testkit.accounts import create_mini_program_user
 from tests.testkit.security import create_access_token
 
@@ -67,6 +70,80 @@ async def test_change_my_password_requires_only_login(client: AsyncClient) -> No
         "/api/v1/auth/login", json={"username": "self-password", "password": "new-pass-123"}
     )
     assert new_login.status_code == 200, new_login.text
+
+
+@pytest.mark.asyncio
+async def test_login_requires_turnstile_when_enabled(client: AsyncClient) -> None:
+    """开启 Turnstile 时，登录必须携带通过 siteverify 且 action / hostname 匹配的人机令牌。"""
+    seen: list[dict[str, str]] = []
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        form = {key: value for key, value in parse_qsl(request.content.decode(), keep_blank_values=True)}
+        seen.append(form)
+        token = form.get("response", "")
+        if token == "good-token":
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "action": "login",
+                    "hostname": "electrical.yangrucheng.top",
+                },
+            )
+        if token == "wrong-action":
+            return httpx.Response(
+                200,
+                json={
+                    "success": True,
+                    "action": "other",
+                    "hostname": "electrical.yangrucheng.top",
+                },
+            )
+        return httpx.Response(
+            200, json={"success": False, "error-codes": ["invalid-input-response"]}
+        )
+
+    stub = UpstreamStub(handler)
+    stub.start()
+    try:
+        configured = await client.post(
+            "/__test__/auth/turnstile",
+            json={
+                "enabled": True,
+                "secret": "test-secret",
+                "hostnames": ["electrical.yangrucheng.top"],
+                "base_url": stub.base_url,
+            },
+        )
+        assert configured.status_code == 200, configured.text
+
+        missing = await client.post(
+            "/api/v1/auth/login", json={"username": "admin", "password": "123456"}
+        )
+        assert missing.status_code == 403, missing.text
+        assert missing.json()["code"] == "TURNSTILE_FAILED"
+        assert seen == []
+
+        bad = await client.post(
+            "/api/v1/auth/login",
+            headers={"X-Turnstile-Token": "wrong-action"},
+            json={"username": "admin", "password": "123456"},
+        )
+        assert bad.status_code == 403, bad.text
+        assert bad.json()["code"] == "TURNSTILE_FAILED"
+
+        ok = await client.post(
+            "/api/v1/auth/login",
+            headers={"X-Turnstile-Token": "good-token"},
+            json={"username": "admin", "password": "123456"},
+        )
+        assert ok.status_code == 200, ok.text
+        assert ok.json()["access_token"]
+        assert seen[-1]["secret"] == "test-secret"
+        assert seen[-1]["response"] == "good-token"
+    finally:
+        await client.post("/__test__/auth/turnstile", json={"enabled": False})
+        stub.stop()
 
 
 @pytest.mark.asyncio

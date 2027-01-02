@@ -102,7 +102,7 @@ web/src/
 
 | 路径 | name | 组件文件 | 鉴权 | 职责 |
 | --- | --- | --- | --- | --- |
-| `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：左侧深色科技风品牌面板（网格 / 极光 / 能力点 / `LoginTerminal` AI 终端），右侧表单卡片；默认「小程序扫码」页签通过 SSE 长连接（服务端 15 秒心跳）等待结果，另一个页签保留账号密码登录；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
+| `/login` | `login` | `views/LoginView.vue` | 无（公开 `meta.public`） | 登录页：左侧深色科技风品牌面板（网格 / 极光 / 能力点 / `LoginTerminal` AI 终端），右侧表单卡片；默认「小程序扫码」页签通过 SSE 长连接（服务端 15 秒心跳）等待结果，另一个页签保留账号密码登录；配置 `VITE_TURNSTILE_SITE_KEY` 后账号密码表单在密码页签激活时挂载 `TurnstileField`（显式渲染 `action=login`，提交时把令牌写入 `X-Turnstile-Token` 请求头，提交结束 `reset()` 换新令牌，未配置时不渲染、不附带请求头，兼容旧后端）；扫码会话成功后在原页写入登录态并支持 `?redirect=` 回跳 |
 | `/web-open` | `web-open` | `views/WebOpenView.vue` | 无（公开 `meta.public`） | 小程序「进入网页版」：读取 `?code=`（一次性登录交接码），调 `POST /auth/handoff-codes/{code}/exchange` 换取完整会话（access + refresh + user）并写入本地，按 `?project_id=` 应用当前项目并在跳转前拉取项目列表写回本地（缺省时回退默认项目，避免申购写操作报 `PROJECT_REQUIRED`），然后跳落地路由；code 读取后立即从地址栏清除；无效时给出「用账号密码登录」兜底；小程序 web-view 环境由 `main.ts` 通过微信 JS-SDK 的 `wx.miniProgram.getEnv` 检测（`utils/miniProgramWebview.ts`），据此在左下角用户菜单显示「退出网页版」 |
 | `/` | — | `layouts/AppLayout.vue` | 需登录 | 布局壳：顶部标签栏（`layouts/AppTabs.vue`，也是导航条本身）+ 侧边菜单 + 左下角用户菜单（移动端抽屉） |
 | `/dashboard` | `dashboard` | `views/dashboard/DashboardView.vue` | 需登录 | 工作台：按模块（二级库 / 二级库 Lite / 申购 / 隐患 / 台账）分组的可点击指标卡（`inventoryApi.summary` + `hazardApi.stats`，模块卡片跟随读权限位，标准 / 二级库 Lite 可同时出现；台账卡片显示台账总数 / 父台账 / 叶子台账 / 标签数）、按写权限出现的快捷操作、低库存提醒与最近出入库两栏；各块独立请求、独立失败 |
@@ -305,6 +305,7 @@ web/src/
 | `ImageUploader.vue` | 图片上传（校验类型/大小、多选后本地排队、最多 2 个并发、逐项进度与失败重试、删除二次确认、预览） | props：`files: FileObject[]`、`disabled?`、`max?`（默认 9）；emit：`update:files` |
 | `LoadingMask.vue` | 元素内局部加载遮罩（模糊宿主 + 居中 loading） | props：`show: boolean`、`text?: string` |
 | `LoginTerminal.vue` | 登录页左侧品牌区的装饰性 AI 终端卡片：内置场景洗牌轮播、逐字打字与 Thinking 动效（`prefers-reduced-motion` 时直接展示整段），不发送真实请求 | props：`scenes: TerminalScene[]`（`{ ask, answer }`） |
+| `TurnstileField.vue` | 账号密码登录的 Cloudflare Turnstile 人机验证：仅在密码页签挂载，显式渲染 widget（`action=login`），暴露 `token()`（未完成时等待，超时 / 失败返回空串）与 `reset()`（提交结束换新令牌）；未配置 `VITE_TURNSTILE_SITE_KEY` 时不渲染；随深浅色主题重建 widget | 无 props（由父组件 `v-if` 控制挂载）；`defineExpose: { token, reset, enabled }` |
 | `MaterialCodeSelector.vue` | 物料编码库弹窗选择器，支持按编码/名称/型号检索分页 | props：`modelValue: string`、`defaultName?`、`defaultModelSpec?`、`disabled?`；emits：`update:modelValue`、`select: [MaterialCodeLibrary]` |
 | `MaterialSelector.vue` | 二级库物资下拉选择（默认候选走 `stockMaterialCache` 的 15s 共享缓存，关键词搜索 300ms 防抖并丢弃过期响应，始终合并已选物资以免显示裸 id；支持排除已选） | props：`value: number \| null`、`selected?: StockMaterial \| null`、`disabled?`、`excludeIds?: number[]`；emits：`update:value`、`select: [StockMaterial?]` |
 | `RouteProgress.vue` | 路由切换顶部进度条（无渲染输出，须放在 `n-loading-bar-provider` 内）：导航开始启动、结束收起、代码块加载失败标红；同路由只改 query 不触发 | 无 props / emits |
@@ -1045,6 +1046,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `RefreshTokenDays` | `APP_REFRESH_TOKEN_DAYS` | `int` | `7` | `≥1` |
 | `LoginMaxAttempts` | `APP_LOGIN_MAX_ATTEMPTS` | `int` | `20` | `≥1`；同一客户端 IP 连续登录失败达到该次数后锁定（第 N 次失败仍返回 401，之后返回 429）；不按用户名，避免替别人封号 |
 | `LoginLockMinutes` | `APP_LOGIN_LOCK_MINUTES` | `int` | `15` | `≥1`；锁定分钟数，同时作为失败计数的固定窗口长度 |
+| `Turnstile` | `APP_TURNSTILE_ENABLED` / `APP_TURNSTILE_SECRET` / `APP_TURNSTILE_HOSTNAMES` | `struct` | 关闭 | 账号密码登录人机验证（Cloudflare Turnstile）；启用时 Secret 与 hostname 白名单（逗号分隔）必填；登录强制校验 `X-Turnstile-Token` 请求头（siteverify 的 `success` / `action=login` / `hostname` 全部通过），失败返回 403 `TURNSTILE_FAILED` 且不进入失败计数；前端对应 `VITE_TURNSTILE_SITE_KEY` |
 | `FernetKey` | `APP_FERNET_KEY` | `string` | `""` | 为空时由 `APP_JWT_SECRET` 派生（经 SHA-256 定长，`internal/security`），影响用户接口令牌密文可解密性 |
 | `WechatMiniProgramAppID` | `APP_WECHAT_MINI_PROGRAM_APP_ID` | `string` | `""` | 多个 AppID 逗号分隔，顺序须与 secret 一致（数量或唯一性不符返回 503 `WECHAT_CONFIGURATION_INVALID`） |
 | `WechatMiniProgramAppSecret` | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | `string` | `""` | 同上，仅后端保存 |
@@ -1090,6 +1092,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_FEISHU_WEBHOOK_*` / `APP_DINGTALK_WEBHOOK_*` | 地址 / 密钥 / 订阅事件 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 智能体模型接口（OpenAI 兼容）；默认 `false`，未开启时站内智能体不可用、MCP 工具能力不受影响 |
 | `APP_AGENT_WECHAT_BOT_BASE_URL` / `APP_AGENT_WECHAT_BOT_CLIENT_VERSION` | 微信 ClawBot 地址与协议版本；默认官方地址 / `3.0.0`，服务端需能访问外网 |
+| `APP_TURNSTILE_ENABLED` / `APP_TURNSTILE_SECRET` / `APP_TURNSTILE_HOSTNAMES` | 账号密码登录人机验证（Cloudflare Turnstile）；默认 `false` / 空 / 空，启用时 Secret 与 hostname 白名单必填 |
 | `APP_LOG_DIR` / `APP_LOG_BACKUP_COUNT` | `./data/logs` / `90` |
 | `APP_PREVIEW_CONCURRENCY` / `APP_PREVIEW_CACHE_DIR` | `6` / `./data/preview-cache` |
 模板未列出但代码支持的变量：`APP_FERNET_KEY`、`APP_CORS_ORIGINS`、`APP_UPLOAD_DIR`、`APP_TEMPLATE_DIR`、`APP_MAX_IMAGE_BYTES`、`APP_ATTACHMENT_CLEANUP_ENABLED`、`APP_APP_NAME`、`APP_JWT_ALGORITHM`、`APP_WECHAT_API_BASE`、`APP_HOST`、`APP_PORT`、`APP_BASE_DIR`、`APP_BUILD_TIME`、`APP_GIT_SHA`。
@@ -1103,6 +1106,7 @@ Redis 是**必需依赖**：`config.Load()` 之后、连接池之前 `redisx.Ope
 | `APP_JWT_SECRET` | 必填 |
 | `APP_ACCESS_TOKEN_MINUTES` | 默认 `480` |
 | `APP_LOGIN_MAX_ATTEMPTS` / `APP_LOGIN_LOCK_MINUTES` | 默认 `20` / `15` |
+| `APP_TURNSTILE_ENABLED` / `APP_TURNSTILE_SECRET` / `APP_TURNSTILE_HOSTNAMES` | 默认 `false` / 空 / 空，由 compose 从宿主环境变量透传 |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` / `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 默认空 |
 | `APP_AGENT_LLM_ENABLED` / `APP_AGENT_LLM_BASE_URL` / `APP_AGENT_LLM_API_KEY` / `APP_AGENT_LLM_MODEL` | 默认关闭；启用时由 compose 从宿主环境变量透传 |
 | `APP_AGENT_WECHAT_BOT_BASE_URL` / `APP_AGENT_WECHAT_BOT_CLIENT_VERSION` | 默认官方地址 / `3.0.0`，由 compose 从宿主环境变量透传 |

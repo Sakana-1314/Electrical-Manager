@@ -125,8 +125,17 @@ export async function streamQrSession(
 }
 
 export const authApi = {
-  login: (payload: LoginRequest) =>
-    apiClient.post<LoginResponse>('/auth/login', payload, { retry: false }).then((r) => r.data),
+  /**
+   * 账号密码登录：turnstileToken 通过 X-Turnstile-Token 请求头传给后端校验
+   * （不放进请求体，兼容未升级的旧后端；旧后端会忽略未知请求头）。
+   */
+  login: (payload: LoginRequest, turnstileToken?: string) =>
+    apiClient
+      .post<LoginResponse>('/auth/login', payload, {
+        retry: false,
+        headers: turnstileToken ? { 'X-Turnstile-Token': turnstileToken } : undefined,
+      })
+      .then((r) => r.data),
   refresh: (refreshToken: string) =>
     apiClient
       .post<TokenPairResponse>('/auth/refresh', { refresh_token: refreshToken }, { retry: false })

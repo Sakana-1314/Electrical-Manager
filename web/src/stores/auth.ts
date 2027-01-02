@@ -17,8 +17,8 @@ export const useAuthStore = defineStore('auth', () => {
     return hasPermission(user.value?.permissions ?? [], permission)
   }
 
-  async function login(payload: LoginRequest) {
-    adoptSession(await authApi.login(payload))
+  async function login(payload: LoginRequest, turnstileToken?: string) {
+    adoptSession(await authApi.login(payload, turnstileToken))
   }
 
   /** 登录响应写入本地会话：密码登录、扫码登录、小程序登录交接码兑换共用同一套令牌对。 */

@@ -28,6 +28,11 @@ const apiBaseUrls =
   process.env.VITE_API_BASE_URL?.trim() ||
   'https://electrical.797966.xyz'
 
+// 账号密码登录的 Turnstile site key（公开值）：构建期注入，也支持部署期覆盖。
+// 同一个 dist 会复用到 Workers 与 :web 镜像，所以统一写进运行时配置 app-config.js。
+const turnstileSiteKey = process.env.VITE_TURNSTILE_SITE_KEY?.trim() || ''
+const turnstileScriptUrl = process.env.VITE_TURNSTILE_SCRIPT_URL?.trim() || ''
+
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
     cwd: webDir,
@@ -57,15 +62,20 @@ if (!existsSync(path.join(distDir, 'index.html'))) {
   process.exit(1)
 }
 
-// 写入运行时后端配置：不重新构建就能切换同一份产物的后端地址。
+// 写入运行时配置：不重新构建就能切换同一份产物的后端地址与 Turnstile site key。
 const configDir = path.join(distDir, 'scripts')
 mkdirSync(configDir, { recursive: true })
+const runtimeConfig = { apiBaseUrls }
+if (turnstileSiteKey) runtimeConfig.turnstileSiteKey = turnstileSiteKey
+if (turnstileScriptUrl) runtimeConfig.turnstileScriptUrl = turnstileScriptUrl
 writeFileSync(
   path.join(configDir, 'app-config.js'),
-  `window.__APP_CONFIG__ = ${JSON.stringify({ apiBaseUrls })};\n`,
+  `window.__APP_CONFIG__ = ${JSON.stringify(runtimeConfig)};\n`,
   'utf8',
 )
-console.log(`已写入运行时配置 dist/scripts/app-config.js（apiBaseUrls=${apiBaseUrls}）`)
+console.log(
+  `已写入运行时配置 dist/scripts/app-config.js（apiBaseUrls=${apiBaseUrls}，turnstileSiteKey=${turnstileSiteKey || '未启用'}）`,
+)
 
 const headersSource = path.join(webDir, 'cloudflare', '_headers')
 cpSync(headersSource, path.join(distDir, '_headers'))

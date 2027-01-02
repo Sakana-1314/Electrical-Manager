@@ -118,6 +118,9 @@ jobs:
         # :web 镜像直接使用同一份 dist 由 nginx 反代 /api。
         if: needs.changes.outputs.web == 'true'
         working-directory: web
+        env:
+          # 账号密码登录的 Cloudflare Turnstile 公开 site key（非机密）；在仓库变量里配置。
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: npm run build
 
       - name: 上传业务网页端产物
@@ -206,6 +209,8 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           # 生产后端地址：由 scripts/deploy-worker.mjs 写入 dist/scripts/app-config.js（运行时生效）。
           VITE_API_BASE_URLS: https://electrical.797966.xyz
+          # 账号密码登录的 Cloudflare Turnstile 公开 site key（非机密）；启用时后端须同时开启 APP_TURNSTILE_ENABLED。
+          VITE_TURNSTILE_SITE_KEY: ${{ vars.TURNSTILE_SITE_KEY }}
         run: node scripts/deploy-worker.mjs --deploy-only
 
   publish-server-image:
