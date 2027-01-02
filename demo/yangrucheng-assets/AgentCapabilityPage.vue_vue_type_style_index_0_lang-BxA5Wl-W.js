@@ -1,0 +1,1 @@
+import{j as a,R as t,l as s,Q as n}from"./vendor-vue-CGxOap31.js";const o={class:"page agent-capabilities-page"},i=a({__name:"AgentCapabilityPage",setup(p){return(e,r)=>(n(),t("div",o,[s(e.$slots,"default")]))}});export{i as _};

@@ -1,0 +1,1 @@
+function i(r){return(Array.isArray(r)?r[0]:r)??""}function u(r,e){const n=Number(i(r));return Number.isInteger(n)&&n>0?n:e}function c(r){const e={};for(const[n,o]of Object.entries(r)){const t=typeof o=="string"?o.trim():o;t==null||t===""||(e[n]=String(t))}return e}export{i as a,c,u as r};
