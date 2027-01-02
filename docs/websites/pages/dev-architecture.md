@@ -278,7 +278,7 @@ web/src/
 
 
 ### 公共组件清单
-`web/src/components/` 下 47 个 `.vue`（不含 `.spec.ts`）：
+`web/src/components/` 下 48 个 `.vue`（不含 `.spec.ts`）：
 
 列表页的统一装配层在 `web/src/components/data/`（不计入上面的顶层组件数）：
 
@@ -376,6 +376,7 @@ web/src/
 | `naiveDarkTheme.ts` | Naive UI 深色主题按需加载：`loadNaiveDarkTheme()`（缓存同一个 Promise，首次需要深色时才动态导入 `naive-ui/es/themes/dark`）、`naiveDarkTheme`（已加载的主题，未加载为 null）；`App.vue` 在解析为深色时触发，`main.ts` 在深色档下 mount 前等它就绪避免首屏先浅后深 |
 | `stockMaterialCache.ts` | 物资选择器的请求合并：`fetchDefaultStockMaterials()`（前 200 条，15s 短时缓存，失败不缓存）、`fetchStockMaterial(id)`（只合并同时发出的重复请求）、`invalidateStockMaterialCache()`（出入库成功后调用） |
 | `tableMode.ts` | 表格模式偏好（`localStorage` key `table.mode.v1`，档位 `grid` / `compact` / `comfortable`，默认 `comfortable`）：`TABLE_MODE_OPTIONS`、`TABLE_MODE_LABELS`、`readTableMode`、`writeTableMode`、`isTableMode` |
+| `turnstile.ts` | 账号密码登录的 Cloudflare Turnstile 前端接入：`turnstileSiteKey` / `turnstileEnabled` / `turnstileScriptUrl`（运行时配置 `window.__APP_CONFIG__` 优先于 `VITE_TURNSTILE_*`）、`loadTurnstile()` 懒加载 `api.js?render=explicit`、`renderTurnstile(container, theme)` 返回 widget 实例（`token` / `waitForToken` / `reset` / `dispose`）；未配置 site key 时为空实现不加载脚本；Challenge 使用固定 `action=login` |
 | `themeMode.ts` | 界面外观偏好（`localStorage` key `theme.mode`，档位 `auto` / `light` / `dark`，默认 `auto`）：`THEME_MODE_OPTIONS`、`normalizeThemeMode`、`readThemeMode`、`writeThemeMode`；非法值回落 `auto` 且不写回脏值，存储不可用时静默降级。`index.html` 的首屏预置脚本用同一套 key 与档位规则 |
 | `purchase.ts` | 申购默认值辅助：`defaultPurchaseOrderNo`、`getLastPurchaseResponsible`、`rememberPurchaseResponsible`（本地记住上次填写人） |
 | `filterCollapse.ts` | 筛选折叠纯逻辑：`resolveFilterColumns(grid)` 按网格实际列数（回退按容器宽度与 `--list-filter-col-min-width` / `--list-filter-grid-gap` 估算），`computeFilterCollapse(children, columns, compact, wideEnabled)` 按普通 / `filter-field-wide` 占位模拟第一排项数并决定可见数量与是否需要折叠（排得下一排不折叠；手机端至少保留 2 项）；`FILTER_FOLDED_CLASS` 标记折叠隐藏项 |
