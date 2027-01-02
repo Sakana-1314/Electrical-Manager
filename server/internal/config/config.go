@@ -19,6 +19,14 @@ type WebhookConfig struct {
 	Events  []string
 }
 
+// TurnstileConfig 是账号密码登录的人机验证配置（Cloudflare Turnstile）。
+// Secret 只保存在后端环境变量；Hostnames 是 siteverify 返回的 hostname 白名单。
+type TurnstileConfig struct {
+	Enabled   bool
+	Secret    string
+	Hostnames []string
+}
+
 // AgentLLMConfig 是内置智能体使用的 OpenAI 兼容模型接口配置（仅环境变量）。
 type AgentLLMConfig struct {
 	Enabled bool
@@ -53,6 +61,8 @@ type Settings struct {
 	// 飞书 / 钉钉机器人推送：地址、密钥、订阅事件都由环境变量提供。
 	FeishuWebhook   WebhookConfig
 	DingTalkWebhook WebhookConfig
+	// 账号密码登录的人机验证（Cloudflare Turnstile）；未开启时登录不要求人机令牌。
+	Turnstile TurnstileConfig
 	// 内置智能体模型接口（仅环境变量）。
 	AgentLLM AgentLLMConfig
 	// 微信 ClawBot（iLink Bot API）绑定与消息中继：地址与协议版本可用环境变量覆盖，
@@ -163,6 +173,19 @@ func Load() (*Settings, error) {
 		}
 		if s.AgentLLM.Model == "" {
 			return nil, fmt.Errorf("启用 APP_AGENT_LLM_ENABLED 时必须配置 APP_AGENT_LLM_MODEL")
+		}
+	}
+	if s.Turnstile.Enabled, err = envBool("APP_TURNSTILE_ENABLED", false); err != nil {
+		return nil, err
+	}
+	if s.Turnstile.Enabled {
+		s.Turnstile.Secret = strings.TrimSpace(env("APP_TURNSTILE_SECRET", ""))
+		s.Turnstile.Hostnames = splitList(env("APP_TURNSTILE_HOSTNAMES", ""))
+		if s.Turnstile.Secret == "" {
+			return nil, fmt.Errorf("启用 APP_TURNSTILE_ENABLED 时必须配置 APP_TURNSTILE_SECRET")
+		}
+		if len(s.Turnstile.Hostnames) == 0 {
+			return nil, fmt.Errorf("启用 APP_TURNSTILE_ENABLED 时必须配置 APP_TURNSTILE_HOSTNAMES")
 		}
 	}
 	if s.AgentWeChatBotBaseURL == "" {

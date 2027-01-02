@@ -224,6 +224,75 @@ describe('登录页的油猴授权模式', () => {
       wrapper.unmount()
     })
 
+    it('账号密码登录把 Turnstile 令牌放进 X-Turnstile-Token 请求头并重置验证', async () => {
+      vi.stubEnv('VITE_TURNSTILE_SITE_KEY', 'site-key-login')
+      api.login.mockResolvedValue({
+        access_token: 'jwt-login',
+        refresh_token: 'refresh-login',
+        token_type: 'Bearer',
+        user: savedUser,
+      })
+      const render = vi.fn((_container: unknown, options: Record<string, unknown>) => {
+        ;(options.callback as (token: string) => void)('turnstile-token-1')
+        return 'widget-1'
+      })
+      const reset = vi.fn()
+      window.turnstile = { render, reset, remove: vi.fn() } as never
+
+      const wrapper = await mountLogin('/login')
+      await wrapper
+        .findAll('.n-tabs-tab')
+        .find((b) => b.text() === '账号密码')!
+        .trigger('click')
+      await flushPromises()
+      const inputs = wrapper.findAll('input')
+      await inputs[0].setValue('admin')
+      await inputs[1].setValue('123456')
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === '登录')!
+        .trigger('click')
+      await flushPromises()
+
+      expect(api.login).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'admin', password: '123456' }),
+        'turnstile-token-1',
+      )
+      expect(reset).toHaveBeenCalledWith('widget-1')
+      wrapper.unmount()
+      delete (window as { turnstile?: unknown }).turnstile
+      vi.unstubAllEnvs()
+    })
+
+    it('未配置 Turnstile site key 时账号密码登录不附带令牌', async () => {
+      api.login.mockResolvedValue({
+        access_token: 'jwt-login',
+        refresh_token: 'refresh-login',
+        token_type: 'Bearer',
+        user: savedUser,
+      })
+      const wrapper = await mountLogin('/login')
+      await wrapper
+        .findAll('.n-tabs-tab')
+        .find((b) => b.text() === '账号密码')!
+        .trigger('click')
+      await flushPromises()
+      const inputs = wrapper.findAll('input')
+      await inputs[0].setValue('admin')
+      await inputs[1].setValue('123456')
+      await wrapper
+        .findAll('button')
+        .find((b) => b.text() === '登录')!
+        .trigger('click')
+      await flushPromises()
+
+      expect(api.login).toHaveBeenCalledWith(
+        expect.objectContaining({ username: 'admin', password: '123456' }),
+        '',
+      )
+      wrapper.unmount()
+    })
+
     it('电脑端默认展示小程序码，不请求 URL Scheme', async () => {
       api.createQrSession.mockResolvedValue({
         session_id: SESSION_ID,

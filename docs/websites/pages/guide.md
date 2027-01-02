@@ -41,6 +41,7 @@ docker compose up -d
 | `APP_ACCESS_TOKEN_MINUTES` | 登录有效期（分钟），默认 480。 |
 | `APP_LOGIN_MAX_ATTEMPTS` | 同一客户端 IP 允许的连续登录失败次数，达到后锁定，默认 20（最小 1）。 |
 | `APP_LOGIN_LOCK_MINUTES` | 登录失败锁定分钟数，默认 15（最小 1）；锁定期内该 IP 即使密码正确也返回 429。 |
+| `APP_TURNSTILE_ENABLED` / `APP_TURNSTILE_SECRET` / `APP_TURNSTILE_HOSTNAMES` | 账号密码登录人机验证（Cloudflare Turnstile）开关、后端密钥与 hostname 白名单（逗号分隔，填网页端域名）；默认关闭，启用时密钥与白名单必填，登录请求须带 `X-Turnstile-Token` 请求头，验证失败返回 403 `TURNSTILE_FAILED` 且不进入失败计数。前端对应 `VITE_TURNSTILE_SITE_KEY`。 |
 | `APP_FERNET_KEY` | 可选，加密用户接口令牌的专用密钥；留空则从 `APP_JWT_SECRET` 派生。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_ID` | 电气无忧小程序 AppID，多个按相同顺序用英文逗号分隔。 |
 | `APP_WECHAT_MINI_PROGRAM_APP_SECRET` | 与上一项一一对应，只能保存在服务端。 |
@@ -87,6 +88,8 @@ docker compose up -d
 | `VITE_API_BASE_URL` | 否 | `https://api.example.com` | 单后端地址（兼容旧构建配置），未设置 `VITE_API_BASE_URLS` 时生效 |
 | `VITE_API_PROXY` | 否 | `http://localhost:8000` | 仅 `npm run dev` 的本地代理 |
 | `VITE_BASE_PATH` | 否 | `/Electrical-Manager/demo/` | 部署到子路径时用，默认 `/` |
+| `VITE_TURNSTILE_SITE_KEY` | 否 | `0x4AAAAAAHNXMxF3r2lc7k38`（当前生产 widget） | 账号密码登录的 Cloudflare Turnstile 公开 site key（非机密）；留空不启用登录人机验证，启用时后端必须同时设置 `APP_TURNSTILE_ENABLED=true` |
+| `VITE_TURNSTILE_SCRIPT_URL` | 否 | `https://challenges.cloudflare-cn.com/turnstile/v0/api.js?render=explicit` | 可选，覆盖 Turnstile 脚本地址（中国大陆站点使用 `challenges.cloudflare-cn.com`，默认官方 `challenges.cloudflare.com`） |
 
 所有 `VITE_*` 都会暴露给浏览器，禁止放密钥、Token。地址末尾可带斜杠，构建会自动清理。
 
@@ -165,14 +168,15 @@ Strict-Transport-Security: max-age=31536000; includeSubDomains
 静态站的 CSP（`web/csp.conf`、`web/cloudflare/_headers` 与 `web/edgeone.json` 的 `/*` 规则保持一致）：
 
 ```text
-default-src 'self'; script-src 'self' https://res.wx.qq.com; style-src 'self' 'unsafe-inline';
+default-src 'self'; script-src 'self' https://res.wx.qq.com https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:;
-frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
+frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'
 ```
 
 | 指令 | 取值理由 |
 | --- | --- |
-| `script-src 'self' https://res.wx.qq.com` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval`。`res.wx.qq.com` 用于 `index.html` 以 `async` 引入微信官方 JS-SDK（`jweixin-1.6.0.js`）：通过 `wx.miniProgram.getEnv` 检测是否运行在小程序 web-view 内（据此切换「退出网页版」入口），退出时调用 `wx.miniProgram.reLaunch` 返回小程序首页；非微信浏览器不会触发 `getEnv` 回调 |
+| `script-src 'self' https://res.wx.qq.com https://challenges.cloudflare.com` | 入口页没有内联脚本：主题预置与演示深链回退已外置到 `web/public/scripts/boot-theme.js`、`demo-deeplink.js`，由同源 `<script src>` 阻塞加载；同时禁止内联脚本与 `eval`。`res.wx.qq.com` 用于 `index.html` 以 `async` 引入微信官方 JS-SDK（`jweixin-1.6.0.js`）：通过 `wx.miniProgram.getEnv` 检测是否运行在小程序 web-view 内（据此切换「退出网页版」入口），退出时调用 `wx.miniProgram.reLaunch` 返回小程序首页；非微信浏览器不会触发 `getEnv` 回调。`challenges.cloudflare.com` 用于账号密码登录页按需加载 Turnstile 脚本（`api.js?render=explicit`）；若 `VITE_TURNSTILE_SCRIPT_URL` 换成 `challenges.cloudflare-cn.com`，需同步把该域名加入 `script-src` 与 `frame-src` |
+| `frame-src 'self' https://challenges.cloudflare.com` | Turnstile 挑战控件在 iframe 中渲染；`frame-ancestors 'none'` 仍禁止本页被嵌入 |
 | `style-src 'self' 'unsafe-inline'` | Naive UI / css-render 在运行时插入 `<style>`，且没有 nonce；这是当前唯一保留的 `unsafe-inline` |
 | `img-src 'self' data: blob: https:` | 图片预览使用 data/blob，后端附件可能来自另一个域名的 https |
 | `connect-src 'self' https: wss:` | 接口可部署在独立域名（`VITE_API_BASE_URLS`），需要跨域 https 请求；智能体流式对话使用 `wss://` WebSocket |
@@ -203,6 +207,7 @@ curl -I https://api.example.com/api/v1/system/version       # API：基础头 + 
 | 部署配置 | `web/wrangler.jsonc`（Workers Static Assets，`assets.directory = ./dist`，`not_found_handling = single-page-application`；SPA 深链回退到 `index.html`）；`main = ./cloudflare/worker.mjs` 只处理 `/*/tSwWPSAZlo.txt`，把任意目录下的校验文件请求回写到根目录的 `web/public/tSwWPSAZlo.txt`，其余请求仍由静态资源直接返回 |
 | 访问域名 | 自定义域名 `electrical.yangrucheng.top`（`routes` 中 `custom_domain: true`，部署时自动绑定到 Worker `electrical-manager`） |
 | 后端地址 | 部署时由 `web/scripts/deploy-worker.mjs` 写入 `dist/scripts/app-config.js` 的运行时配置 `window.__APP_CONFIG__.apiBaseUrls`，默认 `https://electrical.797966.xyz`；可用 `VITE_API_BASE_URLS`（或兼容旧变量 `VITE_API_BASE_URL`）覆盖。不写运行时配置时回退构建期变量或同源 `/api/v1`（`:web` 镜像走 nginx 反代，与 Workers 复用同一份 `dist`） |
+| Turnstile | 公开 site key 由仓库变量 `TURNSTILE_SITE_KEY` 传给构建与 Workers 运行时配置（`VITE_TURNSTILE_SITE_KEY`），同一份 `dist` 用于 `:web` 镜像；`VITE_TURNSTILE_SCRIPT_URL` 可在需要中国大陆脚本域名时覆盖 |
 | 构建与发布 | `cd web && npm run build:worker` 构建并准备 `dist`（含运行时配置与 `dist/_headers`）；`npm run deploy:worker` 构建后通过 `npx --yes wrangler@latest deploy` 发布（需要 Node.js 22+，CI 使用最新 LTS Node 26；另需 `CLOUDFLARE_API_TOKEN` 与 `CLOUDFLARE_ACCOUNT_ID`）；CI 用 `node scripts/deploy-worker.mjs --deploy-only` 复用已构建产物直接部署 |
 | CI 自动发布 | `.github/workflows/deploy.yml`（Node 26）：PR 阶段只跑测试；push 到 `main` 或手动触发时构建一次业务网页端产物，分发给 Cloudflare Workers 与 `:web` 镜像，并构建发布站点（仓库 Secret `CLOUDFLARE_API_TOKEN`、仓库变量 `CLOUDFLARE_ACCOUNT_ID`） |
 | 安全响应头与缓存 | `web/cloudflare/_headers` 复制为 `dist/_headers` 后由 Workers 下发：`/*` → 基础安全头 + SPA CSP + `Cache-Control: no-cache`；`/yangrucheng-assets/*` → `public, max-age=31536000, immutable`；`/*.png`、`/*.jpg` → `public, max-age=1209600`（14 天） |

@@ -270,3 +270,37 @@ func TestAgentWeChatBotSettings(t *testing.T) {
 		t.Fatal("非 http(s) 的 APP_AGENT_WECHAT_BOT_BASE_URL 应报错")
 	}
 }
+
+func TestTurnstileSettings(t *testing.T) {
+	preparePreviewEnv(t)
+	t.Setenv("APP_TURNSTILE_ENABLED", "")
+	t.Setenv("APP_TURNSTILE_SECRET", "")
+	t.Setenv("APP_TURNSTILE_HOSTNAMES", "")
+	s, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Turnstile.Enabled {
+		t.Fatal("未配置时 Turnstile 应默认关闭")
+	}
+
+	t.Setenv("APP_TURNSTILE_ENABLED", "true")
+	if _, err := Load(); err == nil {
+		t.Fatal("启用 Turnstile 但缺少 Secret 应报错")
+	}
+	t.Setenv("APP_TURNSTILE_SECRET", " secret-key ")
+	if _, err := Load(); err == nil {
+		t.Fatal("启用 Turnstile 但缺少 Hostnames 应报错")
+	}
+	t.Setenv("APP_TURNSTILE_HOSTNAMES", " electrical.yangrucheng.top, spare.example.com ")
+	s, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Turnstile.Enabled || s.Turnstile.Secret != "secret-key" {
+		t.Fatalf("unexpected turnstile config: %+v", s.Turnstile)
+	}
+	if !reflect.DeepEqual(s.Turnstile.Hostnames, []string{"electrical.yangrucheng.top", "spare.example.com"}) {
+		t.Fatalf("turnstile hostnames = %v", s.Turnstile.Hostnames)
+	}
+}

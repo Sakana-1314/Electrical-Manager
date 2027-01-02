@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | `INVALID_CREDENTIALS` | 401 | 用户名或密码错误 | `api/system` |
 | `TOO_MANY_LOGIN_ATTEMPTS` | 429 | 登录失败次数过多，请稍后再试 | `api/system` |
+| `TURNSTILE_FAILED` | 403 | 人机验证未通过或已失效，请完成验证后重试 | `api/system`、`security/turnstile` |
 | `INVALID_REFRESH_TOKEN` | 401 | 续期凭证无效或已过期 | `api/system` |
 | `INVALID_HANDOFF_CODE` | 400 | 登录交接码无效或已过期（小程序进入网页版的一次性 code） | `service/handoff` |
 | `INVALID_TOKEN` | 401 | 接口令牌无效 | `auth` |

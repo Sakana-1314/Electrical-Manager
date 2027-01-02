@@ -148,6 +148,9 @@ async def client() -> AsyncIterator[AsyncClient]:
         # 筛选项 / 项目列表残留（数据库已 truncate，缓存不能比数据库新）。
         reset_cache = await http.post("/__test__/cache/reset")
         assert reset_cache.status_code == 200, reset_cache.text
+        # Turnstile 配置是进程级全局状态：每个用例前恢复默认关闭，避免用例之间互相影响。
+        reset_turnstile = await http.post("/__test__/auth/turnstile", json={"enabled": False})
+        assert reset_turnstile.status_code == 200, reset_turnstile.text
         yield http
 
 

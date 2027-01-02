@@ -9,6 +9,7 @@ import { authApi } from '@/api/auth'
 import { resolveLandingRouteName } from '@/utils/navigation'
 import { LOGO_URL } from '@/constants/branding'
 import LoginTerminal, { type TerminalScene } from '@/components/LoginTerminal.vue'
+import TurnstileField from '@/components/TurnstileField.vue'
 import {
   hasHandoffIntent,
   sessionHandoffRequest,
@@ -22,6 +23,8 @@ const message = useMessage()
 const formRef = ref<FormInst | null>(null)
 const loading = ref(false)
 const model = reactive({ username: '', password: '' })
+/** 账号密码表单里的 Turnstile 组件（只有密码页签会挂载，用函数 ref 同时覆盖两个模板分支）。 */
+const turnstileFieldRef = ref<InstanceType<typeof TurnstileField> | null>(null)
 /**
  * 油猴脚本的交接模式：`?userscript=1&origin=…&session=…`，且来源在白名单里。
  * 有值时登录成功不跳转，改为等待用户点「授权」。
@@ -187,12 +190,23 @@ async function afterLogin() {
 async function submit() {
   await formRef.value?.validate()
   loading.value = true
+  const turnstile = turnstileFieldRef.value
   try {
-    await auth.login(model)
+    let turnstileToken = ''
+    if (turnstile?.enabled) {
+      turnstileToken = await turnstile.token()
+      if (!turnstileToken) {
+        message.warning('请完成人机验证后重试')
+        return
+      }
+    }
+    await auth.login(model, turnstileToken)
     await finishLogin(auth.token ?? '')
   } catch (error) {
     message.error(error instanceof Error ? error.message : '登录失败')
   } finally {
+    // Turnstile 令牌单次有效：无论成功失败都换新，避免用户重试时复用已消费的 token。
+    turnstile?.reset()
     loading.value = false
   }
 }
@@ -515,6 +529,7 @@ onBeforeUnmount(() => {
                         placeholder="密码"
                         @keyup.enter="submit"
                     /></n-form-item>
+                    <TurnstileField v-if="activeTab === 'password'" ref="turnstileFieldRef" />
                     <n-button type="primary" block size="large" :loading="loading" @click="submit"
                       >登录</n-button
                     >
@@ -544,6 +559,7 @@ onBeforeUnmount(() => {
                       placeholder="密码"
                       @keyup.enter="submit"
                   /></n-form-item>
+                  <TurnstileField v-if="activeTab === 'password'" ref="turnstileFieldRef" />
                   <n-button type="primary" block size="large" :loading="loading" @click="submit"
                     >登录</n-button
                   >

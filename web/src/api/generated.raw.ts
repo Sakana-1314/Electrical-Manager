@@ -13,7 +13,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 登录 */
+        /**
+         * 登录
+         * @description 账号密码登录。启用 Turnstile 人机验证（`APP_TURNSTILE_ENABLED=true`）时，请求必须带 `X-Turnstile-Token` 请求头（Turnstile 令牌，单次有效、5 分钟过期）；验证失败返回 403 `TURNSTILE_FAILED`，不进入登录失败计数。
+         */
         post: operations["login_api_v1_auth_login_post"];
         delete?: never;
         options?: never;
@@ -13401,6 +13404,8 @@ export interface operations {
         parameters: {
             query?: never;
             header: {
+                /** @description Cloudflare Turnstile 人机验证令牌；仅在后端启用 Turnstile 时必需，验证失败返回 403 TURNSTILE_FAILED。 */
+                "X-Turnstile-Token"?: string;
                 /** @description 写请求的幂等键（1-64 位可见 ASCII 字符）。所有 POST/PUT/PATCH/DELETE 请求必填：处理中返回 409 REQUEST_IN_PROGRESS，已完成重放原响应（Idempotent-Replay: true），同键不同请求目标或请求体返回 409 IDEMPOTENCY_KEY_REUSED。 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
@@ -13488,7 +13493,7 @@ export interface operations {
                     "application/json": components["schemas"]["ApiError"];
                 };
             };
-            /** @description 权限不足 */
+            /** @description 人机验证未通过（仅启用 Turnstile 时返回；不进入登录失败计数） */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -13496,8 +13501,8 @@ export interface operations {
                 content: {
                     /**
                      * @example {
-                     *       "code": "FORBIDDEN",
-                     *       "message": "没有执行此操作的权限",
+                     *       "code": "TURNSTILE_FAILED",
+                     *       "message": "请完成人机验证后重试",
                      *       "details": {},
                      *       "request_id": "c14b4ca3-c239-4d97-a1ea-d2880f942054"
                      *     }

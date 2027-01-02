@@ -110,6 +110,23 @@ func login(c *web.Ctx) error {
 			"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context))
 		return apperr.New("TOO_MANY_LOGIN_ATTEMPTS", "登录失败次数过多，请稍后再试").WithStatus(429)
 	}
+	// 人机验证放在数据库与 Argon2 之前：不让无效请求消耗密码校验 CPU，也避免没有通过挑战的请求
+	// 进入失败计数（合法用户偶尔网络抖动不应该把整个出口 IP 锁掉）。
+	if config.S.Turnstile.Enabled {
+		turnstileToken := strings.TrimSpace(c.GetHeader(security.TurnstileHeader))
+		err := security.VerifyTurnstile(ctx, turnstileToken, security.TurnstileConfig{
+			Secret:    config.S.Turnstile.Secret,
+			Action:    security.TurnstileAction,
+			Hostnames: config.S.Turnstile.Hostnames,
+			ClientIP:  clientIP,
+		})
+		if err != nil {
+			slog.Warn("login turnstile failed",
+				"username", data.Username, "client_ip", clientIP, "request_id", web.RequestID(c.Context),
+				"error", err)
+			return apperr.New("TURNSTILE_FAILED", "请完成人机验证后重试").WithStatus(403)
+		}
+	}
 	u, err := dictionary.FindByUsername(c.DB, data.Username)
 	if err != nil {
 		return err

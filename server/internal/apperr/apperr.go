@@ -26,6 +26,7 @@ var defaultStatusByCode = map[string]int{
 	"INVALID_TOKEN":                401,
 	"UNAUTHORIZED":                 401,
 	"TOO_MANY_LOGIN_ATTEMPTS":      429,
+	"TURNSTILE_FAILED":             403,
 	"CACHE_UNAVAILABLE":            503,
 	"REQUEST_IN_PROGRESS":          409,
 	"RESOURCE_BUSY":                409,
